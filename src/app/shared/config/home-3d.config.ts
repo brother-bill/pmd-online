@@ -430,6 +430,11 @@ export const HOME_3D = {
      * 169 KB since the room's faces are woven from the tileset's varied
      * frames (#4727: the weave, its loader and `PmdAssetTextures.atlasTiles`):
      * 170,586 B before, 172,186 B after, 1,178 B over 167.
+     * 171 KB since wall pieces stand as lit panels with depth and the wall
+     * rows' models hang on the face (#4720 walls, `home-3d-panel.ts`): main
+     * measured 172,641 B just before, 174,242 B after. The panel builder
+     * is handed to the shared piece builder by the room and the ghost, so
+     * the camp's chunk, which draws no wall, carries none of it (+232 B there).
      */
-    maxGzipBytes: 169 * 1024,
+    maxGzipBytes: 171 * 1024,
 } as const;

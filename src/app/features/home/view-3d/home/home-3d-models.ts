@@ -84,7 +84,7 @@ export interface Home3dModelSpot {
      * height, `home3dPiece`), its back flat on the face and its front +Z,
      * fitted inside `w` (the footprint's width) by `maxH` (the art's height)
      * by `d` (`HOME_3D.wallPanel.modelDepth`), never turned
-     * (`home3dStandModel`). Its picture is never drawn
+     * (`home3dHangModel`, which the room calls for it). Its picture is never drawn
      * (`Home3dWallDecal.pictureless`).
      */
     readonly wall?: { readonly y: number };
@@ -266,7 +266,6 @@ export function home3dSeat(
  */
 export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
     gradeModel(model, spot.modelId);
-    if (spot.wall) return home3dHangModel(model, spot, spot.wall);
     const row = furniture3dFitRow(spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
@@ -306,7 +305,8 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
  * centered on the picture's middle across, and on the picture's height up
  * the wall, its bottom on the picture's bottom when the height binds.
  */
-function home3dHangModel(model: THREE.Object3D, spot: Home3dModelSpot, wall: NonNullable<Home3dModelSpot['wall']>): THREE.Group {
+export function home3dHangModel(model: THREE.Object3D, spot: Home3dModelSpot, wall: NonNullable<Home3dModelSpot['wall']>): THREE.Group {
+    gradeModel(model, spot.modelId);
     const row = furniture3dFitRow(spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;

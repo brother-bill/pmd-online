@@ -47,8 +47,14 @@ export interface Home3dPanelOcclusion {
     uvAt(x: number, y: number): readonly [number, number];
 }
 
-/** What a panel hangs on, when it is more than a face with no shade of its own. */
+/**
+ * What a panel hangs on. `build` is `home3dPanelGeometry`, handed in by
+ * whoever draws a wall (the room, the editor's ghost) rather than imported
+ * by the shared piece builder, so a view with no wall (the camp) never
+ * bundles it. `occlusion` is the wall's shade, where it has one.
+ */
 export interface Home3dPanelWall {
+    readonly build: typeof home3dPanelGeometry;
     readonly occlusion?: Home3dPanelOcclusion | null;
 }
 
@@ -196,18 +202,22 @@ export function home3dPanelGeometry(
     const normals: number[] = [];
     const uvs: number[] = [];
     const index: number[] = [];
-    const quad = (corners: readonly (readonly [number, number, number])[], normal: readonly [number, number, number], uv: (i: number) => readonly [number, number]) => {
+    /**
+     * One quad, wound counter-clockwise seen from its normal's side (a
+     * double-sided lit face takes its normal's sign from the winding):
+     * `corners` are in that order unless `reversed`.
+     */
+    const quad = (
+        corners: readonly (readonly [number, number, number])[], normal: readonly [number, number, number],
+        uv: (i: number) => readonly [number, number], reversed = false,
+    ) => {
         const first = positions.length / 3;
         corners.forEach((corner, i) => {
             positions.push(...corner);
             normals.push(...normal);
             uvs.push(...uv(i));
         });
-        // Wound counter-clockwise seen from its normal's side: a double-sided lit face takes its normal from the winding.
-        const a = new THREE.Vector3(...corners[0]);
-        const cross = new THREE.Vector3(...corners[1]).sub(a).cross(new THREE.Vector3(...corners[2]).sub(a));
-        if (cross.dot(new THREE.Vector3(...normal)) >= 0) index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-        else index.push(first, first + 2, first + 1, first, first + 3, first + 2);
+        index.push(...(reversed ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map(i => first + i));
     };
 
     // The front: the whole picture, cut by its alpha (u left to right, v = 1 at the top, as PlaneGeometry lays it).
@@ -223,12 +233,14 @@ export function home3dPanelGeometry(
             const x = lx(edge.line);
             const top = ly(edge.from);
             const bottom = ly(edge.to);
-            quad([[x, bottom, 0], [x, top, 0], [x, top, back], [x, bottom, back]], [edge.side === 'left' ? -1 : 1, 0, 0], () => at);
+            // Bottom, top, then back into the wall: counter-clockwise from the left.
+            quad([[x, bottom, 0], [x, top, 0], [x, top, back], [x, bottom, back]], [edge.side === 'left' ? -1 : 1, 0, 0], () => at, edge.side === 'right');
         } else {
             const y = ly(edge.line);
             const left = lx(edge.from);
             const right = lx(edge.to);
-            quad([[left, y, 0], [right, y, 0], [right, y, back], [left, y, back]], [0, edge.side === 'top' ? 1 : -1, 0], () => at);
+            // Left, right, then back into the wall: counter-clockwise from above.
+            quad([[left, y, 0], [right, y, 0], [right, y, back], [left, y, back]], [0, edge.side === 'top' ? 1 : -1, 0], () => at, edge.side === 'bottom');
         }
     }
 

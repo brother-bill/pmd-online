@@ -5,6 +5,7 @@ import { Home3dRoom, home3dPieceMesh } from './home-3d-room';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 
+import { flatPanelDepth } from '../../../../shared/config/flat-furniture-3d.config';
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_STYLES } from '../../../../shared/config/home/home-style.config';
@@ -134,7 +135,11 @@ describe('home 3D pieces', () => {
         const shell = home3dShell(r);
         expect(decal.kind).toBe('wall');
         expect(decal.z).toBeGreaterThan(shell.wallZ);
-        expect(decal.z - shell.wallZ).toBeCloseTo(HOME_3D.wallDecalOffset, 12);
+        // A wall panel (#4720): its picture stands its depth class proud of the face.
+        const depth = flatPanelDepth(def);
+        expect(depth, def.id).not.toBeNull();
+        expect(decal).toMatchObject({ panel: { kind: depth, depth: HOME_3D.wallPanel.depth[depth!] } });
+        expect(decal.z - shell.wallZ).toBeCloseTo(HOME_3D.wallPanel.depth[depth!], 12);
         const box = propDrawBox(def, placed, { x: 0, y: 0 });
         if (box.h <= 32) expect(decal.y).toBeCloseTo(shell.faceHeight / 2, 12);
         expect(decal.y - decal.h / 2).toBeGreaterThanOrEqual(-1e-9);

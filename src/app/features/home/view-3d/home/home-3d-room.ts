@@ -25,7 +25,7 @@ import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dModelKey, home3dSeat, home3dSpotBase, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
+import { home3dHangModel, home3dModelKey, home3dSeat, home3dSpotBase, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt, Home3dWeaveArt } from './home-3d-art';
 import type { Home3dWeaveFace } from './home-3d-surface-weave';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
@@ -250,9 +250,10 @@ export interface Home3dPieceLook {
      */
     readonly sampling?: Home3dDecalSampling;
     /**
-     * What a wall panel hangs on (`home-3d-panel.ts`): the back wall's
-     * occlusion. Absent (the cursor's ghost), a panel with no shade of its
-     * own. Read by a wall panel only.
+     * What a wall panel hangs on (`home-3d-panel.ts`): its builder, and the
+     * back wall's occlusion where the view has one (the cursor's ghost has
+     * none). Absent (the camp, which has no wall), a wall piece is the flat
+     * picture at its point. Read by a wall piece only.
      */
     readonly wall?: Home3dPanelWall;
 }
@@ -311,12 +312,12 @@ export function home3dPieceMesh(
     };
     const material = look.lit ? new THREE.MeshLambertMaterial(params) : new THREE.MeshBasicMaterial(params);
     const floor = piece.kind === 'floor';
-    const panel = piece.kind === 'wall' && piece.panel ? piece : null;
+    const panel = piece.kind === 'wall' && piece.panel && look.wall ? piece : null;
     const geometry = piece.kind === 'box'
         ? home3dBoxGeometry(piece)
         : piece.kind === 'floor'
             ? home3dDecalGeometry(piece, look.ground ?? null)
-            : panel ? home3dPanelGeometry(panel, null, look.wall ?? null) : new THREE.PlaneGeometry(piece.w, piece.h);
+            : panel && look.wall ? look.wall.build(panel, null, look.wall) : new THREE.PlaneGeometry(piece.w, piece.h);
     if (look.lit && piece.kind === 'box') faceNormalsUp(geometry);
     // Sampled as its ground's or wall's surface is, and shaded by its occlusion (read on `uv1`, which the geometry carries then).
     const sampling = floor || panel ? look.sampling ?? new Home3dDecalSampling() : null;
@@ -383,7 +384,7 @@ export function home3dPieceMesh(
                     material.map = boxTexture;
                 } else {
                     material.map = sampled(texture);
-                    if (panel) cutPanel(mesh, panel, texture, look.wall ?? null);
+                    if (panel && look.wall) cutPanel(mesh, panel, texture, look.wall);
                     // An animated strip plays on its card or decal (a box keeps its frame-0 faces).
                     const strip = piece.strip;
                     if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
@@ -413,7 +414,7 @@ export function home3dPieceMesh(
  * no 2D canvas) keeps the rectangle's four edges: still a panel, and still
  * its picture.
  */
-function cutPanel(mesh: THREE.Mesh, panel: Home3dWallDecalPiece, texture: THREE.Texture, wall: Home3dPanelWall | null): void {
+function cutPanel(mesh: THREE.Mesh, panel: Home3dWallDecalPiece, texture: THREE.Texture, wall: Home3dPanelWall): void {
     let pixels: ReturnType<typeof home3dBoxPixels>;
     try {
         pixels = home3dBoxPixels(texture);
@@ -422,7 +423,7 @@ function cutPanel(mesh: THREE.Mesh, panel: Home3dWallDecalPiece, texture: THREE.
     }
     if (pixels.width <= 0 || pixels.height <= 0) return;
     mesh.geometry.dispose();
-    mesh.geometry = home3dPanelGeometry(panel, pixels, wall);
+    mesh.geometry = wall.build(panel, pixels, wall);
 }
 
 /**
@@ -527,7 +528,7 @@ export class Home3dRoom {
      */
     private decalGround: Home3dDecalGround = { shadowed: false };
     /** What a wall panel hangs on: the back wall's occlusion (`buildWalls`); nothing in the yard, which has no wall. */
-    private panelWall: Home3dPanelWall = {};
+    private panelWall: Home3dPanelWall = { build: home3dPanelGeometry };
     /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
@@ -904,7 +905,7 @@ export class Home3dRoom {
                 // The same file again (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
                 if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
-                const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
+                const holder = this.standSpot(model, spot);
                 holder.traverse(node => {
                     node.castShadow = true;
                     node.receiveShadow = true;
@@ -960,9 +961,15 @@ export class Home3dRoom {
      * (`Home3dCursor`); the room keeps nothing of it.
      */
     standGhostModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
-        const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
+        const holder = this.standSpot(model, spot);
         this.placeGhostModel(holder, spot);
         return holder;
+    }
+
+    /** A model on its spot: a bed dressed for its look, a wall row's hung on the face, any other fitted to its footprint. */
+    private standSpot(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+        if (spot.flower) return home3dStandFlower(model, spot, spot.flower, this.petalsMaterial);
+        return spot.wall ? home3dHangModel(model, spot, spot.wall) : home3dStandModel(model, spot);
     }
 
     /** Move the ghost's holder onto `spot`: on the floor (a wall row's on the face, `home3dSpotBase`), or a piece on a table onto its host model's top (`seatSurfaceModels`' seat). */
@@ -1541,7 +1548,7 @@ export class Home3dRoom {
         this.paintSurface(face, surface, 'back', floor.cells.w, surface.repeatY);
         // A panel on it reads the same map where it hangs (the face's u from the left, v from the floor).
         const backLeft = floor.x - floor.w / 2;
-        this.panelWall = { occlusion: { map: backOcclusion, uvAt: (x, y) => [(x - backLeft) / floor.w, y / faceHeight] } };
+        this.panelWall = { build: home3dPanelGeometry, occlusion: { map: backOcclusion, uvAt: (x, y) => [(x - backLeft) / floor.w, y / faceHeight] } };
 
         // The left wall stands full height, papered like the back, its face
         // (+x) towards the room; the right stays low and the front open: the

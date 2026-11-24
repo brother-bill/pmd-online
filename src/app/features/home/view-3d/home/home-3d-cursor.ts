@@ -6,6 +6,7 @@ import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dImageArt } from './home-3d-art';
+import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { home3dPictureless, home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
 import { home3dPieceMesh, home3dTurnKey, type Home3dTextureSource } from './home-3d-room';
 
@@ -345,6 +346,8 @@ export class Home3dCursor {
     private standPicture(piece: Home3dPiece, art: Home3dImageArt | null): void {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => this.ghost === mesh, {
             opacity: HOME_3D.cursor.ghostOpacity,
+            // A wall panel's ghost is the panel, with no wall shade of its own.
+            wall: GHOST_WALL,
         });
         mesh.name = 'home-3d-ghost';
         mesh.renderOrder = 999;
@@ -503,6 +506,9 @@ function hatchTexture(): THREE.DataTexture {
     texture.needsUpdate = true;
     return texture;
 }
+
+/** What a wall panel's ghost hangs on: the panel builder, and no occlusion. */
+const GHOST_WALL: Home3dPanelWall = { build: home3dPanelGeometry };
 
 /**
  * Does the ghost ever stand as this piece's picture? Not a `pictureless`
