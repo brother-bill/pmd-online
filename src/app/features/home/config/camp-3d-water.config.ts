@@ -53,3 +53,68 @@ export const CAMP_3D_WATER = {
     reflect: { base: 0.08, strength: 0.42 },
     shore: { softEdge: 0.1, wetDepth: 0.045, wet: 0.3, foamWidth: 0.025 },
 } as const;
+
+/**
+ * The scenery kind whose model has falls painted into it (the Spring's
+ * ledge, `camp-scenery.config.ts`, piece `ledge`): where one stands the
+ * camp asks for the falls' own chunk (`camp-3d-falls.ts`). Its own export,
+ * so the camp chunk carries this word and not the anchors below.
+ */
+export const CAMP_FALLS_KIND = 'spring_ledge';
+
+/**
+ * The Spring's falls, moving (`camp-3d-falls.ts`, owner 2026-11-24: the
+ * painted falls are the largest bit of water in the golden-hour shot, and
+ * they never moved). A thin animated sheet over each fall the ledge model
+ * has painted on its face, and a soft mist and foam at the foot where it
+ * meets the pool: two draws for every fall, none casting a shadow, none
+ * seen by GTAO. Drawn where the water's detail is (`detail.fromDensity`,
+ * Medium and up); Low and the software row draw none and fetch nothing.
+ * The colours are the pool's (the biome's `CampBiomeWater`, the water
+ * ticket's), never new ones.
+ *
+ * - **Anchors** are in the model's own unit cube (`SCENERY_FOOTPRINT`'s
+ *   frame: `x` across, `z` out of its face, toward the camera at yaw 0,
+ *   and `y` up, measured from the model's base, not its centre). So
+ *   they follow the piece wherever it stands, at whatever scale. Fitted by
+ *   eye at High (the desktop tier) to the painted water on the face, read
+ *   off the texture (2026-11-24): three falls, about 0.55 world units wide
+ *   at the piece's 0.9, from the lip 2.6 units up the face to the ground.
+ *   `sheets`: each fall's centre `x` and half-width `half`, a little wider
+ *   than the paint, since the sheet's edge frays. `profile`: the sheet's
+ *   top, `[y, z]` from the lip curling over to the brink; from the last
+ *   point it falls straight down the face to the ground, then runs down the
+ *   bank on the camp's own ground (`lift` over it, in steps of `step`,
+ *   at most `run` world units) into the pool, ending `under` below the
+ *   water line, where it fades out.
+ * - **`flow`**: the streaks scroll down the sheet at `speed` world units a
+ *   second; `across` and `along` are the streak noise's frequencies (across
+ *   per half-width, along per world unit); `alpha` the sheet's opacity
+ *   between and on the streaks; `light` how much of the sun's colour (the
+ *   moon's by night) the bright streaks take.
+ * - **`foam`**: a churned patch on the water at each fall's foot, `across`
+ *   the fall's half-width times this, `along` world units out from the bank,
+ *   `alpha` at its heart.
+ * - **`mist`**: `puffs` soft cards a fall, turned to the lens, spread over
+ *   its foot, each `size` world units, rising `rise` units over a life of
+ *   `period` seconds and fading in and out; `alpha` at its peak, `white` the
+ *   share of white over the foam's colour.
+ * - Reduced motion: the scene's clock holds at 0, so the sheet is still and
+ *   the mist stands where its life began, never moving.
+ */
+export const CAMP_3D_FALLS = {
+    sheets: [
+        { x: -0.233, half: 0.056 },
+        { x: 0.056, half: 0.059 },
+        { x: 0.298, half: 0.054 },
+    ],
+    profile: [[0.486, 0.262], [0.475, 0.306], [0.445, 0.334]] as readonly (readonly [number, number])[],
+    lift: 0.025,
+    step: 0.06,
+    run: 2.4,
+    under: 0.04,
+    flow: { speed: 1.6, across: 7, along: 1.5, alpha: [0.5, 0.9], light: 0.22 },
+    foam: { across: 1.7, along: 0.42, alpha: 0.85 },
+    mist: { puffs: 4, size: 0.42, rise: 0.55, period: 4.2, alpha: 0.3, white: 0.45 },
+    renderOrder: 3,
+} as const;

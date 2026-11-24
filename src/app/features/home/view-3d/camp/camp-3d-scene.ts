@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
 import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -50,6 +51,7 @@ import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import type * as Camp3dVfxChunk from './camp-3d-vfx';
+import type * as Camp3dFallsChunk from './camp-3d-falls';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -59,7 +61,7 @@ import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
-import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
+import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
@@ -297,6 +299,11 @@ export class Camp3dScene {
     private groundStepScale: number;
     /** The camp's water: the west pond, and any pool inside the camp (`CampWorld.waters`). */
     private readonly waters: readonly CampPond[];
+    /** The pieces with falls painted on (`CAMP_FALLS_KIND`, the Spring's ledge): none, no falls chunk. */
+    private readonly ledges: readonly SceneryPlacement[];
+    /** Their falls, moving, once the chunk lands (`updateFalls`). */
+    private falls: Camp3dFallsChunk.CampFalls | null = null;
+    private fallsLoading: Promise<void> | null = null;
     /** The biome's shaft of light (the Spring's), or none. */
     private readonly lightColumn: CampLightColumn | null;
     /** The ways off the camp, marked (`PlotFacts.exits`). */
@@ -489,6 +496,7 @@ export class Camp3dScene {
             // The authored landscaping, worked out first: a piece on a painted
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
+            this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
             // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there.
             const keepOut = campCoverKeepOut(this.facts, this.world);
             this.foliage = new CampFoliage(
@@ -570,6 +578,7 @@ export class Camp3dScene {
                 sceneryPlacements,
                 this.models,
                 () => {
+                    this.updateFalls();
                     this.foliage.setKeepOut(this.scenery.keepOut());
                     this.wildFlowers?.setKeepOut(this.scenery.keepOut());
                     this.refreshLensBounds();
@@ -1010,6 +1019,7 @@ export class Camp3dScene {
         this.foliage.dispose();
         this.grass.dispose();
         this.wildFlowers?.dispose();
+        this.falls?.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
         this.exits.dispose();
@@ -1041,6 +1051,7 @@ export class Camp3dScene {
         return [
             this.look.sky,
             ...this.waters.map(water => water.mesh),
+            ...(this.falls?.meshes ?? []),
             ...(this.lightColumn ? [this.lightColumn.mesh] : []),
             ...this.exits.hiddenFromAo,
             ...(this.snowfall ? [this.snowfall.points] : []),
@@ -1073,6 +1084,7 @@ export class Camp3dScene {
         this.tint.copy(look.actorTint);
         this.snowfall?.setTint(this.tint);
         for (const water of this.waters) water.setLook(look);
+        this.falls?.setLook(look);
         this.lightColumn?.setTime(blend);
         this.exits.setTime(blend);
         this.props.setFireTime(blend);
@@ -1135,6 +1147,7 @@ export class Camp3dScene {
         this.snowfall?.applyGraphics(settings);
         // The water's camp-scale detail: Medium and up (a define; Low and the software row keep today's cost).
         for (const water of this.waters) water.applyGraphics(settings);
+        this.updateFalls();
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
@@ -1291,6 +1304,41 @@ export class Camp3dScene {
         return import('./camp-3d-vfx');
     }
 
+    /**
+     * The falls over each ledge's painted ones (`camp-3d-falls.ts`, their
+     * own chunk): asked for the first time a setting draws them (the water
+     * detail's rule, Medium up; never on Low or the software row), drawn
+     * only while a ledge's model stands. A chunk that fails is asked again.
+     */
+    private updateFalls(): void {
+        const on = this.graphics.foliageDensity >= CAMP_3D_WATER.detail.fromDensity;
+        if (on && this.ledges.length > 0 && !this.fallsLoading) {
+            this.fallsLoading = this.loadFalls().then(
+                chunk => {
+                    if (this.disposed) return;
+                    this.falls = new chunk.CampFalls(this.ledges, this.world, campBiome(this.facts.terrainId).water);
+                    this.falls.setLook(this.look);
+                    this.scene.add(this.falls.group);
+                    this.updateFalls();
+                },
+                () => {
+                    this.fallsLoading = null;
+                },
+            );
+        }
+        if (this.falls) this.falls.group.visible = on && this.scenery.standingPieces().some(p => p.kind === CAMP_FALLS_KIND);
+    }
+
+    /** The falls' chunk; a spec hands in its own. */
+    protected loadFalls(): Promise<typeof Camp3dFallsChunk> {
+        return import('./camp-3d-falls');
+    }
+
+    /** Settles once the falls' chunk landed or failed; at once with none asked for. */
+    fallsSettled(): Promise<void> {
+        return this.fallsLoading ?? Promise.resolve();
+    }
+
     /** Settles once the fires' particles stand: their chunk landed or failed; at once with none asked for. */
     vfxSettled(): Promise<void> {
         return this.props.fireVfxSettled();
@@ -1440,6 +1488,7 @@ export class Camp3dScene {
         this.uniforms.uTime.value = seconds;
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
         for (const water of this.waters) water.setTime(seconds);
+        this.falls?.setTime(seconds);
         this.lightColumn?.setClock(seconds);
         this.exits.setClock(seconds);
         this.clouds?.setClock(seconds);
