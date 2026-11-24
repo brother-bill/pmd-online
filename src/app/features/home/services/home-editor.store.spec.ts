@@ -8,7 +8,8 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, LAYOUT_RULES_VERSION, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
+import { home3dPieces } from '../view-3d/home/home-3d-layout';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
 import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatch-fit.config';
@@ -2609,5 +2610,116 @@ describe('HomeEditorStore — a piece 3D cannot draw goes back on the switch (#4
         expect(await placing).toBe(true);
         expect(store.putBackHiddenIn3d()).toBe(true);
         expect(store.heldFurnitureId()).toBeNull();
+    });
+});
+
+describe('HomeEditorStore — a layout from newer placement rules (#4859)', () => {
+    const newer = LAYOUT_RULES_VERSION + 1;
+    /**
+     * Rows a later build wrote under looser rules: a vase standing on the
+     * floor with no table under it (`needs-surface` today), and a table
+     * turned and raised. Key order, a height, a layer the registry would
+     * not pick and fields this build has never heard of, all as stored.
+     */
+    const vase = () => ({ rules: newer, tilt: 12, instanceId: 'vase-7', furnitureId: 'vase', x: 3, y: 3, z: 0.5, rot: 0, layer: 'surface' });
+    const table = () => ({ instanceId: 'table-8', furnitureId: 'table', x: 5, y: 3, rot: 1, layer: 'object', z: 1, rules: newer, stack: ['vase-7'] });
+    /** Today's row, with a height a later build gave it. */
+    const lamp = () => ({ instanceId: 'lamp-1', furnitureId: 'lamp', x: 1, y: 2, rot: 0, layer: 'object', z: 2 });
+    const rows = (save: FakeSave) => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+        .find(room => room.id === 'main')!.placed;
+    const seed = (save: FakeSave) => {
+        save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [vase(), lamp(), table()] }] };
+        stock(save, 'lamp', 1);
+    };
+
+    it('survives the load and its reconcile byte for byte, and is drawn', async () => {
+        const { save, store, markDirty } = setup(seed);
+        const before = JSON.stringify(save.home);
+        const take = vi.spyOn(save, 'takeHomeItem');
+        const write = vi.spyOn(save, 'updateHome');
+
+        await store.loadForView();
+
+        expect(JSON.stringify(save.home)).toBe(before);
+        expect(take).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled();
+        expect(store.reconciliationNotice()).toBeNull();
+        const placed = store.rooms()[0].placed;
+        expect(JSON.stringify(placed[0])).toBe(JSON.stringify(vase()));
+        expect(JSON.stringify(placed[2])).toBe(JSON.stringify(table()));
+        // Today's row is rebuilt as before, and keeps its height.
+        expect(placed[1]).toEqual(lamp());
+        // The 3D room has a piece for each; the 2D room draws every row the store holds.
+        expect(home3dPieces(store.rooms()[0]).map(piece => piece.instanceId)).toEqual(['vase-7', 'lamp-1', 'table-8']);
+    });
+
+    it('is refused when lifted, turned or put away, in words, and nothing moves', async () => {
+        const { save, store } = setup(seed);
+        await store.openEditor();
+        const home = JSON.stringify(save.home);
+        const rooms = structuredClone(store.rooms());
+        const storage = structuredClone(save.storage);
+        const refused = (itemKey: string) => expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.newer-rules', tone: 'refusal', itemKey,
+        });
+
+        for (const [cell, itemKey] of [[{ x: 3, y: 3 }, 'story.home.furniture.vase'], [{ x: 6, y: 4 }, 'story.home.furniture.table']] as const) {
+            store.setCursor(cell);
+            expect(store.lift()).toBe(false);
+            refused(itemKey);
+            expect(store.lifting()).toBe(false);
+            expect(store.heldFurnitureId()).toBeNull();
+            expect(await store.rotatePlaced()).toBe(false);
+            refused(itemKey);
+            expect(await store.putAway()).toBe(false);
+            refused(itemKey);
+            // Enter / pad A with empty hands is a lift too.
+            expect(await store.confirm()).toBe(false);
+            refused(itemKey);
+        }
+
+        expect(JSON.stringify(save.home)).toBe(home);
+        expect(store.rooms()).toEqual(rooms);
+        expect(save.storage).toEqual(storage);
+        // Today's piece beside them still lifts.
+        store.setCursor({ x: 1, y: 2 });
+        expect(store.lift()).toBe(true);
+    });
+
+    it('is saved back exactly as stored when the player changes something else', async () => {
+        const { save, store } = setup(seed);
+        await store.openEditor();
+        store.select('lamp');
+        expect(await store.placeAt({ x: 3, y: 1 })).toBe(true);
+
+        const saved = rows(save);
+        expect(saved).toHaveLength(4);
+        expect(JSON.stringify(saved[0])).toBe(JSON.stringify(vase()));
+        expect(JSON.stringify(saved[2])).toBe(JSON.stringify(table()));
+        expect(saved[1]).toEqual(lamp());
+    });
+
+    it('is found under the cursor on a layer this build has no name for', async () => {
+        const raised = { ...vase(), layer: 'shelf' };
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [raised] }] };
+        });
+        await store.openEditor();
+        expect(JSON.stringify(store.rooms()[0].placed[0])).toBe(JSON.stringify(raised));
+        store.setCursor({ x: 3, y: 3 });
+        expect(store.lift()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.newer-rules');
+        expect(JSON.stringify(rows(save)[0])).toBe(JSON.stringify(raised));
+    });
+
+    it("forces today's layer back on a row stamped with these rules, as before", async () => {
+        const { store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { ...lamp(), layer: 'surface', rules: LAYOUT_RULES_VERSION, tilt: 12 },
+            ] }] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([lamp()]);
     });
 });
