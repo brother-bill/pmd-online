@@ -15,9 +15,10 @@ import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } fr
  *   + .05 sin(5.3t)`, times the time of day's factor;
  * - a glow sprite over it;
  * - the flame licking up off the logs (`CampFlame`), embers that climb
- *   higher and a few soft smoke puffs, which are the effects chunk's
- *   (`camp-3d-vfx.ts`, `CampFireParticles`) and join the fire when that
- *   chunk lands.
+ *   higher and a thin smoke column (`CampSmokeColumn`), which are the
+ *   effects chunk's (`camp-3d-vfx.ts`, `CampFireParticles`) and join the
+ *   fire when that chunk lands. The fire hands them its time of day and
+ *   its step's seconds: the smoke takes the light and the wind from them.
  *
  * The light is here, not in the chunk, on purpose: the scene's light count
  * decides which lit programs compile (`Camp3dScene.relightPrograms`), so a
@@ -50,6 +51,10 @@ export interface CampFireParticles {
     readonly layers: readonly THREE.Object3D[];
     /** Show them for the fire's state: lit (`alive`) or not, and motion held (`still`) or not. */
     show(alive: boolean, still: boolean): void;
+    /** The light by time of day (the smoke's color, opacity and fire-lit foot). */
+    setTimeOfDay(blend: CampTimeBlend): void;
+    /** This draw's seconds, the clock's own (0 while motion is held): the smoke's wind. */
+    step(seconds: number): void;
     dispose(): void;
 }
 
@@ -84,6 +89,7 @@ export class CampFire {
     private readonly clock: CampFireClock = { time: { value: 0 }, px: { value: 600 } };
     private particles: CampFireParticles | null = null;
     private factor: number = CAMP_3D_VFX.fire.timeFactor[CAMP_3D.look.defaultTime];
+    private blend: CampTimeBlend = asCampTimeBlend(CAMP_3D.look.defaultTime);
     private alive = true;
     private still = false;
     private disposed = false;
@@ -124,6 +130,8 @@ export class CampFire {
         const particles = chunk.campFireParticles(this.seed, this.clock);
         this.particles = particles;
         for (const layer of particles.layers) this.group.add(layer);
+        particles.setTimeOfDay(this.blend);
+        particles.step(this.clock.time.value);
         particles.show(this.alive, this.still);
     }
 
@@ -147,10 +155,12 @@ export class CampFire {
         return changed;
     }
 
-    /** The light and the glow by time of day, mixed by the blend. */
+    /** The light, the glow and the smoke by time of day, mixed by the blend. */
     setTimeOfDay(time: CampTimeOfDay | CampTimeBlend): void {
-        this.factor = mixByTime(CAMP_3D_VFX.fire.timeFactor, asCampTimeBlend(time));
+        this.blend = asCampTimeBlend(time);
+        this.factor = mixByTime(CAMP_3D_VFX.fire.timeFactor, this.blend);
         this.glow.material.opacity = CAMP_3D_VFX.fire.glow.opacity * Math.min(1, this.factor);
+        this.particles?.setTimeOfDay(this.blend);
     }
 
     /** The point size's scale: the drawing buffer's height over the lens's half-angle, as the slice sizes its points. */
@@ -158,7 +168,7 @@ export class CampFire {
         this.clock.px.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)));
     }
 
-    /** One draw: the flicker and the flame's and particles' clock, the rAF seconds and nothing else. Reduced motion holds both. */
+    /** One draw: the flicker and the flame's and particles' clock (the smoke's wind too), the rAF seconds and nothing else. Reduced motion holds both. */
     step(seconds: number, reducedMotion: boolean): void {
         if (reducedMotion !== this.still) {
             this.still = reducedMotion;
@@ -166,6 +176,7 @@ export class CampFire {
         }
         const t = reducedMotion ? 0 : seconds;
         this.clock.time.value = t;
+        this.particles?.step(t);
         const fire = CAMP_3D_VFX.fire;
         const flicker = reducedMotion ? 0.9 : 0.82 + 0.1 * Math.sin(13.1 * t) + 0.06 * Math.sin(27.3 * t) + 0.05 * Math.sin(5.3 * t);
         this.light.intensity = fire.light.intensity * this.factor * flicker;
