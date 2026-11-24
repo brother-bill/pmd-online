@@ -12,6 +12,7 @@ import { FURNITURE_3D_FIT } from '../lib/furniture-3d-fit';
 import { FURNITURE_3D_HEIGHTS, furniture3dFlatModelWorld } from '../config/furniture-3d-heights.config';
 import { camp3dPieceModelId, camp3dPrefetchModelIds } from '../lib/camp-model-ids';
 import { furniture3dCoverage } from '../lib/furniture-3d-coverage';
+import type { PlotFacts } from '../services/camp-3d-walk.service';
 import type { Home3dSheetLookup } from './home/home-3d-art';
 import { Camp3dProps, camp3dStandYardModel, camp3dYardPieces, type Camp3dModelSource } from './camp/camp-3d-props';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostModels } from './home/home-3d-cursor';
@@ -203,7 +204,9 @@ describe('Camp3dProps — a flat row stands its model or nothing', () => {
     const blossom = item('carpet_blossom', 0, 4);
     const mat = item('fiber_mat', 5, 5);
     const YARD: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [weeds, blanket, blossom, mat] };
-    const facts = { terrainId: 'forest' as const, painting: { key: 'forest-below', image: null, w: 320, h: 320 }, yardOrigin: FLAT_YARD_ORIGIN, yard: YARD };
+    const facts: PlotFacts = {
+        terrainId: 'forest', painting: { key: 'forest-below', image: null, w: 320, h: 320 }, yardOrigin: FLAT_YARD_ORIGIN, yard: YARD, house: null, sign: null,
+    };
 
     /** What of a piece is in the group now: its picture or its model. */
     const drawn = (props: Camp3dProps, id: string): THREE.Object3D[] => {
@@ -413,7 +416,7 @@ describe('a truly flat rug drawn at the 2D view\'s slant, stretched to its footp
             expect(piece.x, id).toBeCloseTo(centre.x, 12);
             expect(piece.z, id).toBeCloseTo(centre.z, 12);
             // The art is shallower than its footprint: that is the slant the stretch undoes.
-            expect(def.art.h * HOME_3D_WORLD_PER_PX, id).toBeLessThan(piece.h);
+            expect(def.art!.h * HOME_3D_WORLD_PER_PX, id).toBeLessThan(piece.h);
         }
     });
 
@@ -421,7 +424,7 @@ describe('a truly flat rug drawn at the 2D view\'s slant, stretched to its footp
         const placed = item('rug_long', 2, 3);
         const def = getFurnitureDef('rug_long')!;
         const piece = home3dPiece(layout, placed)!;
-        expect(piece.h).toBeCloseTo(def.art.h * HOME_3D_WORLD_PER_PX, 12);
+        expect(piece.h).toBeCloseTo(def.art!.h * HOME_3D_WORLD_PER_PX, 12);
         const front = gridToWorld(homeGrid(layout), 0, 3 + def.footprint.h).z;
         expect(piece.z + piece.h / 2).toBeCloseTo(front, 12);
     });

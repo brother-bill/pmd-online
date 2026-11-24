@@ -143,6 +143,8 @@ const blanket = await testBlanket();
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--mute-audio'] });
 try {
     const page = await browser.newPage({ baseURL: BASE, viewport: VIEWPORT });
+    // SwiftShader is slow to load the build a second time on a busy box.
+    page.setDefaultNavigationTimeout(180_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     page.on('pageerror', error => console.log('pageerror', error.message));
     let asked = 0;

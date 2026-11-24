@@ -152,8 +152,8 @@ describe('FLAT_FURNITURE_3D', () => {
             const def = FURNITURE_REGISTRY[id];
             expect(def.layer, id).toBe('rug');
             // Shallower than its footprint, which is what the stretch makes good.
-            expect(def.art.h, id).toBeLessThan(def.footprint.h * 16);
-            expect(def.art.w, id).toBe(def.footprint.w * 16);
+            expect(def.art!.h, id).toBeLessThan(def.footprint.h * 16);
+            expect(def.art!.w, id).toBe(def.footprint.w * 16);
         }
     });
 });
