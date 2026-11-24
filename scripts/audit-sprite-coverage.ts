@@ -3,8 +3,11 @@
  * the CDN and print the missing dex numbers for sprite-coverage.ts.
  *
  * Run: node --experimental-strip-types scripts/audit-sprite-coverage.ts
+ * Env: ASSET_BASE_URL (default https://assets.tahatime.com).
  */
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+import { assetBase } from './assets/asset-base.ts';
+
+const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
 const CONCURRENCY = 25;
 

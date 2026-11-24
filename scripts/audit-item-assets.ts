@@ -30,8 +30,9 @@
 import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
 import { RECIPES, dishTexture } from '../src/app/shared/config/cafe/recipes.config.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 
 if (process.env['SKIP_CDN'] === '1') {
     console.log('SKIP_CDN=1 — skipping texture HEAD checks');

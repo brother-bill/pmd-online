@@ -93,6 +93,7 @@ import type { BoxCut, ProjectionAudit, Silhouette } from '../src/app/features/ho
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { RgbaImage } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import type { PlacedItem } from '../src/app/shared/lib/home-layout/placement.ts';
+import { assetBase } from './assets/asset-base.ts';
 
 type Rot = PlacedItem['rot'];
 
@@ -100,7 +101,7 @@ const APP = join(import.meta.dirname, '..');
 const OUT_JSON = join(APP, 'docs/art/furniture-projection-audit.json');
 const SHEET_DIR = join(APP, 'node_modules/.cache/projection-contact');
 const MANIFEST_FIXTURE = join(APP, 'src/testing/fixtures/objects-manifest.json');
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 
 const args = process.argv.slice(2);
 const fromIndex = args.indexOf('--from');
