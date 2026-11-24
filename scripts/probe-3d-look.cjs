@@ -64,11 +64,12 @@ const BASE = process.argv[2] || 'http://127.0.0.1:4201';
 const OUT = path.resolve(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis'));
 const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-3d-look-raw');
 /**
- * Small, because under SwiftShader High draws a frame in ~20 s at 1280×720
- * (2026-11-24, fleet box). Every change here takes effect on the next drawn
- * frame (a switch, a pin, a hide), so `SETTLE` frames after one is enough.
+ * Small, because under SwiftShader (4 CPUs, 2026-11-24, fleet box) a capture
+ * at High took ~3 minutes at 960×540, its GTAO, bloom and 4x MSAA paid per
+ * pixel. Every change here takes effect on the next drawn frame (a switch, a
+ * pin, a hide), so `SETTLE` frames after one is enough.
  */
-const VIEWPORT = { width: 960, height: 540 };
+const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 640), height: Number(process.env.PROBE_HEIGHT || 360) };
 const SETTLE = Number(process.env.PROBE_SETTLE || 2);
 const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 /** Auto under SwiftShader is the software row; Ultra is left out (it never drew in time there, doc 79 §2). */
@@ -420,7 +421,7 @@ function delta(a, b) {
 }
 
 let sheetPage = null;
-/** Two captures side by side, half size, labelled, as one JPEG: the committed pair. */
+/** Two captures side by side, labelled, as one JPEG: the committed pair. */
 async function pair(page, leftFile, rightFile, outFile, title, flip) {
     sheetPage ??= await page.context().browser().newPage();
     const left = fs.readFileSync(leftFile).toString('base64');
@@ -428,7 +429,7 @@ async function pair(page, leftFile, rightFile, outFile, title, flip) {
     const jpeg = await sheetPage.evaluate(async ([l, r, title, flip]) => {
         const load = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
         const [a, b] = await Promise.all([load(`data:image/png;base64,${l}`), load(`data:image/png;base64,${r}`)]);
-        const w = a.width / 2, h = a.height / 2, bar = 26;
+        const w = a.width, h = a.height, bar = 26;
         const canvas = Object.assign(document.createElement('canvas'), { width: w * 2 + 4, height: h + bar });
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#111';
