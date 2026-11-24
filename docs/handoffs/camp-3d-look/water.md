@@ -95,14 +95,17 @@ was taken with the same shader values, `CAMP_3D_WATER` as committed.
   reflection 0.08, rising at grazing angles, times 0.42; broad 0.09; glint
   1.2.
 
-## Verification (after merging origin/main: the light rig, flame, smoke and furniture provenance)
+## Verification (on the branch with origin/main merged: the light rig, flame, smoke and furniture provenance)
 
-- `pnpm run test`: 1,669 files and 31,121 tests passed, 17 skipped, on the
-  tree with the light rig merged. The later two merges (smoke, furniture
-  provenance) merged cleanly; see the rows below for what was re-run on them.
+- `pnpm run test`: 1,669 files, 31,127 tests passed, 17 skipped, on the
+  final merged tree.
 - `pnpm run lint`: passes. `pnpm run typecheck`: passes.
-- `pnpm run test:dir src/app/features/home/view-3d/camp`: 1,029 passed.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: passes. The
+  cover, ground cover and scene specs time out at 5 s while a SwiftShader
+  capture runs beside them, and pass on a quiet box.
 - `pnpm run test:dir src/app/features/fishing`: 251 passed (the lake is
   unchanged; `shared/lib/three/water-shaders.ts` is untouched).
 - The new GLSL compiled and drew in Chromium (SwiftShader) on the High
   path, at every time of day. The Low path was not drawn in a browser.
+- The pictures were taken on the bundle built before the smoke and
+  furniture merges. Neither touches the water or the camps without a fire.
