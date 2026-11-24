@@ -10,7 +10,7 @@ import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
-import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
+import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, furniture3dTuck, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, home3dShell, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -158,7 +158,14 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
     // of its host's top, any other on its footprint's middle, its top held by the height table.
     const plan = furniture3dSpotPlan(room, item, def, flower !== null);
-    const at = gridToWorld(homeGrid(room), plan.col, plan.row);
+    // The picture's height on every kind. A box's own `height` is only its front strip
+    // (the picture less its top face), which stood a low, deep piece (a pool table, a
+    // chest) at a fraction of its footprint.
+    // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
+    // A chair pulled up to a table is drawn in under it (`furniture3dTuck`); its cell stays put.
+    const tuck = flower || flat ? null : furniture3dTuck(room, item, def, { defs, modelId, maxH });
+    const at = gridToWorld(homeGrid(room), plan.col + (tuck?.col ?? 0), plan.row + (tuck?.row ?? 0));
     return {
         instanceId: item.instanceId,
         modelId,
@@ -168,11 +175,7 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
         d: plan.d,
         rot: item.rot,
         heading: poseHeading(item),
-        // The picture's height on every kind. A box's own `height` is only its front strip
-        // (the picture less its top face), which stood a low, deep piece (a pool table, a
-        // chest) at a fraction of its footprint.
-        // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
-        maxH: (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h,
+        maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
         ...(plan.walls ? { walls: plan.walls } : {}),

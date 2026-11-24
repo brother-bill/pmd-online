@@ -35,7 +35,7 @@ import {
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
-import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { furniture3dSpotPlan, furniture3dTuck } from '../../lib/furniture-3d-fit';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
@@ -225,16 +225,20 @@ function yardModelSlot(
     if (!id || !def) return null;
     // The room's plan for it (`furniture3dSpotPlan`): where it stands, and the heights and seat it is held to.
     const plan = furniture3dSpotPlan(yard, item, def, flower !== null);
-    const centre = field.toWorld(origin.x + plan.col * CELL_PX, origin.y + plan.row * CELL_PX);
+    const flat = !flower && flatModelAsk(def) === id;
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
+    // A chair pulled up to a table is drawn in under it, on the ground there (`furniture3dTuck`); its cell stays put.
+    const tuck = flower || flat ? null : furniture3dTuck(yard, item, def, { defs, modelId: id, maxH });
+    const col = plan.col + (tuck?.col ?? 0);
+    const row = plan.row + (tuck?.row ?? 0);
+    const centre = field.toWorld(origin.x + col * CELL_PX, origin.y + row * CELL_PX);
     const rot = item.rot;
     const heading = poseHeading(item);
-    const flat = !flower && flatModelAsk(def) === id;
     // A bed stands one plant a cell at its row's size; an own-size row (the fence) at its row's too.
     const bed = flower !== null || asCrop(item) !== undefined;
     const sized = furniture3dFitRow(id).ownSize === true && MODEL_REGISTRY[id as ModelId]?.fitted !== true;
     const fitted = flat || (!bed && !sized);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
-    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
     const spot: Home3dModelSpot = {
         instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
