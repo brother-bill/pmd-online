@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { FURNITURE_FAMILIES, furnitureFamily, furnitureFamilyClaims, type FurnitureFamily } from './furniture-family';
+import {
+    FURNITURE_FAMILIES,
+    furnitureFamily,
+    furnitureFamilyClaims,
+    ROOM_SET_FAMILIES,
+    type FurnitureFamily,
+} from './furniture-family';
 import { FURNITURE_REGISTRY } from './furniture-registry';
 
 const IDS = Object.keys(FURNITURE_REGISTRY);
@@ -15,9 +21,25 @@ describe('furnitureFamily', () => {
         expect(problems).toEqual([]);
     });
 
-    it('leaves no family empty, so every sheet the audit draws has a piece on it', () => {
+    it('leaves no family empty but an approved set whose rows have not landed yet', () => {
         const used = new Set(IDS.map(id => furnitureFamily(id)));
-        expect(FURNITURE_FAMILIES.filter(family => !used.has(family))).toEqual([]);
+        const waiting = new Set<FurnitureFamily>(ROOM_SET_FAMILIES);
+        expect(FURNITURE_FAMILIES.filter(family => !used.has(family) && !waiting.has(family))).toEqual([]);
+    });
+
+    it.each<[string, FurnitureFamily]>([
+        ['burrow_headboard_shelf', 'burrow'],
+        ['hearth_chimney_hood', 'hearth'],
+        ['chart_globe_stand', 'chart'],
+        ['brook_water_heater', 'brook'],
+        ['ember_chimney_breast', 'ember'],
+    ])('claims an approved set\'s new row by its prefix already: %s is %s', (id, family) => {
+        expect(furnitureFamilyClaims(id)).toEqual([family]);
+    });
+
+    it('has no row today that a set prefix would take from its family', () => {
+        const prefixes = ROOM_SET_FAMILIES.map(family => `${family}_`);
+        expect(IDS.filter(id => prefixes.some(prefix => id.startsWith(prefix)))).toEqual([]);
     });
 
     it('lists each family once', () => {

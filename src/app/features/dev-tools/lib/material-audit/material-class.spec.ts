@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MATERIAL_AUDIT, type MaterialClass, type MaterialClassRules } from '../../config/material-audit.config';
-import { rgbToLab, type Rgb } from './cielab';
+import { rgbToLab, type Rgb } from '../../../../shared/lib/color/cielab';
 import { classifyMaterial } from './material-class';
 
 describe('classifyMaterial', () => {

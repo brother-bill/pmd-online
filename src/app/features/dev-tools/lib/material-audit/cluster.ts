@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 
-import { deltaE, rgbToLab, type Lab, type Rgb } from './cielab';
+import { deltaE, rgbToLab, type Lab, type Rgb } from '../../../../shared/lib/color/cielab';
 
 /**
  * The material audit's clustering: a model's albedo pixels, the backdrop
