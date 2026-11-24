@@ -33,8 +33,9 @@ import {
 import { INTRO_BGM, MENU_BGM, TITLE_BGM, musicTrackPath } from '../src/app/shared/config/music-registry.ts';
 import { UI_SFX_ASSETS } from '../src/app/shared/config/ui-sfx.config.ts';
 import { MENU_BORDER_PATH } from '../src/app/shared/config/menu-border.config.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 
 if (process.env['SKIP_CDN'] === '1') {
     console.log('SKIP_CDN=1 — skipping boot asset HEAD checks');
