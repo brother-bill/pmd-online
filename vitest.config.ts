@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
-import { vitestWorkers } from '../../config/test-workers.mjs';
+import { vitestWorkers } from './config/test-workers.mjs';
 import { UnitProfileReporter } from './vitest-profile-reporter';
 import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
 
@@ -18,8 +18,10 @@ import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
  * `WORKER_HEAP_LIMIT_BYTES` (`vitest-recycling-pool.ts` says why and what it
  * measured), and the worker count, sized to the CPUs the cgroup grants rather
  * than the cores the host reports, and to the memory left on the box. The
- * sizing is shared by every vitest config in the workspace and lives in the
- * superproject's `config/test-workers.mjs`, which says why 23 workers on a
+ * sizing is shared by every vitest config in the workspace and lives in
+ * `config/test-workers.mjs`, this app's byte-for-byte copy of the
+ * superproject's (its `scripts/config-copies/check-copies.mjs` compares
+ * them), which says why 23 workers on a
  * 4-CPU quota turned 65ms specs into 5s timeouts, and why 23 workers on a box
  * with no quota killed two automated agent jobs with exit 134. It prints one
  * `[vitest.config]` line per run, ending in which limit won: a log showing 23

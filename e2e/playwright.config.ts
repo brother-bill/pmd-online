@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { refuseE2eInFleetAgentJob } from '../../../config/fleet-e2e-guard.mjs';
+import { refuseE2eInFleetAgentJob } from '../config/fleet-e2e-guard.mjs';
 import { CI_GLOBAL_TIMEOUT_MINUTES } from './reporters/suite-budget-core';
 
 // Fleet agent jobs leave e2e to CI; see the guard's header.

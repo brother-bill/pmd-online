@@ -52,8 +52,8 @@ const fs = require('node:fs');
 const APP = path.resolve(__dirname, '..');
 const ROOT = path.resolve(APP, '../..');
 const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
-const C = require(path.resolve(ROOT, 'libs/pmd-contracts/dist/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
+const C = require('@singularity/pmd-contracts');
 const EN = require(path.resolve(APP, 'public/i18n/en.json'));
 
 // ─── arguments ───

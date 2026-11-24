@@ -18,7 +18,7 @@ import { Dex } from '@pkmn/dex';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
-import { DEFAULT_BOARD_DUNGEONS } from '../../../libs/pmd-contracts/src/mission.ts';
+import { DEFAULT_BOARD_DUNGEONS } from '@singularity/pmd-contracts';
 import { assetBase } from './assets/asset-base.ts';
 
 const ASSET_BASE = assetBase();

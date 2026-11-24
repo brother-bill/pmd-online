@@ -23,9 +23,7 @@ const path = require('node:path');
 const { chromium } = require(
     path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
 );
-const { openApp, playFromMenu, enterDungeon } = require(
-    path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'),
-);
+const { openApp, playFromMenu, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || 'docs/review/menu-chrome';

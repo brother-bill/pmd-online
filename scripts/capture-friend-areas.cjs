@@ -56,7 +56,7 @@ const fs = require('node:fs');
 const APP = path.resolve(__dirname, '..');
 const ROOT = path.resolve(APP, '../..');
 const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
 
 // ─── arguments ───
 
