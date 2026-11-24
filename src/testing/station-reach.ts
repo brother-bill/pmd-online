@@ -2,7 +2,6 @@ import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
 import { HOUSES, type HouseDef } from '../app/shared/config/home/house-registry';
-import { FRIEND_PLOT_SIGNS } from '../app/features/home/config/friend-plots';
 import { waresStallBox, waresStallCollider, waresStallFor } from '../app/features/home/config/wares-stall';
 import { terrainObstacles } from './home-zone-maps';
 import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
@@ -181,7 +180,7 @@ const fitted = new Map<string, PlotHouse>();
  * its own model's ground (`withHouseModel`), at the size that keeps the
  * camp's routes open (`fitHouseModel`), read off the camp's frozen map with
  * the walk-ups the scene hands it (the sign, the pond on a camp with water,
- * the friend-plot signs, Sudowoodo's stall). Memoized: each fit floods the map.
+ * Sudowoodo's stall). Memoized: each fit floods the map.
  */
 export function campHouse(id: TerrainId, door: MapPoint, house: HouseDef): PlotHouse {
     const key = `${id}|${door.x},${door.y}|${house.id}`;
@@ -198,7 +197,7 @@ export function campHouse(id: TerrainId, door: MapPoint, house: HouseDef): PlotH
         house: plotHouse,
         map: { colliders: stall ? [...fixture.colliders, waresStallCollider(stall)] : fixture.colliders, widthPx: fixture.mapWidth, heightPx: fixture.mapHeight },
         spawn: marker('spawn') ?? door,
-        stations: [marker('sign'), pond, ...(FRIEND_PLOT_SIGNS[id] ?? []), stall].filter((point): point is MapPoint => point !== undefined),
+        stations: [marker('sign'), pond, stall].filter((point): point is MapPoint => point !== undefined),
         exit: fixture.exits?.find(rect => rect.name === 'hub'),
     });
     const out = scaleHouseModel(plotHouse, scale);

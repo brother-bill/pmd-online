@@ -333,7 +333,8 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
     const detail = { cover: 1, reach: 40 };
 
     it('lines each fence box with stand-in rocks on every setting, each inside its box', () => {
-        const solids = placements.filter(p => p.solid);
+        // A run's panels share their piece's box (`sceneryPanels`): five fence boxes, however many panels.
+        const solids = [...new Map(placements.filter(p => p.solid).map(p => [p.solid, p])).values()];
         expect(solids).toHaveLength(5);
         const inBox = (s: { x: number; z: number }) => solids.some(p => {
             const b = p.solid!;

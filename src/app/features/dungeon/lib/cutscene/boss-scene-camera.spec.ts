@@ -1,7 +1,7 @@
 import type { BossSceneCameraHost, BossSceneCameraTuning, SceneCamera } from './boss-scene-camera';
 import { BossSceneCamera } from './boss-scene-camera';
 import type { Cover, Rect } from './cutscene-framing';
-import { rectAround } from './cutscene-framing';
+import { rectAround, rectInClearView } from './cutscene-framing';
 
 const TILE = 24;
 const at = (tx: number, ty: number, w = 32, h = 40): Rect => rectAround((tx + 0.5) * TILE, (ty + 0.5) * TILE, w, h);
@@ -240,5 +240,49 @@ describe('BossSceneCamera', () => {
         await release;
         expect(state.refollows).toBe(0);
         expect(rig.holding).toBe(false);
+    });
+
+    describe('on a painted arena', () => {
+        // A 432 x 352 painting round the room, at (36, 28).
+        const PAINTING: Rect = { x: 36, y: 28, width: 432, height: 352 };
+
+        it('slides the framing onto the painting where nobody leaves the clear view', () => {
+            const plain = stage();
+            plain.rig.frame();
+            run(plain.rig, 800);
+            const { camera, rig, state } = stage({ stage: () => PAINTING });
+            state.covers = [];
+            rig.frame();
+            run(rig, 800);
+            const halfH = camera.height / camera.zoom / 2;
+            const halfW = camera.width / camera.zoom / 2;
+            expect(camera.centre.y - halfH).toBeGreaterThanOrEqual(PAINTING.y - 0.5);
+            expect(camera.centre.y + halfH).toBeLessThanOrEqual(PAINTING.y + PAINTING.height + 0.5);
+            expect(camera.centre.x - halfW).toBeGreaterThanOrEqual(PAINTING.x - 0.5);
+            expect(camera.centre.x + halfW).toBeLessThanOrEqual(PAINTING.x + PAINTING.width + 0.5);
+            for (const who of state.cast) expect(rectInClearView(who, rig.current!, { width: 1920, height: 1080, covers: [] })).toBe(true);
+        });
+
+        it('keeps everyone who speaks in the clear view under the story box', () => {
+            const { rig, state } = stage({ stage: () => PAINTING });
+            rig.frame();
+            run(rig, 800);
+            const view = { width: 1920, height: 1080, covers: state.covers };
+            for (const who of state.cast) expect(rectInClearView(who, rig.current!, view)).toBe(true);
+        });
+
+        it('eases the release onto where the bounds will hold the camera, not past the painting', async () => {
+            const low = { x: 10.5 * TILE, y: 15.5 * TILE };
+            const { camera, rig } = stage({ stage: () => PAINTING, leader: () => low });
+            rig.frame();
+            run(rig, 800);
+            const release = rig.release();
+            run(rig, 700);
+            await release;
+            // 216 / 2 = 108 above the painting's bottom edge, not on the leader.
+            expect(camera.zoom).toBe(5);
+            expect(camera.centre.y).toBeCloseTo(PAINTING.y + PAINTING.height - 108, 5);
+            expect(camera.centre.x).toBeCloseTo(low.x, 5);
+        });
     });
 });

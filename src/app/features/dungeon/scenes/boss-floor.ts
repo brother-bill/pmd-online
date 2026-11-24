@@ -1057,6 +1057,7 @@ export class BossFloor {
             speaker: () => this.bossSceneSpeaker(),
             leader: () => (this.host.player?.sprite ? { x: this.host.player.sprite.x, y: this.host.player.sprite.y } : null),
             refollow: () => this.host.followLeader(),
+            stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
         });
         const step = (_time: number, delta: number) => camera.step(delta);
         const pin = () => camera.pin();

@@ -10569,10 +10569,13 @@
                 "browse_aria": "Browse Friend Areas, from {{price}} Poké"
             },
             "sign": {
-                "prompt": "The sign points two ways. Where to?",
+                "prompt": "The sign points down the road. Where to?",
                 "camps": "Friend Areas",
                 "friends": "Visit a friend's home",
-                "stay": "Stay here"
+                "plots": "Friend plots",
+                "stay": "Stay here",
+                "plots-prompt": "Three plots stand beside this home. Which one?",
+                "back": "Back"
             },
             "resident": {
                 "label": "Talk to {{name}}",
@@ -17098,10 +17101,22 @@
             "show": "Show how every furniture row draws in 3D",
             "hide": "Hide the furniture list",
             "missingOnly": "Missing a model only",
+            "hiddenOnly": "Hidden in 3D only",
             "list": "Furniture rows",
             "count": "{{shown}} listed · {{missing}} of {{rows}} rows missing a model ({{awaiting}} with a slot waiting on its file) · {{modeled}} modeled · {{flat}} draw flat · {{emissive}} glow at night",
             "row": "{{name}} · room: {{room}} · yard: {{yard}}",
             "rowGlows": "{{name}} · room: {{room}} · yard: {{yard}} · glows at night",
+            "verdicts": "{{rows}} floor, rug and wall rows: {{flat}} flat pictures · {{panel}} wall panels · {{model}} models ({{awaiting}} awaiting a file) · {{hidden}} hidden in 3D",
+            "verdict": {
+                "flat": "flat picture",
+                "flatSlanted": "flat picture, stretched to its footprint",
+                "panelThin": "wall panel, thin",
+                "panelFramed": "wall panel, framed",
+                "panelRelief": "wall panel, relief",
+                "modelAwaiting": "model, awaiting its file",
+                "modelAwaitingMeanwhile": "model, awaiting its file ({{id}} stands meanwhile)",
+                "hidden": "hidden in 3D"
+            },
             "kind": {
                 "box": "box",
                 "turnaround": "turnaround",
@@ -17135,6 +17150,9 @@
                 "slot": "{{place}}: models/{{id}}.glb, {{status}}",
                 "stage": "{{place}}, {{stage}}: models/{{id}}.glb, {{status}}",
                 "meanwhile": "Draws as a {{picture}} until the model is in",
+                "meanwhileSlot": "{{place}}, meanwhile: models/{{id}}.glb, {{status}}",
+                "nothingMeanwhile": "Nothing draws until the model is in",
+                "hidden": "{{place}}: hidden in 3D. {{reason}}",
                 "draw": "{{place}}: {{draw}}"
             },
             "viewModel": "View model ({{id}})"

@@ -779,7 +779,8 @@ A signed-in friend buys a deed to one slot in that home world:
   Friends tab's **My deeds** list can still pack up or give up a deed without
   visiting; decoration permission and visit access do not gate those exits.
 - **Arrival:** take the world map's `home` path, a party invite, or
-  **Friends → My deeds → Visit**. A deed holder arrives at their own sign.
+  **Friends → My deeds → Visit**. A deed holder arrives at the host's road
+  sign, whose Friend plots row leads to their slot.
 
 _(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
 no room for three show houses beside a yard that grows to 13×13 cells, so
@@ -791,6 +792,15 @@ opens the slot as its own yard-shaped view in the house's room scene: model
 home `n`'s yard and house while unsold, the holder's pieces on a 9×9 lot
 once sold. Read-only for everyone in this ticket; live and model-home
 visits show no slots, having no account id to read them by.)_
+
+_(decided 2026-11-24, owner: the three slot signs are folded into the road
+sign's menu, so a camp shows one signpost instead of four. The road sign
+asks "Where to?" with a **Friend plots** row (beside Friend Areas and
+visiting at home, beside visiting on a visit whose road can be read); the row
+lists the three slots by their state ("For sale: plot n", or the holder's
+team) and Back, and each opens the same slot sign dialog with every action it
+had. `FRIEND_PLOT_SIGNS` and `friend-plot-reach.spec.ts` are gone with the
+signposts; no route, limit or price changed.)_
 
 _(shipped 2026-10-16, the decorate flow: a deed holder with "May decorate"
 furnishes their OWN slot from their own inventory, live or async.)_
