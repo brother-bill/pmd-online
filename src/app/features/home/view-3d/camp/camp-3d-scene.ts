@@ -424,6 +424,8 @@ export class Camp3dScene {
      * back to the follow.
      */
     private opening: { decided: boolean; leader: Camp3dActor | null } = { decided: false, leader: null };
+    /** What the foliage fade keeps in sight while the opening shot stands: the door, not the pivot. */
+    private readonly openingFocus = new THREE.Vector3();
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -1402,6 +1404,8 @@ export class Camp3dScene {
         const setback = house.modelSetbacks?.[camp3dHouseModelId(house)];
         const depth = setback !== undefined ? setback * 2 * scale : at.w;
         const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
+        const [door] = campOpeningSights(feet, at);
+        this.openingFocus.set(door.x, door.y, door.z);
         const lens = campShotLens(this.camera.aspect * (1 - this.inset));
         // A tree between the pulled-back lens and the door is a shot to pass
         // over, and so is a lens the clear arm would pull in (`keepLensClear`).
@@ -1409,7 +1413,7 @@ export class Camp3dScene {
         const { margin } = CAMP_3D.cameraClear.arm;
         return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens,
             campOpeningSights(feet, at),
-            (from, to) => insideAnyBound(from, bounds, margin) || bounds.some(bound => armInterval(to, from, bound, 0) !== null));
+            (from, to) => insideAnyBound(from, bounds, margin) || bounds.some(bound => armInterval(to, from, bound, margin) !== null));
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
@@ -1608,7 +1612,8 @@ export class Camp3dScene {
             this.camera.position.sub(this.pivot).multiplyScalar(this.arm).add(this.pivot);
             this.camera.updateMatrixWorld();
         }
-        this.uniforms.uFocus.value.copy(this.pivot);
+        // The opening shot is of the home: a plant between the lens and its door fades, as one before the leader does.
+        this.uniforms.uFocus.value.copy(this.stageCamera.inOpening ? this.openingFocus : this.pivot);
         this.uniforms.uFadeOn.value = 1;
     }
 
