@@ -75,9 +75,9 @@ function shaderFiles(): string[] {
 }
 
 describe('shader pow bases', () => {
-    it('finds the shaders (the light column, the camp water and sky, the lake)', () => {
+    it('finds the shaders (the light column, the camp water and sky, the blades and their ground cover, the lake)', () => {
         const files = shaderFiles();
-        for (const expected of ['camp-3d-light-column.ts', 'camp-3d-water.ts', 'camp-3d-look.ts', 'lakeside-shaders.ts']) {
+        for (const expected of ['camp-3d-light-column.ts', 'camp-3d-water.ts', 'camp-3d-look.ts', 'camp-3d-blade-grass.ts', 'camp-3d-ground-cover.ts', 'lakeside-shaders.ts']) {
             expect(files.some(file => file.endsWith(expected)), expected).toBe(true);
         }
     });

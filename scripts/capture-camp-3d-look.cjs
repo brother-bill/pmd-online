@@ -118,9 +118,9 @@ async function shoot(page, terrain, time, distance, results) {
         await page.evaluate(() => window.__pmdTestApi.camp3d.pace(0));
     }
     const c = state?.counts ?? {};
-    const row = { file: path.basename(file), terrain, time, distance, dist: state?.dist, grass: c.grass, wildFlowers: c.wildFlowers, foliage: c.foliage, gpu: state?.gpu, preset: state?.preset };
+    const row = { file: path.basename(file), terrain, time, distance, dist: state?.dist, grass: c.grass, groundCover: c.groundCover, wildFlowers: c.wildFlowers, foliage: c.foliage, gpu: state?.gpu, preset: state?.preset };
     results[row.file] = row;
-    log(`wrote ${row.file}  grass=${row.grass} wildFlowers=${row.wildFlowers} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)} (${Math.round((Date.now() - t0) / 1000)}s)`);
+    log(`wrote ${row.file}  grass=${row.grass} groundCover=${row.groundCover} wildFlowers=${row.wildFlowers} foliage=${JSON.stringify(row.foliage)} dist=${Number(row.dist).toFixed(2)} (${Math.round((Date.now() - t0) / 1000)}s)`);
 }
 
 async function camp(page, terrain, results) {
@@ -183,6 +183,10 @@ async function camp(page, terrain, results) {
     await context.addInitScript({ content: INIT });
     const page = await context.newPage();
     page.on('pageerror', error => log('pageerror', error.message));
+    // A shader that fails to compile is three's console error, not a page error: say so beside the shot.
+    page.on('console', message => {
+        if (message.type() === 'error') log('console error', message.text().slice(0, 4000));
+    });
     log(`booting ${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}${FAR ? ', with far shots' : ''}`);
     await auto.bootToHub(page);
     const countsFile = path.join(OUT, 'counts.json');

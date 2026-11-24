@@ -27,10 +27,15 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  *   and blurred over `wood.reach`: 0 deep in the lawn, about a half at
  *   the wood's edge, 1 inside it. Each kind's `share` is how likely a
  *   point it may grow on takes it.
- *   - `clover`: grass ground where the lawn's patches are short
- *     (`lawnPatch().short`, `floor` of the share elsewhere), out of the wood.
+ *   - `clover`: grass ground where the lawn's patches are short: its
+ *     share fills in as the lawn's patch noise (`lawnNoiseAt`, the one
+ *     `lawnPatch` reads) falls over `patch`, toward the short lawn's end,
+ *     and keeps `floor` of it elsewhere; out of the wood. The range is
+ *     wider than `lawnPatch`'s own short patches, which the Forest camp's
+ *     walked lawn hardly reaches (its noise runs about -0.2 to 0.4).
  *   - `litter`: on the tree bank and the wood's floor, and on grass ground
- *     at its edge (`edge`: the wood field's range it thins over).
+ *     at its edge (`edge`: the wood field's range it thins over), no
+ *     further than `offCamp` off the camp's edge.
  *   - `fern`: grass ground toward the wood's edge (`band`: the wood
  *     field's rise and fall it grows in).
  *   - `speck`: grass ground in the meadows (`lawnLush`), sparse, out of
@@ -53,12 +58,12 @@ export const CAMP_GROUND_COVER = {
     /** How far a plant's root sits under the drawn ground. */
     sink: 0.005,
     clover: {
-        share: 0.55, floor: 0.12,
+        share: 1, floor: 0.25, patch: { from: 0.15, to: -0.15 },
         size: { min: 0.035, spread: 0.03 }, lift: { min: 0.025, spread: 0.035 },
         tint: [0.86, 1.06, 0.92], jitter: 0.18, sway: 0.25,
     },
     litter: {
-        share: 0.6, edge: { from: 0.3, to: 0.62 },
+        share: 0.05, edge: { from: 0.3, to: 0.62 }, offCamp: 2.5,
         size: { min: 0.05, spread: 0.05 },
         colours: [0x8a5a2b, 0xa8742e, 0x6e4a2a, 0xb8893e, 0x7d3f22], ground: 0.25, jitter: 0.2, sway: 0.08,
     },
@@ -68,7 +73,7 @@ export const CAMP_GROUND_COVER = {
         tint: [0.78, 0.98, 0.8], jitter: 0.16, sway: 0.9,
     },
     speck: {
-        share: 0.05,
+        share: 0.35,
         size: { min: 0.012, spread: 0.012 }, lift: { min: 0.09, spread: 0.12 },
         heads: [0xf4f1e6, 0xf2d24a, 0x6f8fe0], jitter: 0.12, sway: 1.2,
     },

@@ -8,7 +8,7 @@ import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { campGroundSample, patchFieldShader, SWAY_MAX, type CampBladeGround, type FieldShaderParts, type LambertShader } from './camp-3d-blade-grass';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { grassGround, grassOffDirt, type CampLawn } from './camp-3d-grass';
-import { lawnLush, lawnPatch } from './camp-3d-lawn-height';
+import { lawnLush } from './camp-3d-lawn-height';
 import type { FoliageUniforms } from './camp-3d-materials';
 import { smoothstep } from './camp-noise';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
@@ -168,18 +168,19 @@ const SPECK_HEADS = linear(CAMP_GROUND_COVER.speck.heads);
 
 /**
  * How likely a point takes each kind, by its ground: `wood` the wood
- * field, `edge` the lawn's edge, `short` and `lush` its patch and meadow.
+ * field, `edge` the lawn's edge, `patch` its height-patch noise, `lush` its meadow,
+ * `offCamp` how far off the camp's edge it is.
  * Each is the kind's `share` at most.
  */
-export function groundCoverWeight(kind: GroundCoverKind, at: { readonly wood: number; readonly edge: number; readonly short: number; readonly lush: number }): number {
+export function groundCoverWeight(kind: GroundCoverKind, at: { readonly wood: number; readonly edge: number; readonly patch: number; readonly lush: number; readonly offCamp: number }): number {
     const c = CAMP_GROUND_COVER;
     const offWood = 1 - smoothstep(0.2, 0.5, at.wood);
     const inLawn = smoothstep(0.2, 0.6, at.edge);
     switch (kind) {
         case 'clover':
-            return c.clover.share * (c.clover.floor + (1 - c.clover.floor) * at.short) * offWood * inLawn;
+            return c.clover.share * (c.clover.floor + (1 - c.clover.floor) * smoothstep(c.clover.patch.from, c.clover.patch.to, at.patch)) * offWood * inLawn;
         case 'litter':
-            return c.litter.share * smoothstep(c.litter.edge.from, c.litter.edge.to, at.wood);
+            return at.offCamp > c.litter.offCamp ? 0 : c.litter.share * smoothstep(c.litter.edge.from, c.litter.edge.to, at.wood);
         case 'fern':
             return c.fern.share * smoothstep(c.fern.band.rise[0], c.fern.band.rise[1], at.wood) * (1 - smoothstep(c.fern.band.fall[0], c.fern.band.fall[1], at.wood));
         case 'speck':
@@ -268,7 +269,7 @@ export class CampGroundCoverScatter {
         const { centre } = world;
         const reach2 = CAMP_3D.grass.reach ** 2;
         const sample = campGroundSample();
-        const at = { wood: 0, edge: 0, short: 0, lush: 0 };
+        const at = { wood: 0, edge: 0, patch: 0, lush: 0, offCamp: 0 };
         const tint = new THREE.Color();
         const w = rect.x1 - rect.x0;
         const d = rect.z1 - rect.z0;
@@ -277,14 +278,16 @@ export class CampGroundCoverScatter {
         for (; this.tries < most && count < target; this.tries++) {
             const x = rect.x0 + rng() * w;
             const z = rect.z0 + rng() * d;
-            const keep = 1 - smoothstep(c.falloff.from, c.falloff.to, world.campDistance(x, z));
+            const offCamp = world.campDistance(x, z);
+            const keep = 1 - smoothstep(c.falloff.from, c.falloff.to, offCamp);
             const pick = rng();
             if (pick >= keep) continue;
             if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2 || !clearOfKeepOut(keepOut, x, z)) continue;
             reading.sample(x, z, sample);
             at.wood = wood.at(x, z);
+            at.offCamp = offCamp;
             at.edge = sample.edge;
-            at.short = lawnPatch(sample.noise[1]).short;
+            at.patch = sample.noise[1];
             at.lush = lawnLush(sample.noise[0]);
             const rKind = rng();
             const a = groundCoverWeight(first, at);
