@@ -1,5 +1,6 @@
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../shared/config/furniture-registry';
 import { cropOf } from '../../../shared/config/crops.config';
+import { flatFurniture3d, flatModelAsk, flatPictureHeld } from '../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf, FLOWER_STAGE_LADDER, type FlowerStage } from '../../../shared/config/flower-genetics';
 import {
     FLOWER_MODEL_STAGES,
@@ -26,9 +27,12 @@ import { camp3dPieceModelId } from './camp-model-ids';
  *  - a room piece stands as a model when it is on the object or surface layer and
  *    `roomModelId` finds it a slot, as `home3dModelSpots` asks; the slot is
  *    the row's own room slot (`ROOM_MODEL_FURNITURE`) or its yard slot;
+ *  - a floor or rug row with something standing in its art stands as the
+ *    slot `flatModelAsk` names, in a room and a yard alike, and its picture
+ *    never draws (`flatPictureHeld`, `pictureless`), nor a hidden row's;
  *  - a yard piece's slot is `camp3dPieceModelId`, which is
  *    `hasYardModel` / `yardModelId` for a standing piece, `roomModelId`
- *    for a surface piece on a yard table, and
+ *    for a surface piece on a yard table, `flatModelAsk` for a flat row, and
  *    `flowerModelId` / `cropModelId` for a bed at each stage it can show
  *    (`flowerLook` and `asCrop` read the stage off a placed bed's state,
  *    exactly as `camp3dYardPieces` does);
@@ -61,13 +65,16 @@ export type Furniture3dDraw =
         /** A room piece's slot: its own (`ROOM_MODEL_FURNITURE`) or its yard slot. Absent in a yard. */
         readonly slot?: 'room' | 'yard';
         readonly meanwhile: Furniture3dPicture;
+        /** A flat row's model (`flatPictureHeld`): `meanwhile` is the picture it is cut from, never drawn; nothing stands until the model does. */
+        readonly pictureless?: true;
     }
-    /** A placeholder slot: no file yet, the picture draws meanwhile. */
+    /** A placeholder slot: no file yet, the picture draws meanwhile (nothing, when `pictureless`). */
     | {
         readonly kind: 'model-pending';
         readonly modelId: string;
         readonly slot?: 'room' | 'yard';
         readonly meanwhile: Furniture3dPicture;
+        readonly pictureless?: true;
     }
     /** A flower or crop bed: one slot a stage, `shipped` of `total` up. */
     | {
@@ -83,7 +90,12 @@ export type Furniture3dDraw =
      * here had the row a slot (an object-layer or surface piece: a slot is
      * the one thing missing); false for a decal, which never stands as one.
      */
-    | { readonly kind: Furniture3dPicture; readonly slotless: boolean }
+    | {
+        readonly kind: Furniture3dPicture;
+        readonly slotless: boolean;
+        /** A row hidden in 3D (`flatFurniture3d`'s `hidden`): the picture it is cut from is never drawn. */
+        readonly pictureless?: true;
+    }
     /** The row is never placed here. */
     | { readonly kind: 'not-placed' };
 
@@ -126,20 +138,34 @@ function placeableIn(def: FurnitureDef, exterior: boolean): boolean {
     return result.ok || !NOT_HERE.has(result.reason);
 }
 
-/** A slot as it draws: shipped, a placeholder, or (no row) the picture. */
-function slotDraw(modelId: string, meanwhile: Furniture3dPicture, models: Furniture3dModelLookup, slot?: 'room' | 'yard'): Furniture3dDraw {
+/** A slot as it draws: shipped, a placeholder, or (no row) the picture; `pictureless` for a flat row's, whose picture never draws. */
+function slotDraw(
+    modelId: string, meanwhile: Furniture3dPicture, models: Furniture3dModelLookup, slot?: 'room' | 'yard', pictureless = false,
+): Furniture3dDraw {
     const row = Object.prototype.hasOwnProperty.call(models, modelId) ? models[modelId] : undefined;
-    if (!row) return { kind: meanwhile, slotless: true };
+    const held = pictureless ? { pictureless: true as const } : {};
+    if (!row) return { kind: meanwhile, slotless: true, ...held };
     const where = slot ? { slot } : {};
     return row.status === 'shipped'
-        ? { kind: 'model', modelId, tiered: row.tiered === true, ...where, meanwhile }
-        : { kind: 'model-pending', modelId, ...where, meanwhile };
+        ? { kind: 'model', modelId, tiered: row.tiered === true, ...where, meanwhile, ...held }
+        : { kind: 'model-pending', modelId, ...where, meanwhile, ...held };
 }
 
-/** In a room: `home3dModelSpots`'s test, an object-layer or surface piece with a `roomModelId`. */
+/** A flat row's slot (`flatModelAsk`, read off `models`) as it draws, or its picture, never drawn for a hidden row; null for a row the flat table does not stand. */
+function flatDraw(def: FurnitureDef, picture: Furniture3dPicture, models: Furniture3dModelLookup, slot?: 'room'): Furniture3dDraw | null {
+    if (!flatPictureHeld(def)) return null;
+    const modelId = flatModelAsk(def, models);
+    if (modelId) return slotDraw(modelId, picture, models, slot, true);
+    // A hidden row (`flatFurniture3d`'s `hidden`): nothing draws, and no slot is wanted.
+    return flatFurniture3d(def.id)?.kind === 'hidden' ? { kind: picture, slotless: false, pictureless: true } : null;
+}
+
+/** In a room: `home3dModelSpots`'s test, an object-layer or surface piece with a `roomModelId`, or a flat row that stands. */
 function roomDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3dDraw {
     if (!placeableIn(def, false)) return { kind: 'not-placed' };
     const picture = furniture3dKind(def);
+    const flat = flatDraw(def, picture, models, 'room');
+    if (flat) return flat;
     const standing = def.layer === 'object' || def.layer === 'surface';
     const modelId = standing ? roomModelId(def.id) : null;
     if (!modelId) return { kind: picture, slotless: standing };
@@ -165,6 +191,8 @@ function yardDraw(def: FurnitureDef, models: Furniture3dModelLookup): Furniture3
         }
         return { kind: picture, slotless: true };
     }
+    const flat = flatDraw(def, picture, models);
+    if (flat) return flat;
     const modelId = camp3dPieceModelId(sampleItem(def), null);
     // A surface piece on a yard table stands as a model as in a room: with no slot, a slot is what it lacks.
     return modelId ? slotDraw(modelId, picture, models) : { kind: picture, slotless: def.layer === 'surface' };
