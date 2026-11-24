@@ -92,7 +92,11 @@ export const MATERIAL_AUDIT = {
      *    brass, a trophy's gold.
      * 3. `wood` when the hue is a brown's (`wood.hue`), chroma and
      *    lightness inside `wood.c` and `wood.l`: from a dark walnut to a
-     *    pale pine.
+     *    pale pine, and the saturated orange the first Tripo pieces were
+     *    painted (a C* up to 75: the first capture put `table`'s #b1460f
+     *    under fabric at 55). The hue starts at 32°, so the deep reds of
+     *    upholstery (`sofa_cozy`'s #7b2023, 29°) stay fabric; a bright
+     *    orange-red cloth still reads as wood, which its override fixes.
      * 4. Near neutral (C* under `neutralMaxC`):
      *    - `fabric` when it is light (L* at least `linenMinL`): linen,
      *      white bedding, a pillow;
@@ -110,7 +114,7 @@ export const MATERIAL_AUDIT = {
     classes: {
         blackMaxL: 10,
         gold: { hue: [70, 100], minC: 40, minL: 62 },
-        wood: { hue: [25, 90], c: [10, 55], l: [12, 70] },
+        wood: { hue: [32, 90], c: [10, 75], l: [12, 70] },
         neutralMaxC: 10,
         linenMinL: 82,
         coolHue: [180, 300],

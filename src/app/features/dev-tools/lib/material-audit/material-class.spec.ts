@@ -9,6 +9,8 @@ describe('classifyMaterial', () => {
         ['a walnut brown', [92, 58, 36], 'wood'],
         ['a pale pine', [190, 150, 105], 'wood'],
         ['an oak', [140, 96, 58], 'wood'],
+        ['the saturated orange of a painted Tripo table', [177, 70, 15], 'wood'],
+        ['a deep red upholstery', [123, 32, 35], 'fabric'],
         ['brass', [214, 176, 72], 'metal'],
         ['gold leaf', [235, 196, 70], 'metal'],
         ['a cool steel grey', [120, 126, 136], 'metal'],
