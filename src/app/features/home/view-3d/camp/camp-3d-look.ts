@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiome, type CampBiomeTime } from '../../config/camp-biome.config';
 import type { FoliageUniforms } from './camp-3d-materials';
+import { CAMP_SKY_GLSL, campSkyUniforms } from './camp-3d-sky-glsl';
 import {
     asCampTimeBlend,
     campTimeBlend,
@@ -21,7 +22,8 @@ import {
  *   the camera's pivot, carrying the shadow map when a setting has one: the
  *   sun by day, the moon by night (cool, high, its shadow softer);
  * - a gradient sky dome, `mix(horizon, zenith, h^0.55)` plus the sun's
- *   glow, whose horizon IS the fog colour, so the forest fades into it;
+ *   glow (`camp-3d-sky-glsl.ts`, which the water reflects too), whose
+ *   horizon IS the fog colour, so the forest fades into it;
  * - linear fog that closes at the draw distance;
  * - the exposure the renderer's ACES tone mapping uses.
  *
@@ -47,20 +49,10 @@ void main() {
 
 const { sky } = CAMP_3D.look;
 const SKY_FRAGMENT = /* glsl */ `
-uniform vec3 uZenith;
-uniform vec3 uHorizon;
-uniform vec3 uGround;
-uniform vec3 uSunDir;
-uniform vec3 uGlow;
+${CAMP_SKY_GLSL}
 varying vec3 vDir;
 void main() {
-    vec3 d = normalize(vDir);
-    float h = d.y;
-    vec3 c = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), ${sky.zenithPower.toFixed(3)}));
-    c = mix(c, uGround, smoothstep(0.0, -0.2, h));
-    float s = max(dot(d, uSunDir), 0.0);
-    c += uGlow * (pow(s, ${sky.glow.softPower.toFixed(1)}) * ${sky.glow.soft.toFixed(3)} + pow(s, ${sky.glow.sharpPower.toFixed(1)}) * ${sky.glow.sharp.toFixed(3)});
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(campSky(normalize(vDir)), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }
@@ -96,13 +88,8 @@ export class CampLook {
     readonly actorTint = new THREE.Color(0xffffff);
     /** The rim's colour, before its strength. */
     readonly rimColour = new THREE.Color();
-    private readonly skyUniforms = {
-        uZenith: { value: new THREE.Color() },
-        uHorizon: { value: new THREE.Color() },
-        uGround: { value: new THREE.Color() },
-        uSunDir: { value: new THREE.Vector3() },
-        uGlow: { value: new THREE.Color() },
-    };
+    /** The dome's sky at this blend (`camp-3d-sky-glsl.ts`), which the water reflects. */
+    readonly skyUniforms = campSkyUniforms();
     /** Each row's light direction, worked out once. */
     private readonly rowDirs: Readonly<Record<CampTimeOfDay, THREE.Vector3>>;
     private current: CampTimeBlend = campTimeBlend(CAMP_3D.look.defaultTime);

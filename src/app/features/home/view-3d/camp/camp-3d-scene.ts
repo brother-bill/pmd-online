@@ -223,7 +223,7 @@ function heapBytes(): number | null {
  *   canopies, never a transparent sort) with baked billboards past the
  *   impostor distance, flowers, ferns, bushes and rocks, and the lawn,
  *   `CampBladeGrass`'s single blades where the biome grows grass, all in
- *   one wind; `CampPond`, the shared water; `CampLook`,
+ *   one wind; `CampPond`, the water at camp scale; `CampLook`,
  *   the sky, sun, fill, fog and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
@@ -1133,6 +1133,8 @@ export class Camp3dScene {
         this.wildFlowers?.setKeepOut(this.scenery.keepOut());
         this.wildFlowers?.applyGraphics(settings);
         this.snowfall?.applyGraphics(settings);
+        // The water's camp-scale detail: Medium and up (a define; Low and the software row keep today's cost).
+        for (const water of this.waters) water.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
