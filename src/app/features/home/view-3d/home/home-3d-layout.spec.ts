@@ -14,6 +14,7 @@ import { CELL_PX, propDrawBox } from '../../../../shared/lib/home-draw/furniture
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { yardGroundCut } from '../../../../shared/lib/home-draw/yard-ground';
+import { decorOnHost } from '../../../../../testing/decor-on-host';
 import { home3dFurnitureArt, home3dTurnaroundArt, home3dSurfaceArt, type Home3dSheetLookup, type Home3dArt } from './home-3d-art';
 import {
     HOME_3D_WORLD_PER_PX,
@@ -383,6 +384,38 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         // A card host still guesses its top from its picture's height.
         const onCard = home3dPiece(r, vase, cardDefs) as Home3dCard;
         expect(onCard.y).toBeCloseTo(32 * PX * HOME_3D.surfaceTopFraction - (vaseDef.feet ?? 0) * PX, 12);
+    });
+});
+
+/**
+ * A piece on a host's top is a surface piece by its placement (`item.layer`),
+ * never its row (#4859): an object-layer row placed there stands as a card on
+ * the host's real top, on its own cell, as a surface row does.
+ */
+describe('home 3D card pieces on a host', () => {
+    const PX = HOME_3D_WORLD_PER_PX;
+
+    it("stands an object-layer row placed on a table's top as a surface card on the box's real top", () => {
+        const { room: r, host, decor, floor } = decorOnHost();
+        const def = getFurnitureDef(decor.furnitureId)!;
+        expect(def.layer).toBe('object');
+        expect(furniture3dKind(def)).toBe('card');
+        const box = home3dPiece(r, host) as Home3dBox;
+        expect(box.kind).toBe('box');
+        const card = home3dPiece(r, decor) as Home3dCard;
+        expect(card).toMatchObject({ kind: 'card', surface: true, shadow: null });
+        expect(card.y).toBeCloseTo(box.height - propDrawBox(def, decor, { x: 0, y: 0 }).feet * PX, 12);
+        const cell = world(r, (decor.x + 0.5) * CELL_PX, (decor.y + 0.5) * CELL_PX);
+        expect(card.x).toBeCloseTo(cell.x, 12);
+        expect(card.z).toBeCloseTo(cell.z, 12);
+        // The same row on the floor is a standing card of its own.
+        expect(home3dPiece(r, floor)).toMatchObject({ kind: 'card', surface: false });
+    });
+
+    it('stands a box row placed on a host as a card on its top, never a box of its own', () => {
+        const { room: r, decor } = decorOnHost({ decor: 'chest' });
+        expect(furniture3dKind(getFurnitureDef('chest')!)).toBe('box');
+        expect(home3dPiece(r, decor)).toMatchObject({ kind: 'card', surface: true, shadow: null });
     });
 });
 

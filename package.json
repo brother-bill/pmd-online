@@ -58,6 +58,8 @@
         "measure:flower-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-flower-models.ts",
         "audit:furniture-fit": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-fit.ts",
         "measure:furniture-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-furniture-models.ts",
+        "measure:camp-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-camp-models.ts",
+        "audit:model-scale": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-model-scale.ts",
         "measure:house-models": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-house-models.ts",
         "measure:model-materials": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-model-materials.ts",
         "measure:sprite-load": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-sprite-load.ts",

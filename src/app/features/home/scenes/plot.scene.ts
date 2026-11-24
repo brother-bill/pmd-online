@@ -99,7 +99,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
-import type { PlotFacts, PlotFrame, PlotLotSignFact, PlotLotSignFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
 import type { RoomTap } from '../services/plot-scene-source';
 import type { ClickWalkEnd } from '../../../core/scenes/district-kit/click-walk';
 import { faceTowardPointer } from '../../dungeon/lib/click-walk/pointer-face';
@@ -253,16 +253,7 @@ import type {
 } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
-import {
-    FRIEND_PLOT_SLOTS,
-    PLOT_SIGN_ART,
-    friendLotRoom,
-    friendPlotKey,
-    friendPlotSigns,
-    friendPlotSlotOf,
-    showHouseFor,
-} from '../config/friend-plots';
-import type { FriendPlotKey } from '../config/friend-plots';
+import { FRIEND_PLOT_SLOTS, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../config/friend-plots';
 import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 
@@ -292,8 +283,12 @@ interface WaresStallDrawn {
     destroy(): void;
 }
 
-/** The home sign's question (doc 65): Friend Areas or friends' homes. */
+/** The road sign's question (doc 65): Friend Areas, friends' homes or the friend plots. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
+/** The road sign's Friend plots list (owner 2026-11-24): one row per slot, and Back. */
+const PLOT_LIST_CHOICE = 'plot-list';
+/** The Friend plots list's row that goes back to the road sign's question. */
+const PLOT_LIST_BACK = 'back';
 /** The flower bed's verb choice and the carried flower's set-down choice (v2). */
 const FLOWER_VERB_CHOICE = 'flower-verb';
 const FLOWER_DIG_CHOICE = 'flower-dig';
@@ -404,16 +399,16 @@ function residentFromSnap(
  * until the owner moved the shop to Sudowoodo on the square on 2026-10-13;
  * this is that shop coming back to the base with its new keeper.)
  *
- * `plot-<n>` are the friend-plot signs (doc 22 §6.4, ticket #2018). They are
- * not on the maps: `friend-plots.ts` holds each terrain's three, picked
- * against the shipped collision and held to it by `friend-plot-reach.spec.ts`.
+ * The friend-plot slots (doc 22 §6.4, ticket #2018) are no walk-up of their
+ * own: they are rows of the road sign's menu (owner 2026-11-24,
+ * `openPlotList`), so a camp stands one signpost, not four.
  *
  * `pickup:<id>` are the camp's ground pickups (ticket #3303, step 6), one per
  * node `CampPickupsService.available()` lists and the scene has drawn. They
  * are not on the maps either: `camp-pickups.config.ts` authors them, held a
  * prompt radius clear of every other anchor by its own spec.
  */
-type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares' | FriendPlotKey | PickupAnchorKey;
+type PlotAnchorKey = 'door' | 'sign' | 'pond' | 'wares' | PickupAnchorKey;
 
 /** A ground pickup's walk-up anchor key: `pickup:<node id>`. */
 type PickupAnchorKey = `pickup:${string}`;
@@ -431,15 +426,13 @@ function pickupNodeOf(key: string): string | null {
 
 /**
  * What a walk-up anchor's prompt is about, for a 3D view's outline: the
- * house for its door, the road sign, Sudowoodo's stand, a slot's sign, a pickup. The pond and
+ * house for its door, the road sign, Sudowoodo's stand, a pickup. The pond and
  * the road home are not one object a view draws, so they have none.
  */
 function anchorPromptTarget(key: string): WalkPromptTarget | null {
     if (key === 'door') return { kind: 'house' };
     if (key === 'sign') return { kind: 'sign' };
     if (key === 'wares') return { kind: 'wares' };
-    const slot = friendPlotSlotOf(key);
-    if (slot !== null) return { kind: 'lot', slot };
     const pickup = pickupNodeOf(key);
     return pickup !== null ? { kind: 'pickup', id: pickup } : null;
 }
@@ -793,8 +786,6 @@ export class PlotScene extends DistrictScene {
     private plotRead: FriendPlotsRead | null = null;
     /** Bumped per read, so an older answer never overwrites a newer one. */
     private plotReadTicket = 0;
-    /** Each standing slot's sign and the name painted over it. */
-    private plotSigns = new Map<number, { sign: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
     /**
      * In a sold slot's view, its holder's card name once read, for the slot
      * it was read for: the plot scene's read stayed with that scene, and the
@@ -1171,7 +1162,6 @@ export class PlotScene extends DistrictScene {
         this.walkEffectLog = undefined;
         this.plotRead = null;
         this.plotReadTicket++;
-        this.plotSigns = new Map();
         // The stall went with the last staging's display list too.
         this.waresStall = undefined;
         // The last staging's sprites went with its display list.
@@ -1200,9 +1190,6 @@ export class PlotScene extends DistrictScene {
             else if (station.name === 'sign') this.anchors.sign = point;
             else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
         }
-        friendPlotSigns(this.terrain.id).forEach((point, slot) => {
-            this.anchors[friendPlotKey(slot)] = { ...point };
-        });
         // Sudowoodo's stall, on the owner's own base only: a visit is a
         // look at someone else's camp, and Change of Ground there would move
         // the visitor's base, not the one on screen.
@@ -1289,17 +1276,18 @@ export class PlotScene extends DistrictScene {
             // itself while the player stayed inside, `updateRoomWalker`).
             if (this.editor.room()?.id === EXTERIOR_ID && !this.editor.open()) this.editor.selectRoom(0);
         } else if (this.arrivedFrom === 'room') {
-            // Out of a slot's view, the walker is back at that slot's sign.
+            // Out of a slot's view, the walker is back at the road sign, whose
+            // menu it was entered from (`openPlotList`).
             const lot = this.friendPlots.lot();
             this.friendPlots.lot.set(null);
-            const back = lot ? this.anchors[friendPlotKey(lot.slot)] : undefined;
+            const back = lot ? this.anchors.sign : undefined;
             const door = this.doorPoint();
             if (back) this.placeLeader(back.x, back.y + CELL_PX);
             else this.placeLeader(door.x, door.y + CELL_PX);
             this.player.face('down');
             // Just walked out of the house: it is revealed with its door still
             // open, and shuts once the fade-in is over (`onDistrictReady`). Out
-            // of a slot's view the player stands at that slot's sign, so the
+            // of a slot's view the player stands at the road sign, so the
             // house never opened and stays shut.
             if (!lot) this.houseVisuals?.stage('open');
         }
@@ -3336,11 +3324,8 @@ export class PlotScene extends DistrictScene {
                 return this.storyText('story.home.plot.pond.label');
             case 'wares':
                 return this.storyText('story.home.plot.wares.label');
-            default: {
-                if (pickupNodeOf(key) !== null) return this.storyText(HOME_INTERACT.pickup.nameKey ?? CAMP_PICKUP_KEYS.verb);
-                const slot = friendPlotSlotOf(key);
-                return slot === null ? '' : this.plotSignLabel(slot);
-            }
+            default:
+                return pickupNodeOf(key) !== null ? this.storyText(HOME_INTERACT.pickup.nameKey ?? CAMP_PICKUP_KEYS.verb) : '';
         }
     }
 
@@ -3358,11 +3343,6 @@ export class PlotScene extends DistrictScene {
     protected override promptTargets(): DistrictPromptTarget[] {
         return (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
             .filter(([, point]) => !!point)
-            // A slot is a walk-up only while its sign is standing.
-            .filter(([key]) => {
-                const slot = friendPlotSlotOf(key);
-                return slot === null || this.plotSigns.has(slot);
-            })
             .map(([key, point]): DistrictPromptTarget => ({ key, ...point }))
             // A pickup is a walk-up while it lies drawn on the ground.
             .concat([...this.pickupSprites.values()].map(({ node }) => ({
@@ -3925,11 +3905,6 @@ export class PlotScene extends DistrictScene {
             void this.takePickup(nodeId).catch(this.crashReports.reportRejection('PlotScene.takePickup'));
             return true;
         }
-        const slot = friendPlotSlotOf(key);
-        if (slot !== null && this.plotSigns.has(slot)) {
-            void this.openPlotSign(slot);
-            return true;
-        }
         return false;
     }
 
@@ -4054,7 +4029,7 @@ export class PlotScene extends DistrictScene {
         return { mine: false, userId, teamName: visit.owner ? friendCardName(visit.owner) : visit.teamName };
     }
 
-    /** Read the host's three slots and stand their signs up. */
+    /** Read the host's three slots, for the road sign's Friend plots list and a slot's sign. */
     private async loadFriendPlots(stage?: StagingTicket): Promise<void> {
         const host = this.plotHost();
         const ticket = ++this.plotReadTicket;
@@ -4069,7 +4044,6 @@ export class PlotScene extends DistrictScene {
         if (ticket !== this.plotReadTicket || !this.scene.isActive()) return;
         if (stage && !this.stageOwns(stage)) return;
         this.plotRead = read;
-        this.drawPlotSigns(host !== null);
     }
 
     /** A live host's road as its latest `homeSnap` carried it; undefined on any other visit. */
@@ -4101,8 +4075,8 @@ export class PlotScene extends DistrictScene {
 
     /**
      * A live host re-sent its road (a deed holder saved, a sign sold, a
-     * permission changed): the signs follow it. The first copy is the
-     * staging's own read, so only a CHANGE re-stands them.
+     * permission changed): the list follows it. The first copy is the
+     * staging's own read, so only a CHANGE reads it again.
      */
     private followLivePlots(): void {
         const plots = this.livePlots();
@@ -4126,53 +4100,60 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * One sign per slot the map carries: "For sale" until it sells, the
-     * holder's name after. Drawn the way the road sign is (feet on the
-     * anchor, the dusk grade), with the words painted above it so they read
-     * without walking up — the prompt says the same thing when you do.
+     * The road sign's Friend plots list (owner 2026-11-24): the three slots
+     * as rows of the sign's own story box, each saying what it is now ("For
+     * sale: plot 2", or the holder's team), and Back. A row opens that slot's
+     * sign (`openPlotSign`); a sign closed with nothing done (its X, B or
+     * Escape) comes back to the list, read again, so a deed bought or an
+     * eviction shows. Resolves true for Back, which returns to the road
+     * sign's question, and false once anything else ended the list.
+     *
+     * A read that failed is retried first, so a list opened after signing in
+     * (or after the network came back) says what is true now.
      */
-    private drawPlotSigns(show: boolean): void {
-        for (const slot of FRIEND_PLOT_SLOTS) {
-            const at = this.anchors[friendPlotKey(slot)];
-            const drawn = this.plotSigns.get(slot);
-            if (!show || !at || !this.textures.exists('plot-sign')) {
-                drawn?.sign.destroy();
-                drawn?.label.destroy();
-                this.plotSigns.delete(slot);
-                continue;
+    private async openPlotList(): Promise<boolean> {
+        for (;;) {
+            if (!this.plotHost() || this.visitBusy || this.dialogBusy) return false;
+            this.dialogBusy = true;
+            let pick: string | undefined;
+            try {
+                if (!this.plotRead?.ok) await this.loadFriendPlots();
+                if (!this.scene.isActive()) return false;
+                const answer = await this.sayStory([{
+                    text: this.storyText('story.camp.sign.plots-prompt'),
+                    choice: {
+                        id: PLOT_LIST_CHOICE,
+                        options: [
+                            ...FRIEND_PLOT_SLOTS.map(slot => ({ key: String(slot), label: this.plotSignLabel(slot) })),
+                            { key: PLOT_LIST_BACK, label: this.storyText('story.camp.sign.back') },
+                        ],
+                    },
+                }]);
+                pick = answer[PLOT_LIST_CHOICE];
+            } finally {
+                this.dialogBusy = false;
             }
-            const text = this.plotSignLabel(slot);
-            if (drawn) {
-                drawn.label.setText(text);
-                continue;
-            }
-            const sign = this.add
-                .image(at.x, at.y, 'plot-sign')
-                .setOrigin(0.5, PLOT_SIGN_ART.feetRow / PLOT_SIGN_ART.h)
-                .setDepth(DISTRICT_DEPTHS.prop);
-            this.registerLightingArt({ sprite: sign, kind: 'surface' });
-            const label = makeWorldTextReadable(
-                this.addDistrictText(at.x, at.y - PLOT_SIGN_ART.feetRow - 2, text, 8, { color: PMD_INFO }),
-            )
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.prop + 0.5);
-            this.plotSigns.set(slot, { sign, label });
+            if (!this.scene.isActive() || pick === undefined) return false;
+            if (pick === PLOT_LIST_BACK) return true;
+            const slot = Number(pick);
+            if (!FRIEND_PLOT_SLOTS.includes(slot)) return false;
+            if (!(await this.openPlotSign(slot))) return false;
         }
     }
 
     /**
-     * Read one slot's sign. A read that failed is retried first, so a sign
-     * walked up to after signing in (or after the network came back) says
-     * what is true now. Anything the sign changed is read back from the
-     * server, never patched in locally.
+     * Read one slot's sign, from the road sign's Friend plots list. Anything
+     * the sign changed is read back from the server, never patched in
+     * locally. Resolves true when the sign was closed with nothing to do
+     * after it (its X, B or Escape), which is the list's cue to come back.
      */
-    private async openPlotSign(slot: number): Promise<void> {
+    private async openPlotSign(slot: number): Promise<boolean> {
         const host = this.plotHost();
-        if (!host || this.visitBusy || this.dialogBusy) return;
+        if (!host || this.visitBusy || this.dialogBusy) return false;
         this.dialogBusy = true;
         try {
             if (!this.plotRead?.ok) await this.loadFriendPlots();
-            if (!this.scene.isActive()) return;
+            if (!this.scene.isActive()) return false;
             const ref = this.dialogService.open<FriendPlotSignDialogComponent, FriendPlotSignData, FriendPlotSignResult>(
                 FriendPlotSignDialogComponent,
                 { data: { host, slot, read: this.plotRead }, backdropClass: 'cdk-overlay-transparent-backdrop' },
@@ -4181,14 +4162,16 @@ export class PlotScene extends DistrictScene {
             // instance on close: hold the sign to ask it what moved.
             const sign = ref.componentInstance;
             const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
-            if (!this.scene.isActive()) return;
+            if (!this.scene.isActive()) return false;
             if (result?.changed || sign?.changed) await this.loadFriendPlots();
-            if (!result || !this.scene.isActive()) return;
+            if (!result) return this.scene.isActive();
+            if (!this.scene.isActive()) return false;
             if (result.doneKey) await this.sayLines([result.doneKey]);
             else if (result.enter) {
                 this.dialogBusy = false;
                 await this.enterLot(slot);
             }
+            return false;
         } finally {
             this.dialogBusy = false;
         }
@@ -4198,7 +4181,7 @@ export class PlotScene extends DistrictScene {
      * Walk into a slot's view (option A): the show home while it is for
      * sale, the holder's lot once sold. It is the house's own room scene,
      * handed the slot's ground instead of a room — read-only for everyone,
-     * and its door leads back out to the slot's sign.
+     * and its door leads back out to the road sign.
      */
     private async enterLot(slot: number): Promise<void> {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
@@ -4209,11 +4192,11 @@ export class PlotScene extends DistrictScene {
             sold: !!plot?.owner,
             operation: this.visits.operation(),
             edit: this.plotEditGate(slot, plot),
-            // The camp this sign stands on: the slot's 3D view is drawn in
+            // The camp this road runs through: the slot's 3D view is drawn in
             // its theme (owner 2026-11-05), on camps the 3D view draws.
             ...(this.camp3dWalk.pilots(this.terrain.id) ? { camp: this.lotCamp() } : {}),
         });
-        // Through the sign, not the house: the house's door stays shut.
+        // Through the road sign, not the house: the house's door stays shut.
         await this.enterInterior({ door: false });
         // Still standing here, not on the way out (a handoff that failed, a
         // walk called off): the slot's view goes with it, or the house's
@@ -4364,16 +4347,17 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * Friends → My deeds → Visit puts the deed holder down at their own sign
-     * (doc 19 §4), once per visit, whichever way the visit arrived: a restart
-     * onto the host's ground, or a fade on the same one.
+     * Friends → My deeds → Visit puts the deed holder down at the host's
+     * road sign (doc 19 §4), whose Friend plots list is the way into their
+     * plot, once per visit, whichever way the visit arrived: a restart onto
+     * the host's ground, or a fade on the same one.
      */
     private arriveAtPlotSign(): void {
         const slot = this.visits.visit()?.plotSlot;
         if (slot === undefined || this.roomScene || this.arrivedFrom === 'room') return;
         const operation = this.visits.operation();
         if (this.plotArrivalOperation === operation) return;
-        const at = this.anchors[friendPlotKey(slot)];
+        const at = this.anchors.sign;
         if (!at) return;
         this.plotArrivalOperation = operation;
         this.placeLeader(at.x, at.y + CELL_PX);
@@ -4745,37 +4729,52 @@ export class PlotScene extends DistrictScene {
      * layout rather than a second scene.
      */
     /**
-     * The road sign at home (doc 65): it points two ways now — to the Friend
-     * Areas your Pokémon live in, and to friends' homes as before. On a visit
-     * to somebody else's plot it is their sign, so it only goes visiting.
+     * The road sign's menu (doc 65; owner 2026-11-24). At home it points to
+     * the Friend Areas your Pokémon live in, to friends' homes, and to the
+     * three friend plots beside this home (`openPlotList`), which used to be
+     * three signposts of their own. On a visit it is the host's sign: it goes
+     * visiting, and shows the host's plots when their road can be read (an
+     * account visit, or a live host who sent theirs); a visit with no road
+     * behind it has nothing but visiting, so the visit dialog opens at once,
+     * as it always has.
+     *
+     * The plots' Back returns to this question; every other row ends it.
      */
     private async openSign(): Promise<void> {
         if (this.visitBusy || this.dialogBusy) return;
-        if (this.visits.visit()) {
+        const visiting = !!this.visits.visit();
+        const plots = this.plotHost() !== null;
+        if (visiting && !plots) {
             await this.openVisitDialog();
             return;
         }
-        this.dialogBusy = true;
-        let pick: string | undefined;
-        try {
-            const answer = await this.sayStory([{
-                text: this.storyText('story.camp.sign.prompt'),
-                choice: {
-                    id: CAMP_SIGN_CHOICE,
-                    options: [
-                        { key: 'camps', label: this.storyText('story.camp.sign.camps') },
-                        { key: 'friends', label: this.storyText('story.camp.sign.friends') },
-                        { key: 'stay', label: this.storyText('story.camp.sign.stay') },
-                    ],
-                },
-            }]);
-            pick = answer[CAMP_SIGN_CHOICE];
-        } finally {
-            this.dialogBusy = false;
+        for (;;) {
+            if (this.visitBusy || this.dialogBusy) return;
+            this.dialogBusy = true;
+            let pick: string | undefined;
+            try {
+                const answer = await this.sayStory([{
+                    text: this.storyText('story.camp.sign.prompt'),
+                    choice: {
+                        id: CAMP_SIGN_CHOICE,
+                        options: [
+                            ...(visiting ? [] : [{ key: 'camps', label: this.storyText('story.camp.sign.camps') }]),
+                            { key: 'friends', label: this.storyText('story.camp.sign.friends') },
+                            ...(plots ? [{ key: 'plots', label: this.storyText('story.camp.sign.plots') }] : []),
+                            { key: 'stay', label: this.storyText('story.camp.sign.stay') },
+                        ],
+                    },
+                }]);
+                pick = answer[CAMP_SIGN_CHOICE];
+            } finally {
+                this.dialogBusy = false;
+            }
+            if (!this.scene.isActive()) return;
+            if (pick === 'plots' && (await this.openPlotList())) continue;
+            if (pick === 'friends') await this.openVisitDialog();
+            else if (pick === 'camps') await this.openCampList();
+            return;
         }
-        if (!this.scene.isActive()) return;
-        if (pick === 'friends') await this.openVisitDialog();
-        else if (pick === 'camps') await this.openCampList();
     }
 
     /** The owned camps; choosing one walks there (`visitCamp`). */
@@ -6856,7 +6855,6 @@ export class PlotScene extends DistrictScene {
             door: this.doorPoint(),
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
-            lotSigns: this.lotSignFacts(),
             stations: campStations(this.terrain, this.map),
             wares: this.anchors.wares ? waresStandPoint(this.anchors.wares) : null,
         }, {
@@ -6877,25 +6875,6 @@ export class PlotScene extends DistrictScene {
         return this.sheetLoader.exists('objects', house.sheet)
             ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale }
             : null;
-    }
-
-    /**
-     * Every friend-plot slot this camp's map stands a sign on, with its
-     * words while the 2D sign stands (`drawPlotSigns`), null before (doc 76
-     * P4). The frame carries the words from then on (`lotSignFrames`).
-     */
-    private lotSignFacts(): PlotLotSignFact[] {
-        const signs: PlotLotSignFact[] = [];
-        for (const slot of FRIEND_PLOT_SLOTS) {
-            const at = this.anchors[friendPlotKey(slot)];
-            if (at) signs.push({ slot, x: at.x, y: at.y, label: this.plotSigns.get(slot)?.label.text ?? null });
-        }
-        return signs;
-    }
-
-    /** The slot signs standing on the 2D camp this frame, each with the words painted over it now. */
-    private lotSignFrames(): PlotLotSignFrame[] {
-        return [...this.plotSigns].map(([slot, { label }]) => ({ slot, label: label.text }));
     }
 
     /**
@@ -6924,7 +6903,6 @@ export class PlotScene extends DistrictScene {
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
             ...this.walkFrameExtras(),
-            lotSigns: this.lotSignFrames(),
         });
     }
 

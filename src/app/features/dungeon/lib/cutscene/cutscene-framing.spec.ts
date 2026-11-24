@@ -7,6 +7,7 @@ import {
     frameSettled,
     frameSpeaker,
     legibleMinZoom,
+    nudgeIntoStage,
     projectRect,
     rectAround,
     rectInClearView,
@@ -268,5 +269,52 @@ describe('easeInOut', () => {
         expect(easeInOut(1)).toBe(1);
         expect(easeInOut(2)).toBe(1);
         expect(easeInOut(-1)).toBe(0);
+    });
+});
+
+describe('nudgeIntoStage', () => {
+    // A 432 x 352 painting at (36, 28); a 1920 x 1080 view with a story box
+    // over its bottom third.
+    const STAGE: Rect = { x: 36, y: 28, width: 432, height: 352 };
+    const BOX: Cover = { x: 0, y: 720, width: 1920, height: 360, edge: 'bottom' };
+    const VIEW: FramingView = { width: 1920, height: 1080, covers: [BOX] };
+    const boss = rectAround(252, 108, 48, 48);
+    const hero = rectAround(252, 300, 24, 30);
+
+    it('slides the whole way onto the painting when that hides nobody', () => {
+        const open = { ...VIEW, covers: [] };
+        const framing: CameraFraming = { centerX: 252, centerY: 230, zoom: 3, fits: true };
+        expect(rectInClearView(boss, framing, open) && rectInClearView(hero, framing, open)).toBe(true);
+        const moved = nudgeIntoStage(framing, [boss, hero], STAGE, open);
+        // 1080 / 3 = 360 of view on 352 of painting: centred on it.
+        expect(moved.centerY).toBe(28 + 176);
+        expect(moved.zoom).toBe(3);
+    });
+
+    it('stops where the next step would put someone under the box, and keeps the zoom', () => {
+        // Zoom 4: 270 world px of view. The painting wants the centre at
+        // 380 - 135 = 245 or above; the hero's feet (315) over the box's top
+        // (view y 720) want it at 315 - 180 / 4 = 270 or below.
+        const framing: CameraFraming = { centerX: 252, centerY: 300, zoom: 4, fits: true };
+        expect(rectInClearView(hero, framing, VIEW)).toBe(true);
+        const moved = nudgeIntoStage(framing, [boss, hero], STAGE, VIEW);
+        expect(moved.zoom).toBe(4);
+        expect(rectInClearView(hero, moved, VIEW)).toBe(true);
+        expect(moved.centerY).toBeLessThan(300);
+        expect(moved.centerY).toBeCloseTo(270, 0);
+    });
+
+    it('does not hold anyone who was not on screen to begin with', () => {
+        const framing: CameraFraming = { centerX: 400, centerY: 204, zoom: 5, fits: false };
+        const offscreen = rectAround(60, 204, 24, 30);
+        expect(rectInClearView(offscreen, framing, { ...VIEW, covers: [] })).toBe(false);
+        const moved = nudgeIntoStage(framing, [offscreen], STAGE, { ...VIEW, covers: [] });
+        // 384 of view: the right edge comes back to the painting's.
+        expect(moved.centerX).toBe(36 + 432 - 192);
+    });
+
+    it('moves nothing already inside the painting', () => {
+        const framing: CameraFraming = { centerX: 252, centerY: 204, zoom: 5, fits: true };
+        expect(nudgeIntoStage(framing, [boss, hero], STAGE, VIEW)).toEqual(framing);
     });
 });

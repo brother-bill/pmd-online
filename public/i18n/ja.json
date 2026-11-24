@@ -2822,7 +2822,21 @@
                 "clay_planter": "ねんどのうえきばち",
                 "yarn_cushion": "毛糸のクッション",
                 "patchwork_quilt_bed": "パッチワークのベッド",
-                "cloth_banner": "布のたれまく"
+                "cloth_banner": "布のたれまく",
+                "hearth_chimney_hood": "かまどの フード",
+                "hearth_sink": "キッチン シンク",
+                "hearth_counter_drawers": "ひきだし ユニット",
+                "hearth_counter_corner": "コーナー ユニット",
+                "hearth_work_table": "ワーク テーブル",
+                "hearth_cupboard": "しょっきだな",
+                "hearth_wall_cabinet": "ウォール キャビネット",
+                "hearth_spice_shelf": "スパイス ラック",
+                "hearth_pot_rack": "ポット ラック",
+                "hearth_chair": "キッチン チェア",
+                "hearth_hanging_lamp": "ハンギング ランプ",
+                "hearth_rag_rug": "あみこみ ラグ",
+                "hearth_cutting_board": "まないた",
+                "hearth_crock_set": "つぼ セット"
             },
             "sets": {
                 "cottage": "森のコテージ",
@@ -2830,7 +2844,8 @@
                 "crystal": "クリスタルの洞窟",
                 "music": "音楽室",
                 "spooky": "おばけ屋敷",
-                "winter": "冬のロッジ"
+                "winter": "冬のロッジ",
+                "hearth": "かまどの キッチン"
             },
             "set-effects": {
                 "cottage": "ホタルが舞うようになった",
@@ -2838,7 +2853,8 @@
                 "crystal": "月明かりに部屋がきらめくようになった",
                 "music": "音楽が流れるようになった",
                 "spooky": "部屋が静まりかえった",
-                "winter": "ろうそくの灯りに雪が舞うようになった"
+                "winter": "ろうそくの灯りに雪が舞うようになった",
+                "hearth": "朝の光がさして、みんなが くつろぐようになった"
             },
             "editor": {
                 "title": "模様替え",
@@ -3022,7 +3038,8 @@
                     "crystal": "クリスタルの家具がそろったね。部屋のすみまで光ってる。",
                     "music": "音楽の家具が全部そろったね。バンドを組んでみる？",
                     "spooky": "不気味な家具がそろったね。ちょっとだけ怖いかな。",
-                    "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。"
+                    "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
+                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。"
                 },
                 "room-mood": {
                     "cosy": "居心地のいい部屋だね。もう少しここにいようかな。",
@@ -7786,10 +7803,13 @@
                 "browse_aria": "ともだちエリアを見る（{{price}}ポケから）"
             },
             "sign": {
-                "prompt": "看板は二つの道を指している。どっちに行く？",
+                "prompt": "看板は道の先を指している。どこへ行く？",
                 "camps": "ともだちエリア",
                 "friends": "ともだちの家をたずねる",
-                "stay": "ここにいる"
+                "plots": "ともだちの区画",
+                "stay": "ここにいる",
+                "plots-prompt": "この家のとなりに区画が三つある。どれにする？",
+                "back": "もどる"
             },
             "resident": {
                 "label": "{{name}}と話す",

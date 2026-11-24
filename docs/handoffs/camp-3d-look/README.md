@@ -163,7 +163,13 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3
 node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/before spring forest --lit
 ```
 
-Then add their rows here. Before trusting the clock, run one shot twice
+Then add their rows here. The Forest (day, golden, night) and the Spring's
+lit yard (day, golden, night) were taken from `main` at f43c458d8 for the
+flame ticket, in [`before-flame/`](before-flame/) (see
+[flame.md](flame.md)); `--lit` needed a fix to the script first. The same
+six were taken again from `main` at 11ef3874d for the smoke ticket, in
+[`before-smoke/`](before-smoke/) (see [smoke.md](smoke.md)). Before
+trusting the clock, run one shot twice
 into two folders and `cmp` the JPEGs. One thing could keep two runs apart:
 a Pokémon card's animation runs from the moment its role started
 (`PmdBillboard.play`), which is real time, so a leader that walked in
@@ -180,3 +186,7 @@ before the freeze may show another frame of its Idle.
 | Canyon | [day](before/camp-3d-canyon-day-start.jpg) | [golden](before/camp-3d-canyon-golden-start.jpg) | — | 85,952 | 41 | 434, 2288, 8, 47, 41, 68 |
 | Spring | [day](before/camp-3d-spring-day-start.jpg) | [golden](before/camp-3d-spring-golden-start.jpg) | — | 208,080 | 137 | 568, 2304, 351, 121, 75, 89 |
 | Garden | not taken | | | | | |
+
+## Later tickets
+
+- [water.md](water.md): camp water at camp scale (after-water/).

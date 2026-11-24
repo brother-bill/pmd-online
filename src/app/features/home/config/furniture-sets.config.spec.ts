@@ -14,9 +14,13 @@ import { isCraftGated } from '../../../shared/config/shops/shop.config';
  * piece nobody can place, and the set into one nobody can finish.
  */
 
+/** The six art-group sets of 2026-10, then the approved whole-room sets in the order they shipped. */
+const FIRST_SETS: readonly string[] = ['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter'];
+const WHOLE_ROOM_SETS: readonly string[] = ['hearth'];
+
 describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
-    it('ships six sets with unique ids, each findable by id', () => {
-        expect(FURNITURE_SETS).toHaveLength(6);
+    it('ships the six first sets, then the whole-room sets in the order they shipped, with unique ids', () => {
+        expect(FURNITURE_SETS.map(set => set.id)).toEqual([...FIRST_SETS, ...WHOLE_ROOM_SETS]);
         expect(new Set(FURNITURE_SETS.map(set => set.id)).size).toBe(FURNITURE_SETS.length);
         for (const set of FURNITURE_SETS) expect(getFurnitureSet(set.id)).toBe(set);
         expect(getFurnitureSet('not-a-set')).toBeUndefined();
@@ -46,8 +50,8 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
         }
     });
 
-    it('holds each set to 4–6 members and a threshold it can reach', () => {
-        for (const set of FURNITURE_SETS) {
+    it('holds each first set to 4–6 members and a threshold it can reach', () => {
+        for (const set of FURNITURE_SETS.filter(each => FIRST_SETS.includes(each.id))) {
             expect(set.members.length, set.id).toBeGreaterThanOrEqual(4);
             expect(set.members.length, set.id).toBeLessThanOrEqual(6);
             expect(Number.isInteger(set.minPieces), set.id).toBe(true);
@@ -56,6 +60,22 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
             expect(set.minPieces, set.id).toBeGreaterThanOrEqual(2);
             expect(set.minPieces, set.id).toBeLessThanOrEqual(set.members.length);
         }
+    });
+
+    it('holds each whole-room set to its approved suite, complete at about two thirds', () => {
+        // docs/art/furniture-sets-2026-11/README.md, "Approved": 15 of 22, 14 of 20.
+        const approved: Readonly<Record<string, { members: number; minPieces: number; prefix: string }>> = {
+            hearth: { members: 22, minPieces: 15, prefix: 'hearth_' },
+        };
+        for (const set of FURNITURE_SETS.filter(each => WHOLE_ROOM_SETS.includes(each.id))) {
+            const row = approved[set.id];
+            expect(row, set.id).toBeDefined();
+            expect(set.members.length, set.id).toBe(row.members);
+            expect(set.minPieces, set.id).toBe(row.minPieces);
+            // Its existing rows alone cannot complete it: it ships with its NEW rows.
+            expect(set.members.filter(id => !id.startsWith(row.prefix)).length, set.id).toBeLessThan(set.minPieces);
+        }
+        expect(getFurnitureSet('hearth')!.effects).toEqual({ light: 'dawn', mood: 'cosy' });
     });
 
     it('can be finished today: every member is on the Wares roll or crafted', () => {

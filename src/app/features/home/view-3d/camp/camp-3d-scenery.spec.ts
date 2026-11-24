@@ -10,7 +10,6 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, SOLID_OVERHANG_PX, type CampSceneryPiece } from '../../config/camp-scenery.config';
-import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, type SceneryKind } from '../../../../shared/config/model-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -149,7 +148,7 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
     it('stays off the yard square, the signs, the door, the spawn and the pickups (a painted solid prop where the painting has it)', () => {
         const inYard = (at: { x: number; y: number }) =>
             at.x >= yardSquare.x && at.x <= yardSquare.x + yardSquare.w && at.y >= yardSquare.y && at.y <= yardSquare.y + yardSquare.h;
-        const marks = [point('spawn'), door, point('sign'), ...FRIEND_PLOT_SIGNS[camp], ...campPickupsFor(camp)];
+        const marks = [point('spawn'), door, point('sign'), ...campPickupsFor(camp)];
         for (const p of placements) {
             const foot = footprintPx(p);
             // A solid piece is the painting's own lump on the 2D map's own box: the 2D camp already has it
@@ -209,7 +208,9 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
             // Back into the piece's own frame (the inverse of `footprintPoints`' turn).
             const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
             const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
-            return Math.abs(lx) < p.hx && Math.abs(lz) < p.hz;
+            // Touching is not standing in: a run's panels (`sceneryPanels`) and two runs laid end to end share an edge.
+            const touch = 1e-9;
+            return Math.abs(lx) < p.hx - touch && Math.abs(lz) < p.hz - touch;
         };
         const clashes: string[] = [];
         for (const a of placements) {

@@ -12,7 +12,6 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { campDressingItems } from '../config/camp-dressing.config';
-import { FRIEND_PLOT_SIGNS } from '../config/friend-plots';
 import { yardOrigin } from './base-ground';
 import { plotPropColliders } from './plot-prop-colliders';
 import { campDoor, campExitFacts, campGround, campPlotFacts, standingCampDressing, yardCampFacts } from './yard-camp-view';
@@ -68,8 +67,6 @@ describe('yardCampFacts', () => {
         const mounted = exitSigns(FOREST.descriptor.exits, districtExitRects(FOREST.descriptor, MAP), { width: MAP.widthPx, height: MAP.heightPx });
         expect(facts?.exits).toEqual(campExitFacts(mounted));
         expect(facts?.exits?.length).toBeGreaterThan(0);
-        // The room scene shows no slot signs.
-        expect(facts?.lotSigns).toBeUndefined();
     });
 
     it('carries the structure the plot stands for when the CDN draws a stand-in (intended)', () => {
@@ -121,8 +118,8 @@ describe('yardCampFacts', () => {
             origin,
             map: { colliders: MAP.colliders, widthPx: MAP.widthPx, heightPx: MAP.heightPx },
             spawn: point('spawn'),
-            // The sign and the friend plots' signs: the Forest has no pond.
-            stations: [point('sign'), ...FRIEND_PLOT_SIGNS.forest],
+            // The road sign: the Forest has no pond.
+            stations: [point('sign')],
             exit: MAP.exits.get('hub'),
             dressing,
         });
@@ -155,10 +152,7 @@ describe('campPlotFacts', () => {
         expect(facts.yardOrigin).not.toBe(origin);
         expect(facts.sign).not.toBe(ground.sign);
         expect(facts.exits?.[0].trigger).not.toBe(ground.exits[0].trigger);
-        expect(facts).not.toHaveProperty('lotSigns');
         // No room and no dressing: no yard at all.
         expect(campPlotFacts(ground, { origin, size: { w: 3, h: 3 }, room: null, dressing: [] }, null).yard).toBeNull();
-        const lotSigns = [{ slot: 0, x: 1, y: 1, label: null }];
-        expect(campPlotFacts({ ...ground, lotSigns }, { origin, size: { w: 3, h: 3 }, room, dressing: [] }, null).lotSigns).toEqual(lotSigns);
     });
 });

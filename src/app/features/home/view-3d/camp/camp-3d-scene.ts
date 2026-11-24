@@ -58,7 +58,6 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
-import { camp3dLotSigns } from './camp-3d-lot-signs';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
@@ -223,7 +222,7 @@ function heapBytes(): number | null {
  *   canopies, never a transparent sort) with baked billboards past the
  *   impostor distance, flowers, ferns, bushes and rocks, and the lawn,
  *   `CampBladeGrass`'s single blades where the biome grows grass, all in
- *   one wind; `CampPond`, the shared water; `CampLook`,
+ *   one wind; `CampPond`, the water at camp scale; `CampLook`,
  *   the sky, sun, fill, fog and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
@@ -939,7 +938,8 @@ export class Camp3dScene {
         const object = target.kind === 'house' ? this.props.houseObject()
             : target.kind === 'sign' ? this.props.signObject()
                 : target.kind === 'wares' ? this.props.wares
-                    : target.kind === 'lot' ? this.props.lotSignObject(target.slot)
+                    // A slot's sign stands only in its own lot view (`Home3dScene`), never on the camp.
+                    : target.kind === 'lot' ? null
                         : this.props.pickupObject(target.id);
         return object ? [object] : [];
     }
@@ -1133,6 +1133,8 @@ export class Camp3dScene {
         this.wildFlowers?.setKeepOut(this.scenery.keepOut());
         this.wildFlowers?.applyGraphics(settings);
         this.snowfall?.applyGraphics(settings);
+        // The water's camp-scale detail: Medium and up (a define; Low and the software row keep today's cost).
+        for (const water of this.waters) water.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
@@ -1460,8 +1462,6 @@ export class Camp3dScene {
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);
         this.props.syncPickups(frame?.pickups ?? []);
-        // The friend-plot slots' signs stand as the 2D road stands them.
-        this.props.syncLotSigns(camp3dLotSigns(this.facts, frame).map(sign => sign.slot));
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);
         // Animated furniture plays its strip; reduced motion holds frame one.
@@ -1557,6 +1557,8 @@ export class Camp3dScene {
 function castShadows(props: Camp3dProps): void {
     props.traverseAll(object => {
         if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+        // A fire's flame is cards a shader turns to the lens: no shadow, and no shadow draw.
+        if (object.userData['castsNoShadow'] === true) return;
         object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });

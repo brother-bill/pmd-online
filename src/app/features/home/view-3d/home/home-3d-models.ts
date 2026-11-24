@@ -10,7 +10,7 @@ import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../share
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
-import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
+import { FURNITURE_3D_OWN_SIZE_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dOwnSize, furniture3dSeat, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, home3dShell, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -131,7 +131,8 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     const def = defs(item.furnitureId);
     if (!def) return null;
     const flower = home3dFlowerSpot(item, gardenDay, defs);
-    const surface = def.layer === 'surface';
+    // The placement's layer, never the row's: a piece on a host's top stands as a surface piece.
+    const surface = item.layer === 'surface';
     // A flat row that stands (a basket on its blanket, a cushion): its model, as an object row's.
     const flat = !flower ? flatModelAsk(def) : null;
     const modelId = flower
@@ -158,7 +159,14 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
     // of its host's top, any other on its footprint's middle, its top held by the height table.
     const plan = furniture3dSpotPlan(room, item, def, flower !== null);
-    const at = gridToWorld(homeGrid(room), plan.col, plan.row);
+    // The picture's height on every kind. A box's own `height` is only its front strip
+    // (the picture less its top face), which stood a low, deep piece (a pool table, a
+    // chest) at a fraction of its footprint.
+    // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
+    // A chair pulled up to a table is drawn in under it (`furniture3dTuck`); its cell stays put.
+    const tuck = flower || flat ? null : furniture3dTuck(room, item, def, { defs, stand: home3dTuckStand(room, item, { modelId, maxH }, defs, gardenDay) });
+    const at = gridToWorld(homeGrid(room), plan.col + (tuck?.col ?? 0), plan.row + (tuck?.row ?? 0));
     return {
         instanceId: item.instanceId,
         modelId,
@@ -168,16 +176,29 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
         d: plan.d,
         rot: item.rot,
         heading: poseHeading(item),
-        // The picture's height on every kind. A box's own `height` is only its front strip
-        // (the picture less its top face), which stood a low, deep piece (a pool table, a
-        // chest) at a fraction of its footprint.
-        // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
-        maxH: (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h,
+        maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
         ...(plan.walls ? { walls: plan.walls } : {}),
         ...(flower ? { flower } : {}),
         ...(flat ? { flat: true as const } : {}),
+    };
+}
+
+/**
+ * How the room stands a piece for a tuck (`furniture3dTuck`): the seat as
+ * this spot asks it (`seat`), any other piece as its own spot does, and
+ * null for one the room draws as its picture (a wall row's model hangs
+ * instead; in the yard, every piece but a bed and a flat row's model).
+ */
+function home3dTuckStand(room: RoomLayout, seatItem: PlacedItem, seat: { readonly modelId: string; readonly maxH: number }, defs: Home3dDefLookup, gardenDay?: string): Furniture3dStandOf {
+    const outdoors = home3dShell(room).outdoors;
+    return other => {
+        if (other.instanceId === seatItem.instanceId) return outdoors ? null : seat;
+        // A table is never a tucking seat, so its own spot asks no tuck back.
+        const spot = home3dModelSpot(room, other, defs, gardenDay);
+        if (!spot || spot.wall || (outdoors && !home3dYardStandsModel(spot))) return null;
+        return { modelId: spot.modelId, maxH: spot.maxH };
     };
 }
 
@@ -285,7 +306,8 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const size = box.getSize(new THREE.Vector3());
     if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
     // Fill the footprint; a top held low (a table) pressed down first, so it keeps its footprint (`furniture3dFit`).
-    const fit = furniture3dFit(size, spot, row);
+    // …or, a model that stands at its own size (the fence), as the yard stands it (`furniture3dOwnSize`).
+    const fit = furniture3dOwnSize(spot.modelId) ? FURNITURE_3D_OWN_SIZE_FIT : furniture3dFit(size, spot, row);
     const sx = fit.scale * fit.stretchX;
     const sy = fit.scale * fit.press;
     const sz = fit.scale * fit.stretchZ;

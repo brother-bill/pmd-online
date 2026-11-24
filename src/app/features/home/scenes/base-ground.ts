@@ -37,10 +37,10 @@ import type { ColliderSpec, DistrictObject, MapPoint } from '../../../core/scene
  * reads as broken, the house IS solid: its foot box, with a door-width gap
  * in the doorway band, and every standing yard piece too
  * (`plot-prop-colliders.ts`). Forest is wide enough for that, and the
- * module refuses any box that would cut the door, the signs or the road
+ * module refuses any box that would cut the door, the sign or the road
  * home, so the reason above still holds everywhere else and still guards
  * the pilot. A terrain joins only with its reach specs flooded with those
- * boxes in (`terrain-station-reach.spec.ts`, `friend-plot-reach.spec.ts`).
+ * boxes in (`terrain-station-reach.spec.ts`).
  */
 
 /**

@@ -130,7 +130,8 @@ export function pivotNote(box: Box3): string | null {
     return notes.length ? notes.join('; ') : null;
 }
 
-async function pool<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+/** Runs `run` over `items`, at most `limit` at once, keeping their order. */
+export async function pool<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
     const out: R[] = new Array<R>(items.length);
     let next = 0;
     const worker = async (): Promise<void> => {

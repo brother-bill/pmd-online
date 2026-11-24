@@ -709,7 +709,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
-    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three point draws at Full, none at Light', async () => {
+    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three draws at Full (flame, embers, smoke), none at Light', async () => {
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
         // Motion on: reduced motion shows the flames alone (`camp-3d-vfx.spec.ts`).
         const { scene, three } = build({ yard, graphics: graphicsForQuality('full'), reducedMotion: false });
@@ -722,7 +722,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             scene.setGraphics(settings);
             const fire = { main: 0, shadow: 0, ao: 0 };
             three.getObjectByName('camp-3d-fire')!.traverseVisible(object => {
-                if (!(object instanceof THREE.Points)) return;
+                // Every draw under the fire but its glow (a sprite, the camp chunk's): the flame's mesh and the points.
+                if (!(object instanceof THREE.Points || object instanceof THREE.Mesh)) return;
                 fire.main++;
                 if (settings.shadowMapSize > 0 && object.castShadow) fire.shadow++;
                 if (settings.ambientOcclusion && !hidden.includes(object)) fire.ao++;
@@ -948,6 +949,23 @@ describe('Camp3dScene — video settings (#3531)', () => {
         // The software row rebuilds the ground; the new one comes up at its own tier's level.
         scene.setGraphics(graphicsPreset('software'));
         expect(detail()).toBe(1);
+        scene.dispose();
+    });
+
+    it('draws the water\'s camp-scale detail from Medium up, live, and keeps Low and the software row at today\'s cost', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        const detailed = () => {
+            const pond = three.getObjectByName('camp-3d-pond') as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+            return 'CAMP_WATER_DETAIL' in pond.material.defines;
+        };
+        expect(detailed()).toBe(false);
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            scene.setGraphics(graphicsPreset(preset));
+            expect(detailed(), preset).toBe(true);
+        }
+        scene.setGraphics(graphicsPreset('software'));
+        expect(detailed()).toBe(false);
         scene.dispose();
     });
 
@@ -2068,7 +2086,6 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
                     facts: () => ({
                         ...facts(yard),
                         exits: [{ dir: 'right', trigger: { x: 300, y: 200, w: 8, h: 16 }, path: { x: 260, y: 200, w: 40, h: 16 } }],
-                        lotSigns: [{ slot: 0, x: 240, y: 250, label: 'For sale: plot 1' }],
                     }),
                     frame: plotFrame,
                 };
