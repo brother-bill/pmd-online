@@ -183,4 +183,21 @@ Something eager has to go lazy first: the Snow's snowfall
 
 ## Verification
 
-VERIFICATION_PLACEHOLDER
+From `apps/pmd-online/`, on the branch merged with `origin/main` (0cc0fac5d):
+
+- `pnpm run test:dir src/app/features/home/view-3d src/app/shared/lib/three/shader-pow-base.spec.ts`:
+  83 files, 1,615 tests green, the new `camp-3d-ground-cover.spec.ts` (19)
+  and the chunk cap included.
+- `pnpm run typecheck`: all five projects clean.
+- `pnpm run lint` on a cold ESLint cache: exit 0, 0 errors, 142 warnings,
+  none in a file this work touched; import cycles none at run time, 111
+  type-only (the ceiling). `pnpm run lint:spelling` clean after this page.
+- `pnpm run test` (the full unit suite, once): 1,655 files, 29,367 passed,
+  17 skipped, exit 0.
+- `node ../../scripts/fleet-e2e-bundle.mjs pmd-online` built (before the
+  merge), with the ground cover its own chunk: 12,991 B raw, 5,169 B gzip,
+  none of the blades' program in it.
+- No e2e: left to CI.
+- The camp drew in SwiftShader with the cover's chunk landed and logged no
+  shader error before that run was stopped (no shot was written). That is
+  weak evidence that the program compiles; the pictures are the real check.
