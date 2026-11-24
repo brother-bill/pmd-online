@@ -5,6 +5,7 @@ import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { groundCoverDrawBudget } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
@@ -27,6 +28,7 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
+import * as Camp3dVfxChunk from './camp-3d-vfx';
 import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
@@ -99,6 +101,11 @@ class HeadlessCamp3dScene extends Camp3dScene {
 
     /** The editor's chunk, already here: the editor's specs read its layer at once. */
     protected override editorChunk: typeof Camp3dEditorChunk | null = Camp3dEditorChunk;
+
+    /** The effects chunk, the module itself: no lazy load a spec could leave in flight. A spec awaits `vfxSettled`. */
+    protected override loadVfx(): Promise<typeof Camp3dVfxChunk> {
+        return Promise.resolve(Camp3dVfxChunk);
+    }
 }
 
 /** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
@@ -699,6 +706,69 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.setGraphics(graphicsPreset('high'));
         await scene.wildFlowersSettled();
         expect(load).toHaveBeenCalledTimes(1);
+        scene.dispose();
+    });
+
+    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three point draws at Full, none at Light', async () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, graphics: graphicsForQuality('full') });
+        await run(scene);
+        await scene.vfxSettled();
+        expect(scene.counts().fires).toBe(1);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            const settings = graphicsForQuality(quality);
+            scene.setGraphics(settings);
+            const fire = { main: 0, shadow: 0, ao: 0 };
+            three.getObjectByName('camp-3d-fire')!.traverseVisible(object => {
+                if (!(object instanceof THREE.Points)) return;
+                fire.main++;
+                if (settings.shadowMapSize > 0 && object.castShadow) fire.shadow++;
+                if (settings.ambientOcclusion && !hidden.includes(object)) fire.ao++;
+            });
+            expect(fire, quality).toEqual(CAMP_3D_VFX.drawBudget[quality]);
+        }
+        scene.dispose();
+    });
+
+    it('asks for no effects chunk on Low or the software row; the first setting that lights the fire asks once', async () => {
+        const load = vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadVfx(): Promise<unknown> }, 'loadVfx');
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.vfxSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-fire-flames')).toBeUndefined();
+        scene.setGraphics(graphicsPreset('medium'));
+        scene.setGraphics(graphicsPreset('high'));
+        await scene.vfxSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(three.getObjectByName('camp-3d-fire-flames')).toBeDefined();
+        scene.dispose();
+    });
+
+    it('stands a fire\'s light and glow at once, and its particles join it when the chunk lands without recompiling a lit program', async () => {
+        let land: (chunk: typeof Camp3dVfxChunk) => void = () => undefined;
+        vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadVfx(): Promise<unknown> }, 'loadVfx')
+            .mockImplementation(() => new Promise(resolve => { land = resolve; }));
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        const fire = three.getObjectByName('camp-3d-fire')!;
+        expect(fire.children.some(child => child instanceof THREE.PointLight && child.visible)).toBe(true);
+        expect(fire.getObjectByName('camp-3d-fire-glow')).toBeDefined();
+        expect(fire.getObjectByName('camp-3d-fire-flames')).toBeUndefined();
+        const lights = pointLightCount(three);
+        const ground = three.getObjectByName('camp-3d-ground') as THREE.Mesh;
+        const version = (ground.material as THREE.Material).version;
+        land(Camp3dVfxChunk);
+        await scene.vfxSettled();
+        tick!(64);
+        expect(fire.getObjectByName('camp-3d-fire-flames')!.visible).toBe(true);
+        // No light came with the chunk, so no lit program was built again.
+        expect(pointLightCount(three)).toEqual(lights);
+        expect((ground.material as THREE.Material).version).toBe(version);
         scene.dispose();
     });
 
@@ -1630,6 +1700,7 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         const { scene, three } = build({ yard, timeOfDay: 'night', graphics: graphicsPreset('high') });
         await run(scene, 2);
         expect(scene.counts().fires).toBe(1);
+        await scene.vfxSettled();
         const fire = three.getObjectByName('camp-3d-fire')!;
         expect(fire.getObjectByName('camp-3d-fire-flames')).toBeDefined();
         // The fire's own light, and no pool light as well.
