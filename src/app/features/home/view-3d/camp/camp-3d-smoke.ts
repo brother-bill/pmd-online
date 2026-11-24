@@ -52,7 +52,7 @@ varying vec2 vUv;
 vec3 smokeCentre(float h) {
     float y = h * uHeight;
     vec2 across = vec2(-uDir.y, uDir.x);
-    float bend = mix(uGust.x, uGust.y, h) * uLean * uHeight * pow(h, 1.6);
+    float bend = mix(uGust.x, uGust.y, h) * uLean * uHeight * pow(max(h, 0.0), 1.6);
     float wander = uMeander * uHeight * h * (0.6 * sin(y * 2.3 - uTime * 0.9 + uSeed * 17.0) + 0.4 * sin(y * 5.1 - uTime * 1.7 + uSeed * 5.0));
     vec2 xz = uDir * bend + across * wander;
     return vec3(xz.x, y, xz.y);
@@ -64,7 +64,7 @@ void main() {
     vec4 mv2 = modelViewMatrix * vec4(smokeCentre(h2), 1.0);
     vec2 tangent = (mv2.xy - mv.xy) * sign(h2 - h);
     tangent = dot(tangent, tangent) > 1e-10 ? normalize(tangent) : vec2(0.0, 1.0);
-    float halfWidth = mix(uBase, uTop, pow(h, 0.75)) * uHeight;
+    float halfWidth = mix(uBase, uTop, pow(max(h, 0.0), 0.75)) * uHeight;
     mv.xy += vec2(tangent.y, -tangent.x) * corner.x * halfWidth;
     gl_Position = projectionMatrix * mv;
     vUv = corner;
@@ -108,7 +108,7 @@ void main() {
     float edge = 1.0 - abs(x) - (n - 0.42) * uErosion * (0.35 + h);
     float body = smoothstep(0.0, 0.5, edge);
     float clump = 0.45 + 0.55 * smokeFbm(vec2(uSeed * 2.0, flow * 1.2 + 5.0));
-    float rise = smoothstep(0.0, 0.07, h) * pow(1.0 - h, 1.3);
+    float rise = smoothstep(0.0, 0.07, h) * pow(max(1.0 - h, 0.0), 1.3);
     float foot = uFoot * (1.0 - smoothstep(0.0, ${CAMP_3D_VFX.smoke.foot.reach.toFixed(3)}, h));
     float a = body * clump * rise * uAlpha * (1.0 + foot);
     if (a < 0.004) discard;

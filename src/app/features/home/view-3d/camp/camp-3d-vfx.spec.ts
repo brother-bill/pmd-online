@@ -285,7 +285,7 @@ describe('CampSmokeColumn', () => {
         const smoke = column();
         expect(smoke.mesh.material.vertexShader).toContain('mix(uBase, uTop');
         // Thinning to nothing at the top, its edge broken by noise.
-        expect(smoke.mesh.material.fragmentShader).toContain('pow(1.0 - h');
+        expect(smoke.mesh.material.fragmentShader).toContain('pow(max(1.0 - h');
         expect(smoke.mesh.material.fragmentShader).toContain('smokeFbm');
         smoke.dispose();
     });
