@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { SCENERY_FOOTPRINT, type CampSceneryPiece, type SceneryBox, type SceneryRank } from '../../config/camp-scenery.config';
+import { LEADER_WORLD, SCENERY_RUNS } from '../../config/model-scale.config';
 import { MODEL_REGISTRY, sceneryModelId, type ModelId, type SceneryKind } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
@@ -51,8 +52,14 @@ export interface SceneryPlacement {
     readonly z: number;
     /** Radians about up. */
     readonly yaw: number;
-    /** The piece's own multiplier on the slot's size. */
+    /** The piece's own multiplier on the slot's size (its height's, for a run's panel). */
     readonly scale: number;
+    /**
+     * A run's panel (`SCENERY_RUNS`, a rail fence): its multiplier on each of
+     * the model's own axes, the length (`x`) apart from the height and depth
+     * (`scale`). Absent: `scale` on all three.
+     */
+    readonly axes?: { readonly x: number; readonly y: number; readonly z: number };
     /** Half the footprint's width (along its own x) and depth, world units. */
     readonly hx: number;
     readonly hz: number;
@@ -87,27 +94,62 @@ export function footprintPoints(p: Pick<SceneryPlacement, 'x' | 'z' | 'yaw' | 'h
     return points;
 }
 
+/**
+ * A piece as it is laid before it meets the ground: one placement, or for a
+ * run (`SCENERY_RUNS`, a rail fence) one placement a panel. A run keeps the
+ * piece's length (`scale` times the slot's) and lays it as whole panels end
+ * to end along its own x, each at the uniform size that stands it at its
+ * class's target height (`MODEL_SCALE_CLASSES`), stretched along x by what
+ * whole panels leave over: a long fence is more panels, never a taller one
+ * (owner 2026-11-24: "some fences are hugely tall compared to the pokemon
+ * sprites"). The panels' ids are the piece's with `:<n>` after it.
+ */
+export function sceneryPanels(piece: CampSceneryPiece): { readonly id: string; readonly dx: number; readonly scale: number; readonly axes?: { readonly x: number; readonly y: number; readonly z: number } }[] {
+    const scale = piece.scale ?? 1;
+    const run = SCENERY_RUNS[piece.kind];
+    if (!run) return [{ id: piece.id, dx: 0, scale }];
+    const row = MODEL_REGISTRY[sceneryModelId(piece.kind)];
+    const foot = SCENERY_FOOTPRINT[piece.kind];
+    // A unit-cube file stands its base `yOffset` under its centre: twice it is its height at scale 1.
+    const height = 2 * row.yOffset;
+    const panel = (run.heightL * LEADER_WORLD) / height;
+    const length = 2 * foot.hx * row.scale * scale;
+    const count = Math.max(1, Math.round(scale / panel));
+    const along = scale / count;
+    const step = length / count;
+    return Array.from({ length: count }, (_, i) => ({
+        id: `${piece.id}:${i}`,
+        dx: -length / 2 + step * (i + 0.5),
+        scale: panel,
+        axes: { x: along, y: panel, z: panel },
+    }));
+}
+
 /** A terrain's authored pieces on its ground. */
 export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world: CampWorld): SceneryPlacement[] {
-    return pieces.map(piece => {
+    return pieces.flatMap(piece => sceneryPanels(piece).map(panel => {
         const slot = sceneryModelId(piece.kind);
         const row = MODEL_REGISTRY[slot];
         const foot = SCENERY_FOOTPRINT[piece.kind];
-        const scale = piece.scale ?? 1;
-        const size = row.scale * scale;
+        const { scale } = panel;
+        const across = panel.axes?.x ?? scale;
+        const yaw = (piece.yaw * Math.PI) / 180;
         // The camp's own mapping; the height is the world's, which carries on past the painting.
-        const at = world.field.toWorld(piece.x, piece.y);
+        const centre = world.field.toWorld(piece.x, piece.y);
+        // A run's panel, `dx` along the piece's own x (three.js turns +x toward -z for a positive yaw).
+        const at = { x: centre.x + panel.dx * Math.cos(yaw), z: centre.z - panel.dx * Math.sin(yaw) };
         const placed = {
-            id: piece.id,
+            id: panel.id,
             kind: piece.kind,
             slot,
             rank: piece.rank,
             x: at.x,
             z: at.z,
-            yaw: (piece.yaw * Math.PI) / 180,
+            yaw,
             scale,
-            hx: foot.hx * size,
-            hz: foot.hz * size,
+            ...(panel.axes ? { axes: panel.axes } : {}),
+            hx: foot.hx * row.scale * across,
+            hz: foot.hz * row.scale * scale,
             // A unit-cube file stands its base `yOffset` under its centre: twice it is its height.
             height: 2 * row.yOffset * scale,
         };
@@ -123,7 +165,7 @@ export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world
         }
         const ground = Math.min(...under);
         return { ...placed, ...extra, y: ground - Math.min(sink.max, placed.height * sink.share) };
-    });
+    }));
 }
 
 /**
@@ -133,8 +175,11 @@ export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world
  * long one (a fence), so no length of a box is an invisible wall. World units.
  */
 export function sceneryStandIns(placements: readonly SceneryPlacement[], worldPerPx: number): FoliageStandIn[] {
+    // A run's panels share their piece's box: its stand-ins once.
+    const seen = new Set<SceneryBox>();
     return placements.flatMap(p => {
-        if (!p.solid) return [];
+        if (!p.solid || seen.has(p.solid)) return [];
+        seen.add(p.solid);
         const { x, y, w, h } = p.solid;
         const narrow = Math.min(w, h);
         const count = Math.max(1, Math.round(Math.max(w, h) / narrow));
@@ -339,7 +384,7 @@ export class CampScenery {
         for (const p of draw.pieces) {
             if (!this.shown.has(p.id)) continue;
             pieceTurn.setFromAxisAngle(UP, p.yaw);
-            pieceMatrix.compose(piecePosition.set(p.x, p.y, p.z), pieceTurn, pieceScale.setScalar(p.scale));
+            pieceMatrix.compose(piecePosition.set(p.x, p.y, p.z), pieceTurn, p.axes ? pieceScale.set(p.axes.x, p.axes.y, p.axes.z) : pieceScale.setScalar(p.scale));
             const through = faded !== null && this.seeThrough.has(p.id);
             const index = through ? f++ : n++;
             for (const { mesh, local } of through ? faded : draw.meshes) mesh.setMatrixAt(index, instanceMatrix.multiplyMatrices(pieceMatrix, local));

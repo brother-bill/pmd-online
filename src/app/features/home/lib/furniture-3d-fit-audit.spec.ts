@@ -8,6 +8,7 @@ import { campTestField, FLAT_YARD_ORIGIN } from '../../../../testing/camp-3d-fie
 import {
     FURNITURE_3D_FIT_AUDIT,
     furnitureFitAudit,
+    furnitureFitBounds,
     furnitureFitPlacement,
     furnitureFitReviewSection,
     furnitureFitRoom,
@@ -16,7 +17,7 @@ import {
 } from '../../../../testing/furniture-3d-fit-audit';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
-import { MODEL_REGISTRY } from '../../../shared/config/model-registry';
+import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { FURNITURE_MODEL_BOUNDS, FURNITURE_MODEL_BOUNDS_MEASURED } from '../config/furniture-model-bounds.generated';
 import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
@@ -48,12 +49,16 @@ const LEADER = FURNITURE_3D_HEIGHTS.leaderSpriteWorld;
 
 /** A file as the library hands one back: one box the size of the measured one, where the file has it (its pivot at the origin). */
 function measuredFile(modelId: string): THREE.Object3D {
-    const bounds = FURNITURE_MODEL_BOUNDS[modelId];
+    const bounds = furnitureFitBounds(modelId)!;
     const size = [0, 1, 2].map(i => bounds.max[i] - bounds.min[i]);
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), new THREE.MeshBasicMaterial());
     mesh.position.set(...([0, 1, 2].map(i => (bounds.max[i] + bounds.min[i]) / 2) as [number, number, number]));
     const holder = new THREE.Group();
     holder.add(mesh);
+    // At its row's size, as the library stands a file (a fitted row's is 1; the own-size fence's is not).
+    const row = (MODEL_REGISTRY as Readonly<Record<string, ModelRow>>)[modelId];
+    holder.scale.setScalar(row.scale);
+    holder.position.y += row.yOffset;
     return holder;
 }
 
@@ -63,9 +68,10 @@ function worldBox(object: THREE.Object3D): THREE.Box3 {
 }
 
 describe('the furniture fit audit: what it covers', () => {
-    it('stands every furniture row with a shipped model from a measured box, bar the weeds\' landscape clump', () => {
+    it('stands every furniture row with a shipped model from a measured box, the weeds\' landscape clump from the camp\'s table', () => {
         expect(rows.length).toBeGreaterThan(200);
-        expect(audit.unmeasured.map(each => each.modelId)).toEqual(audit.unmeasured.map(() => 'scenery_grass_clump'));
+        expect(audit.unmeasured).toEqual([]);
+        expect(byId('weeds').modelId).toBe('scenery_grass_clump');
     });
 
     it('takes the owner\'s named pieces into it', () => {
@@ -89,7 +95,7 @@ describe('the furniture fit audit: thresholds', () => {
 
     it('gives every exception a reason in words, and keys every fit row to a measured model', () => {
         for (const [id, row] of Object.entries(FURNITURE_3D_FIT_ROWS)) {
-            expect(FURNITURE_MODEL_BOUNDS[id], id).toBeDefined();
+            expect(furnitureFitBounds(id), id).toBeDefined();
             if (row?.exception !== undefined) expect(row.exception.length, id).toBeGreaterThan(40);
         }
     });

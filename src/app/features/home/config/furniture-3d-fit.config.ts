@@ -73,6 +73,8 @@ const DEEP = 'deeper than it is wide (its body runs along the depth, towards the
 const SQUARE = 'a near-square model on a two-cell footprint, which a stretch over 1.5 would distort: listed for a re-export two cells wide';
 /** A big outdoor piece sized by its own model: a tent, a house, a landmark. */
 const OWN_SHAPE = 'a big outdoor piece (a tent, a house, a landmark) that keeps its own shape: its door and its face would read stretched';
+/** A tuft: the weeds' grass clump, a landscape model in the middle of its cell. */
+const TUFT = 'a tuft of grass in the middle of its cell (the weeds stand the landscape\'s grass clump): its open ground round it is the weed patch\'s look';
 /** Smaller than its cell by the owner's call (2026-11-24: "oversized"). */
 const SMALLER = 'held smaller than its cell (owner 2026-11-24: "oversized"): the height cap shrinks it whole and it keeps its proportions';
 
@@ -132,6 +134,8 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     pokeball_shelf: { anchor: 'back' },
     extra_grandfather_clock_2: { anchor: 'back', exception: UPRIGHT },
 
+    // The weeds' landscape clump (`flatModelAsk`), measured in the camp's table (`CAMP_MODEL_BOUNDS`).
+    scenery_grass_clump: { exception: TUFT },
     sign: { exception: THIN },
     mission_board: { exception: THIN },
     sign_crossroads: { exception: THIN },

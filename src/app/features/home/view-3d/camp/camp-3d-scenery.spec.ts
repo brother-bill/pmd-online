@@ -209,7 +209,9 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
             // Back into the piece's own frame (the inverse of `footprintPoints`' turn).
             const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
             const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
-            return Math.abs(lx) < p.hx && Math.abs(lz) < p.hz;
+            // Touching is not standing in: a run's panels (`sceneryPanels`) and two runs laid end to end share an edge.
+            const touch = 1e-9;
+            return Math.abs(lx) < p.hx - touch && Math.abs(lz) < p.hz - touch;
         };
         const clashes: string[] = [];
         for (const a of placements) {

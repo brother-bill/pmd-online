@@ -74,7 +74,9 @@ const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
-const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
+// `CAMP_LOOK_TIMES=day,golden` shoots only those times (a scale review needs the day alone).
+const TIMES = process.env.CAMP_LOOK_TIMES ? process.env.CAMP_LOOK_TIMES.split(',') : flags.has('--night') ? ['night'] : ALL_TIMES;
+for (const t of TIMES) if (!ALL_TIMES.includes(t)) throw new Error(`unknown time ${t} (one of ${ALL_TIMES.join(', ')})`);
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
@@ -84,8 +86,12 @@ for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknow
  * leader are still free).
  */
 const LIT_YARD = {
-    tier: 1,
-    pieces: ['campfire_set', 'explorer_campfire_set', 'campfire', 'beach_tiki_torch', 'lantern_stone', 'lantern_paper', 'iron_lantern'],
+    // `CAMP_LOOK_TIER=4`: a bigger yard (tier 1 holds four pieces, `homeExteriorSlotsByTier`).
+    tier: Number(process.env.CAMP_LOOK_TIER) > 0 ? Number(process.env.CAMP_LOOK_TIER) : 1,
+    // `CAMP_LOOK_PIECES=fence,fence,bench` stages those pieces instead (an id twice is placed twice): the scale review's fenced yard.
+    pieces: process.env.CAMP_LOOK_PIECES
+        ? process.env.CAMP_LOOK_PIECES.split(',')
+        : ['campfire_set', 'explorer_campfire_set', 'campfire', 'beach_tiki_torch', 'lantern_stone', 'lantern_paper', 'iron_lantern'],
 };
 /** The yard grid's cell, plot px (the 2D editor's tile). */
 const YARD_CELL_PX = 16;
@@ -258,12 +264,18 @@ async function stageLitYard(page, terrain) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD });
     await openPlot(page);
-    // Decorate from the yard walks in and opens the editor on the Yard.
-    await page.keyboard.press('f');
-    await page.waitForFunction(() => {
+    // Decorate from the yard walks in and opens the editor on the Yard. A press the plot is not
+    // taking input for yet is lost (the plot's first seconds), so press again until it opens.
+    const editorOpen = () => page.evaluate(() => {
         const s = window.__pmdTestApi.homeEditor.state();
         return s.open && s.roomId === 'yard';
-    }, undefined, { timeout: 60_000 });
+    });
+    for (let tries = 0; !(await editorOpen()); tries++) {
+        if (tries === 10) throw new Error(`${terrain}: the yard editor never opened`);
+        await page.keyboard.press('f');
+        // The walk to the door and the editor's opening take seconds: wait them out before pressing again.
+        await page.waitForFunction(() => window.__pmdTestApi.homeEditor.state().open, undefined, { timeout: 20_000 }).catch(() => undefined);
+    }
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();

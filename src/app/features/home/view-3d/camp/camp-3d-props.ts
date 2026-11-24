@@ -12,7 +12,7 @@ import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/fur
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/config/model-registry';
+import { pickupModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
@@ -35,8 +35,7 @@ import {
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
-import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
-import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
+import { furniture3dOwnSize, furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
     HOME_3D_WORLD_PER_PX,
@@ -231,7 +230,7 @@ function yardModelSlot(
     const flat = !flower && flatModelAsk(def) === id;
     // A bed stands one plant a cell at its row's size; an own-size row (the fence) at its row's too.
     const bed = flower !== null || asCrop(item) !== undefined;
-    const sized = furniture3dFitRow(id).ownSize === true && MODEL_REGISTRY[id as ModelId]?.fitted !== true;
+    const sized = furniture3dOwnSize(id);
     const fitted = flat || (!bed && !sized);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
     const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
