@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BALANCE } from '../../config/balance.config';
 import { lightingAtMinute } from '../lighting/lighting-clock';
 import type { LightingFrame } from '../lighting/lighting.types';
+import { isOutlineMesh } from './object-outline';
 import { MODEL_FILE } from './pmd-model-library';
 
 /**
@@ -208,6 +209,7 @@ export class LookSwitches {
     private readonly hooks = new Map<LookSwitchName, () => void>();
     private sceneHook: THREE.Scene['onBeforeRender'] | null = null;
     private hidden: { object: THREE.Object3D; visible: boolean }[] = [];
+    private outlines: THREE.Object3D[] = [];
 
     constructor(private readonly target: LookTarget) {}
 
@@ -233,6 +235,29 @@ export class LookSwitches {
     restore(): void {
         for (const name of [...this.undo.keys()]) this.release(name);
         this.show();
+        this.showOutlines();
+    }
+
+    /**
+     * Hide the gold outline rings drawn now (`ObjectOutline`: the walk-up
+     * prompt's target, the editor's highlight). They are UI, not the look,
+     * and a ring goes with the piece it rings, so a mask taken with one up
+     * would count the ring as the piece. `ObjectOutline.set` keeps a ring it
+     * already made, so they stay hidden until `showOutlines` or `restore`.
+     */
+    hideOutlines(): number {
+        let n = 0;
+        this.target.scene.traverse(object => {
+            if (!isOutlineMesh(object) || !object.visible) return;
+            object.visible = false;
+            this.outlines.push(object);
+            n++;
+        });
+        return n;
+    }
+
+    showOutlines(): void {
+        for (const object of this.outlines.splice(0)) object.visible = true;
     }
 
     /**

@@ -5,6 +5,7 @@ import { CAMP_3D } from '../../../features/home/config/camp-3d.config';
 import { BALANCE } from '../../config/balance.config';
 import { lightingAtMinute } from '../lighting/lighting-clock';
 import { HEMISPHERE_SPLIT, LOOK_SWITCHES, LookSwitches, pinnedTownLight, type LookSwitchName, type LookTarget } from './look-switches';
+import { OUTLINE_MESH } from './object-outline';
 import { MODEL_FILE } from './pmd-model-library';
 
 /** A renderer with what the switches touch: its tone curve and exposure, and its shadow map's switch. */
@@ -75,6 +76,12 @@ function room(opts: { toneMapping?: THREE.ToneMapping; shadows?: boolean; fog?: 
         pieceObjects: id => (id === 'crate#1' ? [root] : []),
     };
     return { target, scene, renderer, ambient, key, model, modelMaterial, decal, decalMaterial, blobs, blobMaterial, sprite, aoCalls };
+}
+
+/** What the renderer does at the start of a render: the scene's own hook. */
+function render(r: Room): void {
+    const none = null as never;
+    r.scene.onBeforeRender(r.renderer, r.scene, new THREE.Camera(), none, none, none);
 }
 
 /** Everything the switches can change, in one comparable record. */
@@ -206,7 +213,7 @@ describe('look switches (doc 79)', () => {
         // The view re-reads its light (the hour moved): the next render follows it.
         r.ambient.color.set(0x334466);
         r.ambient.intensity = 1.5;
-        r.scene.onBeforeRender(r.renderer, r.scene, new THREE.Camera(), null);
+        render(r);
         expect(hemi.color.clone().add(hemi.groundColor).multiplyScalar(0.5).getHex()).toBe(0x334466);
         expect(hemi.intensity).toBe(1.5);
     });
@@ -217,7 +224,7 @@ describe('look switches (doc 79)', () => {
         switches.set('spriteTint', 'white');
         expect(r.sprite.material.uniforms['uTint'].value.getHex()).toBe(0xffffff);
         r.sprite.material.uniforms['uTint'].value.setRGB(0.2, 0.2, 0.2);
-        r.scene.onBeforeRender(r.renderer, r.scene, new THREE.Camera(), null);
+        render(r);
         expect(r.sprite.material.uniforms['uTint'].value.getHex()).toBe(0xffffff);
     });
 
@@ -244,6 +251,23 @@ describe('look switches (doc 79)', () => {
         switches.restore();
         expect(r.sprite.visible).toBe(true);
         expect(r.scene.children.every(child => child.visible)).toBe(true);
+    });
+});
+
+describe('look switches: outline rings', () => {
+    it('hides the outline rings drawn now until restore', () => {
+        const r = room();
+        const ring = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        ring.userData[OUTLINE_MESH] = true;
+        r.model.add(ring);
+        const switches = new LookSwitches(r.target);
+        expect(switches.hideOutlines()).toBe(1);
+        expect(ring.visible).toBe(false);
+        // The per-piece mask's `show` leaves them hidden: they stay down for the whole read.
+        switches.show();
+        expect(ring.visible).toBe(false);
+        switches.restore();
+        expect(ring.visible).toBe(true);
     });
 });
 
