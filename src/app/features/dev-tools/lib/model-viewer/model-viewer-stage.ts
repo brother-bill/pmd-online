@@ -16,6 +16,7 @@ import { campTimeBlend } from '../../../home/view-3d/camp/camp-time-of-day';
 import { home3dLampSources } from '../../../home/view-3d/home/home-3d-lamps';
 import { home3dPiece } from '../../../home/view-3d/home/home-3d-layout';
 import { home3dModelSpots, home3dStandModel, type Home3dModelSpot } from '../../../home/view-3d/home/home-3d-models';
+import { MATERIAL_AUDIT, type MaterialAuditAngle } from '../../config/material-audit.config';
 import { MODEL_VIEWER } from '../../config/model-viewer.config';
 import {
     modelViewerFrame,
@@ -52,7 +53,25 @@ import {
  *   (`Camp3dLights` over `home3dLampSources`);
  * - "as placed" stands a second copy fitted as the room fits it
  *   (`home3dModelSpots` / `home3dStandModel` on a one-piece room).
+ *
+ * The material audit (#4820) shoots what stands here on a NEUTRAL stage
+ * (`captureNeutral`): the same models from the same library, on a plain
+ * backdrop under a fixed even light, from fixed angles, plus an unlit
+ * albedo pass whose pixels it samples (the tier files' textures are KTX2,
+ * so a color is read off a render, never off texture bytes).
  */
+
+/** One angle of the neutral stage: three square RGBA frames, rows top down. */
+export interface NeutralShot {
+    readonly width: number;
+    readonly height: number;
+    /** Lit on the neutral stage: what a reader looks at. */
+    readonly lit: Uint8Array;
+    /** Unlit (each mesh's map, base color and vertex colors only) over a black backdrop. */
+    readonly albedoOnBlack: Uint8Array;
+    /** The same over a white backdrop: where the two differ, the backdrop shows through. */
+    readonly albedoOnWhite: Uint8Array;
+}
 
 /** What a headless spec swaps in: the GPU and the CDN. */
 export interface ModelViewerStageSeams {
@@ -289,6 +308,97 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         if (this.footprints.length) this.frame();
     }
 
+    /**
+     * Shoot what stands on the stage (call `show` first, not "as placed")
+     * from each angle on the neutral stage: the lit frame and the two
+     * albedo frames (`NeutralShot`). Synchronous, so the stage's own loop
+     * never draws between a render and its read-back, and everything the
+     * neutral stage changes (the backdrop, the light, the grid, the lamps,
+     * the tone mapping, the turn, the drawing buffer, each mesh's material)
+     * is put back before it returns.
+     */
+    captureNeutral(angles: readonly MaterialAuditAngle[], sizePx: number = MATERIAL_AUDIT.shotPx): NeutralShot[] {
+        if (this.disposed || !this.placements.length) return [];
+        const renderer = this.stage.renderer;
+        const scene = this.stage.scene;
+        const look = MATERIAL_AUDIT.look;
+        const saved = {
+            background: scene.background,
+            toneMapping: renderer.toneMapping,
+            exposure: renderer.toneMappingExposure,
+            hemiSky: this.hemi.color.clone(),
+            hemiGround: this.hemi.groundColor.clone(),
+            hemiIntensity: this.hemi.intensity,
+            sun: this.sun.color.clone(),
+            sunIntensity: this.sun.intensity,
+            sunPosition: this.sun.position.clone(),
+            lamps: this.lamps.group.visible,
+            ground: this.ground.visible,
+            yaw: this.yaw,
+        };
+        const backdrop = new THREE.Color(look.background);
+        const black = new THREE.Color(0x000000);
+        const white = new THREE.Color(0xffffff);
+        const camera = new THREE.PerspectiveCamera(MATERIAL_AUDIT.fovDeg, 1, 0.01, 100);
+        const meshes = this.placements.flatMap(placement => meshesUnder(placement.turntable));
+        const originals = meshes.map(mesh => mesh.material);
+        const albedo = meshes.map(mesh => albedoMaterialFor(mesh.material));
+        try {
+            this.setYaw(0);
+            this.ground.visible = false;
+            this.lamps.group.visible = false;
+            renderer.toneMapping = THREE.NoToneMapping;
+            renderer.toneMappingExposure = 1;
+            this.hemi.color.setHex(look.hemiSky);
+            this.hemi.groundColor.setHex(look.hemiGround);
+            this.hemi.intensity = look.hemiIntensity;
+            this.sun.color.setHex(look.key);
+            this.sun.intensity = look.keyIntensity;
+            renderer.setPixelRatio(1);
+            renderer.setSize(sizePx, sizePx, false);
+
+            const sphere = this.standingSphere();
+            const shots: NeutralShot[] = [];
+            for (const angle of angles) {
+                neutralCamera(camera, sphere, angle);
+                // The key keeps its place relative to the camera, so each angle is lit alike.
+                const key = new THREE.Vector3(look.keyFrom.x, look.keyFrom.y, look.keyFrom.z).normalize().multiplyScalar(20);
+                key.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(angle.azimuthDeg));
+                this.sun.position.copy(sphere.center).add(key);
+                this.sun.target.position.copy(sphere.center);
+                this.sun.target.updateMatrixWorld();
+
+                scene.background = backdrop;
+                const lit = this.renderAndRead(camera, sizePx);
+                meshes.forEach((mesh, i) => (mesh.material = albedo[i]));
+                scene.background = black;
+                const albedoOnBlack = this.renderAndRead(camera, sizePx);
+                scene.background = white;
+                const albedoOnWhite = this.renderAndRead(camera, sizePx);
+                meshes.forEach((mesh, i) => (mesh.material = originals[i]));
+                shots.push({ width: sizePx, height: sizePx, lit, albedoOnBlack, albedoOnWhite });
+            }
+            return shots;
+        } finally {
+            meshes.forEach((mesh, i) => (mesh.material = originals[i]));
+            for (const materials of albedo) for (const material of Array.isArray(materials) ? materials : [materials]) material.dispose();
+            scene.background = saved.background;
+            renderer.toneMapping = saved.toneMapping;
+            renderer.toneMappingExposure = saved.exposure;
+            this.hemi.color.copy(saved.hemiSky);
+            this.hemi.groundColor.copy(saved.hemiGround);
+            this.hemi.intensity = saved.hemiIntensity;
+            this.sun.color.copy(saved.sun);
+            this.sun.intensity = saved.sunIntensity;
+            this.sun.position.copy(saved.sunPosition);
+            this.sun.target.position.set(0, 0, 0);
+            this.lamps.group.visible = saved.lamps;
+            this.ground.visible = saved.ground;
+            this.setYaw(saved.yaw);
+            this.stage.refit();
+        }
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
@@ -316,6 +426,32 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     }
 
     // ─── internals ───
+
+    /** The sphere round everything standing, unturned. */
+    private standingSphere(): THREE.Sphere {
+        const box = new THREE.Box3();
+        for (const placement of this.placements) {
+            placement.turntable.updateMatrixWorld(true);
+            box.expandByObject(placement.turntable);
+        }
+        const sphere = box.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), MODEL_VIEWER.minFitRadius) : box.getBoundingSphere(new THREE.Sphere());
+        sphere.radius = Math.max(sphere.radius, MODEL_VIEWER.minFitRadius);
+        return sphere;
+    }
+
+    /** Draw one frame into the canvas and read it straight back, rows top down (GL reads bottom up). */
+    private renderAndRead(camera: THREE.Camera, sizePx: number): Uint8Array {
+        const renderer = this.stage.renderer;
+        renderer.setRenderTarget(null);
+        renderer.render(this.stage.scene, camera);
+        const gl = renderer.getContext();
+        const raw = new Uint8Array(sizePx * sizePx * 4);
+        gl.readPixels(0, 0, sizePx, sizePx, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+        const rows = new Uint8Array(raw.length);
+        const stride = sizePx * 4;
+        for (let y = 0; y < sizePx; y++) rows.set(raw.subarray((sizePx - 1 - y) * stride, (sizePx - y) * stride), y * stride);
+        return rows;
+    }
 
     private overtaken(): ModelViewerShown {
         // A file that landed after the later request's release is freed now.
@@ -482,6 +618,55 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         this.sun.target.position.set(0, 0, 0);
         this.lamps.step(performance.now(), this.deps.reducedMotion, { x: 0, z: 0 });
     }
+}
+
+/** Every mesh under `root`. */
+function meshesUnder(root: THREE.Object3D): THREE.Mesh[] {
+    const meshes: THREE.Mesh[] = [];
+    root.traverse(child => {
+        if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh);
+    });
+    return meshes;
+}
+
+/**
+ * The albedo pass's stand-in for a mesh's material: unlit, with the same
+ * map, base color, vertex colors, sides and alpha, so what reaches the
+ * frame is the surface's own color and no light's. Its maps stay the
+ * library's; only the stand-in is freed.
+ */
+export function albedoMaterialFor(material: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] {
+    if (Array.isArray(material)) return material.map(one => albedoMaterialFor(one) as THREE.Material);
+    const source = material as THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color; alphaMap?: THREE.Texture | null };
+    return new THREE.MeshBasicMaterial({
+        map: source.map ?? null,
+        alphaMap: source.alphaMap ?? null,
+        color: source.color ? source.color.clone() : new THREE.Color(0xffffff),
+        vertexColors: source.vertexColors,
+        side: source.side,
+        transparent: source.transparent,
+        opacity: source.opacity,
+        alphaTest: source.alphaTest,
+        toneMapped: false,
+    });
+}
+
+/** Stand `camera` where the sphere fills its view `MATERIAL_AUDIT.fitMargin` times over, from `angle`. */
+export function neutralCamera(camera: THREE.PerspectiveCamera, sphere: THREE.Sphere, angle: MaterialAuditAngle): void {
+    const distance = (sphere.radius * MATERIAL_AUDIT.fitMargin) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const azimuth = THREE.MathUtils.degToRad(angle.azimuthDeg);
+    const elevation = THREE.MathUtils.degToRad(angle.elevationDeg);
+    camera.position.set(
+        sphere.center.x + distance * Math.sin(azimuth) * Math.cos(elevation),
+        sphere.center.y + distance * Math.sin(elevation),
+        sphere.center.z + distance * Math.cos(azimuth) * Math.cos(elevation),
+    );
+    camera.near = Math.max(0.01, distance - sphere.radius * 2);
+    camera.far = distance + sphere.radius * 2;
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    camera.lookAt(sphere.center);
+    camera.updateMatrixWorld(true);
 }
 
 /** The farthest a box reaches from the vertical axis through its frame's origin: its corners' ground distance. */

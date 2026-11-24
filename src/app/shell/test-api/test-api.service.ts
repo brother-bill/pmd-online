@@ -148,6 +148,8 @@ import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { TownRecordsService } from '../../core/services/town-ledger/town-records.service';
 import { FeatureGateService } from '../../features/town/services/feature-gate.service';
 import { AssetGalleryService } from '../../features/dev-tools/services/gallery/asset-gallery.service';
+import type { MaterialAuditCapture, MaterialAuditSession } from '../../features/dev-tools/services/material-audit-session';
+import { ModelPrefetchService } from '../../core/services/graphics/model-prefetch.service';
 import type {
     GalleryKind,
     GalleryVerdict,
@@ -387,6 +389,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly modelPrefetch = inject(ModelPrefetchService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
@@ -879,6 +882,7 @@ export class TestApiService implements TestApiHookSink {
     private installHooks(): void {
         let clearWaterProposal = () => undefined as void;
         let stadiumSprites: StadiumSpriteDiagnostics | undefined;
+        let materialAudit: MaterialAuditSession | undefined;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -2022,6 +2026,40 @@ export class TestApiService implements TestApiHookSink {
              * renderer's probe is `home3d` (state, bench), installed by the
              * view once the room is drawn.
              */
+            /**
+             * The furniture material audit (#4820; dev or `debugHooks`
+             * only): the model viewer's stage on a hidden canvas, a model
+             * at a time on its neutral stage. `capture(id)` answers the
+             * id's audit row and its lit and albedo shots as PNGs
+             * (`material-audit-session.ts`). Driven by
+             * `scripts/capture-furniture-material-audit.cjs`, never a spec.
+             */
+            materialAudit: {
+                /** The targets (every furniture id with a shipped model, family order), the families and the numbers. */
+                plan: async () => {
+                    if (!isDevMode() && !environment.debugHooks) return null;
+                    const { materialAuditPlan } = await import('../../features/dev-tools/lib/material-audit/audit-plan');
+                    return materialAuditPlan();
+                },
+                open: async (): Promise<boolean> => {
+                    if (!isDevMode() && !environment.debugHooks) return false;
+                    if (materialAudit) return true;
+                    const { openMaterialAuditSession } = await import('../../features/dev-tools/services/material-audit-session');
+                    materialAudit = await openMaterialAuditSession({
+                        resolveUrl: relative => this.assets.getAssetUrl(relative),
+                        manifest: () => this.modelPrefetch.manifest(),
+                    });
+                    return true;
+                },
+                capture: async (id: string): Promise<MaterialAuditCapture> => {
+                    if (!materialAudit) return { ok: false, id, reason: 'materialAudit.open() first' };
+                    return materialAudit.capture(id);
+                },
+                close: () => {
+                    materialAudit?.close();
+                    materialAudit = undefined;
+                },
+            },
             home3dOverlay: {
                 enable: (on = true) => this.home3dOverlay.setForced(on),
                 close: () => this.home3dOverlay.close(),

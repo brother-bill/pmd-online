@@ -9,8 +9,9 @@ import { describe, expect, it } from 'vitest';
  * 1. nothing the dialog loads statically reaches `three` or the model
  *    library, so opening it fetches the dialog's chunk and no renderer;
  * 2. the stage (`model-viewer-stage.ts`, which is three.js and
- *    `PmdModelLibrary`) is only ever a dynamic `import()`, made once, by the
- *    dialog's stage loader;
+ *    `PmdModelLibrary`) is only ever a dynamic `import()`, made once by the
+ *    dialog's stage loader and once by the material audit's session
+ *    (`material-audit-session.ts`, which the test API opens on demand);
  * 3. the dialog is itself only a dynamic import (`openModelViewer`), so the
  *    hub and the Furniture in 3D panel carry neither.
  *
@@ -28,6 +29,7 @@ const DEV = join(SRC, 'app/features/dev-tools');
 const DIALOG = join(DEV, 'ui/dialog/model-viewer-dialog/model-viewer-dialog.component.ts');
 const STAGE = join(DEV, 'lib/model-viewer/model-viewer-stage.ts');
 const OPENER = join(DEV, 'services/open-model-viewer.ts');
+const AUDIT_SESSION = join(DEV, 'services/material-audit-session.ts');
 const LIBRARY = join(SRC, 'app/shared/lib/three/pmd-model-library.ts');
 
 /** A runtime import or re-export's specifier, `import type` / `export type` excluded. */
@@ -92,9 +94,9 @@ describe('the model viewer chunk', () => {
         expect(files.has(LIBRARY)).toBe(true);
     });
 
-    it('the stage is only ever a dynamic import, and only the dialog makes it', () => {
+    it('the stage is only ever a dynamic import, made by the dialog and the material audit session', () => {
         const offenders: string[] = [];
-        let dynamic = 0;
+        const dynamic = new Map<string, number>();
         for (const path of sources(SRC)) {
             const source = readFileSync(path, 'utf-8');
             for (const specifier of specifiers(source, STATIC)) {
@@ -102,12 +104,19 @@ describe('the model viewer chunk', () => {
             }
             for (const specifier of specifiers(source, DYNAMIC)) {
                 if (resolveLocal(path, specifier) !== STAGE) continue;
-                if (path === DIALOG) dynamic += 1;
+                if (path === DIALOG || path === AUDIT_SESSION) dynamic.set(path, (dynamic.get(path) ?? 0) + 1);
                 else offenders.push(`${relative(APP_ROOT, path)}: loads the stage outside the dialog`);
             }
         }
         expect(offenders).toEqual([]);
-        expect(dynamic).toBe(1);
+        expect(dynamic).toEqual(new Map([[DIALOG, 1], [AUDIT_SESSION, 1]]));
+    });
+
+    it('the material audit session loads no three.js until it opens', () => {
+        const { files, packages } = staticGraph(AUDIT_SESSION);
+        expect([...packages].filter(isThree)).toEqual([]);
+        expect(files.has(STAGE)).toBe(false);
+        expect(files.has(LIBRARY)).toBe(false);
     });
 
     it('the dialog is a dynamic import, so the hub and the Furniture in 3D panel carry neither it nor the stage', () => {
