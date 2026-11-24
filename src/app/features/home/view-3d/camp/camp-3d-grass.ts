@@ -104,8 +104,12 @@ export class CampLazyLawn implements CampLawn {
     private settings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private disposed = false;
 
-    constructor(private readonly load: (() => Promise<CampLawn>) | null) {
-        this.group.name = 'camp-3d-grass';
+    constructor(
+        private readonly load: (() => Promise<CampLawn>) | null,
+        /** The group's name: the lawn's, or the ground cover's (`camp-3d-ground-cover`), held the same way. */
+        name = 'camp-3d-grass',
+    ) {
+        this.group.name = name;
     }
 
     get ready(): Promise<void> {

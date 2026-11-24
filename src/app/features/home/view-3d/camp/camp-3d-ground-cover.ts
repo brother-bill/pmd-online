@@ -1,0 +1,626 @@
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import * as THREE from 'three';
+
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_GROUND_COVER, GROUND_COVER_MAX_LIFT, GROUND_COVER_MAX_SIZE } from '../../config/camp-ground-cover.config';
+import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { clamp01 } from '../../../../shared/lib/util/clamp';
+import { campGroundSample, patchFieldShader, SWAY_MAX, type CampBladeGround, type FieldShaderParts, type LambertShader } from './camp-3d-blade-grass';
+import { clearOfKeepOut } from './camp-3d-foliage';
+import { grassGround, grassOffDirt, type CampLawn } from './camp-3d-grass';
+import { lawnLush, lawnPatch } from './camp-3d-lawn-height';
+import type { FoliageUniforms } from './camp-3d-materials';
+import { smoothstep } from './camp-noise';
+import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
+import type { CampWorld, WorldRect } from './camp-world';
+
+/**
+ * The ground cover under and beside the blade lawn (#4818, owner: "we
+ * should have more shader like foliage to go with the grass"): clover
+ * rosettes, small fern fronds, wildflower specks and leaf litter, built
+ * the way the blades are (`camp-3d-blade-grass.ts`). Its numbers and its
+ * per-camp rows are `CAMP_GROUND_COVER` (`camp-ground-cover.config.ts`);
+ * only the Forest's row is on.
+ *
+ * - **Two draws, one material.** Each a `Mesh` on an
+ *   `InstancedBufferGeometry` of leaf cards (`coverCards`: x across, -1..1,
+ *   y along, 0..1, z the card's index), the same five attributes a plant
+ *   as a blade (`aRoot`, `aShape`, `aColour`, `aGround`, `aKind`). An
+ *   instance's `aKind` picks what its cards make: the low draw's three
+ *   cards are a clover's three heart leaves or one to three fallen leaves;
+ *   the tall draw's five are a fern's fronds, or a speck's stem and four
+ *   petals. The outline (a heart, a pointed leaf, a frond's pinnae, a
+ *   round petal) is cut in the fragment shader.
+ * - **Where.** Off the lawn's own ground reading (`CampBladeGround`: its
+ *   colour, normal, edge and noises, and the drawn mesh's heights), seeded
+ *   from the camp in streams of its own (`camp-3d-ground-cover:<draw>:<seed>`),
+ *   so no blade moves; clear of every keep-out, within the lawn's reach.
+ *   Clover on grass ground where the lawn's patches are short, specks in
+ *   the meadows (sparse), ferns toward the wood's edge, and litter on the
+ *   tree bank, the wood's floor and at its edge (`CampWoodField`).
+ * - **When.** From `CAMP_GROUND_COVER.fromDensity` (the lawn's), the first
+ *   `foliageDensity` share of each draw; none below it (Low and the
+ *   software row), which never fetch this chunk.
+ * - **Shader.** The blades' patched Lambert (`patchFieldShader`): three's
+ *   lights, fog, shadow map and the time of day's light, the back-light,
+ *   the field wind (`CAMP_3D.blades.wind`, times `uWind`: Reduce Motion's 0
+ *   holds it) and the blades' distance fade (`CAMP_3D.blades.fade`).
+ *
+ * It casts no shadow and is kept from the AO pass, as the blades are.
+ */
+
+/** The four plants, by `aKind.x` (a byte of index / 3). */
+export const GROUND_COVER_KINDS = ['clover', 'litter', 'fern', 'speck'] as const;
+export type GroundCoverKind = (typeof GROUND_COVER_KINDS)[number];
+
+/** The two draws: the low one (clover, litter) and the tall one (ferns, specks). */
+export type GroundCoverDraw = 'low' | 'tall';
+
+/** Each draw's two kinds, in the order a point's pick tries them. */
+export const DRAW_KINDS: Readonly<Record<GroundCoverDraw, readonly [GroundCoverKind, GroundCoverKind]>> = {
+    low: ['clover', 'litter'],
+    tall: ['fern', 'speck'],
+};
+
+/** Triangles a card of `rows` rows: a quad between each two. */
+export const cardTriangles = (rows: number) => 2 * (rows - 1);
+
+/** Triangles an instance of each draw: its cards' every quad, whatever its kind shows. */
+export const GROUND_COVER_TRIANGLES: Readonly<Record<GroundCoverDraw, number>> = {
+    low: CAMP_GROUND_COVER.low.leaves * cardTriangles(CAMP_GROUND_COVER.low.rows),
+    tall: CAMP_GROUND_COVER.tall.leaves * cardTriangles(CAMP_GROUND_COVER.tall.rows),
+};
+
+/** Does a setting draw the ground cover? From `CAMP_GROUND_COVER.fromDensity` of foliage density up. */
+export function campGroundCoverShown(settings: Pick<GraphicsSettings, 'foliageDensity'>): boolean {
+    return settings.foliageDensity >= CAMP_GROUND_COVER.fromDensity;
+}
+
+/** One draw's leaf cards: `leaves` cards of `rows` rows, two vertices a row (x -1 and 1), y up the card, z its index. */
+export function coverCards(leaves: number, rows: number): { readonly position: Float32Array; readonly index: Uint16Array } {
+    const position = new Float32Array(leaves * rows * 2 * 3);
+    const index: number[] = [];
+    for (let leaf = 0; leaf < leaves; leaf++) {
+        for (let r = 0; r < rows; r++) {
+            const v = (leaf * rows + r) * 2;
+            position.set([-1, r / (rows - 1), leaf, 1, r / (rows - 1), leaf], v * 3);
+            if (r < rows - 1) index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+        }
+    }
+    return { position, index: Uint16Array.from(index) };
+}
+
+/**
+ * The wood as the ground cover reads it: 1 on the tree bank
+ * (`CampWorld.onBank`) and past `wood.from` off the camp's edge, where the
+ * trees stand, 0 elsewhere, every `wood.step` over the lawn's rect, then
+ * box-blurred over `wood.reach`. So it is 0 deep in the lawn, about a half
+ * at the wood's edge and 1 inside the wood.
+ */
+export class CampWoodField {
+    private readonly x0: number;
+    private readonly z0: number;
+    private readonly nx: number;
+    private readonly nz: number;
+    private readonly step: number;
+    private readonly field: Float32Array;
+
+    constructor(world: Pick<CampWorld, 'onBank' | 'campDistance'>, rect: WorldRect) {
+        const { from, step, reach } = CAMP_GROUND_COVER.wood;
+        this.step = step;
+        this.x0 = rect.x0 - step;
+        this.z0 = rect.z0 - step;
+        this.nx = Math.ceil((rect.x1 - rect.x0) / step) + 3;
+        this.nz = Math.ceil((rect.z1 - rect.z0) / step) + 3;
+        const raw = new Float32Array(this.nx * this.nz);
+        for (let j = 0; j < this.nz; j++) {
+            for (let i = 0; i < this.nx; i++) {
+                const x = this.x0 + i * step;
+                const z = this.z0 + j * step;
+                raw[j * this.nx + i] = world.onBank(x, z) || world.campDistance(x, z) > from ? 1 : 0;
+            }
+        }
+        this.field = boxBlur(raw, this.nx, this.nz, Math.max(1, Math.round(reach / step)));
+    }
+
+    /** The wood at a point, bilinear, 0..1. */
+    at(x: number, z: number): number {
+        const { nx, nz, step, field } = this;
+        const fx = Math.min(nx - 1.001, Math.max(0, (x - this.x0) / step));
+        const fz = Math.min(nz - 1.001, Math.max(0, (z - this.z0) / step));
+        const i = Math.floor(fx);
+        const j = Math.floor(fz);
+        const u = fx - i;
+        const v = fz - j;
+        const a = j * nx + i;
+        return (field[a] * (1 - u) + field[a + 1] * u) * (1 - v) + (field[a + nx] * (1 - u) + field[a + nx + 1] * u) * v;
+    }
+}
+
+/** A box blur of radius `r` cells, both ways (edges clamped). */
+function boxBlur(field: Float32Array, nx: number, nz: number, r: number): Float32Array {
+    const pass = (src: Float32Array, dx: number, dz: number): Float32Array => {
+        const out = new Float32Array(nx * nz);
+        for (let j = 0; j < nz; j++) {
+            for (let i = 0; i < nx; i++) {
+                let sum = 0;
+                for (let d = -r; d <= r; d++) {
+                    sum += src[Math.min(nz - 1, Math.max(0, j + d * dz)) * nx + Math.min(nx - 1, Math.max(0, i + d * dx))];
+                }
+                out[j * nx + i] = sum / (2 * r + 1);
+            }
+        }
+        return out;
+    };
+    return pass(pass(field, 1, 0), 0, 1);
+}
+
+const byte = (share: number) => Math.round(clamp01(share) * 255);
+
+/** A linear colour channel as a byte of its square root, as the blades keep theirs; the shader squares it back. */
+const gammaByte = (linear: number) => byte(Math.sqrt(Math.max(0, linear)));
+
+const linear = (hexes: readonly number[]) => hexes.map(hex => new THREE.Color(hex));
+
+/** The litter's browns and the specks' heads, linear. */
+const LITTER_COLOURS = linear(CAMP_GROUND_COVER.litter.colours);
+const SPECK_HEADS = linear(CAMP_GROUND_COVER.speck.heads);
+
+/**
+ * How likely a point takes each kind, by its ground: `wood` the wood
+ * field, `edge` the lawn's edge, `short` and `lush` its patch and meadow.
+ * Each is the kind's `share` at most.
+ */
+export function groundCoverWeight(kind: GroundCoverKind, at: { readonly wood: number; readonly edge: number; readonly short: number; readonly lush: number }): number {
+    const c = CAMP_GROUND_COVER;
+    const offWood = 1 - smoothstep(0.2, 0.5, at.wood);
+    const inLawn = smoothstep(0.2, 0.6, at.edge);
+    switch (kind) {
+        case 'clover':
+            return c.clover.share * (c.clover.floor + (1 - c.clover.floor) * at.short) * offWood * inLawn;
+        case 'litter':
+            return c.litter.share * smoothstep(c.litter.edge.from, c.litter.edge.to, at.wood);
+        case 'fern':
+            return c.fern.share * smoothstep(c.fern.band.rise[0], c.fern.band.rise[1], at.wood) * (1 - smoothstep(c.fern.band.fall[0], c.fern.band.fall[1], at.wood));
+        case 'speck':
+            return c.speck.share * at.lush * offWood * inLawn;
+    }
+}
+
+/**
+ * The ground a kind may stand on: grass ground (`grassGround`) for every
+ * kind but the litter, which lies on the tree bank too, so needs only to be
+ * off the dirt, out of the water and above any drop.
+ */
+function standsOn(kind: GroundCoverKind, world: CampWorld, x: number, z: number): boolean {
+    if (kind !== 'litter') return grassGround(world, x, z);
+    return grassOffDirt(world, x, z) && world.pondField(x, z) > 1.12 && world.fallAt(x, z) === 0;
+}
+
+/** The cards a kind shows: a clover's three, one to three fallen leaves, three to five fronds, a stem and four petals. */
+function cardsOf(kind: GroundCoverKind, r: number): number {
+    switch (kind) {
+        case 'clover':
+            return 3;
+        case 'litter':
+            return 1 + Math.min(2, Math.floor(r * 3));
+        case 'fern':
+            return 3 + Math.min(2, Math.floor(r * 3));
+        case 'speck':
+            return 5;
+    }
+}
+
+/**
+ * One draw's scatter as a seeded STREAM, the blades' way
+ * (`CampBladeScatter`): `fillTo(n)` carries it on to `n` plants, so a
+ * setting scatters only what it draws and a denser one carries the same
+ * stream on. Each point lands on the camp and round it (the lawn's rect,
+ * thinning out by `falloff`), within the lawn's reach and clear of every
+ * keep-out; its kind is picked by its ground (`groundCoverWeight`), and
+ * then it must stand on that kind's ground (`standsOn`).
+ */
+export class CampGroundCoverScatter {
+    readonly root: Float32Array;
+    readonly shape: Uint8Array;
+    readonly colour: Uint8Array;
+    readonly ground: Uint8Array;
+    readonly kind: Uint8Array;
+    private filled = 0;
+    private tries = 0;
+    private readonly rng: () => number;
+
+    constructor(
+        private readonly reading: CampBladeGround,
+        private readonly wood: () => CampWoodField,
+        seed: string,
+        readonly draw: GroundCoverDraw,
+        /** The most it will ever hold: what Ultra draws. */
+        readonly max: number,
+    ) {
+        this.rng = mulberry32(hashString(`camp-3d-ground-cover:${draw}:${seed}`));
+        this.root = new Float32Array(max * 4);
+        this.shape = new Uint8Array(max * 4);
+        this.colour = new Uint8Array(max * 4);
+        this.ground = new Uint8Array(max * 4);
+        this.kind = new Uint8Array(max * 4);
+    }
+
+    get count(): number {
+        return this.filled;
+    }
+
+    /** Which kind plant `i` is. */
+    kindOf(i: number): GroundCoverKind {
+        return GROUND_COVER_KINDS[Math.round((this.kind[i * 4] / 255) * 3)];
+    }
+
+    /** Carry the stream on until it holds `n` plants (at most `max`), or its tries run out. Returns the count. */
+    fillTo(n: number): number {
+        const target = Math.min(n, this.max);
+        if (target <= this.filled) return this.filled;
+        const { reading, rng, root, shape, colour, ground, kind } = this;
+        const { world, keepOut } = reading;
+        const wood = this.wood();
+        const rect = reading.rect;
+        const c = CAMP_GROUND_COVER;
+        const [first, second] = DRAW_KINDS[this.draw];
+        const { centre } = world;
+        const reach2 = CAMP_3D.grass.reach ** 2;
+        const sample = campGroundSample();
+        const at = { wood: 0, edge: 0, short: 0, lush: 0 };
+        const tint = new THREE.Color();
+        const w = rect.x1 - rect.x0;
+        const d = rect.z1 - rect.z0;
+        const most = this.max * 60;
+        let count = this.filled;
+        for (; this.tries < most && count < target; this.tries++) {
+            const x = rect.x0 + rng() * w;
+            const z = rect.z0 + rng() * d;
+            const keep = 1 - smoothstep(c.falloff.from, c.falloff.to, world.campDistance(x, z));
+            const pick = rng();
+            if (pick >= keep) continue;
+            if ((x - centre.x) ** 2 + (z - centre.z) ** 2 > reach2 || !clearOfKeepOut(keepOut, x, z)) continue;
+            reading.sample(x, z, sample);
+            at.wood = wood.at(x, z);
+            at.edge = sample.edge;
+            at.short = lawnPatch(sample.noise[1]).short;
+            at.lush = lawnLush(sample.noise[0]);
+            const rKind = rng();
+            const a = groundCoverWeight(first, at);
+            const which = rKind < a ? first : rKind < a + groundCoverWeight(second, at) ? second : null;
+            if (!which || !standsOn(which, world, x, z)) continue;
+            const turn = rng() * Math.PI * 2;
+            const rSize = rng();
+            const rLift = rng();
+            const rPitch = rng();
+            const rCurl = rng();
+            const rLight = rng();
+            const rColour = rng();
+            const rSeed = rng();
+            const rCards = rng();
+            const k = count * 4;
+            root[k] = x;
+            root[k + 1] = reading.heightAt(x, z) - c.sink;
+            root[k + 2] = z;
+            root[k + 3] = turn;
+            const look = c[which];
+            const size = look.size.min + look.size.spread * rSize;
+            const lift = 'lift' in look ? look.lift.min + look.lift.spread * rLift : 0;
+            shape[k] = byte(size / GROUND_COVER_MAX_SIZE);
+            shape[k + 1] = byte(lift / GROUND_COVER_MAX_LIFT);
+            shape[k + 2] = byte(rPitch);
+            shape[k + 3] = byte(rCurl);
+            const [gr, gg, gb] = sample.colour;
+            const light = 1 + look.jitter * (rLight - 0.5);
+            if (which === 'litter') {
+                const brown = LITTER_COLOURS[Math.min(LITTER_COLOURS.length - 1, Math.floor(rColour * LITTER_COLOURS.length))];
+                tint.setRGB(gr, gg, gb).lerp(brown, 1 - c.litter.ground).multiplyScalar(light);
+            } else if (which === 'speck') {
+                tint.copy(SPECK_HEADS[Math.min(SPECK_HEADS.length - 1, Math.floor(rColour * SPECK_HEADS.length))]).multiplyScalar(light);
+            } else {
+                const f = c[which].tint;
+                tint.setRGB(gr * f[0] * light, gg * f[1] * light, gb * f[2] * light);
+            }
+            colour[k] = gammaByte(tint.r);
+            colour[k + 1] = gammaByte(tint.g);
+            colour[k + 2] = gammaByte(tint.b);
+            colour[k + 3] = byte(sample.normal[0] * 0.5 + 0.5);
+            ground[k] = gammaByte(gr);
+            ground[k + 1] = gammaByte(gg);
+            ground[k + 2] = gammaByte(gb);
+            ground[k + 3] = byte(sample.normal[1] * 0.5 + 0.5);
+            kind[k] = byte(GROUND_COVER_KINDS.indexOf(which) / 3);
+            kind[k + 1] = byte(look.sway / SWAY_MAX);
+            kind[k + 2] = byte(rSeed);
+            kind[k + 3] = byte(cardsOf(which, rCards) / 5);
+            count++;
+        }
+        this.filled = count;
+        return count;
+    }
+}
+
+const f = (n: number) => n.toFixed(4);
+
+/** How high up a plant its wind reads full: the tallest fern's top, about. */
+const WIND_HEIGHT = 0.3;
+
+// (GLSL notes, kept out of the shipped string:)
+// Each card is laid out from its plant's root by kind. A clover's three
+// heart leaves fan out flat atop a short stalk, tipped up a little and
+// drooping at their tips; fallen leaves lie apart round the root, each a
+// little higher than the last, curling up at the tip and the edges; a
+// fern's fronds rise from the root and arch over (a rise and an arch,
+// integrated along the frond); a speck is a thin stem turned to the camera
+// and four petals at its top. Cards past the plant's count shrink to
+// nothing, and every card shrinks past its leader by the blades' fade.
+// The field wind pushes each vertex down wind as the blades' tips, by how
+// high up the plant it is, squared, times the plant's sway weight.
+// The normal leans from the ground's to the card's face.
+function coverVertex(): { pars: string; body: string } {
+    const b = CAMP_3D.blades;
+    const w = b.wind;
+    const windDir = `vec2(${f(w.dir[0])}, ${f(w.dir[1])})`;
+    const windDir3 = `vec3(${f(w.dir[0])}, 0.0, ${f(w.dir[1])})`;
+    return {
+        pars: /* glsl */ `
+attribute vec4 aRoot;
+attribute vec4 aShape;
+attribute vec4 aColour;
+attribute vec4 aGround;
+attribute vec4 aKind;
+uniform float uTime;
+uniform float uWind;
+uniform vec3 uFocus;
+varying vec3 vCoverColour;
+varying vec3 vCoverGround;
+varying vec2 vCover;
+varying float vCoverKind;
+varying float vCoverLeaf;
+varying float vCoverUp;
+varying float vCoverFade;
+${CAMP_GROUND_NOISE_GLSL}`,
+        body: /* glsl */ `
+vec3 gcRoot = aRoot.xyz;
+vec3 gcEye = cameraPosition - gcRoot;
+vCoverFade = smoothstep(${f(b.fade.from)}, ${f(b.fade.to)}, length(gcEye) - distance(uFocus, cameraPosition));
+float gcKind = floor(aKind.x * 3.0 + 0.5);
+float gcLeaf = floor(position.z + 0.5);
+float gcT = position.y;
+float gcX = position.x;
+float gcClover = 1.0 - step(0.5, gcKind);
+float gcLitter = step(0.5, gcKind) * (1.0 - step(1.5, gcKind));
+float gcFern = step(1.5, gcKind) * (1.0 - step(2.5, gcKind));
+float gcSpeck = step(2.5, gcKind);
+float gcCount = floor(aKind.w * 5.0 + 0.5);
+float gcShown = step(gcLeaf + 0.5, gcCount) * (1.0 - vCoverFade);
+float gcRand = campGroundHash(vec2(aKind.z * 255.0 + gcLeaf * 17.0, gcLeaf * 3.1 + 0.7));
+float gcSize = aShape.x * ${f(GROUND_COVER_MAX_SIZE)} * gcShown;
+float gcLift = aShape.y * ${f(GROUND_COVER_MAX_LIFT)} * (1.0 - vCoverFade);
+float gcSlots = max(gcCount - gcSpeck, 1.0);
+float gcA = aRoot.w + (gcLeaf - gcSpeck) * 6.28318 / gcSlots + (gcRand - 0.5) * mix(0.5, 6.28318, gcLitter);
+vec3 gcDir = vec3(cos(gcA), 0.0, sin(gcA));
+vec3 gcSide = vec3(-gcDir.z, 0.0, gcDir.x);
+float gcB = aRoot.w + gcLeaf * 2.4;
+vec3 gcBase = gcRoot + gcLitter * (vec3(cos(gcB), 0.0, sin(gcB)) * (gcSize * 0.7 * gcRand) + vec3(0.0, 0.004 * (gcLeaf + 1.0), 0.0));
+gcBase.y += (gcClover + gcSpeck) * gcLift;
+float gcLen = gcSize * mix(1.0, 0.75 + 0.5 * gcRand, gcFern + gcLitter);
+float gcRise = mix(mix(0.15 + 0.35 * aShape.z, 0.02 + 0.08 * aShape.z, gcLitter), 0.75 + 0.45 * aShape.z, gcFern);
+float gcArch = gcFern * (1.1 + aShape.w);
+float gcH = gcLen * (gcT * cos(gcRise) + 0.5 * gcArch * gcT * gcT * sin(gcRise));
+float gcV = gcLen * (gcT * sin(gcRise) - 0.5 * gcArch * gcT * gcT * cos(gcRise));
+gcV += gcLen * aShape.w * (gcLitter * (0.35 * gcT * gcT * gcT + 0.2 * gcX * gcX) - gcClover * 0.25 * gcT * gcT);
+float gcW = gcLen * mix(mix(0.5, 0.32, gcLitter), 0.2, gcFern);
+vec3 gcAt = gcBase + gcDir * gcH + vec3(0.0, gcV, 0.0) + gcSide * (gcX * gcW);
+float gcStem = gcSpeck * (1.0 - step(0.5, gcLeaf));
+vec3 gcEyeSide = normalize(vec3(-gcEye.z, 0.0, gcEye.x) + vec3(1e-4, 0.0, 0.0));
+gcAt = mix(gcAt, gcRoot + vec3(0.0, gcT * gcLift, 0.0) + gcEyeSide * (gcX * 0.0035 * gcShown), gcStem);
+float gcUp = clamp((gcAt.y - gcRoot.y) / ${f(WIND_HEIGHT)}, 0.0, 1.0);
+float gcGust = campGroundNoise(gcRoot.xz * ${f(w.scale)} - ${windDir} * (uTime * ${f(w.speed)}));
+float gcPush = uWind * (gcGust * gcGust * ${f(w.bend)} + sin(uTime * 2.3 + dot(gcRoot.xz, vec2(4.7, 6.1))) * ${f(w.flutter)}) * gcUp * gcUp * aKind.y * ${f(SWAY_MAX)};
+gcAt += ${windDir3} * (gcPush * ${f(WIND_HEIGHT)});
+vec3 gcUpN = vec3(aColour.w * 2.0 - 1.0, 0.0, aGround.w * 2.0 - 1.0);
+gcUpN.y = sqrt(max(1.0 - dot(gcUpN.xz, gcUpN.xz), 0.0));
+vec3 gcFace = vec3(-gcDir.x * sin(gcRise), cos(gcRise), -gcDir.z * sin(gcRise));
+vec3 objectNormal = normalize(mix(mix(gcUpN, gcFace, 0.5) + gcSide * (gcX * 0.2), gcUpN, gcStem));
+vCover = vec2(gcX, gcT);
+vCoverKind = gcKind + gcStem;
+vCoverLeaf = gcRand;
+vCoverUp = gcUp;
+vCoverColour = mix(aColour.rgb * aColour.rgb, aGround.rgb * aGround.rgb * 0.75, gcStem);
+vCoverGround = aGround.rgb * aGround.rgb;
+`,
+    };
+}
+
+const FRAGMENT_PARS = /* glsl */ `
+varying vec3 vCoverColour;
+varying vec3 vCoverGround;
+varying vec2 vCover;
+varying float vCoverKind;
+varying float vCoverLeaf;
+varying float vCoverUp;
+varying float vCoverFade;
+`;
+
+// (GLSL notes, kept out of the shipped string:)
+// Each card's outline, cut by kind (0 clover, 1 litter, 2 fern, 3 a
+// speck's petal, 4 its stem): a heart (two round lobes and a wedge to the
+// stalk), a pointed leaf, a frond's rachis and slanted pinnae tapering to
+// its tip, a round petal, the stem whole. Then its colour: darker toward
+// the stalk, a fallen leaf's midrib and edges darker, each card a little
+// lighter or darker than the next; far away, the ground's colour.
+const COVER_COLOUR = /* glsl */ `
+float gcK = floor(vCoverKind + 0.5);
+float gcAx = abs(vCover.x);
+float gcT = vCover.y;
+float gcHeart = max(step(length(vec2(gcAx - 0.48, gcT - 0.56)), 0.44), step(gcAx, 0.9 * gcT) * step(gcT, 0.56));
+float gcLeafShape = step(gcAx, sin(3.14159 * clamp(gcT, 0.0, 1.0)) * (1.0 - 0.25 * gcT));
+float gcFrond = step(gcAx, clamp(1.1 - gcT, 0.0, 1.0) * clamp(gcT * 6.0, 0.0, 1.0)) * max(step(gcAx, 0.12), step(fract(gcT * 7.0 + gcAx * 0.9), 0.62));
+float gcPetal = step(length(vec2(vCover.x, gcT * 2.0 - 1.0)), 1.0);
+float gcKeep = gcK < 0.5 ? gcHeart : gcK < 1.5 ? gcLeafShape : gcK < 2.5 ? gcFrond : gcK < 3.5 ? gcPetal : 1.0;
+if (gcKeep < 0.5) discard;
+vec3 gcC = vCoverColour * (0.85 + 0.3 * vCoverLeaf);
+gcC *= gcK < 0.5 || (gcK > 1.5 && gcK < 2.5) ? mix(0.72, 1.08, gcT) : 1.0;
+gcC *= gcK > 0.5 && gcK < 1.5 ? (1.0 - 0.25 * step(gcAx, 0.08)) * (1.0 - 0.2 * gcAx * gcAx) : 1.0;
+gcC *= gcK > 3.5 ? mix(0.7, 1.0, gcT) : 1.0;
+diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);
+`;
+
+/** The ground cover's program: the blades' patched Lambert (`patchFieldShader`) with its own plants (`onBeforeCompile`'s body, exported for its spec). */
+export function patchGroundCoverShader(shader: LambertShader, uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>): void {
+    const vertex = coverVertex();
+    const parts: FieldShaderParts = {
+        vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'gcAt',
+        fragmentPars: FRAGMENT_PARS, colour: COVER_COLOUR, backAlong: 'vCoverUp',
+    };
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus }, parts);
+}
+
+/** The ground cover's material: Lambert, both faces, patched; both draws on it, one program. */
+export function groundCoverMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMaterial {
+    const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    material.onBeforeCompile = shader => patchGroundCoverShader(shader, uniforms);
+    material.customProgramCacheKey = () => 'camp-ground-cover';
+    return material;
+}
+
+export interface CampGroundCoverOptions {
+    /** What the scatter is seeded from: the camp (its terrain id). */
+    readonly seed: string;
+    /** Multiplies both draws' counts: the camp's share, or a spec's sliver. */
+    readonly share?: number;
+}
+
+/** One draw: its scatter, its mesh and the attributes it uploads. */
+class CoverDraw {
+    readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>;
+    private readonly attributes: readonly THREE.InstancedBufferAttribute[];
+
+    constructor(readonly scatter: CampGroundCoverScatter, material: THREE.MeshLambertMaterial) {
+        const { leaves, rows } = CAMP_GROUND_COVER[scatter.draw];
+        const cards = coverCards(leaves, rows);
+        const geometry = new THREE.InstancedBufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(cards.position, 3));
+        // Never read (the shader makes each card's normal), but three flat-shades a Lambert
+        // geometry with no normal, and that drops the varying the card's lives in (the blades' bug).
+        geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cards.position.length), 3));
+        geometry.setIndex(new THREE.BufferAttribute(cards.index, 1));
+        const { root, shape, colour, ground, kind } = scatter;
+        // At least one plant's room, so the buffers exist for a camp with none.
+        const room = (array: Float32Array | Uint8Array) => (array.length > 0 ? array : new (array.constructor as Uint8ArrayConstructor)(4));
+        this.attributes = [
+            new THREE.InstancedBufferAttribute(room(root), 4),
+            new THREE.InstancedBufferAttribute(room(shape), 4, true),
+            new THREE.InstancedBufferAttribute(room(colour), 4, true),
+            new THREE.InstancedBufferAttribute(room(ground), 4, true),
+            new THREE.InstancedBufferAttribute(room(kind), 4, true),
+        ];
+        ['aRoot', 'aShape', 'aColour', 'aGround', 'aKind'].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]));
+        geometry.instanceCount = 0;
+        this.mesh = new THREE.Mesh(geometry, material);
+        this.mesh.name = `camp-3d-ground-cover:${scatter.draw}`;
+        this.mesh.castShadow = false;
+        this.mesh.receiveShadow = true;
+        // The plants span the lawn, and the cards' own box is not theirs.
+        this.mesh.frustumCulled = false;
+        this.mesh.visible = false;
+    }
+
+    /** Draw `want` plants, scattering on to them first and uploading only what is new. */
+    show(want: number): void {
+        const from = this.scatter.count;
+        const to = this.scatter.fillTo(want);
+        if (to > from) {
+            for (const attribute of this.attributes) {
+                attribute.clearUpdateRanges();
+                attribute.addUpdateRange(from * 4, (to - from) * 4);
+                attribute.needsUpdate = true;
+            }
+        }
+        const drawn = Math.min(want, to);
+        this.mesh.geometry.instanceCount = drawn;
+        this.mesh.visible = drawn > 0;
+    }
+
+    get count(): number {
+        return this.mesh.visible ? this.mesh.geometry.instanceCount : 0;
+    }
+
+    get triangles(): number {
+        return this.count * GROUND_COVER_TRIANGLES[this.scatter.draw];
+    }
+}
+
+/**
+ * The camp's ground cover: two draws on one material, on the lawn's own
+ * ground reading (`CampBladeGrass.reading`), its own meshes and triangles
+ * (never in the lawn's). A `CampLawn`, so the scene holds it as it holds
+ * the lawn (`CampLazyLawn`, its own chunk).
+ */
+export class CampGroundCover implements CampLawn {
+    /** `camp-3d-ground-cover`, holding `camp-3d-ground-cover:low` and `camp-3d-ground-cover:tall`. */
+    readonly group = new THREE.Group();
+    readonly meshes: readonly THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshLambertMaterial>[];
+    readonly low: CampGroundCoverScatter;
+    readonly tall: CampGroundCoverScatter;
+    private readonly draws: readonly CoverDraw[];
+    private readonly material: THREE.MeshLambertMaterial;
+    private woodField: CampWoodField | null = null;
+
+    constructor(readonly reading: CampBladeGround, uniforms: FoliageUniforms, options: CampGroundCoverOptions) {
+        const share = options.share ?? 1;
+        const max = (count: number) => (share > 0 ? Math.max(1, Math.round(count * share)) : 0);
+        // The wood is read at the first plant either draw scatters: Low and the software row never do.
+        const wood = () => (this.woodField ??= new CampWoodField(reading.world, reading.rect));
+        this.low = new CampGroundCoverScatter(reading, wood, options.seed, 'low', max(CAMP_GROUND_COVER.low.count));
+        this.tall = new CampGroundCoverScatter(reading, wood, options.seed, 'tall', max(CAMP_GROUND_COVER.tall.count));
+        this.material = groundCoverMaterial(uniforms);
+        this.draws = [new CoverDraw(this.low, this.material), new CoverDraw(this.tall, this.material)];
+        this.meshes = this.draws.map(draw => draw.mesh);
+        this.group.name = 'camp-3d-ground-cover';
+        this.group.add(...this.meshes);
+    }
+
+    /** Has anything read the wood yet? Low and the software row never do. */
+    get read(): boolean {
+        return this.woodField !== null;
+    }
+
+    /** Draw at a setting: each draw's share of its `max`, scattering on to it first, or none below `fromDensity`. */
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void {
+        const shown = campGroundCoverShown(settings);
+        for (const draw of this.draws) draw.show(shown ? Math.floor(draw.scatter.max * settings.foliageDensity) : 0);
+    }
+
+    /** Plants drawn now, both draws. */
+    get count(): number {
+        return this.draws.reduce((sum, draw) => sum + draw.count, 0);
+    }
+
+    /** Plants drawn now per draw: the low one, the tall one. */
+    get counts(): readonly [number, number] {
+        return [this.draws[0].count, this.draws[1].count];
+    }
+
+    /** Plants drawn now per kind. */
+    kindCounts(): Record<GroundCoverKind, number> {
+        const out: Record<GroundCoverKind, number> = { clover: 0, litter: 0, fern: 0, speck: 0 };
+        for (const draw of this.draws) {
+            for (let i = 0; i < draw.count; i++) out[draw.scatter.kindOf(i)]++;
+        }
+        return out;
+    }
+
+    /** Triangles drawn now. */
+    get triangles(): number {
+        return this.draws.reduce((sum, draw) => sum + draw.triangles, 0);
+    }
+
+    dispose(): void {
+        this.group.removeFromParent();
+        for (const mesh of this.meshes) mesh.geometry.dispose();
+        this.material.dispose();
+    }
+}

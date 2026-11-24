@@ -328,6 +328,21 @@ export function campGroundMeshHeight(world: CampWorld, rect: WorldRect, mesh: Ca
     };
 }
 
+/** One point of the blades' ground reading (`CampBladeGround.sample`). */
+export interface CampGroundSample {
+    /** 1 well inside the lawn, falling to 0 across its edge (a path, the pond, the bank, a keep-out). */
+    edge: number;
+    /** The ground's colour, linear rgb. */
+    readonly colour: number[];
+    /** The ground normal's x and z. */
+    readonly normal: number[];
+    /** The meadow, height-patch, colour-patch and dry-patch noises (`fbm`, about -0.75..0.75). */
+    readonly noise: number[];
+}
+
+/** A sample to fill. */
+export const campGroundSample = (): CampGroundSample => ({ edge: 0, colour: [0, 0, 0], normal: [0, 0], noise: [0, 0, 0, 0] });
+
 /**
  * The camp's ground as the blades read it, made once at the first blade
  * either layer scatters and shared by both: the blades' rect, its grid
@@ -357,6 +372,22 @@ export class CampBladeGround {
 
     heightAt(x: number, z: number): number {
         return this.ensure().heightAt(x, z);
+    }
+
+    /**
+     * The grid's reading at a point, bilinear, into `out`: what the blades
+     * take under each blade, for another plant of the lawn (the ground
+     * cover, `camp-3d-ground-cover.ts`) to take the same.
+     */
+    sample(x: number, z: number, out: CampGroundSample): CampGroundSample {
+        const grid = this.grid;
+        const one = [0];
+        sampleAt(grid, grid.edge, 1, x, z, one);
+        out.edge = one[0];
+        sampleAt(grid, grid.colour, 3, x, z, out.colour);
+        sampleAt(grid, grid.normal, 2, x, z, out.normal);
+        sampleAt(grid, grid.noise, 4, x, z, out.noise);
+        return out;
     }
 
     private ensure() {
@@ -708,12 +739,13 @@ vec3 nonPerturbedNormal = normal;
 // The sun (or moon) behind a blade lights it through: after three's light
 // loop `directLight` is its last directional light, the camp's one, with
 // the shadow map already applied, so a blade in a tree's shadow does not glow.
-function bladeBackLight(): string {
+// `along` is how far up the plant the fragment is, 0..1.
+function fieldBackLight(along: string): string {
     return /* glsl */ `
 #include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
 reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb
-    * (${f(CAMP_3D.blades.back)} * vBlade.y * pow(max(dot(normalize(vViewPosition), -directLight.direction), 0.0), 2.0));
+    * (${f(CAMP_3D.blades.back)} * ${along} * pow(max(dot(normalize(vViewPosition), -directLight.direction), 0.0), 2.0));
 #endif
 `;
 }
@@ -729,23 +761,62 @@ export interface BladeUniforms {
     readonly uBladeDry: THREE.IUniform<THREE.Color>;
 }
 
+/** The shader program `onBeforeCompile` hands over: what a patch rewrites. */
+export interface LambertShader {
+    vertexShader: string;
+    fragmentShader: string;
+    uniforms: Record<string, THREE.IUniform>;
+}
+
+/**
+ * A plant drawn on the blades' program (`patchFieldShader`): its own GLSL
+ * at the same anchors of three's Lambert (`BLADE_SHADER_ANCHORS`).
+ */
+export interface FieldShaderParts {
+    /** Vertex declarations (its attributes, uniforms and varyings), after three's `common`. */
+    readonly vertexPars: string;
+    /** In place of `beginnormal_vertex`: builds the plant's vertex, declaring `objectNormal`. */
+    readonly vertexBody: string;
+    /** The vertex's point the body made: `begin_vertex` becomes `vec3 transformed = <it>;`. */
+    readonly transformed: string;
+    /** Fragment declarations, after three's `common`. */
+    readonly fragmentPars: string;
+    /** In place of `color_fragment`: scales `diffuseColor.rgb` by the plant's colour. */
+    readonly colour: string;
+    /** How far up the plant a fragment is, 0..1: the back-light's share there. */
+    readonly backAlong: string;
+}
+
+/**
+ * Three's Lambert program as a field plant's: the blades', and the ground
+ * cover's (`camp-3d-ground-cover.ts`), so the sun, the sky's light by time
+ * of day, the fog, the shadow map, both faces lit by the plant's own
+ * normal and the back-light through it are one program's, the same for both.
+ */
+export function patchFieldShader(shader: LambertShader, uniforms: Record<string, THREE.IUniform>, parts: FieldShaderParts): void {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${parts.vertexPars}`)
+        .replace('#include <beginnormal_vertex>', parts.vertexBody)
+        .replace('#include <begin_vertex>', `vec3 transformed = ${parts.transformed};`);
+    shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${parts.fragmentPars}`)
+        .replace('#include <color_fragment>', parts.colour)
+        .replace('#include <normal_fragment_begin>', NORMAL_BEGIN)
+        .replace('#include <lights_fragment_end>', fieldBackLight(parts.backAlong));
+}
+
 /** Three's Lambert program as the blades' (`onBeforeCompile`'s body, exported for its spec). */
 export function patchBladeShader(
-    shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> },
+    shader: LambertShader,
     uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>,
     blade: BladeUniforms = { uBladeDry: { value: bladeDryColour() } },
 ): void {
-    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry });
     const vertex = bladeVertex();
-    shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${vertex.pars}`)
-        .replace('#include <beginnormal_vertex>', vertex.body)
-        .replace('#include <begin_vertex>', 'vec3 transformed = bgAt;');
-    shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
-        .replace('#include <color_fragment>', bladeColour())
-        .replace('#include <normal_fragment_begin>', NORMAL_BEGIN)
-        .replace('#include <lights_fragment_end>', bladeBackLight());
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry }, {
+        vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'bgAt',
+        fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'vBlade.y',
+    });
 }
 
 /** The blades' material: Lambert, both faces, patched; both layers draw on it, one program. */
