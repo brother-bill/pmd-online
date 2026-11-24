@@ -2896,6 +2896,7 @@
                 "art-pending": "イラスト準備中",
                 "2d-only": "2Dビューでしか 置けない家具も あります。",
                 "row-label": "{{item}}、{{layer}}、{{count}}個所持",
+                "row-set": "{{set}}セット",
                 "swatch-label": "{{item}}、{{section}}",
                 "tab": {
                     "palette": "家具",
@@ -5001,7 +5002,8 @@
                     "winter-holidays": "冬の ホリデー"
                 },
                 "next_stock": "つぎの しいれ: {{time}}",
-                "seasonal_row": "きせつの しなもの: {{season}}"
+                "seasonal_row": "きせつの しなもの: {{season}}",
+                "set_progress": "{{set}}セット: {{total}}こ中 {{owned}}こ もっている"
             },
             "bagFull": "{{keeper}}「どうぐばこが いっぱいだよ！ さきに あきを つくってね。」",
             "keeper": {
