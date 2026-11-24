@@ -7786,10 +7786,13 @@
                 "browse_aria": "Ver Zonas Amigas, desde {{price}} Pokés"
             },
             "sign": {
-                "prompt": "El cartel señala dos caminos. ¿Adónde vas?",
+                "prompt": "El cartel señala el camino. ¿Adónde vas?",
                 "camps": "Zonas Amigas",
                 "friends": "Visitar la casa de un amigo",
-                "stay": "Quedarse aquí"
+                "plots": "Parcelas de amigos",
+                "stay": "Quedarse aquí",
+                "plots-prompt": "Junto a esta casa hay tres parcelas. ¿Cuál?",
+                "back": "Volver"
             },
             "resident": {
                 "label": "Hablar con {{name}}",

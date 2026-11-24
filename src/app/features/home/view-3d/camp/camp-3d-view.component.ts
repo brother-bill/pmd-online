@@ -45,7 +45,6 @@ import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view
 import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
-import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -83,7 +82,6 @@ import {
     type Home3dPointerPick,
 } from '../home/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
-import { camp3dLotSigns, CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
 import {
     CAMP_3D_CAMERA_COMMANDS,
     Camp3dControls,
@@ -100,7 +98,7 @@ import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
-import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
@@ -127,15 +125,6 @@ export const CAMP_3D_HEIGHTFIELD = new InjectionToken<(terrain: TerrainId) => Pr
     'CAMP_3D_HEIGHTFIELD',
     { providedIn: 'root', factory: () => terrain => loadCampHeightfield(campHeightmapUrl(terrain)) },
 );
-
-/** A friend-plot slot sign's words, over its top on the canvas, whole CSS px, and how much of them shows (`signLabelFade`). */
-interface SignChip {
-    readonly slot: number;
-    readonly text: string;
-    readonly x: number;
-    readonly y: number;
-    readonly fade: number;
-}
 
 /** A chat line floated over its speaker, split into runs for the ink rule. */
 interface ChatChip {
@@ -177,10 +166,10 @@ let decorateReasonIds = 0;
  * The prompt and the chat lines are DOM chips projected over the canvas
  * from the frame, `aria-hidden`: the 2D text has no live region either, the
  * chat log already reads the lines, and the canvas's name says the prompt.
- * The prompt and the slot signs are `app-view-3d-label`, the room's too: a
- * HUD panel with the key drawn for the player's device. A sign's words show
- * only while the leader is near it, fading with distance, and step aside
- * while the prompt names it (`signLabelFade`, `signAimed`).
+ * The prompt is `app-view-3d-label`, the room's too: a HUD panel with the
+ * key drawn for the player's device. The camp has one signpost, the road
+ * sign, whose menu lists the friend-plot slots (owner 2026-11-24), so no
+ * sign words float over the camp.
  *
  * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
  * cast is in the frame and the scene draws it, and while the director's
@@ -331,9 +320,6 @@ let decorateReasonIds = 0;
                 [attr.aria-keyshortcuts]="keyShortcuts()"
                 [attr.aria-label]="description()"
                 aria-describedby="camp3d-controls"></canvas>
-        }
-        @for (sign of signChips(); track sign.slot) {
-            <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" />
         }
         @if (!toolbar.anchor() && nameChip(); as name) {
             <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
@@ -542,14 +528,10 @@ export class Camp3dViewComponent implements OnInit {
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Chat lines over their speakers. Set only when one moves or changes. */
     protected readonly chatChips = signal<readonly ChatChip[]>([]);
-    /** The friend-plot slot signs' words over them (`camp3dLotSigns`). Set only when one moves, changes, comes or goes. */
-    protected readonly signChips = signal<readonly SignChip[]>([]);
     /** A story's emotion glyphs over their bodies (`PlotFrame.emotes`). Set only when one moves, comes or goes. */
     protected readonly emoteChips = signal<readonly EmoteChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
-    /** One label em in CSS px, and the canvas size and text size it was read at (`labelEmPx`). */
-    private labelEm: { key: string; px: number } | null = null;
     private readonly walkPosition = signal('');
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
@@ -1157,7 +1139,6 @@ export class Camp3dViewComponent implements OnInit {
             this.walkPosition.set('');
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
-            if (this.signChips().length) this.signChips.set([]);
             if (this.emoteChips().length) this.emoteChips.set([]);
             return;
         }
@@ -1210,7 +1191,6 @@ export class Camp3dViewComponent implements OnInit {
         const same = current.length === chips.length && current.every((chip, i) =>
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
-        this.updateSignChips(scene, frame, promptText, width, height);
         this.updateEmoteChips(scene, frame, width, height);
     }
 
@@ -1223,39 +1203,6 @@ export class Camp3dViewComponent implements OnInit {
         }
         const current = this.emoteChips();
         if (!sameEmoteChips(current, chips)) this.emoteChips.set(chips);
-    }
-
-    /**
-     * Each standing slot sign's words over its top, where the camera drew
-     * it this frame, in whole px; a sign behind the lens has none. The label
-     * is the frame's, so a slot sold under the open view says so at once.
-     */
-    private updateSignChips(scene: Camp3dScene, frame: PlotFrame, prompt: string | null, width: number, height: number): void {
-        const chips: SignChip[] = [];
-        let head: { x: number; y: number } | null | undefined;
-        for (const sign of camp3dLotSigns(this.facts, frame)) {
-            // Near the leader only, and stepping aside while the prompt names it.
-            const cells = Math.hypot(sign.x - frame.leader.x, sign.y - frame.leader.y) / CELL_PX;
-            const fade = signAimed(prompt, sign.label) ? 0 : signLabelFade(cells);
-            if (fade <= 0) continue;
-            const at = scene.plotToCanvas(sign.x, sign.y, CAMP_3D_LOT_SIGN_CHIP_LIFT, width, height);
-            if (!at) continue;
-            head ??= scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
-            const y = labelFootY(at, head, this.labelEmPx() * HOME_3D_WALK.labelLeaderClearanceEm);
-            chips.push({ slot: sign.slot, text: sign.label, x: Math.round(at.x), y: Math.round(y), fade });
-        }
-        const current = this.signChips();
-        const same = current.length === chips.length && current.every((chip, i) =>
-            chip.slot === chips[i].slot && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y && chip.fade === chips[i].fade);
-        if (!same) this.signChips.set(chips);
-    }
-
-    /** One label em, CSS px (`documentLabelEmPx`), read again only when the canvas or the text size changes. */
-    private labelEmPx(): number {
-        const canvas = this.canvas().nativeElement;
-        const key = `${canvas.clientWidth}x${canvas.clientHeight}@${this.ui.scale()}`;
-        if (this.labelEm?.key !== key) this.labelEm = { key, px: documentLabelEmPx(this.host.nativeElement.ownerDocument, this.ui.scale()) };
-        return this.labelEm.px;
     }
 
     private chipFont(): string {

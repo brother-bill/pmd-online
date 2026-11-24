@@ -26,20 +26,20 @@ export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDe
  * Where no wild flower stands (operator review, 2026-11-23: bellflowers
  * stood on the plot-sale signs and on the road sign by the walker's
  * arrival): a circle of `CAMP_3D.wildFlowers.stationClear` round every walk-up
- * and arrival point of the map (`PlotFacts.stations`), the road sign, each
- * friend-plot slot's sign and Sudowoodo's stand, and round each way off's
+ * and arrival point of the map (`PlotFacts.stations`), the road sign and
+ * Sudowoodo's stand, and round each way off's
  * trigger that far past its corners; and `hedgeClear` past the reach of
  * each bush of the biome's hedge rows (`cover.hedges`, the Garden's), so a
  * bed's singles stand beside a hedge, never in it. World units; `worldPerPx`
  * the field's.
  */
 export function campFlowerKeepOut(
-    facts: Pick<PlotFacts, 'stations' | 'sign' | 'lotSigns' | 'wares' | 'exits'>,
+    facts: Pick<PlotFacts, 'stations' | 'sign' | 'wares' | 'exits'>,
     worldPerPx: number,
     hedges: readonly CampBiomeHedge[] = [],
 ): FoliageKeepOut[] {
     const r = CAMP_3D.wildFlowers.stationClear;
-    const points = [...(facts.stations ?? []), ...(facts.sign ? [facts.sign] : []), ...(facts.lotSigns ?? []), ...(facts.wares ? [facts.wares] : [])];
+    const points = [...(facts.stations ?? []), ...(facts.sign ? [facts.sign] : []), ...(facts.wares ? [facts.wares] : [])];
     const out: FoliageKeepOut[] = points.map(point => ({ x: point.x * worldPerPx, z: point.y * worldPerPx, r }));
     for (const { trigger } of facts.exits ?? []) {
         const half = Math.hypot(trigger.w, trigger.h) / 2;
