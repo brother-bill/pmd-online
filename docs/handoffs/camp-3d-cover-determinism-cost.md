@@ -45,3 +45,4 @@
 - `pnpm run test:dir src/app/features/home`: 217 files, 7,799 passed, run
   while lint and typecheck loaded the box.
 - `pnpm run lint` and `pnpm run typecheck`: both pass (lint has no hits in this spec).
+- `pnpm run test` (the full suite, one worker): 1,669 files, 31,130 passed, 17 skipped.
