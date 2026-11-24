@@ -2895,6 +2895,7 @@
                 "art-pending": "sin ilustración",
                 "2d-only": "Algunas piezas solo se pueden colocar en la vista 2D.",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
+                "row-set": "Conjunto {{set}}",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
                     "palette": "Muebles",
@@ -5000,7 +5001,8 @@
                     "winter-holidays": "Fiestas de invierno"
                 },
                 "next_stock": "Género nuevo: {{time}}",
-                "seasonal_row": "De temporada: {{season}}"
+                "seasonal_row": "De temporada: {{season}}",
+                "set_progress": "Conjunto {{set}}: tienes {{owned}} de {{total}}"
             },
             "bagFull": "{{keeper}}: “¡Tu bolsa está llenísima! Haz sitio primero.”",
             "keeper": {

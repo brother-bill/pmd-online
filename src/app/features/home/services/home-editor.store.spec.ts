@@ -15,6 +15,7 @@ import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatc
 import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -963,6 +964,26 @@ describe('HomeEditorStore — undo', () => {
         expect(store.room()!.wallpaper).toEqual(swatchRef(wall));
         expect(await store.undo()).toBe(true);
         expect(store.room()!.wallpaper).toBeUndefined();
+    });
+});
+
+describe('HomeEditorStore — the Furniture tab groups by set (#4820 part 5)', () => {
+    it('orders rows by set in table order, then by label, with pieces in no set last', async () => {
+        const { store } = setup(s => {
+            // Stocked out of order on purpose: the storeroom's order is not
+            // the palette's.
+            for (const id of ['lamp', 'winter_snowman', 'cottage_fern', 'table', 'winter_cocoa', 'cottage_birdhouse']) {
+                stock(s, id, 1);
+            }
+        });
+        await store.openEditor();
+        const label = (id: string) => FURNITURE_REGISTRY[id].label;
+        const byLabel = (ids: string[]) => [...ids].sort((a, b) => label(a).localeCompare(label(b)));
+        expect(store.catalogue().map(row => row.furnitureId)).toEqual([
+            ...byLabel(['cottage_fern', 'cottage_birdhouse']),
+            ...byLabel(['winter_snowman', 'winter_cocoa']),
+            ...byLabel(['lamp', 'table']),
+        ]);
     });
 });
 

@@ -5134,6 +5134,7 @@
                 "art-pending": "no art yet",
                 "2d-only": "Some pieces can only be placed in the 2D view.",
                 "row-label": "{{item}}, {{layer}}, {{count}} owned",
+                "row-set": "{{set}} set",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
                     "palette": "Furniture",
@@ -7592,7 +7593,8 @@
                     "winter-holidays": "Winter Holidays"
                 },
                 "next_stock": "New stock at {{time}}",
-                "seasonal_row": "Seasonal: {{season}}"
+                "seasonal_row": "Seasonal: {{season}}",
+                "set_progress": "{{set}} set, {{owned}} of {{total}} owned"
             },
             "bagFull": "{{keeper}}: “Your bag is stuffed full! Make some room first.”",
             "keeper": {
