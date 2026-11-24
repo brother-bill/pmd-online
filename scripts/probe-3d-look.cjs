@@ -50,7 +50,8 @@
  * view's shipped sheet per preset. Raw PNGs go to `PROBE_RAW` (default
  * `/tmp/pmd-3d-look-raw`), never committed. `PROBE_VIEWS=camp,house,dome,yard`,
  * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run.
- * Not a spec: nothing is asserted.
+ * `node scripts/probe-3d-look.cjs --table [results.json]` prints doc 79's
+ * tables from a run. Not a spec: nothing is asserted.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -496,6 +497,62 @@ async function roomView(page, results, label) {
         await saveResults(results);
     }
     await page.evaluate(() => window.__pmdTestApi.home3d.setTimeOfDay(null));
+}
+
+/**
+ * `--table <results.json>`: the doc's tables from a run, as Markdown. Per
+ * view, preset and time, the shipped numbers; per switch, its mean effect
+ * over every capture it applied to (|Δ spread|, mean |Δ ln ratio| over the
+ * pieces, the sprite's Δ against the model) and the captures it did not.
+ */
+function table(file) {
+    const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const fmt = v => (v === null || v === undefined || Number.isNaN(v) ? '–' : typeof v === 'number' ? v.toFixed(3).replace(/\.?0+$/, '') : String(v));
+    const lines = [];
+    const effect = {};
+    for (const [label, view] of Object.entries(results)) {
+        if (!view?.presets) continue;
+        lines.push(`\n#### ${label}: as shipped\n`);
+        const ids = Object.keys(Object.values(Object.values(view.presets)[0]?.times ?? {})[0]?.shipped.pieces ?? {});
+        lines.push(`| preset | time | spread | ${ids.map(id => `${id} L/ring · S−ring · foot · contact`).join(' | ')} | sprite L/ring · vs model |`);
+        lines.push(`|---|---|---|${ids.map(() => '---').join('|')}|---|`);
+        for (const [preset, run] of Object.entries(view.presets)) {
+            for (const [time, row] of Object.entries(run.times)) {
+                const sh = row.shipped;
+                const cells = ids.map(id => {
+                    const p = sh.pieces[id];
+                    return p ? `${fmt(p.ratio)} · ${fmt(p.dS)} · ${fmt(p.foot)} · ${fmt(p.contact)}` : '–';
+                });
+                lines.push(`| ${preset} | ${time} | ${fmt(sh.spread)} | ${cells.join(' | ')} | ${sh.sprite ? `${fmt(sh.sprite.ratio)} · ${fmt(sh.sprite.vsModel)}` : '–'} |`);
+                for (const [key, sw] of Object.entries(row.switches)) {
+                    const e = (effect[`${label}|${key}`] ??= { label, key, n: 0, spread: 0, ratio: 0, sprite: 0, spriteN: 0, contact: 0, contactN: 0, signedSpread: 0, skipped: new Set() });
+                    if (!sw.applied) { e.skipped.add(`${preset}: ${sw.note}`); continue; }
+                    e.n++;
+                    e.spread += Math.abs(sw.delta.spread ?? 0);
+                    e.signedSpread += sw.delta.spread ?? 0;
+                    e.ratio += sw.delta.meanAbsLnRatio ?? 0;
+                    if (sw.delta.sprite && Number.isFinite(sw.delta.sprite.vsModel)) { e.sprite += Math.abs(sw.delta.sprite.vsModel); e.spriteN++; }
+                    for (const id of ids) {
+                        const c = sw.delta[id]?.contact;
+                        if (Number.isFinite(c)) { e.contact += Math.abs(c); e.contactN++; }
+                    }
+                }
+            }
+        }
+    }
+    lines.push('\n#### Each switch, mean over the captures it applied to\n');
+    lines.push('| view | switch | captures | mean Δ spread (signed) | mean \\|Δ spread\\| | mean \\|Δ ln L/ring\\| | mean \\|Δ contact\\| | mean \\|Δ sprite vs model\\| | not applied |');
+    lines.push('|---|---|---|---|---|---|---|---|---|');
+    for (const e of Object.values(effect)) {
+        const m = (v, n) => (n ? v / n : NaN);
+        lines.push(`| ${e.label} | ${e.key} | ${e.n} | ${fmt(m(e.signedSpread, e.n))} | ${fmt(m(e.spread, e.n))} | ${fmt(m(e.ratio, e.n))} | ${fmt(m(e.contact, e.contactN))} | ${fmt(m(e.sprite, e.spriteN))} | ${[...e.skipped].join('; ') || '–'} |`);
+    }
+    console.log(lines.join('\n'));
+}
+
+if (process.argv[2] === '--table') {
+    table(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
+    process.exit(0);
 }
 
 (async () => {
