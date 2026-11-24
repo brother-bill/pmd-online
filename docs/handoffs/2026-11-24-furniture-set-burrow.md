@@ -86,6 +86,8 @@ matches `provenance/burrow.json`.
   "Table chair") and "Quilted Cushion" (`cushion` is "Cushion", and the
   Emberglow Parlor brings its own floor cushion). Set effect: "moonlight fills
   the room, and everyone dozes off now".
+- **"Curtains" is plural**, so its row declares `some` in `ARTICLES` (the
+  log says "some Curtains", as it does "some Floor Tiles").
 - **The README**: "Shipped" is marked for Snug Burrow and, since it had
   landed unmarked, for Hearthside Kitchen too.
 

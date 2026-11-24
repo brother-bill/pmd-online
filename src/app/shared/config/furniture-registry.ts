@@ -346,7 +346,7 @@ const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
     floor_tiles: 'some', logs_stacked: 'some', flowers_town_1: 'some', flowers_town_2: 'some',
     flowers_tropical_1: 'some', flowers_tropical_3: 'some', flowers_tropical_5: 'some',
     weeds: 'some', weeds_clover: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
-    extra_fireplace_tools: 'some', toys_blocks: 'some',
+    extra_fireplace_tools: 'some', toys_blocks: 'some', burrow_curtains: 'some',
     // "Cosmos" is singular as well as plural: a cosmos.
     flowers_cosmos_1: 'a', flowers_cosmos_2: 'a', flowers_cosmos_wild: 'a',
 };
