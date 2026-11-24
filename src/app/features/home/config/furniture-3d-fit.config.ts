@@ -158,6 +158,8 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     tech_lava_lamp: { exception: UPRIGHT },
     garden_sunflower: { exception: UPRIGHT },
     guild_lantern: { exception: UPRIGHT },
+    // Chartroom Study's brass ship's lantern on a walnut bracket, hung on the face: narrower than its cell.
+    chart_ship_lantern: { exception: UPRIGHT },
     music_guitar: { exception: UPRIGHT },
     beach_surfboard: { exception: UPRIGHT },
 

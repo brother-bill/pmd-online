@@ -5057,7 +5057,15 @@
                 "bouquet_vase": "Vase Bouquet",
                 "bouquet_wrapped": "Wrapped Bouquet",
                 "wreath_flower": "Flower Wreath",
-                "wreath_ribbon": "Ribbon Wreath"
+                "wreath_ribbon": "Ribbon Wreath",
+                "chart_captain_chair": "Captain's Chair",
+                "chart_map_table": "Map Table",
+                "chart_map_chest": "Map Chest",
+                "chart_bookcase_corner": "Corner Bookcase",
+                "chart_ship_lantern": "Ship's Lantern",
+                "chart_compass_rug": "Compass Rug",
+                "chart_spyglass": "Spyglass",
+                "chart_inkstand": "Inkstand"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5065,7 +5073,8 @@
                 "crystal": "Crystal Grotto",
                 "music": "Music Room",
                 "spooky": "Haunted Parlor",
-                "winter": "Winter Lodge"
+                "winter": "Winter Lodge",
+                "chart": "Chartroom Study"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5073,7 +5082,8 @@
                 "crystal": "the room sparkles under moonlight now",
                 "music": "music plays here now",
                 "spooky": "a hush falls over the room now",
-                "winter": "snow falls by candlelight here now"
+                "winter": "snow falls by candlelight here now",
+                "chart": "the room glows by candlelight, and everyone keeps still and quiet now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5257,7 +5267,8 @@
                     "crystal": "You finished the crystal collection. Every corner catches the light.",
                     "music": "All the music pieces are here. Shall we start a band?",
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
-                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them."
+                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
+                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",

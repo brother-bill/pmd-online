@@ -851,6 +851,11 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     treasure_chest_deluxe: 'no cut found: drawn corner-on, with no straight line across the lid',
     kecleon_wares_crate: 'no cut found: drawn corner-on, the top and the side meeting in a shade step',
     apple_display: 'no cut found: the apples heap over the rim, so no line runs across',
+    // Chartroom Study (2026-11-24), judged on its box-cut panel: each is drawn front-on, so the
+    // measured cut sits 2 px down the rim and would stretch that sliver 8 to 16 times.
+    chart_map_table: 'no cut found: the map is drawn as a shallow band on the front-on table, too thin for a 2-row top',
+    chart_map_chest: 'no cut found: a low chest of drawers drawn front-on, with no top face',
+    chart_bookcase_corner: 'no cut found: a corner case drawn front-on, with no top face and no line across it',
 };
 
 // ─── the report ───

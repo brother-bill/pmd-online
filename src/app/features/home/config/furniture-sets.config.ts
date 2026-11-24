@@ -24,9 +24,15 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * today, so every set can be finished without a recipe or a prize the player
  * may not have. The table's order is the tie-break when two completed sets
  * name the same field, so a new set goes at the END.
+ *
+ * After them come the whole-room sets approved on 2026-11-24
+ * (`docs/art/furniture-sets-2026-11/README.md`, part 3), in the order they
+ * ship: each a full suite of about twenty pieces, existing rows and its own
+ * prefixed NEW rows, complete at about two thirds of its members. Some are
+ * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter';
+export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'chart';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -129,6 +135,37 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 4,
         effects: { ambience: 'snow', light: 'candle' },
+    },
+    {
+        // Chartroom Study (art-order/chart.json): 20 pieces, 12 existing and 8 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'chart',
+        nameKey: 'story.home.sets.chart',
+        effectKey: 'story.home.set-effects.chart',
+        members: [
+            'extra_desk_writing',
+            'chart_captain_chair',
+            'chart_map_table',
+            'chart_map_chest',
+            'bookcase_wide',
+            'chart_bookcase_corner',
+            'explorer_scrolls',
+            'explorer_globe',
+            'explorer_compass',
+            'extra_grandfather_clock_2',
+            'extra_fireplace_small',
+            'glass_lamp',
+            'chart_ship_lantern',
+            'chart_compass_rug',
+            'explorer_map',
+            'explorer_poster',
+            'wall_star_chart',
+            'chart_spyglass',
+            'chart_inkstand',
+            'extra_succulent',
+        ],
+        minPieces: 14,
+        effects: { mood: 'solemn', light: 'candle' },
     },
 ];
 

@@ -530,6 +530,16 @@ export const MODEL_REGISTRY = {
     'wall_plant_shelf': placeholder('wall_plant_shelf'),
     'explorer_bag': placeholder('explorer_bag'),
     'festival_wind_chime': placeholder('festival_wind_chime'),
+    // Chartroom Study (2026-11-24, docs/art/furniture-sets-2026-11/art-order/chart.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall piece with a model
+    // of its own (`FLAT_FURNITURE_3D`'s `ownModel`), all seven published as tiers.
+    'chart_captain_chair': roomShipped('chart_captain_chair'),
+    'chart_map_table': roomShipped('chart_map_table'),
+    'chart_map_chest': roomShipped('chart_map_chest'),
+    'chart_bookcase_corner': roomShipped('chart_bookcase_corner'),
+    'chart_spyglass': roomShipped('chart_spyglass'),
+    'chart_inkstand': roomShipped('chart_inkstand'),
+    'chart_ship_lantern': roomShipped('chart_ship_lantern'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -613,6 +623,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // own id wherever it may go, so the candle, which goes in the yard too, keeps this one there.
     'candle', 'vase', 'teaset', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack', 'crystal_geode',
     'crystal_lamp', 'crystal_vase', 'extra_teapot', 'tech_console', 'tech_radio', 'bouquet_vase', 'bouquet_wrapped',
+    // Chartroom Study's standing and surface pieces.
+    'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

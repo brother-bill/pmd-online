@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 513,
+    "count": 521,
     "frame_ms": null,
     "sheets": [
         {
@@ -10028,6 +10028,166 @@
             "flip_hint": false,
             "notes": [
                 "PixelLab 2026-11-18, flowers v2 craft pieces"
+            ]
+        },
+        {
+            "key": "Chart_Captain_Chair.None",
+            "name": "Chart_Captain_Chair",
+            "suffix": "None",
+            "image": "Chart_Captain_Chair.None.png",
+            "json": "Chart_Captain_Chair.None.json",
+            "width": 24,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Map_Table.None",
+            "name": "Chart_Map_Table",
+            "suffix": "None",
+            "image": "Chart_Map_Table.None.png",
+            "json": "Chart_Map_Table.None.json",
+            "width": 48,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Map_Chest.None",
+            "name": "Chart_Map_Chest",
+            "suffix": "None",
+            "image": "Chart_Map_Chest.None.png",
+            "json": "Chart_Map_Chest.None.json",
+            "width": 48,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Bookcase_Corner.None",
+            "name": "Chart_Bookcase_Corner",
+            "suffix": "None",
+            "image": "Chart_Bookcase_Corner.None.png",
+            "json": "Chart_Bookcase_Corner.None.json",
+            "width": 24,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Ship_Lantern.None",
+            "name": "Chart_Ship_Lantern",
+            "suffix": "None",
+            "image": "Chart_Ship_Lantern.None.png",
+            "json": "Chart_Ship_Lantern.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Compass_Rug.None",
+            "name": "Chart_Compass_Rug",
+            "suffix": "None",
+            "image": "Chart_Compass_Rug.None.png",
+            "json": "Chart_Compass_Rug.None.json",
+            "width": 72,
+            "height": 48,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 72,
+            "frame_height": 48,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Spyglass.None",
+            "name": "Chart_Spyglass",
+            "suffix": "None",
+            "image": "Chart_Spyglass.None.png",
+            "json": "Chart_Spyglass.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Chart_Inkstand.None",
+            "name": "Chart_Inkstand",
+            "suffix": "None",
+            "image": "Chart_Inkstand.None.png",
+            "json": "Chart_Inkstand.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
             ]
         }
     ]

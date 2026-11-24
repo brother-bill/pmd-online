@@ -2822,7 +2822,15 @@
                 "clay_planter": "Maceta de barro",
                 "yarn_cushion": "Cojín de lana",
                 "patchwork_quilt_bed": "Cama de retales",
-                "cloth_banner": "Banderín de tela"
+                "cloth_banner": "Banderín de tela",
+                "chart_captain_chair": "Silla de capitán",
+                "chart_map_table": "Mesa de mapas",
+                "chart_map_chest": "Cómoda de mapas",
+                "chart_bookcase_corner": "Librería de esquina",
+                "chart_ship_lantern": "Farol de barco",
+                "chart_compass_rug": "Alfombra rosa de los vientos",
+                "chart_spyglass": "Catalejo",
+                "chart_inkstand": "Tintero"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2830,7 +2838,8 @@
                 "crystal": "Gruta de cristal",
                 "music": "Sala de música",
                 "spooky": "Salón encantado",
-                "winter": "Refugio invernal"
+                "winter": "Refugio invernal",
+                "chart": "Estudio de mapas"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2838,7 +2847,8 @@
                 "crystal": "ahora la sala brilla a la luz de la luna",
                 "music": "ahora suena música aquí",
                 "spooky": "ahora un silencio cae sobre la sala",
-                "winter": "ahora nieva a la luz de las velas"
+                "winter": "ahora nieva a la luz de las velas",
+                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -3022,7 +3032,8 @@
                     "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
                     "music": "Están todas las piezas musicales. ¿Formamos una banda?",
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
-                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor."
+                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
+                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",

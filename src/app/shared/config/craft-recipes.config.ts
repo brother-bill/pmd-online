@@ -742,6 +742,13 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         ['tongs'],
         3,
     ),
+
+    // ─── Chartroom Study (2026-11-24) ───
+    // The set's three crafted NEW pieces (docs/art/furniture-sets-2026-11,
+    // art-order/chart.json), each on the station the approved set names.
+    piece('chart_compass_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
+    piece('chart_spyglass', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
+    piece('chart_inkstand', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
 ];
 
 /**

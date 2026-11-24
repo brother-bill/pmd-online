@@ -541,6 +541,11 @@ const LABELS: Record<string, string> = {
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
     wreath_flower: 'Flower Wreath', wreath_ribbon: 'Ribbon Wreath',
+    // Chartroom Study (docs/art/furniture-sets-2026-11/art-order/chart.json).
+    chart_captain_chair: "Captain's Chair", chart_map_table: 'Map Table',
+    chart_map_chest: 'Map Chest', chart_bookcase_corner: 'Corner Bookcase',
+    chart_ship_lantern: "Ship's Lantern", chart_compass_rug: 'Compass Rug',
+    chart_spyglass: 'Spyglass', chart_inkstand: 'Inkstand',
 };
 
 /** A starter tent's stand-in fill: its species' color. */
@@ -4877,6 +4882,121 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xf09ac0,
         itemTexture: 'Flower_Wreath.None',
+    }),
+
+    // ─── Chartroom Study (2026-11-24) ───
+    // The approved set's eight NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/chart.json; the set is `chart` in `FURNITURE_SETS`). Hearth
+    // Walnut with brass corner caps on every case and table, a compass-rose
+    // inlay (the rug, the map table, the map chest) and Berry Red seats; the
+    // corner bookcase stands at `bookcase_wide`'s 26 px top line, so the two
+    // close a wall corner. PixelLab sheets, Tripo models.
+    prop('chart_captain_chair', 'Chart_Captain_Chair.None', {
+        art: { w: 16, h: 20 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Stone_Red.None',
+    }),
+    prop('chart_map_table', 'Chart_Map_Table.None', {
+        art: { w: 32, h: 22 },
+        // Its picture is 22 px on a two-row footprint, so the 2D room repeats the map's last
+        // plain parchment row (source row 13, frame to frame) to carry the top over the
+        // second row; the compass rose above it stays as drawn.
+        floorTop: { x: 2, y: 13, w: 44, h: 1 },
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 2,
+        category: 'tables',
+        size: 'large',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x513126,
+        itemTexture: 'Mat_Paper.None',
+    }),
+    prop('chart_map_chest', 'Chart_Map_Chest.None', {
+        art: { w: 32, h: 18 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 2,
+        interact: 'chest',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('chart_bookcase_corner', 'Chart_Bookcase_Corner.None', {
+        art: { w: 16, h: 26 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'read',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Disc_Blue.None',
+    }),
+    prop('chart_ship_lantern', 'Chart_Ship_Lantern.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        emissive: { color: 0xffcf7a, radius: 16, lift: 0.6, flicker: true },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('chart_compass_rug', 'Chart_Compass_Rug.None', {
+        art: { w: 48, h: 32 },
+        footprint: { w: 3, h: 2 },
+        layer: 'rug',
+        rotations: 2,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x972627,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('chart_spyglass', 'Chart_Spyglass.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xebb061,
+        itemTexture: 'Gummi_Gold.None',
+    }),
+    prop('chart_inkstand', 'Chart_Inkstand.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x513126,
+        itemTexture: 'Mat_Paper.None',
     }),
 ];
 

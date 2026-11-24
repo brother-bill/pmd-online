@@ -15,7 +15,7 @@ import { furnitureBloom } from './furniture-glow';
 const FLAMES = [
     'campfire', 'campfire_set', 'explorer_campfire_set', 'fireplace', 'beach_tiki_torch', 'candle',
     'lantern_paper', 'lantern_stone', 'iron_lantern', 'festival_lantern_stand', 'guild_lantern',
-    'spooky_ghost_lamp', 'spooky_cauldron',
+    'spooky_ghost_lamp', 'spooky_cauldron', 'chart_ship_lantern',
 ];
 
 /** Pieces whose light is steady: lamps, crystals, a glowing statue. */
