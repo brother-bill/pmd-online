@@ -752,6 +752,20 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     piece('hearth_pot_rack', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'copper_ore', qty: 2 }], ['tongs', 'hammer']),
     piece('hearth_rag_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
     piece('hearth_crock_set', 'potter', [{ itemId: 'clay', qty: 3 }], []),
+
+    // ─── Snug Burrow (2026-11-24) ───
+    // The set's five crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/burrow.json), each on the station the approved set names.
+    piece(
+        'burrow_bed_bench',
+        'sewing',
+        [{ itemId: 'plank', qty: 3 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
+        ['saw', 'needle'],
+    ),
+    piece('burrow_peg_rail', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
+    piece('burrow_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
+    piece('burrow_curtains', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['scissors']),
+    piece('burrow_book_stack', 'table', [{ itemId: 'paper', qty: 1 }], []),
 ];
 
 /**

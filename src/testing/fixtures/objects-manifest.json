@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 527,
+    "count": 537,
     "frame_ms": null,
     "sheets": [
         {
@@ -10302,6 +10302,206 @@
             "frames_per_row": 1,
             "frame_width": 24,
             "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Nightstand.None",
+            "name": "Burrow_Nightstand",
+            "suffix": "None",
+            "image": "Burrow_Nightstand.None.png",
+            "json": "Burrow_Nightstand.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Bed_Bench.None",
+            "name": "Burrow_Bed_Bench",
+            "suffix": "None",
+            "image": "Burrow_Bed_Bench.None.png",
+            "json": "Burrow_Bed_Bench.None.json",
+            "width": 48,
+            "height": 21,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 21,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Headboard_Shelf.None",
+            "name": "Burrow_Headboard_Shelf",
+            "suffix": "None",
+            "image": "Burrow_Headboard_Shelf.None.png",
+            "json": "Burrow_Headboard_Shelf.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Peg_Rail.None",
+            "name": "Burrow_Peg_Rail",
+            "suffix": "None",
+            "image": "Burrow_Peg_Rail.None.png",
+            "json": "Burrow_Peg_Rail.None.json",
+            "width": 48,
+            "height": 18,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 18,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Chair.None",
+            "name": "Burrow_Chair",
+            "suffix": "None",
+            "image": "Burrow_Chair.None.png",
+            "json": "Burrow_Chair.None.json",
+            "width": 24,
+            "height": 33,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 33,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Floor_Cushion.None",
+            "name": "Burrow_Floor_Cushion",
+            "suffix": "None",
+            "image": "Burrow_Floor_Cushion.None.png",
+            "json": "Burrow_Floor_Cushion.None.json",
+            "width": 24,
+            "height": 12,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 12,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Wall_Sconce.None",
+            "name": "Burrow_Wall_Sconce",
+            "suffix": "None",
+            "image": "Burrow_Wall_Sconce.None.png",
+            "json": "Burrow_Wall_Sconce.None.json",
+            "width": 24,
+            "height": 24,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 24,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Curtains.None",
+            "name": "Burrow_Curtains",
+            "suffix": "None",
+            "image": "Burrow_Curtains.None.png",
+            "json": "Burrow_Curtains.None.json",
+            "width": 48,
+            "height": 39,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 39,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Bedside_Clock.None",
+            "name": "Burrow_Bedside_Clock",
+            "suffix": "None",
+            "image": "Burrow_Bedside_Clock.None.png",
+            "json": "Burrow_Bedside_Clock.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "explicit authored layout"
+            ]
+        },
+        {
+            "key": "Burrow_Book_Stack.None",
+            "name": "Burrow_Book_Stack",
+            "suffix": "None",
+            "image": "Burrow_Book_Stack.None.png",
+            "json": "Burrow_Book_Stack.None.json",
+            "width": 24,
+            "height": 15,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 15,
             "row_directions": [
                 "down"
             ],

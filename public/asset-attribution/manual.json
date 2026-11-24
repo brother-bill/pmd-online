@@ -12938,6 +12938,96 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Hearthside Kitchen furniture set, docs/art/furniture-sets-2026-11/art-order/hearth.json; task ids in art-order/provenance/hearth.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ea264647-df02-47d1-9586-0d01abb2e226, 5 credits), then image_to_3d v3.1 (master task 5d4112e2-1738-456f-9813-c72357cc367c; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,512 triangles). Yawed -90 (front turned from +X to +Z); height scaled 1.2. The master's colors were then palette-baked to the set's materials (art-order/hearth.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive hearth_crock_set-v2.glb hearth_crock_set --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,567/9,512 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "7844482d53b1020ab52ad9112314cc01a8b6e7cea042db529af51f10239bee49"
+    },
+    {
+      "path": "models/burrow_nightstand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 847b09e2-7623-44b5-b802-ffba22a3e7b3, 5 credits), then image_to_3d v3.1 (master task 1d12c81a-b242-477e-8efc-b85e72e25b33; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,841 triangles). Yawed -90 (front turned from +X to +Z); scaled 1,1,1.18 (depth). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_nightstand.glb burrow_nightstand --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,499/8,841 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "46015d0cfa630bf779c2be879172f2c6dde91c25a8136284541ff75397e4fff2"
+    },
+    {
+      "path": "models/burrow_bed_bench.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 577154c4-cdf2-43b0-8a07-e7acf7cd6e8f, 5 credits), then image_to_3d v3.1 (master task 191eb7ce-ddf0-460a-926d-9e9bc346340b; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,260 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_bed_bench.glb burrow_bed_bench --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,260/11,260 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "932fa7af22fdaa2b136fa400f8990a03cfcd013730ea3b3102bb5fb2dbaa7593"
+    },
+    {
+      "path": "models/burrow_headboard_shelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task f7b445a8-4e08-4ae2-97e8-04f6f9c34a57, 5 credits), then image_to_3d v3.1 (master task 7f8c1a25-fe3e-4205-a25e-f145b8566c9c; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 10,882 triangles). Yawed -90 (front turned from +X to +Z); scaled 1,0.9,0.6 (height 0.9, depth 0.6). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_headboard_shelf-v3.glb burrow_headboard_shelf --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/10,882/10,882 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c8825cce5e3f3e6c3f392b3dca7c463516ef53390bf0211755aec043748d37c5"
+    },
+    {
+      "path": "models/burrow_peg_rail.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 532635c5-a5ff-427f-8151-b787d1ea264d, 5 credits), then image_to_3d v3.1 (master task a35a7332-34ea-4cea-98fa-53dd3c6819a8; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,251 triangles). Yawed -90 (front turned from +X to +Z); back flattened at z=-0.0702; scaled 1,0.7,0.76 (height 0.7, depth 0.76). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_peg_rail.glb burrow_peg_rail --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/11,251/11,251 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8232f5512c2ad3bdc0e2f0667a5f915ae958f0dfb99b5999591a7c1044951c03"
+    },
+    {
+      "path": "models/burrow_chair.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task fd873996-f085-499a-a8db-39798481dfc9, 5 credits), then image_to_3d v3.1 (master task 5fab8d59-0bbc-41fb-94b5-0822dcf716c2; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,568 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_chair.glb burrow_chair --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,568 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "5d8e8295909b0e759b533489c3928046369e32efb8131fa208280d933af238fb"
+    },
+    {
+      "path": "models/burrow_floor_cushion.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 9d482441-a2ff-49ea-af72-07646fdc95e8, 5 credits), then image_to_3d v3.1 (master task a2cc911f-5b68-49d7-8c65-2f9468d81aa1; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,942 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_floor_cushion-v2.glb burrow_floor_cushion --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,942 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "f73d0fe74b7f5bc15a0eebb9f4195c3733659c2f78733382d09901854453a468"
+    },
+    {
+      "path": "models/burrow_wall_sconce.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task d67bc5d5-ec17-45d8-addc-57b23c31e749, 5 credits), then image_to_3d v3.1 (master task 81e91df6-939b-442a-b9d3-b9e4bce787cf; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,620 triangles). Yawed -90 (front turned from +X to +Z); scaled 1,1,0.66 (depth; Tripo made the half-drum shade a full drum). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_wall_sconce-v3.glb burrow_wall_sconce --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,620 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7536fe346dbc879466b5f5d7fac92a82d24b2a7c89d7620fa84e53275091506c"
+    },
+    {
+      "path": "models/burrow_bedside_clock.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 34ebd832-c23a-4a26-9aa0-eccb57c20a17, 5 credits), then image_to_3d v3.1 (master task b0c22e72-a382-4c1c-b589-bdcaa25051e4; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,642 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_bedside_clock.glb burrow_bedside_clock --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,198/4,718/9,642 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "d9c9ad78336ab50926ff110a6df6873c42f182f06bbb524f3441df9882df9636"
+    },
+    {
+      "path": "models/burrow_book_stack.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task a1e7e269-ceb9-4f4f-bd1d-b34ca3d144d0, 5 credits), then image_to_3d v3.1 (master task 8aae1f17-9e8b-4260-b2a9-24e57d858d54; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,195 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_book_stack.glb burrow_book_stack --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,423/4,497/8,195 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "2d122a28e206ea5dde67b7351a7eb55ab2b1beb70965ef9b298976833306e6d4"
     }
   ]
 }

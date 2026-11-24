@@ -5071,7 +5071,17 @@
                 "hearth_hanging_lamp": "Hanging Lamp",
                 "hearth_rag_rug": "Rag Rug",
                 "hearth_cutting_board": "Cutting Board",
-                "hearth_crock_set": "Crock Set"
+                "hearth_crock_set": "Crock Set",
+                "burrow_nightstand": "Nightstand",
+                "burrow_bed_bench": "Foot Bench",
+                "burrow_headboard_shelf": "Headboard Shelf",
+                "burrow_peg_rail": "Peg Rail",
+                "burrow_chair": "Bedroom Chair",
+                "burrow_floor_cushion": "Quilted Cushion",
+                "burrow_wall_sconce": "Wall Sconce",
+                "burrow_curtains": "Curtains",
+                "burrow_bedside_clock": "Bedside Clock",
+                "burrow_book_stack": "Book Stack"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5080,7 +5090,8 @@
                 "music": "Music Room",
                 "spooky": "Haunted Parlor",
                 "winter": "Winter Lodge",
-                "hearth": "Hearthside Kitchen"
+                "hearth": "Hearthside Kitchen",
+                "burrow": "Snug Burrow"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5089,7 +5100,8 @@
                 "music": "music plays here now",
                 "spooky": "a hush falls over the room now",
                 "winter": "snow falls by candlelight here now",
-                "hearth": "the room glows like morning, and everyone lingers now"
+                "hearth": "the room glows like morning, and everyone lingers now",
+                "burrow": "moonlight fills the room, and everyone dozes off now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5274,7 +5286,8 @@
                     "music": "All the music pieces are here. Shall we start a band?",
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
                     "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
-                    "hearth": "The kitchen is all here now. Something smells good already."
+                    "hearth": "The kitchen is all here now. Something smells good already.",
+                    "burrow": "The bedroom is all here now. I could curl up and nap right away."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",

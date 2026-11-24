@@ -22,7 +22,7 @@ const FLAMES = [
 const STEADY = [
     'lamp', 'extra_side_table_lamp', 'pokeball_lamp', 'tech_lava_lamp', 'beach_shell_lamp',
     'cottage_acorn_lamp', 'glass_lamp', 'garden_lantern_post', 'crystal_lamp', 'crystal_glow_shroom',
-    'statue_jirachi', 'wonder_tile_plinth',
+    'statue_jirachi', 'wonder_tile_plinth', 'burrow_wall_sconce',
 ];
 
 const LIT = [...FLAMES, ...STEADY];

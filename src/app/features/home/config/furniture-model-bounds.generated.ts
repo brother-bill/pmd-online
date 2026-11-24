@@ -280,4 +280,13 @@ export const FURNITURE_MODEL_BOUNDS: Readonly<Record<string, FurnitureModelBound
     hearth_spice_shelf: { min: [-0.5, 0, -0.164], max: [0.5, 0.942, 0.164] },
     hearth_pot_rack: { min: [-0.5, 0, -0.097], max: [0.5, 0.454, 0.097] },
     hearth_hanging_lamp: { min: [-0.222, 0, -0.224], max: [0.222, 1, 0.224] },
+    burrow_nightstand: { min: [-0.5, 0, -0.456], max: [0.5, 0.934, 0.456] },
+    burrow_bed_bench: { min: [-0.5, 0, -0.228], max: [0.5, 0.458, 0.228] },
+    burrow_chair: { min: [-0.319, 0, -0.254], max: [0.319, 1, 0.254] },
+    burrow_bedside_clock: { min: [-0.43, 0, -0.176], max: [0.43, 1, 0.176] },
+    burrow_book_stack: { min: [-0.294, 0, -0.5], max: [0.294, 0.38, 0.5] },
+    burrow_floor_cushion: { min: [-0.5, 0, -0.499], max: [0.5, 0.267, 0.499] },
+    burrow_headboard_shelf: { min: [-0.5, 0, -0.092], max: [0.5, 0.401, 0.092] },
+    burrow_peg_rail: { min: [-0.5, 0, -0.076], max: [0.5, 0.398, 0.076] },
+    burrow_wall_sconce: { min: [-0.265, 0, -0.198], max: [0.265, 1, 0.198] },
 };

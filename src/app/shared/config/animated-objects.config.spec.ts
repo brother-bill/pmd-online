@@ -139,8 +139,9 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // then crafting v2's 33 pieces (2026-11-18),
         // then the flower art order's 34 stage strips (2026-11-18),
         // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18),
-        // then the Hearthside Kitchen set's fourteen sheets (2026-11-24).
-        expect(MANIFEST.count).toBe(527);
+        // then the Hearthside Kitchen set's fourteen sheets (2026-11-24),
+        // then the Snug Burrow set's ten sheets (2026-11-24).
+        expect(MANIFEST.count).toBe(537);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);

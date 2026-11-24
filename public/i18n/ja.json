@@ -2836,7 +2836,17 @@
                 "hearth_hanging_lamp": "ハンギング ランプ",
                 "hearth_rag_rug": "あみこみ ラグ",
                 "hearth_cutting_board": "まないた",
-                "hearth_crock_set": "つぼ セット"
+                "hearth_crock_set": "つぼ セット",
+                "burrow_nightstand": "ナイトテーブル",
+                "burrow_bed_bench": "ベッド ベンチ",
+                "burrow_headboard_shelf": "まくらもとの たな",
+                "burrow_peg_rail": "かべかけ フック",
+                "burrow_chair": "しんしつの いす",
+                "burrow_floor_cushion": "キルトの クッション",
+                "burrow_wall_sconce": "かべかけ ランプ",
+                "burrow_curtains": "カーテン",
+                "burrow_bedside_clock": "めざまし どけい",
+                "burrow_book_stack": "つみかさねた ほん"
             },
             "sets": {
                 "cottage": "森のコテージ",
@@ -2845,7 +2855,8 @@
                 "music": "音楽室",
                 "spooky": "おばけ屋敷",
                 "winter": "冬のロッジ",
-                "hearth": "かまどの キッチン"
+                "hearth": "かまどの キッチン",
+                "burrow": "ぬくぬく すあな"
             },
             "set-effects": {
                 "cottage": "ホタルが舞うようになった",
@@ -2854,7 +2865,8 @@
                 "music": "音楽が流れるようになった",
                 "spooky": "部屋が静まりかえった",
                 "winter": "ろうそくの灯りに雪が舞うようになった",
-                "hearth": "朝の光がさして、みんなが くつろぐようになった"
+                "hearth": "朝の光がさして、みんなが くつろぐようになった",
+                "burrow": "つきあかりが さして、みんなが うとうと するようになった"
             },
             "editor": {
                 "title": "模様替え",
@@ -3039,7 +3051,8 @@
                     "music": "音楽の家具が全部そろったね。バンドを組んでみる？",
                     "spooky": "不気味な家具がそろったね。ちょっとだけ怖いかな。",
                     "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
-                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。"
+                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
+                    "burrow": "しんしつが そろったね。すぐにでも まるくなって ひるねが できそう。"
                 },
                 "room-mood": {
                     "cosy": "居心地のいい部屋だね。もう少しここにいようかな。",
