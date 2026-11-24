@@ -52,13 +52,16 @@ COUNTS_PLACEHOLDER
   the field wind (`CAMP_3D.blades.wind`, times `uWind`, which Reduce Motion
   sets to 0) and the blades' distance fade (`CAMP_3D.blades.fade`) are the
   same.
+- `view-3d/camp/camp-3d-blade-grass.ts`: `campLawn`, the scene's lawn
+  loader's one call (the blades, and the cover beside them where the camp's
+  row is on), and `CampBladeGround.sample`, the grid's reading at a point.
 - `config/camp-ground-cover.config.ts`: every number and the per-camp rows
   (`CAMP_GROUND_COVER_ROWS`, keyed by camp id). Only the Forest's row is
   on.
 
 ### Where it grows
 
-Off the lawn's own ground reading (`CampBladeGround`: its colour, normal,
+Off the lawn's own ground reading (`CampBladeGround`: its color, normal,
 edge and noises, and the drawn ground mesh's heights), within the lawn's
 reach, clear of every keep-out (the yard, each way off, the stall). The
 wood (`CampWoodField`) is the tree bank and the ground past 0.6 off the
@@ -91,6 +94,9 @@ The scatter takes about 0.2 s on this box at Medium and tens of
 milliseconds more for each denser setting. Low and the software row take
 nothing: they scatter nothing, read no wood, and never fetch the chunk.
 
+Its own triangle budget is paid from the wild flowers', which #4824 cut
+from 300,000 to 10,000 (`CAMP_3D.wildFlowers.triangleBudget`).
+
 ### Draw budget
 
 `groundCoverDrawBudget` (its own config): +2 main at Full, none in the
@@ -115,13 +121,13 @@ named.
 | `sink` | 0.005 | How far a root sits under the drawn ground. |
 | `clover.share/floor/patch` | 1, 0.25, 0.15 to -0.15 | How likely a point takes clover, the share it keeps out of short patches, and the lawn's patch noise it fills in over. |
 | `clover.size/lift` | 0.035+0.03, 0.025+0.035 | Leaf length, stalk height. |
-| `clover.tint/jitter/sway` | (0.86, 1.06, 0.92), 0.18, 0.25 | Colour over the ground's grass, lightness spread, wind weight. |
+| `clover.tint/jitter/sway` | (0.86, 1.06, 0.92), 0.18, 0.25 | Color over the ground's grass, lightness spread, wind weight. |
 | `litter.share/edge/offCamp` | 0.05, 0.3 to 0.62, 2.5 | How likely, over the wood field's range, how far off the camp. |
-| `litter.size/colours/ground/jitter/sway` | 0.05+0.05, five browns, 0.25, 0.2, 0.08 | Leaf size, browns, how much of the ground's colour, spread, wind. |
+| `litter.size/colours/ground/jitter/sway` | 0.05+0.05, five browns, 0.25, 0.2, 0.08 | Leaf size, browns, how much of the ground's color, spread, wind. |
 | `fern.share/band` | 0.5, rise 0.12 to 0.38, fall 0.7 to 0.92 | How likely, and the wood field's band ferns grow in. |
-| `fern.size/tint/jitter/sway` | 0.14+0.16, (0.78, 0.98, 0.8), 0.16, 0.9 | Frond length, colour, spread, wind. |
+| `fern.size/tint/jitter/sway` | 0.14+0.16, (0.78, 0.98, 0.8), 0.16, 0.9 | Frond length, color, spread, wind. |
 | `speck.share` | 0.35 | How likely a meadow point takes a speck (times the meadow's lushness). |
-| `speck.size/lift/heads/jitter/sway` | 0.012+0.012, 0.09+0.12, white/yellow/blue, 0.12, 1.2 | Petal size, stem height, head colours, spread, wind. |
+| `speck.size/lift/heads/jitter/sway` | 0.012+0.012, 0.09+0.12, white/yellow/blue, 0.12, 1.2 | Petal size, stem height, head colors, spread, wind. |
 | `GROUND_COVER_MAX_SIZE/LIFT` | 0.32, 0.22 | What a size or lift byte's 255 is; raise with a bigger range. |
 | Shared with the blades: `CAMP_3D.blades.wind`, `.fade`, `.back` | | The field wind, the distance fade, the back-light. |
 | In the shader (`camp-3d-ground-cover.ts`) | | Each kind's rise, arch, curl, width and outline; `WIND_HEIGHT` 0.3. |
@@ -144,7 +150,13 @@ named.
 - The shared shader pieces moved to `camp-3d-field-shader.ts` instead of
   staying exported from `camp-3d-blade-grass.ts`: the blades' chunk asks for
   the cover's, and the cover importing the blades' module back would be an
-  import cycle (`scripts/check-import-cycles.mjs` counts dynamic imports).
+  import cycle (`scripts/check-import-cycles.mjs` counts dynamic imports,
+  and type imports against its ceiling of 111 files). For the same reason
+  the ground sample type (`CampGroundSample`) lives in
+  `camp-3d-lawn-height.ts`, and the cover reads the lawn and its ground
+  through narrow interfaces of its own (`CampCoveredGrass`,
+  `CampCoverGround`), which `CampBladeGrass` and `CampBladeGround` meet by
+  their shape.
 - "Where the lawn's patches are short" is read as the lawn's own shorter
   patches. The blades' short patches (`lawnPatch().short`) hardly reach the
   Forest camp's walked lawn, whose patch noise runs about -0.2 to 0.4, so
@@ -156,7 +168,7 @@ named.
 ## The camp chunk is at its ceiling
 
 The brief expected about 2.3 KB of room in the camp chunk. `main`
-(a3413afa9) measured 179,187 B gzip against the 179,200 B ceiling
+(a3413afa9, and 0cc0fac5d after #4824 too) measured 179,187 B gzip against the 179,200 B ceiling
 (`CAMP_3D.maxGzipBytes`, held at 175 KB at most by `camp-3d-chunk.spec.ts`):
 13 B of room. A second lazy holder, a scene loader method and a numeric
 count cost 194 B. What ships is the smallest wiring found, with the cover

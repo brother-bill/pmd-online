@@ -64,8 +64,10 @@ function forestCamp() {
 }
 
 const camp = forestCamp();
-const build = (seed = 'forest') => new CampGroundCover(new CampBladeGround(camp.world, camp.keepOut), foliageUniforms(), { seed });
-const cover = build();
+const build = (seed = 'forest', reading = new CampBladeGround(camp.world, camp.keepOut)) => new CampGroundCover(reading, foliageUniforms(), { seed });
+/** The Ultra cover's ground reading: the lawn's, which the blades' scatters below share. */
+const coverReading = new CampBladeGround(camp.world, camp.keepOut);
+const cover = build('forest', coverReading);
 cover.applyGraphics(graphicsPreset('ultra'));
 
 interface Plant { readonly kind: GroundCoverKind; readonly x: number; readonly y: number; readonly z: number }
@@ -193,7 +195,7 @@ describe('the Forest\'s ground cover, full size', () => {
         expect(woodOf('fern')).toBeGreaterThan(woodOf('speck'));
         expect(woodOf('clover')).toBeLessThan(0.3);
         // Against the lawn's own blades, which grow everywhere on it.
-        const blades = new CampBladeScatter(cover.reading, 'forest', 20000);
+        const blades = new CampBladeScatter(coverReading, 'forest', 20000);
         blades.fillTo(20000);
         const lawn = Array.from({ length: blades.count }, (_, i) => ({ x: blades.root[i * 4], z: blades.root[i * 4 + 2] }));
         // Against the blades on the ground clover and specks may take: out of the wood, well inside the lawn.
@@ -241,7 +243,7 @@ describe('the Forest\'s ground cover, full size', () => {
         other.applyGraphics(graphicsPreset('medium'));
         expect(other.low.root.slice(0, 8)).not.toEqual(cover.low.root.slice(0, 8));
         // The blades on a reading the cover has grown on are the blades on one it never touched.
-        const shared = new CampBladeScatter(cover.reading, 'forest', 5000);
+        const shared = new CampBladeScatter(coverReading, 'forest', 5000);
         const alone = new CampBladeScatter(new CampBladeGround(camp.world, camp.keepOut), 'forest', 5000);
         shared.fillTo(5000);
         alone.fillTo(5000);

@@ -5,11 +5,10 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_GROUND_COVER, GROUND_COVER_MAX_LIFT, GROUND_COVER_MAX_SIZE } from '../../config/camp-ground-cover.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
-import type { CampBladeGrass, CampBladeGround, CampGroundSample } from './camp-3d-blade-grass';
 import { patchFieldShader, SWAY_MAX, type FieldShaderParts, type LambertShader } from './camp-3d-field-shader';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { grassGround, grassOffDirt, type CampLawn } from './camp-3d-grass';
-import { lawnLush } from './camp-3d-lawn-height';
+import { lawnLush, type CampGroundSample } from './camp-3d-lawn-height';
 import type { FoliageUniforms } from './camp-3d-materials';
 import { smoothstep } from './camp-noise';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
@@ -49,6 +48,29 @@ import type { CampWorld, WorldRect } from './camp-world';
  *
  * It casts no shadow and is kept from the AO pass, as the blades are.
  */
+
+/**
+ * What the cover reads of the lawn's ground: `CampBladeGround`, by its
+ * shape. Written here rather than imported, because the blades' chunk asks
+ * for this one (`campLawn`), and a type import back would close a cycle
+ * (`scripts/check-import-cycles.mjs` counts type imports too).
+ */
+export interface CampCoverGround {
+    readonly world: CampWorld;
+    readonly keepOut: readonly WorldRect[];
+    /** The rect the lawn may grow in. */
+    readonly rect: WorldRect;
+    /** Has anything read it yet? */
+    readonly read: boolean;
+    /** The drawn ground mesh's height at a point. */
+    heightAt(x: number, z: number): number;
+    sample(x: number, z: number, out: CampGroundSample): CampGroundSample;
+}
+
+/** The lawn the cover grows beside (`CampBladeGrass`), by its shape: a lawn with its ground reading. */
+export interface CampCoveredGrass extends CampLawn {
+    readonly reading: CampCoverGround;
+}
 
 /** The four plants, by `aKind.x` (a byte of index / 3). */
 export const GROUND_COVER_KINDS = ['clover', 'litter', 'fern', 'speck'] as const;
@@ -233,7 +255,7 @@ export class CampGroundCoverScatter {
     private readonly rng: () => number;
 
     constructor(
-        private readonly reading: CampBladeGround,
+        private readonly reading: CampCoverGround,
         private readonly wood: () => CampWoodField,
         seed: string,
         readonly draw: GroundCoverDraw,
@@ -573,7 +595,7 @@ export class CampGroundCover implements CampLawn {
     private readonly material: THREE.MeshLambertMaterial;
     private woodField: CampWoodField | null = null;
 
-    constructor(readonly reading: CampBladeGround, uniforms: FoliageUniforms, options: CampGroundCoverOptions) {
+    constructor(readonly reading: CampCoverGround, uniforms: FoliageUniforms, options: CampGroundCoverOptions) {
         const share = options.share ?? 1;
         const max = (count: number) => (share > 0 ? Math.max(1, Math.round(count * share)) : 0);
         // The wood is read at the first plant either draw scatters: Low and the software row never do.
@@ -641,7 +663,7 @@ export class CampCoveredLawn implements CampLawn {
     readonly group: THREE.Group;
     readonly meshes: readonly THREE.Mesh[];
 
-    constructor(readonly grass: CampBladeGrass, readonly groundCover: CampGroundCover) {
+    constructor(readonly grass: CampCoveredGrass, readonly groundCover: CampGroundCover) {
         this.group = grass.group;
         this.meshes = [...grass.meshes, ...groundCover.meshes];
     }

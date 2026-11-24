@@ -12,7 +12,7 @@ import { patchFieldShader, SWAY_MAX, type LambertShader } from './camp-3d-field-
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { FoliageUniforms } from './camp-3d-materials';
-import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch } from './camp-3d-lawn-height';
+import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch, type CampGroundSample } from './camp-3d-lawn-height';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -328,18 +328,6 @@ export function campGroundMeshHeight(world: CampWorld, rect: WorldRect, mesh: Ca
         // The mesh's two triangles a cell: a → b → a+1 (u + v ≤ 1), then b → b+1 → a+1.
         return u + v <= 1 ? a + (a1 - a) * u + (b - a) * v : b1 + (b - b1) * (1 - u) + (a1 - b1) * (1 - v);
     };
-}
-
-/** One point of the blades' ground reading (`CampBladeGround.sample`). */
-export interface CampGroundSample {
-    /** 1 well inside the lawn, falling to 0 across its edge (a path, the pond, the bank, a keep-out). */
-    edge: number;
-    /** The ground's colour, linear rgb. */
-    readonly colour: number[];
-    /** The ground normal's x and z. */
-    readonly normal: number[];
-    /** The meadow, height-patch, colour-patch and dry-patch noises (`fbm`, about -0.75..0.75). */
-    readonly noise: number[];
 }
 
 /**
