@@ -33,6 +33,9 @@
             "@singularity/http-contract": [
                 "libs/http-contract/src/index.ts"
             ],
+            "@singularity/auth-contract": [
+                "libs/auth-contract/src/index.ts"
+            ],
             "@singularity/ngx-auth": [
                 "libs/ngx-auth/src/index.ts"
             ],
