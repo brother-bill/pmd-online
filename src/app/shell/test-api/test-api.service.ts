@@ -884,6 +884,7 @@ export class TestApiService implements TestApiHookSink {
         let clearWaterProposal = () => undefined as void;
         let stadiumSprites: StadiumSpriteDiagnostics | undefined;
         let materialAudit: MaterialAuditSession | undefined;
+        let materialAuditGrades = true;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -2042,14 +2043,19 @@ export class TestApiService implements TestApiHookSink {
                     const { materialAuditPlan } = await import('../../features/dev-tools/lib/material-audit/audit-plan');
                     return materialAuditPlan();
                 },
-                open: async (): Promise<boolean> => {
+                /** `grades: false` shoots the files without their color grades (the audit's "before"). */
+                open: async (options: { grades?: boolean } = {}): Promise<boolean> => {
                     if (!isDevMode() && !environment.debugHooks) return false;
-                    if (materialAudit) return true;
+                    const grades = options.grades !== false;
+                    if (materialAudit && materialAuditGrades === grades) return true;
+                    materialAudit?.close();
                     const { openMaterialAuditSession } = await import('../../features/dev-tools/services/material-audit-session');
                     materialAudit = await openMaterialAuditSession({
                         resolveUrl: relative => this.assets.getAssetUrl(relative),
                         manifest: () => this.modelPrefetch.manifest(),
+                        grades,
                     });
+                    materialAuditGrades = grades;
                     return true;
                 },
                 capture: async (id: string): Promise<MaterialAuditCapture> => {

@@ -64,8 +64,9 @@ esbuild.build({
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
-            // The probe's own half (doc 79's look switches, home-3d-probe.ts) is its dynamic import: a chunk of its own, as the app build splits it.
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$/.test(args.path)) return { path: args.path, external: true };
+            // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
+            // (material-grade.ts, fetched with the first model file) are dynamic imports: chunks of their own, as the app build splits them.
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);

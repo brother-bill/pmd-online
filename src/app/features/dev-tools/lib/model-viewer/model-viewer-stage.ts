@@ -5,6 +5,7 @@ import { MODEL_REGISTRY, type ModelRow } from '../../../../shared/config/model-r
 import { modelFileCandidates, type ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
+import { applyMaterialGrade, materialGradeOf } from '../../../../shared/lib/three/material-grade';
 import { MODEL_FILE, PmdModelLibrary, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import type { ThreeQuality } from '../../../../shared/lib/three/three-quality.service';
@@ -187,6 +188,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         this.library = new PmdModelLibrary({
             resolveUrl: deps.resolveUrl,
             registry: this.registry,
+            ...(deps.grades ? { grades: deps.grades } : {}),
             misses: this.misses,
             manifest: () => this.manifest,
             textureSupport: this.stage.renderer,
@@ -631,14 +633,14 @@ function meshesUnder(root: THREE.Object3D): THREE.Mesh[] {
 
 /**
  * The albedo pass's stand-in for a mesh's material: unlit, with the same
- * map, base color, vertex colors, sides and alpha, so what reaches the
+ * map, base color, vertex colors, color grade, sides and alpha, so what reaches the
  * frame is the surface's own color and no light's. Its maps stay the
  * library's; only the stand-in is freed.
  */
 export function albedoMaterialFor(material: THREE.Material | THREE.Material[]): THREE.Material | THREE.Material[] {
     if (Array.isArray(material)) return material.map(one => albedoMaterialFor(one) as THREE.Material);
     const source = material as THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color; alphaMap?: THREE.Texture | null };
-    return new THREE.MeshBasicMaterial({
+    const albedo = new THREE.MeshBasicMaterial({
         map: source.map ?? null,
         alphaMap: source.alphaMap ?? null,
         color: source.color ? source.color.clone() : new THREE.Color(0xffffff),
@@ -649,6 +651,10 @@ export function albedoMaterialFor(material: THREE.Material | THREE.Material[]): 
         alphaTest: source.alphaTest,
         toneMapped: false,
     });
+    // A graded model's albedo is its graded color: the audit measures what a player sees.
+    const grade = materialGradeOf(source);
+    if (grade) applyMaterialGrade(albedo, grade);
+    return albedo;
 }
 
 /** Stand `camera` where the sphere fills its view `MATERIAL_AUDIT.fitMargin` times over, from `angle`. */

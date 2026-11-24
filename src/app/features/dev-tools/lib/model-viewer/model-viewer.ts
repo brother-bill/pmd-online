@@ -1,3 +1,4 @@
+import type { FurnitureMaterialGrade } from '../../../../shared/config/furniture-material-grades.config';
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import {
     MODEL_REGISTRY,
@@ -335,6 +336,12 @@ export interface ModelViewerStageDeps {
     readonly manifest: () => Promise<ModelManifest | null>;
     /** The registry the library reads; absent, `MODEL_REGISTRY`. */
     readonly registry?: Readonly<Record<string, ModelRow>>;
+    /**
+     * The color grades the library applies (`PmdModelLibrary`'s `grades`);
+     * absent, the shipped table. The material audit's "before" capture
+     * passes none.
+     */
+    readonly grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
     readonly reducedMotion: boolean;
     readonly onTimeout?: (url: string, elapsedMs: number) => void;
     /** A frame threw; the loop has stopped. */

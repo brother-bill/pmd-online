@@ -27,7 +27,22 @@
  * is not shot again (delete the directory to start over), and a row's
  * `override` in the `audit.json` being replaced is carried into the new one.
  * `SHEETS_ONLY=1` redraws the sheets and the JSON from the shots directory
- * without booting. Boots through `@singularity/pmd-capture`'s automation
+ * without booting.
+ *
+ * Color grades (#4820 part 2): every model is shot with its grade
+ * (`FURNITURE_MATERIAL_GRADES`), as a player sees it.
+ * `PMD_MATERIAL_AUDIT_GRADES=off` shoots the files as they are, which is how
+ * part 1's sheets were made. `PMD_MATERIAL_AUDIT_BEFORE=<shots dir>` (a run
+ * with grades off) also draws, for every graded model, its before and after
+ * side by side (`before-after-NN-<family>.jpg`), and judges each remap
+ * (`remap-results.json`, `not-fixed.md`):
+ *   landed  the share of the model within ΔE 10 of the target grew by at
+ *           least half the share the remap moves;
+ *   gone    no cluster within ΔE 6 of the source is left at half its share
+ *           or more. Asked only of a remap with no shades: a shade moves by
+ *           the source's own shift, so a lighter or darker tone of the part
+ *           taking the source's old place is the grade working.
+ * A remap that passes both is fixed; any other goes on the re-texture list. Boots through `@singularity/pmd-capture`'s automation
  * (run `pnpm run build` in libs/pmd-capture once). Not a spec: nothing is
  * asserted.
  */
@@ -44,6 +59,13 @@ const OUT = path.resolve(process.argv[3] || path.join(__dirname, '../docs/art/fu
 const ONLY = process.argv[4] ? new Set(process.argv[4].split(',')) : null;
 const SHOTS = path.resolve(process.env.PMD_MATERIAL_AUDIT_SHOTS || path.join(os.tmpdir(), 'pmd-material-audit-shots'));
 const SHEETS_ONLY = process.env.SHEETS_ONLY === '1';
+const GRADES = process.env.PMD_MATERIAL_AUDIT_GRADES !== 'off';
+const BEFORE = process.env.PMD_MATERIAL_AUDIT_BEFORE ? path.resolve(process.env.PMD_MATERIAL_AUDIT_BEFORE) : null;
+/** The verdict's numbers (the header above). */
+const LANDED_DELTA_E = 10;
+const LANDED_SHARE = 0.5;
+const GONE_DELTA_E = 6;
+const GONE_SHARE = 0.5;
 /** The classes a model's card shows chips for, and the classes a cross-family sheet is drawn for. */
 const CARD_CLASSES = ['wood', 'fabric', 'metal', 'stone'];
 const SHEET_CLASSES = ['wood', 'metal', 'fabric', 'stone'];
@@ -73,7 +95,7 @@ async function capture(ledger) {
     const plan = await page.evaluate(() => window.__pmdTestApi.materialAudit.plan());
     if (!plan) throw new Error('__pmdTestApi.materialAudit is closed: serve the e2e build (debugHooks) or the dev server');
     ledger.plan = plan;
-    if (!(await page.evaluate(() => window.__pmdTestApi.materialAudit.open()))) throw new Error('materialAudit.open() refused');
+    if (!(await page.evaluate(grades => window.__pmdTestApi.materialAudit.open({ grades }), GRADES))) throw new Error('materialAudit.open() refused');
     const todo = plan.targets.filter(t => (!ONLY || ONLY.has(t.id)) && !(ledger.rows[t.id]?.ok && KINDS.every(k => fs.existsSync(shotFile(t.id, k)))));
     console.log(`${plan.targets.length} targets, ${todo.length} to shoot into ${SHOTS}`);
     let n = 0;
@@ -216,6 +238,99 @@ async function drawSheets(ledger) {
     await browser.close();
 }
 
+// ─── before and after ───
+
+const labDistance = (p, q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b);
+
+/** One remap's verdict, from the model's before row and its after row (the header's rule). */
+function judgeRemap(remap, before, after) {
+    const moved = before.clusters.filter(c => c.hex === remap.source || remap.shades.includes(c.hex));
+    const movedShare = moved.reduce((sum, c) => sum + c.share, 0);
+    const source = before.clusters.find(c => c.hex === remap.source);
+    const nearTarget = row => row.clusters.filter(c => labDistance(c.lab, remap.target.lab) <= LANDED_DELTA_E).reduce((sum, c) => sum + c.share, 0);
+    const grew = nearTarget(after) - nearTarget(before);
+    const left = after.clusters.filter(c => labDistance(c.lab, source.lab) <= GONE_DELTA_E && c.share >= GONE_SHARE * source.share);
+    const nearest = [...after.clusters].sort((p, q) => labDistance(p.lab, remap.target.lab) - labDistance(q.lab, remap.target.lab))[0];
+    const landed = grew >= LANDED_SHARE * movedShare;
+    const gone = left.length === 0 || remap.shades.length > 0;
+    return {
+        source: remap.source,
+        shades: remap.shades,
+        target: remap.target.id,
+        targetHex: remap.target.hex,
+        movedShare: +movedShare.toFixed(3),
+        nearTargetShare: { before: +nearTarget(before).toFixed(3), after: +nearTarget(after).toFixed(3) },
+        nearestAfter: nearest ? { hex: nearest.hex, share: nearest.share, deltaE: +labDistance(nearest.lab, remap.target.lab).toFixed(1) } : null,
+        sourceLeft: left.map(c => ({ hex: c.hex, share: c.share })),
+        landed,
+        gone,
+        fixed: landed && gone,
+    };
+}
+
+function compareSheet(family, cards) {
+    const body = cards.map(({ id, verdicts }) => {
+        const lines = verdicts.map(v => `<div class="line"><span class="chip"><i style="background:${v.source}"></i>${v.source}</span>
+${v.shades.map(h => `<span class="chip"><i style="background:${h}"></i>${h}</span>`).join('')}
+→ <span class="chip"><i style="background:${v.targetHex}"></i>${esc(v.target)}</span>
+<span class="${v.fixed ? 'sub' : 'fail'}">${v.fixed ? 'fixed' : `not fixed (${[v.landed ? null : 'did not land', v.gone ? null : 'source left'].filter(Boolean).join(', ')})`}</span></div>`).join('');
+        return `<div class="card"><div class="name">${esc(id)}</div>
+<div class="shots"><img src="${dataUrl(path.join(BEFORE, `${id}-34.png`))}"><img src="${dataUrl(shotFile(id, '34'))}"></div>
+<div class="cap"><span>before</span><span>after</span></div>${lines}</div>`;
+    }).join('');
+    return `<html><head><style>${STYLE}</style></head><body><header>
+<h1>Before and after: ${esc(family)} <span class="sub">${cards.length} graded model${cards.length === 1 ? '' : 's'}</span></h1>
+<div class="sub">3/4 on the neutral stage, the file as shipped (before) and with its color grade (after). Each remap: the source cluster and its shades, the palette entry, and the verdict.</div>
+</header><div class="grid">${body}</div></body></html>`;
+}
+
+async function drawComparison(ledger, beforeLedger) {
+    if (!beforeLedger?.rows) throw new Error(`no rows.json in ${BEFORE}: run a capture with PMD_MATERIAL_AUDIT_GRADES=off into it first`);
+    const plan = ledger.plan;
+    const grades = plan.grades ?? {};
+    for (const file of fs.readdirSync(OUT)) if (/^before-after-.*\.jpg$/.test(file)) fs.rmSync(path.join(OUT, file));
+    const results = [];
+    const byFamily = new Map();
+    for (const target of plan.targets) {
+        const remaps = grades[target.id];
+        if (!remaps) continue;
+        const before = beforeLedger.rows[target.id];
+        const after = ledger.rows[target.id];
+        if (!before?.ok || !after?.ok) {
+            results.push({ id: target.id, family: target.family, error: `not shot: ${before?.ok ? 'after' : 'before'}` });
+            continue;
+        }
+        const verdicts = remaps.map(remap => judgeRemap(remap, before.row, after.row));
+        results.push({ id: target.id, family: target.family, fixed: verdicts.every(v => v.fixed), remaps: verdicts });
+        if (!byFamily.has(target.family)) byFamily.set(target.family, []);
+        byFamily.get(target.family).push({ id: target.id, verdicts });
+    }
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1660, height: 900 } });
+    let n = 0;
+    for (const family of plan.families) {
+        const cards = byFamily.get(family);
+        if (!cards) continue;
+        n += 1;
+        const file = `before-after-${String(n).padStart(2, '0')}-${family}.jpg`;
+        await page.setContent(compareSheet(family, cards), { waitUntil: 'load' });
+        await page.screenshot({ path: path.join(OUT, file), fullPage: true, type: 'jpeg', quality: 84 });
+        console.log('sheet', file);
+    }
+    await browser.close();
+    const fixed = results.filter(r => r.fixed).length;
+    const summary = { graded: results.length, fixed, notFixed: results.length - fixed, rule: { LANDED_DELTA_E, LANDED_SHARE, GONE_DELTA_E, GONE_SHARE } };
+    fs.writeFileSync(path.join(OUT, 'remap-results.json'), `${JSON.stringify({ summary, results }, null, 2)}\n`);
+    const why = v => [v.landed ? null : `did not land (${v.nearTargetShare.before * 100 | 0}% → ${v.nearTargetShare.after * 100 | 0}% of the model within ΔE ${LANDED_DELTA_E} of the target; nearest ${v.nearestAfter?.hex} at ΔE ${v.nearestAfter?.deltaE})`, v.gone ? null : `source left (${v.sourceLeft.map(c => `${c.hex} ${Math.round(c.share * 100)}%`).join(', ')})`].filter(Boolean).join('; ');
+    const rows = results.filter(r => !r.fixed).map(r => r.error
+        ? `| \`${r.id}\` | ${r.family} | — | ${r.error} |`
+        : r.remaps.filter(v => !v.fixed).map(v => `| \`${r.id}\` | ${r.family} | ${v.source} → ${v.target} | ${why(v)} |`).join('\n'));
+    const md = `# Remaps the color grade could not fix\n\nWritten by \`scripts/capture-furniture-material-audit.cjs\` from the after capture (grades on) and the before capture (grades off). ${fixed} of ${results.length} graded models are fixed by the rule in the script's header; these are not, and go to the operator's Tripo re-texture with the proposal's own re-texture and replace rows.\n\n| Model | Family | Remap | Why |\n|---|---|---|---|\n${rows.join('\n')}\n`;
+    const proposal = '\n## Also for the re-texture\n\nThe proposal (`docs/art/furniture-sets-2026-11/README.md`, "Fates for every audited model") gives these no remap at all: re-texture `kotatsu`, `wardrobe_closet`, `plank_table`, `statue_piplup`, `statue_cyndaquil` and `statue_groudon`; replace `stump_table_indoors`, `trunk_small` and `trunk_large`.\n';
+    fs.writeFileSync(path.join(OUT, 'not-fixed.md'), md + proposal);
+    console.log(`remaps: ${fixed} of ${results.length} graded models fixed`);
+}
+
 function writeAudit(ledger) {
     const plan = ledger.plan;
     const previous = readJson(path.join(OUT, 'audit.json'), { rows: [] });
@@ -226,7 +341,8 @@ function writeAudit(ledger) {
     });
     const failed = plan.targets.filter(t => !ledger.rows[t.id]?.ok).map(t => ({ id: t.id, reason: ledger.rows[t.id]?.reason ?? 'not run' }));
     const audit = {
-        ticket: '#4820 part 1',
+        ticket: ledger.grades === false ? '#4820 part 1' : '#4820 part 2',
+        grades: ledger.grades === false ? 'off' : 'on',
         captured: ledger.captured,
         source: ledger.source,
         config: plan.config,
@@ -245,12 +361,14 @@ function writeAudit(ledger) {
     const ledger = readJson(ledgerPath, { rows: {} });
     if (!SHEETS_ONLY) {
         ledger.captured = new Date().toISOString();
+        ledger.grades = GRADES;
         ledger.source = { commit: git('rev-parse HEAD'), dirty: (git('status --porcelain -- src') ?? '') !== '', base: BASE };
         await capture(ledger);
         fs.writeFileSync(ledgerPath, JSON.stringify(ledger, null, 1));
     }
     writeAudit(ledger);
     await drawSheets(ledger);
+    if (BEFORE) await drawComparison(ledger, readJson(path.join(BEFORE, 'rows.json'), null));
 })().catch(error => {
     console.error(error);
     process.exit(1);

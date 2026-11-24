@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BALANCE } from '../../config/balance.config';
+import { FURNITURE_MATERIAL_GRADES, type FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import type { ModelRow } from '../../config/model-registry';
+import { MATERIAL_GRADE_KEY, materialGradeOf } from './material-grade';
 import { createGltfParser, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
 
 const CDN = 'https://cdn.test/';
@@ -183,6 +185,51 @@ describe('PmdModelLibrary', () => {
         expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
         expect(texture.generateMipmaps).toBe(true);
         expect(material.flatShading).toBe(false);
+    });
+
+    describe('color grades (#4820 part 2)', () => {
+        const TREE_GRADE: FurnitureMaterialGrade = {
+            remaps: [{ source: { hex: '#b1460f', share: 1 }, shades: [], toleranceDeltaE: 24, target: 'orchardOak' }],
+            keep: [],
+        };
+
+        it("grades a row's materials as its file loads, and every placement shares the graded material", async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200, [`${CDN}models/rock.glb`]: 200 });
+            const { lib, material, texture } = library(fetch, { grades: { tree: TREE_GRADE } });
+            texture.magFilter = THREE.NearestFilter;
+            const placed = await lib.load('tree', new THREE.Object3D());
+            const mesh = placed.children[0].children[0] as THREE.Mesh;
+            expect(mesh.material).toBe(material);
+            expect(materialGradeOf(material)?.remaps).toHaveLength(1);
+            expect(material.customProgramCacheKey()).toContain(MATERIAL_GRADE_KEY);
+            // Still smooth.
+            expect(texture.magFilter).toBe(THREE.LinearFilter);
+        });
+
+        it('leaves a row with no grade untouched (the lake, the scenery, every keep row)', async () => {
+            const fetch = cdn({ [`${CDN}models/rock.glb`]: 200 });
+            const { lib, material } = library(fetch, { grades: { tree: TREE_GRADE } });
+            await lib.load('rock', new THREE.Object3D());
+            expect(materialGradeOf(material)).toBeNull();
+            expect(material.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+        });
+
+        it('grades nothing given no table (the audit before capture)', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material } = library(fetch, { grades: {} });
+            await lib.load('tree', new THREE.Object3D());
+            expect(materialGradeOf(material)).toBeNull();
+        });
+
+        it('reads the shipped table by default', async () => {
+            const id = Object.keys(FURNITURE_MATERIAL_GRADES)[0];
+            const fetch = cdn({ [`${CDN}models/${id}.glb`]: 200 });
+            const { lib, material } = library(fetch, {
+                registry: { [id]: { path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'shipped' } },
+            });
+            await lib.load(id, new THREE.Object3D());
+            expect(materialGradeOf(material)).not.toBeNull();
+        });
     });
 
     it('smoothModel reaches every material of a multi-material mesh, and every texture slot', () => {
