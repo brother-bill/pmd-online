@@ -63,8 +63,8 @@ tier-2 main room: `painting_large` at (2,0), `wall_mirror` at (5,0),
 - `after-room.png`: the editor's own framing. The painting's and the mirror's
   frames stand off the wall, their top and side edges catching the window
   light.
-- `after-room-close.png`: zoomed in on the wall. The grey line under the
-  painting is the art's own last row (an opaque grey row in
+- `after-room-close.png`: zoomed in on the wall. The gray line under the
+  painting is the art's own last row (an opaque gray row in
   `Painting_Large.None.png`, drawn in 2D too), not a panel edge.
 
 No before stills: the ticket asks for after stills.
