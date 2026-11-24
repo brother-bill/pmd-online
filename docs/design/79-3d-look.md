@@ -294,3 +294,62 @@ Each is a run of the same script, merged into the same `results.json`
 
 A full run is about five hours here. Run it in parts, under `setsid`, so a
 2-hour job slot does not stop it.
+
+## §6 The shared light rig (the contract the fix tickets build on)
+
+Added by automated job 6837 (2026-11-24), the first sibling ticket of
+#4819. **`shared/lib/three/stage-look.ts`** holds the general part of the
+camp's look, so the room, the models and the grade (the §4 fix order) stand
+under one light rig rather than three copies of it. Moving it changed no
+pixel: `camp-3d-look.spec.ts` asserts, bit for bit, every value `CampLook`
+set before the move (every camp, each row wholly, a three-way mid-blend,
+the town clock's dusk, the fog at two draw distances, the sun followed onto
+a pivot). The values were recorded on `main` at 6f97e2d34 into
+`src/testing/fixtures/camp-3d-look-recorded.json`.
+
+**What the rig is.** `StageLightRig<T>` over named rows `Record<T, StageLightRow>`:
+
+| part | what it does |
+|---|---|
+| `fill` | one `HemisphereLight`, sky over ground. Equal colors make a flat ambient, which is the room's today (§2.2). |
+| `key`, `keyDir` | one `DirectionalLight` and its unit direction. `follow(target, distance)` stands it `distance` out along `keyDir` from the point it lights, where its shadow box follows. |
+| shadow | `StageShadowSettings`: PCF radius, darkness, bias and normal bias, set once at build. The box (`halfExtent`, `near`, `far`) is optional, so a room can fit its own to its walls (`home3dKeyShadowFrame`). `setShadowMap(size)` turns the map on, resizes it or turns it off. |
+| fog | optional `StageFogShape`: linear, from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw` (`setDrawDistance`). A rig without fog leaves `scene.fog` alone. |
+| tone | `applyTo(renderer)`: ACES at the blend's exposure. |
+| blend | `setBlend(blend)`: colors mixed in sRGB, numbers linearly, the key's direction as a normalized weighted sum (and the nearest row's own direction where the sum vanishes). It is summed in `order`, and a tie for `time`, the nearest row, goes to the earlier row. `blendRowColour` / `blendRowNumber` / `blendDirection` / `nearestRow` are exported, so an owner can mix its own extras by the same rule. |
+| `meanLight` | the light a round object takes on average: half the fill's sky and ground, a quarter of the key. |
+
+**A row** (`StageLightRow`, colors sRGB hex): `key`, `keyIntensity`,
+`keyFrom` (toward the key, any length), `fillSky`, `fillGround`,
+`fillIntensity`, `exposure`, and `fog` when the rig has fog. Every number
+is an argument. Shared code imports no feature (`pmd/no-feature-import`).
+
+**The shape, from §2 and §4.** The camp's sun is one kind of key, not the
+contract's. The room (fix order 1 and 3) needs:
+
+- **a row with no sun but a window key.** `keyFrom` is a direction, not an
+  elevation and azimuth: `HOME_3D.lighting.keyPosition` as it is, or the
+  window's normal. A row whose key is off says `keyIntensity: 0`;
+- **a sky/ground fill of the same mean** (§4 rank 4), which the hemisphere
+  fill is. Until that ticket the room's ambient maps to equal sky and
+  ground;
+- **ACES at an exposure of its own** (§4 rank 1), which `applyTo` gives
+  any view;
+- **no fog, and its own shadow box**, both optional above.
+
+**Who uses it.**
+
+- `CampLook` (`features/home/view-3d/camp/camp-3d-look.ts`) composes the
+  rig over `campStageRows(look.times)`. Each sun maps to the key, the
+  hemisphere to the fill and the horizon to the fog. It keeps what is the
+  camp's own: the sky dome, the foliage rim, the actors' tint and the moon's
+  softer shadow. Its public API did not change, so `camp-3d-scene.ts` is
+  untouched.
+- The Dev tools model viewer (`model-viewer-stage.ts`) builds its light from
+  the same rig over `CAMP_3D.look.times`, with no fog and no shadow map. Its
+  material audit's neutral stage still sets the rig's two lights by hand and
+  puts them back.
+
+**Cost.** The rig adds about 420 B gzip to the camp's lazy chunk, which was
+118 B under its 175 KB ceiling (`CAMP_3D.maxGzipBytes`). See the handoff for
+how that was settled.
