@@ -7,7 +7,7 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
 import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, leafClusterTexture, solidBush,
-    OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, type Palette, type ShrubKind, type TreeGeometry,
+    OAK_PALETTES, oak, palette, rock, shrub, SHRUB_PALETTES, SHRUB_REACH, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
@@ -341,7 +341,7 @@ export class CampFoliage {
     /** Cut-out and billboard draws the AO pass must not see: a card would read as a solid quad. */
     readonly hiddenFromAo: THREE.Object3D[] = [];
     private readonly leafTexture: THREE.DataTexture;
-    /** The bushes' and shrubs' round leaves (`leafClusterTexture(…, 'round')`). */
+    /** The bushes' and shrubs' sprigs (`leafClusterTexture(…, 'sprig')`). */
     private readonly bushTexture: THREE.DataTexture;
     private readonly materials: FoliageMaterials;
     /** The cover's tints (`coverTint`): a stream of their own, so the scatter's stands as it did. */
@@ -408,7 +408,7 @@ export class CampFoliage {
     ) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
-        this.bushTexture = leafClusterTexture(CAMP_3D.forest.leafTexels, 'round');
+        this.bushTexture = leafClusterTexture(CAMP_3D.forest.leafTexels, 'sprig');
         this.materials = foliageMaterials(uniforms, this.leafTexture, this.bushTexture);
         this.tintRng = mulberry32(hashString(`camp-3d-cover-tint:${scatterOf.seed ?? 'forest'}`));
         this.impostorScene.add(this.impostorHemi, this.impostorSun, this.impostorSun.target);
@@ -810,7 +810,7 @@ export class CampFoliage {
      * The other shrubs: `max` scattered from the camp's own seed (never the
      * cover's stream, so the rest of the cover stands as it did), each a
      * kind in turn of the scatter's draw, only where its whole footprint
-     * (its radius, scaled, each way) is on `ground` and out of every
+     * (its kind's `SHRUB_REACH`, scaled, each way) is on `ground` and out of every
      * keep-out. Drawn with the bushes, as extra variants: the same share by
      * setting, the same camera bounds, the same scenery keep-out.
      */
@@ -823,7 +823,8 @@ export class CampFoliage {
         const own = this.biome.forest.palettes?.shrubs;
         const firsts = kinds.map((kind, k) => {
             const geometry = shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
-            return { geometry, shape: shapeOf(geometry) };
+            // Its footprint is the kind's pinned reach (the build is held inside it), so the scatter never moves with a build.
+            return { geometry, shape: { ...shapeOf(geometry), r: SHRUB_REACH[kind] } };
         });
         const accepted: [number, number, number, number, number][] = [];
         for (let i = 0; i < max * 8 && accepted.length < max; i++) {

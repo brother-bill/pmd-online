@@ -92,7 +92,7 @@ describe('CampFoliage', () => {
         }
         expect(warm).toBeGreaterThan(0);
         expect(cool).toBeGreaterThan(0);
-        // The bushes' and shrubs' cards are the round leaves', in the lawn's wind; the trees keep their own.
+        // The bushes' and shrubs' cards are the sprigs', in the lawn's wind; the trees keep their own.
         const bushMaterial = named('bush')[0].material as THREE.MeshLambertMaterial;
         expect(named('shrub').every(mesh => mesh.material === bushMaterial)).toBe(true);
         expect(bushMaterial).not.toBe(named('tree-leaves')[0].material);

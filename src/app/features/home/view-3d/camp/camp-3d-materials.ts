@@ -213,7 +213,7 @@ export function stylize<M extends THREE.MeshLambertMaterial>(material: M, unifor
 export interface FoliageMaterials {
     /** Oak canopies: leaf cards cut out of the leaf texture. */
     readonly leaves: THREE.MeshLambertMaterial;
-    /** Bushes, hedges and shrubs: their cards cut out of the round leaves, in the lawn's field wind. */
+    /** Bushes, hedges and shrubs: their cards cut out of the sprigs, in the lawn's field wind. */
     readonly bush: THREE.MeshLambertMaterial;
     readonly conifer: THREE.MeshLambertMaterial;
     readonly bark: THREE.MeshLambertMaterial;
@@ -224,7 +224,7 @@ export interface FoliageMaterials {
     dispose(): void;
 }
 
-/** `bushTexture`: the bushes' round leaves (`leafClusterTexture(size, 'round')`); absent, the trees' own. */
+/** `bushTexture`: the bushes' and shrubs' sprigs (`leafClusterTexture(size, 'sprig')`); absent, the trees' own. */
 export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture, bushTexture: THREE.Texture = leafTexture): FoliageMaterials {
     const { wind } = CAMP_3D;
     const cards = (map: THREE.Texture) => new THREE.MeshLambertMaterial({
