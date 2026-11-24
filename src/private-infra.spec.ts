@@ -39,6 +39,36 @@ function textFiles(dir: string): string[] {
 }
 
 /**
+ * Every `file:line: match` in one file. The scan reads ~4,700 files and ~73 MB,
+ * so it is one read and one regex pass per file, and only a file that matches
+ * is split into lines to name them. Splitting every file built ~1.5 million
+ * line strings a run, which is what a loaded worker paid for.
+ *
+ * The file is decoded as latin1, not utf8: every pattern is ASCII, every byte
+ * of a multi-byte UTF-8 character is 0x80 or above (so it decodes to a
+ * non-ASCII character that no pattern can match), and every ASCII byte decodes
+ * to itself. Both decodings therefore match at the same places, and latin1
+ * skips the UTF-8 decoder. `PRIVATE_INFRA` has no `g` flag, so `exec` and
+ * `test` keep no state between files.
+ */
+function leaksIn(file: string): string[] {
+    const text = readFileSync(file, 'latin1');
+    if (!PRIVATE_INFRA.test(text)) return [];
+    return text.split('\n').flatMap((line, i) => {
+        const match = PRIVATE_INFRA.exec(line);
+        return match ? [`${relative(APP, file)}:${i + 1}: ${match[0]}`] : [];
+    });
+}
+
+/**
+ * The scan's own budget, above vitest's 5s default. Alone it takes ~0.3s; the
+ * old per-line scan took 1.8s in a full `pnpm run test` and once ran past 5s
+ * on a loaded box. Thirty seconds leaves room for a slow runner without
+ * hiding a scan that has grown by an order of magnitude.
+ */
+const SCAN_TIMEOUT_MS = 30_000;
+
+/**
  * pmd-online's tree is public. Bucket names, CLI profiles, secret references
  * and the commands that write the CDN are the operator's, and they stay in
  * the private runbook.
@@ -48,15 +78,8 @@ describe('the public tree', () => {
         const files = textFiles(APP).filter(file => relative(APP, file) !== SELF);
         expect(files.length).toBeGreaterThan(1000);
         expect(files.map(file => relative(APP, file).split(sep).join('/'))).toContain('package.json');
-        const leaks = files.flatMap(file => {
-            const lines = readFileSync(file, 'utf8').split('\n');
-            return lines.flatMap((line, i) => {
-                const match = PRIVATE_INFRA.exec(line);
-                return match ? [`${relative(APP, file)}:${i + 1}: ${match[0]}`] : [];
-            });
-        });
-        expect(leaks).toEqual([]);
-    });
+        expect(files.flatMap(leaksIn)).toEqual([]);
+    }, SCAN_TIMEOUT_MS);
 
     it('recognizes each leak it guards against', () => {
         const caught = [
