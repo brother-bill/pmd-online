@@ -16,11 +16,11 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround } from '../../scenes/yard-camp-view';
-import { BLADE_SHADER_ANCHORS, CampBladeGround, CampBladeScatter, patchBladeShader } from './camp-3d-blade-grass';
+import { BLADE_SHADER_ANCHORS, CampBladeGrass, CampBladeGround, CampBladeScatter, campLawn, patchBladeShader } from './camp-3d-blade-grass';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campCoverKeepOut, grassGround, grassOffDirt } from './camp-3d-grass';
 import {
-    CampGroundCover, CampWoodField, cardTriangles, coverCards, DRAW_KINDS, GROUND_COVER_KINDS, GROUND_COVER_TRIANGLES,
+    CampCoveredLawn, CampGroundCover, CampWoodField, cardTriangles, coverCards, DRAW_KINDS, GROUND_COVER_KINDS, GROUND_COVER_TRIANGLES,
     patchGroundCoverShader, type CampGroundCoverScatter, type GroundCoverKind,
 } from './camp-3d-ground-cover';
 import { lawnLush, lawnPatch } from './camp-3d-lawn-height';
@@ -291,6 +291,33 @@ describe('CampGroundCover', () => {
         none.applyGraphics(graphicsPreset('ultra'));
         expect([none.low.max, none.tall.max, none.count, ...none.meshes.map(mesh => mesh.visible)]).toEqual([0, 0, 0, false, false]);
         none.dispose();
+    });
+});
+
+describe('the lawn with its cover (`campLawn`, the blades\' chunk)', () => {
+    it('grows the cover beside the Forest\'s blades on their ground reading, counted apart from them', async () => {
+        const lawn = await campLawn(camp.world, foliageUniforms(), { seed: 'forest', keepOut: camp.keepOut });
+        expect(lawn).toBeInstanceOf(CampCoveredLawn);
+        const { grass, groundCover } = lawn as CampCoveredLawn;
+        expect(groundCover.reading).toBe(grass.reading);
+        expect(lawn.group).toBe(grass.group);
+        expect(lawn.meshes).toEqual([...grass.meshes, ...groundCover.meshes]);
+        lawn.applyGraphics(graphicsPreset('high'));
+        // The blades' own meshes, count and triangles hold none of the cover's.
+        expect(grass.meshes.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+        expect([lawn.count, lawn.triangles]).toEqual([grass.count, grass.triangles]);
+        expect(lawn.cover).toEqual({ groundCover: groundCover.count });
+        expect(groundCover.counts).toEqual(FOREST.high.draws);
+        lawn.applyGraphics(graphicsPreset('low'));
+        expect([lawn.count, lawn.cover]).toEqual([0, { groundCover: 0 }]);
+        lawn.dispose();
+    });
+
+    it('is the bare lawn on a camp whose row is off', async () => {
+        const lawn = await campLawn(camp.world, foliageUniforms(), { seed: 'garden', keepOut: camp.keepOut, share: 0.01 });
+        expect(lawn).toBeInstanceOf(CampBladeGrass);
+        expect(lawn.cover).toBeUndefined();
+        lawn.dispose();
     });
 });
 

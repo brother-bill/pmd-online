@@ -709,7 +709,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await scene.grassSettled();
         // The Forest's lawn is single blades (owner 2026-11-23): the blades and their short under-layer, where its tufts were one draw a variant.
         const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
-        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+        // …and beside them the Forest's ground cover (`CampCoveredLawn`), its own two draws.
+        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(grass.every(mesh => mesh.visible)).toBe(true);
         // Casting nothing into the shadow map, and kept from the AO pass.
@@ -762,18 +763,24 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         load.mockRestore();
     });
 
-    it('grows the Forest\'s ground cover beside the lawn on Full only: two draws, casting nothing, kept from AO, none at Light', async () => {
+    it('grows the Forest\'s ground cover beside the lawn on Full only: two draws, casting nothing, kept from AO, counted apart', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
         await scene.grassSettled();
-        expect([scene.counts().groundCover, three.getObjectByName('camp-3d-ground-cover')!.children]).toEqual([0, []]);
+        // No lawn, no cover: nothing asked for, nothing counted.
+        expect(scene.counts().groundCover).toBeUndefined();
         scene.setGraphics(graphicsForQuality('full'));
         await scene.grassSettled();
-        const cover = three.getObjectByName('camp-3d-ground-cover')!.children as THREE.Mesh[];
+        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        const cover = lawn.filter(mesh => mesh.name.startsWith('camp-3d-ground-cover:'));
         expect(cover.map(mesh => mesh.name)).toEqual(['camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
-        expect(scene.counts().groundCover).toBeGreaterThan(0);
-        // Its own group, never the lawn's: the lawn's draws and count are the blades' alone.
-        expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+        expect(cover.every(mesh => mesh.visible)).toBe(true);
+        const counts = scene.counts();
+        expect(counts.groundCover).toBeGreaterThan(0);
+        // The lawn's count is the blades' alone: each cover draw's plants are its own.
+        const blades = lawn.filter(mesh => mesh.name.startsWith('camp-3d-grass:'));
+        const drawn = (meshes: THREE.Mesh[]) => meshes.reduce((sum, mesh) => sum + (mesh.visible ? (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0), 0);
+        expect([counts.grass, counts.groundCover]).toEqual([drawn(blades), drawn(cover)]);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const mesh of cover) {
             expect(mesh.castShadow).toBe(false);
@@ -784,38 +791,17 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
-    it('never asks for the ground cover\'s chunk at Low or on the software row, and asks for it with the lawn\'s', async () => {
-        const proto = Camp3dScene.prototype as unknown as { loadGroundCover(): Promise<unknown>; loadBladeGrass(): Promise<unknown> };
-        const cover = vi.spyOn(proto, 'loadGroundCover');
-        const lawn = vi.spyOn(proto, 'loadBladeGrass');
-        const { scene } = build({ graphics: graphicsForQuality('light') });
-        await run(scene, 1);
-        scene.setGraphics(graphicsPreset('software'));
-        await scene.grassSettled();
-        expect([cover.mock.calls.length, scene.counts().groundCover]).toEqual([0, 0]);
-        scene.setGraphics(graphicsPreset('medium'));
-        await scene.grassSettled();
-        // One lawn for both: the cover grows on the blades' own ground reading.
-        expect([cover.mock.calls.length, lawn.mock.calls.length]).toEqual([1, 1]);
-        expect(scene.counts().groundCover).toBeGreaterThan(0);
-        scene.dispose();
-        cover.mockRestore();
-        lawn.mockRestore();
-    });
-
-    it('asks for no ground cover on a camp whose row is off', async () => {
-        const cover = vi.spyOn(Camp3dScene.prototype as unknown as { loadGroundCover(): Promise<unknown> }, 'loadGroundCover');
+    it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
         const { scene, three } = build({
             graphics: graphicsForQuality('full'),
             source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
         });
         await run(scene, 1);
         await scene.grassSettled();
-        expect(cover).not.toHaveBeenCalled();
-        expect([scene.counts().groundCover, three.getObjectByName('camp-3d-ground-cover')!.children]).toEqual([0, []]);
+        expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
         expect(scene.counts().grass).toBeGreaterThan(0);
+        expect(scene.counts().groundCover).toBeUndefined();
         scene.dispose();
-        cover.mockRestore();
     });
 
     it('never turns the shadow map on at Light, and Light never loads the post chain', async () => {
