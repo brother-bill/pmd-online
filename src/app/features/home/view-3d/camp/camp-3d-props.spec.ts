@@ -757,13 +757,17 @@ const PICKUPS = [
 ];
 
 describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
-    it('names a slot per placement: the flower at its look\'s stage, the crop at its rung, a standing row its own, a decal none', () => {
+    it('names a slot per placement: the flower at its look\'s stage, the crop at its rung, a standing row its own, a flat row\'s model, a decal none', () => {
         const look = flowerLook(flower, DAY)!;
         expect(camp3dPieceModelId(flower, look, defs)).toBe('flower_sprout');
         expect(asCrop(crop)!.state.stage).toBe(initialFlowerState('crop_bed_reviver', DAY)!.stage);
         expect(camp3dPieceModelId(crop, null, defs)).toBe('crop_reviver_seed');
         expect(camp3dPieceModelId(bench, null, defs)).toBe('bench');
-        expect(camp3dPieceModelId(item('flowerbed', 0, 0), null, defs)).toBeNull();
+        // A floor or rug row with something standing in its art: the slot that stands for it (#4720).
+        expect(camp3dPieceModelId(item('flowerbed', 0, 0), null, defs)).toBe('flowerbed');
+        expect(camp3dPieceModelId(item('weeds', 0, 0), null, defs)).toBe('scenery_grass_clump');
+        // A truly flat one: none.
+        expect(camp3dPieceModelId(item('tile_wonder', 0, 0), null, defs)).toBeNull();
         // An indoor row in the yard (a fixture) stands as its card only.
         expect(camp3dPieceModelId(card, null, defs)).toBeNull();
     });

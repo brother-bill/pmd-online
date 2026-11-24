@@ -165,7 +165,7 @@ describe('furniture3dCoverage', () => {
     });
 
     it('never asks a model of a piece that draws flat, and asks one of a standing piece with no slot', () => {
-        const rug = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'rug')!;
+        const rug = getFurnitureDef('rug_round')!;
         expect(row(rug.id).room).toEqual({ kind: 'floor-decal', slotless: false });
         const wall = Object.values(FURNITURE_REGISTRY).find(def => def.layer === 'wall')!;
         expect(row(wall.id).room).toEqual({ kind: 'wall-decal', slotless: false });

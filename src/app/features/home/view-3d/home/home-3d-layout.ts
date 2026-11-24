@@ -1,3 +1,4 @@
+import { flatPictureHeld, flatPictureSlanted } from '../../../../shared/config/flat-furniture-3d.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { furnitureAnimation, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { cellPhase } from '../../../dungeon/lib/sheets/animated-prop';
@@ -51,7 +52,10 @@ import {
  *  - `surface`: a card too, standing on its host's top — a box host's real
  *    top, on the item's own cell, or just in front of a card host's card;
  *  - `floor` and `rug`: decals flat on the floor, the art's bottom edge on
- *    the footprint's front edge, as the 2D picture's is;
+ *    the footprint's front edge, as the 2D picture's is (a picture drawn at
+ *    the 2D view's slant, `flatPictureSlanted`, stretched to fill its
+ *    footprint's depth); one with something standing in its art is
+ *    `pictureless` (`flatPictureHeld`): it stands as its model or nothing;
  *  - `wall`: a decal on the wall face, at the height the 2D room hangs it.
  *
  * A piece stands at its float anchor and its heading (doc 73 §5, H3). A box
@@ -124,6 +128,15 @@ export interface Home3dFloorDecal extends Home3dPieceBase {
     readonly y: number;
     /** Centre. */
     readonly z: number;
+    /**
+     * Its picture is never drawn (#4720, `flatPictureHeld`): something stands
+     * in its art (a basket on a blanket, a cushion, a weed patch), so the
+     * piece stands as its model (`home3dModelSpots`, `camp3dPieceModelId`),
+     * or as nothing while none stands or for a row hidden in 3D, never as a
+     * flat sticker of a thing that stands, not even while the model loads.
+     * Its footprint is still its cells: the editor's cell pick finds it.
+     */
+    readonly pictureless?: true;
 }
 
 /** Flat on the wall face; `y` is its centre's height. */
@@ -490,6 +503,14 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     }
 
     if (def.layer === 'floor' || def.layer === 'rug') {
+        const held = flatPictureHeld(def) ? { pictureless: true as const } : {};
+        if (flatPictureSlanted(def)) {
+            // Drawn at the 2D view's slant (a round rug as an ellipse): lying
+            // flat in 3D it is stretched back to fill its footprint's depth.
+            const centre = footprintCentre(grid, def, item);
+            const depth = footprintSize(def, item).h * HOME_3D.cellWorld;
+            return { ...shared, kind: 'floor', x: centre.x, y: HOME_3D.floorLift[def.layer], z: centre.z, h: depth, ...held };
+        }
         // The picture lies down with its bottom edge on the front of the
         // footprint and the rest of it reaching back, as it reads in 2D.
         const centre = ground(grid, box.x, box.y - box.h / 2);
@@ -499,6 +520,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
             x: centre.x,
             y: HOME_3D.floorLift[def.layer],
             z: centre.z,
+            ...held,
         };
     }
 

@@ -1826,8 +1826,9 @@ export class HomeEditorComponent {
         });
 
         // The docked copy exists only while the 3D view is up, so its first
-        // run IS the switch: a piece in hand that 3D draws nothing for goes
-        // back (#4720), and the store's line says why in this copy's live
+        // run IS the switch: a palette piece in hand that 3D draws nothing
+        // for goes back (#4720; a lifted one stays in hand, to be moved or
+        // stored by its cells), and the store's line says why in this copy's live
         // region. It reads the hand and the save, so a piece taken here
         // (a Sets row's "yes") or a save landing after the switch asks again.
         effect(() => {

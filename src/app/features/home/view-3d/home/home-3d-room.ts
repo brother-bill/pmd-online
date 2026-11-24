@@ -24,7 +24,7 @@ import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
+import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
@@ -723,7 +723,8 @@ export class Home3dRoom {
         }
         for (const [key, piece] of wanted) {
             if (!this.pieces.has(key)) {
-                this.pieces.set(key, this.addPiece(piece, this.art.furniture(piece)));
+                // A piece whose picture is never drawn (`pictureless`) loads none.
+                this.pieces.set(key, this.addPiece(piece, piece.kind === 'floor' && piece.pictureless ? null : this.art.furniture(piece)));
                 this.showModel(piece.instanceId);
             }
         }
@@ -765,13 +766,14 @@ export class Home3dRoom {
      * see-through it fades in place (`fadeModel`). The picture never comes
      * back for an editor's cue.
      *
-     * The yard stands only its flower beds as models: a bed's stage, tint
-     * and pose are its model (as in the camp), while the yard's other
-     * pieces stay their pictures, as they always have here.
+     * The yard stands only its flower beds and its flat rows' models
+     * (`home3dYardStandsModel`): a bed's stage, tint and pose are its model,
+     * and a flat row never draws its picture (as in the camp), while the
+     * yard's other pieces stay their pictures, as they always have here.
      */
     syncModels(spots: readonly Home3dModelSpot[], source: Home3dModelSource): void {
         if (this.disposed) return;
-        const standing = this.shell.outdoors ? spots.filter(spot => spot.flower) : spots;
+        const standing = this.shell.outdoors ? spots.filter(home3dYardStandsModel) : spots;
         const wanted = new Map(standing.map(spot => [home3dModelKey(spot), spot]));
         const held = this.modelsStood;
         this.modelsStood = true;
@@ -1343,9 +1345,10 @@ export class Home3dRoom {
     /**
      * One piece's picture or its model: the model wherever one has loaded,
      * see-through in place while the piece is (`fadeModel`), else the
-     * picture. Neither the highlight nor the see-through ever trades a model
-     * for its picture. The picture's material is what hides, so its mesh
-     * still takes a pick.
+     * picture, but never the picture of a `pictureless` floor piece (it
+     * stands as its model or nothing, #4720). Neither the highlight nor the
+     * see-through ever trades a model for its picture. The picture's
+     * material is what hides, so its mesh still takes a pick.
      */
     private showModel(instanceId: string): void {
         let modelled = false;
@@ -1360,7 +1363,8 @@ export class Home3dRoom {
         }
         for (const visual of this.pieces.values()) {
             if (visual.piece.instanceId !== instanceId) continue;
-            (visual.mesh.material as THREE.Material).visible = !modelled;
+            const pictureless = visual.piece.kind === 'floor' && visual.piece.pictureless === true;
+            (visual.mesh.material as THREE.Material).visible = !modelled && !pictureless;
         }
     }
 

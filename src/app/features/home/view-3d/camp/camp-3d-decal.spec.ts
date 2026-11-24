@@ -37,10 +37,11 @@ function liftOf(furnitureId: string): number {
     return HOME_3D.floorLift[getFurnitureDef(furnitureId)!.layer as keyof typeof HOME_3D.floorLift];
 }
 
-const BLANKET = item('picnic_blanket', 1, 2);
+// A truly flat 2x2 floor piece: the picnic blanket stands as its model now, its picture never drawn (#4720).
+const TILES = item('floor_tiles', 1, 2);
 const MAT = { ...item('fiber_mat', 4, 4), flipX: true } as PlacedItem;
 const TABLE = item('table', 4, 1);
-const YARD: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [BLANKET, MAT, TABLE] };
+const YARD: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [TILES, MAT, TABLE] };
 const world = campWorld(field, { yard: YARD, yardOrigin: RAMP_ORIGIN });
 const ground = buildCampGround(world, { size: 40, coarseStep: 2.5 });
 const relief = campDecalRelief(field);
@@ -146,7 +147,7 @@ describe('camp3dYardPieces: a floor piece on the ramp', () => {
     it('stands its centre on the drawn ground at its lift', () => {
         const pieces = camp3dYardPieces(YARD, RAMP_ORIGIN, field, { defs: getFurnitureDef });
         const floors = pieces.filter(entry => entry.piece.kind === 'floor');
-        expect(floors.map(entry => entry.piece.instanceId).sort()).toEqual([BLANKET.instanceId, MAT.instanceId].sort());
+        expect(floors.map(entry => entry.piece.instanceId).sort()).toEqual([TILES.instanceId, MAT.instanceId].sort());
         for (const { piece, ground: under } of floors) {
             expect(under).toBeCloseTo(meshHeight(piece.x, piece.z), 6);
             expect(piece.y).toBeCloseTo(under + liftOf(piece.furnitureId), 12);
@@ -160,7 +161,7 @@ describe('Camp3dProps: a floor piece is a piece of its ground (#4720 fault 1)', 
         try {
             await settle();
             const floors = props.pieceMeshes().filter(mesh => mesh.userData['pieceKind'] === 'floor');
-            expect(floors.map(mesh => mesh.userData['instanceId']).sort()).toEqual([BLANKET.instanceId, MAT.instanceId].sort());
+            expect(floors.map(mesh => mesh.userData['instanceId']).sort()).toEqual([TILES.instanceId, MAT.instanceId].sort());
             for (const mesh of floors) {
                 mesh.updateWorldMatrix(true, false);
                 const lift = liftOf(mesh.userData['furnitureId'] as string);
