@@ -35,10 +35,11 @@ import {
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
-import { furniture3dOwnSize, furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { furniture3dOwnSize, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf } from '../../lib/furniture-3d-fit';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
     HOME_3D_WORLD_PER_PX,
+    home3dPiece,
     home3dPieces,
     type Home3dCard,
     type Home3dDefLookup,
@@ -224,16 +225,20 @@ function yardModelSlot(
     if (!id || !def) return null;
     // The room's plan for it (`furniture3dSpotPlan`): where it stands, and the heights and seat it is held to.
     const plan = furniture3dSpotPlan(yard, item, def, flower !== null);
-    const centre = field.toWorld(origin.x + plan.col * CELL_PX, origin.y + plan.row * CELL_PX);
+    const flat = !flower && flatModelAsk(def) === id;
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
+    // A chair pulled up to a table is drawn in under it, on the ground there (`furniture3dTuck`); its cell stays put.
+    const tuck = flower || flat ? null : furniture3dTuck(yard, item, def, { defs, stand: yardTuckStand(yard, item, { modelId: id, maxH }, defs) });
+    const col = plan.col + (tuck?.col ?? 0);
+    const row = plan.row + (tuck?.row ?? 0);
+    const centre = field.toWorld(origin.x + col * CELL_PX, origin.y + row * CELL_PX);
     const rot = item.rot;
     const heading = poseHeading(item);
-    const flat = !flower && flatModelAsk(def) === id;
     // A bed stands one plant a cell at its row's size; an own-size row (the fence) at its row's too.
     const bed = flower !== null || asCrop(item) !== undefined;
     const sized = furniture3dOwnSize(id);
     const fitted = flat || (!bed && !sized);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
-    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
     const spot: Home3dModelSpot = {
         instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
@@ -246,6 +251,21 @@ function yardModelSlot(
         cells: rotatedFootprint(def, rot),
         ...(reached ? { spot } : {}),
         ...(fitted ? { fitted: true as const } : {}),
+    };
+}
+
+/**
+ * How the yard stands a piece for a tuck (`furniture3dTuck`): the seat as
+ * its slot asks it (`seat`), and any other piece as its own yard model at its
+ * picture's height (`camp3dPieceModelId`, `home3dPiece`), or null for one it
+ * draws as its picture. A table is never a flower or crop bed, so no look.
+ */
+function yardTuckStand(yard: RoomLayout, seatItem: PlacedItem, seat: { readonly modelId: string; readonly maxH: number }, defs: Home3dDefLookup): Furniture3dStandOf {
+    return other => {
+        if (other.instanceId === seatItem.instanceId) return seat;
+        const modelId = camp3dPieceModelId(other, null, defs);
+        const piece = modelId ? home3dPiece(yard, other, defs) : null;
+        return modelId && piece ? { modelId, maxH: piece.h } : null;
     };
 }
 
