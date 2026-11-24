@@ -1391,10 +1391,13 @@ export class Camp3dScene {
         const depth = setback !== undefined ? setback * 2 * scale : at.w;
         const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
         const lens = campShotLens(this.camera.aspect * (1 - this.inset));
-        // A tree between the pulled-back lens and the door is a shot to pass over.
+        // A tree between the pulled-back lens and the door is a shot to pass
+        // over, and so is a lens the clear arm would pull in (`keepLensClear`).
         const bounds = this.lensBounds;
+        const { margin } = CAMP_3D.cameraClear.arm;
         return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens,
-            campOpeningSights(feet, at), (from, to) => bounds.some(bound => armInterval(to, from, bound, 0) !== null));
+            campOpeningSights(feet, at),
+            (from, to) => insideAnyBound(from, bounds, margin) || bounds.some(bound => armInterval(to, from, bound, 0) !== null));
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
