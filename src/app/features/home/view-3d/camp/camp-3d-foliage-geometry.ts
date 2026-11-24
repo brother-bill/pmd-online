@@ -425,7 +425,7 @@ function crown(build: CrownBuild, rng: Rng, pal: Palette): THREE.BufferGeometry 
     const { lobes, twigs } = build;
     const heart = new THREE.Vector3();
     let weight = 0;
-    let minY = 0;
+    const minY = 0;
     let maxY = -Infinity;
     for (const k of lobes) {
         heart.addScaledVector(k.c, k.r);
@@ -728,7 +728,7 @@ function shrubBuild(kind: ShrubKind, r: Rng): CrownBuild {
         const a = lean + i * 1.26 + (r() - 0.5) * 0.4;
         twigs.push({ from: polar(a, 0.08, 0.42), to: polar(a, 0.4 + r() * 0.12, 0.72 + r() * 0.16), r: 0.012, cards: 3, size: 0.13, blossom: true });
     }
-    return { lobes, twigs, triangles, reach, blossom: 0.55 };
+    return { lobes, twigs, triangles, reach, blossom: 0.3 };
 }
 
 /**
