@@ -19,6 +19,14 @@ They write committed files: `*.generated.ts` tables, fixtures that specs
 read, or registry blocks. A generator with a `--check` mode fails when its
 committed output is out of date instead of rewriting it.
 
+The two that write into `@singularity/pmd-contracts` (`generate-market-items`
+and `generate-evolution-edges`, below) find the lib by package resolution
+([`package-dir.ts`](package-dir.ts)), never `../../../libs`, and so do the
+capture and probe scripts (`require('@singularity/pmd-capture/automation')`).
+Those two tables stay in pmd-contracts because api-time reads them there: once
+the shared libs live in their own repositories, a change that moves either
+table is a pmd-shared PR plus the pointer bumps that mount it.
+
 | File | `pnpm run` | Writes |
 |---|---|---|
 | [`generate-spawn-tables.ts`](generate-spawn-tables.ts) | `generate:spawn-tables` | Each dungeon's weighted species pool (doc 02 §5) |
