@@ -94,12 +94,12 @@ describe('CAMP_BIOMES', () => {
         expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] });
         // The rocks as `rock()` drew them, scattered at the old scale, unchecked;
         // the Forest's own shrubs (2026-11-22), which no other camp grows; and
-        // its wild flowers as models (2026-11-23, `CampWildFlowers`).
+        // its wild flowers as models (2026-11-23, `CampWildFlowers`), a few singles of four kinds since.
         const { wildFlowers, ...rest } = forest.cover;
         expect(rest).toEqual({
             ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
         });
-        expect(wildFlowers?.meadow.map(kind => kind.species)).toEqual(['daisy', 'poppy', 'windflower', 'bellflower']);
+        expect(wildFlowers?.meadow.map(kind => kind.species)).toEqual(['daisy', 'poppy', 'bellflower']);
         expect(wildFlowers?.water.map(kind => kind.species)).toEqual(['lotus']);
         expect(forest.grass).toEqual({ share: 1, blades: {} });
     });
@@ -307,7 +307,8 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
     });
 
     it('grows its flowers as the bloom models in its beds, the meadows and the raised lawn, and no procedural head', () => {
-        // The beds themselves, and that every bloom keeps to them, are `camp-3d-wild-flowers.spec.ts`'s.
+        // The beds themselves, and that every single keeps to them, are `camp-3d-wild-flowers.spec.ts`'s;
+        // the wild flowers' beds are the retired patches' (`flowerAreas`, whose draws are still spent).
         expect(biome.cover.wildFlowers?.areas).toEqual(biome.cover.flowerAreas);
         const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
         foliage.applyGraphics(graphicsPreset('ultra'));

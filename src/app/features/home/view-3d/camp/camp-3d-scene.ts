@@ -499,7 +499,7 @@ export class Camp3dScene {
                 : null);
             built.push(this.grass);
             this.scene.add(this.grass.group);
-            // The flower models, in drifts, where the biome grows them: the chunk, and each
+            // The flower models, a few singles, where the biome grows them: the chunk, and each
             // model at its phone tier, asked for the first time a setting shows them.
             const wild = biome.cover.wildFlowers;
             this.wildFlowers = wild
