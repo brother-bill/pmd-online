@@ -50,7 +50,12 @@ matches `provenance/hearth.json`.
   scrolls, and `set: true` on every Wares member of the set (the 8 new ones
   plus `stove`, `logs_small`, `kitchen_counter`, `dining_table`, `teaset` and
   `flowerpot_white`). `rustic_stool` and `clock` are crafted, so they stay
-  out of the set slots' pool.
+  out of the set slots' pool. The 8 new rows join the everyday weighted draw,
+  which moves the three days pinned in `test/wares.spec.ts`'s
+  `BEFORE_SET_SLOTS`. That golden is re-recorded the way it was first made
+  (the roll with `setSlots` at 0, over today's catalog). The same method on the
+  old catalog gave back the old golden exactly, and the slots still add
+  exactly two set rows on each day.
 
 ## The fit audit and wall models
 
@@ -94,8 +99,13 @@ review docs are regenerated.
   carries the regenerated `market-items.generated.ts`. Until then the client
   and server rolls disagree on the new rows.
 - `rescue-gift-items.generated.ts` and `gift-catalog.generated.ts` (singularity)
-  refuse a source checkout that is not clean, so they could only be
-  regenerated after the pmd-online commit. The superproject commit carries
-  them if that run succeeded (see the job's report).
+  are not regenerated. Their generators read only the canonical pmd-online
+  `origin/main` (`libs/pmd-contracts/scripts/pmd-source.ts`: "Local
+  origin/main is stale", "Source checkout must be clean"), so they run
+  after this merges: `pnpm run generate:rescue-gift-items --source
+  ../../apps/pmd-online` and `pnpm run generate:gift-catalog --source
+  ../../apps/pmd-online` from `libs/pmd-contracts`. Until then the 14 new
+  pieces cannot be sent as a rescue gift or a player gift. No CI check holds
+  those two files to the submodule.
 - The run-time remaps of the five existing members (`stove`, `logs_small`,
   `rustic_stool`, `dining_table`, `teaset`) are the remap ticket's.
