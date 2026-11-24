@@ -83,8 +83,8 @@ const LOOK_PLAN = [
     ['unlit', 'lit'],
 ];
 /** Pieces: id, cell x, cell y, footprint w, h. The leader stands at `walker` (cells), beside the first. */
-/** The yard's pieces on its fifth row, clear of the doorstep; the leader west of the barrel, past the door's prompt radius (3.5 cells). */
-const YARD = { pieces: [['barrel', 1, 5, 1, 1], ['crate', 3, 5, 1, 1], ['logs_small', 5, 5, 1, 1]], walker: [-0.2, 5.6] };
+/** The yard's pieces on its last row, clear of the doorstep and the camp's fire; the leader west of the barrel, past the door's prompt radius (3.5 cells). */
+const YARD = { pieces: [['barrel', 1, 6, 1, 1], ['crate', 3, 6, 1, 1], ['logs_small', 6, 6, 1, 1]], walker: [-0.2, 6.6] };
 const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1]], walker: [3.0, 4.0] };
 const CELL = 16;
 
