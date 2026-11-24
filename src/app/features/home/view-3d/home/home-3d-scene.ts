@@ -456,6 +456,11 @@ export class Home3dScene {
         return this.disposed ? [] : this.room.modelled();
     }
 
+    /** Every standing model's lowest point against its support (`Home3dRoom.modelSupports`): the probe's float check. */
+    modelSupports(): ReturnType<Home3dRoom['modelSupports']> {
+        return this.disposed ? [] : this.room.modelSupports();
+    }
+
     start(): void {
         if (this.disposed) return;
         this.stage.start();
