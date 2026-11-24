@@ -82,7 +82,8 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
     const def = defs(item.furnitureId);
     if (!def) return null;
     // A piece on a yard table (a candle) stands as its own model, as it does in a room (`home3dModelSpots`).
-    if (def.layer === 'surface') return roomModelId(def.id);
+    // The placement says it is on a table (`item.layer`), whatever its row's layer.
+    if (item.layer === 'surface') return roomModelId(def.id);
     // A flat row that stands (#4720): its model, or nothing while none stands; never its picture.
     if (def.layer === 'floor' || def.layer === 'rug') return flatModelAsk(def);
     return hasYardModel(def) ? yardModelId(def.id) : null;

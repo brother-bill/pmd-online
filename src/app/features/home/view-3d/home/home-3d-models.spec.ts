@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { decorOnHost } from '../../../../../testing/decor-on-host';
 import { furniture3dTopCells } from '../../config/furniture-3d-heights.config';
 import { FURNITURE_3D_FIT } from '../../lib/furniture-3d-fit';
 import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelShapeKey, home3dModelSpots, home3dSeat, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
@@ -174,6 +175,23 @@ describe('room furniture as 3D models', () => {
         expect(top).toBeCloseTo(0.85 * HOME_3D.cellWorld);
         expect(holders.get('candle-1')!.position.y).toBeCloseTo(top);
         room.dispose();
+    });
+
+    it("asks the placement, not the row (#4859): an object-layer row on a table's top stands as a surface model", () => {
+        const { room: layout, host, decor, floor } = decorOnHost();
+        expect(getFurnitureDef(decor.furnitureId)!.layer).toBe('object');
+        const spots = home3dModelSpots(layout);
+        const on = spots.find(s => s.instanceId === decor.instanceId)!;
+        const side = HOME_3D.cellWorld * (FURNITURE_3D_FIT.surfaceFill / FURNITURE_3D_FIT.footprintFill);
+        expect(on).toMatchObject({ modelId: decor.furnitureId, on: host.instanceId, w: side, d: side });
+        expect(on.topH).toBeUndefined();
+        expect(on.walls).toBeUndefined();
+        // With no host model it stands table high, never on the floor.
+        expect(home3dSeat(on, null).y).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+        // The same row on the floor fills its own cell, on no host.
+        const own = spots.find(s => s.instanceId === floor.instanceId)!;
+        expect(own.on).toBeUndefined();
+        expect(own.w).toBeCloseTo(HOME_3D.cellWorld);
     });
 
     it('keeps the picture when there is no model', async () => {
