@@ -964,8 +964,8 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 182,389 B (2026-11-24, #4818: the bushes' and shrubs' crown
-     * builds and the sprig cutout, +3,202 B over `main`'s 179,187 B, which
+     * Measured 182,424 B (2026-11-24, #4818: the bushes' and shrubs' crown
+     * builds and the sprig cutout, +3,237 B over `main`'s 179,187 B, which
      * sat 13 B under the 175 KB ceiling). PROVISIONAL: the ceiling is
      * raised to 180 KB for it until the owner chooses between keeping
      * that and moving the crown builds into a lazy chunk of their own.
