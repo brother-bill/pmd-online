@@ -21,7 +21,7 @@ import { clearOfKeepOut } from './camp-3d-foliage';
 import { campCoverKeepOut, grassGround, grassOffDirt } from './camp-3d-grass';
 import {
     CampCoveredLawn, CampGroundCover, CampWoodField, cardTriangles, coverCards, DRAW_KINDS, GROUND_COVER_KINDS, GROUND_COVER_TRIANGLES,
-    patchGroundCoverShader, type CampGroundCoverScatter, type GroundCoverKind,
+    campGroundCoverShown, patchGroundCoverShader, type CampGroundCoverScatter, type GroundCoverKind,
 } from './camp-3d-ground-cover';
 import { lawnLush, lawnPatch } from './camp-3d-lawn-height';
 import { foliageUniforms } from './camp-3d-materials';
@@ -113,6 +113,43 @@ describe('the ground cover\'s cards', () => {
                 + Math.floor(CAMP_GROUND_COVER.tall.count * foliageDensity) * GROUND_COVER_TRIANGLES.tall;
             expect(most, preset).toBeLessThanOrEqual(CAMP_GROUND_COVER.triangleBudget * foliageDensity);
         }
+    });
+});
+
+/**
+ * The wild flowers' triangle cap before #4818 (300,000 × the density, for
+ * the drifts), which #4824 cut to the singles' measured need
+ * (`CAMP_3D.wildFlowers.triangleBudget`) so the ground cover could be paid
+ * from the room it gave back. The two together stay under it, so no camp
+ * draws more triangles than it did before.
+ */
+const FLOWERS_OLD_TRIANGLE_CAP = 300_000;
+
+/** The most the wild flowers draw at a setting: their whole budget wherever they show (every single, at any density). */
+const flowerTrianglesAt = (foliageDensity: number) => (foliageDensity >= CAMP_3D.wildFlowers.fromDensity ? CAMP_3D.wildFlowers.triangleBudget : 0);
+
+describe('the ground cover and the wild flowers, one budget', () => {
+    it('keeps the two together within the flowers\' old cap at every preset: 300,000 × density', () => {
+        for (const preset of PRESETS) {
+            const settings = graphicsPreset(preset);
+            const cover = campGroundCoverShown(settings)
+                ? Math.floor(CAMP_GROUND_COVER.low.count * settings.foliageDensity) * GROUND_COVER_TRIANGLES.low
+                    + Math.floor(CAMP_GROUND_COVER.tall.count * settings.foliageDensity) * GROUND_COVER_TRIANGLES.tall
+                : 0;
+            expect(cover + flowerTrianglesAt(settings.foliageDensity), preset).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP * settings.foliageDensity);
+        }
+        // Its own cap and the flowers' at Ultra fit under the old one too.
+        expect(CAMP_GROUND_COVER.triangleBudget + CAMP_3D.wildFlowers.triangleBudget).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP);
+    });
+
+    it('holds on the real Forest camp: what it draws at each preset, and the flowers\' whole budget', () => {
+        const fresh = build();
+        for (const preset of PRESETS) {
+            const settings = graphicsPreset(preset);
+            fresh.applyGraphics(settings);
+            expect(fresh.triangles + flowerTrianglesAt(settings.foliageDensity), preset).toBeLessThanOrEqual(FLOWERS_OLD_TRIANGLE_CAP * settings.foliageDensity);
+        }
+        fresh.dispose();
     });
 });
 
