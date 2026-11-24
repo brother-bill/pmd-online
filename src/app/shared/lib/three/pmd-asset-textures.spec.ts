@@ -105,9 +105,9 @@ describe('PmdAssetTextures — a grid of atlas tiles as one texture', () => {
     it('refuses a grid it cannot draw: a missing frame, a short list, tiles of two sizes', async () => {
         const registry = textures();
         const base = 'tilesets/TinyWoods/dungeon-atlas';
-        await expect(registry.atlasTiles(base, { cols: 1, rows: 1, tiles: ['tileset_9_floor_7'] })).rejects.toThrow(/no frame/);
-        await expect(registry.atlasTiles(base, { cols: 2, rows: 1, tiles: ['tileset_0_floor_7'] })).rejects.toThrow(/do not fill/);
-        await expect(registry.atlasTiles(base, { cols: 2, rows: 1, tiles: ['tileset_0_floor_7', 'odd_size'] })).rejects.toThrow(/more than one size/);
+        await expect(registry.atlasTiles(base, { cols: 1, rows: 1, tiles: ['tileset_9_floor_7'] })).rejects.toThrow(/cannot tile/);
+        await expect(registry.atlasTiles(base, { cols: 2, rows: 1, tiles: ['tileset_0_floor_7'] })).rejects.toThrow(/cannot tile/);
+        await expect(registry.atlasTiles(base, { cols: 2, rows: 1, tiles: ['tileset_0_floor_7', 'odd_size'] })).rejects.toThrow(/cannot tile/);
         registry.dispose();
         await expect(registry.atlasTiles(base, { cols: 1, rows: 1, tiles: ['tileset_0_floor_7'] })).rejects.toThrow(/disposed/);
         await expect(registry.atlasFrameNames(base)).rejects.toThrow(/disposed/);

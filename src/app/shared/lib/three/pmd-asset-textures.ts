@@ -51,17 +51,14 @@ export class PmdAssetTextures {
     atlasTiles(base: string, grid: { readonly cols: number; readonly rows: number; readonly tiles: readonly string[] }): Promise<THREE.Texture> {
         const { cols, rows, tiles } = grid;
         return this.texture(`tiles:${base}:${cols}x${rows}:${tiles.join(',')}`, async () => {
-            if (!(cols > 0 && rows > 0) || tiles.length !== cols * rows) {
-                throw new Error(`atlas ${base}: ${tiles.length} tiles do not fill a ${cols}x${rows} grid`);
-            }
             const [atlas, image] = await Promise.all([this.loadAtlas(base), this.loadImage(`${base}.png`)]);
-            const frames = tiles.map(name => {
-                const entry = atlas.frames[name];
-                if (!entry) throw new Error(`atlas ${base} has no frame ${name}`);
-                return entry.frame;
-            });
-            const { w, h } = frames[0];
-            if (frames.some(frame => frame.w !== w || frame.h !== h)) throw new Error(`atlas ${base}: tiles of more than one size`);
+            const frames = tiles.map(name => atlas.frames[name]?.frame);
+            const first = frames[0];
+            // A missing frame, a list that does not fill the grid, or tiles of two sizes.
+            if (!first || !(cols > 0) || frames.length !== cols * rows || frames.some(f => f?.w !== first.w || f.h !== first.h)) {
+                throw new Error(`atlas ${base} cannot tile ${cols}x${rows}`);
+            }
+            const { w, h } = first;
             const canvas = document.createElement('canvas');
             canvas.width = cols * w;
             canvas.height = rows * h;
@@ -69,7 +66,7 @@ export class PmdAssetTextures {
             if (!context) throw new Error('2D canvas is unavailable');
             context.imageSmoothingEnabled = false;
             frames.forEach((frame, i) => {
-                context.drawImage(image, frame.x, frame.y, w, h, (i % cols) * w, Math.floor(i / cols) * h, w, h);
+                context.drawImage(image, frame!.x, frame!.y, w, h, (i % cols) * w, Math.floor(i / cols) * h, w, h);
             });
             return this.textureFromImage(canvas);
         });
