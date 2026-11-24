@@ -141,7 +141,7 @@ spawn and route as they are.
 - `StageSetCamera.openOn(shot)` / `endOpening()` (`shared/lib/three/stage-set-camera.ts`):
   - **The cut:** the pivot and the distance stand at the shot from the next
     frame, with no ease, and hold there, following nothing.
-  - **The end:** `endOpening()`, a player's zoom, turn or recentre, a fit
+  - **The end:** `endOpening()`, a player's zoom, turn or recenter (`recentre()`), a fit
     (the yard editor) or a story's cinematic. A zoom or a turn keeps the
     shot's distance as the player's, so it starts from the picture on
     screen. It ends as a release does, easing back to the player's
@@ -154,17 +154,34 @@ spawn and route as they are.
     corners on the door line, the doorstep in front of them
     (`CAMP_3D.opening.doorstep`), the front's top corners and the top of
     its back.
-  - **The pivot and distance:** the pivot is centered across the points
-    and searched along the view's depth for the least distance that holds
-    them, never nearer than the start distance and never past
+  - **The pivot and distance:** the pivot is searched along the view's
+    depth and across it, and the distance is the least that holds every
+    point, never nearer than the start distance and never past
     `maxDistance`. The closed form is checked against a real three.js
     camera (`camp-opening-shot.spec.ts`).
+  - **Trees in the way:** pulled back, the lens can stand behind the camp's
+    edge trees, as it did on the Canyon. So each candidate's lens is tested
+    against the camp's lens bounds (`armInterval`, with the clear arm's
+    margin) on its lines to the door, the front and the leader's head
+    (`campOpeningSights`). It is also refused if the clear arm would pull
+    it in. A pivot that holds every point within the limit and sees past
+    the trees ranks first, then one that holds, then the least distance:
+    a clear lens that cannot hold the home is no shot of it (the Canyon's
+    second take was that).
   - **When it does nothing:** no shot where the start framing round the
     leader already holds the home, with no home, while the yard editor or
     a story's director has the camera.
 - `Camp3dScene.stepOpening` works the shot out on the first drawn frame
   with a leader, from the canvas's aspect, and ends it once the leader's
-  feet move `CAMP_3D.opening.firstStep` (0.05 world units).
+  feet move `CAMP_3D.opening.firstStep` (0.05 world units). If the lens
+  bounds change under a standing shot (a setting thins the forest, a
+  scenery model lands), `reframeOpening` works it out again.
+- **The fade keeps the door in sight.** The foliage fade dithers plants
+  inside a capsule from the lens to its focus, which is the pivot. That is
+  why a tree never hides the leader. While the opening stands, the focus is
+  the door instead. On the Canyon a plant still covered the door after the
+  sight test. That plant is outside the lens bounds, which hold the solid
+  core of each tree and bush, not every leaf card. The fade cleared it.
 - **Unchanged:** spawns, routes, the 2D view, the door trigger and
   collision.
 - **Outside the 3D chunk:** the shot math lives in `features/home/lib/`.
@@ -174,7 +191,13 @@ spawn and route as they are.
 
 | Camp | Opening shot (plain house, golden hour) |
 |---|---|
-OPENING_ROWS
+| Forest | [opening](house-door/opening/camp-3d-forest-house-golden-start.jpg) |
+| Cliff | [opening](house-door/opening/camp-3d-cliff-house-golden-start.jpg) |
+| Cavestop | [opening](house-door/opening/camp-3d-cavestop-house-golden-start.jpg) |
+| Snow | [opening](house-door/opening/camp-3d-snow-house-golden-start.jpg) |
+| Canyon | [opening](house-door/opening/camp-3d-canyon-house-golden-start.jpg) |
+| Spring | [opening](house-door/opening/camp-3d-spring-house-golden-start.jpg) |
+| Garden | [opening](house-door/opening/camp-3d-garden-house-golden-start.jpg) |
 
 SwiftShader, not a GPU, as every fleet picture in this review is
 (`README.md`). One camp took 8-11 minutes on the loaded fleet box.
