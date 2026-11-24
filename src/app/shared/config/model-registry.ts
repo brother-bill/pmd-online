@@ -74,7 +74,7 @@ function roomShipped(id: string): ModelRow {
 }
 
 /**
- * A row whose tiers are uploaded (`models:tiers derive`, then `upload`):
+ * A row whose tiers are published (`models:tiers derive`, then the operator):
  * shipping a slot is swapping its `placeholder(...)` for this, plus its
  * credit row. The pilot's masters, and every `models:tiers` output, are
  * a unit cube centred on the origin, so `size` is the model's longest

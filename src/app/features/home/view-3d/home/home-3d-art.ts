@@ -1,14 +1,11 @@
-import type * as THREE from 'three';
-
-import type { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { turnaroundFrame } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';
 import { houseDoorRow, type ResolvedHouseVisual } from '../../lib/house-visual';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
-import { surfaceFrameIndices } from './home-3d-surface-frames';
-import { home3dWeave, type Home3dWeaveFace } from './home-3d-surface-weave';
+import { solidMiddleTileIndex } from '../../../dungeon/lib/dungeon-renderer/dungeon-tile-selector';
+import type { Home3dWeaveFace } from './home-3d-surface-weave';
 
 /**
  * Which picture each part of the 3D room is cut from (ticket #1583) — the
@@ -30,8 +27,9 @@ import { home3dWeave, type Home3dWeaveFace } from './home-3d-surface-weave';
  *   (`home-3d-surface-weave.ts`, #4727): one picture a face, its tiles the
  *   tileset's variants, the wall's edge frames along its foot and top.
  *
- * Pure but for `loadHome3dArt`: the view hands in the manifest lookup
- * (`SheetLoaderService.get`).
+ * Pure: the view hands in the manifest lookup (`SheetLoaderService.get`).
+ * The room's scene loads these through `loadHome3dArt`
+ * (`home-3d-art-loader.ts`), the one module that weaves.
  */
 
 export interface Home3dRegion {
@@ -137,38 +135,13 @@ export function home3dSurfaceArt(
             base,
             // The one-tile fallback is the solid middle, index 7 by the 47-rule
             // table; index 0 is a mass's top-left corner (`survey.md`, #4727).
-            frame: `tileset_${atlas.variant}_${section}_${surfaceFrameIndices().solidMiddle}`,
+            frame: `tileset_${atlas.variant}_${section}_${solidMiddleTileIndex()}`,
         },
         repeatY: fillRows,
         weave: { base, section, variant: atlas.variant },
     };
 }
 
-/** The `PmdAssetTextures` calls a 3D view's pictures go through. */
-export type Home3dArtTextures = Pick<PmdAssetTextures, 'atlasFrame' | 'atlasFrameNames' | 'atlasTiles' | 'image' | 'imageRegion'>;
-
-/**
- * Load any `Home3dArt` through a view's texture registry: the room's and
- * the camp's one way in. A weave reads the atlas's frame names, weaves the
- * face (`home3dWeave`) and draws its tiles as one picture; it fails when
- * the atlas has no solid middle in the section.
- */
-export async function loadHome3dArt(textures: Home3dArtTextures, art: Home3dArt): Promise<THREE.Texture> {
-    if (art.kind === 'atlas') return textures.atlasFrame(art.base, art.frame);
-    if (art.kind === 'weave') {
-        const weave = home3dWeave(await textures.atlasFrameNames(art.base), {
-            section: art.section,
-            variant: art.variant,
-            face: art.face,
-            cols: art.cols,
-            rows: art.rows,
-            salt: art.base,
-        });
-        if (!weave) throw new Error(`atlas ${art.base} has no ${art.section} middle to weave`);
-        return textures.atlasTiles(art.base, weave);
-    }
-    return art.region ? textures.imageRegion(art.image, art.region) : textures.image(art.image);
-}
 
 /**
  * A piece's picture, or null for one with none to draw (a placeholder, or

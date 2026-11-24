@@ -57,7 +57,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
-import { qualityOfPreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
+import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
@@ -1437,6 +1437,8 @@ export class Camp3dViewComponent implements OnInit {
              * High preset, Light the Low one. The phone probe benches both in one boot.
              */
             setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
+            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
+            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
             /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
             setTimeOfDay: (time: CampTimeOfDay | null) => {
                 this.pinnedTime = time;

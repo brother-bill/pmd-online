@@ -13,6 +13,7 @@ import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type Graphic
 import { plantedFlower } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
+import { isCrispDecal } from '../../../../shared/lib/three/crisp-surface';
 import { PmdBillboard, type BillboardView } from '../../../../shared/lib/three/pmd-billboard';
 import { CAMP_SCENERY_KINDS, flowerModelId, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
@@ -21,6 +22,7 @@ import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../../../test
 import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/home-3d-layout';
+import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
@@ -2287,6 +2289,40 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
         tick!(64);
         await scene.propsSettled();
         expect(scene.counts().pieces).toBe(2);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — floor pieces at every preset (#4720 fault 1)', () => {
+    it('takes the shadow map exactly when the ground does, casts none, and keeps the ground\'s light model; only the sampling follows the tier', async () => {
+        const { scene, three } = build();
+        // A GPU that allows 16: the tier's anisotropy, not the cap, is what the rugs get.
+        (scene as unknown as { renderer: { capabilities: { getMaxAnisotropy(): number } } }).renderer.capabilities = { getMaxAnisotropy: () => 16 };
+        await run(scene);
+        await scene.propsSettled();
+        const props = (scene as unknown as { props: { pieceMeshes(): readonly THREE.Mesh[]; decalSamplingState(): { anisotropy: number; pictures: number } } }).props;
+        const ground = three.getObjectByName('camp-3d-ground') as THREE.Mesh;
+        const floors = props.pieceMeshes().filter(mesh => mesh.userData['pieceKind'] === 'floor');
+        const standing = props.pieceMeshes().filter(mesh => mesh.userData['pieceKind'] !== 'floor');
+        // The busy yard's two flower beds.
+        expect(floors).toHaveLength(2);
+        for (const preset of [...GRAPHICS_PRESET_ORDER, 'software'] as const) {
+            const settings = graphicsPreset(preset);
+            scene.setGraphics(settings);
+            const gpu = HeadlessCamp3dScene.gpu;
+            expect(gpu.shadowMap.enabled, preset).toBe(settings.shadowMapSize > 0);
+            for (const mesh of floors) {
+                expect(mesh.receiveShadow, preset).toBe(ground.receiveShadow);
+                expect(mesh.castShadow, preset).toBe(false);
+                expect(mesh.material, preset).toBeInstanceOf((ground.material as THREE.Material).constructor);
+                expect(isCrispDecal(mesh.material as THREE.Material), preset).toBe(true);
+            }
+            // Standing pieces still cast, as before.
+            for (const mesh of standing) expect(mesh.castShadow, preset).toBe(true);
+            // (The harness's pictures never arrive, so the beds wear their tint: the rule is what is held here.)
+            expect(props.decalSamplingState().anisotropy, preset).toBe(home3dSurfaceAnisotropy(home3dQualityOf(settings), 16));
+            expect(props.decalSamplingState().anisotropy, preset).toBe(HOME_3D.surfaces.anisotropy[home3dQualityOf(settings)]);
+        }
         scene.dispose();
     });
 });

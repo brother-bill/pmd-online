@@ -853,10 +853,12 @@ export const CAMP_3D = {
      * the soft contacts under the bushes, shrubs and ferns
      * (`cover.contact`), ONE instanced draw for all of them from
      * `grass.fromDensity` up, casting nothing and kept from GTAO; Light lays
-     * none.
+     * none. 2026-11-23 (#4720 fault 1): −2 shadow at Full, the fullest
+     * yard's two floor pieces (rugs, mats, flower rows) no longer cast the
+     * sun's shadow: they lie on the ground and take its shadow instead.
      */
     drawBudget: {
-        full: { main: 77, shadow: 44, ao: 18 },
+        full: { main: 77, shadow: 42, ao: 18 },
         light: { main: 74, shadow: 0, ao: 0 },
     },
     /**

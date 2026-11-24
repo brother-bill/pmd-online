@@ -18,6 +18,10 @@
  * Pure: no Angular, no DOM, so the node script can import it.
  */
 
+import { solidMiddleTileIndex } from '../dungeon-renderer/dungeon-tile-selector';
+
+const SOLID_MIDDLE = solidMiddleTileIndex();
+
 /** Flip to true once the operator has uploaded `feature/gate/thumb/*.png`. */
 export const GATE_THUMBS_PUBLISHED = false;
 
@@ -106,13 +110,13 @@ export const GATE_THUMB_LAYOUT: readonly string[] = ['WWWWWW', 'FFFFWW', 'FFSSFF
 const SECTION: Readonly<Record<string, string>> = { W: 'wall', F: 'floor', S: 'secondary' };
 
 /**
- * The atlas frame for a section: the first variant's solid middle tile
- * (`tileset_<variant>_<section>_0`, index 0 is every atlas's centre tile, as
- * the 2D renderer and the 3D home both read it). Secondary falls back to
- * floor for a tileset that has none.
+ * The atlas frame for a section: the first variant's solid middle tile,
+ * `tileset_<variant>_<section>_<solidMiddleTileIndex()>` (index 7 by the
+ * 47-rule table; index 0 is a mass's top-left corner, #4727 T1's survey).
+ * Secondary falls back to floor for a tileset that has none.
  */
 export function thumbFrameFor(frames: ThumbAtlasFrames, section: string): ThumbFrame | null {
-    const pattern = new RegExp(`^tileset_([a-zA-Z0-9_]+)_${section}_0$`);
+    const pattern = new RegExp(`^tileset_([a-zA-Z0-9_]+)_${section}_${SOLID_MIDDLE}$`);
     const names = Object.keys(frames)
         .filter(name => pattern.test(name))
         .sort();

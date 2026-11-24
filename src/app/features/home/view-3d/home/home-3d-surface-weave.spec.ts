@@ -82,6 +82,19 @@ describe('home3dWeave — a 3D room face woven from its atlas', () => {
         expect(weave.tiles.filter(tile => tile === 'tileset_1_floor_7').length).toBeLessThan(48);
     });
 
+    it('lets the ground stand beside itself, so a tileset with one accent is never checkered (owner, 2026-11-24)', () => {
+        const two = atlas({ floor_7: ['0', '1'] });
+        const weave = home3dWeave(two, FLOOR)!;
+        const pairs = neighbors(weave);
+        const groundPairs = pairs.filter(([a, b]) => a === b && a === 'tileset_0_floor_7').length;
+        // The rule as shipped: plain tiles flow into each other...
+        expect(groundPairs).toBeGreaterThan(pairs.length / 3);
+        // ...and the weave is not the checkerboard the literal "never beside an identical copy" would force.
+        const checker = weave.tiles.every((tile, i) => (tile === 'tileset_1_floor_7') === ((i % weave.cols) + Math.floor(i / weave.cols)) % 2 > 0);
+        const inverse = weave.tiles.every((tile, i) => (tile === 'tileset_0_floor_7') === ((i % weave.cols) + Math.floor(i / weave.cols)) % 2 > 0);
+        expect(checker || inverse).toBe(false);
+    });
+
     it('lays a wall face\'s south-open edge along the floor, its north-open edge under the beam, the middle between', () => {
         expect(home3dWeaveRows('back', 2)).toEqual(['openNorth', 'openSouth']);
         expect(home3dWeaveRows('left', 4)).toEqual(['openNorth', 'solidMiddle', 'solidMiddle', 'openSouth']);

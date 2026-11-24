@@ -17,8 +17,11 @@ import { parseTilesetFrame, surfaceFrameIndices, type SurfaceRole, type SurfaceS
  *    tile most of the time (`DungeonDataManager`). The tileset's other
  *    variants of that frame are ACCENTS (a flower, a crack, a rock), and an
  *    accent never stands beside a copy of itself, across or up and down.
- *    The ground may: it is the plain tile the atlas draws to tile with
- *    itself, and a tileset with one accent could otherwise only checker it.
+ *    The ground MAY stand beside itself (owner, 2026-11-24: the surfaces
+ *    should flow): it is the plain tile the atlas draws to tile with
+ *    itself, and forbidding it would checker every tileset with one accent
+ *    (18 floors and 3 walls) and cover two tiles in three with accents on
+ *    the rest.
  *  - The draws come from a fixed stream seeded by the face, the atlas and
  *    the variant (never the gameplay stream, as `home3dFloorLight`), so a
  *    room looks the same on every visit and on every device.

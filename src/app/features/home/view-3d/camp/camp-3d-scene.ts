@@ -31,12 +31,13 @@ import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../share
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
-import { loadHome3dArt, type Home3dArt, type Home3dSheetLookup } from '../home/home-3d-art';
+import type { Home3dArt, Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dOutlineTarget } from '../home/home-3d-editor-surface';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
+import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
@@ -1117,6 +1118,8 @@ export class Camp3dScene {
         }
         // The yard's contact blobs stay at every tier, fainter under a shadow map.
         this.props.setShadowMapped(shadows);
+        // Its rugs are sampled as the room's floor is, at the tier's anisotropy.
+        this.props.setSurfaceAnisotropy(home3dSurfaceAnisotropy(home3dQualityOf(settings), this.renderer.capabilities?.getMaxAnisotropy() ?? 1));
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
         this.ground.setDetail(campGroundDetail(settings));
@@ -1333,8 +1336,11 @@ export class Camp3dScene {
         return { x: centre.x, z: centre.z };
     }
 
+    /** The camp's pictures: an atlas frame or an image. It weaves no room face (`loadHome3dArt` is the room's). */
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
-        return loadHome3dArt(this.textures, art);
+        if (art.kind === 'weave') return Promise.reject(new Error('the camp weaves no room face'));
+        if (art.kind === 'atlas') return this.textures.atlasFrame(art.base, art.frame);
+        return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
     }
 
     private readonly mountActor = async (actor: Camp3dActor): Promise<PmdBillboard> => {
@@ -1523,11 +1529,15 @@ export class Camp3dScene {
     };
 }
 
-/** Every plain mesh the props stand or may stand (`Camp3dProps.traverseAll`) casts and takes shadow. Idempotent. */
+/**
+ * Every plain mesh the props stand or may stand (`Camp3dProps.traverseAll`)
+ * takes shadow, and every one but a floor piece casts it: a rug lies on the
+ * ground, and its own shadow would only fall on itself (#4720). Idempotent.
+ */
 function castShadows(props: Camp3dProps): void {
     props.traverseAll(object => {
         if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
-        object.castShadow = true;
+        object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });
 }
