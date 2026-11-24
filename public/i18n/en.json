@@ -10569,10 +10569,13 @@
                 "browse_aria": "Browse Friend Areas, from {{price}} Poké"
             },
             "sign": {
-                "prompt": "The sign points two ways. Where to?",
+                "prompt": "The sign points down the road. Where to?",
                 "camps": "Friend Areas",
                 "friends": "Visit a friend's home",
-                "stay": "Stay here"
+                "plots": "Friend plots",
+                "stay": "Stay here",
+                "plots-prompt": "Three plots stand beside this home. Which one?",
+                "back": "Back"
             },
             "resident": {
                 "label": "Talk to {{name}}",

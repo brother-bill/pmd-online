@@ -1,4 +1,4 @@
-import type { PlotFrame, PlotGardenFrame, PlotLotSignFrame } from '../services/camp-3d-walk.service';
+import type { PlotFrame, PlotGardenFrame } from '../services/camp-3d-walk.service';
 import type {
     WalkChatLine,
     WalkKeyedActorFrame,
@@ -39,8 +39,6 @@ export interface PlotFrameInput extends RoomPeerFilter, WalkExtrasInput {
     readonly camera: { readonly x: number; readonly y: number; readonly following: boolean };
     /** The yard and the garden's day, passed through by reference: the room's identity is the change signal. */
     readonly garden?: PlotGardenFrame;
-    /** The friend-plot slot signs standing on the camp and their words (`PlotScene.drawPlotSigns`); absent with none to say. */
-    readonly lotSigns?: readonly PlotLotSignFrame[];
 }
 
 /**
@@ -71,7 +69,6 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
         camera: { x: input.camera.x, y: input.camera.y, following: input.camera.following },
         ...(input.garden ? { garden: { yard: input.garden.yard, day: input.garden.day } } : {}),
         ...walkExtras(input, point => point),
-        ...(input.lotSigns ? { lotSigns: input.lotSigns.map(({ slot, label }) => ({ slot, label })) } : {}),
     };
 }
 

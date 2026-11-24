@@ -14,7 +14,6 @@ import { graphicsPreset, type GraphicsPreset } from '../../../../shared/lib/grap
 import { EXTERIOR_ID, exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson } from '../../../../../testing/home-zone-maps';
-import { friendPlotSigns } from '../../config/friend-plots';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { BLADE_MAX_HEIGHT, CampBladeGrass } from './camp-3d-blade-grass';
@@ -203,15 +202,11 @@ describe('the Forest\'s wild flowers, full size', () => {
         expect(inCamp).toBeGreaterThan(campShare);
     });
 
-    it('stands no flower on a sign, a slot sign, the stall, a walk-up point or the arrival spot, with room to spare', () => {
+    it('stands no flower on the road sign, the stall, a walk-up point or the arrival spot, with room to spare', () => {
         const { stationClear } = CAMP_3D.wildFlowers;
         const k = camp.field.worldPerPx;
         // The facts carry the map's walk-up points and the walker's arrival spot.
         expect(camp.facts.stations).toContainEqual({ x: 350, y: 304 });
-        // Its friend-plot slots' signs among them, whichever source read the facts.
-        const lots = friendPlotSigns('forest');
-        expect(lots.length).toBeGreaterThan(0);
-        for (const lot of lots) expect(camp.facts.stations).toContainEqual({ x: lot.x, y: lot.y });
         const points = [...camp.facts.stations!, camp.facts.sign!, camp.facts.wares!];
         for (const plant of plants) {
             for (const point of points) {

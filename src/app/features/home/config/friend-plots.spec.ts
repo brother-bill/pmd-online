@@ -4,8 +4,6 @@ import {
     FRIEND_PLOT_LOT,
     FRIEND_PLOT_SLOTS,
     friendLotRoom,
-    friendPlotKey,
-    friendPlotSlotOf,
     showHomeFor,
 } from './friend-plots';
 import { MODEL_HOMES } from './model-homes';
@@ -15,12 +13,9 @@ const piece = (furnitureId: string, x: number, y: number, layer = 'object') =>
     ({ instanceId: `${furnitureId}-${x}-${y}`, furnitureId, x, y, rot: 0, layer });
 
 describe('friend plots (doc 22 §6.4)', () => {
-    it('has one slot per server slot, each keyed and each with its own show home', () => {
+    it('has one slot per server slot, each with its own show home', () => {
         expect(FRIEND_PLOT_SLOTS).toEqual([0, 1, 2]);
         expect(FRIEND_PLOT_SLOTS.length).toBe(FRIEND_PLOT_CONFIG.maxPlotsPerHome);
-        expect(FRIEND_PLOT_SLOTS.map(slot => friendPlotSlotOf(friendPlotKey(slot)))).toEqual([0, 1, 2]);
-        expect(friendPlotSlotOf('plot-3')).toBeNull();
-        expect(friendPlotSlotOf('sign')).toBeNull();
         expect(new Set(FRIEND_PLOT_SLOTS.map(slot => showHomeFor(slot).id)).size).toBe(MODEL_HOMES.length);
     });
 
