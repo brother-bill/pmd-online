@@ -106,7 +106,7 @@ export function campStageRow(row: CampBiomeTime): StageLightRow {
 export function campStageRows(
     times: Readonly<Record<CampTimeOfDay, CampBiomeTime>>,
 ): Readonly<Record<CampTimeOfDay, StageLightRow>> {
-    return { day: campStageRow(times.day), golden: campStageRow(times.golden), night: campStageRow(times.night) };
+    return Object.fromEntries(CAMP_TIMES.map(t => [t, campStageRow(times[t])])) as Record<CampTimeOfDay, StageLightRow>;
 }
 
 export class CampLook {
@@ -119,20 +119,15 @@ export class CampLook {
     readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
     /** Toward the sun (or moon), unit length. */
     readonly sunDir: THREE.Vector3;
-    /** The sky's colour at the horizon (the fog's) and overhead, at this blend. */
-    readonly horizon = new THREE.Color();
+    /** The sky's colour at the horizon (the fog's own colour, one object) and overhead, at this blend. */
+    readonly horizon: THREE.Color;
     readonly zenith = new THREE.Color();
     /** What multiplies the actors' unlit sprites. */
     readonly actorTint = new THREE.Color(0xffffff);
     /** The rim's colour, before its strength. */
     readonly rimColour = new THREE.Color();
-    private readonly skyUniforms = {
-        uZenith: { value: new THREE.Color() },
-        uHorizon: { value: new THREE.Color() },
-        uGround: { value: new THREE.Color() },
-        uSunDir: { value: new THREE.Vector3() },
-        uGlow: { value: new THREE.Color() },
-    };
+    /** The dome's uniforms hold the look's own colours and direction, so a blend writes each once. */
+    private readonly skyUniforms: Record<'uZenith' | 'uHorizon' | 'uGround' | 'uGlow', { value: THREE.Color }> & { uSunDir: { value: THREE.Vector3 } };
     private rimStrengthNow = 0;
 
     /** `look`: the camp's biome's light and fog (`camp-biome.config.ts`); absent, the Forest's. */
@@ -141,24 +136,25 @@ export class CampLook {
         private readonly uniforms: FoliageUniforms,
         private readonly look: CampBiome['look'] = campBiome('forest').look,
     ) {
-        const { shadow } = CAMP_3D.look;
         const initial = campTimeBlend(CAMP_3D.look.defaultTime);
         this.rig = new StageLightRig(scene, campStageRows(look.times), {
             order: CAMP_TIMES,
             initial,
             fog: look.fog,
-            shadow: {
-                radius: shadow.radius,
-                intensity: shadow.intensity,
-                bias: shadow.bias,
-                normalBias: shadow.normalBias,
-                box: { halfExtent: shadow.halfExtent, near: shadow.near, far: shadow.far },
-            },
+            shadow: CAMP_3D.look.shadow,
         });
         this.hemi = this.rig.fill;
         this.sun = this.rig.key;
         this.fog = this.rig.fog!;
         this.sunDir = this.rig.keyDir;
+        this.horizon = this.fog.color;
+        this.skyUniforms = {
+            uZenith: { value: this.zenith },
+            uHorizon: { value: this.horizon },
+            uGround: { value: new THREE.Color() },
+            uSunDir: { value: this.sunDir },
+            uGlow: { value: new THREE.Color() },
+        };
 
         this.sky = new THREE.Mesh(
             new THREE.SphereGeometry(sky.radius, 32, 16),
@@ -209,19 +205,15 @@ export class CampLook {
         const blend = asCampTimeBlend(time);
         this.rig.setBlend(blend);
         const rows = this.look.times;
-        const num = (key: keyof CampBiomeTime) => blendRowNumber(CAMP_TIMES, rows, blend, row => row[key]);
-        const colour = (key: keyof CampBiomeTime, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, row => row[key], out);
-        colour('horizon', this.horizon);
+        const colour = (key: keyof CampBiomeTime, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
+        // The horizon IS the fog's colour, which the rig has just mixed from the same rows.
         colour('zenith', this.zenith);
         const u = this.skyUniforms;
-        u.uHorizon.value.copy(this.horizon);
-        u.uZenith.value.copy(this.zenith);
         u.uGround.value.copy(this.horizon).multiplyScalar(sky.groundShade);
-        u.uSunDir.value.copy(this.sunDir);
         colour('sunGlow', u.uGlow.value);
         colour('actorTint', this.actorTint);
         colour('rim', this.rimColour);
-        this.rimStrengthNow = num('rimStrength');
+        this.rimStrengthNow = blendRowNumber(CAMP_TIMES, rows, blend, 'rimStrength');
         // The slice's rim strengths are relative to golden hour's.
         this.uniforms.uRim.value.copy(this.rimColour).multiplyScalar(this.rimStrengthNow / rows.golden.rimStrength);
         // The moon's shadow: softer and fainter, eased in with the night.

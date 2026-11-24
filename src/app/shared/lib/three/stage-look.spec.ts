@@ -2,14 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    applyStageToneMapping,
     blendDirection,
     blendRowColour,
     blendRowNumber,
     nearestRow,
     StageLightRig,
     stageFogRange,
-    wholeRow,
     type StageLightRow,
 } from './stage-look';
 
@@ -27,18 +25,21 @@ const ROWS: Readonly<Record<Time, StageLightRow>> = {
     dusk: { key: 0xff8000, keyIntensity: 1, keyFrom: { x: 1, y: 0, z: 0 }, fillSky: 0x202040, fillGround: 0x100800, fillIntensity: 0.5, exposure: 1.4, fog: 0x101020 },
 };
 
+const NOON = { noon: 1, dusk: 0 };
+const DUSK = { noon: 0, dusk: 1 };
+
 describe('the row blend', () => {
     it('mixes numbers linearly and colours in sRGB', () => {
         const blend = { noon: 0.25, dusk: 0.75 };
-        expect(blendRowNumber(ORDER, ROWS, blend, row => row.exposure)).toBeCloseTo(0.25 + 0.75 * 1.4, 12);
-        const mixed = blendRowColour(ORDER, ROWS, blend, row => row.key, new THREE.Color());
+        expect(blendRowNumber(ORDER, ROWS, blend, 'exposure')).toBeCloseTo(0.25 + 0.75 * 1.4, 12);
+        const mixed = blendRowColour(ORDER, ROWS, blend, 'key', new THREE.Color());
         // Red is 1 in both; green is 1 and 0.5 (0x80) in sRGB, mixed there, then decoded.
         const expected = new THREE.Color().setRGB(1, 0.25 + 0.75 * (0x80 / 255), 0.25, THREE.SRGBColorSpace);
         expect(mixed.r).toBeCloseTo(expected.r, 12);
         expect(mixed.g).toBeCloseTo(expected.g, 12);
         expect(mixed.b).toBeCloseTo(expected.b, 12);
         // A row wholly is that row's own hex.
-        expect(blendRowColour(ORDER, ROWS, wholeRow(ORDER, 'dusk'), row => row.fillSky, new THREE.Color()).getHex()).toBe(0x202040);
+        expect(blendRowColour(ORDER, ROWS, DUSK, 'fillSky', new THREE.Color()).getHex()).toBe(0x202040);
     });
 
     it('mixes directions as a normalized weighted sum, and falls back to the nearest row where they cancel', () => {
@@ -58,7 +59,7 @@ describe('the row blend', () => {
 describe('StageLightRig', () => {
     it('adds one fill and one key, lights them by the blend and normalizes each row\'s key', () => {
         const scene = new THREE.Scene();
-        const rig = new StageLightRig(scene, ROWS, { order: ORDER, fog: { nearCap: 20, nearOfDraw: 0.5, farOfDraw: 1 } });
+        const rig = new StageLightRig(scene, ROWS, { order: ORDER, initial: NOON, fog: { nearCap: 20, nearOfDraw: 0.5, farOfDraw: 1 } });
         expect(scene.children).toEqual([rig.fill, rig.key, rig.key.target]);
         expect(scene.fog).toBe(rig.fog);
         expect(rig.time).toBe('noon');
@@ -66,7 +67,7 @@ describe('StageLightRig', () => {
         expect(rig.key.color.getHex()).toBe(0xffffff);
         expect(rig.fill.groundColor.getHex()).toBe(0x806040);
         expect(rig.fog!.color.getHex()).toBe(0xc0d0e0);
-        rig.setBlend('dusk');
+        rig.setBlend(DUSK);
         expect(rig.time).toBe('dusk');
         expect(rig.key.intensity).toBe(1);
         expect(rig.fill.intensity).toBe(0.5);
@@ -83,7 +84,7 @@ describe('StageLightRig', () => {
             fillSky: 0xfff1d2, fillGround: 0xfff1d2, fillIntensity: 2.4, exposure: 0.9,
         };
         const scene = new THREE.Scene();
-        const rig = new StageLightRig(scene, { indoor: window }, { order: ['indoor'] });
+        const rig = new StageLightRig(scene, { indoor: window }, { order: ['indoor'], initial: { indoor: 1 } });
         expect(rig.fog).toBeNull();
         expect(scene.fog).toBeNull();
         expect(rig.keyDir.length()).toBeCloseTo(1, 12);
@@ -94,11 +95,18 @@ describe('StageLightRig', () => {
         const renderer = { toneMapping: THREE.NoToneMapping as THREE.ToneMapping, toneMappingExposure: 1 };
         rig.applyTo(renderer);
         expect(renderer).toEqual({ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.9 });
-        applyStageToneMapping(renderer, 1.2);
-        expect(renderer.toneMappingExposure).toBe(1.2);
         rig.follow({ x: 1, y: 0, z: 2 }, 10);
         expect(rig.key.target.position.toArray()).toEqual([1, 0, 2]);
         expect(rig.key.position.distanceTo(rig.key.target.position)).toBeCloseTo(10, 9);
+        rig.dispose();
+    });
+
+    it('leaves a shadow camera with no box as three made it, for a room to fit its own', () => {
+        const rig = new StageLightRig(new THREE.Scene(), ROWS, { order: ORDER, initial: NOON, shadow: { radius: 2, intensity: 0.5, bias: 0, normalBias: 0 } });
+        const fresh = new THREE.DirectionalLight().shadow.camera;
+        const camera = rig.key.shadow.camera;
+        expect([camera.left, camera.right, camera.near, camera.far]).toEqual([fresh.left, fresh.right, fresh.near, fresh.far]);
+        expect(rig.key.shadow.radius).toBe(2);
         rig.dispose();
     });
 
@@ -114,7 +122,8 @@ describe('StageLightRig', () => {
     it('sets the key\'s shadow once, and a map only when asked', () => {
         const rig = new StageLightRig(new THREE.Scene(), ROWS, {
             order: ORDER,
-            shadow: { radius: 3, intensity: 0.6, bias: -0.0004, normalBias: 0.02, box: { halfExtent: 10, near: 1, far: 50 } },
+            initial: NOON,
+            shadow: { radius: 3, intensity: 0.6, bias: -0.0004, normalBias: 0.02, halfExtent: 10, near: 1, far: 50 },
         });
         const { shadow } = rig.key;
         expect([shadow.radius, shadow.intensity, shadow.bias, shadow.normalBias]).toEqual([3, 0.6, -0.0004, 0.02]);

@@ -206,7 +206,7 @@ export class ModelViewerThreeStage implements ModelViewerStage {
             ...(seams.fetch ? { fetch: seams.fetch } : {}),
             ...(seams.createParser ? { createParser: seams.createParser } : {}),
         });
-        this.rig = new StageLightRig(this.stage.scene, campStageRows(CAMP_3D.look.times), { order: CAMP_TIMES, initial: 'day' });
+        this.rig = new StageLightRig(this.stage.scene, campStageRows(CAMP_3D.look.times), { order: CAMP_TIMES, initial: campTimeBlend('day') });
         this.hemi = this.rig.fill;
         this.sun = this.rig.key;
         this.stage.scene.add(this.lamps.group, this.ground);
@@ -276,11 +276,12 @@ export class ModelViewerThreeStage implements ModelViewerStage {
     }
 
     setTime(time: ModelViewerTime): void {
-        this.rig.setBlend(time);
+        const blend = campTimeBlend(time);
+        this.rig.setBlend(blend);
         this.rig.follow(STAGE_CENTER, KEY_DISTANCE);
         this.rig.applyTo(this.stage.renderer);
         this.stage.scene.background = new THREE.Color(CAMP_3D.look.times[time].horizon);
-        this.lamps.setTime(campTimeBlend(time));
+        this.lamps.setTime(blend);
     }
 
     turn(direction: -1 | 1): void {

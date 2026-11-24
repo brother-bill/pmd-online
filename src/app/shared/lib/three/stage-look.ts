@@ -39,14 +39,18 @@ export interface StageLightRow {
     readonly fillIntensity: number;
     /** The exposure ACES reads. */
     readonly exposure: number;
-    /** The fog's colour. A rig built without fog never reads it. */
+    /** The fog's colour: every row of a rig built with fog has one, and one without never reads it. */
     readonly fog?: number;
 }
 
 /** How much of each named row the light is: shares that sum to 1. */
 export type StageBlend<T extends string> = Readonly<Record<T, number>>;
 
-/** The key's shadow, set once at build. The box is optional: a room fits its own. */
+/**
+ * The key's shadow, set once at build. The box (`halfExtent`, `near`,
+ * `far`: all three or none) is optional, since a room fits its own to its
+ * walls; the camp passes `CAMP_3D.look.shadow` as it is.
+ */
 export interface StageShadowSettings {
     /** PCF soft radius, and how dark a full shadow is (1 = black). */
     readonly radius: number;
@@ -54,8 +58,13 @@ export interface StageShadowSettings {
     readonly bias: number;
     readonly normalBias: number;
     /** The shadow camera's half extent round the key's target, and its depth range. */
-    readonly box?: { readonly halfExtent: number; readonly near: number; readonly far: number };
+    readonly halfExtent?: number;
+    readonly near?: number;
+    readonly far?: number;
 }
+
+/** The keys of a row that hold a number (an sRGB hex or a scalar). */
+export type StageRowNumberKey<R> = { [K in keyof R]-?: R[K] extends number | undefined ? K : never }[keyof R];
 
 /** Linear fog: from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw`. */
 export interface StageFogShape {
@@ -67,8 +76,8 @@ export interface StageFogShape {
 export interface StageLightRigOptions<T extends string> {
     /** The rows' order: every blend is summed in it, and a tie for nearest goes to the earlier row. */
     readonly order: readonly T[];
-    /** The row the rig is lit by until the first `setBlend`. Absent, the first in `order`. */
-    readonly initial?: T | StageBlend<T>;
+    /** The blend the rig is lit by until the next `setBlend`. */
+    readonly initial: StageBlend<T>;
     readonly shadow?: StageShadowSettings;
     /** Absent or null: no fog, and the scene's fog is left alone. */
     readonly fog?: StageFogShape | null;
@@ -79,27 +88,27 @@ function srgb(hex: number): readonly [number, number, number] {
     return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 }
 
-/** `Σ pick(row) × blend[row]`, summed in `order`. */
+/** `Σ row[key] × blend[row]`, summed in `order`. */
 export function blendRowNumber<T extends string, R>(
     order: readonly T[],
     rows: Readonly<Record<T, R>>,
     blend: StageBlend<T>,
-    pick: (row: R) => number,
+    key: StageRowNumberKey<R>,
 ): number {
-    return order.reduce((sum, t) => sum + pick(rows[t]) * blend[t], 0);
+    return order.reduce((sum, t) => sum + (rows[t][key] as number) * blend[t], 0);
 }
 
-/** The rows' colours (sRGB hex) mixed in sRGB by the blend, written into `out` (working space). */
+/** The rows' `key` colours (sRGB hex) mixed in sRGB by the blend, written into `out` (working space). */
 export function blendRowColour<T extends string, R>(
     order: readonly T[],
     rows: Readonly<Record<T, R>>,
     blend: StageBlend<T>,
-    pick: (row: R) => number,
+    key: StageRowNumberKey<R>,
     out: THREE.Color,
 ): THREE.Color {
     let r = 0, g = 0, b = 0;
     for (const t of order) {
-        const [cr, cg, cb] = srgb(pick(rows[t]));
+        const [cr, cg, cb] = srgb(rows[t][key] as number);
         r += cr * blend[t];
         g += cg * blend[t];
         b += cb * blend[t];
@@ -112,11 +121,6 @@ export function nearestRow<T extends string>(order: readonly T[], blend: StageBl
     let best = order[0];
     for (const t of order) if (blend[t] > blend[best]) best = t;
     return best;
-}
-
-/** One row wholly, as a blend. */
-export function wholeRow<T extends string>(order: readonly T[], row: T): StageBlend<T> {
-    return Object.fromEntries(order.map(t => [t, t === row ? 1 : 0])) as StageBlend<T>;
 }
 
 /**
@@ -141,14 +145,8 @@ export function stageFogRange(drawDistance: number, fog: StageFogShape): { reado
     return { near: Math.min(fog.nearCap, drawDistance * fog.nearOfDraw), far: drawDistance * fog.farOfDraw };
 }
 
-/** What `applyStageToneMapping` writes: a renderer, or a stand-in for one. */
+/** What `StageLightRig.applyTo` writes: a renderer, or a stand-in for one. */
 export type StageToneTarget = Pick<THREE.WebGLRenderer, 'toneMapping' | 'toneMappingExposure'>;
-
-/** ACES at `exposure`. Setting the curve again is free: three rebuilds a program only when it changes. */
-export function applyStageToneMapping(renderer: StageToneTarget, exposure: number): void {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = exposure;
-}
 
 export class StageLightRig<T extends string> {
     readonly fill = new THREE.HemisphereLight();
@@ -183,25 +181,20 @@ export class StageLightRig<T extends string> {
         this.key.castShadow = false;
         const shadow = options.shadow;
         if (shadow) {
-            if (shadow.box) {
-                const camera = this.key.shadow.camera;
-                camera.left = -shadow.box.halfExtent;
-                camera.right = shadow.box.halfExtent;
-                camera.top = shadow.box.halfExtent;
-                camera.bottom = -shadow.box.halfExtent;
-                camera.near = shadow.box.near;
-                camera.far = shadow.box.far;
-                camera.updateProjectionMatrix();
+            const { halfExtent: half, near, far } = shadow;
+            const map = this.key.shadow;
+            if (half !== undefined && near !== undefined && far !== undefined) {
+                Object.assign(map.camera, { left: -half, right: half, top: half, bottom: -half, near, far });
+                map.camera.updateProjectionMatrix();
             }
-            this.key.shadow.bias = shadow.bias;
-            this.key.shadow.normalBias = shadow.normalBias;
-            this.key.shadow.radius = shadow.radius;
-            this.key.shadow.intensity = shadow.intensity;
+            map.bias = shadow.bias;
+            map.normalBias = shadow.normalBias;
+            map.radius = shadow.radius;
+            map.intensity = shadow.intensity;
         }
         if (this.fog) scene.fog = this.fog;
         scene.add(this.fill, this.key, this.key.target);
-        const initial = options.initial ?? this.order[0];
-        this.current = this.asBlend(initial);
+        this.current = options.initial;
         this.nearest = nearestRow(this.order, this.current);
         this.setBlend(this.current);
     }
@@ -221,25 +214,25 @@ export class StageLightRig<T extends string> {
         return this.exposureNow;
     }
 
-    /** A row's name (wholly that row) or a blend of the rows. */
-    setBlend(time: T | StageBlend<T>): void {
-        const blend = this.asBlend(time);
+    /** How much of each row the light is now (`campTimeBlend('day')` for one row wholly). */
+    setBlend(blend: StageBlend<T>): void {
         const { order, rows } = this;
         this.current = blend;
         this.nearest = nearestRow(order, blend);
         blendDirection(order, this.rowDirs, blend, this.keyDir);
-        blendRowColour(order, rows, blend, row => row.key, this.key.color);
-        this.key.intensity = blendRowNumber(order, rows, blend, row => row.keyIntensity);
-        blendRowColour(order, rows, blend, row => row.fillSky, this.fill.color);
-        blendRowColour(order, rows, blend, row => row.fillGround, this.fill.groundColor);
-        this.fill.intensity = blendRowNumber(order, rows, blend, row => row.fillIntensity);
-        if (this.fog) blendRowColour(order, rows, blend, row => row.fog ?? 0xffffff, this.fog.color);
-        this.exposureNow = blendRowNumber(order, rows, blend, row => row.exposure);
+        blendRowColour(order, rows, blend, 'key', this.key.color);
+        this.key.intensity = blendRowNumber(order, rows, blend, 'keyIntensity');
+        blendRowColour(order, rows, blend, 'fillSky', this.fill.color);
+        blendRowColour(order, rows, blend, 'fillGround', this.fill.groundColor);
+        this.fill.intensity = blendRowNumber(order, rows, blend, 'fillIntensity');
+        if (this.fog) blendRowColour(order, rows, blend, 'fog', this.fog.color);
+        this.exposureNow = blendRowNumber(order, rows, blend, 'exposure');
     }
 
-    /** ACES at this blend's exposure, on `renderer`. */
+    /** ACES at this blend's exposure, on `renderer`. Setting the curve again is free: three rebuilds a program only when it changes. */
     applyTo(renderer: StageToneTarget): void {
-        applyStageToneMapping(renderer, this.exposureNow);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = this.exposureNow;
     }
 
     /**
@@ -281,9 +274,5 @@ export class StageLightRig<T extends string> {
     dispose(): void {
         this.key.shadow.map?.dispose();
         this.key.shadow.dispose();
-    }
-
-    private asBlend(time: T | StageBlend<T>): StageBlend<T> {
-        return typeof time === 'string' ? wholeRow(this.order, time) : time;
     }
 }
