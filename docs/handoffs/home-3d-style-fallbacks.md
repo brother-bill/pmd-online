@@ -55,8 +55,8 @@ bare, judged them, and re-picked the two floors that failed.
 - `pnpm run lint`: eslint 0 errors. The spelling guard's three hits
   (the British spelling of "gray") were fixed, and `pnpm run lint:spelling` was run again after this
   note.
-- `pnpm run test` (full unit suite): see the job's final message for the
-  result.
+- `pnpm run test` (full unit suite): 1654 of 1654 files passed (29,340 tests,
+  17 skipped), exit 0.
 - Captures: e2e bundle from `node ../../scripts/fleet-e2e-bundle.mjs
   pmd-online`, served on 127.0.0.1:4374, live CDN, built again after the
   config change for the "after" shots. No e2e spec was added or run.
