@@ -7,12 +7,13 @@ import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/c
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
-import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
+import { home3dPiece, home3dShell, homeGrid, type Home3dDefLookup } from './home-3d-layout';
 
 /**
  * Where a placed room piece stands as a 3D model (owner 2026-11-04: "the 3D
@@ -76,6 +77,17 @@ export interface Home3dModelSpot {
      * (`furniture3dAnchorShift`). Absent outdoors and away from every wall.
      */
     readonly walls?: Furniture3dWalls;
+    /**
+     * A wall row that stands as a model (#4720: the plant shelf, the
+     * explorer's bag, the wind chime): hung on the back wall's face, `z`
+     * the face and `y` the bottom of its 2D picture (the 2D wall line's hang
+     * height, `home3dPiece`), its back flat on the face and its front +Z,
+     * fitted inside `w` (the footprint's width) by `maxH` (the art's height)
+     * by `d` (`HOME_3D.wallPanel.modelDepth`), never turned
+     * (`home3dStandModel`). Its picture is never drawn
+     * (`Home3dWallDecal.pictureless`).
+     */
+    readonly wall?: { readonly y: number };
 }
 
 /**
@@ -96,7 +108,9 @@ export interface Home3dFlowerSpot {
 
 /**
  * Every standing piece of `room` that has a model slot, in placement order.
- * Wall pieces never do, nor a truly flat floor or rug piece. A flower bed
+ * A wall panel never does, nor a truly flat floor or rug piece; a wall row
+ * with something standing out of its art hangs its model on the face
+ * (`Home3dModelSpot.wall`). A flower bed
  * lies on the floor layer and stands as its stage's model, as in the camp
  * (`gardenDay` is the garden's day the bed is drawn on, as the 2D room's
  * `flowerLook`; it only decides the damp mark, never the model), and a
@@ -126,6 +140,21 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     if (!modelId) return null;
     const piece = home3dPiece(room, item, defs);
     if (!piece) return null;
+    if (piece.kind === 'wall') {
+        // Hung on the face where the 2D room hangs its picture, never turned (the face is behind it).
+        return {
+            instanceId: item.instanceId,
+            modelId,
+            x: piece.x,
+            z: home3dShell(room).wallZ,
+            w: def.footprint.w * HOME_3D.cellWorld,
+            d: HOME_3D.wallPanel.modelDepth,
+            rot: 0,
+            heading: 0,
+            maxH: piece.h,
+            wall: { y: piece.y - piece.h / 2 },
+        };
+    }
     // The plan both views fit by (`furniture3dSpotPlan`): a surface piece small on its own cell
     // of its host's top, any other on its footprint's middle, its top held by the height table.
     const plan = furniture3dSpotPlan(room, item, def, flower !== null);
@@ -237,6 +266,7 @@ export function home3dSeat(
  */
 export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
     gradeModel(model, spot.modelId);
+    if (spot.wall) return home3dHangModel(model, spot, spot.wall);
     const row = furniture3dFitRow(spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
@@ -266,6 +296,46 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     turn.position.set(-centre.x * sx + shift.dx, -box.min.y * sy, -centre.z * sz + shift.dz);
     holder.position.set(spot.x, spot.on === undefined ? 0 : FURNITURE_3D_SURFACE_FALLBACK_Y, spot.z);
     return holder;
+}
+
+/**
+ * Hang a wall row's model on the back wall's face (`Home3dModelSpot.wall`):
+ * after its row's `yaw` (a file's front faces +Z), scaled uniformly to fit
+ * the footprint's width, the picture's height and the depth cap, whichever
+ * binds, never stretched; its back (the box's far side) flat on the face,
+ * centered on the picture's middle across, and on the picture's height up
+ * the wall, its bottom on the picture's bottom when the height binds.
+ */
+function home3dHangModel(model: THREE.Object3D, spot: Home3dModelSpot, wall: NonNullable<Home3dModelSpot['wall']>): THREE.Group {
+    const row = furniture3dFitRow(spot.modelId);
+    const holder = new THREE.Group();
+    holder.name = `home-3d-model:${spot.instanceId}`;
+    holder.userData['instanceId'] = spot.instanceId;
+    holder.userData['wall'] = true;
+    const turn = new THREE.Group();
+    const front = new THREE.Group();
+    front.rotation.y = row.yaw ?? 0;
+    front.add(model);
+    turn.add(front);
+    holder.add(turn);
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(turn);
+    const size = box.getSize(new THREE.Vector3());
+    holder.position.set(spot.x, wall.y, spot.z);
+    if (box.isEmpty() || size.x <= 0 || size.y <= 0) return holder;
+    const scale = Math.min(spot.w / size.x, spot.maxH / size.y, size.z > 0 ? spot.d / size.z : Infinity);
+    turn.scale.setScalar(scale);
+    const centre = box.getCenter(new THREE.Vector3());
+    turn.position.set(-centre.x * scale, -box.min.y * scale + (spot.maxH - size.y * scale) / 2, -box.min.z * scale);
+    return holder;
+}
+
+/**
+ * Where a spot's holder stands with no host under it: on the floor, or for
+ * a wall row's model on the face at its picture's bottom.
+ */
+export function home3dSpotBase(spot: Pick<Home3dModelSpot, 'x' | 'z' | 'wall'>): { x: number; y: number; z: number } {
+    return { x: spot.x, y: spot.wall?.y ?? 0, z: spot.z };
 }
 
 /**

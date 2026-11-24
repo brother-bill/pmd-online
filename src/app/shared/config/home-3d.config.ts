@@ -137,8 +137,30 @@ export const HOME_3D = {
      *    `ambienceOpacity` is the 2D sprite's 0.85.
      */
     effects: { digLinePx: 1.5, digOpacity: 0.95, ambienceRise: 0.35, ambienceOpacity: 0.85 },
-    /** Wall decals sit just proud of the wall face. */
+    /** Wall decals sit just proud of the wall face: a wall row the flat table does not hold (a spec's fixture). */
     wallDecalOffset: 0.004,
+    /**
+     * A wall piece in the room (#4720, `flat-furniture-3d.config.ts`). One
+     * 2D px is `cellWorld / CELL_PX`, 0.03125 world units.
+     *
+     *  - `depth`: how far a panel's front (its picture) stands proud of the
+     *    wall face, by its row's depth class: `thin` paper or cloth (a
+     *    third of a px: an edge, not a slab), `framed` a picture, glass or
+     *    face in its frame (about a px), `relief` a shaped object with depth
+     *    to its outline, a wreath or a rack (about two and a half px). At the
+     *    stage camera's widest stop (a quarter turn off square) a relief's
+     *    edge shows about as wide as its depth.
+     *  - `embed`: how far a panel's edges reach on into the wall behind its
+     *    face, out of sight, so no sliver of light shows between the two at
+     *    any stop.
+     *  - `modelDepth`: the most a wall piece's model stands out from the
+     *    wall (the art order: "well under a cell"), its back on the face.
+     */
+    wallPanel: {
+        depth: { thin: 0.01, framed: 0.032, relief: 0.075 },
+        embed: 0.006,
+        modelDepth: 0.25,
+    },
     /**
      * Where a surface item stands on a CARD host, as a fraction of the
      * host's art height. A card has no top to measure; this is the height

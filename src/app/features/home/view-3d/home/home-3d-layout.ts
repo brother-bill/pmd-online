@@ -1,4 +1,4 @@
-import { flatPictureHeld, flatPictureSlanted } from '../../../../shared/config/flat-furniture-3d.config';
+import { flatPanelDepth, flatPictureHeld, flatPictureSlanted, type FlatPanelDepth } from '../../../../shared/config/flat-furniture-3d.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { furnitureAnimation, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { cellPhase } from '../../../dungeon/lib/sheets/animated-prop';
@@ -56,7 +56,12 @@ import {
  *    the 2D view's slant, `flatPictureSlanted`, stretched to fill its
  *    footprint's depth); one with something standing in its art is
  *    `pictureless` (`flatPictureHeld`): it stands as its model or nothing;
- *  - `wall`: a decal on the wall face, at the height the 2D room hangs it.
+ *  - `wall`: on the wall face, at the height the 2D room hangs it: a lit
+ *    PANEL standing proud of the face by its row's depth class
+ *    (`flatPanelDepth`, `HOME_3D.wallPanel.depth`), its front the picture
+ *    (`home-3d-panel.ts`); one with something standing out of its art (a
+ *    shelf, a bag on its hook) is `pictureless` and stands as its model on
+ *    the face (`home3dModelSpot`) or nothing.
  *
  * A piece stands at its float anchor and its heading (doc 73 §5, H3). A box
  * and its contact shadow turn by the TRUE heading, as a model does
@@ -139,12 +144,34 @@ export interface Home3dFloorDecal extends Home3dPieceBase {
     readonly pictureless?: true;
 }
 
-/** Flat on the wall face; `y` is its centre's height. */
+/**
+ * On the wall face; `y` is its centre's height. `z` is its picture's plane:
+ * a panel's front, `panel.depth` proud of the face, or a plain decal's,
+ * `HOME_3D.wallDecalOffset` proud of it.
+ */
 export interface Home3dWallDecal extends Home3dPieceBase {
     readonly kind: 'wall';
     readonly x: number;
     readonly y: number;
     readonly z: number;
+    /**
+     * A wall panel (#4720, `flatPanelDepth`): its depth class and how far its
+     * front stands proud of the wall face, world units. Its edges run from
+     * the front back into the wall (`home3dPanelGeometry`). Absent for a row
+     * the flat table does not hold, which lies flat on the face as a decal.
+     */
+    readonly panel?: { readonly depth: number; readonly kind: FlatPanelDepth };
+    /**
+     * Its picture is never drawn (#4720, `flatPictureHeld`): something stands
+     * out of its art (a shelf, a bag, a chime), so it stands as its model on
+     * the face, or as nothing while none stands. Its cell still takes the pick.
+     */
+    readonly pictureless?: true;
+}
+
+/** Is this piece's picture never drawn (#4720): a floor or wall piece that stands as its model, or nothing? */
+export function home3dPictureless(piece: Home3dPiece): boolean {
+    return (piece.kind === 'floor' || piece.kind === 'wall') && piece.pictureless === true;
 }
 
 /**
@@ -493,12 +520,17 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         // Hung on the face: its bottom is `wallLine - box.y` px up the wall.
         const wallLinePx = (box.bottomRow + 1) * CELL_PX;
         const at = ground(grid, box.x, wallLinePx);
+        const wallZ = home3dShell(room).wallZ;
+        const depthClass = flatPanelDepth(def);
+        const panel = depthClass ? { depth: HOME_3D.wallPanel.depth[depthClass], kind: depthClass } : null;
         return {
             ...shared,
             kind: 'wall',
             x: at.x,
             y: (wallLinePx - box.y) * HOME_3D_WORLD_PER_PX + shared.h / 2,
-            z: home3dShell(room).wallZ + HOME_3D.wallDecalOffset,
+            z: wallZ + (panel ? panel.depth : HOME_3D.wallDecalOffset),
+            ...(panel ? { panel } : {}),
+            ...(flatPictureHeld(def) ? { pictureless: true as const } : {}),
         };
     }
 
