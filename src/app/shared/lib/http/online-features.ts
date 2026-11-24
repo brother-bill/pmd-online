@@ -23,7 +23,7 @@ export function apiConfigured(base: string = environment.apiBaseUrl): boolean {
 /**
  * What stands in for api-time's base when there is none: a same-origin path
  * no request ever reaches. `apiBase()` hands it to everything that builds an
- * API URL (`pmdRoute`, the generated client, `pmdApiUrl`, the availability
+ * API URL (`pmdRoute`, `PmdAuthApi`, `pmdApiUrl`, the availability
  * and health monitors), so an API URL still looks like one, and both ways out refuse it
  * before the network: `offlineBuildInterceptor` for HttpClient,
  * `pmdApiFetch` for fetch.

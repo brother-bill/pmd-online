@@ -27,7 +27,7 @@ import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-ty
  * runs are deduplicated by the Idempotency-Key they were asked under, and a
  * redemption is idempotent by slot — a replay answers with the row it
  * already minted. No route of the real api-time is reached: it answers each
- * request the generated client sends, behind HttpClient
+ * request the route definitions send, behind HttpClient
  * (`answerPmdApiAsSent`).
  */
 

@@ -66,7 +66,7 @@ describe('SyncService save slots', () => {
     function makeService(): SyncService {
         TestBed.configureTestingModule({
             providers: [
-                // api-time, through the real HttpClient and generated client.
+                // api-time, through the real HttpClient and route definitions.
                 answerPmdApiAsSent(request => {
                     const url = request.urlWithParams;
                     calls.push({ url, method: request.method, body: sentJson(request) as Record<string, unknown> | null });

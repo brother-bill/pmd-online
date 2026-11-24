@@ -66,7 +66,7 @@ describe('online features (the community build has no server)', () => {
             backend.expectNone(() => true);
         });
 
-        it('reads as `offline` through pmdCall, the generated client\'s path', async () => {
+        it('reads as `offline` through pmdCall, the route definitions\' path', async () => {
             const result = await pmdCall(ctx => http.get(`${NO_API_BASE}/pmd/daily`, { context: ctx, observe: 'response' }), {
                 timeoutMs: 1000,
             });

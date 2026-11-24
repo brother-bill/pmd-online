@@ -43,10 +43,6 @@ import { fileURLToPath, URL } from 'node:url';
 // Only exact Node exports are source-backed. Capture remains a compiled
 // ES2022 package; Angular and unknown subpaths keep ordinary package resolution.
 const SOURCES = new Map([
-    ['@singularity/contracts', '../../../libs/contracts/src/index.ts'],
-    ['@singularity/contracts/category-keys', '../../../libs/contracts/src/category-keys.ts'],
-    ['@singularity/contracts/assistant-tools', '../../../libs/contracts/src/assistant-tools.ts'],
-    ['@singularity/contracts/analytics-events', '../../../libs/contracts/src/analytics-events.ts'],
     ['@singularity/pmd-contracts', '../../../libs/pmd-contracts/src/index.ts'],
     ['@singularity/auth-contract', '../../../libs/auth-contract/src/index.ts'],
 ].map(([specifier, path]) => [specifier, new URL(path, import.meta.url).href]));

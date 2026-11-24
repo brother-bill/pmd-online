@@ -36,18 +36,6 @@
         "esModuleInterop": true,
         "baseUrl": "../../",
         "paths": {
-            "@singularity/contracts": [
-                "libs/contracts/src/index.ts"
-            ],
-            "@singularity/contracts/angular": [
-                "libs/contracts/generated/angular/index.ts"
-            ],
-            "@singularity/contracts/category-keys": [
-                "libs/contracts/src/category-keys.ts"
-            ],
-            "@singularity/contracts/assistant-tools": [
-                "libs/contracts/src/assistant-tools.ts"
-            ],
             "@singularity/pmd-contracts": [
                 "libs/pmd-contracts/src/index.ts"
             ],
@@ -68,9 +56,6 @@
             ],
             "@singularity/ngx-utils": [
                 "libs/ngx-utils/src/index.ts"
-            ],
-            "@singularity/contracts/analytics-events": [
-                "libs/contracts/src/analytics-events.ts"
             ]
         }
     },

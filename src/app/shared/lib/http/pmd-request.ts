@@ -19,8 +19,9 @@ import { pmdApiFetch, type PmdApiSession } from './pmd-api';
  * `PmdReadService`, which is built on this, for its dedupe, cache and shared
  * 429 backoff.
  *
- * A NEW call does not come here: it is the generated `Pmd*Service` through
- * `pmdCall` (`pmd-call.ts`), which gives these same results.
+ * A NEW call does not come here: it is a route definition from
+ * `@singularity/pmd-contracts` through `pmdRoute` (`pmd-route.ts`), which
+ * gives these same results.
  */
 
 /**

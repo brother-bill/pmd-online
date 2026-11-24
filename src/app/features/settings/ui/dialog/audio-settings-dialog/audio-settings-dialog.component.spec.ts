@@ -803,7 +803,7 @@ describe('Settings private sign-in methods', () => {
         TestBed.resetTestingModule();
         configureSettings(vi.fn(), events);
         // The real cookie session: ngx-auth's SessionStore and interceptor
-        // over the generated client, answered by HttpTestingController.
+        // over its route definitions, answered by HttpTestingController.
         TestBed.configureTestingModule({ providers: [
             provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
             { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },

@@ -13,7 +13,7 @@ import { answerPmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-tes
 
 /**
  * TURN credentials into the party room (doc 52 §2.4). The real
- * `TurnCredentialsService` runs over the generated client and Angular's
+ * `TurnCredentialsService` runs over its route definition and Angular's
  * testing backend, behind a stubbed session, and `JOIN_ROOM` records the
  * config each room was opened with.
  *

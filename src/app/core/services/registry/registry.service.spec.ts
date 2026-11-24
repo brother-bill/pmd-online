@@ -48,7 +48,7 @@ interface ServerCall {
 }
 
 /**
- * How api-time answers each request the generated client sends, as sent.
+ * How api-time answers each request the route definitions send, as sent.
  * `setup()` installs it behind HttpClient (`answerPmdApiAsSent`), so a case
  * may swap it before or after building the service, the way it once stubbed
  * `fetch`. Unset, every route is a 404.
