@@ -36,6 +36,8 @@
  *    floor darkens where the piece stands, as a contact shadow or AO does);
  * and for the sprite: its mean L and S over its mask, against the piece
  * beside it (`sprite/model` = L sprite over L piece).
+ * and for the whole frame, against the shipped capture: the share of pixels
+ * the switch changed and the shift of the frame's mean L (`frameDelta`).
  * Summary numbers per capture: `spread`, the range of ln(body L / ring L)
  * over the pieces and the sprite (how differently things sit on one
  * floor), and each piece's ratio; and per switch, the change of each from
@@ -52,7 +54,8 @@
  * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run, and
  * `PROBE_MERGE=1` keeps the other views already in `results.json`.
  * `node scripts/probe-3d-look.cjs --table [results.json]` prints doc 79's
- * tables from a run. Not a spec: nothing is asserted.
+ * tables from a run; `--frames [results.json]` fills the whole-frame numbers
+ * from `PROBE_RAW` for a run made before they were measured live. Not a spec: nothing is asserted.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -316,6 +319,25 @@ function measure(png, masks) {
     return { pieces, sprite, spread: round(spread) };
 }
 
+/**
+ * What a switch did to the whole frame, beside the sampled pieces: the share
+ * of pixels it changed (any channel by more than 14 of 255) and the shift of
+ * the frame's mean L. It catches what lies off every sample point (the
+ * room's window patch, the door's spill, the fog on the far trees).
+ */
+function frameDelta(a, b) {
+    let changed = 0, la = 0, lb = 0;
+    const n = a.width * a.height;
+    for (let p = 0; p < n; p++) {
+        const i = p * 4;
+        const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2]));
+        if (d > 14) changed++;
+        la += luminance(a.data[i], a.data[i + 1], a.data[i + 2]);
+        lb += luminance(b.data[i], b.data[i + 1], b.data[i + 2]);
+    }
+    return { changed: round(changed / n), dL: round((lb - la) / n, 1) };
+}
+
 // ─── the run ───
 
 /**
@@ -380,7 +402,8 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
         await page.evaluate(([v, t]) => window.__pmdTestApi[v].setTimeOfDay(t), [view, time]);
         await drawn(page, view, SETTLE);
         const shipFile = path.join(RAW, `${tag}-${time}-shipped.png`);
-        const shipped = measure(await shoot(page, shipFile, view), masks);
+        const shippedPng = await shoot(page, shipFile, view);
+        const shipped = measure(shippedPng, masks);
         const row = { shipped, switches: {} };
         out.times[time] = row;
         console.log(` ${time} shipped spread=${shipped.spread}`, JSON.stringify(shipped.pieces), 'sprite', JSON.stringify(shipped.sprite));
@@ -392,10 +415,11 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
             }
             await drawn(page, view, SETTLE);
             const file = path.join(RAW, `${tag}-${time}-${name}-${state}.png`);
-            const numbers = measure(await shoot(page, file, view), masks);
+            const png = await shoot(page, file, view);
+            const numbers = measure(png, masks);
             // Back to shipped; the next switch's own wait covers it.
             await look(page, view, 'set', name, 'shipped');
-            row.switches[`${name}=${state}`] = { applied: true, touched: report.touched, note: report.note, ...numbers, delta: delta(shipped, numbers) };
+            row.switches[`${name}=${state}`] = { applied: true, touched: report.touched, note: report.note, ...numbers, delta: delta(shipped, numbers), frame: frameDelta(shippedPng, png) };
             console.log(`  ${name}=${state} spread=${numbers.spread} Δ=${JSON.stringify(row.switches[`${name}=${state}`].delta)}`);
             if (PAIRS.has(preset)) await pair(page, shipFile, file, path.join(OUT, `${tag}-${time}-${name}-${state}.jpg`), `${label} · ${preset} · ${time}`, `${name} = ${state}`);
         }
@@ -544,13 +568,14 @@ function table(file) {
                 });
                 lines.push(`| ${preset} | ${time} | ${fmt(sh.spread)} | ${cells.join(' | ')} | ${sh.sprite ? `${fmt(sh.sprite.ratio)} · ${fmt(sh.sprite.vsModel)}` : '–'} |`);
                 for (const [key, sw] of Object.entries(row.switches)) {
-                    const e = (effect[`${label}|${key}`] ??= { label, key, n: 0, spread: 0, ratio: 0, sprite: 0, spriteN: 0, contact: 0, contactN: 0, signedSpread: 0, skipped: new Set() });
+                    const e = (effect[`${label}|${key}`] ??= { label, key, n: 0, spread: 0, ratio: 0, sprite: 0, spriteN: 0, contact: 0, contactN: 0, signedSpread: 0, changed: 0, dL: 0, frameN: 0, skipped: new Set() });
                     if (!sw.applied) { e.skipped.add(`${preset}: ${sw.note}`); continue; }
                     e.n++;
                     e.spread += Math.abs(sw.delta.spread ?? 0);
                     e.signedSpread += sw.delta.spread ?? 0;
                     e.ratio += sw.delta.meanAbsLnRatio ?? 0;
                     if (sw.delta.sprite && Number.isFinite(sw.delta.sprite.vsModel)) { e.sprite += Math.abs(sw.delta.sprite.vsModel); e.spriteN++; }
+                    if (sw.frame) { e.changed += sw.frame.changed; e.dL += sw.frame.dL; e.frameN++; }
                     for (const id of ids) {
                         const c = sw.delta[id]?.contact;
                         if (Number.isFinite(c)) { e.contact += Math.abs(c); e.contactN++; }
@@ -560,13 +585,42 @@ function table(file) {
         }
     }
     lines.push('\n#### Each switch, mean over the captures it applied to\n');
-    lines.push('| view | switch | captures | mean Δ spread (signed) | mean \\|Δ spread\\| | mean \\|Δ ln L/ring\\| | mean \\|Δ contact\\| | mean \\|Δ sprite vs model\\| | not applied |');
-    lines.push('|---|---|---|---|---|---|---|---|---|');
+    lines.push('| view | switch | captures | mean Δ spread (signed) | mean \\|Δ spread\\| | mean \\|Δ ln L/ring\\| | mean \\|Δ contact\\| | mean \\|Δ sprite vs model\\| | frame changed | frame Δ L | not applied |');
+    lines.push('|---|---|---|---|---|---|---|---|---|---|---|');
     for (const e of Object.values(effect)) {
         const m = (v, n) => (n ? v / n : NaN);
-        lines.push(`| ${e.label} | ${e.key} | ${e.n} | ${fmt(m(e.signedSpread, e.n))} | ${fmt(m(e.spread, e.n))} | ${fmt(m(e.ratio, e.n))} | ${fmt(m(e.contact, e.contactN))} | ${fmt(m(e.sprite, e.spriteN))} | ${[...e.skipped].join('; ') || '–'} |`);
+        lines.push(`| ${e.label} | ${e.key} | ${e.n} | ${fmt(m(e.signedSpread, e.n))} | ${fmt(m(e.spread, e.n))} | ${fmt(m(e.ratio, e.n))} | ${fmt(m(e.contact, e.contactN))} | ${fmt(m(e.sprite, e.spriteN))} | ${fmt(m(e.changed, e.frameN))} | ${fmt(m(e.dL, e.frameN))} | ${[...e.skipped].join('; ') || '–'} |`);
     }
     console.log(lines.join('\n'));
+}
+
+/** `--frames <results.json>`: fill `frame` (`frameDelta`) from the raw captures in `PROBE_RAW`, for a run made before it was measured live. */
+function framesPass(file) {
+    const results = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let filled = 0;
+    for (const [label, view] of Object.entries(results)) {
+        if (!view?.presets) continue;
+        for (const [preset, run] of Object.entries(view.presets)) {
+            for (const [time, row] of Object.entries(run.times)) {
+                const shippedFile = path.join(RAW, `${label}-${preset}-${time}-shipped.png`);
+                if (!fs.existsSync(shippedFile)) continue;
+                const shipped = PNG.sync.read(fs.readFileSync(shippedFile));
+                for (const [key, sw] of Object.entries(row.switches)) {
+                    const flipped = path.join(RAW, `${label}-${preset}-${time}-${key.replace('=', '-')}.png`);
+                    if (!sw.applied || sw.frame || !fs.existsSync(flipped)) continue;
+                    sw.frame = frameDelta(shipped, PNG.sync.read(fs.readFileSync(flipped)));
+                    filled++;
+                }
+            }
+        }
+    }
+    fs.writeFileSync(file, JSON.stringify(results, null, 1));
+    console.log(`filled ${filled} frame deltas`);
+}
+
+if (process.argv[2] === '--frames') {
+    framesPass(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
+    process.exit(0);
 }
 
 if (process.argv[2] === '--table') {
