@@ -67,7 +67,13 @@ shoots, then opens the road sign and its Friend plots list.
 - `pnpm run test:dir src/app/features/home`: 214 files, 6953 tests passed.
 - `pnpm run test:dir src/app/shared/config/camp src/app/i18n-keys.spec.ts
   src/testing`: passed.
-- The full suite and the e2e run: see the job's final message.
-- e2e: `camp-3d-default.spec.ts`'s tour test now reaches the slot through the
-  road sign's menu by keyboard; `base-terrain.spec.ts` asserts no slot
-  walk-ups.
+- `pnpm run test` (the full suite): 1660 of 1662 files passed. The two
+  failures were `ui-scale.config.spec.ts` (heading line box) and
+  `colosseum-sim.spec.ts` (mirror match), which ran 15s and 7s while the
+  SwiftShader capture was loading the box; both pass alone (217 and 23
+  tests), and neither touches this change.
+- e2e (fleet allowance, one worker): `camp-3d-default.spec.ts --grep "show
+  home"` passed in 28s. It now reaches the slot through the road sign's menu
+  by keyboard (walk-up key, Friend plots, For sale: plot 1, Tour the show
+  home). `base-terrain.spec.ts --grep "pick the forest"` passed in 23s and
+  asserts no slot walk-ups.
