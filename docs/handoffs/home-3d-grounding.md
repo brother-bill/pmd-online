@@ -79,6 +79,7 @@ same.
 ## Verification
 
 - `pnpm run test:dir src/app/features/home`: 216 files, 7,227 tests passed.
-- The full suite, lint and typecheck results are in the job's final report.
+- `pnpm run test`: 1,664 files, 30,456 tests passed (17 skipped).
+- `pnpm run lint` (with spelling) and `pnpm run typecheck`: clean.
 - Captures: e2e build served by `e2e:serve`, the capture script on
   SwiftShader. No Playwright spec was added or run.
