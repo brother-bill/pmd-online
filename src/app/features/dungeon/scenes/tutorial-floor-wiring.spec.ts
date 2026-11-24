@@ -1009,7 +1009,7 @@ describe('tutorial memory room framing and formation', () => {
         const { scene, camera } = await enterMemoryRoom(1920, 1080);
         expect(camera.useBounds).toBe(true);
         Object.assign(scene, { secretRoom: undefined });
-        call(scene, 'frameDetourRoom');
+        call(scene, 'frameBoundedRoom');
         expect(camera.useBounds).toBe(false);
     });
 });
