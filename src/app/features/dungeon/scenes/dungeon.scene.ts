@@ -80,6 +80,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
+import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
 import { BeamRenderer } from '../lib/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -824,7 +825,7 @@ export class DungeonScene extends BaseScene {
      * advances the run.
      */
     private secretRoom?: SecretRoom;
-    /** The camera bounds `frameDetourRoom` last set; absent while unbounded. */
+    /** The camera bounds `frameBoundedRoom` last set; absent while unbounded. */
     private detourRoomBounds?: WorldRect;
     /**
      * This run's acquisition run (doc 28 §3.1.9 step 1), asked in the
@@ -1437,9 +1438,8 @@ export class DungeonScene extends BaseScene {
             if (!this.zoomUnlocked()) {
                 pinchPrevDist = 0;
                 if (pinching) this.refuseDungeonZoom();
-                if (cam.zoom !== BALANCE.dungeonZoom.base) {
-                    cam.setZoom(BALANCE.dungeonZoom.base);
-                }
+                const rest = this.dungeonRestZoom();
+                if (cam.zoom !== rest) cam.setZoom(rest);
                 return;
             }
 
@@ -1599,9 +1599,10 @@ export class DungeonScene extends BaseScene {
         // frame and a dark one pays one render-texture pass per step.
         this.onFrame('update', () => this.syncDarknessLayer());
 
-        // A detour room's framing follows the zoom and the viewport.
+        // A detour room's (or a boss painting's) framing follows the zoom and
+        // the viewport.
         this.onFrame('update', () => {
-            this.frameDetourRoom();
+            this.frameBoundedRoom();
             this.frameHudBar();
         });
     }
@@ -4615,6 +4616,32 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The world rect the camera is bounded to: the detour room, or the boss
+     * arena's painting while no boss scene holds the camera. Null: unbounded.
+     */
+    private boundedRoom(): WorldRect | null {
+        const room = this.secretRoom;
+        if (room) {
+            const side = DungeonConfig.TILE.TILE_SIZE;
+            return { x: 0, y: 0, width: room.width * side, height: room.height * side };
+        }
+        const painted = this.bossBackdrop?.paintedRect() ?? null;
+        return painted && !this.bossFloor.bossScene ? painted : null;
+    }
+
+    /**
+     * The zoom a camera without the Specs rests at: `dungeonZoom.base`, or on
+     * a painted boss arena the zoom at which the view fits inside the
+     * painting (`arenaFillZoom`), so a wide game shows no padding.
+     */
+    private dungeonRestZoom(): number {
+        const painted = this.bossBackdrop?.paintedRect();
+        if (!painted || this.secretRoom) return BALANCE.dungeonZoom.base;
+        const camera = this.cameras.main;
+        return arenaFillZoom(painted, { width: camera.width, height: camera.height });
+    }
+
+    /**
      * Point the camera at the current leader — the ONE way this scene does
      * it, on every path that builds a new `DungeonPlayer` (floor entry, floor
      * advance, boss arena, a new dungeon, and the two in `DungeonPlayer`
@@ -4628,7 +4655,7 @@ export class DungeonScene extends BaseScene {
     private followLeader(): void {
         // Bounds first: `startFollow` lands the scroll inside whatever bounds
         // are set, and the previous floor's room would clamp this one.
-        this.frameDetourRoom();
+        this.frameBoundedRoom();
         if (!this.player?.sprite) return;
         followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
     }
@@ -4646,24 +4673,31 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Bound the camera to the detour room (`roomCameraBounds`), or lift the
-     * bounds once the floor is not one. Run on every follow and every frame,
-     * because the bounds depend on the zoom and the viewport, and both can
-     * change mid-floor. Only a changed rect is written.
+     * Bound the camera to the detour room (`roomCameraBounds`), or to a boss
+     * arena's painting (boss-arena-framing.ts), or lift the bounds once the
+     * floor is neither. Run on every follow and every frame, because the
+     * bounds depend on the zoom and the viewport, and both can change
+     * mid-floor. Only a changed rect is written.
+     *
+     * On an arena it also holds a zoom-locked camera at the arena's fill zoom
+     * (`dungeonRestZoom`), and lets go of both while a boss scene holds the
+     * camera: its framing has to show everyone who speaks, and a bound would
+     * clamp a speaker under the story box (`BossSceneCamera` keeps it inside
+     * the painting itself where that costs nobody their place on screen).
      */
-    private frameDetourRoom(): void {
+    private frameBoundedRoom(): void {
         const camera = this.cameras.main;
-        const room = this.secretRoom;
+        const room = this.boundedRoom();
         if (!room) {
             if (this.detourRoomBounds) camera.removeBounds();
             this.detourRoomBounds = undefined;
             return;
         }
-        const side = DungeonConfig.TILE.TILE_SIZE;
-        const bounds = roomCameraBounds(
-            { x: 0, y: 0, width: room.width * side, height: room.height * side },
-            { width: camera.width, height: camera.height, zoom: camera.zoom },
-        );
+        if (!this.secretRoom && !this.zoomUnlocked()) {
+            const rest = this.dungeonRestZoom();
+            if (camera.zoom !== rest) camera.setZoom(rest);
+        }
+        const bounds = roomCameraBounds(room, { width: camera.width, height: camera.height, zoom: camera.zoom });
         if (sameWorldRect(bounds, this.detourRoomBounds)) return;
         this.detourRoomBounds = bounds;
         camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);

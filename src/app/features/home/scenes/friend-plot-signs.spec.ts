@@ -4,14 +4,15 @@ import { PlotScene } from './plot.scene';
 import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type { FriendPlotsRead } from '../services/friend-plots.service';
 import { CELL_PX } from './interior-set';
-import { FRIEND_PLOT_SIGNS, friendLotRoom, showHouseFor } from '../config/friend-plots';
+import { friendLotRoom, showHouseFor } from '../config/friend-plots';
 import { signal } from '@angular/core';
 import { WARES_STALLS } from '../config/wares-stall';
 
 /**
  * The plot scene's half of the friend plots (doc 22 §6.4, ticket #2018):
- * where the slots' signs come from, whose road they are, what a walk-up
- * opens, and where a deed holder arriving from My deeds is put down.
+ * whose road the slots are, how the road sign's menu lists them (owner
+ * 2026-11-24: one signpost on a camp, the slots its Friend plots rows), what
+ * a row opens, and where a deed holder arriving from My deeds is put down.
  */
 type Methods = Record<string, (...args: unknown[]) => unknown>;
 const methods = PlotScene.prototype as unknown as Methods;
@@ -30,12 +31,10 @@ const read = (owner: number | null): FriendPlotsRead => ({
 });
 
 function subject(visit: Record<string, unknown> | null = null) {
-    const images: { x: number; y: number; destroy: ReturnType<typeof vi.fn> }[] = [];
-    const labels: { text: string; setText: (text: string) => unknown; destroy: ReturnType<typeof vi.fn> }[] = [];
-    const chain = <T extends object>(target: T) => Object.assign(target, {
-        setOrigin: () => target, setDepth: () => target,
-    });
     const closed = new Subject<unknown>();
+    /** The story box's questions as asked, and the answers queued for them (`pick`). */
+    const asked: { text: string; options: { key: string; label: string }[] }[] = [];
+    const picks: (string | undefined)[] = [];
     const fields = {
         roomScene: false,
         arrivedFrom: 'hub',
@@ -44,8 +43,7 @@ function subject(visit: Record<string, unknown> | null = null) {
         // Forest's 3D view is the camp lane's to switch on: none here, so no camp is lent.
         camp3dWalk: { pilots: () => false },
         anchors: {} as Record<string, { x: number; y: number }>,
-        plotSigns: new Map(),
-        // No ground pickups drawn: the walk-ups here are the signs' alone.
+        // No ground pickups drawn: the walk-ups here are the camp's own points alone.
         pickupSprites: new Map(),
         plotRead: null as FriendPlotsRead | null,
         plotReadTicket: 0,
@@ -56,17 +54,14 @@ function subject(visit: Record<string, unknown> | null = null) {
         scene: { isActive: () => true },
         stageOwns: () => true,
         textures: { exists: () => true },
-        add: { image: (x: number, y: number) => {
-            const image = chain({ x, y, destroy: vi.fn() });
-            images.push(image);
-            return image;
-        } },
-        addDistrictText: (_x: number, _y: number, text: string) => {
-            const label = chain({ text, setText(next: string) { label.text = next; return label; }, destroy: vi.fn() });
-            labels.push(label);
-            return label;
-        },
-        registerLightingArt: vi.fn(),
+        sayStory: vi.fn(async (lines: { text: string; choice?: { id: string; options: { key: string; label: string }[] } }[]) => {
+            const choice = lines[0].choice;
+            asked.push({ text: lines[0].text, options: choice?.options ?? [] });
+            const pick = picks.shift();
+            return choice && pick !== undefined ? { [choice.id]: pick } : {};
+        }),
+        openVisitDialog: vi.fn(async () => undefined),
+        openCampList: vi.fn(async () => undefined),
         storyText: (key: string, params?: Record<string, string>) => (params ? `${key}|${Object.values(params).join('|')}` : key),
         friendPlots: {
             plots: vi.fn(async () => read(null)),
@@ -82,18 +77,20 @@ function subject(visit: Record<string, unknown> | null = null) {
     };
     // The real prototype under the fixture, so the methods call each other.
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, fields) as typeof fields;
-    return { scene, images, labels, closed };
+    return { scene, closed, asked, pick: (...keys: (string | undefined)[]) => picks.push(...keys) };
 }
 
+const ROAD_SIGN = { x: 200, y: 200 };
 const map = () => ({
     stations: [
         { name: 'house', x: 100, y: 100 },
-        { name: 'sign', x: 200, y: 200 },
-        // A station named like a slot is NOT a slot: the table is.
+        { name: 'sign', ...ROAD_SIGN },
+        // A station named like a slot is no slot: the slots have no point on the map.
         { name: 'plot_0', x: 1, y: 1 },
     ],
 });
-const FOREST = FRIEND_PLOT_SIGNS.forest;
+const forSale = (slot: number) => `story.home.plots.sign.for-sale|${slot + 1}`;
+const keys = (options: { key: string }[]) => options.map(option => option.key);
 
 /** The scene's `enterInterior` as a walk that got through: it leaves `departing` set, as the real one does. */
 function walkIn() {
@@ -103,13 +100,14 @@ function walkIn() {
 }
 
 describe('friend-plot signs on the plot scene', () => {
-    it('stands each slot\'s sign where the terrain\'s row in FRIEND_PLOT_SIGNS says', () => {
+    it('stands no slot walk-ups: the road sign is the camp\'s one signpost', () => {
         const { scene } = subject();
         call(scene, 'onMapRead', map());
         // …and Sudowoodo's stall, on the owner's own camp (`wares-stall.ts`).
-        expect(Object.keys(scene.anchors).sort()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign', 'wares']);
-        expect([0, 1, 2].map(slot => scene.anchors[`plot-${slot}`])).toEqual(FOREST);
+        expect(Object.keys(scene.anchors).sort()).toEqual(['door', 'sign', 'wares']);
         expect(scene.anchors['wares']).toEqual(WARES_STALLS.forest);
+        expect((call(scene, 'promptTargets') as { key: string }[]).map(target => target.key).sort()).toEqual(['door', 'sign', 'wares']);
+        expect(call(scene, 'openAnchor', 'plot-0')).toBe(false);
     });
 
     it("stands no stall on a visit: Sudowoodo's Wares are the owner's own camp's", () => {
@@ -128,66 +126,88 @@ describe('friend-plot signs on the plot scene', () => {
         expect(call(subject({ kind: 'model', plotKey: 'model:bidoof', teamName: 'Team Bidoof' }).scene, 'plotHost')).toBeNull();
     });
 
-    it('stands a For sale sign on every slot the map carries, then the holder\'s name once sold', async () => {
-        const { scene, images, labels } = subject();
-        call(scene, 'onMapRead', map());
-        await call(scene, 'loadFriendPlots');
-        expect(scene.friendPlots.plots).toHaveBeenCalledWith('mine');
-        expect(images.map(image => ({ x: image.x, y: image.y }))).toEqual(FOREST);
-        expect(labels.map(label => label.text)).toEqual([
-            'story.home.plots.sign.for-sale|1', 'story.home.plots.sign.for-sale|2', 'story.home.plots.sign.for-sale|3',
-        ]);
-        // Graded like the road sign, so it does not stand in daylight at night.
-        expect(scene.registerLightingArt).toHaveBeenCalledWith({ sprite: images[0], kind: 'surface' });
-        const keys = () => (call(scene, 'promptTargets') as { key: string }[]).map(target => target.key).sort();
-        expect(keys()).toEqual(['door', 'plot-0', 'plot-1', 'plot-2', 'sign', 'wares']);
-        expect(call(scene, 'promptLabel', 'plot-1')).toBe('story.home.plots.sign.for-sale|2');
+    describe('the road sign\'s menu (owner 2026-11-24)', () => {
+        it('at home it offers the Friend Areas, visiting, the Friend plots and Stay', async () => {
+            const { scene, asked, pick } = subject();
+            pick('stay');
+            await call(scene, 'openSign');
+            expect(asked).toHaveLength(1);
+            expect(asked[0].text).toBe('story.camp.sign.prompt');
+            expect(keys(asked[0].options)).toEqual(['camps', 'friends', 'plots', 'stay']);
+            expect(asked[0].options[2].label).toBe('story.camp.sign.plots');
+            expect(scene.openVisitDialog).not.toHaveBeenCalled();
+            expect(scene.openCampList).not.toHaveBeenCalled();
+            expect(scene.dialogBusy).toBe(false);
+        });
 
-        scene.friendPlots.plots.mockResolvedValueOnce(read(5));
-        await call(scene, 'loadFriendPlots');
-        expect(images).toHaveLength(3);
-        expect(labels.map(label => label.text)).toEqual([
-            'story.home.plots.sign.for-sale|1', 'story.home.plots.sign.owned|Team 5', 'story.home.plots.sign.for-sale|3',
-        ]);
-        expect(call(scene, 'promptLabel', 'plot-1')).toBe('story.home.plots.sign.owned|Team 5');
-    });
+        it('its other rows go where they always went', async () => {
+            const { scene, pick } = subject();
+            pick('friends');
+            await call(scene, 'openSign');
+            expect(scene.openVisitDialog).toHaveBeenCalledOnce();
+            pick('camps');
+            await call(scene, 'openSign');
+            expect(scene.openCampList).toHaveBeenCalledOnce();
+        });
 
-    it('hands the 3D camp each slot\'s point and the words its sign reads, then the words as they change (doc 76 P4)', async () => {
-        const { scene } = subject();
-        call(scene, 'onMapRead', map());
-        // Before the road is read: every slot placed, none standing.
-        expect(call(scene, 'lotSignFacts')).toEqual(FOREST.map((point, slot) => ({ slot, ...point, label: null })));
-        expect(call(scene, 'lotSignFrames')).toEqual([]);
-        await call(scene, 'loadFriendPlots');
-        const forSale = (slot: number) => `story.home.plots.sign.for-sale|${slot + 1}`;
-        expect(call(scene, 'lotSignFacts')).toEqual(FOREST.map((point, slot) => ({ slot, ...point, label: forSale(slot) })));
-        expect(call(scene, 'lotSignFrames')).toEqual([0, 1, 2].map(slot => ({ slot, label: forSale(slot) })));
-        // A slot sold under an open view: the frame says so.
-        scene.friendPlots.plots.mockResolvedValueOnce(read(5));
-        await call(scene, 'loadFriendPlots');
-        expect(call(scene, 'lotSignFrames')).toEqual([
-            { slot: 0, label: forSale(0) }, { slot: 1, label: 'story.home.plots.sign.owned|Team 5' }, { slot: 2, label: forSale(2) },
-        ]);
-        // A live visit's road has no signs: none stand in 3D either.
-        scene.visits.visit = () => ({ kind: 'live', plotKey: 'peer-9', teamName: 'Team 9' });
-        await call(scene, 'loadFriendPlots');
-        expect(call(scene, 'lotSignFrames')).toEqual([]);
-        expect((call(scene, 'lotSignFacts') as { label: string | null }[]).map(sign => sign.label)).toEqual([null, null, null]);
-    });
+        it('on an account visit it is the host\'s sign: visiting and the host\'s plots, never the Friend Areas', async () => {
+            const { scene, asked, pick } = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', owner: card(328) });
+            pick('plots', '1');
+            // The sign stays open: the menu waits on it.
+            void call(scene, 'openSign');
+            await vi.waitFor(() => expect(asked).toHaveLength(2));
+            expect(keys(asked[0].options)).toEqual(['friends', 'plots', 'stay']);
+            expect(scene.friendPlots.plots).toHaveBeenCalledWith(328);
+            await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalledWith(FriendPlotSignDialogComponent, expect.objectContaining({
+                data: { host: { mine: false, userId: 328, teamName: 'Team 328' }, slot: 1, read: read(null) },
+            })));
+        });
 
-    it('a live visit takes the signs down and the walk-ups with them', async () => {
-        const { scene, images } = subject();
-        call(scene, 'onMapRead', map());
-        await call(scene, 'loadFriendPlots');
-        scene.visits.visit = () => ({ kind: 'live', plotKey: 'peer-9', teamName: 'Team 9' });
-        await call(scene, 'loadFriendPlots');
-        expect(images[0].destroy).toHaveBeenCalled();
-        expect((call(scene, 'promptTargets') as { key: string }[]).map(target => target.key)).not.toContain('plot-0');
-        expect(call(scene, 'openAnchor', 'plot-0')).toBe(false);
+        it('a visit with no road behind it (live without one, a model home) opens the visit dialog at once, as before', async () => {
+            for (const visit of [{ kind: 'live', plotKey: 'peer-9', teamName: 'Team 9' }, { kind: 'model', plotKey: 'model:bidoof', teamName: 'Team Bidoof' }]) {
+                const { scene, asked } = subject(visit);
+                await call(scene, 'openSign');
+                expect(asked).toEqual([]);
+                expect(scene.openVisitDialog).toHaveBeenCalledOnce();
+            }
+        });
+
+        it('Friend plots lists the three slots as they stand now, and Back returns to the question', async () => {
+            const { scene, asked, pick } = subject();
+            scene.friendPlots.plots.mockResolvedValue(read(5));
+            pick('plots', 'back', 'stay');
+            await call(scene, 'openSign');
+            expect(asked.map(question => question.text)).toEqual(['story.camp.sign.prompt', 'story.camp.sign.plots-prompt', 'story.camp.sign.prompt']);
+            expect(asked[1].options).toEqual([
+                { key: '0', label: forSale(0) },
+                { key: '1', label: 'story.home.plots.sign.owned|Team 5' },
+                { key: '2', label: forSale(2) },
+                { key: 'back', label: 'story.camp.sign.back' },
+            ]);
+            expect(scene.dialogService.open).not.toHaveBeenCalled();
+            expect(scene.dialogBusy).toBe(false);
+        });
+
+        it('dismissing the list (no pick) ends the menu', async () => {
+            const { scene, asked, pick } = subject();
+            pick('plots', undefined);
+            await call(scene, 'openSign');
+            expect(asked).toHaveLength(2);
+            expect(scene.dialogService.open).not.toHaveBeenCalled();
+        });
+
+        it('a failed read is tried again before the list is shown', async () => {
+            const { scene, pick } = subject();
+            scene.plotRead = { ok: false } as unknown as FriendPlotsRead;
+            pick('plots', 'back', 'stay');
+            await call(scene, 'openSign');
+            expect(scene.friendPlots.plots).toHaveBeenCalledOnce();
+            expect(scene.plotRead).toEqual(read(null));
+        });
     });
 
     it('an older read never overwrites a newer one', async () => {
-        const { scene, labels } = subject();
+        const { scene } = subject();
         call(scene, 'onMapRead', map());
         let first!: (value: FriendPlotsRead) => void;
         scene.friendPlots.plots.mockImplementationOnce(() => new Promise(resolve => { first = resolve; }));
@@ -196,73 +216,78 @@ describe('friend-plot signs on the plot scene', () => {
         await call(scene, 'loadFriendPlots');
         first(read(null));
         await older;
-        expect(labels[1].text).toBe('story.home.plots.sign.owned|Team 5');
+        expect(call(scene, 'plotSignLabel', 1)).toBe('story.home.plots.sign.owned|Team 5');
     });
 
-    it('walking up opens that slot\'s sign; a change is read back and its line said', async () => {
-        const host = { kind: 'async', plotKey: 'async:328', teamName: 'Team 328', owner: card(328) };
-        const { scene, closed } = subject(host);
-        call(scene, 'onMapRead', map());
+    it('a row opens that slot\'s sign; a change is read back and its line said, and the menu ends', async () => {
+        const { scene, closed, asked, pick } = subject();
         await call(scene, 'loadFriendPlots');
-        expect(scene.friendPlots.plots).toHaveBeenLastCalledWith(328);
-        expect(call(scene, 'openAnchor', 'plot-1')).toBe(true);
+        pick('plots', '1');
+        const menu = call(scene, 'openSign') as Promise<void>;
         await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalled());
         expect(scene.dialogService.open).toHaveBeenCalledWith(FriendPlotSignDialogComponent, expect.objectContaining({
-            data: { host: { mine: false, userId: 328, teamName: 'Team 328' }, slot: 1, read: read(null) },
+            data: { host: { mine: true }, slot: 1, read: read(null) },
         }));
         expect(scene.dialogBusy).toBe(true);
         closed.next({ changed: true, doneKey: 'story.home.plots.done.bought' });
         closed.complete();
-        await vi.waitFor(() => expect(scene.sayLines).toHaveBeenCalledWith(['story.home.plots.done.bought']));
+        await menu;
+        expect(scene.sayLines).toHaveBeenCalledWith(['story.home.plots.done.bought']);
         expect(scene.friendPlots.plots).toHaveBeenCalledTimes(2);
+        expect(asked).toHaveLength(2);
         expect(scene.dialogBusy).toBe(false);
     });
 
-    it('a sign closed by its X after a change still reads the slots back', async () => {
-        const { scene, closed } = subject();
+    it('a sign closed by its X after a change reads the slots back and lists them again', async () => {
+        const { scene, closed, asked, pick } = subject();
         const ref = { closed, componentInstance: { changed: true } };
         scene.dialogService.open.mockImplementationOnce(() => ref);
-        call(scene, 'onMapRead', map());
         await call(scene, 'loadFriendPlots');
-        call(scene, 'openAnchor', 'plot-0');
+        scene.friendPlots.plots.mockResolvedValue(read(5));
+        pick('plots', '0', undefined);
+        const menu = call(scene, 'openSign') as Promise<void>;
         await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalled());
         closed.complete();
-        await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
+        await menu;
         expect(scene.friendPlots.plots).toHaveBeenCalledTimes(2);
         expect(scene.sayLines).not.toHaveBeenCalled();
+        // The list again, saying what the server says now.
+        expect(asked.map(question => question.text)).toEqual(['story.camp.sign.prompt', 'story.camp.sign.plots-prompt', 'story.camp.sign.plots-prompt']);
+        expect(asked[2].options[1].label).toBe('story.home.plots.sign.owned|Team 5');
+        expect(scene.dialogBusy).toBe(false);
     });
 
-    it('a sign closed with nothing changed reads nothing and says nothing', async () => {
-        const { scene, closed } = subject();
-        call(scene, 'onMapRead', map());
+    it('a sign closed with nothing changed reads nothing, says nothing, and lists the slots again', async () => {
+        const { scene, closed, asked, pick } = subject();
         await call(scene, 'loadFriendPlots');
-        call(scene, 'openAnchor', 'plot-0');
+        pick('plots', '0', undefined);
+        const menu = call(scene, 'openSign') as Promise<void>;
         await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalled());
-        closed.next({ changed: false });
         closed.complete();
-        await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
+        await menu;
         expect(scene.friendPlots.plots).toHaveBeenCalledTimes(1);
         expect(scene.sayLines).not.toHaveBeenCalled();
+        expect(asked).toHaveLength(3);
     });
 
-    it('My deeds → Visit puts the deed holder below their own sign, once per visit', () => {
+    it('My deeds → Visit puts the deed holder below the host\'s road sign, once per visit', () => {
         const { scene } = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', plotSlot: 2 });
         call(scene, 'onMapRead', map());
         call(scene, 'arriveAtPlotSign');
-        expect(scene.placeLeader).toHaveBeenCalledExactlyOnceWith(FOREST[2].x, FOREST[2].y + CELL_PX);
+        expect(scene.placeLeader).toHaveBeenCalledExactlyOnceWith(ROAD_SIGN.x, ROAD_SIGN.y + CELL_PX);
         expect(scene.player.face).toHaveBeenCalledWith('up');
         // Back out of the host's house, or a second staging: not another arrival.
         call(scene, 'arriveAtPlotSign');
         expect(scene.placeLeader).toHaveBeenCalledOnce();
     });
 
-    it('an ordinary visit, a slot with no sign, or a walk out of the house arrives as before', () => {
+    it('an ordinary visit, a camp with no road sign, or a walk out of the house arrives as before', () => {
         const plain = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328' });
         call(plain.scene, 'onMapRead', map());
         call(plain.scene, 'arriveAtPlotSign');
         const unmapped = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', plotSlot: 1 });
         call(unmapped.scene, 'onMapRead', map());
-        delete unmapped.scene.anchors['plot-1'];
+        delete unmapped.scene.anchors['sign'];
         call(unmapped.scene, 'arriveAtPlotSign');
         const fromRoom = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', plotSlot: 0 });
         fromRoom.scene.arrivedFrom = 'room';
@@ -272,12 +297,13 @@ describe('friend-plot signs on the plot scene', () => {
     });
     describe('a slot\'s own view (option A)', () => {
         it('Look around hands the room scene the slot: the show home while unsold', async () => {
-            const { scene, closed } = subject();
+            const { scene, closed, pick } = subject();
             const enterInterior = walkIn();
             Object.assign(scene, { enterInterior, departing: false, player: { face: vi.fn(), sprite: {} } });
             call(scene, 'onMapRead', map());
             await call(scene, 'loadFriendPlots');
-            call(scene, 'openAnchor', 'plot-2');
+            pick('plots', '2');
+            void call(scene, 'openSign');
             await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalled());
             closed.next({ changed: false, enter: true });
             closed.complete();
@@ -285,7 +311,7 @@ describe('friend-plot signs on the plot scene', () => {
             expect(scene.friendPlots.lot()).toEqual({ slot: 2, room: friendLotRoom(2, null), sold: false, operation: 3, edit: null });
         });
 
-        it('lends the slot the camp its sign stands on, on a camp the 3D view draws (owner 2026-11-05)', async () => {
+        it('lends the slot the camp its road runs through, on a camp the 3D view draws (owner 2026-11-05)', async () => {
             const { scene } = subject();
             const painting = { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 };
             Object.assign(scene, {
@@ -409,7 +435,7 @@ describe('friend-plot signs on the plot scene', () => {
                 await call(scene, 'enterLot', 1);
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
                 scene.plotRead = held(5, true);
-                // Back out at the sign, as the next walk would be.
+                // Back out at the road sign, as the next walk would be.
                 Object.assign(scene, { departing: false });
                 await call(scene, 'enterLot', 1);
                 expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
@@ -447,16 +473,16 @@ describe('friend-plot signs on the plot scene', () => {
                 expect(edit(model)).toBeNull();
             });
 
-            it('a live host\'s road comes from its homeSnap: the signs, the gate, and the lot every peer draws', async () => {
+            it('a live host\'s road comes from its homeSnap: the list, the gate, and the lot every peer draws', async () => {
                 const plots = held(5, true).plots;
                 const visit = { kind: 'live', plotKey: 'peer-9', teamName: 'Team 9', snapshot: { plots: { host: 328, plots } } };
-                const { scene, labels } = subject(visit);
+                const { scene } = subject(visit);
                 enterable(scene);
                 scene.friendPlots.viewerId.set(5);
                 call(scene, 'onMapRead', map());
                 await call(scene, 'loadFriendPlots');
                 expect(call(scene, 'plotHost')).toEqual({ mine: false, userId: 328, teamName: 'Team 9' });
-                expect(labels[1].text).toBe('story.home.plots.sign.owned|Team 5');
+                expect(call(scene, 'plotSignLabel', 1)).toBe('story.home.plots.sign.owned|Team 5');
                 // Only for the viewer block — the slots drawn are the snapshot's.
                 expect(scene.friendPlots.plots).toHaveBeenCalledWith(328);
                 await call(scene, 'enterLot', 1);
@@ -473,7 +499,7 @@ describe('friend-plot signs on the plot scene', () => {
             });
         });
 
-        it('coming back out puts the walker at that slot\'s sign and forgets the slot', async () => {
+        it('coming back out puts the walker at the road sign and forgets the slot', async () => {
             const { scene } = subject();
             call(scene, 'onMapRead', map());
             scene.friendPlots.lot.set({ slot: 1, room: friendLotRoom(1, null), sold: false, operation: 3 });
@@ -488,7 +514,7 @@ describe('friend-plot signs on the plot scene', () => {
                 createStructure: vi.fn(async () => undefined),
             });
             await call(scene, 'onDistrictCreate');
-            expect(scene.placeLeader).toHaveBeenCalledExactlyOnceWith(FOREST[1].x, FOREST[1].y + CELL_PX);
+            expect(scene.placeLeader).toHaveBeenCalledExactlyOnceWith(ROAD_SIGN.x, ROAD_SIGN.y + CELL_PX);
             expect(scene.friendPlots.lot()).toBeNull();
         });
     });

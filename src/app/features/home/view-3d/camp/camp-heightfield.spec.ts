@@ -5,7 +5,6 @@ import { readDistrictMap } from '../../../../core/scenes/district-kit/district-m
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../../../shared/config/camp-3d-pilot.config';
-import { FRIEND_PLOT_SIGNS } from '../../config/friend-plots';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
@@ -205,14 +204,13 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         }
     });
 
-    it('stands spawn, the door, the sign and the three friend-plot signs on finite ground', () => {
+    it('stands spawn, the door and the road sign on finite ground', () => {
         const points = [
             point('spawn'),
             point('house'),
             point('sign'),
-            ...FRIEND_PLOT_SIGNS[camp],
         ];
-        expect(points).toHaveLength(6);
+        expect(points).toHaveLength(3);
         for (const at of points) {
             const world = hf.toWorld(at.x, at.y);
             expect(Number.isFinite(world.y), `(${at.x},${at.y})`).toBe(true);

@@ -11,11 +11,12 @@ import { furniture3dTopWorld } from '../config/furniture-3d-heights.config';
 import { camp3dYardPieces } from '../view-3d/camp/camp-3d-props';
 import { home3dPiece } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpot } from '../view-3d/home/home-3d-models';
-import { FURNITURE_3D_FIT, furniture3dStoodHeight, furniture3dTuck, furniture3dTucks, furniture3dSpotPlan } from './furniture-3d-fit';
+import { FURNITURE_3D_FIT, furniture3dStoodBox, furniture3dTuck, furniture3dTucks, furniture3dSpotPlan, type Furniture3dTuckView } from './furniture-3d-fit';
 
 /**
  * Chairs tuck under tables (part of #4859): a small seat flush against a
- * table's edge, facing it, is DRAWN a little under it. Its cell, and so
+ * table's edge, facing it, is DRAWN a little under it, and a chair taller
+ * than the top only up to the table model's side. Its cell, and so
  * walking, collision and every saved layout, stay its own.
  */
 
@@ -30,14 +31,24 @@ function room(...placed: PlacedItem[]): RoomLayout {
     return { id: 'main', w: 12, h: 10, placed };
 }
 
-/** The seat's model and picture height, as the room asks (`home3dModelSpot`). */
-function seatOf(seat: PlacedItem) {
-    return { modelId: roomModelId(seat.furnitureId)!, maxH: home3dPiece(room(seat), seat)!.h };
+const cw = HOME_3D.cellWorld;
+/** The hair two flush neighbors keep between their models (`footprintFill`). */
+const hair = (1 - FURNITURE_3D_FIT.footprintFill) * cw;
+
+/** How the room stands each piece (`home3dModelSpot`): its model, at its picture's height. */
+function roomView(layout: RoomLayout): Furniture3dTuckView {
+    return { stand: piece => ({ modelId: roomModelId(piece.furnitureId)!, maxH: home3dPiece(layout, piece)!.h }) };
 }
 
 /** The tuck of `seat` in a room holding `others` (and the seat itself, as a placed piece is). */
 function tuckOf(seat: PlacedItem, ...others: PlacedItem[]) {
-    return furniture3dTuck(room(...others, seat), seat, def(seat.furnitureId), seatOf(seat));
+    const layout = room(...others, seat);
+    return furniture3dTuck(layout, seat, def(seat.furnitureId), roomView(layout));
+}
+
+/** A piece's stood box, as the fit audit stands it at rot 0 away from the walls. */
+function audited(id: string) {
+    return furnitureFitAuditRow(def(id))!;
 }
 
 // The 2 × 2 table at (4, 4): its top edge y = 4, its bottom y = 6, its sides x = 4 and x = 6.
@@ -55,18 +66,33 @@ describe('furniture3dTucks: which seats tuck', () => {
     });
 });
 
-describe('furniture3dStoodHeight', () => {
-    it('reads each seat as the fit audit stands it, from its measured box', () => {
-        for (const id of ['rustic_stool', 'stump_chair', 'chair_wood', 'cottage_log_stool']) {
-            const seat = place(id, 3, 3);
-            const plan = furniture3dSpotPlan(room(seat), seat, def(id), false);
-            const audit = furnitureFitAuditRow(def(id))!;
-            expect(furniture3dStoodHeight(id, { w: plan.w, d: plan.d, maxH: audit.pictureH }), id).toBeCloseTo(audit.stood.h, 9);
+describe('furniture3dStoodBox', () => {
+    it('reads each seat and table as the fit audit stands it, from its measured box', () => {
+        for (const id of ['rustic_stool', 'stump_chair', 'chair_wood', 'cottage_log_stool', 'table', 'dining_table']) {
+            const piece = place(id, 3, 3);
+            const plan = furniture3dSpotPlan(room(piece), piece, def(id), false);
+            const audit = audited(id);
+            const box = furniture3dStoodBox(id, { w: plan.w, d: plan.d, maxH: audit.pictureH, ...(plan.topH !== undefined ? { topH: plan.topH } : {}) });
+            expect(box.w, id).toBeCloseTo(audit.stood.w, 9);
+            expect(box.d, id).toBeCloseTo(audit.stood.d, 9);
+            expect(box.h, id).toBeCloseTo(audit.stood.h, 9);
+            expect([box.dx, box.dz], id).toEqual([0, 0]);
         }
     });
 
-    it('with no measured box, is the tallest the fit lets it stand: its picture, or its row\'s height cap when lower', () => {
-        expect(furniture3dStoodHeight('no_such_model', { w: 0.5, d: 0.5, maxH: 0.4 })).toBeCloseTo(0.4 * FURNITURE_3D_FIT.heightAllowance, 9);
+    it('puts the box against the wall its footprint lies on, as the room stands it', () => {
+        const chair = place('chair_wood', 0, 1);
+        const plan = furniture3dSpotPlan(room(chair), chair, def('chair_wood'), false);
+        const box = furniture3dStoodBox('chair_wood', { w: plan.w, d: plan.d, maxH: audited('chair_wood').pictureH, ...(plan.walls ? { walls: plan.walls } : {}) });
+        expect(box.dx).toBeCloseTo(-(plan.w * FURNITURE_3D_FIT.footprintFill - box.w) / 2, 9);
+        expect(box.dz).toBeCloseTo(-(plan.d * FURNITURE_3D_FIT.footprintFill - box.d) / 2, 9);
+    });
+
+    it('with no measured box, is the most the fit lets it take: its whole footprint, as tall as its picture allows', () => {
+        const fill = FURNITURE_3D_FIT.footprintFill;
+        expect(furniture3dStoodBox('no_such_model', { w: 0.5, d: 0.5, maxH: 0.4 })).toEqual({
+            w: 0.5 * fill, d: 0.5 * fill, h: 0.4 * FURNITURE_3D_FIT.heightAllowance, dx: 0, dz: 0,
+        });
     });
 });
 
@@ -118,23 +144,10 @@ describe('furniture3dTuck: Snap mode, whole tiles', () => {
         expect(tuckOf(place('rustic_stool', 4, 3), place('extra_side_table_lamp', 4, 4))).toBeNull();
     });
 
-    it('does not tuck a seat that stands taller than the table\'s top', () => {
-        // The wooden chair stands 1.1 cells, over the crate-high top: its back would go through it.
-        const chair = place('chair_wood', 4, 3);
-        const plan = furniture3dSpotPlan(room(chair), chair, def('chair_wood'), false);
-        const stood = furniture3dStoodHeight('chair_wood', { w: plan.w, d: plan.d, maxH: furnitureFitAuditRow(def('chair_wood'))!.pictureH });
-        expect(stood).toBeGreaterThan(furniture3dTopWorld(def('table'))!);
-        expect(tuckOf(chair, TABLE)).toBeNull();
+    it('tucks a stool exactly as tall as the table\'s top all the way, which is what a stool is held to', () => {
+        expect(audited('pokeball_stool').stood.h).toBeCloseTo(furniture3dTopWorld(def('table'))!, 9);
+        expect(tuckOf(place('pokeball_stool', 4, 3), TABLE)).toEqual({ col: 0, row: shift, under: TABLE.instanceId });
     });
-
-    it('tucks a stool exactly as tall as the table\'s top, which is what a stool is held to', () => {
-        const stool = place('pokeball_stool', 4, 3);
-        const plan = furniture3dSpotPlan(room(stool), stool, def('pokeball_stool'), false);
-        const stood = furniture3dStoodHeight('pokeball_stool', { w: plan.w, d: plan.d, maxH: furnitureFitAuditRow(def('pokeball_stool'))!.pictureH });
-        expect(stood).toBeCloseTo(furniture3dTopWorld(def('table'))!, 9);
-        expect(tuckOf(stool, TABLE)).not.toBeNull();
-    });
-
     it('never tucks a sofa or a bench', () => {
         expect(tuckOf(place('sofa_cozy', 4, 3), TABLE)).toBeNull();
         expect(tuckOf(place('bench', 4, 3), TABLE)).toBeNull();
@@ -143,9 +156,69 @@ describe('furniture3dTuck: Snap mode, whole tiles', () => {
     it('is never its own table, and asks nothing of whether the seat stands in the room (the editor\'s piece in hand)', () => {
         const stool = place('rustic_stool', 4, 3);
         // Not in the room at all.
-        expect(furniture3dTuck(room(TABLE), stool, def('rustic_stool'), seatOf(stool))).toEqual({ col: 0, row: shift, under: TABLE.instanceId });
+        expect(furniture3dTuck(room(TABLE), stool, def('rustic_stool'), roomView(room(TABLE)))).toEqual({ col: 0, row: shift, under: TABLE.instanceId });
         // Its own old placement under the same id is no table to it.
-        expect(furniture3dTuck(room(TABLE, { ...stool, x: 9, y: 9 }), stool, def('rustic_stool'), seatOf(stool))).toEqual({ col: 0, row: shift, under: TABLE.instanceId });
+        expect(furniture3dTuck(room(TABLE, { ...stool, x: 9, y: 9 }), stool, def('rustic_stool'), roomView(room(TABLE)))).toEqual({ col: 0, row: shift, under: TABLE.instanceId });
+    });
+});
+
+describe('furniture3dTuck: a chair taller than the table\'s top', () => {
+    // The wooden chair stands 1.1 cells, over the crate-high top: its back must never go under it.
+    const chair = audited('chair_wood');
+
+    it('stands taller than the top, and is never shrunk for a tuck', () => {
+        expect(chair.stood.h).toBeGreaterThan(furniture3dTopWorld(def('table'))!);
+        const seat = place('chair_wood', 4, 3);
+        const alone = home3dModelSpot(room(seat), seat)!;
+        const tucked = home3dModelSpot(room(TABLE, seat), seat)!;
+        expect(tucked.z).toBeGreaterThan(alone.z);
+        expect({ ...tucked, z: 0 }).toEqual({ ...alone, z: 0 });
+    });
+
+    it('is pulled up until its box meets the table model\'s box, a hair short, short of a full tuck', () => {
+        const table = audited('table');
+        // Seat middle on row 3.5, the table's on row 5: the gap between the two boxes, centered in their footprints.
+        const gap = 1.5 * cw - chair.stood.d / 2 - table.stood.d / 2 - hair;
+        expect(gap).toBeLessThan(shift * cw);
+        const tuck = tuckOf(place('chair_wood', 4, 3), TABLE)!;
+        expect(tuck.col).toBe(0);
+        expect(tuck.row).toBeCloseTo(gap / cw, 9);
+        expect(tuck.under).toBe(TABLE.instanceId);
+    });
+
+    it('stops at a table that fills its footprint after a hair, from every side', () => {
+        const dining = place('dining_table', 4, 4);
+        const near = (cw - chair.stood.d) / 2 + (cw - audited('dining_table').stood.d) / 2 - hair;
+        expect(tuckOf(place('chair_wood', 4, 3), dining)!.row).toBeCloseTo(near / cw, 9);
+        expect(tuckOf(place('chair_wood', 4, 5, { rot: 2 }), dining)!.row).toBeCloseTo(-near / cw, 9);
+        // Turned a quarter its box is turned too: its depth lies across.
+        const across = (cw - chair.stood.d) / 2 + (2 * cw - audited('dining_table').stood.w) / 2 - hair;
+        expect(tuckOf(place('chair_wood', 6, 4, { rot: 1 }), dining)!.col).toBeCloseTo(-across / cw, 9);
+        expect(tuckOf(place('chair_wood', 3, 4, { rot: 3 }), dining)!.col).toBeCloseTo(across / cw, 9);
+    });
+
+    it('against a table the view draws as its picture, stops at that picture\'s whole footprint', () => {
+        const seat = place('chair_wood', 4, 3);
+        const layout = room(TABLE, seat);
+        const view = roomView(layout);
+        const pictured: Furniture3dTuckView = { stand: piece => (piece.instanceId === TABLE.instanceId ? null : view.stand(piece)) };
+        // The 2 × 2 table's picture fills its two cells' depth to `footprintFill`.
+        const near = (cw - chair.stood.d) / 2 + (2 * cw * (1 - FURNITURE_3D_FIT.footprintFill)) / 2 - hair;
+        expect(furniture3dTuck(layout, seat, def('chair_wood'), pictured)!.row).toBeCloseTo(near / cw, 9);
+    });
+
+    it('is not moved when its box is already a hair from the table\'s', () => {
+        const seat = place('chair_wood', 4, 3);
+        const chess = place('chess_table', 4, 4);
+        const layout = room(chess, seat);
+        // A seat filling its cell, beside a one-cell-deep table filling its own: the two keep only the hair.
+        const full: Furniture3dTuckView = { stand: () => null };
+        expect(furniture3dTuck(layout, seat, def('chair_wood'), full)).toBeNull();
+    });
+
+    it('still does not tuck facing away, or under a tall bar table', () => {
+        expect(tuckOf(place('chair_wood', 4, 6), TABLE)).toBeNull();
+        expect(tuckOf(place('chair_wood', 4, 3), place('spinda_juice_bar', 4, 4))).toBeNull();
     });
 });
 

@@ -1,7 +1,11 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { CampFlame, FIRE_COLOURS } from './camp-3d-flame';
 import type { CampFireClock, CampFireParticles } from './camp-3d-fire-host';
+
+export { FIRE_COLOURS } from './camp-3d-flame';
 
 /**
  * The camp's 3D effects chunk: asked for by `Camp3dScene.loadVfx` the first
@@ -11,21 +15,21 @@ import type { CampFireClock, CampFireParticles } from './camp-3d-fire-host';
  * (`camp-3d-fire-host.ts`), so its light is in the scene's light count from
  * the first frame; this is what joins a standing fire when it lands.
  *
- * A fire's particles (`campFireParticles`, owner 2026-11-04), every number
- * in `CAMP_3D_VFX.fire`: flame points rising off the logs, embers that
- * climb higher, and a few soft smoke puffs.
+ * A fire's layers (`campFireParticles`), one draw each, every number in
+ * `CAMP_3D_VFX`:
  *
- * The flames are ALPHA-blended, not added (owner 2026-11-04: at Medium the
- * fire read as a white-hot blob under bloom). Forty-odd additive points
- * over one small disc summed far past 1 in every channel, and the tone
- * map and bloom turned the sum white. Blended, the overlap converges on
- * the flame's own color, a warm yellow at the root to orange and a deep
- * red at the tips, mildly over 1 (`FLAME_GAIN`) so the bloom still
- * catches it orange. Only the tiny embers stay additive.
+ * - **the flame** (`CampFlame`, `camp-3d-flame.ts`, the campfire flame
+ *   ticket): a few lens-facing tongues drawn by a noise shader, a warm root,
+ *   an orange body and dark tips. It replaced 46 alpha-blended point sprites
+ *   the owner turned down as a blob, at the same one draw.
+ * - **embers** that climb higher, the only additive layer: tiny points that
+ *   never stack (owner 2026-11-04: at Medium an added fire read as a
+ *   white-hot blob under bloom).
+ * - **a few soft smoke puffs**.
  *
- * All of it animates in the vertex shader off the fire's one time uniform
- * (`CampFireClock`). Reduced motion holds the flames in one still shape, and
- * the embers and smoke, which would hang frozen in the air, are not drawn.
+ * All of it animates off the fire's one time uniform (`CampFireClock`).
+ * Reduced motion holds the flame in one still shape, and the embers and
+ * smoke, which would hang frozen in the air, are not drawn.
  */
 
 const FIRE_VERTEX = /* glsl */ `
@@ -39,37 +43,17 @@ void main() {
     vSeed = seed;
     vec3 p = position;
     float a = seed * 40.0 + uTime * (1.0 + seed);
-    if (uMode == 0) p.xz *= 1.0 - life * 0.75;
     p.x += sin(a) * uSpread * life;
     p.z += cos(a * 1.3) * uSpread * life;
     p.y += life * uRise;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    float size = uMode == 0 ? (1.0 - life * 0.55) : uMode == 2 ? (0.5 + life * 1.6) : 1.0;
+    float size = uMode == 2 ? (0.5 + life * 1.6) : 1.0;
     gl_PointSize = uSize * size * uPx / -mv.z;
 }
 `;
 
-/**
- * The flame's colours, linear RGB: a warm yellow root, an orange body and
- * a deep red tip, never white. Over 1 only by `FLAME_GAIN`, so the bloom
- * (threshold `CAMP_3D.post.bloom.threshold`) picks the flame up in its own
- * hue. Exported for the spec, which holds them to a fire's hue.
- */
-export const FIRE_COLOURS = {
-    root: [1.0, 0.62, 0.16],
-    body: [1.0, 0.36, 0.05],
-    tip: [0.62, 0.1, 0.02],
-    flameGain: 1.25,
-    ember: [1.0, 0.45, 0.08],
-    emberGain: 2.0,
-} as const;
-
 const vec = (rgb: readonly number[]) => rgb.map(v => v.toFixed(3)).join(', ');
-const FLAME_ROOT = vec(FIRE_COLOURS.root);
-const FLAME_BODY = vec(FIRE_COLOURS.body);
-const FLAME_TIP = vec(FIRE_COLOURS.tip);
-const FLAME_GAIN = FIRE_COLOURS.flameGain.toFixed(3);
 const EMBER = vec(FIRE_COLOURS.ember);
 const EMBER_GAIN = FIRE_COLOURS.emberGain.toFixed(3);
 
@@ -82,13 +66,7 @@ void main() {
     float soft = smoothstep(0.5, 0.0, d);
     vec3 c;
     float a;
-    if (uMode == 0) {
-        vec3 root = vec3(${FLAME_ROOT});
-        vec3 body = vec3(${FLAME_BODY});
-        vec3 tip = vec3(${FLAME_TIP});
-        c = mix(mix(root, body, smoothstep(0.0, 0.35, vLife)), tip, smoothstep(0.35, 0.9, vLife)) * ${FLAME_GAIN};
-        a = smoothstep(0.5, 0.15, d) * (1.0 - vLife) * 0.85;
-    } else if (uMode == 1) {
+    if (uMode == 1) {
         c = vec3(${EMBER}) * ${EMBER_GAIN};
         a = smoothstep(0.5, 0.1, d) * (1.0 - vLife) * step(0.15, fract(vSeed * 13.0 + uTime * 3.0));
     } else {
@@ -99,18 +77,12 @@ void main() {
 }
 `;
 
-type FireMode = 0 | 1 | 2;
+/** The point layers: the embers (1) and the smoke (2). */
+type FireMode = 1 | 2;
 
 /** A seeded spread of points on a disc: the same fire every visit, never the gameplay RNG. */
 function discPoints(count: number, radius: number, seed: number): THREE.BufferGeometry {
-    let state = seed >>> 0;
-    const next = (): number => {
-        state = (state + 0x6d2b79f5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const next = mulberry32(seed);
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -125,27 +97,33 @@ function discPoints(count: number, radius: number, seed: number): THREE.BufferGe
     return geometry;
 }
 
-/** A fire's flames, embers and smoke, on the fire's clock. */
+/** A fire's flame, embers and smoke, on the fire's clock: one draw each. */
 class CampFireParticleSets implements CampFireParticles {
-    readonly points: THREE.Points[] = [];
+    readonly flame: CampFlame;
+    private readonly points: THREE.Points[] = [];
 
     constructor(seed: number, private readonly clock: CampFireClock) {
         const config = CAMP_3D_VFX.fire;
         const k = config.scale;
-        const { flames, embers, smoke } = config;
-        this.addPoints(0, discPoints(flames.count, flames.radius * k, seed), flames.size * k, flames.rise * k, flames.speed, flames.spread * k, THREE.NormalBlending, 0);
+        const { flame, embers, smoke } = config;
+        this.flame = new CampFlame({ kind: flame.kind, size: flame.size * k, seed, time: clock.time });
+        this.flame.mesh.name = 'camp-3d-fire-flames';
         this.addPoints(1, discPoints(embers.count, embers.radius * k, seed + 1), embers.size * k, embers.rise * k, embers.speed, embers.spread * k, THREE.AdditiveBlending, 0);
         this.addPoints(2, discPoints(smoke.count, smoke.radius * k, seed + 2), smoke.size * k, smoke.rise * k, smoke.speed, smoke.spread * k, THREE.NormalBlending, smoke.lift * k);
     }
 
-    /** The flames while lit; the embers and smoke too, unless motion is held. */
+    get layers(): readonly THREE.Object3D[] {
+        return [this.flame.mesh, ...this.points];
+    }
+
+    /** The flame while lit; the embers and smoke too, unless motion is held. */
     show(alive: boolean, still: boolean): void {
-        this.points.forEach((points, mode) => {
-            points.visible = alive && (mode === 0 || !still);
-        });
+        this.flame.mesh.visible = alive;
+        for (const points of this.points) points.visible = alive && !still;
     }
 
     dispose(): void {
+        this.flame.dispose();
         for (const points of this.points) {
             points.geometry.dispose();
             (points.material as THREE.Material).dispose();
@@ -176,7 +154,7 @@ class CampFireParticleSets implements CampFireParticles {
             blending,
         });
         const points = new THREE.Points(geometry, material);
-        points.name = `camp-3d-fire-${['flames', 'embers', 'smoke'][mode]}`;
+        points.name = `camp-3d-fire-${mode === 1 ? 'embers' : 'smoke'}`;
         points.position.y = lift;
         points.frustumCulled = false;
         points.renderOrder = 5;
@@ -184,7 +162,7 @@ class CampFireParticleSets implements CampFireParticles {
     }
 }
 
-/** A fire's particles, seeded so each fire flickers out of step, on the fire's own clock (`CampFire.addParticles`). */
+/** A fire's flame and particles, seeded so each fire licks out of step, on the fire's own clock (`CampFire.addParticles`). */
 export function campFireParticles(seed: number, clock: CampFireClock): CampFireParticles {
     return new CampFireParticleSets(seed, clock);
 }

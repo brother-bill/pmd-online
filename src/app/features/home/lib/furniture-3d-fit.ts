@@ -1,5 +1,6 @@
 import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
+import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { headingToQuarterTurn } from '../../../shared/lib/grid/heading';
 import { isOutdoorRoom } from '../../../shared/lib/home-draw/yard-ground';
 import { footprintSize, poseHeading, surfaceHostAt, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
@@ -49,7 +50,8 @@ export const FURNITURE_3D_FIT = {
     /**
      * How far a small seat flush against a table's edge is drawn in under
      * it, cells (`furniture3dTuck`): its model's spot moves this much
-     * towards the table, and its cell stays where it was.
+     * towards the table, and its cell stays where it was. A seat taller
+     * than the table's top moves no further than the table model's side.
      */
     tuckCells: 0.35,
 } as const;
@@ -176,6 +178,21 @@ export function furniture3dFit(
     return { scale, press, stretchX: stretch(spot.w, size.x), stretchZ: stretch(spot.d, size.z) };
 }
 
+/** The fit of a model that stands at its own size: nothing scaled, pressed or stretched. */
+export const FURNITURE_3D_OWN_SIZE_FIT: Furniture3dFitResult = { scale: 1, press: 1, stretchX: 1, stretchZ: 1 };
+
+/**
+ * Does this model stand at its own size, in the room and the yard alike
+ * (its fit row's `ownSize`, on a registry row that carries a size: the
+ * fence, whose posts are tuned to share)? Its registry row's `scale` stands
+ * it, centered on its footprint, and the fit leaves it as it is
+ * (`FURNITURE_3D_OWN_SIZE_FIT`). The room fitted the fence to its cell
+ * until #4859's scale standard, so a fence there stood 0.62 of a yard one.
+ */
+export function furniture3dOwnSize(modelId: string, registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): boolean {
+    return furniture3dFitRow(modelId).ownSize === true && registry[modelId] !== undefined && registry[modelId].fitted !== true;
+}
+
 /**
  * Where a fitted model's box stands off its footprint's middle, world units
  * (+x right, +z towards the open front): centered, or against each wall in
@@ -255,18 +272,36 @@ export function furniture3dTucks(def: Pick<FurnitureDef, 'id' | 'layer' | 'inter
 }
 
 /**
- * How tall `modelId` stands on `spot`, world units, by the one fit rule
- * (`furniture3dFit`) over its measured box (`FURNITURE_MODEL_BOUNDS`),
- * turned by its row's `yaw` and the spot's heading as `home3dStandModel`
- * turns it. With no measured box, the tallest the fit lets it stand:
- * its picture's height allowance, or its row's `heightCells` when lower.
+ * A model's box as it stands on its footprint, world units, on the plan's
+ * axes: its width (x), depth (z) and height, and its middle off the
+ * footprint's middle (`dx`, `dz`: against the walls the spot lies on,
+ * `furniture3dAnchorShift`).
  */
-export function furniture3dStoodHeight(modelId: string, spot: Furniture3dFitSpot): number {
+export interface Furniture3dStoodBox {
+    readonly w: number;
+    readonly d: number;
+    readonly h: number;
+    readonly dx: number;
+    readonly dz: number;
+}
+
+/**
+ * How `modelId` stands on `spot`, with no three.js: its measured box
+ * (`FURNITURE_MODEL_BOUNDS`), turned by its row's `yaw` and the spot's
+ * heading as `home3dStandModel` turns it, through the one fit rule
+ * (`furniture3dFit`) and the wall anchor. With no measured box, or for a
+ * model at its own size (`furniture3dOwnSize`), the most it may take: its
+ * whole footprint (to `footprintFill`), as tall as its picture's allowance
+ * or its row's `heightCells` when lower.
+ */
+export function furniture3dStoodBox(modelId: string, spot: Furniture3dFitSpot & { readonly walls?: Furniture3dWalls }): Furniture3dStoodBox {
     const row = furniture3dFitRow(modelId);
     const bounds = FURNITURE_MODEL_BOUNDS[modelId];
-    if (!bounds) {
+    if (!bounds || furniture3dOwnSize(modelId)) {
         const picture = spot.maxH * FURNITURE_3D_FIT.heightAllowance;
-        return row.heightCells !== undefined ? Math.min(picture, row.heightCells * HOME_3D.cellWorld) : picture;
+        const h = row.heightCells !== undefined ? Math.min(picture, row.heightCells * HOME_3D.cellWorld) : picture;
+        const fill = FURNITURE_3D_FIT.footprintFill;
+        return { w: spot.w * fill, d: spot.d * fill, h, dx: 0, dz: 0 };
     }
     const [x, y, z] = [0, 1, 2].map(i => bounds.max[i] - bounds.min[i]);
     // The row's yaw, then the heading: the box on the plan is the turned box's bounds.
@@ -279,7 +314,10 @@ export function furniture3dStoodHeight(modelId: string, spot: Furniture3dFitSpot
     const plan = turned(yawed.x, yawed.z, ((spot.heading ?? 0) * Math.PI) / 180);
     const size = { x: plan.x, y, z: plan.z };
     const fit = furniture3dFit(size, spot, row);
-    return size.y * fit.scale * fit.press;
+    const w = size.x * fit.scale * fit.stretchX;
+    const d = size.z * fit.scale * fit.stretchZ;
+    const shift = furniture3dAnchorShift(spot, { w, d }, row.anchor);
+    return { w, d, h: size.y * fit.scale * fit.press, dx: shift.dx, dz: shift.dz };
 }
 
 /** A seat's tuck (`furniture3dTuck`): its model spot's move on the grid, in cells, and the table it tucks under. */
@@ -320,13 +358,33 @@ function frontFacing(seat: GridBox, table: GridBox, quarter: 0 | 1 | 2 | 3): { d
     }
 }
 
-/** What a tuck reads besides the room: the seat's model and picture height as the view stands it, and the furniture lookup. */
-export interface Furniture3dTuckSeat {
-    /** The seat's model (the yard's slot may differ from the room's). */
-    readonly modelId: string;
-    /** The seat's 2D picture's height, world units: the spot's `maxH`. */
-    readonly maxH: number;
+/**
+ * How a view stands a piece as a model (`furniture3dTuck` reads the seat's
+ * and its table's): its model and its 2D picture's height in world units
+ * (the spot's `maxH`), or null for a piece it draws as its picture.
+ */
+export type Furniture3dStandOf = (item: PlacedItem) => { readonly modelId: string; readonly maxH: number } | null;
+
+/** What a tuck reads besides the room: how the view stands each piece, and the furniture lookup. */
+export interface Furniture3dTuckView {
+    readonly stand: Furniture3dStandOf;
     readonly defs?: (furnitureId: string) => FurnitureDef | undefined;
+}
+
+/** A piece's stood box as `view` stands it in `room`, its middle on the grid in world units. */
+function standingBox(room: RoomLayout, item: PlacedItem, def: FurnitureDef, view: Furniture3dTuckView): Furniture3dStoodBox & { readonly x: number; readonly z: number } {
+    const plan = furniture3dSpotPlan(room, item, def, false);
+    const stand = view.stand(item);
+    const fill = FURNITURE_3D_FIT.footprintFill;
+    // A piece drawn as its picture fills its footprint: the most it may take.
+    const box: Furniture3dStoodBox = stand
+        ? furniture3dStoodBox(stand.modelId, {
+            w: plan.w, d: plan.d, maxH: stand.maxH, heading: poseHeading(item),
+            ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
+            ...(plan.walls ? { walls: plan.walls } : {}),
+        })
+        : { w: plan.w * fill, d: plan.d * fill, h: Infinity, dx: 0, dz: 0 };
+    return { ...box, x: plan.col * HOME_3D.cellWorld + box.dx, z: plan.row * HOME_3D.cellWorld + box.dz };
 }
 
 /**
@@ -335,24 +393,33 @@ export interface Furniture3dTuckSeat {
  * A seat that tucks (`furniture3dTucks`), its front edge (by its nearest
  * quarter-turn) flush against the edge of a table-class piece in `room`
  * (`furniture3dIsTable`, never a tall one), the two overlapping sideways by
- * at least half the seat's width, moves its model's spot
- * `FURNITURE_3D_FIT.tuckCells` towards the table. Only while it stays under
- * the table's top: a seat that stands taller than that top
- * (`furniture3dStoodHeight` against `furniture3dTopWorld`) is not tucked
- * at all. Of two tables at its front, the one it overlaps most wins.
+ * at least half the seat's width, moves its model's spot towards the
+ * table. Of two tables at its front, the one it overlaps most wins.
+ *
+ * How far:
+ *  - a seat no taller than the table's top (`furniture3dTopWorld`: a
+ *    stool, a stump chair) goes under it by `FURNITURE_3D_FIT.tuckCells`;
+ *  - a seat taller than that top (a chair with a back) is capped so its
+ *    model's box stops at the table model's box (`furniture3dStoodBox`,
+ *    each as `view` stands it), the hair short of it that flush neighbors
+ *    keep: it is pulled up to the table and its back never goes under the
+ *    top (owner's call, 2026-11-24). It is never shrunk for it. A seat
+ *    already that close is not moved.
  *
  * Drawing only: the placement, its cell, walking and collision are the
  * seat's own, so no layout an older build reads changes. `item` need not
  * stand in `room` (the editor's piece in hand); a placement with its
- * instance id is never its own table. `seat` is its model and picture
- * height as the view asks for them (`home3dModelSpot`, `yardModelSlot`).
+ * instance id is never its own table.
  */
-export function furniture3dTuck(room: RoomLayout, item: PlacedItem, def: FurnitureDef, seat: Furniture3dTuckSeat): Furniture3dTuck | null {
+export function furniture3dTuck(room: RoomLayout, item: PlacedItem, def: FurnitureDef, view: Furniture3dTuckView): Furniture3dTuck | null {
     if (!furniture3dTucks(def)) return null;
-    const defs = seat.defs ?? getFurnitureDef;
+    const defs = view.defs ?? getFurnitureDef;
     const box = gridBox(def, item);
     const quarter = headingToQuarterTurn(poseHeading(item));
-    let best: { readonly tuck: Furniture3dTuck; readonly overlap: number; readonly topH: number } | null = null;
+    let best: {
+        readonly table: PlacedItem; readonly tableDef: FurnitureDef; readonly topH: number;
+        readonly dCol: number; readonly dRow: number; readonly overlap: number;
+    } | null = null;
     for (const other of room.placed) {
         if (other.instanceId === item.instanceId) continue;
         const table = defs(other.furnitureId);
@@ -362,12 +429,23 @@ export function furniture3dTuck(room: RoomLayout, item: PlacedItem, def: Furnitu
         const front = frontFacing(box, gridBox(table, other), quarter);
         if (Math.abs(front.gap) > FLUSH_EPSILON || front.overlap < 0.5 - FLUSH_EPSILON) continue;
         if (best && best.overlap >= front.overlap) continue;
-        const shift = FURNITURE_3D_FIT.tuckCells;
-        best = { tuck: { col: front.dCol * shift + 0, row: front.dRow * shift + 0, under: other.instanceId }, overlap: front.overlap, topH };
+        best = { table: other, tableDef: table, topH, dCol: front.dCol, dRow: front.dRow, overlap: front.overlap };
     }
     if (!best) return null;
-    // The seat's top under the table's: as tall as its model stands on its own footprint.
-    const plan = furniture3dSpotPlan(room, item, def, false);
-    const stood = furniture3dStoodHeight(seat.modelId, { w: plan.w, d: plan.d, maxH: seat.maxH, heading: poseHeading(item), ...(plan.topH !== undefined ? { topH: plan.topH } : {}) });
-    return stood <= best.topH + FLUSH_EPSILON ? best.tuck : null;
+    const full = FURNITURE_3D_FIT.tuckCells * HOME_3D.cellWorld;
+    const seat = standingBox(room, item, def, view);
+    let reach = full;
+    if (seat.h > best.topH + FLUSH_EPSILON) {
+        // Taller than the top: only as far as the table model's near side.
+        const table = standingBox(room, best.table, best.tableDef, view);
+        const across = best.dCol !== 0;
+        const seatFront = (across ? seat.x * best.dCol + seat.w / 2 : seat.z * best.dRow + seat.d / 2);
+        const tableNear = (across ? table.x * best.dCol - table.w / 2 : table.z * best.dRow - table.d / 2);
+        // The hair two flush neighbors keep between them (`footprintFill`), so their faces never meet.
+        const hair = (1 - FURNITURE_3D_FIT.footprintFill) * HOME_3D.cellWorld;
+        reach = Math.min(full, tableNear - seatFront - hair);
+    }
+    if (!(reach > FLUSH_EPSILON)) return null;
+    const cells = reach / HOME_3D.cellWorld;
+    return { col: best.dCol * cells + 0, row: best.dRow * cells + 0, under: best.table.instanceId };
 }

@@ -5,6 +5,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { CampFire, CampLazyFireVfx, type CampFireVfxChunk } from './camp-3d-fire-host';
+import { CampFlame, flameTongues } from './camp-3d-flame';
 import * as Camp3dVfx from './camp-3d-vfx';
 import { FIRE_COLOURS } from './camp-3d-vfx';
 
@@ -12,8 +13,9 @@ import { FIRE_COLOURS } from './camp-3d-vfx';
  * The campfire's look (owner 2026-11-04: at Medium it read as a white-hot
  * blob under bloom). A warm fire that flickers, and a static glow under
  * reduced motion. Its light and glow are the camp chunk's
- * (`camp-3d-fire-host.ts`); its flames, embers and smoke are the effects
- * chunk's (`camp-3d-vfx.ts`), joining the fire when that lands.
+ * (`camp-3d-fire-host.ts`); its flame (`camp-3d-flame.ts`), embers and
+ * smoke are the effects chunk's (`camp-3d-vfx.ts`), joining the fire when
+ * that lands.
  */
 
 /** A fire with its particles, as the effects chunk dresses it once it lands. */
@@ -23,7 +25,10 @@ function litFire(): CampFire {
     return fire;
 }
 
-const byName = (fire: CampFire, name: string) => fire.group.getObjectByName(`camp-3d-fire-${name}`) as THREE.Points;
+const byName = (fire: CampFire, name: string) => fire.group.getObjectByName(`camp-3d-fire-${name}`) as THREE.Mesh | THREE.Points;
+
+/** A drawn layer of the fire: the flame's mesh or a point set (the glow is a sprite, neither). */
+const isLayer = (object: THREE.Object3D) => object instanceof THREE.Mesh || object instanceof THREE.Points;
 
 /** Hue in degrees and saturation of a linear RGB triple. */
 function hueSat([r, g, b]: readonly number[]): { hue: number; sat: number } {
@@ -35,7 +40,7 @@ function hueSat([r, g, b]: readonly number[]): { hue: number; sat: number } {
 }
 
 describe('CampFire', () => {
-    it('blends its flames rather than adding them, so their overlap converges on the flame colour instead of summing to white', () => {
+    it('blends its flame rather than adding it, so where tongues overlap the flame colour shows instead of a sum to white', () => {
         const fire = litFire();
         const flames = byName(fire, 'flames').material as THREE.ShaderMaterial;
         expect(flames.blending).toBe(THREE.NormalBlending);
@@ -58,6 +63,10 @@ describe('CampFire', () => {
         expect(Math.max(...root)).toBeGreaterThan(CAMP_3D.post.bloom.threshold);
         expect(root[2]).toBeLessThan(CAMP_3D.post.bloom.threshold * 0.5);
         expect(FIRE_COLOURS.flameGain).toBeLessThanOrEqual(1.5);
+        // The body and the tips stay under the root: the brightest flame pixel is the root's.
+        for (const [rgb, gain] of [[FIRE_COLOURS.body, FIRE_COLOURS.bodyGain], [FIRE_COLOURS.tip, FIRE_COLOURS.tipGain]] as const) {
+            expect(Math.max(...rgb.map(v => v * gain))).toBeLessThanOrEqual(Math.max(...root));
+        }
     });
 
     it('burns by the time of day\'s blend: half way into the night, half way between the two factors', () => {
@@ -128,7 +137,7 @@ describe('CampFire', () => {
         expect(lights).toBe(1);
         // Dressed once: a second landing adds nothing.
         fire.addParticles(Camp3dVfx);
-        expect(fire.group.children.filter(child => child instanceof THREE.Points)).toHaveLength(3);
+        expect(fire.group.children.filter(isLayer)).toHaveLength(3);
         fire.dispose();
     });
 
@@ -139,6 +148,109 @@ describe('CampFire', () => {
         fire.addParticles({ campFireParticles: made });
         expect(made).not.toHaveBeenCalled();
         expect(fire.hasParticles).toBe(false);
+    });
+});
+
+describe('CampFlame', () => {
+    const time = () => ({ value: 0 });
+
+    it('is one draw for every kind: one mesh, one card of four corners a tongue', () => {
+        for (const kind of Object.keys(CAMP_3D_VFX.flame.kinds) as (keyof typeof CAMP_3D_VFX.flame.kinds)[]) {
+            const flame = new CampFlame({ kind, size: 0.5, seed: 3, time: time() });
+            const group = new THREE.Group().add(flame.mesh);
+            let draws = 0;
+            group.traverse(object => {
+                if (isLayer(object)) draws++;
+            });
+            expect(draws, kind).toBe(1);
+            const tongues = CAMP_3D_VFX.flame.kinds[kind].tongues;
+            expect(flame.mesh.geometry.getAttribute('position').count, kind).toBe(tongues * 4);
+            expect(flame.mesh.geometry.index!.count, kind).toBe(tongues * 6);
+            flame.dispose();
+            expect(flame.mesh.parent).toBeNull();
+        }
+    });
+
+    it('takes a size: every tongue scales with it, the middle one exactly that tall, and none taller', () => {
+        for (const kind of ['campfire', 'torch', 'lantern'] as const) {
+            const small = flameTongues(kind, 0.1, 7);
+            const big = flameTongues(kind, 0.5, 7);
+            expect(big.at(-1)!.height, kind).toBeCloseTo(0.5, 9);
+            for (const [i, tongue] of big.entries()) {
+                expect(tongue.height, kind).toBeLessThanOrEqual(0.5);
+                expect(tongue.height, kind).toBeCloseTo(small[i].height * 5, 9);
+                expect(tongue.halfWidth, kind).toBeCloseTo(small[i].halfWidth * 5, 9);
+                expect(tongue.x, kind).toBeCloseTo(small[i].x * 5, 9);
+            }
+        }
+    });
+
+    it('lays the ring out beside and behind the middle tongue, which is drawn last, in front, and hottest', () => {
+        const tongues = flameTongues('campfire', 1, 1);
+        const middle = tongues.at(-1)!;
+        expect([middle.x, middle.z, middle.heat]).toEqual([0, 0, 1]);
+        const ring = tongues.slice(0, -1);
+        expect(ring).toHaveLength(CAMP_3D_VFX.flame.kinds.campfire.tongues - 1);
+        // Both sides of the view, every one behind, far to near.
+        expect(ring.some(t => t.x < 0) && ring.some(t => t.x > 0)).toBe(true);
+        for (const tongue of ring) {
+            expect(tongue.z).toBeLessThan(0);
+            expect(tongue.heat).toBeLessThan(1);
+        }
+        expect(ring.map(t => t.z)).toEqual([...ring.map(t => t.z)].sort((a, b) => a - b));
+        // A lantern is the middle tongue alone.
+        expect(flameTongues('lantern', 1, 1)).toHaveLength(1);
+    });
+
+    it('is the same flame for the same seed, and another for another seed', () => {
+        expect(flameTongues('campfire', 1, 4)).toEqual(flameTongues('campfire', 1, 4));
+        expect(flameTongues('campfire', 1, 4)).not.toEqual(flameTongues('campfire', 1, 5));
+    });
+
+    it('licks by its clock uniform alone, and is blended, unlit, out of the depth buffer and out of the shadows', () => {
+        const clock = time();
+        const flame = new CampFlame({ kind: 'torch', size: 0.2, seed: 1, time: clock });
+        const material = flame.mesh.material;
+        expect(material.uniforms['uTime']).toBe(clock);
+        // No wall clock in the shader or the class: the frozen capture clock drives it through `step`.
+        expect(material.vertexShader + material.fragmentShader).not.toMatch(/Date|performance/);
+        expect(material.blending).toBe(THREE.NormalBlending);
+        expect(material.transparent).toBe(true);
+        expect(material.depthWrite).toBe(false);
+        expect(material).toBeInstanceOf(THREE.ShaderMaterial);
+        expect(flame.mesh.castShadow).toBe(false);
+        expect(flame.mesh.userData['castsNoShadow']).toBe(true);
+        // Crisp edges: one pixel of antialiasing off the field's own derivative, not a soft falloff.
+        expect(material.fragmentShader).toContain('fwidth');
+        flame.dispose();
+    });
+
+    it('bakes FIRE_COLOURS into its shader: the root at its gain, the body and tips under it, never white', () => {
+        const flame = new CampFlame({ kind: 'campfire', size: 0.5, seed: 1, time: time() });
+        const vectors = [...flame.mesh.material.fragmentShader.matchAll(/vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)/g)]
+            .map(match => match.slice(1, 4).map(Number));
+        const root = FIRE_COLOURS.root.map(v => Number((v * FIRE_COLOURS.flameGain).toFixed(3)));
+        expect(vectors).toContainEqual(root);
+        for (const rgb of vectors) {
+            const { hue, sat } = hueSat(rgb);
+            expect(hue, `${rgb}`).toBeLessThanOrEqual(45);
+            expect(sat, `${rgb}`).toBeGreaterThan(0.8);
+            expect(Math.max(...rgb)).toBeLessThanOrEqual(Math.max(...root));
+        }
+        flame.dispose();
+    });
+
+    it('holds one still shape under reduced motion: the fire hands it a clock stopped at 0', () => {
+        const fire = litFire();
+        const flame = byName(fire, 'flames') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        fire.step(2.5, false);
+        expect(flame.material.uniforms['uTime'].value).toBe(2.5);
+        fire.step(3.7, true);
+        expect(flame.material.uniforms['uTime'].value).toBe(0);
+        fire.step(9.1, true);
+        expect(flame.material.uniforms['uTime'].value).toBe(0);
+        expect(flame.visible).toBe(true);
+        fire.dispose();
     });
 });
 

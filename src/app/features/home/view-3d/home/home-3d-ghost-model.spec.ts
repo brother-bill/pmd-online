@@ -242,4 +242,29 @@ describe('the room stands the ghost as it stands the placed piece', () => {
         expect(holder.position.y).toBeCloseTo(top);
         room.dispose();
     });
+
+    it('lays the ghost model\'s contact shadow under its base, as the room lays the placed piece\'s (owner 2026-11-23: a pot floating over its shadow)', async () => {
+        const room = build({ ...ROOM, placed: [] });
+        const tall: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: 'plant_tall', x: 3, y: 1, rot: 0, layer: 'object' };
+        const piece = home3dPiece(ROOM, tall)!;
+        const spot = home3dModelSpot(ROOM, tall)!;
+        const ghosts: Home3dGhostModels = () => ({
+            key: home3dModelShapeKey(spot),
+            stand: () => Promise.resolve(room.standGhostModel(clone('plant_tall.glb').model, spot)),
+            place: holder => room.placeGhostModel(holder, spot),
+        });
+        const cursor = new Home3dCursor(ROOM, noArt, ghosts);
+        cursor.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 1 }, 1, 2), valid: true, ghost: { piece, art: null, item: tall } });
+        // While the model is on its way, the picture's blob, on the picture's contact line.
+        const picture = piece.kind === 'card' ? piece.shadow! : null;
+        expect(cursor.ghostShadow!.position.z).toBeCloseTo(picture!.z, 6);
+        await settle();
+        expect(cursor.ghostKind).toBe('model');
+        const base = new THREE.Box3().setFromObject(cursor.ghostObject!).getCenter(new THREE.Vector3());
+        expect(cursor.ghostShadow!.position.x).toBeCloseTo(base.x, 6);
+        expect(cursor.ghostShadow!.position.z).toBeCloseTo(base.z, 6);
+        expect(picture!.z - base.z).toBeGreaterThan(0.6 * HOME_3D.cellWorld);
+        cursor.dispose();
+        room.dispose();
+    });
 });

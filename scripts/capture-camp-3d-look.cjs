@@ -258,12 +258,19 @@ async function stageLitYard(page, terrain) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD });
     await openPlot(page);
-    // Decorate from the yard walks in and opens the editor on the Yard.
-    await page.keyboard.press('f');
-    await page.waitForFunction(() => {
+    // Decorate from the yard walks in and opens the editor on the Yard. The
+    // plot can take its first keys before it listens under SwiftShader, so
+    // press again until the editor is up.
+    const editorUp = () => {
         const s = window.__pmdTestApi.homeEditor.state();
         return s.open && s.roomId === 'yard';
-    }, undefined, { timeout: 60_000 });
+    };
+    for (let tries = 0; ; tries++) {
+        await page.keyboard.press('f');
+        const up = await page.waitForFunction(editorUp, undefined, { timeout: 15_000 }).then(() => true, () => false);
+        if (up) break;
+        if (tries >= 3) throw new Error(`${terrain}: F did not open the yard editor`);
+    }
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();
@@ -315,7 +322,10 @@ async function camp(browser, terrain, results) {
         });
         let pieces = 0;
         if (LIT) {
-            await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) sessionStorage.setItem('camp-look-renderer', '2d'); } catch {}` });
+            // Init scripts run in the order they were added, so `INIT` has
+            // already stored 3D for this first load: store 2D here too, or the
+            // staging visit opens the 3D camp and F never opens the yard editor.
+            await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
             await auto.bootToHub(page);
             pieces = await stageLitYard(page, terrain);
             // Back in 3D on the same save: the page's clock starts again at 0 here.

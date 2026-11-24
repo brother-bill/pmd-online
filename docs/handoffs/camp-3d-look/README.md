@@ -162,7 +162,11 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3
 node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/before spring forest --lit
 ```
 
-Then add their rows here. Before trusting the clock, run one shot twice
+Then add their rows here. The Forest (day, golden, night) and the Spring's
+lit yard (day, golden, night) were taken from `main` at f43c458d8 for the
+flame ticket, in [`before-flame/`](before-flame/) (see
+[flame.md](flame.md)); `--lit` needed a fix to the script first. Before
+trusting the clock, run one shot twice
 into two folders and `cmp` the JPEGs. One thing could keep two runs apart:
 a Pokémon card's animation runs from the moment its role started
 (`PmdBillboard.play`), which is real time, so a leader that walked in

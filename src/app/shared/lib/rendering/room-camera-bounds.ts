@@ -47,3 +47,26 @@ export function roomCameraBounds(room: WorldRect, view: CameraView): WorldRect {
 export function sameWorldRect(a: WorldRect | undefined, b: WorldRect | undefined): boolean {
     return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
+
+/**
+ * Where a camera centred on `center` comes to rest inside `roomCameraBounds`
+ * — Phaser's own clamp, done ahead of time. A camera that eases onto a
+ * point and THEN gets its bounds back would jump the difference on the frame
+ * the bounds return; easing onto this point lands where the bounds will
+ * hold it.
+ */
+export function clampCenterToRoom(
+    center: { x: number; y: number },
+    room: WorldRect,
+    view: CameraView,
+): { x: number; y: number } {
+    const bounds = roomCameraBounds(room, view);
+    const axis = (at: number, start: number, span: number, viewSize: number) => {
+        const half = viewSize / view.zoom / 2;
+        return Math.min(Math.max(at, start + half), Math.max(start + half, start + span - half));
+    };
+    return {
+        x: axis(center.x, bounds.x, bounds.width, view.width),
+        y: axis(center.y, bounds.y, bounds.height, view.height),
+    };
+}

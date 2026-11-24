@@ -24,7 +24,12 @@
  *   `pin()`s the camera against the warp, whose landing would otherwise
  *   re-centre it on the leader and re-arm the follow;
  * - on `release()`, eases the centre back onto the leader and the zoom back
- *   to the one the scene started from, then re-arms the follow.
+ *   to the one the scene started from, then re-arms the follow;
+ * - on a boss arena's painting (`stage()`), slides every framing toward
+ *   showing nothing but the painting, as far as that hides nobody who was
+ *   on screen (`nudgeIntoStage`), and eases `release()` onto where the
+ *   dungeon's bounds will hold the camera, so it does not jump when they
+ *   come back (owner 2026-11-23, boss-arena-framing.ts).
  *
  * Every move eases with `easeInOut`, except under Reduce motion (the
  * in-game setting, which defaults to the OS preference): then it cuts.
@@ -37,8 +42,9 @@
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
-import { easeInOut, frameCast, frameSettled, frameSpeaker, legibleMinZoom } from './cutscene-framing';
+import { easeInOut, frameCast, frameSettled, frameSpeaker, inflateRect, legibleMinZoom, nudgeIntoStage } from './cutscene-framing';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
+import { clampCenterToRoom } from '../../../../shared/lib/rendering/room-camera-bounds';
 
 /** The slice of a Phaser camera this drives (structural, for the spec). */
 export interface SceneCamera {
@@ -69,6 +75,11 @@ export interface BossSceneCameraHost {
     leader(): { x: number; y: number } | null;
     /** Re-arm the dungeon's follow (`followDungeonLeader`). */
     refollow(): void;
+    /**
+     * The drawn arena the dungeon camera is bounded to outside the scene
+     * (a boss painting, WORLD px), or null: frame without it.
+     */
+    stage?(): Rect | null;
 }
 
 /** `BALANCE.bossSceneCamera`'s shape, widened so a spec can pass its own. */
@@ -200,8 +211,8 @@ export class BossSceneCamera {
     release(immediate = false): Promise<void> {
         if (!this.held || this.releasing) return Promise.resolve();
         this.releasing = true;
-        const leader = this.host.leader();
         const zoom = this.restoreZoom;
+        const leader = this.restingOn(this.host.leader(), zoom);
         const finish = () => {
             if (this.destroyed) return;
             this.held = false;
@@ -223,7 +234,7 @@ export class BossSceneCamera {
         return new Promise(resolve => {
             this.start(
                 () => {
-                    const at = this.host.leader() ?? leader;
+                    const at = this.restingOn(this.host.leader(), zoom) ?? leader;
                     return { x: at.x, y: at.y, zoom };
                 },
                 this.tuning.easeOutMs,
@@ -268,7 +279,32 @@ export class BossSceneCamera {
         this.lastPose = null;
     }
 
+    /** Where the camera rests on `at` once the dungeon's bounds are back. */
+    private restingOn(at: { x: number; y: number } | null, zoom: number): { x: number; y: number } | null {
+        const stage = this.host.stage?.() ?? null;
+        if (!at || !stage) return at;
+        const cam = this.host.camera;
+        return clampCenterToRoom(at, stage, { width: cam.width, height: cam.height, zoom });
+    }
+
     private compute(): CameraFraming | null {
+        return this.onStage(this.computeFraming());
+    }
+
+    /** `nudgeIntoStage` with everyone this scene holds on screen. */
+    private onStage(framing: CameraFraming | null): CameraFraming | null {
+        const stage = this.host.stage?.() ?? null;
+        if (!framing || !stage) return framing;
+        // Whoever the framing holds, with its margin where it had room for it.
+        const cast = this.host.cast();
+        const speaker = this.host.speaker();
+        const settled = this.settled ? [this.settled.hero, this.settled.boss] : [];
+        const keep = [...cast, ...settled, ...(speaker ? [speaker] : [])];
+        const padded = keep.map(rect => inflateRect(rect, this.tuning.marginPx));
+        return nudgeIntoStage(framing, [...padded, ...keep], stage, this.view());
+    }
+
+    private computeFraming(): CameraFraming | null {
         const view = this.view();
         const tuning: FramingTuning = {
             baseZoom: this.restoreZoom,
@@ -302,7 +338,7 @@ export class BossSceneCamera {
         if (!speaker || (this.speakerAt && sameRect(speaker, this.speakerAt))) return;
         this.speakerAt = speaker;
         const next = frameSpeaker(speaker, this.view(), this.framing.zoom, this.tuning.marginPx);
-        this.goTo({ ...next, fits: false }, this.tuning.adjustMs);
+        this.goTo(this.onStage({ ...next, fits: false }), this.tuning.adjustMs);
     }
 
     private restingFraming(): CameraFraming {

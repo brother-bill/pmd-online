@@ -14,9 +14,10 @@ import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } fr
  * - a warm point light, flickering as `.82 + .1 sin(13.1t) + .06 sin(27.3t)
  *   + .05 sin(5.3t)`, times the time of day's factor;
  * - a glow sprite over it;
- * - the flames rising off the logs, embers that climb higher and a few soft
- *   smoke puffs, which are the effects chunk's (`camp-3d-vfx.ts`,
- *   `CampFireParticles`) and join the fire when that chunk lands.
+ * - the flame licking up off the logs (`CampFlame`), embers that climb
+ *   higher and a few soft smoke puffs, which are the effects chunk's
+ *   (`camp-3d-vfx.ts`, `CampFireParticles`) and join the fire when that
+ *   chunk lands.
  *
  * The light is here, not in the chunk, on purpose: the scene's light count
  * decides which lit programs compile (`Camp3dScene.relightPrograms`), so a
@@ -43,9 +44,10 @@ export interface CampFireClock {
     readonly px: { value: number };
 }
 
-/** A fire's particles, the effects chunk's (`campFireParticles`): the fire adds them to its group. */
+/** A fire's flame and particles, the effects chunk's (`campFireParticles`): the fire adds their layers to its group. */
 export interface CampFireParticles {
-    readonly points: readonly THREE.Points[];
+    /** One draw each: the flame (`CampFlame`), the embers and the smoke. */
+    readonly layers: readonly THREE.Object3D[];
     /** Show them for the fire's state: lit (`alive`) or not, and motion held (`still`) or not. */
     show(alive: boolean, still: boolean): void;
     dispose(): void;
@@ -121,18 +123,18 @@ export class CampFire {
         if (this.particles || this.disposed) return;
         const particles = chunk.campFireParticles(this.seed, this.clock);
         this.particles = particles;
-        for (const points of particles.points) this.group.add(points);
+        for (const layer of particles.layers) this.group.add(layer);
         particles.show(this.alive, this.still);
     }
 
-    /** Everything GTAO's normal pass must not see: points and the sprite are not surfaces. */
+    /** Everything GTAO's normal pass must not see: the flame's cards, the points and the sprite are not surfaces. */
     get hiddenFromAo(): readonly THREE.Object3D[] {
-        return [...(this.particles?.points ?? []), this.glow];
+        return [...(this.particles?.layers ?? []), this.glow];
     }
 
-    /** The draws the fire costs now: the glow, plus each particle set it shows. */
+    /** The draws the fire costs now: the glow, plus each layer it shows (the flame, the embers, the smoke). */
     get drawCalls(): number {
-        return 1 + (this.particles?.points.filter(points => points.visible).length ?? 0);
+        return 1 + (this.particles?.layers.filter(layer => layer.visible).length ?? 0);
     }
 
     /** Medium and up: the light and the particles; Low: the glow alone. Returns whether the light count changed. */
@@ -156,7 +158,7 @@ export class CampFire {
         this.clock.px.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2)));
     }
 
-    /** One draw: the flicker and the particles' clock. Reduced motion holds both. */
+    /** One draw: the flicker and the flame's and particles' clock, the rAF seconds and nothing else. Reduced motion holds both. */
     step(seconds: number, reducedMotion: boolean): void {
         if (reducedMotion !== this.still) {
             this.still = reducedMotion;

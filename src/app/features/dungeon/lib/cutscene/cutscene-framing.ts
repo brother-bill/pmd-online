@@ -401,3 +401,46 @@ export function easeInOut(t: number): number {
     const c = Math.min(1, Math.max(0, t));
     return c * c * (3 - 2 * c);
 }
+
+/**
+ * Slide a framing toward showing nothing but `stage` (a boss arena's
+ * painting, WORLD px), as far as it can go without losing anyone in `keep`.
+ *
+ * The target is the centre `stage` would clamp the view to (centred on an
+ * axis the view is wider than). Each axis moves on its own, X then Y, by the
+ * largest fraction of the way that leaves every rect in `keep` that was in
+ * the clear view still in it (`rectInClearView`); someone who was not in it
+ * is not held to it. The zoom never changes, so a scene that had to pull
+ * back to hold its cast still does, and the soft padding shows past the art.
+ */
+export function nudgeIntoStage(
+    framing: CameraFraming,
+    keep: readonly Rect[],
+    stage: Rect,
+    view: FramingView,
+): CameraFraming {
+    const halfW = view.width / framing.zoom / 2;
+    const halfH = view.height / framing.zoom / 2;
+    const target = (at: number, start: number, size: number, half: number) =>
+        size <= half * 2 ? start + size / 2 : Math.min(Math.max(at, start + half), start + size - half);
+    const goal = {
+        x: target(framing.centerX, stage.x, stage.width, halfW),
+        y: target(framing.centerY, stage.y, stage.height, halfH),
+    };
+    const held = keep.filter(rect => rectInClearView(rect, framing, view));
+    const ok = (f: CameraFraming) => held.every(rect => rectInClearView(rect, f, view));
+    const slide = (from: CameraFraming, axis: 'centerX' | 'centerY', to: number): CameraFraming => {
+        const at = (t: number): CameraFraming => ({ ...from, [axis]: from[axis] + (to - from[axis]) * t });
+        if (to === from[axis]) return from;
+        if (ok(at(1))) return at(1);
+        let lo = 0;
+        let hi = 1;
+        for (let i = 0; i < 12; i++) {
+            const mid = (lo + hi) / 2;
+            if (ok(at(mid))) lo = mid;
+            else hi = mid;
+        }
+        return at(lo);
+    };
+    return slide(slide(framing, 'centerX', goal.x), 'centerY', goal.y);
+}

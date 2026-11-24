@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/config/model-registry';
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
-import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
-import { furniture3dAnchorShift, furniture3dFit, furniture3dSeat, furniture3dSpotPlan, furniture3dTuck, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
+import { FURNITURE_3D_OWN_SIZE_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dOwnSize, furniture3dSeat, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { dressFlowerModel, type PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dPiece, home3dShell, homeGrid, type Home3dDefLookup } from './home-3d-layout';
@@ -164,7 +164,7 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     // A flat row's picture is as deep as it is tall: its row's cap stands it instead.
     const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
     // A chair pulled up to a table is drawn in under it (`furniture3dTuck`); its cell stays put.
-    const tuck = flower || flat ? null : furniture3dTuck(room, item, def, { defs, modelId, maxH });
+    const tuck = flower || flat ? null : furniture3dTuck(room, item, def, { defs, stand: home3dTuckStand(room, item, { modelId, maxH }, defs, gardenDay) });
     const at = gridToWorld(homeGrid(room), plan.col + (tuck?.col ?? 0), plan.row + (tuck?.row ?? 0));
     return {
         instanceId: item.instanceId,
@@ -181,6 +181,23 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
         ...(plan.walls ? { walls: plan.walls } : {}),
         ...(flower ? { flower } : {}),
         ...(flat ? { flat: true as const } : {}),
+    };
+}
+
+/**
+ * How the room stands a piece for a tuck (`furniture3dTuck`): the seat as
+ * this spot asks it (`seat`), any other piece as its own spot does, and
+ * null for one the room draws as its picture (a wall row's model hangs
+ * instead; in the yard, every piece but a bed and a flat row's model).
+ */
+function home3dTuckStand(room: RoomLayout, seatItem: PlacedItem, seat: { readonly modelId: string; readonly maxH: number }, defs: Home3dDefLookup, gardenDay?: string): Furniture3dStandOf {
+    const outdoors = home3dShell(room).outdoors;
+    return other => {
+        if (other.instanceId === seatItem.instanceId) return outdoors ? null : seat;
+        // A table is never a tucking seat, so its own spot asks no tuck back.
+        const spot = home3dModelSpot(room, other, defs, gardenDay);
+        if (!spot || spot.wall || (outdoors && !home3dYardStandsModel(spot))) return null;
+        return { modelId: spot.modelId, maxH: spot.maxH };
     };
 }
 
@@ -278,6 +295,9 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const front = new THREE.Group();
     front.rotation.y = row.yaw ?? 0;
     front.add(model);
+    // The model's own box before the piece's heading turns it: what its contact shadow is sized by.
+    front.updateMatrixWorld(true);
+    const own = new THREE.Box3().setFromObject(front).getSize(new THREE.Vector3());
     turn.add(front);
     holder.add(turn);
     holder.updateMatrixWorld(true);
@@ -285,7 +305,8 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const size = box.getSize(new THREE.Vector3());
     if (box.isEmpty() || size.x <= 0 || size.z <= 0) return holder;
     // Fill the footprint; a top held low (a table) pressed down first, so it keeps its footprint (`furniture3dFit`).
-    const fit = furniture3dFit(size, spot, row);
+    // …or, a model that stands at its own size (the fence), as the yard stands it (`furniture3dOwnSize`).
+    const fit = furniture3dOwnSize(spot.modelId) ? FURNITURE_3D_OWN_SIZE_FIT : furniture3dFit(size, spot, row);
     const sx = fit.scale * fit.stretchX;
     const sy = fit.scale * fit.press;
     const sz = fit.scale * fit.stretchZ;
@@ -297,7 +318,56 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const shift = furniture3dAnchorShift(spot, { w: size.x * sx, d: size.z * sz }, row.anchor);
     turn.position.set(-centre.x * sx + shift.dx, -box.min.y * sy, -centre.z * sz + shift.dz);
     holder.position.set(spot.x, spot.on === undefined ? 0 : FURNITURE_3D_SURFACE_FALLBACK_Y, spot.z);
+    // Its base, off the holder's origin, and its footprint in its own axes (the turn's scale is in them).
+    const footprint: Home3dModelFootprint = {
+        dx: shift.dx, dz: shift.dz, w: own.x * turn.scale.x, d: own.z * turn.scale.z, heading: spot.heading,
+    };
+    holder.userData[MODEL_FOOTPRINT] = footprint;
     return holder;
+}
+
+/** Where `home3dStandModel` records a stood model's base on its holder (`Home3dModelFootprint`). */
+const MODEL_FOOTPRINT = 'home3dModelFootprint';
+
+/**
+ * A stood model's base, as `home3dStandModel` left it: its box's middle off
+ * the holder's origin (world x and z), its width and depth in its own axes
+ * after the fit, and the heading that turns them.
+ */
+interface Home3dModelFootprint {
+    readonly dx: number;
+    readonly dz: number;
+    readonly w: number;
+    readonly d: number;
+    readonly heading: number;
+}
+
+/**
+ * The contact shadow under a stood model (`home3dStandModel`'s holder, where
+ * it stands now), world x and z: on the middle of the model's base, the
+ * share of its width and depth the 2D picture's blob takes of its footprint
+ * (`HOME_3D.contactShadow.modelShare`), turned with it. Null for a holder
+ * `home3dStandModel` did not stand (a flower bed's, an empty file's).
+ *
+ * The picture's blob lies on the picture's contact line, at the FRONT of its
+ * footprint, where the 2D sprite's feet are; a model stands on the middle of
+ * its footprint, or against the wall behind it. Kept under a model, the
+ * picture's blob lay a cell in front of a potted plant two cells deep, and
+ * the plant read as floating over it (owner 2026-11-23: "some plants / pot
+ * floats in the air it seems"). A model's blob is therefore its own.
+ */
+export function home3dModelBlob(holder: THREE.Object3D): { x: number; z: number; w: number; d: number; yaw?: number } | null {
+    const footprint = holder.userData[MODEL_FOOTPRINT] as Home3dModelFootprint | undefined;
+    if (!footprint) return null;
+    const share = HOME_3D.contactShadow.modelShare;
+    const x = holder.position.x + footprint.dx;
+    const z = holder.position.z + footprint.dz;
+    const w = footprint.w * share;
+    const d = footprint.d * share;
+    // As a picture's blob turns (`turnedShadow`): square to the grid on a quarter-turn, its sides swapped on an odd one.
+    if (footprint.heading % 90 !== 0) return { x, z, w, d, yaw: headingYaw(footprint.heading) };
+    const across = Math.round(footprint.heading / 90) % 2 === 1;
+    return { x, z, w: across ? d : w, d: across ? w : d };
 }
 
 /**
