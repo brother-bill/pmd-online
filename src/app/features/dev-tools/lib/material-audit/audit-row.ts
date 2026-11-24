@@ -1,6 +1,6 @@
 import { furnitureFamily, type FurnitureFamily } from '../../../../shared/config/furniture-family';
 import { MATERIAL_AUDIT, MATERIAL_CLASSES, type MaterialClass } from '../../config/material-audit.config';
-import { labToRgb, rgbToHex, type Rgb } from './cielab';
+import { labToRgb, rgbToHex, type Rgb } from '../../../../shared/lib/color/cielab';
 import { clusterSamples, type ClusterOptions } from './cluster';
 import { classifyMaterial } from './material-class';
 

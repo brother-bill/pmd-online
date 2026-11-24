@@ -1,5 +1,5 @@
 import { MATERIAL_AUDIT, type MaterialClass, type MaterialClassRules } from '../../config/material-audit.config';
-import { labToLch, type Lab } from './cielab';
+import { labToLch, type Lab } from '../../../../shared/lib/color/cielab';
 
 /**
  * Sort one albedo color into a material class by its CIE L*C*h°, with the
