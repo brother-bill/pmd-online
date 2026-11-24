@@ -1,6 +1,6 @@
 import { DistrictAmbience, readAmbiencePixels } from '../../../../core/scenes/district-kit/ambience/district-ambience';
 import { BOSS_ARENA_AMBIENCE } from '../../config/boss-arena-ambience.config';
-import { nativeCoverZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
+import type { ZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
 import { lightingAtMinute } from '../../../../shared/lib/lighting/lighting-clock';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { GameObjects, Scene } from 'phaser';
@@ -13,6 +13,14 @@ import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-confi
 import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../../shared/config/zones/zone-registry';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { BossArena } from './boss-arena-builder';
+import type { WorldRect } from '../../../../shared/lib/rendering/room-camera-bounds';
+import { paintedRect, wholePaintingPresentation } from './boss-arena-framing';
+import { arenaPaddingPixels, mountArenaPadding } from './boss-arena-padding';
+import { BALANCE } from '../../../../shared/config/balance.config';
+
+/** The painting's depth; its padding sits under it, the ambience over it. */
+const PAINTING_DEPTH = -1;
+const PADDING_DEPTH = -2;
 
 export interface BossArenaBackdropObjectObservation {
     readonly name: string;
@@ -35,6 +43,12 @@ export interface BossArenaBackdropObservation {
     readonly state: 'absent' | 'loading' | 'ready' | 'suspended' | 'destroyed' | 'failed';
     readonly slug: string | null;
     readonly presentation: Readonly<{ scale: number; origin: Readonly<{ x: number; y: number }>; crop: Readonly<{ x: number; y: number; width: number; height: number }> | null; depth: number }> | null;
+    /** The whole painting, world px — what the dungeon camera is bounded to. */
+    readonly painted: Readonly<WorldRect> | null;
+    /** The soft padding round it is up (its pixels read and mounted). */
+    readonly padded: boolean;
+    /** Floor tiles from this floor's renderer still drawn; 0 once the painting is up. */
+    readonly visibleTiles: number;
     readonly objects: readonly BossArenaBackdropTrackedObjectObservation[];
     readonly actors: readonly BossArenaBackdropObjectObservation[];
     readonly ambience: ReturnType<DistrictAmbience['diagnostics']> | null;
@@ -77,7 +91,12 @@ export class BossArenaBackdrop {
     private baseFailed = false;
     private hidden: GameObjects.Image[] = [];
     private slug: string | null = null;
-    private presentation?: ReturnType<typeof nativeCoverZoneAmbiencePresentation>;
+    private presentation?: ZoneAmbiencePresentation;
+    private painted: WorldRect | null = null;
+    private padding?: GameObjects.Image;
+    private paddingKey?: string;
+    private paddingAbort?: AbortController;
+    private tileRoots: readonly GameObjects.GameObject[] = [];
 
     constructor(private readonly scene: Scene, private readonly dependencies: BossArenaBackdropDependencies) {
         scene.events.once('shutdown', this.shutdown);
@@ -85,6 +104,15 @@ export class BossArenaBackdrop {
     }
 
     ambienceDiagnostics() { return this.ambience?.diagnostics(); }
+
+    /**
+     * The whole painting in world px once it is drawn, else null (no art for
+     * this dungeon, still loading, or failed — the floor's tiles stand then).
+     * The dungeon camera bounds itself to this (`boss-arena-framing.ts`).
+     */
+    paintedRect(): WorldRect | null {
+        return this.painted ? { ...this.painted } : null;
+    }
 
     /** Read-only copies of the live backdrop and ambience objects for acceptance diagnostics. */
     observation(): BossArenaBackdropObservation {
@@ -108,6 +136,7 @@ export class BossArenaBackdrop {
                 depth: live.depth, visible: live.visible, crop });
         };
         if (this.sprite) readObject(this.sprite);
+        if (this.padding) readObject(this.padding);
         for (const child of this.scene.children?.list ?? []) {
             if (child !== this.sprite && this.slug && child.name.startsWith(`${this.slug}:biome:`)) readObject(child);
         }
@@ -118,6 +147,10 @@ export class BossArenaBackdrop {
                 scale: presentation.scale, origin: { ...presentation.origin },
                 crop: presentation.crop ? { ...presentation.crop } : null, depth: presentation.depth ?? -1,
             } : null,
+            painted: this.painted ? { ...this.painted } : null,
+            padded: !!this.padding,
+            visibleTiles: this.tileRoots.reduce((count, root) =>
+                count + ((root as GameObjects.Container).list ?? []).filter(tile => (tile as GameObjects.Image).visible).length, 0),
             objects: objects.map(object => ({ ...object, crop: object.crop ? { ...object.crop } : null })),
             actors: [],
             ambience: diagnostics ? { ...diagnostics, issues: [...diagnostics.issues] } : null,
@@ -143,11 +176,14 @@ export class BossArenaBackdrop {
         const metadata = BOSS_ARENA_AMBIENCE[zone.slug];
         if (!metadata) return;
         const originalPaintingUrl = resolveUrl(zone.image);
-        const presentation = nativeCoverZoneAmbiencePresentation(metadata.painting, room, -0.5);
+        // The whole painting, on the same pixels the room showed before
+        // (boss-arena-framing.ts): the room is its centre, the rest is the
+        // scene round it, so no tile frame is needed.
+        const presentation = wholePaintingPresentation(metadata.painting, room, -0.5);
         const crop = presentation.crop!;
         const applyCrop = (target: GameObjects.Sprite) => {
             target.setScale(presentation.scale).setPosition(
-                room.x - crop.x * presentation.scale, room.y - crop.y * presentation.scale);
+                presentation.origin.x - crop.x * presentation.scale, presentation.origin.y - crop.y * presentation.scale);
             target.setCrop(crop.x, crop.y, crop.width, crop.height);
         };
         const paged = zone.frames && 'pages' in zone.frames;
@@ -158,10 +194,13 @@ export class BossArenaBackdrop {
             return;
         }
         if (!current()) return;
-        const sprite = this.scene.add.sprite(0, 0, key, 0).setOrigin(0).setDepth(-1);
+        const sprite = this.scene.add.sprite(0, 0, key, 0).setOrigin(0).setDepth(PAINTING_DEPTH);
         applyCrop(sprite);
         this.sprite = sprite;
         this.presentation = presentation;
+        this.painted = paintedRect(metadata.painting, presentation);
+        this.tileRoots = tileRoots;
+        void this.showPadding(zone.slug, originalPaintingUrl, this.painted, current, readMotion);
         // Decoration has its own lifetime and failure boundary. Combat waits only
         // for the existing base-art path, never sidecars, pixels or biome sheets.
         this.dependencies.sheets.initFromCache(this.scene, ['bg']);
@@ -201,16 +240,42 @@ export class BossArenaBackdrop {
         }
         // Only roots created by this floor's renderer are passed in. Its tiles
         // are children of containers, with both still and animated tile objects.
+        // ALL of them go: inside the painting it covers them, and outside it
+        // the soft padding shows, never the wall tiles' hard-edged frame.
         for (const root of tileRoots) {
             const container = root as GameObjects.Container;
             for (const child of container.list ?? []) {
                 const tile = child as GameObjects.Image;
-                if (tile.x >= room.x && tile.x < room.x + room.width &&
-                    tile.y >= room.y && tile.y < room.y + room.height && tile.visible) {
+                if (tile.visible) {
                     tile.setVisible(false);
                     this.hidden.push(tile);
                 }
             }
+        }
+    }
+
+    /**
+     * Read the painting's pixels and put the soft padding behind it
+     * (`boss-arena-padding.ts`). Decoration with its own failure boundary:
+     * until it lands, or if it never does, past the painting is the camera's
+     * black, which is what the padding fades into anyway.
+     */
+    private async showPadding(
+        slug: string, url: string, painted: WorldRect, current: () => boolean, reducedMotion: () => boolean,
+    ): Promise<void> {
+        const abort = new AbortController();
+        this.paddingAbort = abort;
+        const pixels = await readAmbiencePixels(url, current, abort.signal);
+        if (!pixels || !current()) return;
+        const key = `boss-arena-padding:${slug}`;
+        const image = mountArenaPadding(this.scene, key, painted, arenaPaddingPixels(pixels), PADDING_DEPTH);
+        if (!image) return;
+        this.padding = image;
+        this.paddingKey = key;
+        const fadeMs = BALANCE.bossArenaFrame.paddingFadeInMs;
+        if (!reducedMotion() && fadeMs > 0 && this.scene.tweens) {
+            image.setAlpha(0);
+            this.scene.tweens.add({ targets: image, alpha: 1, duration: fadeMs });
         }
     }
 
@@ -261,6 +326,17 @@ export class BossArenaBackdrop {
         this.paged = undefined;
         this.sprite = undefined;
         this.presentation = undefined;
+        this.painted = null;
+        this.tileRoots = [];
+        this.paddingAbort?.abort();
+        this.paddingAbort = undefined;
+        if (this.padding) {
+            this.scene.tweens?.killTweensOf(this.padding);
+            this.padding.destroy();
+        }
+        this.padding = undefined;
+        if (this.paddingKey && this.scene.textures?.exists(this.paddingKey)) this.scene.textures.remove(this.paddingKey);
+        this.paddingKey = undefined;
         this.slug = null;
         this.baseFailed = false;
         for (const tile of this.hidden) if (tile.scene) tile.setVisible(true);

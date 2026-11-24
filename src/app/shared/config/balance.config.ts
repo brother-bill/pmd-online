@@ -2600,6 +2600,37 @@ export const BALANCE = {
      */
     dungeonCameraLerp: 0.1,
     /**
+     * Framing a boss arena's painting (owner 2026-11-23: "we should just have
+     * the camera positioned and zoomed so we don't need to fill any extra
+     * gap, if we really needed some extra padding, make it subtle and dont
+     * use hard edged tiles"). `boss-arena-framing.ts` and
+     * `boss-arena-padding.ts` read these.
+     *
+     * - `maxFillZoom`: how far the dungeon's own zoom may rise past
+     *   `dungeonZoom.base` so a wide game (up to 22:9) shows nothing but the
+     *   painting. The narrowest arena (432 px) on the widest game (2640 px)
+     *   needs 6.11; at 6.5 the view is still about 7 tiles tall and 17 wide.
+     * - `fillZoomStep`: the fill zoom is rounded UP to this, for the same
+     *   reason `bossSceneCamera.zoomStep` is a half: finer than that shimmers
+     *   as the camera follows.
+     * - `paddingCellPx`: world px per texel of the soft padding around the
+     *   painting (its edge colors, averaged, extended and blurred).
+     * - `paddingFadePx`: how far past the painting's edge the padding takes
+     *   to reach black, the camera's own background, in world px.
+     * - `paddingBlurCells`: the box blur's radius in padding texels (three
+     *   passes, near enough a Gaussian).
+     * - `paddingFadeInMs`: the padding fades in over this once the
+     *   painting's pixels are read (a cut under Reduce motion).
+     */
+    bossArenaFrame: {
+        maxFillZoom: 6.5,
+        fillZoomStep: 0.5,
+        paddingCellPx: 8,
+        paddingFadePx: 160,
+        paddingBlurCells: 2,
+        paddingFadeInMs: 250,
+    },
+    /**
      * The boss scene's camera (owner playtest 2026-10-07: "the boss is off
      * screen — I only see the portrait and the box"). At `dungeonZoom.base`
      * the 1080-px-tall view is 9 tiles of world; the boss stands 4 rows above
