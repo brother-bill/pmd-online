@@ -6,8 +6,9 @@
  * Boots a BUILT e2e app (debugHooks open `__pmdTestApi`, and with it the
  * view's `colosseum3d` probe, `colosseum-3d-probe.ts`), opens the arena in
  * 3D at a quality (`pmd:3d-quality`), plays one exhibition row
- * (`colosseumExhibition`: no Poké, no receipt) and pauses it a few seconds
- * in, so every capture is the same frame. The HUD and the overlay (bars,
+ * (`colosseumExhibition`: no Poké, no receipt) and pauses it a set time
+ * after its fighters come on, on the Phaser scene's clock, so every capture,
+ * and every build, is the same frame. The HUD and the overlay (bars,
  * numbers) are hidden for every capture: they are UI, not the look.
  *
  * Masks first: with the move VFX hidden throughout, one capture with
@@ -55,6 +56,8 @@ const SETTLE = Number(process.env.PROBE_SETTLE || 3);
 const QUALITIES = (process.env.PROBE_QUALITIES || 'full,light').split(',');
 const BOUT = Number(process.env.PROBE_BOUT || 2);
 const SEED = Number(process.env.PROBE_SEED || 20261121);
+/** Game ms (the Phaser scene's clock) after the first fighters are drawn that the bout is paused at. */
+const INTO_MS = Number(process.env.PROBE_INTO_MS || 900);
 const PLAN = [
     ['albedo', 'flat'],
     ['toneCurve', 'aces'],
@@ -318,14 +321,29 @@ async function openArena(browser, base, quality) {
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'ColosseumScene', undefined, { timeout: 120_000 });
     await page.getByTestId('colosseum-3d-canvas').waitFor({ state: 'visible', timeout: 120_000 });
     await page.waitForFunction(() => (window.__pmdTestApi.colosseum3d?.state()?.frames ?? 0) > 5, undefined, { timeout: 240_000 });
-    // The exhibition resolves when its bout ends; it is paused a few seconds in, its armies on the sand.
-    void page.evaluate(([b, s]) => window.__pmdTestApi.colosseumExhibition(b, s), [BOUT, SEED]).catch(() => undefined);
-    await page.waitForFunction(() => Number(document.querySelector('app-colosseum-3d-view')?.dataset.fighters ?? 0) >= 2, undefined, { timeout: 240_000 });
-    await page.waitForTimeout(Number(process.env.PROBE_INTO_BOUT_MS || 3500)); // a command: into the bout, past the walk-on
-    await page.keyboard.press('p');
+    // The exhibition resolves when its bout ends. It is paused (P, as a player pauses) a set
+    // time into it on the Phaser scene's own clock, polled each frame in the page, so every
+    // build is captured at the same moment of the same bout.
+    await look(page, 'states');
+    const into = await page.evaluate(([b, s, ms]) => new Promise(resolve => {
+        const view = window.__pmdColosseumLook.view;
+        const phaser = view.deps.source.scene;
+        const fighters = () => [...view.cards.values()].filter(card => card.mesh.name === 'fighter' && card.mesh.visible).length;
+        let t0 = -1;
+        void window.__pmdTestApi.colosseumExhibition(b, s).catch(() => undefined);
+        const tick = () => {
+            if (t0 < 0 && fighters() >= 2) t0 = phaser.time.now;
+            if (t0 < 0 || phaser.time.now - t0 < ms) return requestAnimationFrame(tick);
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
+            resolve(Math.round(phaser.time.now - t0));
+        };
+        requestAnimationFrame(tick);
+    }), [BOUT, SEED, INTO_MS]);
+    console.log(' paused', into, 'ms after the fighters came on');
     await page.getByTestId('colosseum-paused').waitFor({ state: 'visible', timeout: 60_000 });
     await page.addStyleTag({ content: '.overlay-wrapper, app-chat-widget, app-connection-banner, lib-connection-health-banner, app-colosseum-3d-view canvas.overlay, app-touch-deck { visibility: hidden !important; }' });
-    await drawn(page, 8);
+    // The camera settles on the paused frame (its ease is 0.45 s; a SwiftShader frame is up to 0.1 s of it).
+    await drawn(page, 24);
     return page;
 }
 
@@ -334,8 +352,15 @@ async function runQuality(browser, base, quality, out, raw) {
     const tag = `colosseum-${quality}`;
     const state = await page.evaluate(() => window.__pmdTestApi.colosseum3d.state());
     console.log(tag, JSON.stringify(state));
-    // The move VFX are hidden for every capture: a paused flash is not the look.
+    // Hidden for every capture: the move VFX (a paused flash is not the look) and the
+    // side rings with their glow (UI: a team's marker, drawn over the feet the contact is read at).
+    await page.evaluate(() => {
+        const view = window.__pmdColosseumLook.view;
+        view.rings.mesh.name = 'side-ring';
+        view.glows.mesh.name = 'side-ring';
+    });
     await look(page, 'hide', 'particle');
+    await look(page, 'hide', 'side-ring');
     await drawn(page);
     const all = await shoot(page, path.join(raw, `${tag}-mask-all.png`));
     const points = await page.evaluate(() => {
