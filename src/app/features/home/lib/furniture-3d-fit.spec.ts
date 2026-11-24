@@ -11,7 +11,7 @@ import { FURNITURE_3D_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dSp
  * The one fit rule (owner 2026-11-24: "can nothing sit flush next to each
  * other?"): a model fills its footprint to `footprintFill`, its short axis
  * stretched by up to `maxStretch`, and indoors a footprint on a wall puts
- * the model's box against that wall. Three-free: the maths alone, as both
+ * the model's box against that wall. Three-free: the math alone, as both
  * views stand by it.
  */
 
