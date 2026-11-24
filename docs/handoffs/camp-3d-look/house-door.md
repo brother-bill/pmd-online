@@ -1,0 +1,139 @@
+# 3D camp: the home's door faces the camera (owner 2026-11-24)
+
+The owner, looking at a 3D Spring camp at golden hour: "the door is facing to
+the right which is off screen. i feel like the house should be rotated to
+showcase that better."
+
+## The cause: one model file, not the camera and not a yaw
+
+By code the camp already stands every structure facing +Z, toward the
+camera: `Camp3dProps` puts the house model on the door line with no turn,
+and the camp's camera starts at azimuth 0 (`CAMP_3D` camera,
+`startAzimuth: 0`) on all seven terrains. Nothing about the facing depends on
+the terrain. There is no `HOME_3D_MODEL_FRONT_YAW` or any other front yaw in
+the code.
+
+So I rendered every structure model the camp can stand (desktop tier, from
+the CDN) from four sides: +Z (where the camera looks from), +X, -Z, -X. The
+model library stands a file exactly as it was exported, and
+`model-registry.ts` says "a file's front faces +Z". **One file breaks that
+rule: `house_house`, the plain house, has its door on its +X side.** Seen from
+the camera, the door is on the house's right flank, which is exactly what the
+owner saw. Every other structure file already faces +Z: the stone dome, the
+tree hut, all sixteen hero houses (`house_h1s01`-`16`) and all sixteen
+starter tents, plus the plain tent.
+
+The plain house is what stands from tier 1 for a hero on no starter line
+(`homeStructureFor`). It is also what a visitor sees when a host's snapshot
+names it, and what the room's yard pane stands.
+
+- `models/grid-0.jpg` … `grid-4.jpg`: every structure, one row each,
+  columns from +Z, +X, -Z, -X. Rows, top to bottom:
+  - grid-0: dome, h1s01-h1s07
+  - grid-1: h1s08-h1s15
+  - grid-2: h1s16, **house (plain)**, hut, `house_normal` (the "Little
+    House" yard piece, not a structure), tent, tent_bulbasaur,
+    tent_charmander, tent_chikorita
+  - grid-3: tent_chimchar, cyndaquil, mudkip, phanpy, pikachu, piplup,
+    riolu, shinx
+  - grid-4: tent_squirtle, torchic, totodile, treecko, turtwig
+- `models/sweep-house_house.jpg`: the plain house round half a turn,
+  -90° to +75° from +Z in 15° steps (top row -90 … -15, bottom 0 … 75): its
+  door comes round only toward +X. `sweep-house_dome.jpg` and
+  `sweep-house_hut.jpg` are the same sweep for the other two: both doors
+  face +Z.
+- `models/yaw-house_house-as-filed.jpg` and `yaw-house_house-turned.jpg`:
+  the plain house at the camp's pitch (0.9 rad), from +Z, +X, -Z and -X, as
+  filed and turned -π/2. Turned, its door faces the camera in the middle of
+  the front.
+
+## The fix
+
+The fix goes where the fault is: the model's own front. It does not turn the
+camera per terrain.
+
+- `ModelRow.frontYaw` (`shared/config/model-registry.ts`): the turn about +Y
+  that brings a file's front round to +Z. `house_house` carries `-π/2`, and
+  no other row needs one. `model-registry.spec.ts` allows whole quarter
+  turns only, a quarter at most either way, and pins `house_house` as the
+  only turned row. A re-export of that file facing +Z drops the turn.
+- `PmdModelLibrary` applies it to the parsed scene INSIDE the model's root,
+  as it already does the row's scale and lift. Every view that stands the
+  model faces it the same way: the camp, the room's yard pane and the
+  dev-tools model viewer. A caller's own heading on the root still composes
+  with it (`pmd-model-library.spec.ts`).
+- `house-model-footprint.ts` turns the measured extents with it. The
+  generated table (`house-model-bounds.generated.ts`) stays the FILE's own
+  measurement, and a quarter turn swaps width and depth. So the ground the
+  2D walker collides with (`houseModelFootprintPx`), the 3D setback that
+  puts the model's front on the door line (`houseModelSetbackWorld`) and the
+  camp fit (`fitHouseModel`) all describe the house as it now stands. The
+  plain house is now 94 px wide on the door and 82 px deep (it was 82 × 94).
+
+### What stays consistent
+
+- **The door trigger:** unchanged. It is the 2D door point, and the model's
+  front still stands on the door line. Turned, the plain house's door is at
+  the middle of that front, over the door point, as its 2D art is.
+- **Collision:** the walker's box is the turned footprint, from the same
+  function the 3D setback uses. `plot-prop-colliders.spec.ts` still passes:
+  the walker stops on the doorstep with the door point and porch open, and
+  every structure stands full size on Forest and Spring and smaller on the
+  Garden, never below the last rung.
+- **The yard cut:** unchanged. It comes from `HouseDef.footprint` (5×3
+  cells) and the room grid, not the model.
+- **The 2D map:** unchanged. No 2D art, position or map moved.
+
+## Captures (High preset, golden hour, start distance)
+
+Taken with `scripts/capture-camp-3d-look.cjs`, which gains two options for
+this:
+
+- `--structure=<tent|house|hero|dome|hut>` stands a home before the camp
+  opens. Each name sets the save's tier, its house pick and the hero whose
+  line themes it. The plain house needs a hero on no starter line, so it
+  uses Eevee.
+- `--time=<day|golden|night>` shoots one time only.
+
+`before/` is the build from `main` at 86de73fce, served beside the fixed
+build. `after/` is this branch. Both are the plain house, the one structure
+whose facing changed. No other structure's file, row or placement changed, so
+its shots are identical before and after.
+
+| Camp | Before | After |
+|---|---|---|
+| Spring | [before](house-door/before/camp-3d-spring-house-golden-start.jpg) | [after](house-door/after/camp-3d-spring-house-golden-start.jpg) |
+| Forest | [before](house-door/before/camp-3d-forest-house-golden-start.jpg) | [after](house-door/after/camp-3d-forest-house-golden-start.jpg) |
+CAPTURE_ROWS
+
+SwiftShader, not a GPU, as every fleet picture in this review is
+(`README.md`). One camp took 8-11 minutes on the loaded fleet box.
+
+## Behavior (decided)
+
+- **Turned the model, not the camera.** The camera already looks from +Z on
+  every terrain, and every other structure faces it. A per-terrain camera
+  move would have turned the whole camp to show one model's wrong side, and
+  the home room's yard pane would still have shown it.
+- **A registry turn, not a re-exported file.** A new GLB on the CDN is an
+  upload this job cannot make. The turn is one row field, and
+  `model-registry.spec.ts` says to drop it when the file is re-exported.
+- **The generated bounds table stays the file's own measurement.** The
+  footprint code applies the turn, so `pnpm run measure:house-models` keeps
+  measuring files as they are.
+
+## Not done here (follow-ups)
+
+- **The dome's and the hut's 3D doorways may sit slightly left of the walk-in
+  point.** Both 2D arts draw their door right of the middle (`doorX` 67 and
+  69 of 112), and the camp stands each model's middle on the art's middle
+  (`camp3dHouseUpright`, `houseModelCentreX`). In the renders above each
+  model's doorway is near the middle of its +Z face, not right of it. If
+  that holds, the 3D door stands up to ~13 px (~0.4 world units) left of the
+  door point. Both doors face the camera, so it does not affect this ticket;
+  it needs a measured door column per model to fix.
+- A GPU set of the same shots (`--gpu`) for the owner's machine.
+
+## Verification
+
+FILL_VERIFICATION
