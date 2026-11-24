@@ -145,6 +145,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
         expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);
         expect(inputs.some(input => input.endsWith('camp-3d-wild-flower-host.ts'))).toBe(true);
+        // The look switches (doc 79) are the e2e probe's dynamic import: only their door (`look-probe.ts`) is in here.
+        expect(inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);
+        expect(inputs.some(input => input.endsWith('look-probe.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {

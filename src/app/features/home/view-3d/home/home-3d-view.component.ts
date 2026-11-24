@@ -30,6 +30,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
+import { lookProbe } from '../../../../shared/lib/three/look-probe';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
@@ -46,7 +47,10 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
-import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { lightingAtMinute, lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
@@ -538,6 +542,8 @@ export class Home3dViewComponent {
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private destroyed = false;
+    /** A probe's pinned hour (`home3d.setTimeOfDay`), for captures at one light; null follows the town. */
+    private pinnedTime: CampTimeOfDay | null = null;
     private left = false;
     /** The canvas's width over its height. */
     private aspect = 1;
@@ -687,7 +693,9 @@ export class Home3dViewComponent {
                     art: this.artFor(room),
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
-                    outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    outdoorLight: () => this.pinnedTime
+                        ? home3dPinnedLight(this.pinnedTime)
+                        : lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                     // The structure's own light, where the room names none (as in 2D).
                     style: this.style.id,
                     // Settings → Video, read once the context can say which
@@ -1311,6 +1319,7 @@ export class Home3dViewComponent {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
         const benchPark = new PhaserLoopPark();
+        const look = lookProbe(() => this.scene);
         const probe = {
             state: () => {
                 const room = this.room();
@@ -1344,6 +1353,23 @@ export class Home3dViewComponent {
             },
             /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
             setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
+            /**
+             * Pin the room's `outdoorLight` to one of the camp's rows ('day',
+             * 'golden', 'night': the town's day, evening and night keyframes,
+             * `home3dPinnedLight`), or null to follow the town's clock again,
+             * as `camp3d.setTimeOfDay` pins the camp's.
+             */
+            setTimeOfDay: (time: CampTimeOfDay | null) => {
+                this.pinnedTime = time;
+                this.scene?.relight();
+            },
+            /**
+             * The look switches (doc 79, `look-switches.ts`): each flips one
+             * thing on this room's renderer and scene, for a capture beside the
+             * shipped look. A dynamic import on the first call; every switch
+             * defaults to as-shipped, and `restore` puts every one back.
+             */
+            look,
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
@@ -1356,10 +1382,25 @@ export class Home3dViewComponent {
         };
         api['home3d'] = probe;
         return () => {
+            look.dispose();
             benchPark.wake();
             if (api['home3d'] === probe) delete api['home3d'];
         };
     }
+}
+
+/**
+ * The town keyframe each of the camp's rows stands for, when a probe pins
+ * the room's light (`home3d.setTimeOfDay`): the camp's own `timeCurve`
+ * reads the town's `day` keyframe as its day row, `evening` as golden and
+ * `night` as night, so a pinned room and a pinned camp are lit at one hour.
+ */
+const PINNED_PHASE = { day: 'day', golden: 'evening', night: 'night' } as const satisfies Record<CampTimeOfDay, string>;
+
+/** The town's light at a pinned row's keyframe (`lightingAtMinute` at its minute): what the room reads as `outdoorLight`. */
+export function home3dPinnedLight(time: CampTimeOfDay): LightingFrame {
+    const frame = BALANCE.lighting.keyframes.find(keyframe => keyframe.phase === PINNED_PHASE[time]);
+    return lightingAtMinute(frame?.minute ?? 600, { reducedMotion: true });
 }
 
 /** Fit a yard's actual vertical facade as well as its ground: walk mode's

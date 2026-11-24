@@ -15,7 +15,10 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
  *    this folder and what it takes from the camp's (the flower dressing
  *    and the garden's marks, which the room's beds share with the camp's).
- *    Budget: `HOME_3D.maxGzipBytes`, 167 KB gzip.
+ *    Budget: `HOME_3D.maxGzipBytes`, 167 KB gzip. The look switches
+ *    (`look-switches.ts`, doc 79) are the e2e probe's dynamic import, a
+ *    chunk of their own that no player fetches, so they are left out and
+ *    held out.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -55,12 +58,14 @@ const { APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
 esbuild.build({
-    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true,
+    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
     format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
     tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
+            // The look switches (doc 79) are the e2e probe's dynamic import: a chunk of their own, as the app build splits them.
+            if (args.kind === 'dynamic-import' && /look-switches$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -70,7 +75,8 @@ esbuild.build({
     }}],
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }));
+    const inputs = Object.keys(result.metafile.inputs);
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
@@ -90,12 +96,15 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
-        ) as { raw: number; gzip: number };
+        ) as { raw: number; gzip: number; inputs: string[] };
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(measured.raw).toBeGreaterThan(200 * 1024);
         expect(HOME_3D.maxGzipBytes).toBe(167 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
+        // Only the look switches' door (`look-probe.ts`) is in here, never the switches.
+        expect(measured.inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);
+        expect(measured.inputs.some(input => input.endsWith('look-probe.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {
