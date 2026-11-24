@@ -1,9 +1,11 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
     FRIEND_PLOT_CONFIG,
     FRIEND_PLOT_ERROR_CODES,
     FriendPlotsResponseSchema,
     MyDeedsResponseSchema,
+    pmdHome,
     type FriendPlot,
     type FriendPlotErrorCode,
     type FriendPlotsResponse,
@@ -18,9 +20,9 @@ import { PlotLoansService } from './plot-loans.service';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import type { LotCamp } from '../scenes/lot-camp-view';
-import { PmdHomeService } from '@singularity/contracts/angular';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestRefused, PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 
 /**
@@ -137,7 +139,8 @@ export class FriendPlotsService {
     private readonly sync = inject(SyncService);
     private readonly crashReports = inject(CrashReportService);
     private readonly loans = inject(PlotLoansService);
-    private readonly api = inject(PmdHomeService);
+    /** The plot routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     private readonly state = signal<DeedsState>(this.empty(this.owner()));
     private readonly visible = computed(() => {
@@ -191,9 +194,9 @@ export class FriendPlotsService {
             const signedIn = owner.signedIn && this.auth.isSignedIn();
             if (host === 'mine' && !signedIn) return { ok: false, outcome: this.notice('offline') };
             const answer = await this.call(
-                context => (host === 'mine'
-                    ? this.api.pmdListMyHomePlots('response', false, { context })
-                    : this.api.pmdListHomePlots({ userId: host }, 'response', false, { context })),
+                host === 'mine'
+                    ? pmdRouteSend(this.http, pmdHome.pmdListMyHomePlots, {})
+                    : pmdRouteSend(this.http, pmdHome.pmdListHomePlots, { params: { userId: String(host) } }),
                 { schema: FriendPlotsResponseSchema, signedIn },
             );
             if (!answer.ok) return { ok: false, outcome: this.refusal(answer) };
@@ -220,7 +223,7 @@ export class FriendPlotsService {
                 return;
             }
             const answer = await this.call(
-                context => this.api.pmdListMyDeeds('response', false, { context }),
+                pmdRouteSend(this.http, pmdHome.pmdListMyDeeds, {}),
                 { schema: MyDeedsResponseSchema },
             );
             if (!active()) return;
@@ -259,7 +262,7 @@ export class FriendPlotsService {
                 // A failed ack is retried by the next refresh, and the
                 // ledger makes that retry a no-op for the balance. pmdCall
                 // never rejects, so a failure here is just an answer to drop.
-                await this.call(context => this.api.pmdAckPlotRefund({ id: refund.id }, 'response', false, { context }));
+                await this.call(pmdRouteSend(this.http, pmdHome.pmdAckPlotRefund, { params: { id: String(refund.id) } }));
             }
         }).catch(this.crashReports.reportRejection('FriendPlotsService.settleRefunds'));
         this.refunds = pass;
@@ -281,8 +284,12 @@ export class FriendPlotsService {
         // One key per purchase, so a retry of this request is the same
         // purchase on the server, and a second buy is a second one.
         const idempotencyKey = crypto.randomUUID();
-        const send: PmdCallSend = context =>
-            this.api.pmdBuyPlotDeed({ userId: host, slot, idempotencyKey }, 'response', false, { context });
+        const send = pmdRouteSend(
+            this.http,
+            pmdHome.pmdBuyPlotDeed,
+            { params: { userId: String(host), slot: String(slot) } },
+            { headers: { 'Idempotency-Key': idempotencyKey } },
+        );
         return this.act(FriendPlotsService.target(host, slot), send, {
             onSuccess: async () => {
                 // The server has the deed; the price is now owed. A balance
@@ -301,7 +308,7 @@ export class FriendPlotsService {
     giveUp(host: number, slot: number): Promise<FriendPlotsActionResult> {
         return this.act(
             FriendPlotsService.target(host, slot),
-            context => this.api.pmdSurrenderPlotDeed({ userId: host, slot }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdHome.pmdSurrenderPlotDeed, { params: { userId: String(host), slot: String(slot) } }),
         );
     }
 
@@ -340,12 +347,10 @@ export class FriendPlotsService {
             const next = apply(current.placed);
             if (next === null) return this.layoutConflict(current, reapplied);
             const body = { placed: next, baseVersion: current.version };
-            const outcome = await this.act(target, context => this.api.pmdPutPlotLayout(
-                { userId: host, slot, pmdPutFriendPlotLayoutRequest: body },
-                'response',
-                false,
-                { context },
-            ));
+            const outcome = await this.act(target, pmdRouteSend(this.http, pmdHome.pmdPutPlotLayout, {
+                params: { userId: String(host), slot: String(slot) },
+                body,
+            }));
             if (outcome.code === 'success') {
                 const deed = this.deeds()?.find(row => row.host.userId === host && row.slot === slot);
                 return {
@@ -381,12 +386,10 @@ export class FriendPlotsService {
 
     /** Host only: grant or revoke "May decorate" on one of my slots. */
     async setPermission(slot: number, mayDecorate: boolean): Promise<FriendPlotsActionResult> {
-        const result = await this.act(FriendPlotsService.target('mine', slot), context => this.api.pmdSetMyPlotPermission(
-            { slot, pmdSetPlotPermissionRequest: { mayDecorate } },
-            'response',
-            false,
-            { context },
-        ));
+        const result = await this.act(FriendPlotsService.target('mine', slot), pmdRouteSend(this.http, pmdHome.pmdSetMyPlotPermission, {
+            params: { slot: String(slot) },
+            body: { mayDecorate },
+        }));
         if (result.code === 'success') this.mineChanged.update(n => n + 1);
         return result;
     }
@@ -395,7 +398,7 @@ export class FriendPlotsService {
     async evict(slot: number): Promise<FriendPlotsActionResult> {
         const result = await this.act(
             FriendPlotsService.target('mine', slot),
-            context => this.api.pmdEvictFromMyPlot({ slot }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdHome.pmdEvictFromMyPlot, { params: { slot: String(slot) } }),
         );
         if (result.code === 'success') this.mineChanged.update(n => n + 1);
         return result;
@@ -448,7 +451,7 @@ export class FriendPlotsService {
     // ─── plumbing ───
 
     /**
-     * One `PmdHomeService` call with the cookie session; `signedIn` false asks
+     * One plot route call with the cookie session; `signedIn` false asks
      * as a guest (no session, so no renewal on a 401). Never rejects.
      */
     private call<T = unknown>(

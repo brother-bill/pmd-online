@@ -17,7 +17,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FriendPlotsService } from './friend-plots.service';
 import { PlotLoansService } from './plot-loans.service';
 
-/** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+/** The home routes' base in a spec: `apiBase()`, the environment's `/api`. */
 const base = '/api/pmd';
 const card = (userId: number) => ({
     userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2,

@@ -31,7 +31,7 @@ import { PlotLoansService } from './plot-loans.service';
  * freeze on a revoke (with Pack up still working), and the live hint.
  */
 
-/** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+/** The home routes' base in a spec: `apiBase()`, the environment's `/api`. */
 const base = '/api/pmd';
 const ME = 5, HOST = 328, SLOT = 1;
 const card = (userId: number) => ({

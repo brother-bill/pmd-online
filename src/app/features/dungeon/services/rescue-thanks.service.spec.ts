@@ -115,7 +115,7 @@ class FakeServer {
 
     constructor(private readonly save: FakeSave) {}
 
-    /** Answers one request the generated client sent (`servePmdApi`). */
+    /** Answers one request the service sent (`servePmdApi`). */
     readonly answer = (request: HttpRequest<unknown>): PmdApiAnswer | 'offline' => {
         const path = request.urlWithParams.replace(/^.*\/api/, '');
         const method = request.method;

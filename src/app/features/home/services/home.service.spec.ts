@@ -52,7 +52,7 @@ function wireBody<T = Record<string, unknown>>(request: TestRequest): T {
     return JSON.parse(JSON.stringify(request.request.body)) as T;
 }
 
-/** `PmdHomeService`'s routes on the test providers' `/api` base. */
+/** The home routes on `apiBase()`, the environment's `/api`. */
 const MINE = '/api/pmd/homes/mine';
 const visitUrl = (userId: string) => `/api/pmd/homes/${encodeURIComponent(userId)}`;
 const directoryUrl = (cursor?: string) =>

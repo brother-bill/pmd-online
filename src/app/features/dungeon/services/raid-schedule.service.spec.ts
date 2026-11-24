@@ -35,7 +35,7 @@ function daily(serverTime: string) {
     };
 }
 
-/** `GET /pmd/raid` through the generated client: that week's raid, or no answer at all. */
+/** `GET /pmd/raid` through its route definition: that week's raid, or no answer at all. */
 function raidAnswer(weekKey: string | null): PmdApiReply {
     return weekKey === null ? 'offline' : { body: { weekKey, raid: raidForWeekKey(weekKey) } };
 }
@@ -84,7 +84,7 @@ describe('RaidScheduleService on the game week (#1453)', () => {
         raid = raidAnswer('2026-W40');
         const week = await raids.resolve();
         expect(week).toEqual({ weekKey: '2026-W40', raid: raidForWeekKey('2026-W40'), source: 'server' });
-        // Public: the week is everyone's, so the generated client asks it with no query.
+        // Public: the week is everyone's, so the route is asked with no query.
         expect(raidRequests.map(request => `${request.method} ${request.urlWithParams}`)).toEqual(['GET /api/pmd/raid']);
     });
 

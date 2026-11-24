@@ -1,9 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema, hashString } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema, hashString, pmdRescue } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
-import { PmdRescueService } from '@singularity/contracts/angular';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { BALANCE } from '../../../shared/config/balance.config';
 
@@ -188,10 +189,11 @@ export function rescueJobToMission(job: RescueJob): Mission {
 @Injectable({ providedIn: 'root' })
 export class RescueService {
     private readonly auth = inject(PmdAuthService);
-    private readonly rescues = inject(PmdRescueService);
+    /** The rescue routes, through their route definitions (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
 
     /**
-     * One authenticated call through the generated client, bounded by
+     * One authenticated call to a rescue route, bounded by
      * `RESCUE_REQUEST_TIMEOUT_MS` over the whole call, the session renewal
      * after a 401 included (`pmdCall`). Null when signed out: nothing is sent.
      */
@@ -203,7 +205,7 @@ export class RescueService {
     /** The board's open jobs, null when it could not be read. */
     private async openJobs(): Promise<RescueJob[] | null> {
         const answer = await this.call(
-            context => this.rescues.pmdListOpenRescues('response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdListOpenRescues, {}),
             RescueJobsListResponseSchema,
         );
         return answer?.ok ? answer.data.jobs : null;
@@ -217,7 +219,7 @@ export class RescueService {
     /** Jobs I posted or claimed — the fallen player polls this for 'rescued'. */
     async listMine(): Promise<RescueJob[]> {
         const answer = await this.call(
-            context => this.rescues.pmdListMyRescues('response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdListMyRescues, {}),
             RescueJobsListResponseSchema,
         );
         return answer?.ok ? answer.data.jobs : [];
@@ -227,10 +229,9 @@ export class RescueService {
     async post(input: PostRescueInput): Promise<RescuePostResult> {
         const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies } = input;
         const answer = await this.call(
-            context => this.rescues.pmdPostRescue(
-                { pmdPostRescueRequest: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies } },
-                'response', false, { context },
-            ),
+            pmdRouteSend(this.http, pmdRescue.pmdPostRescue, {
+                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies },
+            }),
             RescueJobSchema,
         );
         if (answer?.ok) return { kind: 'posted', job: answer.data };
@@ -254,7 +255,7 @@ export class RescueService {
      */
     async claimOutcome(jobId: number): Promise<RescueClaimResult> {
         const answer = await this.call(
-            context => this.rescues.pmdClaimRescue({ id: jobId }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdClaimRescue, { params: { id: String(jobId) } }),
             RescueJobSchema,
         );
         if (answer?.ok) return answer.data.status === 'claimed' ? { kind: 'claimed', job: answer.data } : { kind: 'unavailable' };
@@ -283,7 +284,7 @@ export class RescueService {
         // The timeout bounds the whole call, a shared session renewal after
         // a 401 included (`pmdCall`).
         const answer = await this.call(
-            context => this.rescues.pmdCompleteRescue({ id: jobId }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdCompleteRescue, { params: { id: String(jobId) } }),
             RescueJobSchema,
         );
         if (!answer || this.auth.accountVersion !== account) return { kind: 'unavailable' };
@@ -296,7 +297,7 @@ export class RescueService {
     /** Withdraw my own SOS; null leaves the frozen run available for retry. */
     async cancel(jobId: number): Promise<RescueJob | null> {
         const answer = await this.call(
-            context => this.rescues.pmdCancelRescue({ id: jobId }, 'response', false, { context }),
+            pmdRouteSend(this.http, pmdRescue.pmdCancelRescue, { params: { id: String(jobId) } }),
             RescueJobSchema,
         );
         return answer?.ok ? answer.data : null;
