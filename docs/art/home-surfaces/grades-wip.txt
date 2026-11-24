@@ -1,0 +1,70 @@
+TinyWoods | wall unsuited | grass band stands upright over the dirt cliff: a hedge, not a wall | floor fine | sandy dirt with scattered leaf sprigs, reads as an earthen floor
+FrostyForest | wall unsuited | a row of frosted trees stands up the face, one per cell | floor fine | pale snow-crust ground reads as a marbled floor; brown patches scatter
+MtThunder | wall fine | cream rock with a violet stone band, reads as plaster over stone | floor fine | blue-grey pebble stone; dry grass tufts are accents
+MtBlaze | wall fine | grey rock face, lava flecks only along the foot and rim | floor fine | rose cracked earth, even and quiet
+WesternCave1 | wall unsuited | a flowering hedge, pink blooms in a row per cell | floor fine | flagstone paving; weed sprigs scatter across it
+BuriedRelic1 | wall unsuited | standing yellow straw over a stone foot, grass upright | floor best | sandstone cobbles, a paved interior floor with no grid
+LightningField | wall unsuited | golden wheat bushes, one per cell in two rows | floor fine | cracked brown earth; grey stones with leaves as accents
+DeepDarkCrater | wall unsuited | black face with flames and lava along both bands | floor fine | blue cobbles with red glowing seams, volcanic but a floor
+NorthwindField | wall unsuited | a bank of white cloud over a spiky sand ridge: open sky standing up | floor fine | rose pebbles; yellow flowers and sprigs scatter
+SurroundedSea | wall unsuited | icy breaking water stands up the face | floor unsuited | open sea water, one animated variant that repeats per cell
+MtFaraway2 | wall fine | a white face between dark icicle bands, reads as a frosted plaster wall | floor unsuited | frozen pond swirls with reeds standing out of the ice
+PurityForest2 | wall unsuited | a jungle hedge of broad leaves over a root band | floor fine | warm sand with palm sprouts and pits, an earthen floor
+RockAegisCave | wall best | olive dressed stone over a block plinth, a masonry wall | floor fine | dark mossy cobbles, sound but gloomy
+IceAegisCave | wall best | teal dressed stone over a block plinth, a masonry wall | floor fine | dark teal cobbles with soot marks
+SteelAegisCave | wall best | grey dressed stone over a block plinth, a masonry wall | floor fine | charcoal cobbles with rust flecks
+PitfallValley1 | wall best | stacked log ends, reads as a log-cabin wall; berries are small accents | floor fine | sandy earth with grass tufts and twigs
+NorthernRange1 | wall fine | a dark olive face between pale stone bands, reads as a painted wall with trim | floor fine | mottled green moss stone; round hollows scatter
+StormySea1 | wall unsuited | deep sea water standing up the face | floor unsuited | open sea water
+MagmaCavern2 | wall unsuited | a row of flames burns along the foot of every cell | floor fine | grey-green cracked rock
+SkyTower | wall unsuited | a bank of cloud, open sky standing up | floor unsuited | cloud tops with blue sky between: no ground at all
+WishCave1 | wall best | cream brick courses, a built wall with a quiet top band | floor fine | blue brick paving with pink and green bricks; dark cracks blot it
+MeteorCave | wall fine | pale pink cratered stone, reads as rough stucco | floor fine | cratered tan earth, even all over
+FoggyForest | wall unsuited | misty shrubs stand in a row, one per cell | floor fine | rose marbled ground; orange flower clumps scatter
+QuicksandCave | wall fine | ochre sandstone strata, a rock-cut wall | floor fine | rippled sand with vine sprigs
+CrystalCrossing | wall fine | blue crystal shards in two bands with tan boulders, reads as a crystal-lined wall | floor best | lavender flagstones, a laid stone floor
+TemporalTower | wall best | pale green stone blocks with fine cracks, a tower's masonry | floor best | terracotta brick paving; darker worn patches scatter
+SpacialRift1 | wall fine | grey pitted stone face | floor fine | dark green mottled stone, quiet but gloomy
+MagmaCavern3 | wall unsuited | molten lava runs along both bands | floor fine | dark red cobbles with glowing seams
+ConcealedRuins | wall unsuited | yellow roots and vines climb over the face | floor fine | olive cobbles with sprouts
+WorldAbyss2 | wall unsuited | neon swirls on black, a void rather than a wall | floor unsuited | a dark starfield with sparkles: no ground to stand on
+TheNightmare | wall fine | pale violet wavy face, reads as a dreamlike plaster wall | floor unsuited | rippling violet like deep water
+MiracleSea | wall fine | sand with a diagonal ripple, reads as a striped wallpaper | floor unsuited | shallow sea water
+WaterfallPond | wall unsuited | blue fronds and green sprouts, foliage standing up | floor unsuited | shallow water over blue stones
+DarkCrater | wall unsuited | lava runs along both bands of a black face | floor fine | plum cobbles with red flecks
+SkyPeakSummitPass | wall best | grey fieldstone laid in courses, a rubble-stone wall | floor fine | charcoal cobbles, even and dark
+HiddenLand | wall unsuited | a grass hedge over a stony ridge | floor unsuited | an open lawn with flowers, outdoor ground
+FinalMaze2 | wall unsuited | a leafy hedge over a red earth band | floor unsuited | an open lawn with red flowers
+MtSteel2 | wall fine | pale grey-green rock between jagged dark bands, a cave wall | floor best | grey-green cobbles laid close, a paved floor
+GreatCanyon | wall fine | ochre sandstone with red cracks, a canyon rock wall; sprouts are tiny | floor fine | pale sandy earth with grass tufts
+LushPrairie | wall unsuited | a teal leaf hedge over a red earth band | floor unsuited | an open meadow with flowers
+SkyPeak4thPass | wall unsuited | a clipped green hedge | floor unsuited | an open lawn with flowers and pebbles
+AmpPlains | wall fine | grey layered rock, a cliff-cut wall | floor fine | tan gravel with scattered grey stones
+WyvernHill | wall best | rose cobbles laid like scales, a stone wall; sprouts only at the foot | floor unsuited | a lawn with bare earth patches
+FarAmpPlains | wall fine | tan layered rock, a cliff-cut wall | floor fine | olive mossy earth with stones and pits, muted enough for a floor
+NorthernDesert1 | wall fine | orange sandstone with dark root cracks along the foot | floor fine | pale rippled sand with small bones
+VastIceMountain | wall fine | grey pebble rubble, a rough stone wall | floor fine | blue-grey slate with a wavy grain
+CraggyCoast | wall fine | a dark plum face between brown rock bands | floor fine | blue-grey pebble stone, reads as a pebbled floor
+MystifyingForest | wall unsuited | a leaf hedge over a root band | floor fine | red-brown earth; blue flowers and weeds scatter
+DarknightRelic | wall best | golden brick over a timber lattice plinth, a built wall | floor fine | sandy floor with small stones
+TreeshroudForest1 | wall unsuited | a row of treetops | floor unsuited | an open lawn with red sprouts and bare patches
+DarkWasteland | wall fine | grey rock between dark root bands, a cave wall | floor fine | charcoal ash ground with pebble marks
+SouthernCavern1 | wall unsuited | violet and green grass blades in two rows; one middle variant, so the bands repeat per cell | floor fine | pale stone with lichen discs and cracks
+CrystalCave1 | wall fine | violet crystal shards in two bands; green leaves are small accents | floor fine | lavender mottled stone
+DeepSealedRuin | wall best | rose fieldstone laid in courses, moss only at the foot | floor fine | blue-grey cobbles with moss
+SteamCave | wall unsuited | orange flames lick along both bands | floor fine | amber pebble cobbles with sprigs
+ElectricMaze | wall best | cream brick over a railing plinth, a built wall | floor best | grey cobbles with square inlaid plates, a laid floor
+JoyousTower | wall best | white dressed stone with a carved emblem, a tower hall | floor best | rose star-lattice tile, reads as a patterned hall floor
+GrassMaze | wall unsuited | a leafy hedge in two rows | floor fine | olive earth with grass tufts
+WaterMaze | wall unsuited | tall grass standing up the face | floor unsuited | pond water with lily pads
+SkyPeak7thPass | wall fine | a white snow face between plum rock bands, a plastered look | floor fine | packed snow with footprints and twigs
+SpacialCliffs | wall fine | grey stone with dark drip bands at the foot | floor fine | charcoal stone with faint scratches
+SolarCave1 | wall unsuited | a grass fringe climbs the foot and rim of an olive face | floor best | salmon cobbles, a warm laid floor
+MoonlitCourtyard | wall unsuited | a teal leaf hedge | floor unsuited | blue night lawn with flowers, an outdoor sward
+PoisonMaze | wall unsuited | tall yellow grass standing up the face | floor unsuited | purple poison water with lily pads
+SouthernJungle | wall unsuited | a jungle hedge over a root band | floor unsuited | a dark lawn with fallen leaves
+MysteryJungle1 | wall unsuited | a thick leaf hedge | floor fine | red-brown earth with purple flowers and weeds
+ThunderwaveCave | wall fine | cream cracked plaster between rust rock bands | floor fine | orange flagstone; teal grass clumps scatter
+HiddenHighland | wall unsuited | a leaf hedge over a golden root band | floor unsuited | a teal lawn with flowers and weeds
+TreeshroudForest2 | wall unsuited | a row of treetops with purple flowers | floor fine | brown earth with flowering sprouts
+MurkyCave | wall unsuited | brown roots climb a dark face over a carved band | floor fine | olive mossy cobbles with root cracks

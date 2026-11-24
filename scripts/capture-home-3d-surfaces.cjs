@@ -31,12 +31,15 @@
  *   (cd ../../dist/apps/pmd-online-e2e/browser && python3 -m http.server 4374 --bind 127.0.0.1 &)
  *   node scripts/capture-home-3d-surfaces.cjs http://127.0.0.1:4374 \
  *       [--out <dir>] [--shots <dir>] [--only TinyWoods,MtBlaze] [--section wall|floor|both] [--hold <ms>]
+ *       [--title <word>]
  *
  * `--section both` (the default) applies the tileset's wall AND floor and
  * shoots the room once: one sheet set covers both swatches. `wall` or
  * `floor` applies only that one, so the other surface stays the house's own
  * for every shot. `--hold` is the pause after the atlas arrives and a few
- * frames are drawn, before the shot (1500 ms).
+ * frames are drawn, before the shot (1500 ms). `--title` is the word the
+ * contact sheets' heading starts with (`before`; T3, #4732, wrote `woven`
+ * and `kept`).
  *
  * The e2e configuration because the production build has no
  * `__pmdTestApi`. Boots through `@singularity/pmd-capture`'s automation
@@ -59,6 +62,7 @@ function parseArgs(argv) {
         only: null,
         section: 'both',
         hold: 1500,
+        title: 'before',
     };
     for (let i = 1; i < argv.length; i++) {
         const arg = argv[i];
@@ -67,6 +71,7 @@ function parseArgs(argv) {
         else if (arg === '--only') args.only = new Set(argv[++i].split(',').filter(Boolean));
         else if (arg === '--section') args.section = argv[++i];
         else if (arg === '--hold') args.hold = Number(argv[++i]);
+        else if (arg === '--title') args.title = argv[++i];
     }
     if (!args.base || !['wall', 'floor', 'both'].includes(args.section)) {
         console.error('usage: capture-home-3d-surfaces.cjs <base url> [--out <dir>] [--shots <dir>] [--only a,b] [--section wall|floor|both]');
@@ -265,7 +270,7 @@ async function roomClip(page) {
 </figure>`;
         });
         const html = `<html><body style="margin:0;background:#1b1b24;color:#eee;font:12px sans-serif">
-<div style="padding:6px 8px">#4727 before: 3D room, ${ARGS.section === 'both' ? 'wall and floor' : ARGS.section} swatch per tileset, sheet ${s + 1}</div>
+<div style="padding:6px 8px">#4727 ${ARGS.title}: 3D room, ${ARGS.section === 'both' ? 'wall and floor' : ARGS.section} swatch per tileset, sheet ${s + 1}</div>
 <div style="display:grid;grid-template-columns:repeat(${SHEET_COLUMNS}, ${THUMB_W + 8}px);gap:0 0;padding:0 4px 4px">${cards.join('')}</div></body></html>`;
         await sheetPage.setContent(html, { waitUntil: 'load' });
         await sheetPage.screenshot({
