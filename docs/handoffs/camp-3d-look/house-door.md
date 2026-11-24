@@ -23,8 +23,9 @@ owner saw. Every other structure file already faces +Z: the stone dome, the
 tree hut, all sixteen hero houses (`house_h1s01`-`16`) and all sixteen
 starter tents, plus the plain tent.
 
-The plain house is what stands from tier 1 for a hero on no starter line
-(`homeStructureFor`). It is also what a visitor sees when a host's snapshot
+The plain house is what stands from tier 1 for a hero on no starter line,
+or with no story cast recorded (`homeStructureFor`, `heroStarterTheme`).
+It is also what a visitor sees when a host's snapshot
 names it, and what the room's yard pane stands.
 
 - `models/grid-0.jpg` … `grid-4.jpg`: every structure, one row each,
@@ -89,10 +90,13 @@ camera per terrain.
 Taken with `scripts/capture-camp-3d-look.cjs`, which gains two options for
 this:
 
-- `--structure=<tent|house|hero|dome|hut>` stands a home before the camp
-  opens. Each name sets the save's tier, its house pick and the hero whose
-  line themes it. The plain house needs a hero on no starter line, so it
-  uses Eevee.
+- `--structure=<tent|house|dome|hut>` stands a home before the camp opens
+  (the save's tier and its house pick). A test-API save has no story cast,
+  so the plot stands the PLAIN tent and the PLAIN house whatever the
+  starter (`heroStarterTheme` is undefined). That is very likely why the
+  owner's capture (a test-API save at tier 4) showed the plain house. A
+  hero house or a starter tent cannot be staged this way; their files are
+  checked in the model renders above.
 - `--time=<day|golden|night>` shoots one time only.
 
 `before/` is the build from `main` at 86de73fce, served beside the fixed
@@ -116,10 +120,10 @@ start framing:
 
 | Structure | Shot |
 |---|---|
-| Starter tent (tier 0, Charmander's) | [tent](house-door/after/camp-3d-cavestop-tent-golden-start.jpg) |
-| Hero house (tier 4, Charmander's `h1s02`) | [hero](house-door/after/camp-3d-cavestop-hero-golden-start.jpg) |
+| Plain tent (tier 0) | [tent](house-door/after/camp-3d-cavestop-tent-golden-start.jpg) |
 | Stone dome (tier 4) | [dome](house-door/after/camp-3d-cavestop-dome-golden-start.jpg) |
 | Tree hut (tier 4) | [hut](house-door/after/camp-3d-cavestop-hut-golden-start.jpg) |
+| Hero houses, starter tents | not stageable from a test-API save (above): `models/grid-*.jpg` shows each file's door on +Z, and the camp stands them through the same code as the plain house |
 
 ### The start framing is a second, separate problem
 

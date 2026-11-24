@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu] [--structure=<tent|house|hero|dome|hut>] [--time=<day|golden|night>]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>]
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
  * garden); a run can be split by terrain to keep each call short.
@@ -72,14 +72,15 @@ const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
- * it (`houseForTier`). The default starter is on the Charmander line, so its
- * tier-1 house is that line's hero house; the plain house stands only for a
- * hero on no starter line (`homeStructureFor`), hence Eevee.
+ * it (`houseForTier`). A save the test API stamps has no story cast, so
+ * `heroStarterTheme` is undefined and the plot stands the PLAIN tent and the
+ * plain house whatever the starter (`homeStructureFor`): a hero house or a
+ * starter tent cannot be staged this way. Eevee, on no starter line, keeps
+ * the plain house the plain house if the boot ever records a cast.
  */
 const STRUCTURES = {
     tent: { tier: 0, house: 'house', starter: null },
     house: { tier: 4, house: 'house', starter: { nature: 'Docile', species: 'Eevee' } },
-    hero: { tier: 4, house: 'house', starter: null },
     dome: { tier: 4, house: 'dome', starter: null },
     hut: { tier: 4, house: 'hut', starter: null },
 };
