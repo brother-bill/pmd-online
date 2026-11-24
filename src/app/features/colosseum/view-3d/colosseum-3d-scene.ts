@@ -274,6 +274,9 @@ export class Colosseum3dScene {
             let card = this.cards.get(obj);
             if (!card) {
                 card = new SpriteCard(s.role === 'particle' ? { blend: true, depthNudge: 1.1, renderOrder: 6 } : { depthNudge: 0.35 });
+                // What the look probe hides by (`colosseum-3d-probe.ts`).
+                card.mesh.name = s.role;
+                card.mesh.userData['id'] = s.id;
                 this.cards.set(obj, card);
                 this.cardRoot.add(card.mesh);
             }
@@ -524,6 +527,7 @@ export class Colosseum3dScene {
         };
         for (const [k, bodies] of perSheet) {
             const batch = new CrowdBatch(loaded.get(k)!.animations.get('Idle')!.texture, bodies, rules, TILE);
+            batch.mesh.name = 'crowd';
             this.crowd.push(batch);
             this.crowdBodies += bodies.length;
             this.scene.add(batch.mesh);
