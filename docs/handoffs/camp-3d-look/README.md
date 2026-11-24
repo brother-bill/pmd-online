@@ -72,8 +72,9 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...
 
 What the script waits for before a camp's shots: the camp's frames
 (`camp3d.state().frames`), the house model (`counts.houseHeld === false`),
-the lawn (`counts.grass > 0`, except on the Snow, which grows no grass), and
-the counts (grass, wild flowers, foliage, models) unchanged over three
+the lawn (`counts.grass > 0`) and the first wild flower (`counts.wildFlowers > 0`,
+at most two minutes; neither on the Snow, which grows no grass and no
+flowers), and the counts (grass, wild flowers, foliage, models) unchanged over three
 reads. For each shot it pins the light, waits four drawn frames, then holds
 the camp still with `camp3d.pace` for the screenshot. Drawing on, a
 software frame kept the compositor busy and one screenshot took four
@@ -94,5 +95,5 @@ flowers are plants drawn.
 | Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg) | [golden](before/camp-3d-cavestop-golden-start.jpg) | — | 171,360 | 24 | 278, 1579, 430, 115, 55, 404 |
 | Snow | [day](before/camp-3d-snow-day-start.jpg) | [golden](before/camp-3d-snow-golden-start.jpg) | — | 0 | 0 | 354, 1842, 0, 47, 40, 155 |
 | Canyon | [day](before/camp-3d-canyon-day-start.jpg) | [golden](before/camp-3d-canyon-golden-start.jpg) | — | 85,952 | 41 | 434, 2288, 8, 47, 41, 68 |
-| Spring | not taken | | | | | |
+| Spring | [day](before/camp-3d-spring-day-start.jpg) | [golden](before/camp-3d-spring-golden-start.jpg) | — | 208,080 | 137 | 568, 2304, 351, 121, 75, 89 |
 | Garden | not taken | | | | | |
