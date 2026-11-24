@@ -793,8 +793,7 @@ pipeline/bin/serve-staging.sh              # http://localhost:8788, CORS *
 #    game: http://localhost:4201/?assets=http://localhost:8788&debug
 #          → F3 → Asset gallery → objects tab → animated rows play
 pipeline/bin/diff-cdn.sh objects           # what would change
-pipeline/bin/upload.sh objects             # dry-run first
-pipeline/bin/upload.sh --live objects      # publish
+# 5. publish: the operator's step, in the private asset-publishing runbook
 ```
 
 Two traps recorded from earlier rounds, both still live:

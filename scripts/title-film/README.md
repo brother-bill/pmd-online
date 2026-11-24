@@ -116,16 +116,9 @@ The app asks for `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>` and
 `feature/title/logo.png?v=<TITLE_LOGO_VERSION>` (`title-registry.ts`). The
 query is part of Cloudflare's and the browser's cache key, so **bump the
 version string with every new upload** — upload, bump, ship; never purge.
-Bucket, profile and endpoint are as in `scripts/title-capture/README.md`
-("Uploading"). From `apps/pmd-online/local-assets/video/film/`:
-
-```bash
-CC="public, max-age=31536000, immutable"
-aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-intro.webm s3://pmd-online-images/video/title-intro.webm --profile r2-prod --content-type video/webm --cache-control "$CC"
-aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
-aws s3 cp logo.png         s3://pmd-online-images/feature/title/logo.png --profile r2-prod --content-type image/png  --cache-control "$CC"
-```
+The files are `title-intro.mp4`, `.webm` and `.jpg` under `video/` and
+`logo.png` under `feature/title/`, from `apps/pmd-online/local-assets/video/film/`.
+Publishing is the operator's step, in the private asset-publishing runbook.
 
 Order does not break anything. Uploaded before the app change deploys, the
 old build keeps asking for its old `?v=` (served from the edge while it is
@@ -149,13 +142,8 @@ node scripts/title-film/render.mjs v-town-final --logo town-final --dpr 4   # lo
 bash scripts/export-boot-wordmark.sh   # local-assets/ui/wordmark{,@2x}.png + index.html's inline copy
 ```
 
-Upload from `apps/pmd-online/local-assets/ui/` (owner's step):
-
-```bash
-CC="public, max-age=31536000, immutable"
-aws s3 cp wordmark.png    s3://pmd-online-images/feature/ui/wordmark.png    --profile r2-prod --content-type image/png --cache-control "$CC"
-aws s3 cp wordmark@2x.png s3://pmd-online-images/feature/ui/wordmark@2x.png --profile r2-prod --content-type image/png --cache-control "$CC"
-```
+Both files go from `apps/pmd-online/local-assets/ui/` under `feature/ui/`.
+Publishing is the operator's step, in the private asset-publishing runbook.
 
 The render is deterministic: the export leaves `index.html`'s inline copy
 byte-identical when the mark has not changed. A missing file is not
@@ -534,7 +522,7 @@ node scripts/title-film/render.mjs v-town-v6-title --workers 3
 
 ## Shipped (2026-10-03)
 
-Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,
+Uploaded to the CDN's `video/` (versions in `title-registry.ts`,
 `TITLE_INTRO_VIDEO_VERSION` / `TITLE_SCREEN_VIDEO_VERSION` = `2026-10-03.1`):
 
 | CDN file | from | notes |
@@ -544,14 +532,8 @@ Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,
 | `title-screen.mp4` | `title-screen-final.mp4`, `-map 0:v -c:v copy -an` | 4.2 MB, NO audio: the game plays `TITLE_BGM` itself |
 | `title-screen.jpg` | frame 0 of `title-screen.mp4` (`-q:v 2`) | the poster `TitleScene` shows first; frame 0 so the fade-in is invisible |
 
-```bash
-cd local-assets/video/film/upload   # the four files above
-CC="public, max-age=31536000, immutable"
-aws s3 cp title-intro.mp4  s3://pmd-online-images/video/title-intro.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-intro.jpg  s3://pmd-online-images/video/title-intro.jpg  --profile r2-prod --content-type image/jpeg --cache-control "$CC"
-aws s3 cp title-screen.mp4 s3://pmd-online-images/video/title-screen.mp4 --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-screen.jpg s3://pmd-online-images/video/title-screen.jpg --profile r2-prod --content-type image/jpeg --cache-control "$CC"
-```
+From `local-assets/video/film/upload` (the four files above), under `video/`.
+Publishing is the operator's step, in the private asset-publishing runbook.
 
 A new upload bumps both versions; never purge.
 
@@ -589,10 +571,5 @@ emotes and apparitions stretched with it. Both versions = `2026-10-27.1`,
 and from this cut **the keys carry the version** (`title-registry.ts`), so
 the upload lands beside the live files and the deploy is the switch:
 
-```bash
-cd local-assets/video/film/upload
-CC="public, max-age=31536000, immutable"
-aws s3 cp title-intro-2026-10-27.1.mp4  s3://pmd-online-images/video/title-intro-2026-10-27.1.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-screen-2026-10-27.1.mp4 s3://pmd-online-images/video/title-screen-2026-10-27.1.mp4 --profile r2-prod --content-type video/mp4  --cache-control "$CC"
-aws s3 cp title-screen-2026-10-27.1.jpg s3://pmd-online-images/video/title-screen-2026-10-27.1.jpg --profile r2-prod --content-type image/jpeg --cache-control "$CC"
-```
+From `local-assets/video/film/upload`, under `video/`. Publishing is the
+operator's step, in the private asset-publishing runbook.

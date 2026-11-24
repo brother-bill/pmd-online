@@ -82,16 +82,8 @@ Two runs write the same bytes.
 
 ## Publishing (owner only)
 
-```bash
-cd apps/pmd-online
-docs/art/themed-house-2474/upload.sh          # verify and plan: no writes
-docs/art/themed-house-2474/upload.sh --live   # r2-prod, bucket pmd-online-images
-```
-
-It holds every staged file to `acceptance.json` and refuses any key that
-already exists (new keys only). It appends the 32 entries to the live
-`objects/manifest.json` and uploads the manifest last. Then it HEADs every
-object and writes `publication.json`. After that:
+Publishing is the operator's step, in the private asset-publishing runbook.
+After it:
 
 1. Purge `https://assets.tahatime.com/objects/manifest.json` (an existing
    key) in the tahatime.com zone.
