@@ -89,21 +89,33 @@ It merged with no conflict. `scripts/capture-home-3d-surfaces.cjs` carries
 both #1802's `require('@singularity/pmd-capture/automation')` and this
 branch's bounded `finished()` wait.
 
+A third merge brought in #1803 (floor and rug rows stand their model, or
+nothing) and #1804 (the furniture material audit). One conflict, the import
+lines of `home-3d-room.ts`, was resolved by keeping both: #1803's
+`home3dYardStandsModel` and the weave's types. #1803 grew the camp chunk to
+178,916 B on `main`, and with the weave it measured 179,271 B, over its
+fixed 175 KB (179,200 B) ceiling. Two cuts bring it back inside, and
+neither changes behavior. `atlasTiles` refuses a grid it cannot draw in one
+check with one message (`cannot tile`), not three. The camp's loader
+refuses a weave through the atlas's missing-frame path rather than with an
+error of its own.
+
 ## Verification
 
-On the tree after both merges:
+On the tree after all three merges:
 
 - `pnpm run test:dir src/app/features/home/view-3d src/app/shared/lib/three`:
-  104 files, 1814 tests, all passed (both chunk budgets included).
+  105 files, 1834 tests, all passed (both chunk budgets included).
 - `pnpm run typecheck`: passed (all five projects).
 - `pnpm run lint`: passed (0 errors), run with the eslint cache deleted first,
   because this branch changes exported types under `src/app/shared/**`.
   `pnpm run lint:spelling` was run again after this note.
-- `pnpm run test` (the full unit suite): 1646 of 1646 files passed after
-  the first merge. After the second, one run had one failure outside this
-  branch: `tutorial-floor.spec.ts`'s 50-seed test hit vitest's 5 s timeout
-  on the single memory-capped worker. Alone it passes in 884 ms (twice).
-  TEST_RESULT
+- `pnpm run test` (the full unit suite): 1653 of 1653 files passed on the
+  final tree (exit 0; 29,336 tests, 17 skipped). Between the merges, two
+  runs each had one 5 s timeout in a spec this branch does not touch, a
+  different one each time (`tutorial-floor.spec.ts`'s 50-seed test, which
+  passes alone in 884 ms, and a camp in `terrain-station-reach.spec.ts`),
+  both on the single memory-capped worker. No timeout was raised.
 - **E2E: NOT RUN, left to CI.** `e2e/tests/home-3d.spec.ts` was started
   once, before the merge, and the fleet runner killed it and barred any
   Playwright run in this job. The capture script, which is Playwright too,
