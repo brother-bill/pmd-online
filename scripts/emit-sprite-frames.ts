@@ -28,11 +28,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { allPokemonList } from '../src/app/shared/config/pokemon.config.ts';
 import type { SpriteFrameSizes } from '../src/testing/sprite-frames.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
-    /\/+$/,
-    '',
-);
+const ASSET_BASE = assetBase();
 const CONCURRENCY = 25;
 const ROOT = join(import.meta.dirname, '..');
 
