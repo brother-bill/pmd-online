@@ -86,6 +86,14 @@ Foliage is `camp3d.state().counts.foliage`: near and far trees, ferns,
 bushes, shrubs, rocks and contact shadows. Grass is blades drawn, wild
 flowers are plants drawn.
 
+**Not taken yet: the Garden (start and far) and the Forest's far shots.**
+On the fleet box the Garden's screenshot timed out (300 s) on both tries,
+even with the camp held still, while every other camp's took seconds. The
+cause is not found yet. Its wild flowers also counted 0 on two of its three
+boots. Take those on a GPU, or retry alone:
+`node scripts/capture-camp-3d-look.cjs <baseUrl> <outDir> garden --far`,
+then `forest --far`.
+
 <!-- table:before -->
 
 | Camp | Day | Golden hour | Far (day, golden) | Grass | Wild flowers | Foliage (near trees, far trees, ferns, bushes, shrubs, rocks) |
