@@ -100,11 +100,38 @@ build. `after/` is this branch. Both are the plain house, the one structure
 whose facing changed. No other structure's file, row or placement changed, so
 its shots are identical before and after.
 
-| Camp | Before | After |
-|---|---|---|
-| Spring | [before](house-door/before/camp-3d-spring-house-golden-start.jpg) | [after](house-door/after/camp-3d-spring-house-golden-start.jpg) |
-| Forest | [before](house-door/before/camp-3d-forest-house-golden-start.jpg) | [after](house-door/after/camp-3d-forest-house-golden-start.jpg) |
-CAPTURE_ROWS
+| Camp | Before | After | The home in the start framing |
+|---|---|---|---|
+| Spring | [before](house-door/before/camp-3d-spring-house-golden-start.jpg) | [after](house-door/after/camp-3d-spring-house-golden-start.jpg) | bottom-left corner, front cut off by the frame's edge |
+| Forest | [before](house-door/before/camp-3d-forest-house-golden-start.jpg) | [after](house-door/after/camp-3d-forest-house-golden-start.jpg) | in frame: the door faced right, now faces the camera |
+| Cliff | [before](house-door/before/camp-3d-cliff-house-golden-start.jpg) | [after](house-door/after/camp-3d-cliff-house-golden-start.jpg) | not in frame |
+| Cavestop | [before](house-door/before/camp-3d-cavestop-house-golden-start.jpg) | [after](house-door/after/camp-3d-cavestop-house-golden-start.jpg) | in frame: the door faced right, now faces the camera |
+| Snow | [before](house-door/before/camp-3d-snow-house-golden-start.jpg) | [after](house-door/after/camp-3d-snow-house-golden-start.jpg) | not in frame |
+| Canyon | [before](house-door/before/camp-3d-canyon-house-golden-start.jpg) | [after](house-door/after/camp-3d-canyon-house-golden-start.jpg) | not in frame |
+| Garden | [before](house-door/before/camp-3d-garden-house-golden-start.jpg) | [after](house-door/after/camp-3d-garden-house-golden-start.jpg) | bottom edge, roof only |
+
+The other structures, after (their files, rows and placement did not change,
+so before is the same picture), on the Cavestop, where the home is in the
+start framing:
+
+| Structure | Shot |
+|---|---|
+| Starter tent (tier 0, Charmander's) | [tent](house-door/after/camp-3d-cavestop-tent-golden-start.jpg) |
+| Hero house (tier 4, Charmander's `h1s02`) | [hero](house-door/after/camp-3d-cavestop-hero-golden-start.jpg) |
+| Stone dome (tier 4) | [dome](house-door/after/camp-3d-cavestop-dome-golden-start.jpg) |
+| Tree hut (tier 4) | [hut](house-door/after/camp-3d-cavestop-hut-golden-start.jpg) |
+
+### The start framing is a second, separate problem
+
+The table's last column is the real limit of this fix. The camp's camera
+starts on the LEADER (`Camp3dScene`'s first pivot is the plot's spawn) at
+`CAMP_3D.camera.startDistance` 8.5. On Cliff, Snow and Canyon the spawn is
+far enough from the home that the home is not in the first frame at all. On
+Spring and Garden it is at the frame's bottom edge, with its front (the side
+that now faces the camera) off screen. Turning the model cannot fix that: the
+door faces the camera, but the camera is not looking at the home. Whether the
+start framing should include the home is a camera design question, asked
+below and not decided here.
 
 SwiftShader, not a GPU, as every fleet picture in this review is
 (`README.md`). One camp took 8-11 minutes on the loaded fleet box.
@@ -133,7 +160,32 @@ SwiftShader, not a GPU, as every fleet picture in this review is
   door point. Both doors face the camera, so it does not affect this ticket;
   it needs a measured door column per model to fix.
 - A GPU set of the same shots (`--gpu`) for the owner's machine.
+- The start framing (above): waiting on the owner's answer.
 
 ## Verification
 
-FILL_VERIFICATION
+- `pnpm run typecheck`: passed.
+- `pnpm run lint`: passed, including the spelling guard. `pnpm exec eslint
+  --no-cache` over `shared/config`, `shared/lib/three`, `features/home` and
+  `features/dev-tools` (an exported type in `shared/` changed): 0 errors, 33
+  warnings, all of them existing fixed-px font sizes in files this change
+  does not touch.
+- `pnpm run test:dir` over `shared/config/model-registry.spec.ts`,
+  `shared/lib/three`, `features/home/{scenes,lib,services}`, `src/testing`
+  and `features/dev-tools`: 190 files, 6,227 tests passed.
+- `features/home` as a whole: 243 of 244 files passed. The exception was
+  `camp-3d-cover.spec.ts`, whose "grows the same cover from the same camp,
+  every build" timed out at 5 s for 3-4 camps. It times out the same way
+  with `main`'s `src/` checked out (86de73fce): the box was running two
+  SwiftShader captures (load 18 on a 4-CPU quota). It does not touch the
+  house.
+- **Not run:** the full `pnpm run test` (the box's 8 GiB cgroup leaves no room
+  beside the SwiftShader captures), and no e2e spec (none covers the
+  house's facing, and none was added or changed).
+- The captures above: the plain house's door faced right (+X) on every
+  terrain before, and faces the camera after.
+
+## Git
+
+`git status --porcelain` was clean after the last commit on
+`fleet/job-6890`.
