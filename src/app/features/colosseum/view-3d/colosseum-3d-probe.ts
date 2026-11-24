@@ -116,7 +116,7 @@ export class ColosseumLookSwitches {
         return this.apply(name, state);
     }
 
-    /** Hide one kind of card (every render, after the view poses it) until `show`. */
+    /** Hide one kind of card (every render, after the view poses it) until `show`; kinds add up. */
     hide(kind: ColosseumMaskKind): number {
         const pick = this.picker(kind);
         let n = 0;
@@ -124,7 +124,7 @@ export class ColosseumLookSwitches {
             if (pick(object) && object.visible) n++;
         });
         if (!n) return 0;
-        this.hook('mask', () => {
+        this.hook(`mask:${kind}`, () => {
             this.scene.traverse(object => {
                 if (pick(object)) object.visible = false;
             });
@@ -132,10 +132,10 @@ export class ColosseumLookSwitches {
         return n;
     }
 
-    /** The view shows every card again in its next pose. */
-    show(): void {
-        this.unhook('mask');
-        for (const batch of this.view['crowd']) batch.mesh.visible = true;
+    /** Show one kind again, or every kind; the view shows a card again in its next pose. */
+    show(kind?: ColosseumMaskKind): void {
+        for (const name of [...this.hooks.keys()]) if (name === `mask:${kind}` || (!kind && name.startsWith('mask:'))) this.unhook(name);
+        if (!kind || kind === 'crowd') for (const batch of this.view['crowd']) batch.mesh.visible = true;
     }
 
     restore(): void {
