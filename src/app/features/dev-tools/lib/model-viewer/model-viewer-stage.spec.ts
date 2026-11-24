@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import type { ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
+import { applyMaterialGrade, materialGradeFor, materialGradeOf } from '../../../../shared/lib/three/material-grade';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { MATERIAL_AUDIT } from '../../config/material-audit.config';
 import type { ModelViewerStageDeps } from './model-viewer';
-import { ModelViewerThreeStage, measureModel } from './model-viewer-stage';
+import { albedoMaterialFor, ModelViewerThreeStage, measureModel } from './model-viewer-stage';
 
 /**
  * The model viewer's stage over a headless renderer and a fake CDN, with
@@ -401,6 +402,19 @@ describe('ModelViewerThreeStage.captureNeutral', () => {
         const { stage } = build();
         expect(stage.captureNeutral(angles, 8)).toEqual([]);
         stage.dispose();
+    });
+});
+
+describe('albedoMaterialFor', () => {
+    it("carries a graded material's grade, so the audit samples what a player sees", () => {
+        const grade = materialGradeFor('table')!;
+        const graded = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+        applyMaterialGrade(graded, grade);
+        const albedo = albedoMaterialFor(graded) as THREE.MeshBasicMaterial;
+        expect(albedo).toBeInstanceOf(THREE.MeshBasicMaterial);
+        expect(albedo.map).toBe(graded.map);
+        expect(materialGradeOf(albedo)).toBe(grade);
+        expect(materialGradeOf(albedoMaterialFor(new THREE.MeshStandardMaterial()) as THREE.Material)).toBeNull();
     });
 });
 

@@ -46,4 +46,13 @@ describe('materialAuditPlan', () => {
         expect(plan.config.tier).toBe('desktop');
         expect(plan.targets.length).toBeGreaterThan(0);
     });
+
+    it('carries every graded model, each remap with its target palette color', () => {
+        const { grades, targets } = materialAuditPlan();
+        const ids = new Set(targets.map(target => target.id));
+        expect(Object.keys(grades).filter(id => !ids.has(id))).toEqual([]);
+        expect(grades['table']).toEqual([
+            { source: '#b1460f', shades: [], target: expect.objectContaining({ id: 'orchardOak', name: 'Orchard Oak', hex: '#a56240' }) },
+        ]);
+    });
 });

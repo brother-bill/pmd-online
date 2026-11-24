@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
 import { BALANCE } from '../../config/balance.config';
+import { FURNITURE_MATERIAL_GRADES, type FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../config/model-registry';
 import { modelFileCandidates, type ModelFileCandidate, type ModelManifest } from '../graphics/model-tiers';
+import { gradeModel, materialGradeFor } from './material-grade';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is
@@ -46,6 +48,13 @@ export interface PmdModelLibraryDeps {
      * it). Absent, a KTX2 texture fails its model, which stays the placeholder.
      */
     textureSupport?: THREE.WebGLRenderer;
+    /**
+     * Each model id's color grade (`material-grade.ts`), applied to its
+     * materials as its file loads. Absent, the shipped table
+     * (`FURNITURE_MATERIAL_GRADES`); the material audit's "before" capture
+     * passes none (`{}`).
+     */
+    grades?: Readonly<Record<string, FurnitureMaterialGrade>>;
 }
 
 /** Where `angular.json` copies three's Draco decoder (`node_modules/three/examples/jsm/libs/draco/gltf`). */
@@ -142,6 +151,7 @@ export const MODEL_FILE = 'pmdModelFile';
  */
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;
+    private readonly grades: Readonly<Record<string, FurnitureMaterialGrade>>;
     private readonly misses: Set<string>;
     /** `id@tier` → the file it resolved to. */
     private readonly templates = new Map<string, Promise<THREE.Object3D | null>>();
@@ -157,6 +167,7 @@ export class PmdModelLibrary {
 
     constructor(private readonly deps: PmdModelLibraryDeps) {
         this.registry = deps.registry ?? MODEL_REGISTRY;
+        this.grades = deps.grades ?? FURNITURE_MATERIAL_GRADES;
         this.misses = deps.misses ?? sessionMisses;
         this.tier = deps.tier ?? 'desktop';
     }
@@ -267,6 +278,8 @@ export class PmdModelLibrary {
             return { outcome: 'miss' };
         }
         smoothModel(scene);
+        const grade = materialGradeFor(id, this.grades);
+        if (grade) gradeModel(scene, grade);
         scene.scale.setScalar(row.scale);
         scene.position.y += row.yOffset;
         const root = new THREE.Group();

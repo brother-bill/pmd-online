@@ -20,6 +20,12 @@ import type { NeutralShot } from '../lib/model-viewer/model-viewer-stage';
 export interface MaterialAuditSessionDeps {
     readonly resolveUrl: (relative: string) => string;
     readonly manifest: () => Promise<ModelManifest | null>;
+    /**
+     * Shoot each model with its color grade (`FURNITURE_MATERIAL_GRADES`),
+     * as a player sees it: the default. False shoots the files as they are,
+     * the audit's "before".
+     */
+    readonly grades?: boolean;
 }
 
 export type MaterialAuditCapture =
@@ -61,6 +67,7 @@ export async function openMaterialAuditSession(deps: MaterialAuditSessionDeps): 
         canvas,
         resolveUrl: deps.resolveUrl,
         manifest: deps.manifest,
+        ...(deps.grades === false ? { grades: {} } : {}),
         reducedMotion: true,
         onFrameError: error => {
             frameError = error instanceof Error ? error.message : String(error);
