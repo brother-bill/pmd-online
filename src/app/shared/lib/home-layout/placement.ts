@@ -66,7 +66,22 @@ export interface PlacedItem {
      * pre-doc-73 build wrote, which then turns by `rot` alone.
      */
     heading?: number;
+    /**
+     * Tiles above the floor the piece stands on (`HomePlacementSchema.z`,
+     * doc 73 §2.3). Absent is on the floor, which is every row this build
+     * writes. Kept as stored so a later build's raised piece survives a load
+     * here; nothing in this build reads it yet.
+     */
+    z?: number;
     layer: FurnitureLayer;
+    /**
+     * The placement rules the row was laid out under (`LAYOUT_RULES_VERSION`).
+     * Absent means 1, today's rules, which is every row written so far: no
+     * build writes this field yet. A row whose rules are newer than this
+     * build's is kept exactly as stored and never judged by this build's
+     * `validatePlacement` (`isNewerLayoutRules`).
+     */
+    rules?: number;
     /**
      * Per-instance state (doc 31 §2.1, D4) — what this ONE copy of a piece
      * remembers, as opposed to what the registry says the piece IS.
@@ -82,6 +97,32 @@ export interface PlacedItem {
      * depend on the calendar.
      */
     state?: PlacedItemState;
+}
+
+/**
+ * The placement rules this build judges a layout by (#4859).
+ *
+ * A later build may loosen them (a vase on a table, a turn that is locked
+ * today) and stamp the rows it lays out that way with a higher `rules`. A
+ * second device on an older cached build must not undo that: its load would
+ * otherwise force the row's layer back, drop the fields it does not know,
+ * and its reconcile would send the piece to storage for breaking rules that
+ * no longer apply. So a row from newer rules is kept exactly as stored,
+ * drawn, left out of the reconcile, and refused by the editor's lift, turn
+ * and put away (`story.home.editor.newer-rules`).
+ *
+ * Raise this when the rules loosen, together with the code that writes the
+ * new number.
+ */
+export const LAYOUT_RULES_VERSION = 1;
+
+/**
+ * Was this row laid out under rules newer than this build's? Only a number
+ * above `LAYOUT_RULES_VERSION` says so; an absent, older or malformed value
+ * is today's rules.
+ */
+export function isNewerLayoutRules(item: { readonly rules?: unknown }): boolean {
+    return typeof item.rules === 'number' && item.rules > LAYOUT_RULES_VERSION;
 }
 
 /** A room in the house, or the yard when `id` is EXTERIOR_ID. */
@@ -772,6 +813,10 @@ export function unreachableCells(room: RoomLayout): string[] {
 /**
  * The instance whose footprint covers a cell, topmost layer first. A point
  * between grid lines (the editor's Free cursor) asks about the cell it is in.
+ *
+ * Last, a row on a layer this build has no name for: only a row from newer
+ * placement rules keeps its stored layer (#4859), and the editor has to
+ * find it to say why it will not move it.
  */
 export function itemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
     const order: FurnitureLayer[] = ['surface', 'wall', 'object', 'rug', 'floor'];
@@ -780,7 +825,11 @@ export function itemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
         const hit = layerOccupancy(room.placed, layer).get(key);
         if (hit) return hit;
     }
-    return undefined;
+    return room.placed.find(item => {
+        if (order.includes(item.layer)) return false;
+        const def = getFurnitureDef(item.furnitureId);
+        return !!def && footprintCells(def, item).some(at => cellKey(at.x, at.y) === key);
+    });
 }
 
 /** Room shapes for a tier (doc 22 §1.1): tier 0 is a tent, with no grid. */
