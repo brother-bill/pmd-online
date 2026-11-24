@@ -13,9 +13,12 @@ import type { SwatchDef } from './swatch-registry';
  *
  * One explicit row per tileset in `DUNGEON_REGISTRY`, as `ZONE_ACCESS` has
  * one per zone, so a new atlas cannot slip onto a shelf unjudged:
- * `swatch-fit.config.spec.ts` fails until it has a row here. Every row is
- * `fine`/`fine` until the grading pass (T3, #4732) fills them in, so this
- * table changes nothing a player sees on its own.
+ * `swatch-fit.config.spec.ts` fails until it has a row here. The grades
+ * are the grading pass's (T3, #4732): each tileset looked at in the woven
+ * 3D room, never judged from its name, with one line of reason per
+ * surface in `docs/art/home-surfaces/curation.md` and every kept swatch on
+ * the sheets under `docs/art/home-surfaces/kept/`. Change a grade there
+ * first, with the room in front of you.
  *
  * What a grade never does: delete a registry row. The café's
  * `paletteSwatch` and `restaurant-lobby.ts` read `swatch_<section>_<tileset>`
@@ -127,7 +130,7 @@ export const SWATCH_FIT: SwatchFitTable = {
     SnowPath: { wall: 'fine', floor: 'fine' }, // Snow Path
     DuskForest1: { wall: 'unsuited', floor: 'fine' }, // Dusk Forest
     AppleWoods: { wall: 'unsuited', floor: 'unsuited' }, // Apple Woods
-    TinyMeadow: { wall: 'fine', floor: 'unsuited' }, // Tiny Meadow
+    TinyMeadow: { wall: 'unsuited', floor: 'unsuited' }, // Tiny Meadow
     DeepDuskForest1: { wall: 'unsuited', floor: 'fine' }, // Deep Dusk Forest
     IceMaze: { wall: 'fine', floor: 'fine' }, // Ice Maze
     DesertRegion: { wall: 'fine', floor: 'fine' }, // Desert Region
