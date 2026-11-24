@@ -424,9 +424,15 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader', async () => {
-        const { scene, options } = build();
+    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
+        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
+        let x = 26;
+        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 1);
+        expect(scene.stageCamera.inOpening).toBe(true);
+        x = 28;
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -439,6 +445,40 @@ describe('Camp3dScene — on the heightfield', () => {
         expect((lens.z - feet.z) / Math.sin(pitch)).toBeCloseTo(up, 6);
         expect(up).toBeGreaterThanOrEqual(CAMP_3D.cameraClear.arm.minLength - 1e-6);
         expect(up).toBeLessThanOrEqual(startDistance + 1e-6);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
+    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
+        const { scene, options } = build();
+        await run(scene, 3);
+        const camera = scene.stageCamera;
+        expect(camera.inOpening).toBe(true);
+        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
+        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+        // Between the leader and the house, not on the leader.
+        const feet = options.field.toWorld(28, 300);
+        const door = options.field.toWorld(144, 136);
+        expect(camera.pivot.x).toBeGreaterThan(feet.x);
+        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        scene.dispose();
+    });
+
+    it('has no cut where there is no home to show', async () => {
+        const { scene } = build({ source: { facts: () => ({ ...facts(), house: undefined }), frame: plotFrame } });
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        scene.dispose();
+    });
+
+    it('hands back to the follow on a zoom, as on a step', async () => {
+        const { scene } = build();
+        await run(scene, 2);
+        const shot = scene.stageCamera.step(0, null).dist;
+        scene.stageCamera.zoomStep(1);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
         scene.dispose();
     });
 });

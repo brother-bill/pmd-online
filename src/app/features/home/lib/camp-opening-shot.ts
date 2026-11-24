@@ -1,0 +1,137 @@
+import { HOME_3D } from '../../../shared/config/home-3d.config';
+import type { StageSetOpening } from '../../../shared/lib/three/stage-set-camera';
+import { CAMP_3D } from '../config/camp-3d.config';
+
+/*
+ * The camp's opening shot (owner 2026-11-24, the door ticket's option B):
+ * one picture that holds the leader and the front of the player's home
+ * together, so the first thing a player sees of their camp is their home,
+ * door to the camera. No three.js: the scene hands in the points and the
+ * ground's height, and `StageSetCamera.openOn` stands the answer.
+ */
+
+/** A point the shot must hold, world units (`y` up). */
+export interface CampShotPoint {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/** The lens and the clamps the shot is worked out against: the camp's, bar the canvas's aspect. */
+export interface CampShotLens {
+    /** The camera's pitch from straight down, radians (`CAMP_3D.camera.pitch`). */
+    readonly pitch: number;
+    readonly fovDeg: number;
+    /** The pivot stands this far over the ground under it. */
+    readonly pivotRise: number;
+    /** The share of each half-frame kept clear (`HOME_3D.frameMargin`). */
+    readonly margin: number;
+    /** The canvas's width over its height. */
+    readonly aspect: number;
+    readonly startDistance: number;
+    readonly maxDistance: number;
+}
+
+/** The camp's lens at `aspect`. */
+export function campShotLens(aspect: number): CampShotLens {
+    return {
+        pitch: CAMP_3D.camera.pitch,
+        fovDeg: CAMP_3D.view.cameraFovDeg,
+        pivotRise: CAMP_3D.view.pivotRise,
+        margin: HOME_3D.frameMargin,
+        aspect,
+        startDistance: CAMP_3D.camera.startDistance,
+        maxDistance: CAMP_3D.camera.maxDistance,
+    };
+}
+
+/**
+ * The nearest distance at the start stop (azimuth 0, the camera on +Z)
+ * that holds every point inside the frame, the margin clear, round a
+ * pivot at `pivot` (its ground point; the pivot itself stands
+ * `pivotRise` over `pivot.y`).
+ *
+ * Closed form, as `camp3dEditorDistance` is: with the lens `dist` back
+ * along `u = (0, cos p, sin p)` from the pivot, a point `q` (from the
+ * pivot) lies `dist - q·u` deep, `q·v` above the centre (`v = (0, sin p,
+ * -cos p)`, the screen's up) and `q.x` across, so the distance that puts it
+ * on the frame's edge is linear in what it must clear.
+ */
+export function campHoldDistance(points: readonly CampShotPoint[], pivot: CampShotPoint, lens: CampShotLens): number {
+    const reach = Math.tan((lens.fovDeg * Math.PI) / 360) * (1 - lens.margin);
+    const cos = Math.cos(lens.pitch);
+    const sin = Math.sin(lens.pitch);
+    const py = pivot.y + lens.pivotRise;
+    let need = 0;
+    for (const p of points) {
+        const qx = p.x - pivot.x;
+        const qy = p.y - py;
+        const qz = p.z - pivot.z;
+        const up = qy * sin - qz * cos;
+        const toward = qy * cos + qz * sin;
+        need = Math.max(need, Math.max(Math.abs(up), Math.abs(qx) / lens.aspect) / reach + toward);
+    }
+    return need;
+}
+
+/**
+ * The points of the home and the leader the opening shot holds: the
+ * leader's feet and head, and the home's front (its two bottom corners on
+ * the door line and the doorstep before it), its front's top corners and
+ * the top of its back, so the whole house and the path to the door are
+ * in the picture. `house` is the house as the camp stands it
+ * (`camp3dHouseUpright`: its middle on the door line, its width and
+ * height), `depth` how far back from the door line its body runs.
+ */
+export function campOpeningPoints(
+    leader: CampShotPoint,
+    house: { readonly x: number; readonly y: number; readonly z: number; readonly w: number; readonly h: number },
+    depth: number,
+): CampShotPoint[] {
+    const { leaderHeight, doorstep } = CAMP_3D.opening;
+    const half = house.w / 2;
+    const top = house.y + house.h;
+    return [
+        leader,
+        { x: leader.x, y: leader.y + leaderHeight, z: leader.z },
+        { x: house.x - half, y: house.y, z: house.z },
+        { x: house.x + half, y: house.y, z: house.z },
+        { x: house.x, y: house.y, z: house.z + doorstep },
+        { x: house.x - half, y: top, z: house.z },
+        { x: house.x + half, y: top, z: house.z },
+        { x: house.x, y: top, z: house.z - depth },
+    ];
+}
+
+/**
+ * The opening shot, or null when none is wanted: the start framing round
+ * the leader (its pivot on the leader's feet, at `startDistance`) already
+ * holds every point. Otherwise the pivot is centred across the points and
+ * searched along the view's depth for the least distance that holds them,
+ * which is the shot's distance, never nearer than `startDistance` and
+ * never past `maxDistance` (where even that cannot hold them all, the shot
+ * still stands there, centred on them, and `holds` says false).
+ */
+export function camp3dOpeningShot(
+    leader: CampShotPoint,
+    points: readonly CampShotPoint[],
+    heightAt: (x: number, z: number) => number,
+    lens: CampShotLens,
+): (StageSetOpening & { readonly holds: boolean }) | null {
+    if (points.length === 0) return null;
+    if (campHoldDistance(points, leader, lens) <= lens.startDistance) return null;
+    const xs = points.map(p => p.x);
+    const zs = points.map(p => p.z);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const { pivotSamples, pivotSlack } = CAMP_3D.opening;
+    const from = Math.min(...zs) - pivotSlack;
+    const to = Math.max(...zs) + pivotSlack;
+    let best = { z: (from + to) / 2, need: Number.POSITIVE_INFINITY };
+    for (let i = 0; i < pivotSamples; i++) {
+        const z = from + ((to - from) * i) / Math.max(1, pivotSamples - 1);
+        const need = campHoldDistance(points, { x, y: heightAt(x, z), z }, lens);
+        if (need < best.need) best = { z, need };
+    }
+    const dist = Math.min(lens.maxDistance, Math.max(lens.startDistance, best.need));
+    return { x, z: best.z, dist, holds: best.need <= lens.maxDistance };
+}

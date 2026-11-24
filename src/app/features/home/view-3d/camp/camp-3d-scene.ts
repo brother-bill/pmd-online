@@ -39,6 +39,8 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import { camp3dOpeningShot, campOpeningPoints, campShotLens } from '../../lib/camp-opening-shot';
+import { camp3dHouseModelId } from '../../lib/camp-model-ids';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
@@ -58,7 +60,7 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
-import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
+import { Camp3dProps, camp3dHouseUpright, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
@@ -416,6 +418,12 @@ export class Camp3dScene {
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
     private followHeld = false;
+    /**
+     * The opening shot (`openingShot`): decided on the first drawn frame
+     * with a leader, and the leader's feet then, whose first step hands the
+     * camera back to the follow.
+     */
+    private opening: { decided: boolean; feet: StageSetPoint | null } = { decided: false, feet: null };
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -1343,6 +1351,49 @@ export class Camp3dScene {
         if (this.editor?.active) this.fitEditor();
     }
 
+    /**
+     * The camp opens on one shot that holds the leader and the front of the
+     * player's home together (owner 2026-11-24, `camp3dOpeningShot`), cut to
+     * on the first drawn frame with a leader, and handed back to the follow
+     * at the leader's first step. No shot when the start framing already
+     * holds the home, with no home, or while the editor or a story's
+     * director has the camera.
+     */
+    private stepOpening(leader: Camp3dActor): void {
+        if (!this.opening.decided) {
+            this.opening.decided = true;
+            const shot = this.openingShot(leader);
+            if (shot) {
+                this.stageCamera.openOn(shot);
+                this.opening.feet = { ...leader.anchor };
+            }
+            return;
+        }
+        const feet = this.opening.feet;
+        if (!feet) return;
+        if (!this.stageCamera.inOpening) {
+            this.opening.feet = null;
+            return;
+        }
+        if (Math.hypot(leader.anchor.x - feet.x, leader.anchor.z - feet.z) > CAMP_3D.opening.firstStep) {
+            this.stageCamera.endOpening();
+            this.opening.feet = null;
+        }
+    }
+
+    /** The opening shot for this camp and canvas, or null (`stepOpening`). */
+    private openingShot(leader: Camp3dActor) {
+        const house = this.facts.house;
+        if (!house || this.editor?.active || this.stageCamera.inCinematic || !(this.camera.aspect > 0)) return null;
+        const at = camp3dHouseUpright(house, this.field);
+        const scale = house.modelScale ?? 1;
+        const setback = house.modelSetbacks?.[camp3dHouseModelId(house)];
+        const depth = setback !== undefined ? setback * 2 * scale : at.w;
+        const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
+        const lens = campShotLens(this.camera.aspect * (1 - this.inset));
+        return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens);
+    }
+
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
     private startPivot(): StageSetPoint {
         const leader = camp3dActors(this.field, this.options.source.frame())[0];
@@ -1449,6 +1500,7 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
+        if (leader) this.stepOpening(leader);
         // The editor's cursor, while it is up, is what the camera follows,
         // and nothing while a pointer put it there (`setCursor`'s hold).
         const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
