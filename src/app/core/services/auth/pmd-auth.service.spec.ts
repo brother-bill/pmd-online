@@ -5,7 +5,6 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { TestRequest } from '@angular/common/http/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
 import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
@@ -47,9 +46,9 @@ const CURRENT_USER = { id: 7, email: 'owner@example.com', name: 'Owner', created
  */
 const USER = { id: 7, email: 'owner@example.com' };
 
-const GOOGLE_IDENTITY = { provider: GeneratedProvider.Google, displayName: 'Private Google name',
+const GOOGLE_IDENTITY = { provider: 'google' as const, displayName: 'Private Google name',
     email: 'owner@example.com', emailVerified: true, linkedAt: '2026-10-14' };
-const TWITCH_IDENTITY = { ...GOOGLE_IDENTITY, provider: GeneratedProvider.Twitch, displayName: 'Streamer', email: null };
+const TWITCH_IDENTITY = { ...GOOGLE_IDENTITY, provider: 'twitch' as const, displayName: 'Streamer', email: null };
 const ACCOUNT = { ...CURRENT_USER, identities: [GOOGLE_IDENTITY, TWITCH_IDENTITY],
     links: { twitch: { login: 'streamer', displayName: 'Streamer' } } };
 

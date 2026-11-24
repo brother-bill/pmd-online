@@ -1,8 +1,8 @@
-import { attestationBytes, fromBase64, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
+import { attestationBytes, fromBase64, pmdMarket, pmdRegister, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { HttpClient } from '@angular/common/http';
 import type { HttpRequest } from '@angular/common/http';
-import { PmdMarketService, PmdRegisterService } from '@singularity/contracts/angular';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
 import { SaveService } from '../save/save.service';
@@ -10,6 +10,7 @@ import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { REGISTRY } from '../../../shared/config/balance.config';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { FakeCollection } from '../database/database.testing';
 import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import { SavePushedEvents } from '../sync/save-pushed';
@@ -595,14 +596,14 @@ describe('RegistryService — drain pacing (prod 429 loop)', () => {
         const { registry } = setup([entry()]);
         const reads = TestBed.inject(PmdReadService);
         const count = (suffix: string) => urls.filter(u => u.endsWith(suffix)).length;
-        // Two shared reads through the generated client, keyed by the paths
-        // they request: the Post's vault, and the register's own attestation.
-        const market = TestBed.inject(PmdMarketService);
-        const register = TestBed.inject(PmdRegisterService);
-        const vault = () => reads.read('/pmd/vault', ctx => market.pmdGetVault('response', false, { context: ctx }), body => body);
+        // Two shared reads through their route definitions, keyed by the
+        // paths they request: the Post's vault, and the register's own
+        // attestation.
+        const http = TestBed.inject(HttpClient);
+        const vault = () => reads.read('/pmd/vault', pmdRouteSend(http, pmdMarket.pmdGetVault, {}), body => body);
         const attestation = () => reads.read(
             '/pmd/registry/attestation',
-            ctx => register.pmdGetAttestation('response', false, { context: ctx }),
+            pmdRouteSend(http, pmdRegister.pmdGetAttestation, {}),
             body => body,
         );
 
