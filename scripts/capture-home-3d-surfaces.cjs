@@ -182,11 +182,14 @@ async function roomClip(page) {
     async function shootRoom(page, tileset) {
         // Both halves of the atlas, read to the end: the texture is cut from the PNG once
         // the JSON names the frame. A cached file asks for nothing, hence the timeout.
+        // `finished()` is bounded too: with the woven faces (#4727) the JSON is read before
+        // the PNG is asked for, and Playwright then never settled one of the two, which held
+        // every room to its watchdog. Past the bound the frames and the hold below still wait.
         const arrived = file =>
             page
                 .waitForResponse(r => r.url().includes(`/tilesets/${tileset}/${file}`), { timeout: 20000 })
-                .then(r => r.finished())
-                .then(() => true, () => false);
+                .then(r => Promise.race([r.finished().then(() => true), new Promise(done => setTimeout(() => done(false), 15000))]))
+                .then(ok => ok, () => false);
         const atlas = Promise.all([arrived('dungeon-atlas.json'), arrived('dungeon-atlas.png')]).then(both => both.every(Boolean));
         const applied = {};
         for (const section of SECTIONS) {

@@ -1336,9 +1336,14 @@ export class Camp3dScene {
         return { x: centre.x, z: centre.z };
     }
 
+    /**
+     * The camp's pictures: an image or an atlas frame. A weave is the room's
+     * alone (`loadHome3dArt`, kept out of this chunk): it names no frame, so
+     * here it is refused as the atlas's missing frame.
+     */
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
-        if (art.kind === 'atlas') return this.textures.atlasFrame(art.base, art.frame);
-        return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
+        if (art.kind === 'image') return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
+        return this.textures.atlasFrame(art.base, art.kind === 'atlas' ? art.frame : '');
     }
 
     private readonly mountActor = async (actor: Camp3dActor): Promise<PmdBillboard> => {
