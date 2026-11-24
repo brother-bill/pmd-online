@@ -154,6 +154,9 @@ export const CAMP_3D = {
      *   the view's depth, this many places over the points' depth and this
      *   far past each end (world units), for the one that needs the least
      *   distance.
+     * - `acrossSamples` and `acrossSlack`: and across it, this many places
+     *   this far either side of the points' middle (world units), for a lens
+     *   with no tree between it and the door (the Canyon, 2026-11-24).
      */
     opening: {
         leaderHeight: 1.2,
@@ -161,6 +164,8 @@ export const CAMP_3D = {
         firstStep: 0.05,
         pivotSamples: 81,
         pivotSlack: 3,
+        acrossSamples: 9,
+        acrossSlack: 3,
     },
     /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn

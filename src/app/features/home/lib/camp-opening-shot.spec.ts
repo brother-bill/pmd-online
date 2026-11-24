@@ -96,10 +96,34 @@ describe('camp3dOpeningShot — the camp opens on the leader and the home\'s fro
         const blocked = (from: CampShotPoint) => from.z > treeLine;
         const clear = camp3dOpeningShot(leader, points, flat, lens, sights, blocked)!;
         expect(lensZ(clear)).toBeLessThanOrEqual(treeLine + 1e-9);
-        expect(clear.dist).toBeGreaterThanOrEqual(open.dist);
-        // Every tree in the way: the least distance stands, as with no test at all.
+        expect(clear.holds).toBe(true);
+        // Every tree in the way: the least distance that holds them stands (searched across too, so no farther than the middle's).
         const walled = camp3dOpeningShot(leader, points, flat, lens, sights, () => true)!;
-        expect(walled).toEqual(open);
+        expect(walled.holds).toBe(true);
+        expect(walled.dist).toBeLessThanOrEqual(open.dist + 1e-9);
+    });
+
+    it('never trades holding the leader and the home for a clear lens (the Canyon\'s first take)', () => {
+        const leader = { x: 9, y: 0, z: 4 };
+        const points = campOpeningPoints(leader, house, DEPTH);
+        // Every lens that could hold them is behind a tree; only lenses far too close or far are clear.
+        const shot = camp3dOpeningShot(leader, points, flat, lens, campOpeningSights(leader, house), () => true)!;
+        expect(shot.holds).toBe(true);
+        for (const p of onScreen(points, shot, shot.dist)) {
+            expect(Math.abs(p.x)).toBeLessThanOrEqual(edge + 1e-6);
+            expect(Math.abs(p.y)).toBeLessThanOrEqual(edge + 1e-6);
+        }
+    });
+
+    it('looks aside, across the view, for a lens the tree is not in front of', () => {
+        const leader = { x: 9, y: 0, z: 4 };
+        const points = campOpeningPoints(leader, house, DEPTH);
+        const open = camp3dOpeningShot(leader, points, flat, lens)!;
+        // A narrow trunk on the open shot's own line of sight, from its lens to the door.
+        const blocked = (from: CampShotPoint) => Math.abs(from.x - open.x) < 0.5;
+        const aside = camp3dOpeningShot(leader, points, flat, lens, campOpeningSights(leader, house), blocked)!;
+        expect(Math.abs(aside.x - open.x)).toBeGreaterThanOrEqual(0.5);
+        expect(aside.holds).toBe(true);
     });
 
     it('holds the whole home: its front, its top and its back\'s top, and the leader\'s head', () => {

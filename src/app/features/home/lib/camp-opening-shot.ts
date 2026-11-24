@@ -150,8 +150,10 @@ function lensAt(pivot: CampShotPoint, dist: number, lens: CampShotLens): CampSho
  * still stands there, centered on them, and `holds` says false).
  *
  * With `sights` and `blocked` (is anything solid on the line from the lens
- * to a point?), a pivot whose lens sees every sight is preferred over a
- * nearer one that does not; with none clear, the least distance stands.
+ * to a point?), the pivot is also searched ACROSS the view, and ranked: one
+ * that holds every point within `maxDistance` and whose lens sees every
+ * sight, then one that holds them, then the least distance. A clear lens
+ * that cannot hold the leader and the home is no shot of them.
  */
 export function camp3dOpeningShot(
     leader: CampShotPoint,
@@ -165,19 +167,25 @@ export function camp3dOpeningShot(
     if (campHoldDistance(points, leader, lens) <= lens.startDistance) return null;
     const xs = points.map(p => p.x);
     const zs = points.map(p => p.z);
-    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const { pivotSamples, pivotSlack } = CAMP_3D.opening;
+    const centre = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const { pivotSamples, pivotSlack, acrossSamples, acrossSlack } = CAMP_3D.opening;
     const from = Math.min(...zs) - pivotSlack;
     const to = Math.max(...zs) + pivotSlack;
-    let best = { z: (from + to) / 2, need: Number.POSITIVE_INFINITY, clear: false };
-    for (let i = 0; i < pivotSamples; i++) {
-        const z = from + ((to - from) * i) / Math.max(1, pivotSamples - 1);
-        const pivot = { x, y: heightAt(x, z), z };
-        const need = campHoldDistance(points, pivot, lens);
-        const at = lensAt(pivot, Math.min(lens.maxDistance, Math.max(lens.startDistance, need)), lens);
-        const clear = sights.every(sight => !blocked(at, sight));
-        if ((clear && !best.clear) || (clear === best.clear && need < best.need)) best = { z, need, clear };
+    // With nothing to see past, the middle across is the least distance: no need to look aside.
+    const across = sights.length ? acrossSamples : 1;
+    let best = { x: centre, z: (from + to) / 2, need: Number.POSITIVE_INFINITY, rank: 3 };
+    for (let j = 0; j < across; j++) {
+        const x = across === 1 ? centre : centre - acrossSlack + (2 * acrossSlack * j) / (across - 1);
+        for (let i = 0; i < pivotSamples; i++) {
+            const z = from + ((to - from) * i) / Math.max(1, pivotSamples - 1);
+            const pivot = { x, y: heightAt(x, z), z };
+            const need = campHoldDistance(points, pivot, lens);
+            const holds = need <= lens.maxDistance;
+            const at = lensAt(pivot, Math.min(lens.maxDistance, Math.max(lens.startDistance, need)), lens);
+            const rank = holds ? (sights.every(sight => !blocked(at, sight)) ? 0 : 1) : 2;
+            if (rank < best.rank || (rank === best.rank && need < best.need)) best = { x, z, need, rank };
+        }
     }
     const dist = Math.min(lens.maxDistance, Math.max(lens.startDistance, best.need));
-    return { x, z: best.z, dist, holds: best.need <= lens.maxDistance };
+    return { x: best.x, z: best.z, dist, holds: best.need <= lens.maxDistance };
 }
