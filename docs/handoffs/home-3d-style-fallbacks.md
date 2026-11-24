@@ -53,7 +53,7 @@ bare, judged them, and re-picked the two floors that failed.
 - `pnpm run test:dir src/app/shell/test-api`: 20 files, 122 tests passed.
 - `pnpm run typecheck`: passed (all five projects).
 - `pnpm run lint`: eslint 0 errors. The spelling guard's three hits
-  ("grey") were fixed, and `pnpm run lint:spelling` was run again after this
+  (the British spelling of "gray") were fixed, and `pnpm run lint:spelling` was run again after this
   note.
 - `pnpm run test` (full unit suite): see the job's final message for the
   result.
