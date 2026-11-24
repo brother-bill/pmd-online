@@ -1505,7 +1505,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
          */
         getStorage = async () =>
             WORKSHOP_STATIONS.filter(id => id !== 'crafting_table').map(itemId => ({ itemId, qty: 1, lockedQty: 0 }));
-        getHome = async () => ({ id: 'main', rooms: [] });
+        getHome = async (): Promise<{ id: string; rooms: Record<string, unknown>[] }> => ({ id: 'main', rooms: [] });
         canAddToBag = async () => true;
         addToBag = vi.fn(async () => true);
         removeFromBag = vi.fn(async () => true);
@@ -1957,6 +1957,73 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         fixture.detectChanges();
         await fixture.whenStable();
         expect(el.querySelector('.panel-sub')!.textContent).toContain(said);
+    });
+
+    describe('a furniture shelf groups by set (#4820 part 5)', () => {
+        const row = (itemKey: string) => ({ itemKey, shelf: 'seating', buyPrice: 300, qty: 2, seasonal: false });
+        // Out of order on purpose: the server's order is not the shelf's.
+        const SEATS = {
+            ...waresStockFixture(SERVER_DAY),
+            rows: ['bench', 'crystal_stool', 'cottage_mushroom_stool', 'cottage_log_stool'].map(row),
+        };
+        const progress = (set: string, owned: number) =>
+            `story.shop.wares.set_progress {"set":"story.home.sets.${set}","owned":${owned},"total":6}`;
+
+        beforeEach(() => {
+            wares.load.mockImplementation(async () => ({ state: 'open', stock: SEATS }));
+            // One Woodland Cottage piece in the bag and one placed at home:
+            // a placed piece left the bag for the room, and is still owned.
+            save.bag = [{ itemId: 'cottage_log_stool', qty: 1, stickyQty: 0 }];
+            save.getHome = async () => ({
+                id: 'main',
+                rooms: [{
+                    id: 'main', w: 8, h: 6,
+                    placed: [{ instanceId: 'fern-1', furnitureId: 'cottage_fern', x: 1, y: 1, rot: 0 }],
+                }],
+            });
+        });
+
+        it("orders the day's cells by set, in table order, then by name, with pieces in no set last", async () => {
+            const el = await open();
+            openShelf(el, 'Seating');
+            expect(labels(el).map(label => label.split(', ')[0])).toEqual([
+                'Log Stool',
+                'Mushroom Stool',
+                'Gem Stool',
+                'Bench',
+            ]);
+        });
+
+        it("names the set and the player's progress on it in the cell's label and the Buy panel, in words", async () => {
+            const el = await open();
+            openShelf(el, 'Seating');
+            const [log, mushroom, gem, bench] = labels(el);
+            expect(log).toContain(progress('cottage', 2));
+            expect(mushroom).toContain(progress('cottage', 2));
+            expect(gem).toContain(progress('crystal', 0));
+            expect(bench).not.toContain('story.shop.wares.set_progress');
+
+            el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[2].click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(el.querySelector('.panel-sub')!.textContent).toContain(progress('crystal', 0));
+        });
+
+        it('counts a piece bought here toward its set', async () => {
+            const el = await open();
+            openShelf(el, 'Seating');
+            // The Mushroom Stool, second on the shelf, lands in the bag.
+            save.addToBag.mockImplementation(async () => {
+                save.bag = [...save.bag, { itemId: 'cottage_mushroom_stool', qty: 1, stickyQty: 0 }];
+                return true;
+            });
+            el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button')[1].click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            el.querySelector<HTMLButtonElement>('.panel-actions button')!.click();
+            await settle();
+            expect(labels(el)[0]).toContain(progress('cottage', 3));
+        });
     });
 
     it.each(['unreachable', 'refused', 'malformed'] as const)(

@@ -2,15 +2,17 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campGroundCoverOn } from '../../config/camp-ground-cover.config';
 import type { CampBiomeBlades } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { clearOfKeepOut } from './camp-3d-foliage';
 import { campGrassShown, grassGround, grassGroundBesideDirt, grassOffDirt, type CampLawn } from './camp-3d-grass';
+import { patchFieldShader, SWAY_MAX, type LambertShader } from './camp-3d-field-shader';
 import { gridLines, type CampGroundOptions } from './camp-3d-ground';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { FoliageUniforms } from './camp-3d-materials';
-import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch } from './camp-3d-lawn-height';
+import { lawnLookHeight, lawnLush, lawnNoiseAt, lawnPatch, type CampGroundSample } from './camp-3d-lawn-height';
 import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -80,8 +82,8 @@ const BROAD_WIDTH = 1.8;
 /** A broad leaf's green, darker than a blade's. */
 const BROAD_SHADE = 0.88;
 
-/** The heaviest sway weight a blade's byte holds. */
-export const SWAY_MAX = 2;
+/** The heaviest sway weight a blade's byte holds (`camp-3d-field-shader.ts`, the ground cover's scale too). */
+export { SWAY_MAX };
 
 /** The tallest blade: the shape byte's 255 is this high. */
 export const BLADE_MAX_HEIGHT = (CAMP_3D.blades.height.min + CAMP_3D.blades.height.spread)
@@ -357,6 +359,22 @@ export class CampBladeGround {
 
     heightAt(x: number, z: number): number {
         return this.ensure().heightAt(x, z);
+    }
+
+    /**
+     * The grid's reading at a point, bilinear, into `out`: what the blades
+     * take under each blade, for another plant of the lawn (the ground
+     * cover, `camp-3d-ground-cover.ts`) to take the same.
+     */
+    sample(x: number, z: number, out: CampGroundSample): CampGroundSample {
+        const grid = this.grid;
+        const one = [0];
+        sampleAt(grid, grid.edge, 1, x, z, one);
+        out.edge = one[0];
+        sampleAt(grid, grid.colour, 3, x, z, out.colour);
+        sampleAt(grid, grid.normal, 2, x, z, out.normal);
+        sampleAt(grid, grid.noise, 4, x, z, out.noise);
+        return out;
     }
 
     private ensure() {
@@ -697,27 +715,6 @@ diffuseColor.rgb *= mix(bgC, vBladeGround, vBladeFade);
 `;
 }
 
-/** Both faces lit by the blade's own normal: no back-face flip, which would turn a ground-leaning normal down. */
-const NORMAL_BEGIN = /* glsl */ `
-float faceDirection = 1.0;
-vec3 normal = normalize(vNormal);
-vec3 nonPerturbedNormal = normal;
-`;
-
-// (GLSL notes, kept out of the shipped string:)
-// The sun (or moon) behind a blade lights it through: after three's light
-// loop `directLight` is its last directional light, the camp's one, with
-// the shadow map already applied, so a blade in a tree's shadow does not glow.
-function bladeBackLight(): string {
-    return /* glsl */ `
-#include <lights_fragment_end>
-#if NUM_DIR_LIGHTS > 0
-reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb
-    * (${f(CAMP_3D.blades.back)} * vBlade.y * pow(max(dot(normalize(vViewPosition), -directLight.direction), 0.0), 2.0));
-#endif
-`;
-}
-
 /** The anchors in three's Lambert shaders the patch hangs off, for a spec to hold against a three bump. */
 export const BLADE_SHADER_ANCHORS = {
     vertex: ['#include <common>', '#include <beginnormal_vertex>', '#include <begin_vertex>'],
@@ -731,21 +728,15 @@ export interface BladeUniforms {
 
 /** Three's Lambert program as the blades' (`onBeforeCompile`'s body, exported for its spec). */
 export function patchBladeShader(
-    shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> },
+    shader: LambertShader,
     uniforms: Pick<FoliageUniforms, 'uTime' | 'uWind' | 'uFocus'>,
     blade: BladeUniforms = { uBladeDry: { value: bladeDryColour() } },
 ): void {
-    Object.assign(shader.uniforms, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry });
     const vertex = bladeVertex();
-    shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\n${vertex.pars}`)
-        .replace('#include <beginnormal_vertex>', vertex.body)
-        .replace('#include <begin_vertex>', 'vec3 transformed = bgAt;');
-    shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
-        .replace('#include <color_fragment>', bladeColour())
-        .replace('#include <normal_fragment_begin>', NORMAL_BEGIN)
-        .replace('#include <lights_fragment_end>', bladeBackLight());
+    patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry }, {
+        vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'bgAt',
+        fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'vBlade.y',
+    });
 }
 
 /** The blades' material: Lambert, both faces, patched; both layers draw on it, one program. */
@@ -887,4 +878,20 @@ export class CampBladeGrass implements CampLawn {
         for (const mesh of this.meshes) mesh.geometry.dispose();
         this.material.dispose();
     }
+}
+
+/**
+ * The lawn as the scene asks this chunk for it (`Camp3dScene.loadBladeGrass`):
+ * the blades, and where the camp's row is on (`CAMP_GROUND_COVER_ROWS`,
+ * keyed by the camp the scatter is seeded from) the ground cover beside
+ * them on their ground reading, its own chunk (`camp-3d-ground-cover.ts`),
+ * asked for here. A cover chunk that fails to arrive leaves the bare lawn.
+ */
+export function campLawn(world: CampWorld, uniforms: FoliageUniforms, options: CampBladeGrassOptions): Promise<CampLawn> {
+    const grass = new CampBladeGrass(world, uniforms, options);
+    if (!campGroundCoverOn(options.seed)) return Promise.resolve(grass);
+    return import('./camp-3d-ground-cover').then(
+        chunk => new chunk.CampCoveredLawn(grass, new chunk.CampGroundCover(grass.reading, uniforms, { seed: options.seed, share: options.share })),
+        () => grass,
+    );
 }

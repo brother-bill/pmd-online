@@ -1503,6 +1503,47 @@ describe('HomeEditorComponent — a piece with no art yet says so (playtest 2026
     });
 });
 
+describe('HomeEditorComponent — a piece names its set (#4820 part 5)', () => {
+    const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('says the set on the meta line and in the accessible name, grouped by set, set pieces first', async () => {
+        const ui = await setupWithEnglish([
+            { itemId: 'stump_chair', qty: 1 },
+            { itemId: 'winter_snowman', qty: 1 },
+            { itemId: 'cottage_fern', qty: 2 },
+        ]);
+        const rows = Array.from(ui.root.querySelectorAll<HTMLElement>('.row-button'));
+        expect(rows.map(row => text(row.querySelector('.row-name')!))).toEqual([
+            enText('story.home.furniture.cottage_fern'),
+            enText('story.home.furniture.winter_snowman'),
+            enText('story.home.furniture.stump_chair'),
+        ]);
+
+        // Words, never a tint: the set's name is on the row and in its name.
+        expect(text(rows[0].querySelector('.row-set')!)).toBe('Woodland Cottage set');
+        expect(rows[0].getAttribute('aria-label')).toMatch(
+            new RegExp(`^${enText('story.home.furniture.cottage_fern')}, .*, 2 owned, Woodland Cottage set$`),
+        );
+        expect(text(rows[1].querySelector('.row-set')!)).toBe('Winter Lodge set');
+        expect(rows[1].getAttribute('aria-label')).toMatch(/, Winter Lodge set$/);
+
+        // A piece in no set says nothing about sets.
+        expect(rows[2].querySelector('.row-set')).toBeNull();
+        expect(rows[2].getAttribute('aria-label')).not.toMatch(/ set$/);
+    });
+
+    it('keeps one flat cursor list: every row a list item, no heading to land on', async () => {
+        const ui = await setupWithEnglish([
+            { itemId: 'stump_chair', qty: 1 },
+            { itemId: 'cottage_fern', qty: 1 },
+        ]);
+        const list = ui.root.querySelector('ul.rows')!;
+        expect(Array.from(list.children).every(child => child.matches('li.row'))).toBe(true);
+        expect(list.querySelectorAll('[role="heading"], h1, h2, h3, h4')).toHaveLength(0);
+        expect(list.querySelectorAll('li.row[aria-posinset]')).toHaveLength(2);
+    });
+});
+
 describe('HomeEditorComponent — a refusal reaches the screen, not only the reader', () => {
     /** The one line that is both the visible feedback and the live region. */
     const announce = (root: HTMLElement) => root.querySelector('.announce')!;

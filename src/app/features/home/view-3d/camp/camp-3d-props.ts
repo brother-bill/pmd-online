@@ -15,7 +15,7 @@ import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
-import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
+import { asCrop, flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
 import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
@@ -35,6 +35,7 @@ import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
     HOME_3D_WORLD_PER_PX,
@@ -96,14 +97,15 @@ export interface Camp3dModelSlot {
      * camp: its footprint, its top held to the one height table
      * (`furniture3dTopCells`, a table a crate high) and, for a piece on a
      * table, the instance it stands on (`on`). Present only for a piece the
-     * room's rules reach: a table-class or named-top piece, a surface piece,
-     * or a `fitted` row.
+     * room's rules reach: a `fitted` row, or one at its own size that is a
+     * table-class or named-top piece or stands on a table.
      */
     readonly spot?: Home3dModelSpot;
     /**
-     * Its row carries no size (`ModelRow.fitted`), or it is a floor or rug
-     * row's model (`Home3dModelSpot.flat`): it is fitted to `spot` as the
-     * room fits it (`home3dStandModel`).
+     * It is fitted to `spot` as the room fits it (`home3dStandModel`): every
+     * furniture model, bar a flower or crop bed (one plant a cell) and a row
+     * the fit table stands at its own size (`Furniture3dFitRow.ownSize`, the
+     * fence) unless that row carries no size of its own (`ModelRow.fitted`).
      */
     readonly fitted?: true;
 }
@@ -207,10 +209,11 @@ export function camp3dYardPieces(
 
 /**
  * A placement's slot, stood on the middle of its turned footprint
- * (`footprintSize`, float anchors and all), on the ground there. A floor
- * or rug row's model (`flatModelAsk`) is fitted to that footprint as the
- * room fits it, whatever its row's own size, and held to its row's height
- * cap (`furniture3dFlatModelWorld`): its picture's height is its depth.
+ * (`footprintSize`, float anchors and all), on the ground there. Every
+ * furniture model is fitted to that footprint as the room fits it, whatever
+ * its row's own size (`fitted`), bar a bed and an own-size row. A floor or
+ * rug row's model (`flatModelAsk`) is also held to its row's height cap
+ * (`furniture3dFlatModelWorld`): its picture's height is its depth.
  */
 function yardModelSlot(
     yard: RoomLayout, item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
@@ -225,7 +228,10 @@ function yardModelSlot(
     const rot = item.rot;
     const heading = poseHeading(item);
     const flat = !flower && flatModelAsk(def) === id;
-    const fitted = flat || (!flower && MODEL_REGISTRY[id as ModelId]?.fitted === true);
+    // A bed stands one plant a cell at its row's size; an own-size row (the fence) at its row's too.
+    const bed = flower !== null || asCrop(item) !== undefined;
+    const sized = furniture3dFitRow(id).ownSize === true && MODEL_REGISTRY[id as ModelId]?.fitted !== true;
+    const fitted = flat || (!bed && !sized);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
     const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
     const spot: Home3dModelSpot = {
@@ -246,11 +252,13 @@ function yardModelSlot(
 /**
  * Stand a yard piece's loaded model on its slot, by the room's rules
  * (owner playtest 2026-11-20: a table stands a crate high, and a piece on
- * it sits on its top). A `fitted` row (a file sized by nothing, the room's)
- * is fitted to its footprint and held to its top as the room fits it
- * (`home3dStandModel`), in a holder on the ground, which is what stands
- * then. Any other row stands at its own size (`ModelRow.scale`), turned by
- * its heading, and a table among them is held to the same top
+ * it sits on its top; owner 2026-11-24: neighbors sit flush). A `fitted`
+ * slot, every furniture model, is fitted to its footprint, centered on its
+ * box, and held to its top as the room fits it (`home3dStandModel`), in a
+ * holder on the ground, which is what stands then. A flower or crop bed and
+ * an own-size row (`Furniture3dFitRow.ownSize`, the fence, whose posts are
+ * tuned to share) stand at their own size (`ModelRow.scale`), turned by
+ * their heading, and a table among them is held to the same top
  * (`home3dHoldToTop`). A piece on a table is lifted onto its host's model
  * afterwards (`Camp3dProps.seatSurfaceModels`).
  */
