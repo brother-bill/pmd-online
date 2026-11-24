@@ -90,7 +90,7 @@ side wall, the ghost's shape key).
 
 - No before and after stills (`scripts/capture-home-3d-perspective.cjs`):
   that needs a served build and a browser, and this job did not run one.
-  The stand-level specs cover the maths.
+  The stand-level specs cover the math.
 - `scripts/measure-model-materials.ts` `standScaleFor` still reports
   yard-only rows (the anvil, say) at `source: 'row'`. The yard now fits
   them, so their texel density in `docs/review/3d-look/model-materials.md`
