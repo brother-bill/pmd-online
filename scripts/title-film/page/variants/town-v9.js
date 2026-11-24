@@ -32,7 +32,7 @@ export function v9Inserts() {
         bidoof({ at: 5.85, whip: 6.9, end: 7.02 }),
         bossShot({ id: 'sky-tower', at: 6.95, end: 7.68, clip: 'boss-sky-tower', clipIn: 0.9, from: [0.5, 0.44, 1.56], to: [0.5, 0.44, 1.6], fadeIn: 0.1, fx: 'storm', boss: [0.5, 0.27], hit: 7.14 }),
         bossShot({ id: 'magma-cavern', at: 7.63, end: 8.16, clip: 'boss-magma-cavern', clipIn: 1.0, from: [0.5, 0.4, 1.82], to: [0.5, 0.4, 1.88], fx: 'magma', boss: [0.5, 0.21], hit: 7.66 }),
-        bossShot({ id: 'stormy-sea', at: 8.11, end: 9.14, clip: 'boss-stormy-sea', clipIn: 0.4, from: [0.472, 0.45, 1.6], to: [0.472, 0.445, 1.66], fx: 'sea', boss: [0.455, 0.25], hit: 8.2 }),
+        bossShot({ id: 'stormy-sea', at: 8.11, end: 9.14, clip: 'boss-stormy-sea', clipIn: 0.4, from: [0.472, 0.45, 1.6], to: [0.472, 0.445, 1.66], fx: 'sea', boss: [0.5, 0.253], hit: 8.2 }),
         shot({ id: 'party', at: 9.09, end: 10.12, clip: 'mp-dungeon', clipIn: 2.5, from: [0.47, 0.43, 1.6], to: [0.47, 0.43, 1.72], fadeIn: 0.1 }),
         shot({ id: 'stadium', at: 10.07, end: 11.1, clip: 'stadium', clipIn: 6.0, from: [0.5, 0.52, 1.22], to: [0.5, 0.52, 1.3], fadeIn: 0.08 }),
         shot({ id: 'cafe', at: 11.05, end: 11.05 + BEAT + 0.05, clip: 'cafe', clipIn: 1.2, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.27], fadeIn: 0.08 }),
