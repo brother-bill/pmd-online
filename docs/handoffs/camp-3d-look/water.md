@@ -72,3 +72,17 @@ complete** (see "Pictures").
   broad 0.09; glint 1.2) are a third pass that only the Spring's full-size
   day shot shows. The golden and night shots of that pass are the first
   thing to check.
+
+## Verification
+
+- `pnpm run lint`: passes. `pnpm run typecheck`: passes.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 1,029 of 1,036
+  passed while three SwiftShader captures loaded the box. The 7 failures
+  were 5 s timeouts in the cover, ground cover and wild flower specs. With
+  the captures stopped, those three files passed alone (179 tests).
+- `pnpm run test:dir src/app/features/fishing`: 251 passed (the lake is
+  unchanged).
+- **The full `pnpm run test` was NOT run**: the job ran out of time.
+- The new GLSL compiled and drew in Chromium (SwiftShader), on both the
+  detail path (High) and every time of day. The Low path was not drawn in a
+  browser.
