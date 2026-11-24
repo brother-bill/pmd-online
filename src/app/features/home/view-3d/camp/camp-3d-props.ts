@@ -6,6 +6,7 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -34,6 +35,7 @@ import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
     HOME_3D_WORLD_PER_PX,
     home3dPieces,
@@ -98,7 +100,11 @@ export interface Camp3dModelSlot {
      * or a `fitted` row.
      */
     readonly spot?: Home3dModelSpot;
-    /** Its row carries no size (`ModelRow.fitted`): it is fitted to `spot` as the room fits it (`home3dStandModel`). */
+    /**
+     * Its row carries no size (`ModelRow.fitted`), or it is a floor or rug
+     * row's model (`Home3dModelSpot.flat`): it is fitted to `spot` as the
+     * room fits it (`home3dStandModel`).
+     */
     readonly fitted?: true;
 }
 
@@ -130,7 +136,11 @@ export interface Camp3dYardPiece {
     readonly ground: number;
     /** How a flower draws today; null for any other piece. */
     readonly flower: FlowerLook | null;
-    /** The piece's model slot; null for a piece that never stands as one (a floor or rug decal). */
+    /**
+     * The piece's model slot; null for a piece that never stands as one (a
+     * truly flat floor or rug decal). A floor or rug row with something
+     * standing in its art has one (`flatModelAsk`) and is `pictureless`.
+     */
     readonly model: Camp3dModelSlot | null;
 }
 
@@ -195,7 +205,13 @@ export function camp3dYardPieces(
     return out;
 }
 
-/** A placement's slot, stood on the middle of its turned footprint (`footprintSize`, float anchors and all), on the ground there. */
+/**
+ * A placement's slot, stood on the middle of its turned footprint
+ * (`footprintSize`, float anchors and all), on the ground there. A floor
+ * or rug row's model (`flatModelAsk`) is fitted to that footprint as the
+ * room fits it, whatever its row's own size, and held to its row's height
+ * cap (`furniture3dFlatModelWorld`): its picture's height is its depth.
+ */
 function yardModelSlot(
     yard: RoomLayout, item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
     pictureH: number,
@@ -208,12 +224,15 @@ function yardModelSlot(
     const centre = field.toWorld(origin.x + plan.col * CELL_PX, origin.y + plan.row * CELL_PX);
     const rot = item.rot;
     const heading = poseHeading(item);
-    const fitted = !flower && MODEL_REGISTRY[id as ModelId]?.fitted === true;
+    const flat = !flower && flatModelAsk(def) === id;
+    const fitted = flat || (!flower && MODEL_REGISTRY[id as ModelId]?.fitted === true);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
     const spot: Home3dModelSpot = {
-        instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH: pictureH,
+        instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
+        ...(flat ? { flat: true as const } : {}),
     };
     return {
         id, x: centre.x, y: centre.y, z: centre.z, rot, heading,
@@ -796,7 +815,11 @@ export class Camp3dProps {
         // An animated strip plays as 2D plays it (gap 14), but a seed or a
         // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
         const strips = flower?.still ? undefined : this.strips;
-        const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets), this.textures, alive, {
+        // A floor piece whose picture is never drawn (#4720): it stands as its model or nothing,
+        // so its picture is never loaded, and never joins the group, even while the model loads.
+        const pictureless = piece.kind === 'floor' && piece.pictureless === true;
+        const art = pictureless ? null : home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets);
+        const mesh = home3dPieceMesh(piece, art, this.textures, alive, {
             lit: true, strips, ground: this.decalGround, sampling: this.decalSampling,
         });
         if (flower) this.dressFlower(mesh, flower);
@@ -804,7 +827,8 @@ export class Camp3dProps {
         mesh.userData['pieceKind'] = piece.kind;
         if (piece.kind === 'card' || piece.kind === 'turnaround') this.faceCard(mesh);
         this.pieces.push(mesh);
-        this.group.add(mesh);
+        if (pictureless) mesh.userData['pictureless'] = true;
+        else this.group.add(mesh);
         // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
         const shadow = 'shadow' in piece ? piece.shadow : null;
         const blob = shadow ? {
@@ -1462,8 +1486,8 @@ export class Camp3dProps {
             });
         }
         const pieceModels = [...this.models].filter(model => model.userData['yardPiece'] === true).length;
-        // A rebuild waiting on its model is not drawn yet.
-        const pieces = this.pieces.filter(mesh => !this.isPending(mesh));
+        // A rebuild waiting on its model is not drawn yet, nor ever a picture that is never drawn.
+        const pieces = this.pieces.filter(mesh => !this.isPending(mesh) && mesh.userData['pictureless'] !== true);
         return {
             pieces: pieces.length + pieceModels,
             shadows: this.shadows.count,

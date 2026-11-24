@@ -5,12 +5,15 @@ import { MODEL_REGISTRY, type ModelRow } from './model-registry';
  * How each flat furniture row draws in 3D (#4720): one explicit entry per
  * floor, rug and wall row of `FURNITURE_REGISTRY`, bar the flower and crop
  * beds, which have their stage's slot already (`flowerModelId`,
- * `cropModelId`). Data only: no view reads it yet, and every one that will
- * (the room, the yard) gates its model lookup on the row's layer today, so
- * the slots below stay inert until a view reads this table.
+ * `cropModelId`). The room and the yard read it for a floor or rug row
+ * (`flatModelAsk`, `flatPictureHeld`): such a row stands its model, or
+ * nothing, and never its picture of a standing thing. Wall rows are not
+ * read here yet.
  *
  * - `flat`: truly flat (a tile, a rug, a mat). The piece draws as its lit
- *   picture, flat on the ground.
+ *   picture, flat on the ground. `slanted`: the art is the 2D view's slant
+ *   of it (a round rug drawn as an ellipse), so 3D stretches the picture to
+ *   its footprint's depth.
  * - `model`: something stands in the art (a basket on the blanket, flowers
  *   in the bed, a bag on its hook). `modelId` is its slot in
  *   `MODEL_REGISTRY`; `meanwhile` names a SHIPPED slot that stands until
@@ -28,7 +31,7 @@ import { MODEL_REGISTRY, type ModelRow } from './model-registry';
 export type FlatPanelDepth = 'thin' | 'framed' | 'relief';
 
 export type FlatFurniture3d =
-    | { readonly kind: 'flat' }
+    | { readonly kind: 'flat'; readonly slanted?: true }
     | { readonly kind: 'model'; readonly modelId: string; readonly meanwhile?: string }
     | { readonly kind: 'panel'; readonly depth: FlatPanelDepth }
     | { readonly kind: 'hidden'; readonly reason: string };
@@ -36,6 +39,8 @@ export type FlatFurniture3d =
 export type FlatFurniture3dKind = FlatFurniture3d['kind'];
 
 const FLAT: FlatFurniture3d = { kind: 'flat' };
+/** Flat, its art foreshortened by the 2D view (checked against the art, 2026-11-23). */
+const SLANTED: FlatFurniture3d = { kind: 'flat', slanted: true };
 const THIN: FlatFurniture3d = { kind: 'panel', depth: 'thin' };
 const FRAMED: FlatFurniture3d = { kind: 'panel', depth: 'framed' };
 const RELIEF: FlatFurniture3d = { kind: 'panel', depth: 'relief' };
@@ -56,9 +61,11 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     tile_wonder: FLAT,
     tile_signal: FLAT,
     floor_tiles: FLAT,
-    rug_round: FLAT,
+    // A circle drawn 32x24 with its rings as ellipses: the round rug at the 2D view's slant.
+    rug_round: SLANTED,
     rug_long: FLAT,
-    fiber_mat: FLAT,
+    // A square mat drawn 16x10, its far edge narrower and its front edge's thickness showing.
+    fiber_mat: SLANTED,
     carpet_gust: FLAT,
     carpet_tidepool: FLAT,
     // Floor and rug: something stands in the art.
@@ -147,4 +154,41 @@ export function hiddenIn3d(def: Pick<FurnitureDef, 'id'>, models: FlatFurnitureM
     if (!entry) return false;
     if (entry.kind === 'hidden') return true;
     return entry.kind === 'model' && flatModelSlot(def, models) === null;
+}
+
+/**
+ * The slot a view asks the model library for, for a floor or rug row that
+ * stands as a model: `flatModelSlot` when one stands now, else the row's
+ * own slot while it is a placeholder. The library makes no request for a
+ * placeholder and hands nothing back, so nothing stands until the slot
+ * ships (`hiddenIn3d`), but a view whose registry treats it as shipped
+ * (a staging server, `?assets=`, or the camp's model preview) stands the
+ * staged file. Null for a row that is not a floor or rug `model` entry.
+ */
+export function flatModelAsk(
+    def: Pick<FurnitureDef, 'id' | 'layer'>, models: FlatFurnitureModelLookup = MODEL_REGISTRY,
+): string | null {
+    if (def.layer !== 'floor' && def.layer !== 'rug') return null;
+    const entry = flatFurniture3d(def.id);
+    if (entry?.kind !== 'model') return null;
+    return flatModelSlot(def, models) ?? entry.modelId;
+}
+
+/**
+ * Is this floor or rug row's picture never drawn in 3D? A `model` entry
+ * (it stands as its model, or as nothing while none stands, never as a
+ * flat sticker of a thing that stands, not even while the model loads) and
+ * a `hidden` one. False for a truly flat row, a wall row and any row the
+ * table does not hold.
+ */
+export function flatPictureHeld(def: Pick<FurnitureDef, 'id' | 'layer'>): boolean {
+    if (def.layer !== 'floor' && def.layer !== 'rug') return false;
+    const kind = flatFurniture3d(def.id)?.kind;
+    return kind === 'model' || kind === 'hidden';
+}
+
+/** Is this flat row's art the 2D view's slant of it, to be stretched to its footprint's depth in 3D? */
+export function flatPictureSlanted(def: Pick<FurnitureDef, 'id'>): boolean {
+    const entry = flatFurniture3d(def.id);
+    return entry?.kind === 'flat' && entry.slanted === true;
 }

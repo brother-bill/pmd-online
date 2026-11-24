@@ -2567,25 +2567,27 @@ describe('HomeEditorStore — a piece 3D cannot draw goes back on the switch (#4
         }
     });
 
-    it('sets a lifted one down on its own cell, with no write', async () => {
+    it('leaves a lifted one in hand, to be moved or stored by its cells', async () => {
         const { save, store } = setup(s => stock(s, 'carpet_blossom'));
         await store.openEditor();
         store.select('carpet_blossom');
         expect(await store.placeAt({ x: 2, y: 2 })).toBe(true);
-        const placed = store.room()!.placed;
-        expect(placed).toHaveLength(1);
+        expect(store.room()!.placed).toHaveLength(1);
         store.setCursor({ x: 2, y: 2 });
         expect(store.lift()).toBe(true);
         store.setCursor({ x: 4, y: 3 });
+        const said = store.announcement();
         const update = vi.spyOn(save, 'updateHome');
 
-        expect(store.putBackHiddenIn3d()).toBe(true);
+        expect(store.putBackHiddenIn3d()).toBe(false);
 
-        expect(store.lifting()).toBe(false);
-        expect(store.heldFurnitureId()).toBeNull();
-        expect(store.room()!.placed).toEqual(placed);
-        expect(store.announcement()?.key).toBe('story.home.editor.2d-only');
+        expect(store.lifting()).toBe(true);
+        expect(store.heldFurnitureId()).toBe('carpet_blossom');
+        expect(store.announcement()).toBe(said);
         expect(update).not.toHaveBeenCalled();
+        // And it goes down where the cursor is, as any lifted piece does.
+        expect(await store.place()).toBe(true);
+        expect(store.room()!.placed).toEqual([expect.objectContaining({ furnitureId: 'carpet_blossom', x: 4, y: 3 })]);
     });
 
     it('waits out a save in flight, which the hand belongs to', async () => {

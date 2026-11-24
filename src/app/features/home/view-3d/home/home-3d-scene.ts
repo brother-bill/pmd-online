@@ -50,7 +50,7 @@ import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampSta
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
-import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots } from './home-3d-models';
+import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots, home3dYardStandsModel } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
 
@@ -1030,13 +1030,14 @@ export class Home3dScene {
      * the room would stand it on at the cursor (`home3dModelSpot`, the
      * garden's day and all), stood and seated by the room's own rules. Null
      * where the room draws the piece as its picture: no slot, no library,
-     * or a yard piece other than a flower bed (`Home3dRoom.syncModels`).
+     * or a yard piece other than a flower bed or a flat row's model
+     * (`Home3dRoom.syncModels`, `home3dYardStandsModel`).
      */
     private ghostModel(item: PlacedItem): Home3dGhostModel | null {
         if (!this.models) return null;
         const room = this.room;
         const spot = home3dModelSpot(this.layout, item, undefined, this.gardenDay);
-        if (!spot || (room.shell.outdoors && !spot.flower)) return null;
+        if (!spot || (room.shell.outdoors && !home3dYardStandsModel(spot))) return null;
         return {
             key: home3dModelShapeKey(spot),
             stand: () => this.modelSource.load(spot.modelId).then(model => (model ? room.standGhostModel(model, spot) : null)),
