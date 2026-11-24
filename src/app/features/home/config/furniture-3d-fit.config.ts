@@ -118,6 +118,10 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     // Tall pieces held to a fifth over a Pokémon (`bands.piece`).
     arcade_cabinet: { heightCells: 2 },
     loom: { heightCells: 2.1 },
+    // Brookstone Washroom's two tall pieces, at their pictures' 1.9 cells (art-order/brook.json). The
+    // water heater is a narrow boiler on its firebox with a flue up the wall, so it is narrower than its cell.
+    brook_water_heater: { heightCells: 1.9, exception: UPRIGHT },
+    brook_linen_cupboard: { heightCells: 1.9 },
 
     // Plain boxes and tops whose model is a little short of a long
     // footprint: stretched to fill it (1.5 at most on one axis).
@@ -155,10 +159,14 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     spinning_wheel: { exception: THIN },
     trophy_master: { exception: THIN },
     chimecho_bell_stand: { exception: THIN },
+    // Brookstone Washroom's three-panel slatted screen, the tub's length, standing flush behind it.
+    brook_tub_screen: { exception: THIN },
 
     beach_tiki_torch: { exception: UPRIGHT },
     // A brass oil lamp on a wall bracket, hung on the face: narrower than its cell, as the lamp is.
     hearth_hanging_lamp: { exception: UPRIGHT },
+    // A brass arm and a frosted globe, hung on the face: narrower than its cell, as the lamp is.
+    brook_sconce: { exception: UPRIGHT },
     garden_lantern_post: { exception: UPRIGHT },
     tech_lava_lamp: { exception: UPRIGHT },
     garden_sunflower: { exception: UPRIGHT },
