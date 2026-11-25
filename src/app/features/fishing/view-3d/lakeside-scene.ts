@@ -257,6 +257,48 @@ interface LivePalette {
  */
 const color = (c: Rgb) => new THREE.Color().setRGB(c[0], c[1], c[2]);
 
+/**
+ * The sprites' light at a palette stop (#4819): what a round object takes
+ * from the lake's own lights, half the hemisphere's sky and ground at its
+ * intensity and a quarter of the sun or moon, which is the rule the camp
+ * and the room light their cards by (doc 79 §6, `meanLight`). The lake's
+ * sprites are unlit, so this is their tint: the fisher, a catch and the
+ * flyers stand in the light the jetty and the models around them do,
+ * at every stop. Until #4819 each palette carried a tint of its own, and
+ * after dark the fisher read 1.6 to 2.2 times its deck (doc 79 §9).
+ */
+export function lakeSpriteLight(p: LakePalette): THREE.Color {
+    const k = p.hemiIntensity / 2;
+    const s = p.sunIntensity / 4;
+    return new THREE.Color().setRGB(
+        k * (p.hemiSky[0] + p.hemiGround[0]) + s * p.lightColor[0],
+        k * (p.hemiSky[1] + p.hemiGround[1]) + s * p.lightColor[1],
+        k * (p.hemiSky[2] + p.hemiGround[2]) + s * p.lightColor[2],
+    );
+}
+
+/** The billboard's unlit line as the shared shader writes it: decoded for a view whose output encodes sRGB. */
+export const LAKE_SPRITE_LINEAR_LINE = 'vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;';
+/** …and the lake's: the sprite's display colours, written out as they are (the lake encodes nothing, doc 44 §5.3). */
+const LAKE_SPRITE_DISPLAY_LINE = 'vec3 col = c.rgb * uTint + uRim * open;';
+
+/**
+ * A billboard in the lake's pipeline: pixels in, pixels out (doc 44 §5.3).
+ * The shared billboard decodes an unlit sprite's colours to linear and lets
+ * the output encode them back (#1534); the lake's output is linear with no
+ * encode, so since 2026-11-18 every sprite here was drawn decoded, darker
+ * and more saturated than its art, its tint taking effect to the power 2.2.
+ * The lake's own billboards draw the line without the decode. Returns false
+ * when the shader has no such line to replace (the spec fails on that).
+ */
+export function lakeBillboardLook(mesh: THREE.Mesh): boolean {
+    const material = mesh.material as THREE.ShaderMaterial;
+    if (!material.fragmentShader?.includes(LAKE_SPRITE_LINEAR_LINE)) return false;
+    material.fragmentShader = material.fragmentShader.replace(LAKE_SPRITE_LINEAR_LINE, LAKE_SPRITE_DISPLAY_LINE);
+    material.needsUpdate = true;
+    return true;
+}
+
 function livePalette(p: LakePalette): LivePalette {
     return {
         zenith: color(p.zenith),
@@ -271,7 +313,7 @@ function livePalette(p: LakePalette): LivePalette {
         hemiGround: color(p.hemiGround),
         hemiIntensity: p.hemiIntensity,
         sunIntensity: p.sunIntensity,
-        spriteTint: color(p.spriteTint),
+        spriteTint: lakeSpriteLight(p),
         fogNear: p.fogNear,
         fogFar: p.fogFar,
         specular: p.specular,
@@ -590,6 +632,7 @@ export class LakesideScene {
             const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny });
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
+            lakeBillboardLook(billboard.mesh);
         } catch (error) {
             if (!this.disposed) console.error('[Lakeside] leader sprite did not load', error);
             return false;
@@ -631,6 +674,7 @@ export class LakesideScene {
                 const sheet = await this.sprites.load(caught.dexId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny });
                 if (this.disposed || token !== this.catchToken) return false;
                 const billboard = new PmdBillboard(sheet, { facing: CATCH_FACING, animation: 'Idle' });
+                lakeBillboardLook(billboard.mesh);
                 this.clearCatch();
                 this.catchBillboard = billboard;
                 const now = this.clock();
@@ -650,6 +694,8 @@ export class LakesideScene {
             texture.magFilter = THREE.NearestFilter;
             texture.minFilter = THREE.NearestFilter;
             const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+            // In the lake's light, as the billboards are: the live palette's own Color, so the blend moves it.
+            sprite.material.color = this.palette.spriteTint;
             const size = F.reel.itemSize;
             sprite.scale.set(size, size, 1);
             this.clearCatch();
@@ -893,6 +939,7 @@ export class LakesideScene {
             for (let i = 0; i < LAKESIDE_FLYER_COUNT; i++) {
                 const pose = lakesideFlyerPose(i, 0, this.reducedMotion);
                 const flyer = new PmdBillboard(sheet, { facing: pose.facing, animation: 'Hover' });
+                lakeBillboardLook(flyer.mesh);
                 flyer.setAnchor(this.flyerAnchor.set(pose.x, pose.y, pose.z));
                 this.flyers.push(flyer);
                 this.scene.add(flyer.mesh);

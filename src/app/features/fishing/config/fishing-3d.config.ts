@@ -39,8 +39,6 @@ export interface LakePalette {
     /** Multiples of PI: three's Lambert divides irradiance by PI. */
     readonly hemiIntensity: number;
     readonly sunIntensity: number;
-    /** Multiplies the leader billboard (F3D-2). */
-    readonly spriteTint: Rgb;
     readonly fogNear: number;
     readonly fogFar: number;
     readonly specular: number;
@@ -74,7 +72,6 @@ const DAY: LakePalette = {
     hemiGround: [0.45, 0.4, 0.3],
     hemiIntensity: 0.5,
     sunIntensity: 0.75,
-    spriteTint: [1, 1, 1],
     fogNear: 60,
     fogFar: 190,
     specular: 1.4,
@@ -102,7 +99,6 @@ const DUSK: LakePalette = {
     hemiGround: [0.32, 0.22, 0.2],
     hemiIntensity: 0.42,
     sunIntensity: 0.72,
-    spriteTint: [1, 0.86, 0.76],
     fogNear: 50,
     fogFar: 180,
     specular: 1.7,
@@ -130,7 +126,6 @@ const DAWN: LakePalette = {
     hemiGround: [0.38, 0.34, 0.3],
     hemiIntensity: 0.46,
     sunIntensity: 0.6,
-    spriteTint: [1, 0.93, 0.9],
     fogNear: 34,
     fogFar: 160,
     specular: 1.3,
@@ -154,7 +149,6 @@ const NIGHT: LakePalette = {
     hemiGround: [0.1, 0.1, 0.14],
     hemiIntensity: 0.22,
     sunIntensity: 0.3,
-    spriteTint: [0.58, 0.64, 0.86],
     fogNear: 40,
     fogFar: 170,
     specular: 0.9,
