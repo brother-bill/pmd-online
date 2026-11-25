@@ -1593,14 +1593,15 @@ describe('HomeEditorComponent — a refusal reaches the screen, not only the rea
     });
 
     it('says WHY a placement was refused, in the words the rules chose', async () => {
+        // A chest, not a lamp: a lamp is a perch row and would go on the table's top (#4859).
         const ui = await setupWithEnglish([
             { itemId: 'table', qty: 1 },
-            { itemId: 'lamp', qty: 1 },
+            { itemId: 'chest', qty: 1 },
         ]);
         ui.store.select('table');
         expect(await ui.store.placeAt({ x: 3, y: 3 })).toBe(true);
 
-        ui.store.select('lamp');
+        ui.store.select('chest');
         expect(await ui.store.placeAt({ x: 3, y: 3 })).toBe(false);
         ui.sync();
 
