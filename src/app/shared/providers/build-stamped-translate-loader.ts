@@ -51,7 +51,7 @@ export function translationUrl(lang: string, version: string): string {
  * what holds a boot. A stamp that is late or missing leaves the bare URL —
  * exactly what every boot fetched before this existed.
  *
- * App-local on purpose: the shared loader lives in `libs/ngx-utils`, outside
+ * App-local on purpose: the shared loader lives in `libs/kit/ngx-utils`, outside
  * this repository, and the stamp is this app's own deploy contract.
  */
 export class BuildStampedTranslateLoader implements TranslateLoader {

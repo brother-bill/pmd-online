@@ -1,7 +1,7 @@
 /**
  * Where controls may be built, and the counted allowlist both lib rules use.
  *
- * The UI lib is @singularity/ngx-ui (libs/ngx-ui in the monorepo): its game
+ * The UI lib is @singularity/ngx-ui (libs/kit/ngx-ui in the monorepo): its game
  * controls (`libGameBtn`, `libGameRange`, `<lib-game-menu>`, the game focus
  * ring) are what every screen composes, so ONE fix to a control's focus,
  * hover or selected state reaches every screen of every app. A primitive
