@@ -134,7 +134,7 @@ function roomActorClearance(scene: Home3dScene | null): Home3dActorClearance | n
 }
 
 export interface RoomLook {
-    /** The stage's renderer and scene, the actors and the placed pieces; the room has no post chain. */
+    /** The stage's renderer and scene, the post chain's AO pass while it draws, the actors and the placed pieces. */
     readonly target: LookTarget;
     readonly LookSwitches: typeof LookSwitches;
 }
@@ -145,7 +145,14 @@ export function roomLook(scene: Home3dScene | null): RoomLook | null {
     const target: LookTarget = {
         renderer: stage.renderer,
         scene: stage.scene,
-        post: () => null,
+        post: () => {
+            const post = scene['post'];
+            if (!post || !scene['postActive']) return null;
+            return {
+                ambientOcclusion: scene['graphics'].ambientOcclusion,
+                setAmbientOcclusion: (on: boolean) => post.setEffects({ ambientOcclusion: on, bloom: scene['graphics'].bloom }),
+            };
+        },
         // The room's fill is a hemisphere since #4819's room ticket: no flat ambient left to swap.
         ambient: null,
         sprites: () => scene['actors'].billboards().map(entry => entry.billboard.mesh),

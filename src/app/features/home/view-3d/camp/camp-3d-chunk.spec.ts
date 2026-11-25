@@ -14,9 +14,10 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    main chunk already carries marked external, so what is measured is
  *    what the first switch to 3D on a camp downloads: three.js,
  *    `shared/lib/three`, the home pieces the camp builds on and this
- *    folder. The post chain (`camp-3d-post.ts`, loaded the first time a
- *    setting asks for AO or bloom) is its own chunk, a dynamic import, so
- *    it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
+ *    folder. The post chain (`camp-3d-post.ts` over the shared
+ *    `stage-post.ts` and three's postprocessing addons, loaded the first
+ *    time a setting asks for AO or bloom) is its own chunk, a dynamic
+ *    import, so it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
  *    with the room's cursor and see-through, loaded after the camp's first
  *    drawn frame or at the editor's first call): the walk's first paint
  *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
@@ -162,6 +163,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.some(input => input.endsWith('pmd-model-library.ts'))).toBe(true);
         const loaders = inputs.filter(input => /GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
         expect(loaders).toEqual([]);
+        // The post chain the camp shares with the room (`stage-post.ts`) and its addons ride the post's chunk, never this one.
+        expect(inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
         // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
         const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
         expect(editor).toEqual([]);

@@ -20,7 +20,10 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    (`home-3d-probe.ts`) are the e2e probe's dynamic import, a chunk of
  *    their own that no player fetches, so they are left out and held out.
  *    So is the hover outline (`object-outline-rings.ts`, 2026-11-25), the
- *    view's `loadOutline`, asked for at the room's first draw.
+ *    view's `loadOutline`, asked for at the room's first draw. So is the
+ *    post chain (`stage-post.ts` and three's postprocessing addons, #4819),
+ *    the view's `loadPost`, asked for only where a setting wants AO
+ *    (`home3dPostWanted`): Low, Medium and the software row never fetch it.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -67,9 +70,10 @@ esbuild.build({
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
             // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
-            // (material-grade.ts, fetched with the first model file) and the hover outline (object-outline-rings.ts, asked for at
-            // the room's first draw) are dynamic imports: chunks of their own, as the app build splits them.
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$/.test(args.path)) return { path: args.path, external: true };
+            // (material-grade.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
+            // the room's first draw) and the post chain (stage-post.ts, asked for where a setting wants AO) are dynamic
+            // imports: chunks of their own, as the app build splits them.
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$|\/stage-post$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -111,6 +115,10 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         // The hover outline's hull and ring (`object-outline-rings.ts`) is its own chunk, asked for at the room's first draw
         // (`Home3dSceneOptions.loadOutline`); the room's marks read `object-outline.ts`, which holds no ring.
         expect(measured.inputs.filter(input => /object-outline-rings\.ts/.test(input))).toEqual([]);
+        // The post chain (`stage-post.ts`, GTAO, bloom and the composer) is its own chunk, asked for only where a setting wants
+        // AO (`home3dPostWanted`): the room's chunk carries neither the chain nor an addon of it.
+        expect(measured.inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
+        expect(measured.inputs.some(input => input.endsWith('home-3d-scene.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {

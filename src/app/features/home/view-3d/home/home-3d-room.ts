@@ -592,6 +592,8 @@ export class Home3dRoom {
     private houseFaded = false;
     /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
     private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly w: number; readonly h: number; base: number } | null = null;
+    /** The yard's veil bands over the grass (`buildYard`): see-through, drawn after the post chain's output (`afterOutput`). */
+    private readonly veils: THREE.Mesh[] = [];
     private disposed = false;
     private supportDeadline: ReturnType<typeof setTimeout> | null = null;
     private supportFailed = false;
@@ -641,6 +643,36 @@ export class Home3dRoom {
     /** The standing pieces' meshes, in placement order. */
     cardMeshes(): THREE.Mesh[] {
         return this.cards.map(card => card.mesh);
+    }
+
+    /**
+     * What the post chain's AO pass must not see (`stage-post.ts`, the
+     * camp's rule): the cut-out cards (pieces drawn as their picture, the
+     * slot's sign, a pictured house), the decals on the floor and the walls
+     * (floor and wall pieces) and the window's glass and caster. A card
+     * would read as a solid quad and leave a dark halo; a decal on a face
+     * would lift it off that face.
+     */
+    hiddenFromAo(): THREE.Object3D[] {
+        const hidden: THREE.Object3D[] = [];
+        for (const { piece, mesh } of this.pieces.values()) if (piece.kind !== 'box') hidden.push(mesh);
+        if (this.sign) hidden.push(this.sign.mesh);
+        // The yard's house while it stands as its picture (the facade or a pictured house); a model that came is solid.
+        const house = this.houseSlot?.placeholder;
+        if (house) hidden.push(house);
+        if (this.diorama) hidden.push(...this.diorama.hiddenFromAo);
+        return hidden;
+    }
+
+    /**
+     * What the room blends over the finished picture, tuned drawn straight:
+     * the contact shadows, the garden's marks, the yard's veils and the
+     * window's and the door's light. Under the post chain they sit it out and
+     * are drawn after its output (`StagePostOptions.afterOutput`), so a blob
+     * darkens and a shaft lights as much as they do at Low.
+     */
+    afterOutput(): THREE.Object3D[] {
+        return [this.shadows.mesh, ...this.garden.group.children, ...this.veils, ...(this.diorama?.afterOutput ?? [])];
     }
 
     /**
@@ -1394,7 +1426,9 @@ export class Home3dRoom {
                 opacity: veil.alpha,
                 depthWrite: false,
             });
-            this.group.add(this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material));
+            const veilMesh = this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material);
+            this.veils.push(veilMesh);
+            this.group.add(veilMesh);
         }
         this.buildLotSign(shell, yard?.sign ?? null);
         const house = yard?.house ?? null;
