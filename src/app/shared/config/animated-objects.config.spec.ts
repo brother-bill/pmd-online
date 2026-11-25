@@ -140,8 +140,10 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
         // then the flower art order's 34 stage strips (2026-11-18),
         // then the flower crafts' bouquets, wreaths and clover weeds (2026-11-18),
         // then the Hearthside Kitchen set's fourteen sheets (2026-11-24),
-        // then the Snug Burrow set's ten sheets (2026-11-24).
-        expect(MANIFEST.count).toBe(537);
+        // then the other four approved sets' 37 sheets, uploaded together
+        // (2026-11-24: Snug Burrow 10, Chartroom Study 8, Brookstone
+        // Washroom 10, Emberglow Parlor 9), whichever set ships first.
+        expect(MANIFEST.count).toBe(564);
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);

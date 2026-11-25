@@ -22,6 +22,10 @@ const ROOM_SET_NEW_ROWS: Partial<Record<FurnitureFamily, readonly string[]>> = {
         'hearth_cupboard', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_chair',
         'hearth_hanging_lamp', 'hearth_rag_rug', 'hearth_cutting_board', 'hearth_crock_set',
     ],
+    brook: [
+        'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
+        'brook_wall_shelf', 'brook_frosted_window', 'brook_sconce', 'brook_bath_mat', 'brook_soap_dish',
+    ],
 };
 
 describe('furnitureFamily', () => {

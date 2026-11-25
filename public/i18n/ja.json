@@ -2837,6 +2837,16 @@
                 "hearth_rag_rug": "あみこみ ラグ",
                 "hearth_cutting_board": "まないた",
                 "hearth_crock_set": "つぼ セット",
+                "brook_tub_screen": "バスの ついたて",
+                "brook_water_heater": "湯わかし器",
+                "brook_stone_stool": "石の スツール",
+                "brook_linen_cupboard": "リネンの 戸だな",
+                "brook_bench": "お風呂の ベンチ",
+                "brook_wall_shelf": "かべの たな",
+                "brook_frosted_window": "くもりガラスの 窓",
+                "brook_sconce": "まるい ウォールランプ",
+                "brook_bath_mat": "バスマット",
+                "brook_soap_dish": "せっけん皿",
                 "burrow_nightstand": "ナイトテーブル",
                 "burrow_bed_bench": "ベッド ベンチ",
                 "burrow_headboard_shelf": "まくらもとの たな",
@@ -2856,6 +2866,7 @@
                 "spooky": "おばけ屋敷",
                 "winter": "冬のロッジ",
                 "hearth": "かまどの キッチン",
+                "brook": "せせらぎの 洗面所",
                 "burrow": "ぬくぬく すあな"
             },
             "set-effects": {
@@ -2866,6 +2877,7 @@
                 "spooky": "部屋が静まりかえった",
                 "winter": "ろうそくの灯りに雪が舞うようになった",
                 "hearth": "朝の光がさして、みんなが くつろぐようになった",
+                "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった",
                 "burrow": "つきあかりが さして、みんなが うとうと するようになった"
             },
             "editor": {
@@ -3052,6 +3064,7 @@
                     "spooky": "不気味な家具がそろったね。ちょっとだけ怖いかな。",
                     "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
                     "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
+                    "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。",
                     "burrow": "しんしつが そろったね。すぐにでも まるくなって ひるねが できそう。"
                 },
                 "room-mood": {

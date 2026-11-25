@@ -50,7 +50,7 @@ function ownModel(id: string, meanwhile?: string): FlatFurniture3d {
     return meanwhile ? { kind: 'model', modelId: id, meanwhile } : { kind: 'model', modelId: id };
 }
 
-/** The 63 flat rows, by furniture id, grouped as the parent plan sorts them. */
+/** The 67 flat rows, by furniture id, grouped as the parent plan sorts them. */
 export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     // Floor and rug: truly flat.
     tile_compass: FLAT,
@@ -69,6 +69,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     carpet_gust: FLAT,
     carpet_tidepool: FLAT,
     hearth_rag_rug: FLAT,
+    brook_bath_mat: FLAT,
     // Floor and rug: something stands in the art.
     picnic_blanket: ownModel('picnic_blanket'),
     flowerbed: ownModel('flowerbed'),
@@ -94,6 +95,8 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     hearth_spice_shelf: ownModel('hearth_spice_shelf'),
     hearth_pot_rack: ownModel('hearth_pot_rack'),
     hearth_hanging_lamp: ownModel('hearth_hanging_lamp'),
+    brook_wall_shelf: ownModel('brook_wall_shelf'),
+    brook_sconce: ownModel('brook_sconce'),
     burrow_headboard_shelf: ownModel('burrow_headboard_shelf'),
     burrow_peg_rail: ownModel('burrow_peg_rail'),
     burrow_wall_sconce: ownModel('burrow_wall_sconce'),
@@ -119,6 +122,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     wall_mirror: FRAMED,
     extra_mirror_gold: FRAMED,
     bidoof_plaque: FRAMED,
+    brook_frosted_window: FRAMED,
     // Wall panels, relief: a shaped object with depth to its outline.
     wall_wreath: RELIEF,
     twig_wreath: RELIEF,

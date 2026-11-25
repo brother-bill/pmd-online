@@ -5072,6 +5072,16 @@
                 "hearth_rag_rug": "Rag Rug",
                 "hearth_cutting_board": "Cutting Board",
                 "hearth_crock_set": "Crock Set",
+                "brook_tub_screen": "Tub Screen",
+                "brook_water_heater": "Water Heater",
+                "brook_stone_stool": "Stone Stool",
+                "brook_linen_cupboard": "Linen Cupboard",
+                "brook_bench": "Bath Bench",
+                "brook_wall_shelf": "Wall Shelf",
+                "brook_frosted_window": "Frosted Window",
+                "brook_sconce": "Globe Sconce",
+                "brook_bath_mat": "Bath Mat",
+                "brook_soap_dish": "Soap Dish",
                 "burrow_nightstand": "Nightstand",
                 "burrow_bed_bench": "Foot Bench",
                 "burrow_headboard_shelf": "Headboard Shelf",
@@ -5091,6 +5101,7 @@
                 "spooky": "Haunted Parlor",
                 "winter": "Winter Lodge",
                 "hearth": "Hearthside Kitchen",
+                "brook": "Brookstone Washroom",
                 "burrow": "Snug Burrow"
             },
             "set-effects": {
@@ -5101,6 +5112,7 @@
                 "spooky": "a hush falls over the room now",
                 "winter": "snow falls by candlelight here now",
                 "hearth": "the room glows like morning, and everyone lingers now",
+                "brook": "soap bubbles drift here, and everyone rests now",
                 "burrow": "moonlight fills the room, and everyone dozes off now"
             },
             "editor": {
@@ -5287,6 +5299,7 @@
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
                     "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
                     "hearth": "The kitchen is all here now. Something smells good already.",
+                    "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
                     "burrow": "The bedroom is all here now. I could curl up and nap right away."
                 },
                 "room-mood": {

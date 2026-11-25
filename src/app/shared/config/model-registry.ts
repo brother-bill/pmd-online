@@ -546,6 +546,17 @@ export const MODEL_REGISTRY = {
     'hearth_spice_shelf': roomShipped('hearth_spice_shelf'),
     'hearth_pot_rack': roomShipped('hearth_pot_rack'),
     'hearth_hanging_lamp': roomShipped('hearth_hanging_lamp'),
+    // Brookstone Washroom (2026-11-24, docs/art/furniture-sets-2026-11/art-order/brook.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its two wall pieces with a model
+    // of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight published as tiers.
+    'brook_tub_screen': roomShipped('brook_tub_screen'),
+    'brook_water_heater': roomShipped('brook_water_heater'),
+    'brook_stone_stool': roomShipped('brook_stone_stool'),
+    'brook_linen_cupboard': roomShipped('brook_linen_cupboard'),
+    'brook_bench': roomShipped('brook_bench'),
+    'brook_soap_dish': roomShipped('brook_soap_dish'),
+    'brook_wall_shelf': roomShipped('brook_wall_shelf'),
+    'brook_sconce': roomShipped('brook_sconce'),
     // Snug Burrow (2026-11-24, docs/art/furniture-sets-2026-11/art-order/burrow.json): its
     // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its rug cushion and wall
     // pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all nine published
@@ -645,6 +656,9 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // Hearthside Kitchen's standing and surface pieces.
     'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table', 'hearth_cupboard',
     'hearth_chair', 'hearth_cutting_board', 'hearth_crock_set',
+    // Brookstone Washroom's standing and surface pieces.
+    'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
+    'brook_soap_dish',
     // Snug Burrow's standing and surface pieces.
     'burrow_nightstand', 'burrow_bed_bench', 'burrow_chair', 'burrow_bedside_clock', 'burrow_book_stack',
 ];

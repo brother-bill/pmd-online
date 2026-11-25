@@ -2837,6 +2837,16 @@
                 "hearth_rag_rug": "Alfombra de trapo",
                 "hearth_cutting_board": "Tabla de cortar",
                 "hearth_crock_set": "Juego de tarros",
+                "brook_tub_screen": "Biombo de bañera",
+                "brook_water_heater": "Calentador de agua",
+                "brook_stone_stool": "Taburete de piedra",
+                "brook_linen_cupboard": "Armario de toallas",
+                "brook_bench": "Banco de baño",
+                "brook_wall_shelf": "Repisa de pared",
+                "brook_frosted_window": "Ventana esmerilada",
+                "brook_sconce": "Aplique de globo",
+                "brook_bath_mat": "Alfombrilla de baño",
+                "brook_soap_dish": "Jabonera",
                 "burrow_nightstand": "Mesita de noche",
                 "burrow_bed_bench": "Banco de pie de cama",
                 "burrow_headboard_shelf": "Repisa de cabecero",
@@ -2856,6 +2866,7 @@
                 "spooky": "Salón encantado",
                 "winter": "Refugio invernal",
                 "hearth": "Cocina del hogar",
+                "brook": "Baño de piedra del arroyo",
                 "burrow": "Madriguera acogedora"
             },
             "set-effects": {
@@ -2866,6 +2877,7 @@
                 "spooky": "ahora un silencio cae sobre la sala",
                 "winter": "ahora nieva a la luz de las velas",
                 "hearth": "ahora la sala brilla como al alba y todos se quedan",
+                "brook": "ahora flotan pompas de jabón y todos descansan",
                 "burrow": "ahora la luz de la luna llena la sala y todos dormitan"
             },
             "editor": {
@@ -3052,6 +3064,7 @@
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
                     "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
                     "hearth": "La cocina ya está completa. Ya huele a algo rico.",
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
                     "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo."
                 },
                 "room-mood": {

@@ -219,10 +219,10 @@ describe('furniture3dCoverage', () => {
 
     it('names every wall row in a room as a panel of its depth class or a model hung on the face, and none in a yard', () => {
         const walls = COVERAGE.filter(entry => getFurnitureDef(entry.id)!.layer === 'wall');
-        expect(walls).toHaveLength(39);
+        expect(walls).toHaveLength(42);
         for (const entry of walls) expect(entry.yard, entry.id).toEqual({ kind: 'not-placed' });
         const panels = walls.filter(entry => entry.room.kind === 'wall-decal');
-        expect(panels).toHaveLength(28);
+        expect(panels).toHaveLength(29);
         for (const entry of panels) {
             expect(entry.room, entry.id).toEqual({ kind: 'wall-decal', slotless: false, panel: flatPanelDepth(getFurnitureDef(entry.id)!) });
         }
@@ -242,6 +242,10 @@ describe('furniture3dCoverage', () => {
             'hearth_chimney_hood', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_hanging_lamp',
             'burrow_headboard_shelf', 'burrow_peg_rail', 'burrow_wall_sconce',
         ]) {
+            expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: id, pictureless: true });
+        }
+        // So did Brookstone Washroom's shelf and sconce.
+        for (const id of ['brook_wall_shelf', 'brook_sconce']) {
             expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: id, pictureless: true });
         }
     });
@@ -326,7 +330,7 @@ describe('furniture3dCoverage', () => {
             expect(counts.verdicts[kind], kind).toBe(withVerdict.filter(entry => rowVerdict(entry)!.kind === kind).length);
         }
         expect(counts.verdictRows).toBe(COVERAGE.filter(entry => ['floor', 'rug', 'wall'].includes(getFurnitureDef(entry.id)!.layer)).length);
-        expect(panel).toBe(28);
+        expect(panel).toBe(29);
         expect(hidden).toBe(COVERAGE.filter(hiddenIn3dRow).length);
         expect(counts.verdictModelAwaiting).toBe(withVerdict.filter(entry => verdictAwaitsFile(rowVerdict(entry))).length);
         expect(counts.verdictModelAwaiting).toBeLessThanOrEqual(model);

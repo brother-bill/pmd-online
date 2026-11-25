@@ -2,8 +2,8 @@
 
 Set 1 in the approved list of `docs/art/furniture-sets-2026-11/README.md`,
 built from `art-order/burrow.json` and its `provenance/burrow.json`.
-Hearthside Kitchen (set 2) landed first, so `burrow` goes after `hearth` at
-the END of `FURNITURE_SETS`.
+Hearthside Kitchen (set 2) and Brookstone Washroom (set 4) landed first, so
+`burrow` goes after `hearth` and `brook` at the END of `FURNITURE_SETS`.
 
 ## Precondition
 
@@ -59,14 +59,37 @@ matches `provenance/burrow.json`.
   re-recorded the way it was made (the roll with `setSlots` at 0, over
   today's catalog). The same method over the previous catalog gave back the
   previous golden exactly.
-- **Specs**: the counts and lists the new rows move (registry 375 rows,
-  manifest fixture 537 sheets, 63 flat rows, 28 wall panels, 39 wall rows,
+- **Specs**: the counts and lists the new rows move (registry 385 rows with
+  Brookstone Washroom's, 67 flat rows, 29 wall panels, 42 wall rows,
   the box candidates, the steady lights, the set prefix rows). Two editor
   specs read the palette's order, which groups set pieces first: `table` and
   `rug_round` now sort with Snug Burrow, so one spec takes a `stove` as the
   first row and the other expects the rug before the carpet.
   `furniture-sets.spec.ts`'s "pieces in no set" now uses a crate and a barrel,
   since `table` and `lamp` are Snug Burrow members.
+
+## Merged with main (2026-11-25)
+
+origin/main gained Brookstone Washroom (#1856) and the camp falls (#1858)
+after this branch was cut; Chartroom Study had not landed. The merge keeps
+every other set's rows, names, recipes, credits and Wares entries and puts
+Snug Burrow after them (`brook` then `burrow` in `FURNITURE_SETS`, the
+registry, `MODEL_REGISTRY`, `ROOM_MODEL_FURNITURE`, `FLAT_FURNITURE_3D`, the
+packs, `manual.json`).
+
+- **Regenerated, not hand-merged**: `credits.generated.ts`
+  (`generate:credits`, `validate:credits` clean), `i18n/translation-state.json`
+  (`i18n:state`, `--check` clean), the three audits
+  (`audit:furniture-projection`, `audit:furniture-fit -- --write`,
+  `audit:model-scale -- --write`), and in singularity
+  `market-items.generated.ts` (`generate:market-items`), the Wares golden and
+  the gift catalogs (below).
+- **The objects-manifest fixture is main's**: main's already carried the
+  four approved sets' 37 sheets, Snug Burrow's ten among them, byte for byte
+  the same as this branch's, so the fixture and its 564 count are main's.
+- **Counts both sides had bumped identically** merged in silence as one
+  bump and were corrected by hand: registry rows 375 to 385, and wall panels
+  28 to 29 (in two specs).
 
 ## Behavior (decided)
 
@@ -88,8 +111,8 @@ matches `provenance/burrow.json`.
   the room, and everyone dozes off now".
 - **"Curtains" is plural**, so its row declares `some` in `ARTICLES` (the
   log says "some Curtains", as it does "some Floor Tiles").
-- **The README**: "Shipped" is marked for Snug Burrow and, since it had
-  landed unmarked, for Hearthside Kitchen too.
+- **The README**: "Shipped" is marked for Snug Burrow and, since they had
+  landed unmarked, for Hearthside Kitchen and Brookstone Washroom too.
 
 ## Worth a look
 
