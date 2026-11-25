@@ -103,4 +103,36 @@ pieces stand as their pictures: the owner's case).
 | Forest, lit yard, day / golden / night | | [day](after-burning-pieces/camp-3d-forest-lit-day-start.jpg), [golden](after-burning-pieces/camp-3d-forest-lit-golden-start.jpg), [night](after-burning-pieces/camp-3d-forest-lit-night-start.jpg) |
 | Spring, lit yard, day / golden / night | | [day](after-burning-pieces/camp-3d-spring-lit-day-start.jpg), [golden](after-burning-pieces/camp-3d-spring-lit-golden-start.jpg), [night](after-burning-pieces/camp-3d-spring-lit-night-start.jpg) |
 
-Counts per shot are in `after-burning-pieces/counts.json`.
+Counts per shot are in `after-burning-pieces/counts.json`. The lit Forest
+also has its own campfire, so it shows four fires (`fires=4`), and the
+Spring three. The Spring could not place the paper lantern, the iron lantern
+or the stone lantern (no free cell near the leader), so the tiki torch is
+the one small flame these shots show.
+
+**For the owner: four fires at night wash the sand near-white.** The
+`--lit` staging packs every piece onto the free cells nearest the leader,
+so in the Forest the dressing's campfire and three placed ones stand within
+three cells. Each has its own light at the night's `timeFactor` (2.2), and
+together, with the bloom, they light the ground under them close to white
+(`camp-3d-forest-lit-night-start.jpg`). One or two fires apart read as
+before. If a cluster like that should stay warm, the lever is the fire's
+night `timeFactor` or a cap on the fires' lights near one another; this
+ticket leaves both alone.
+
+## Checks
+
+From `apps/pmd-online/`, on the branch merged with `origin/main`:
+
+- `pnpm run lint`: 0 errors (the warnings are the existing `no-fixed-type`
+  ones).
+- `pnpm run typecheck`: clean.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: green, apart from
+  5 s timeouts while two SwiftShader captures loaded the box. Each of those
+  files passed when run again on a quiet box.
+- `pnpm run test`: 1668 of 1673 files passed. The other 5 files failed only
+  on `Test timed out in 5000ms`, with the captures running beside the suite:
+  `colosseum-sim`, `terrain-station-reach`, `camp-3d-ground-cover`,
+  `district-lane-reach` and `ui-scale.config`. Run again on their own, all
+  394 of their tests passed.
+- The camp chunk measures 178,831 B gzip against its 179,200 cap, and
+  `camp-3d-chunk.spec.ts` passes.
