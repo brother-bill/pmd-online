@@ -10,7 +10,7 @@
         "baseUrl": ".",
         "paths": {
             "@singularity/pmd-contracts": [
-                "../../../libs/pmd-contracts/src/index.ts"
+                "../../../libs/pmd-shared/pmd-contracts/src/index.ts"
             ],
             "@singularity/auth-contract": [
                 "../../../libs/auth-contract/src/index.ts"

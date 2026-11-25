@@ -20,7 +20,7 @@ client-cafe-ui), and nothing is switched on: `BALANCE.worldCafe` is `false`.
 ## Behavior (decided)
 
 - **The contract that shipped is what the client follows, not doc 75's §2.8
-  sketch.** `libs/pmd-contracts/src/world.ts` (#1629) sends the WHOLE café
+  sketch.** `libs/pmd-shared/pmd-contracts/src/world.ts` (#1629) sends the WHOLE café
   state in every frame (no `d` deltas). Its ops are `volunteer`, `withdraw`,
   `accept`, `decline`, `active`, `settings`, `crew {request|leave|accept|remove}`,
   `order`, `cancel`, `orderState`, `report`. Its numbers are `CAFE_LIMITS` and

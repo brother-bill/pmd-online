@@ -115,7 +115,7 @@ What this PR does **not** make EoS-exact, move by move:
 ## Verification
 
 - `pnpm run typecheck` — clean (after `pnpm run build` in
-  `libs/pmd-contracts/`, whose `dist` was stale in this worktree).
+  `libs/pmd-shared/pmd-contracts/`, whose `dist` was stale in this worktree).
 - `pnpm exec eslint . --no-cache` — clean (exported types in `shared/**`
   changed). `pnpm run lint` — clean.
 - `pnpm run test` — 780 files, all passing, combat-replay golden unchanged.
@@ -124,7 +124,7 @@ What this PR does **not** make EoS-exact, move by move:
   fixed/OHKO/variable audit in `pmd-move-power.spec.ts`.
 - `pnpm run validate:story-keys` — 4088 keys, 0 warnings.
 - e2e: `dungeon-run.spec.ts` and `turn-pacing-probe.spec.ts` pass (after
-  `pnpm run build` in `libs/pmd-capture/`). The rest of the e2e suite was not
+  `pnpm run build` in `libs/pmd-shared/pmd-capture/`). The rest of the e2e suite was not
   run.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

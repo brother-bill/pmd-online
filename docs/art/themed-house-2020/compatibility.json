@@ -66,7 +66,7 @@
       "sha256": "dab07fcfe4f3a00bb5dcec2046bcf6ff3b3fece00d01ac78a8d744ceba5f13d6"
     },
     {
-      "path": "../../libs/pmd-contracts/src/home.ts",
+      "path": "../../libs/pmd-shared/pmd-contracts/src/home.ts",
       "sha256": "d184dfcf7ef129dd1bb631a2c3ec4f24ade9e93e57c126ddf9c349bc50907eb9"
     },
     {
@@ -1503,7 +1503,7 @@
   },
   "shared_root_baseline": {
     "commit": "507999e523738ee909dee81b505a2a2273ba5079",
-    "path": "libs/pmd-contracts/src/home.ts",
+    "path": "libs/pmd-shared/pmd-contracts/src/home.ts",
     "provenance": "Recovered exact committed source identity on 2026-10-15; git show bytes match the originally recorded SHA256. Original dispatch did not record its root checkout SHA; this does not retroactively assert that checkout identity."
   },
   "architecture_selection": {

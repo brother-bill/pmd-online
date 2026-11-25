@@ -277,8 +277,8 @@ host's AI kept hitting at full strength.
 
 ### The one fixture that moves, and when
 
-`libs/pmd-contracts/src/market-items.generated.ts` mirrors this registry into
-the shared contracts package, and `libs/pmd-contracts/src/board-rewards.ts` builds
+`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` mirrors this registry into
+the shared contracts package, and `libs/pmd-shared/pmd-contracts/src/board-rewards.ts` builds
 `BOARD_REWARD_POOLS` from it — sorted by id and then indexed by a seeded
 draw. Every consumable added here therefore enters a board reward pool the
 moment that file is regenerated, which shifts `daily-board.golden.json`.

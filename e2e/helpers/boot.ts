@@ -29,7 +29,7 @@ export {
 
 /**
  * The beats every e2e save spends up front: the square's entry cutscenes,
- * which own the input while they run (see `libs/pmd-capture`'s
+ * which own the input while they run (see `libs/pmd-shared/pmd-capture`'s
  * `HUB_ENTRY_BEATS`, which this replaces for this suite), plus the chat
  * badge.
  *
@@ -80,7 +80,7 @@ export async function enterBossFloor(page: Page, dungeonId: string, seed: number
  *
  * Since doc 69 (decided 2026-11-03) the map is Set Out Exploring's own Map
  * view, behind its header's List / Map toggle, not a separate overlay. The
- * same helper as `libs/pmd-capture`'s `openGateMap`: open the gate the way
+ * same helper as `libs/pmd-shared/pmd-capture`'s `openGateMap`: open the gate the way
  * a step onto it does, switch to Map, hand back the embedded map.
  */
 export async function openGateMap(page: Page): Promise<Locator> {

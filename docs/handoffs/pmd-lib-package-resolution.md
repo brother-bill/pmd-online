@@ -28,8 +28,8 @@ own repositories, mounted as submodules. Scripts that reached them as
 - `scripts/package-dir.spec.ts` (new, 7 tests): a lib symlinked in from
   anywhere, an exported and an unexported `package.json`, a wrong `name`, a
   missing package, a build-only install, this app's own two libs, and a
-  guard that none of the scripts above mentions `libs/pmd-contracts` or
-  `libs/pmd-capture` again.
+  guard that none of the scripts above mentions `libs/pmd-shared/pmd-contracts` or
+  `libs/pmd-shared/pmd-capture` again.
 
 ## Behavior (decided)
 

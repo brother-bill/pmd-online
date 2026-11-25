@@ -97,7 +97,7 @@ the preview shows the glyph bubble the scene would show.
   (`WARES_ERRORS`, `waresStockForDayKey`, the generated `PmdWaresService`)
   that exist in the superproject's `main` but not in the superproject
   commit this worktree was checked out at. Against that older
-  `libs/pmd-contracts` and `libs/contracts`, typecheck fails in
+  `libs/pmd-shared/pmd-contracts` and `libs/contracts`, typecheck fails in
   `wares-stock.*` alone. The checks above ran with the superproject's
   `main` libraries laid over the worktree for the run, then put back. The
   pointer bump that follows the merge resolves it. The runner's typecheck
