@@ -15,7 +15,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. The game loads most of it from its CDN at run time. Some third-party material is in this repository too: reference images and screenshots under docs/, the tab icon and the Twitch mark under public/, the two fonts, and game text in two generated data files. \"Third-party material in this repository\" below lists each of them."
+                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. The game loads most of it from its CDN at run time. Some third-party material is in this repository too: screenshots of the game under docs/, the tab icon and the Twitch mark under public/, the two fonts, and game text in two generated data files. \"Third-party material in this repository\" below lists each of them."
                         }
                     ]
                 },
@@ -2653,7 +2653,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Explorers of Sky map renders and contact sheets of them"
+                                    "text": "Captures of this game (handoffs, reviews, art evidence)"
                                 }
                             ],
                             "fields": [
@@ -2661,139 +2661,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "docs/reference/explorers-backgrounds/, docs/art/eos-zone-contact-sheet.png"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source and terms",
-                                    "value": [
-                                        {
-                                            "text": "Project Pokémon's galleries (below). The original game's rights holders; no license"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Rescue Team friend-area and boss-arena captures"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Where it is",
-                                    "value": [
-                                        {
-                                            "text": "docs/reference/zone-paintings/staging/"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source and terms",
-                                    "value": [
-                                        {
-                                            "text": "The zone paintings row above. The original game's rights holders; no license"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "A house sprite, a home-ground painting, an Explorers of Sky frame (Luminous Spring) and yard captures, kept as redraw references"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Where it is",
-                                    "value": [
-                                        {
-                                            "text": "docs/art/house-redraw-2015/references/ (the PNGs)"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source and terms",
-                                    "value": [
-                                        {
-                                            "text": "The house sprite is PMDO's (the PMDO row above), and the home ground is a painting the game serves from its CDN, under that painting's own row; the Luminous Spring frame is one of the map renders below; the yard captures show this game's art"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "PixelLab's API description"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Where it is",
-                                    "value": [
-                                        {
-                                            "text": "docs/art/house-redraw-2015/references/pixellab-openapi-20261015.json"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source and terms",
-                                    "value": [
-                                        {
-                                            "text": "PixelLab's own document ("
-                                        },
-                                        {
-                                            "text": "https://pixellab.ai",
-                                            "href": "https://pixellab.ai"
-                                        },
-                                        {
-                                            "text": ")"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Two reference screenshots of a dungeon HUD and a dungeon gate"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Where it is",
-                                    "value": [
-                                        {
-                                            "text": "docs/design/assets/"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Source and terms",
-                                    "value": [
-                                        {
-                                            "text": "Not recorded. Treated as third-party, with no license"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Screenshots of the Phaser 3 version of this game, and other captures of the game (handoffs, reviews, art evidence)"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Where it is",
-                                    "value": [
-                                        {
-                                            "text": "docs/reference/phaser3/ and other folders under docs/"
+                                            "text": "Folders under docs/"
                                         }
                                     ]
                                 },
@@ -2904,7 +2772,7 @@ export const CREDITS: CreditsData = {
                             "href": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                         },
                         {
-                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalog. Per-source filenames, byte hashes, observed item links, exact composited-frame hashes and export delays are recorded in docs/reference/explorers-backgrounds/, which also holds copies of the renders themselves (see \"Third-party material in this repository\")."
+                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalog. Per-source filenames, byte hashes, observed item links and export delays are recorded in the staged zone manifest (docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json), and the album evidence in docs/reference/explorers-backgrounds/gallery-evidence.json. The renders themselves are not in this repository; the game loads them from its CDN."
                         }
                     ]
                 }
