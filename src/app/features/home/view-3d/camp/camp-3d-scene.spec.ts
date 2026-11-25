@@ -1876,7 +1876,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
     });
 });
 
-/** A yard lit at night: lanterns, a lantern post, a campfire and an explorer campfire set (which burns). */
+/** A yard lit at night: lanterns, a lantern post, a campfire and an explorer campfire set (both burn, since 2026-11-25 the campfire too). */
 function litYard(): RoomLayout {
     return {
         id: EXTERIOR_ID, w: 6, h: 6, placed: [
@@ -1923,9 +1923,10 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         const { scene, three } = build({ yard: litYard(), timeOfDay: 'day', graphics: graphicsPreset('high'), frame: () => ({ ...plotFrame(), garden }) });
         await run(scene, 2);
         const fires = scene.counts().fires;
-        expect(fires).toBe(1);
+        // The placed campfire and the explorer set: every campfire row burns (2026-11-25).
+        expect(fires).toBe(2);
         const atHigh = pointLightCount(three);
-        // The sun is directional; the pool's six and the fire's one are every point light.
+        // The sun is directional; the pool's six and each fire's one are every point light.
         expect(atHigh.all).toBe(6 + fires);
         expect(atHigh.counted).toBe(4 + fires);
         for (const time of ['golden', 'night', 'day'] as const) {

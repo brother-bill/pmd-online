@@ -42,6 +42,13 @@
  *   pnpm run e2e:serve &                                  # http://localhost:4201
  *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y]
  *
+ * `--near` shoots the nearest zoom instead of the start distance (wheel
+ * steps in until the distance stops shrinking), and `--turn=<n>` turns the
+ * camera n azimuth stops first (its `.` key; negative, `,`): with
+ * `--at=fire`, which stands the walker a cell and a half west of the camp's
+ * own campfire, they are the close shots of a flame on its wood. Files carry
+ * `-at-fire`, `-turn<n>` and `-near`.
+ *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
  * frame (the Canyon's river: `--at=600,365`; the Forest's west pond, off
@@ -71,9 +78,9 @@ const auto = require(path.resolve(APP, '../../libs/pmd-capture/dist/automation/i
 
 const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring', 'garden'];
 const ALL_TIMES = ['day', 'golden', 'night'];
-const DISTANCES = ['start', 'far'];
+const DISTANCES = ['start', 'far', 'near'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const FLAGS = ['--gpu', '--far', '--lit', '--night', '--no-night', '--still'];
+const FLAGS = ['--gpu', '--far', '--near', '--lit', '--night', '--no-night', '--still'];
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
@@ -94,18 +101,23 @@ const argv = process.argv.slice(2);
 const structureArg = argv.find(a => a.startsWith('--structure='));
 const timeArg = argv.find(a => a.startsWith('--time='));
 const AT_FLAG = argv.find(a => a.startsWith('--at='));
+const TURN_FLAG = argv.find(a => a.startsWith('--turn='));
+/** `--turn=<n>`: the camera turned n azimuth stops before the shots ('.' n times; negative, ',' instead). */
+const TURN = TURN_FLAG ? Number(TURN_FLAG.slice('--turn='.length)) : 0;
+if (!Number.isInteger(TURN)) throw new Error(`--turn wants a whole number of stops, got ${TURN_FLAG}`);
 const ONE_TIME = timeArg ? timeArg.slice('--time='.length) : null;
 if (ONE_TIME !== null && !ALL_TIMES.includes(ONE_TIME)) throw new Error(`unknown time ${ONE_TIME} (one of ${ALL_TIMES.join(', ')})`);
 const STRUCTURE_NAME = structureArg ? structureArg.slice('--structure='.length) : null;
 if (STRUCTURE_NAME !== null && !STRUCTURES[STRUCTURE_NAME]) throw new Error(`unknown structure ${STRUCTURE_NAME} (one of ${Object.keys(STRUCTURES).join(', ')})`);
 const STRUCTURE = STRUCTURE_NAME ? STRUCTURES[STRUCTURE_NAME] : null;
-const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG));
+const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG && a !== TURN_FLAG));
 const positional = argv.filter(a => !a.startsWith('--'));
 const BASE = positional[0] || 'http://localhost:4201';
 const OUT = path.resolve(positional[1] || '.');
 const TERRAINS = positional.length > 2 ? positional.slice(2) : ALL_TERRAINS;
 const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
+const NEAR = flags.has('--near');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
 if (flags.has('--night') && flags.has('--no-night')) throw new Error('--night and --no-night are opposites: pick one');
@@ -117,9 +129,9 @@ const TIMES = ONE_TIME ? [ONE_TIME] : flags.has('--night') ? ['night'] : flags.h
  * a little south of the pond's middle, worked out from the painting's size.
  */
 const AT_ARG = AT_FLAG ? AT_FLAG.slice('--at='.length) : null;
-const AT = AT_ARG === 'pond' ? 'pond' : AT_ARG ? AT_ARG.split(',').map(Number) : null;
+const AT = AT_ARG === 'pond' || AT_ARG === 'fire' ? AT_ARG : AT_ARG ? AT_ARG.split(',').map(Number) : null;
 if (Array.isArray(AT) && (AT.length !== 2 || !AT.every(Number.isFinite))) throw new Error(`--at wants x,y in plot px or pond, got ${AT_FLAG}`);
-const AT_NAME = AT === 'pond' ? 'pond' : AT ? AT.join('-') : '';
+const AT_NAME = typeof AT === 'string' ? AT : AT ? AT.join('-') : '';
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
@@ -254,7 +266,7 @@ async function shoot(page, terrain, time, distance, results) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${TURN ? `-turn${TURN}` : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -424,7 +436,14 @@ async function camp(browser, terrain, results) {
             const placed = await page.evaluate(at => {
                 const api = window.__pmdTestApi;
                 // The pond's middle is 2 world units (64 px at 1/32) north of the camp's; stand 40 px south of it.
-                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at;
+                // A fire: the camp's own campfire (the door cell plus its dressing offset, 2 and 3 cells), stood
+                // a cell and a half west of it, so the camera follows to it and no one stands between.
+                const fire = () => {
+                    const { yard } = api.plotBase();
+                    const cell = 16;
+                    return [yard.origin.x + (Math.floor(yard.w / 2) + 2) * cell + cell / 2 - 1.5 * cell, yard.origin.y + (Math.floor(yard.h / 2) + 3) * cell + cell / 2];
+                };
+                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at === 'fire' ? fire() : at;
                 return api.placeWalker(x, y);
             }, AT);
             if (!placed) log(`   ${terrain}: no walker body to stand at ${AT_NAME}; shooting from the start`);
@@ -433,6 +452,32 @@ async function camp(browser, terrain, results) {
                 const c = window.__pmdTestApi.camp3d.state().camera;
                 return c ? [c.x.toFixed(2), c.z.toFixed(2)] : null;
             }), { maxPolls: 120 });
+        }
+        if (TURN) {
+            // Turn the camera by its keys, a stop at a time, and wait for it to stand.
+            for (let i = 0; i < Math.abs(TURN); i++) {
+                await page.keyboard.press(TURN > 0 ? '.' : ',');
+                await drawn(page, 2);
+            }
+            await settled(page, `${terrain} turn ${TURN}`, () => page.evaluate(() => {
+                const c = window.__pmdTestApi.camp3d.state().camera;
+                return c ? [c.x.toFixed(2), c.z.toFixed(2)] : null;
+            }), { maxPolls: 120 });
+        }
+        if (NEAR) {
+            // `--near`: wheel towards the middle of the canvas until the distance stops shrinking (the clamp), and only that.
+            await page.mouse.move(960, 540);
+            let dist = (await counts(page)).dist;
+            for (let i = 0; i < 40; i++) {
+                await page.mouse.wheel(0, -240);
+                await drawn(page, 2);
+                const next = (await counts(page)).dist;
+                if (!(next < dist - 1e-3)) break;
+                dist = next;
+            }
+            await settled(page, `${terrain} near zoom`, async () => Number((await counts(page)).dist.toFixed(4)));
+            for (const time of TIMES) await shoot(page, terrain, time, 'near', results);
+            return;
         }
         for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
         if (FAR) {
