@@ -56,7 +56,6 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
-import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
@@ -1259,159 +1258,26 @@ export class Camp3dViewComponent implements OnInit {
     }
 
     /**
-     * `__pmdTestApi.camp3d`: what the live renderer drew, the camera's stop,
-     * and a bench — for the e2e seam and the PR's numbers. The bench is
-     * doc 58 §1.7's: fps, buffer px, draw calls, live textures and the
-     * window's peak JS heap, taken with Phaser stepping headless beside the
-     * camp (as the walk runs) or, with `phaserParked`, asleep; the result
-     * says which, and at what quality, so a pasted row stands on its own.
-     * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile.
+     * `__pmdTestApi.camp3d`, where the test API is on: its whole body is the
+     * probe's chunk (`installCampProbe` in `camp-3d-probe.ts`, a dynamic
+     * import no player fetches), so it costs the camp's chunk nothing
+     * (`camp-3d-chunk.spec.ts`; moved 2026-11-25 to pay for the pieces'
+     * contact shadows, #4819). It appears once that chunk lands; the
+     * returned call takes it down, or stops it going up.
      */
-    private signOnCanvas(): { x: number; y: number } | null {
-        const sign = this.facts?.sign;
-        const canvas = this.canvas().nativeElement;
-        if (!sign || !canvas || !this.scene) return null;
-        const rect = canvas.getBoundingClientRect();
-        return this.scene.plotToCanvas(sign.x, sign.y, 0.5, rect.width, rect.height);
-    }
-
     private installProbe(): () => void {
-        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
-        if (!api) return () => undefined;
-        const benchPark = new PhaserLoopPark();
-        const probe = {
-            state: () => ({
-                frames: this.scene?.frameCount() ?? 0,
-                quality: qualityOfPreset(this.graphics.preset()),
-                graphics: {
-                    mode: this.graphics.mode(),
-                    preset: this.graphics.preset(),
-                    settings: this.scene?.currentGraphics ?? null,
-                    limits: this.scene?.currentLimits ?? null,
-                },
-                models: this.scene?.modelStats() ?? null,
-                /** The GPU string Auto read (SwiftShader under CI's `--disable-gpu`). */
-                gpu: this.scene?.gpuRenderer() ?? null,
-                interrupted: this.interrupted,
-                terrain: this.facts?.terrainId ?? null,
-                timeOfDay: this.scene?.timeOfDay ?? null,
-                /** How much of each row the light is: the town clock's blend, or a pin's row whole. */
-                timeBlend: this.scene?.timeBlend ?? null,
-                camera: this.scene?.cameraState() ?? null,
-                stop: this.scene?.stageCamera.stop ?? null,
-                /**
-                 * What the plot turns its walker's keys by (`Camp3dWalkService.inputYaw`,
-                 * doc 77 §6, W1): the azimuth the last drawn frame reported, so a walk
-                 * that wants grid-aligned keys waits for 0 here, not for `stop`.
-                 */
-                inputYaw: this.walk.inputYaw(),
-                dist: this.scene?.stageCamera.goal.dist ?? null,
-                prompt: this.promptChip()?.text ?? null,
-                counts: this.scene?.counts() ?? null,
-                /**
-                 * The facts the camp was built from (`PlotFacts`): its yard and
-                 * the grid's top-left among them, so a spec can hold a grown
-                 * yard's pieces to where they stood (#4606). One key: the
-                 * chunk is capped (`camp-3d-chunk.spec.ts`).
-                 */
-                facts: this.facts,
-                /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
-                signOnCanvas: this.signOnCanvas(),
-                /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */
-                editing: this.editing(),
-                /**
-                 * Editing, what the editor layer draws (`Camp3dScene.editorDrawn`:
-                 * the cursor, its verdict, the ghost, the highlight and the
-                 * see-through), the store's cursor cell, the piece a pointer
-                 * points at, the name chip's words and where the piece
-                 * toolbar stands (client px, null with no bar); null walking.
-                 */
-                editor: this.editing()
-                    ? {
-                        drawn: this.scene?.editorDrawn() ?? null,
-                        cursor: this.editor.cursor(),
-                        pointed: this.pointedPiece(),
-                        name: this.nameChip()?.text ?? null,
-                        toolbar: this.toolbar.anchor(),
-                    }
-                    : null,
-            }),
-            /**
-             * Editing, where yard cell (x, y)'s centre is on screen, client px
-             * (`Camp3dScene.cellToClient`), so a spec clicks the yard as a
-             * player does; null walking, with no camp, or off the yard.
-             */
-            cellToClient: (x: number, y: number) => {
-                const scene = this.scene;
-                if (!this.editing() || !scene) return null;
-                return scene.cellToClient(this.canvas().nativeElement.getBoundingClientRect(), { x, y });
+        if (!(window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi) return () => undefined;
+        let uninstall: (() => void) | null = null;
+        let gone = false;
+        void import('./camp-3d-probe').then(
+            chunk => {
+                if (!gone) uninstall = chunk.installCampProbe(this);
             },
-            /**
-             * Walking, where plot px (x, y) on the ground is on screen, client
-             * px (`Camp3dScene.plotToCanvas`), so a spec clicks the camp to walk
-             * there as a player does; null editing, with no camp, or off the lens.
-             */
-            plotToClient: (x: number, y: number) => {
-                const scene = this.scene;
-                if (this.editing() || !scene) return null;
-                const rect = this.canvasRect();
-                // Projected straight onto the client box, so the full view's zoom is already in it.
-                const at = scene.plotToCanvas(x, y, 0, rect.width, rect.height);
-                return at ? { x: rect.left + at.x, y: rect.top + at.y } : null;
-            },
-            /**
-             * Every drawn Pokémon against the house, world units
-             * (`campWalkerClearance`, a dynamic import): the house's box, each body's
-             * feet, reach and depth, and `clear` when no part of it is inside
-             * the house (owner 2026-11-21). Null with no scene.
-             */
-            walkerClearance: async () => (await import('./camp-3d-probe')).campWalkerClearance(this.scene),
-            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
-            bench: async (ms = 500, phaserParked = false) => {
-                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
-                try {
-                    const bench = await (this.scene?.bench(ms) ?? Promise.resolve(null));
-                    const preset = this.graphics.preset();
-                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', preset, quality: qualityOfPreset(preset) };
-                } finally {
-                    benchPark.wake();
-                }
-            },
-            /**
-             * Hold the camp's drawing to `fps` frames a second, or lift the
-             * hold with 0 (`Camp3dScene.pace`); false with no camp drawing.
-             * Auto judges none of a paced view's frames: its run stops
-             * here and begins again from the lifted pace, as on a fresh
-             * view, so a probe's rate is never taken for the device's.
-             */
-            pace: (fps: number): boolean => {
-                const scene = this.scene;
-                if (!scene || this.interrupted) return false;
-                const wasPaced = scene.paced;
-                scene.pace(fps);
-                if (scene.paced) this.autoRun.stop();
-                else if (wasPaced) this.autoRun.begin(scene.gpuRenderer());
-                return true;
-            },
-            /**
-             * Pin a quality (or 'auto') as Settings → Video would: Full is the
-             * High preset, Light the Low one. The phone probe benches both in one boot.
-             */
-            setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
-            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
-            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
-            /** doc 79's look switches over this camp (`camp-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */
-            look: async () => (await import('./camp-3d-probe')).campLook(this.scene),
-            /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
-            setTimeOfDay: (time: CampTimeOfDay | null) => {
-                this.pinnedTime = time;
-                this.scene?.setTimeOfDay(this.timeOfDay());
-            },
-        };
-        api['camp3d'] = probe;
+            () => undefined,
+        );
         return () => {
-            benchPark.wake();
-            if (api['camp3d'] === probe) delete api['camp3d'];
+            gone = true;
+            uninstall?.();
         };
     }
 }

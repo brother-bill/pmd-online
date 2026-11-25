@@ -817,7 +817,7 @@ export class Home3dRoom {
      */
     private houseFootprint(): ContactBlob | null {
         const slot = this.houseSlot;
-        if (slot?.model?.parent) return contactFootprintOf(slot.model, this.group);
+        if (slot?.model?.parent) return contactFootprintOf(slot.model);
         return slot?.placeholder?.parent ? contactFootprintFlat(slot.at.x, 0, slot.at.z, slot.at.w, true) : null;
     }
 

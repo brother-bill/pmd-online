@@ -31,7 +31,6 @@ import { PageOwnerService, type PageOwner } from '../../../../core/services/inpu
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
@@ -48,7 +47,6 @@ import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-lay
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
-import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
@@ -1310,77 +1308,27 @@ export class Home3dViewComponent {
         this.walkHost.reportDrawn();
     }
 
-    /** `__pmdTestApi.home3d`: what the live renderer drew, and where a cell is on screen, for the e2e seam. */
+    /**
+     * `__pmdTestApi.home3d`, where the test API is on: its whole body is the
+     * probe's chunk (`installRoomProbe` in `home-3d-probe.ts`, a dynamic
+     * import no player fetches), so it costs the room's chunk nothing
+     * (`home-3d-chunk.spec.ts`; moved 2026-11-25 to pay for the pieces'
+     * contact shadows, #4819). It appears once that chunk lands; the
+     * returned call takes it down, or stops it going up.
+     */
     private installProbe(): () => void {
-        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
-        if (!api) return () => undefined;
-        const benchPark = new PhaserLoopPark();
-        const probe = {
-            state: () => {
-                const room = this.room();
-                return {
-                    frames: this.scene?.frameCount() ?? 0,
-                    quality: this.scene?.currentQuality ?? null,
-                    graphics: this.scene?.graphicsState() ?? null,
-                    interrupted: this.interrupted(),
-                    roomId: room?.id ?? null,
-                    /** The room's size in cells, or null with none: where its door is (`roomDoor`). */
-                    size: room ? { w: room.w, h: room.h } : null,
-                    placed: room?.placed.length ?? 0,
-                    camera: this.scene?.cameraState() ?? null,
-                    lighting: this.scene?.lighting() ?? null,
-                    modelled: this.scene?.modelled() ?? [],
-                    ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [] }),
-                };
+        if (!(window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi) return () => undefined;
+        let uninstall: (() => void) | null = null;
+        let gone = false;
+        void import('./home-3d-probe').then(
+            chunk => {
+                if (!gone) uninstall = chunk.installRoomProbe(this);
             },
-            /**
-             * Every drawn Pokémon against the room's walls, world units
-             * (`Home3dScene.actorClearance`): its body's reach, its depth, the
-             * walls' faces, and `clear` when no part of it is inside a wall
-             * (owner 2026-11-21). Null outdoors or with no scene.
-             */
-            walkerClearance: () => this.scene?.actorClearance() ?? null,
-            /**
-             * Every standing model's lowest point against what it rests on,
-             * world units (`Home3dRoom.modelSupports`): the floor, or its
-             * host's top. A gap is a floating piece (owner 2026-11-23).
-             */
-            modelSupports: () => this.scene?.modelSupports() ?? [],
-            /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
-            cellToClient: (x: number, y: number) => {
-                const rect = this.canvasRect();
-                return rect && this.scene ? this.scene.cellToClient(rect, { x, y }) : null;
-            },
-            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
-            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
-            /**
-             * Pin the room's `outdoorLight` to one of the camp's rows ('day',
-             * 'golden', 'night': the town's day, evening and night keyframes,
-             * `pinnedTownLight`, in the look probe's own module),
-             * or null to follow the town's clock again, as
-             * `camp3d.setTimeOfDay` pins the camp's.
-             */
-            setTimeOfDay: async (time: CampTimeOfDay | null) => {
-                this.pinnedLight = time && (await import('./home-3d-probe')).pinnedTownLight(time);
-                this.scene?.relight();
-            },
-            /** doc 79's look switches over this room (`home-3d-probe.ts`, a dynamic import no player fetches); null with no scene. */
-            look: async () => (await import('./home-3d-probe')).roomLook(this.scene),
-            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
-            bench: async (ms = 500, phaserParked = false) => {
-                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
-                try {
-                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
-                } finally {
-                    benchPark.wake();
-                }
-            },
-        };
-        api['home3d'] = probe;
+            () => undefined,
+        );
         return () => {
-            benchPark.wake();
-            if (api['home3d'] === probe) delete api['home3d'];
+            gone = true;
+            uninstall?.();
         };
     }
 }

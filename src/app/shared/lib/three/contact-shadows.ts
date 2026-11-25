@@ -91,7 +91,6 @@ export function contactShadowAtFoot(): number {
 }
 
 const visible = new THREE.Box3();
-const toSpace = new THREE.Matrix4();
 
 /**
  * The footprint of a flat thing standing upright, `w` across on its foot
@@ -109,19 +108,16 @@ export function contactFootprintFlat(x: number, y: number, z: number, w: number,
 /**
  * What of `object` is drawn, as a footprint on the ground (`ContactBlob`,
  * before `contactBlobOver`): the middle and the width and depth of its
- * visible bounds (`expandByVisibleObject`), `y` its lowest point, in the
- * space of `space` (the owner's group; absent, world). Square to the grid:
+ * visible bounds (`expandByVisibleObject`), `y` its lowest point, world
+ * units (the room's and the camp's groups stand at the origin, so their
+ * blobs' space is the world's). Square to the grid:
  * a model on a heading off the quarter-turns is measured by the box it
  * fills. Something shallower than a flat thing's depth (a card) takes that
  * depth (`contactFootprintFlat`). Null for nothing drawn.
  */
-export function contactFootprintOf(object: THREE.Object3D, space?: THREE.Object3D): ContactBlob | null {
+export function contactFootprintOf(object: THREE.Object3D): ContactBlob | null {
     expandByVisibleObject(visible.makeEmpty(), object);
     if (visible.isEmpty()) return null;
-    if (space) {
-        space.updateWorldMatrix(true, false);
-        visible.applyMatrix4(toSpace.copy(space.matrixWorld).invert());
-    }
     const w = visible.max.x - visible.min.x;
     if (!(w > 0)) return null;
     const x = (visible.min.x + visible.max.x) / 2;

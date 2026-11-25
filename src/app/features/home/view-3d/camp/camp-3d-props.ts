@@ -987,7 +987,7 @@ export class Camp3dProps {
         const picture = stand.blob;
         const model = stand.model?.parent ? stand.model : null;
         if (!picture || !model) return picture;
-        return home3dModelBlob(model) ?? contactFootprintOf(model, this.group) ?? picture;
+        return home3dModelBlob(model) ?? contactFootprintOf(model) ?? picture;
     }
 
     /**
@@ -1004,15 +1004,15 @@ export class Camp3dProps {
         };
         for (const stand of this.stands.values()) take(this.standFootprint(stand));
         const house = this.house?.parent ? this.house : null;
-        if (house && this.models.has(house)) take(contactFootprintOf(house, this.group));
+        if (house && this.models.has(house)) take(contactFootprintOf(house));
         else if (house && this.houseAt) take(contactFootprintFlat(this.houseAt.x, this.houseAt.y, this.houseAt.z, this.houseAt.w, true));
         const sign = this.signStanding?.parent ? this.signStanding : null;
-        if (sign && sign !== this.signMesh) take(contactFootprintOf(sign, this.group));
+        if (sign && sign !== this.signMesh) take(contactFootprintOf(sign));
         else if (sign && this.signFacts) take(contactFootprintFlat(this.signFacts.x, this.signFacts.y, this.signFacts.z, this.signFacts.w));
-        if (this.wares?.parent) take(contactFootprintOf(this.wares, this.group));
+        if (this.wares?.parent) take(contactFootprintOf(this.wares));
         for (const pickup of this.pickups.values()) {
             const object = pickup.object.parent ? pickup.object : null;
-            if (object && this.models.has(object)) take(contactFootprintOf(object, this.group));
+            if (object && this.models.has(object)) take(contactFootprintOf(object));
             else if (object) take(contactFootprintFlat(pickup.feet.x, pickup.feet.y, pickup.feet.z, pickup.cardWidth));
         }
         return out;
