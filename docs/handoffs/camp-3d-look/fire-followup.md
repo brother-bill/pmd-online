@@ -34,8 +34,8 @@ What does not change:
 The packed four come down from about 2.7 night fires' worth of light on
 each fire's ground to 1.5. The glow sprites are untouched.
 
-The camp chunk grew by a few dozen bytes. It measured 176,337 B gzip
-before this change, against the unchanged 179,200 cap (`CAMP_3D.maxGzipBytes`),
+The camp chunk grew 90 B gzip, from 176,337 B to 176,427 B,
+against the unchanged 179,200 cap (`CAMP_3D.maxGzipBytes`),
 and `camp-3d-chunk.spec.ts` passes.
 
 Specs: `camp-3d-fire-crowd.spec.ts` covers one fire at every hour, two
