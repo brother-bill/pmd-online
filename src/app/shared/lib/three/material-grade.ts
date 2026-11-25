@@ -224,11 +224,11 @@ vec3 pmdLabToLinear( vec3 lab ) {
 // The sRGB transfer both ways, for a material whose texels are display values (the lake, PMD_GRADE_DISPLAY).
 vec3 pmdDisplayToLinear( vec3 c ) {
     c = clamp( c, 0.0, 1.0 );
-    return mix( pow( c * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), c * 0.0773993808, vec3( lessThanEqual( c, vec3( 0.04045 ) ) ) );
+    return mix( pow( max( c * 0.9478672986 + vec3( 0.0521327014 ), vec3( 0.0 ) ), vec3( 2.4 ) ), c * 0.0773993808, vec3( lessThanEqual( c, vec3( 0.04045 ) ) ) );
 }
 vec3 pmdLinearToDisplay( vec3 c ) {
     c = clamp( c, 0.0, 1.0 );
-    return mix( pow( c, vec3( 0.4166667 ) ) * 1.055 - vec3( 0.055 ), c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) );
+    return mix( pow( max( c, vec3( 0.0 ) ), vec3( 0.4166667 ) ) * 1.055 - vec3( 0.055 ), c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) );
 }
 vec3 pmdMaterialGrade( vec3 rgb ) {
     vec3 lab = pmdLinearToLab( rgb );
