@@ -87,7 +87,64 @@ below). They are SwiftShader, not a GPU.
 
 ## Pictures (High, SwiftShader, `after-atmosphere/`)
 
-PICTURES
+The fleet box has no GPU, so there is no `--gpu` set. SwiftShader bands
+soft gradients, so judge the haze's edges on a GPU set:
+`node scripts/capture-camp-3d-look.cjs <baseUrl> <outDir> spring forest --far --gpu`.
+
+| Camp | Day | Golden hour | Night |
+|---|---|---|---|
+| Forest | [before](before-atmosphere/camp-3d-forest-day-start.jpg) / [after](after-atmosphere/camp-3d-forest-day-start.jpg) | [before](before-atmosphere/camp-3d-forest-golden-start.jpg) / [after](after-atmosphere/camp-3d-forest-golden-start.jpg) | [before](before-atmosphere/camp-3d-forest-night-start.jpg) / [after](after-atmosphere/camp-3d-forest-night-start.jpg) |
+| Forest, farthest zoom | [before](before-atmosphere/camp-3d-forest-day-far.jpg) / [after](after-atmosphere/camp-3d-forest-day-far.jpg) | [before](before-atmosphere/camp-3d-forest-golden-far.jpg) / [after](after-atmosphere/camp-3d-forest-golden-far.jpg) | [before](before-atmosphere/camp-3d-forest-night-far.jpg) / [after](after-atmosphere/camp-3d-forest-night-far.jpg) |
+| Spring | [before](before/camp-3d-spring-day-start.jpg) / [after](after-atmosphere/camp-3d-spring-day-start.jpg) | [before](before/camp-3d-spring-golden-start.jpg) / [after](after-atmosphere/camp-3d-spring-golden-start.jpg) | [before](after-water/camp-3d-spring-night-start.jpg) / [after](after-atmosphere/camp-3d-spring-night-start.jpg) |
+| Cliff | [before](before/camp-3d-cliff-day-start.jpg) / [after](after-atmosphere/camp-3d-cliff-day-start.jpg) | [before](before/camp-3d-cliff-golden-start.jpg) / [after](after-atmosphere/camp-3d-cliff-golden-start.jpg) | none / [after](after-atmosphere/camp-3d-cliff-night-start.jpg) |
+| Cave Stop | [before](before/camp-3d-cavestop-day-start.jpg) / [after](after-atmosphere/camp-3d-cavestop-day-start.jpg) | [before](before/camp-3d-cavestop-golden-start.jpg) / [after](after-atmosphere/camp-3d-cavestop-golden-start.jpg) | none / [after](after-atmosphere/camp-3d-cavestop-night-start.jpg) |
+| Snow | [before](before/camp-3d-snow-day-start.jpg) / [after](after-atmosphere/camp-3d-snow-day-start.jpg) | [before](before/camp-3d-snow-golden-start.jpg) / [after](after-atmosphere/camp-3d-snow-golden-start.jpg) | none / [after](after-atmosphere/camp-3d-snow-night-start.jpg) |
+| Canyon | [before](before/camp-3d-canyon-day-start.jpg) / [after](after-atmosphere/camp-3d-canyon-day-start.jpg) | [before](before/camp-3d-canyon-golden-start.jpg) / [after](after-atmosphere/camp-3d-canyon-golden-start.jpg) | none / [after](after-atmosphere/camp-3d-canyon-night-start.jpg) |
+| Garden | none / [after](after-atmosphere/camp-3d-garden-day-start.jpg) | none / [after](after-atmosphere/camp-3d-garden-golden-start.jpg) | none / [after](after-atmosphere/camp-3d-garden-night-start.jpg) |
+
+- **The Forest's befores were shot for this page** (`before-atmosphere/`,
+  `main` at 96cc45b41, the same script, mode and film times), so they
+  compare one to one. The other befores are older: `before/` was taken
+  under reduced motion (`--still`), and the Spring's night is the water
+  ticket's after. Neither the Garden nor the night of the other five camps
+  had a before.
+- **What reads now.** The yard the camera frames is unchanged. The change
+  shows where the frame reaches farthest, at its top. Measured as the mean
+  sRGB of the Forest's top 15% of the frame, before to after:
+
+  | Shot | Top 15% of the frame | Middle band (45 to 75%) |
+  |---|---|---|
+  | Day, start | 65,95,46 → 68,97,51 | 119,155,78 → 119,154,79 |
+  | Golden hour, start | 59,73,31 → 69,78,34 | 106,118,47 → 106,118,47 |
+  | Golden hour, far | 44,65,27 → 50,67,29 | 75,99,36 → 82,101,40 |
+  | Night, start | 36,70,50 → 36,70,52 | 71,110,74 → 71,110,75 |
+  | Night, far | 18,57,43 → 19,57,44 | 43,96,59 → 47,94,61 |
+
+  Golden hour gains a warm amber over the far ground and trees. Day and
+  night move by a level or two only.
+- **No shot shows the sky.** The camera is pitched down at every zoom, so
+  the horizon band (`camp-3d-sky-glsl.ts`) and the trees fading into it are
+  out of frame in all 24 pictures, the farthest zoom included. The water
+  reflects the same band, but the Spring's pool, seen from above, reflects
+  the zenith side. The band and the mist are held by unit specs and
+  compiled and drew under SwiftShader on the High path (no shader errors in
+  any run). The Low path was not drawn in a browser.
+- **What is weak: the night's cool haze barely reads.** The night's haze
+  (`0x2c406c`) sits close to the night's own colors, so the far ground
+  moves only by a level or two. If the owner wants more of it, the levers
+  are the night rows' `far` (now ×0.8; lower closes the blue in) and
+  `mist` (0.012 in the Forest), or a lighter `haze`. None of them was tried.
+- **Not from this change: flat cards instead of 3D models.** In these runs
+  the Spring, the Cliff, the Cave Stop, the Snow, the Canyon and the Garden
+  drew their house, signs and stall as flat cards (`models: 0` in
+  `after-atmosphere/counts.json`); only the Forest drew its models. The
+  GLB files download (HTTP 200) and never land. `main`'s own build
+  (96cc45b41, the same probe) shows the same `models: 0` on the Spring, so
+  it is not this change. Not investigated further.
+- Tuning history: the first High pass (no start distance, densities 2.5×
+  higher, fog `near` down to ×0.5) washed the Spring's whole lawn at every
+  hour. Those pictures were deleted, and the committed values are the
+  second pass.
 
 ## Verification
 
