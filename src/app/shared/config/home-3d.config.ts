@@ -64,8 +64,9 @@ export const HOME_3D = {
      * diagonal stripes where it is refused, `stripesPerCell` to a cell. The
      * stripes are the shape that tells the two apart without the colour
      * (WCAG 1.4.1), beside the cross. The ghost casts a contact shadow
-     * (`HOME_3D.shadowAlpha`, the room's own), and a wall or tabletop piece,
-     * which casts none, hangs a `dropLinePx` two-tone line to the floor.
+     * (`HOME_3D.shadowAlpha`, the room's own, on what it stands on), and a
+     * wall or tabletop piece, off the floor, hangs a `dropLinePx` two-tone
+     * line to the floor.
      */
     cursor: {
         linePx: 2,
@@ -175,17 +176,24 @@ export const HOME_3D = {
     surfaceNudge: 0.02,
     /** A box's face turned away from the top-left light: 20% darker (doc 58 §2.3). */
     boxShade: 0.8,
-    /** A standing piece's contact shadow: its darkness at the centre (`ContactShadows`). */
-    shadowAlpha: 0.25,
+    /**
+     * A standing piece's contact shadow: its darkness at the centre
+     * (`ContactShadows`), held at `contactShadow.footprint`'s foot line.
+     * 0.25 until 2026-11-25, on a blob three quarters of the footprint that
+     * the piece hid: doc 79 §4 rank 3 measured no contact at the camp's
+     * camera.
+     */
+    shadowAlpha: 0.4,
     /**
      * The soft contact shadows (`shared/lib/three/contact-shadows.ts`),
      * under every standing piece, model and actor at every video tier, in
-     * both views. `core`: the share of the radius at full darkness, easing
-     * to nothing at the rim. `underShadowMap`: the share of the darkness a
-     * piece's blob keeps while the sun casts a shadow map (the camp from
-     * Medium up), so it still grounds the piece without doubling the map's
-     * own shade. An actor casts nothing into the map, so its blob keeps its
-     * whole `actor.alpha` there.
+     * both views. `core`: the share of the radius at full darkness of a
+     * ROUND blob (an actor's, a bush's), easing to nothing at the rim.
+     * `underShadowMap`: the share of the darkness a piece's blob keeps
+     * while the key light casts a shadow map (the camp from Medium up, the
+     * room at High and Ultra), so it still grounds the piece without
+     * doubling the map's own shade. An actor casts nothing into the map, so
+     * its blob keeps its whole `actor.alpha` there.
      *
      * `actor`: the blob under a Pokémon's billboard, `alpha` at its centre.
      * Its width is the species' own `Shadow` frame's (what the 2D game
@@ -194,18 +202,29 @@ export const HOME_3D = {
      * its depth is `depthShare` of that (the 2D game's oval, lying on the
      * ground). `lift`: over the ground the view supplies, as the pieces'.
      *
-     * `modelShare`: the blob under a furniture model (`home3dModelBlob`),
-     * this share of the model's own width and depth as it stands, on the
-     * middle of its base. The 2D picture's blob takes the same share of its
-     * footprint's width (`shadowBox`), on the picture's contact line; a
-     * model keeps its own, so it never stands a cell behind its shadow
-     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
+     * `footprint`: the blob under a standing piece, model, card or box
+     * (`contactBlobOver`, #4819), laid over the piece's DRAWN footprint (a
+     * model's visible bounds, `home3dModelBlob` / `contactFootprintOf`; a
+     * card's picture across its footprint's depth; a box's base). The quad
+     * is `reach` times the footprint, so its rim shows past the foot at the
+     * camp's camera too, and its darkness is a superellipse of `exponent`
+     * (a square with its corners rounded, so a round pot's corners stay
+     * light), whole to `core` and a smoothstep to nothing at the rim. The
+     * foot line, at 1 / `reach`, keeps 0.80 of the peak on each side's
+     * middle: the darker core where the piece meets the floor that doc 79's
+     * foot-line measurement reads (`contact`). Until 2026-11-25 a model's
+     * blob was three quarters of its base, under it, and hidden by it.
+     *
+     * `flatDepthShare`: a flat thing standing upright (a signpost's card, a
+     * facade, a ground pickup's picture) has no depth of its own, so its
+     * footprint is this share of its width deep.
      */
     contactShadow: {
         core: 0.3,
         textureSize: 32,
         underShadowMap: 0.5,
-        modelShare: 0.75,
+        footprint: { reach: 1.4, core: 0.6, exponent: 3 },
+        flatDepthShare: 0.6,
         actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
     },
     /**

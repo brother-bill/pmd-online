@@ -7,9 +7,7 @@ import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d
 import {
     CELL_PX,
     WALL_FACE_PX,
-    castsShadow,
     propDrawBox,
-    shadowBox,
 } from '../../../../shared/lib/home-draw/furniture-draw';
 import { snapPlacementCoord, type PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import {
@@ -108,22 +106,42 @@ export interface Home3dCard extends Home3dPieceBase {
     readonly z: number;
     /** On a host's top (`layer: 'surface'`). */
     readonly surface: boolean;
-    /** The contact shadow under it (centre x/z, size), or null. */
+    /** Its drawn footprint, what its contact shadow is laid over (`Home3dContactShadow`), or null. */
     readonly shadow: Home3dContactShadow | null;
 }
 
 /**
- * A contact shadow on the ground: its centre and size, `w` along x and `d`
+ * A piece's drawn footprint, what its contact shadow is laid over
+ * (`contactBlobOver`, #4819): its centre and size, `w` along x and `d`
  * along z. `yaw` (a `rotation.y`) turns it with a piece on a heading off the
  * quarter-turns; absent, it lies square to the grid, as every shadow did
- * before doc 73.
+ * before doc 73. `y`: how high over the floor it lies, for a piece on a
+ * host's top; absent, on the floor.
  */
 export interface Home3dContactShadow {
     readonly x: number;
+    readonly y?: number;
     readonly z: number;
     readonly w: number;
     readonly d: number;
     readonly yaw?: number;
+}
+
+/**
+ * Does this piece stand on the ground in 3D, and so lay a contact shadow
+ * (#4819)? Every object row does, a placeholder too: the 2D room leaves a
+ * placeholder's labelled rectangle without a blob (`castsShadow` in `furniture-draw.ts`), but in
+ * 3D it stands as a model, card or box like any other piece. A floor or rug
+ * row never does (#4720: it lies on the ground), and a wall row hangs. A
+ * piece on a host's top lays its blob on the top (`home3dPiece`).
+ */
+function standsOnGround(def: FurnitureDef): boolean {
+    return def.layer === 'object';
+}
+
+/** A card's drawn footprint across: its picture, no wider than the footprint it stands on. */
+function cardAcross(pictureW: number, def: FurnitureDef, item: PlacedItem): number {
+    return Math.min(pictureW, rotatedFootprint(def, item.rot).w * HOME_3D.cellWorld);
 }
 
 /** Flat on the floor; `y` is its lift over the floor plane. */
@@ -454,7 +472,7 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
         rot: item.rot,
         heading,
         cut: { top: boxTop, bottom: Math.max(boxTop, box.h - box.feet) },
-        shadow: castsShadow(def, item) ? turnedShadow(centre, w, depth, heading) : null,
+        shadow: standsOnGround(def) ? turnedShadow(centre, w, depth, heading) : null,
     };
 }
 
@@ -504,7 +522,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
             h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
             x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
             rot: item.rot, heading, surface: false,
-            shadow: castsShadow(def, item)
+            shadow: standsOnGround(def)
                 ? turnedShadow(
                     { x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2 },
                     def.footprint.w * HOME_3D.cellWorld, def.footprint.h * HOME_3D.cellWorld, heading,
@@ -567,45 +585,47 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         if (hostDef && hostBoxTop !== null) {
             // A box has a real top: stand on it, on the item's own cell.
             const cell = footprintCentre(grid, def, item);
+            const top = boxStandingPx(hostDef, hostBoxTop) * HOME_3D_WORLD_PER_PX;
             return {
                 ...shared,
                 kind: 'card',
                 x: cell.x,
-                y: (boxStandingPx(hostDef, hostBoxTop) - box.feet) * HOME_3D_WORLD_PER_PX,
+                y: top - box.feet * HOME_3D_WORLD_PER_PX,
                 z: cell.z,
                 surface: true,
-                shadow: null,
+                // On the box's top, over the item's own footprint.
+                shadow: {
+                    x: cell.x, y: top, z: cell.z,
+                    w: cardAcross(shared.w, def, item), d: rotatedFootprint(def, item.rot).h * HOME_3D.cellWorld,
+                },
             };
         }
         if (host && hostDef) {
             const hostBox = propDrawBox(hostDef, host, ORIGIN);
             const hostFeet = ground(grid, hostBox.x, hostBox.y - hostBox.feet);
             const hostHeight = (hostBox.h - hostBox.feet) * HOME_3D_WORLD_PER_PX;
+            const top = hostHeight * HOME_3D.surfaceTopFraction;
+            const z = hostFeet.z + HOME_3D.surfaceNudge;
+            const across = cardAcross(shared.w, def, item);
             return {
                 ...shared,
                 kind: 'card',
                 x: feet.x,
                 // The item's own `feet` drop still applies on the table top.
-                y: hostHeight * HOME_3D.surfaceTopFraction - box.feet * HOME_3D_WORLD_PER_PX,
-                z: hostFeet.z + HOME_3D.surfaceNudge,
+                y: top - box.feet * HOME_3D_WORLD_PER_PX,
+                z,
                 surface: true,
-                shadow: null,
+                // A picture's top has no depth: on its line, under the item's feet, a flat thing's depth deep.
+                shadow: { x: feet.x, y: top, z, w: across, d: across * HOME_3D.contactShadow.flatDepthShare },
             };
         }
     }
 
     let shadow: Home3dCard['shadow'] = null;
-    if (castsShadow(def, item)) {
-        const blob = shadowBox(def, item, ORIGIN);
-        const at = ground(grid, blob.x, blob.y);
-        const footprint = rotatedFootprint(def, item.rot);
-        shadow = {
-            x: at.x,
-            // Under the piece, not in front of it: half a blob back from the contact line.
-            z: at.z - (blob.h * HOME_3D_WORLD_PER_PX) / 2,
-            w: blob.w * HOME_3D_WORLD_PER_PX,
-            d: Math.min(blob.h * HOME_3D_WORLD_PER_PX * 2, footprint.h * HOME_3D.cellWorld),
-        };
+    if (standsOnGround(def)) {
+        // Its drawn footprint: the picture across, the footprint deep, reaching back from the contact line.
+        const deep = rotatedFootprint(def, item.rot).h * HOME_3D.cellWorld;
+        shadow = { x: feet.x, z: feet.z - deep / 2, w: cardAcross(shared.w, def, item), d: deep };
     }
     return {
         ...shared,

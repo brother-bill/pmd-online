@@ -19,7 +19,7 @@ import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dHouseModelIds, camp3dP
 import { asCrop, flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
-import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
+import { ContactShadows, contactBlobOver, contactFootprintFlat, contactFootprintOf, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
@@ -427,7 +427,7 @@ interface Camp3dYardStand extends Camp3dYardPlan {
     readonly id: string;
     /** Its picture: standing, held out while its model is asked for, or kept for the editor's looks once the model came. */
     readonly mesh: THREE.Mesh;
-    /** Its contact shadow, laid while it stands; null for a decal. */
+    /** Its picture's drawn footprint (`y` on the ground under it, or its host's top), what its blob is laid over while it stands; null for a decal. */
     readonly blob: ContactBlob | null;
     readonly fire: CampFire | null;
     /** The model standing for it now, or null. */
@@ -438,19 +438,9 @@ interface Camp3dYardStand extends Camp3dYardPlan {
 interface Camp3dPickup {
     object: THREE.Object3D;
     readonly itemId: string;
-    /** Its contact shadow's width, world units: a share of its card's, kept when a model takes its place. */
-    blobWidth: number;
+    /** Its card's width, world units: its footprint across while the card stands (`contactFootprintFlat`). */
+    cardWidth: number;
     readonly feet: THREE.Vector3;
-}
-
-/** A pickup's or the sign's blob: this share of its card's width across, and `CONTACT_DEPTH` of that deep. */
-const CONTACT_WIDTH = 0.7;
-const CONTACT_DEPTH = 0.6;
-
-/** The blob under a signpost's card: on its feet, `CONTACT_WIDTH` of its width across. */
-function signBlob(card: Pick<Home3dCard, 'x' | 'y' | 'z' | 'w'>): ContactBlob {
-    const w = card.w * CONTACT_WIDTH;
-    return { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH };
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
@@ -509,10 +499,12 @@ export class Camp3dProps {
     /** The house as it stands: the placeholder's mesh, or the model that took its place. */
     private house: THREE.Object3D | null = null;
     private readonly signMesh: THREE.Mesh | null = null;
-    /** Every blob: the yard's pieces', the sign's and the pickups'. */
-    private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha);
-    /** The blobs that never move: the sign's (each yard piece's is on its stand). */
-    private readonly fixedBlobs: ContactBlob[] = [];
+    /** Every blob, each over its drawn footprint (`contactBlobOver`): the yard's pieces', the house's, the sign's, the stall's and the pickups'. */
+    private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha, 8, 'footprint');
+    /** The road sign's card, where its footprint lies while the card stands. */
+    private signFacts: Home3dCard | null = null;
+    /** The house's facade line, where its footprint reaches back from while the placeholder stands. */
+    private houseAt: { readonly x: number; readonly y: number; readonly z: number; readonly w: number } | null = null;
     private shadowMapped = false;
     private readonly pickups = new Map<string, Camp3dPickup>();
     /** Every model standing in a placeholder's place. */
@@ -650,6 +642,7 @@ export class Camp3dProps {
 
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
+            this.houseAt = at;
             const authored = facts.house.visual ? home3dHouseArt(facts.house.visual, options.sheets) : null;
             let houseMesh: THREE.Mesh | null;
             if (authored) {
@@ -688,7 +681,7 @@ export class Camp3dProps {
             this.signMesh.name = 'camp-3d-sign';
             this.group.add(this.signMesh);
             this.signStanding = this.signMesh;
-            this.fixedBlobs.push(signBlob(sign));
+            this.signFacts = sign;
             // The crossroads model (operator screenshots 2026-11-19: the
             // road sign was the last flat signpost); the card stands only
             // if no model comes.
@@ -829,8 +822,9 @@ export class Camp3dProps {
         else this.group.add(mesh);
         // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
         const shadow = 'shadow' in piece ? piece.shadow : null;
+        // On the ground under it, or a host's top over that.
         const blob = shadow ? {
-            x: shadow.x, y: this.field.heightAt(shadow.x / this.field.worldPerPx, shadow.z / this.field.worldPerPx) + CAMP_3D.view.shadowLift,
+            x: shadow.x, y: this.field.heightAt(shadow.x / this.field.worldPerPx, shadow.z / this.field.worldPerPx) + (shadow.y ?? 0),
             z: shadow.z, w: shadow.w, d: shadow.d, yaw: shadow.yaw,
         } : null;
         const stand: Camp3dYardStand = { ...plan, id: piece.instanceId, mesh, blob, fire, model: null };
@@ -980,31 +974,58 @@ export class Camp3dProps {
     }
 
     /**
-     * A yard piece's blob: its picture's, on the picture's contact line, or
-     * once a fitted model stands for it the model's own (`home3dModelBlob`),
-     * under the middle of its base on the ground there, as the room lays it
-     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
+     * A yard piece's footprint: its picture's, reaching back from the
+     * picture's contact line, or once a model stands for it the model's own,
+     * under the middle of its visible base at its holder's height (the
+     * ground, or its host's top): a fitted model's as `home3dStandModel`
+     * recorded it (`home3dModelBlob`), as the room lays it (owner
+     * 2026-11-23: "some plants / pot floats in the air it seems"), any
+     * other model's visible bounds (`contactFootprintOf`). Null for a floor
+     * piece (#4720).
      */
-    private standBlob(stand: Camp3dYardStand): ContactBlob | null {
+    private standFootprint(stand: Camp3dYardStand): ContactBlob | null {
         const picture = stand.blob;
-        const own = picture && stand.model?.parent ? home3dModelBlob(stand.model) : null;
-        if (!picture || !own) return picture;
-        const y = this.field.heightAt(own.x / this.field.worldPerPx, own.z / this.field.worldPerPx) + CAMP_3D.view.shadowLift;
-        return { ...own, y };
+        const model = stand.model?.parent ? stand.model : null;
+        if (!picture || !model) return picture;
+        return home3dModelBlob(model) ?? contactFootprintOf(model, this.group) ?? picture;
     }
 
-    /** Every blob laid again: the fixed ones and each pickup's, on its feet. */
+    /**
+     * Every footprint standing now, each laid over by its blob (`layBlobs`):
+     * the yard's pieces', the house's (its model's visible bounds, or its
+     * facade's line with the house behind it), the road sign's (its model,
+     * or its card), the stall's and each pickup's (its model, or its card on
+     * its feet).
+     */
+    private footprints(): ContactBlob[] {
+        const out: ContactBlob[] = [];
+        const take = (footprint: ContactBlob | null): void => {
+            if (footprint) out.push(footprint);
+        };
+        for (const stand of this.stands.values()) take(this.standFootprint(stand));
+        const house = this.house?.parent ? this.house : null;
+        if (house && this.models.has(house)) take(contactFootprintOf(house, this.group));
+        else if (house && this.houseAt) take(contactFootprintFlat(this.houseAt.x, this.houseAt.y, this.houseAt.z, this.houseAt.w, true));
+        const sign = this.signStanding?.parent ? this.signStanding : null;
+        if (sign && sign !== this.signMesh) take(contactFootprintOf(sign, this.group));
+        else if (sign && this.signFacts) take(contactFootprintFlat(this.signFacts.x, this.signFacts.y, this.signFacts.z, this.signFacts.w));
+        if (this.wares?.parent) take(contactFootprintOf(this.wares, this.group));
+        for (const pickup of this.pickups.values()) {
+            const object = pickup.object.parent ? pickup.object : null;
+            if (object && this.models.has(object)) take(contactFootprintOf(object, this.group));
+            else if (object) take(contactFootprintFlat(pickup.feet.x, pickup.feet.y, pickup.feet.z, pickup.cardWidth));
+        }
+        return out;
+    }
+
+    /** Every blob laid again, over every footprint standing now (`footprints`), each `view.shadowLift` over what it lies on. */
     private layBlobs(): void {
         if (this.disposed) return;
         const shadows = this.shadows;
         shadows.begin();
-        for (const stand of this.stands.values()) {
-            const blob = this.standBlob(stand);
-            if (blob) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
-        }
-        for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
-        for (const pickup of this.pickups.values()) {
-            shadows.push(pickup.feet.x, pickup.feet.y + CAMP_3D.view.shadowLift, pickup.feet.z, pickup.blobWidth, pickup.blobWidth * CONTACT_DEPTH);
+        for (const footprint of this.footprints()) {
+            const blob = contactBlobOver(footprint);
+            shadows.push(blob.x, blob.y + CAMP_3D.view.shadowLift, blob.z, blob.w, blob.d, blob.yaw);
         }
         shadows.end();
     }
@@ -1276,7 +1297,7 @@ export class Camp3dProps {
             moved = true;
             const card = this.pickupCard(pickup);
             const entry: Camp3dPickup = {
-                object: card, itemId: pickup.itemId, feet: card.position.clone(), blobWidth: Math.abs(card.scale.x) * CONTACT_WIDTH,
+                object: card, itemId: pickup.itemId, feet: card.position.clone(), cardWidth: Math.abs(card.scale.x),
             };
             card.userData['blob'] = entry;
             this.pickups.set(pickup.id, entry);
@@ -1631,7 +1652,11 @@ export class Camp3dProps {
         }
         const standBack = () => {
             this.held.delete(placeholder);
-            if (parent && !this.disposed && wanted() && !placeholder.parent) parent.add(placeholder);
+            if (parent && !this.disposed && wanted() && !placeholder.parent) {
+                parent.add(placeholder);
+                // What stands again stands on its blob (`footprints`).
+                this.layBlobs();
+            }
         };
         const asked = this.loadFirst(models, ids, placeholder).then(
             ({ id, model: loaded }) => {
@@ -1670,11 +1695,9 @@ export class Camp3dProps {
                 // The model is the piece now; its picture goes, and no look ever brings it back.
                 this.takeDown(placeholder);
                 this.standingCache = null;
-                if (yardPiece) {
-                    this.seatSurfaceModels();
-                    // Its blob moves under the model (`layBlobs`).
-                    this.layBlobs();
-                }
+                if (yardPiece) this.seatSurfaceModels();
+                // Its blob moves under the model, whatever it stands for (`footprints`).
+                this.layBlobs();
                 const instanceId: unknown = model.userData['instanceId'];
                 // A piece faded as its model comes fades its model.
                 if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);
@@ -1800,7 +1823,7 @@ export class Camp3dProps {
                     // The blob follows the picture's own width.
                     const blob = mesh.userData['blob'] as Camp3dPickup | undefined;
                     if (blob) {
-                        blob.blobWidth = mesh.scale.x * CONTACT_WIDTH;
+                        blob.cardWidth = mesh.scale.x;
                         this.layBlobs();
                     }
                 }
