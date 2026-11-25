@@ -20,7 +20,9 @@ import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
  * it reads: the exponential height fog integrated along each pixel's ray,
  * `density × e^(-falloff × h)` with `h` the height over the camp's water,
  * in the haze's colour, at most `CAMP_3D_MIST.maxOpacity` of the pixel. So
- * it lies thick in hollows and over water and thin on high ground. The sky
+ * it lies thick in hollows and over water and thin on high ground. The
+ * first `CAMP_3D_MIST.start` units of each ray are clear, so the yard the
+ * camera frames stays crisp. The sky
  * (nothing drawn, depth 1) takes none. The water writes no depth, so a
  * point seen below the water's level is the bed through the surface: the
  * ray is cut where it crosses that level. A density of 0 turns the pass off.
@@ -52,6 +54,7 @@ uniform float uDensity;
 uniform float uFalloff;
 uniform float uFloor;
 uniform float uMax;
+uniform float uStart;
 varying vec2 vUv;
 void main() {
     vec4 col = texture2D(tDiffuse, vUv);
@@ -63,6 +66,9 @@ void main() {
     float h0 = max(uCam.y - uFloor, 0.0);
     float h1 = p.y - uFloor;
     if (h1 < 0.0) { d *= h0 / (h0 - h1); h1 = 0.0; }
+    if (d <= uStart) { gl_FragColor = col; return; }
+    h0 = mix(h0, h1, uStart / d);
+    d -= uStart;
     float e0 = exp(-uFalloff * h0);
     float dh = h1 - h0;
     float k = abs(dh) > 1e-3 ? (e0 - exp(-uFalloff * h1)) / (uFalloff * dh) : e0;
@@ -126,6 +132,7 @@ export async function createCampPost(
             uFalloff: { value: CAMP_3D_MIST.falloff },
             uFloor: { value: 0 },
             uMax: { value: CAMP_3D_MIST.maxOpacity },
+            uStart: { value: CAMP_3D_MIST.start },
         },
         vertexShader: MIST_VERTEX,
         fragmentShader: MIST_FRAGMENT,

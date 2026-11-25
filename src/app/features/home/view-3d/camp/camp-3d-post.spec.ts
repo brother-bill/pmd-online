@@ -100,6 +100,7 @@ describe('createCampPost', () => {
         expect(composer.renderTarget2.depthTexture).not.toBe(composer.renderTarget1.depthTexture);
         expect(mist.uniforms!['uFalloff'].value).toBe(CAMP_3D_MIST.falloff);
         expect(mist.uniforms!['uMax'].value).toBe(CAMP_3D_MIST.maxOpacity);
+        expect(mist.uniforms!['uStart'].value).toBe(CAMP_3D_MIST.start);
         post.dispose();
     });
 

@@ -19,7 +19,8 @@ import type { CampBiomeTimeOfDay } from './camp-biome.config';
  * - `mist`: the height mist's density at its floor, per world unit, on
  *   Medium and up only (the post chain's pass, `camp-3d-post.ts`). It
  *   thins by `CAMP_3D_MIST.falloff` a unit above the camp's water, so it
- *   lies thick in hollows and over water and thin on high ground.
+ *   lies thick in hollows and over water and thin on high ground, and it
+ *   starts `CAMP_3D_MIST.start` units out, so the yard stays clear.
  *
  * Every value is a uniform: Low and the software row take the haze's colour
  * and distances and nothing else (no new program, no new pass).
@@ -39,15 +40,28 @@ export type CampAtmosphere = Readonly<Record<CampBiomeTimeOfDay, CampHaze>>;
 export const CAMP_3D_MIST = {
     /** How fast the mist thins with height above the camp's water, per world unit. */
     falloff: 0.9,
+    /**
+     * World units of clear air in front of the lens: the yard the camera
+     * frames stays crisp, and the mist gathers past it. A start-distance
+     * mist, because the camera stands only about 5 units over the water at
+     * its start and a linear haze lifts dark grass a long way once encoded:
+     * 10% of golden hour's amber over the lawn read as a wash (the first
+     * capture, 2026-11-25).
+     */
+    start: 10,
     /** The most of a pixel the mist may cover: the far ground stays ground. */
-    maxOpacity: 0.55,
+    maxOpacity: 0.35,
 } as const;
 
-/** The Forest's: a pale day, an amber golden hour, a blue night. The Garden's too. */
+/**
+ * The Forest's: a pale day, an amber golden hour, a blue night. The Garden's
+ * too. `near` stays close to 1, so the fog never reaches the yard the
+ * camera frames; `far` closes the haze in over the distance.
+ */
 const FOREST: CampAtmosphere = {
-    day: { haze: 0xd4e0ea, near: 1, far: 1, band: 0.1, mist: 0.012 },
-    golden: { haze: 0xecb676, near: 0.62, far: 0.78, band: 0.22, mist: 0.035 },
-    night: { haze: 0x2c406c, near: 0.72, far: 0.86, band: 0.16, mist: 0.03 },
+    day: { haze: 0xd4e0ea, near: 1, far: 1, band: 0.1, mist: 0.006 },
+    golden: { haze: 0xecb676, near: 0.85, far: 0.7, band: 0.22, mist: 0.015 },
+    night: { haze: 0x2c406c, near: 0.9, far: 0.8, band: 0.16, mist: 0.012 },
 };
 const { day, golden, night } = FOREST;
 
@@ -56,33 +70,33 @@ export const CAMP_ATMOSPHERES: Readonly<Partial<Record<CampId, CampAtmosphere>>>
     garden: FOREST,
     // Teal and mossy: a cooler pale day, a duller amber.
     cavestop: {
-        day: { ...day, haze: 0xc8d8dc, mist: 0.018 },
-        golden: { ...golden, haze: 0xe0b884, mist: 0.04 },
-        night: { ...night, haze: 0x24384e, mist: 0.032 },
+        day: { ...day, haze: 0xc8d8dc, mist: 0.008 },
+        golden: { ...golden, haze: 0xe0b884, mist: 0.018 },
+        night: { ...night, haze: 0x24384e, mist: 0.014 },
     },
     // The misty one: its fog already the closest, drawn in further, and the most mist.
     spring: {
-        day: { haze: 0xcce0e0, near: 0.8, far: 0.88, band: 0.16, mist: 0.03 },
-        golden: { haze: 0xe8c290, near: 0.5, far: 0.68, band: 0.26, mist: 0.07 },
-        night: { haze: 0x203e54, near: 0.6, far: 0.78, band: 0.2, mist: 0.06 },
+        day: { haze: 0xcce0e0, near: 0.9, far: 0.85, band: 0.16, mist: 0.012 },
+        golden: { haze: 0xe8c290, near: 0.75, far: 0.6, band: 0.26, mist: 0.03 },
+        night: { haze: 0x203e54, near: 0.8, far: 0.7, band: 0.2, mist: 0.025 },
     },
     // Cold and clear: a rosy golden haze off the snow, little mist.
     snow: {
-        day: { ...day, haze: 0xe2eaf4, mist: 0.008 },
-        golden: { ...golden, haze: 0xf0c4a4, near: 0.72, far: 0.86, mist: 0.02 },
-        night: { ...night, haze: 0x26365e, mist: 0.016 },
+        day: { ...day, haze: 0xe2eaf4, mist: 0.004 },
+        golden: { ...golden, haze: 0xf0c4a4, far: 0.8, mist: 0.01 },
+        night: { ...night, haze: 0x26365e, mist: 0.008 },
     },
     // High and clear over its sea of cloud.
     cliff: {
-        day: { ...day, haze: 0xd8e8f8, mist: 0.008 },
-        golden: { ...golden, near: 0.72, far: 0.86 },
-        night: { ...night, mist: 0.02 },
+        day: { ...day, haze: 0xd8e8f8, mist: 0.004 },
+        golden: { ...golden, far: 0.8 },
+        night: { ...night, mist: 0.01 },
     },
     // Dry and dusty: the deepest amber, almost no ground mist.
     canyon: {
-        day: { ...day, haze: 0xf0e2c8, mist: 0.005 },
-        golden: { ...golden, haze: 0xeea464, mist: 0.012 },
-        night: { ...night, haze: 0x2e3658, mist: 0.01 },
+        day: { ...day, haze: 0xf0e2c8, mist: 0.002 },
+        golden: { ...golden, haze: 0xeea464, mist: 0.006 },
+        night: { ...night, haze: 0x2e3658, mist: 0.005 },
     },
 };
 
