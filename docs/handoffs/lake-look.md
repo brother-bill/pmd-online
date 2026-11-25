@@ -43,8 +43,9 @@ the fixes and the numbers are doc 79 §9.
 - **The fisher is lit by the lake's light, with no floor.** At night that
   makes the fisher as dark as the deck it stands on (sprite L/ring 1.74 →
   1.04), with the moon's rim on its edge. This is the rule the camp and the
-  room already light their actors by. The owner may want a legibility floor
-  at night instead (see the question in the job's final message).
+  room already light their actors by. Confirmed by the owner on
+  2026-11-25 (option A, over a night legibility floor of about 1.3 times
+  the deck).
 - **The lake keeps no tone curve.** ACES would widen the spread by 0.6 here
   (doc 44 §5.3 keeps the lake's pipeline).
 - **The jetty's contact is in the surfaces' shaders**, not a blob: the deck
