@@ -120,7 +120,7 @@ describe('a standing piece\'s blob over its drawn footprint (#4819, doc 79 §4 r
     it('takes the footprint falloff in its owner, one mesh, when asked', () => {
         const shadows = new ContactShadows('spec-footprints', 0.4, 2, 'footprint');
         expect(shadows.shape).toBe('footprint');
-        const data = (shadows.mesh.material as THREE.MeshBasicMaterial).alphaMap!.image.data as Uint8Array;
+        const data = ((shadows.mesh.material as THREE.MeshBasicMaterial).alphaMap as THREE.DataTexture).image.data as Uint8Array;
         const size = HOME_3D.contactShadow.textureSize;
         const baked = contactShadowTexture(size, 'footprint');
         expect(Array.from(data)).toEqual(Array.from(baked.image.data as Uint8Array));
