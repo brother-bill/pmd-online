@@ -273,7 +273,7 @@ describe('Home3dScene: the key is the window\'s light', () => {
             } as unknown as THREE.WebGLRenderer;
         }
     }
-    type Internals = { key: THREE.DirectionalLight; fill: THREE.HemisphereLight; light(now: number): void; room: Home3dRoom };
+    interface Internals { key: THREE.DirectionalLight; fill: THREE.HemisphereLight; light(now: number): void; room: Home3dRoom }
 
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
     const lamp = Object.values(FURNITURE_REGISTRY).find(def => def.emissive && def.layer === 'object')!;
