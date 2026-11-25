@@ -307,7 +307,7 @@ hold; overflow drops the highest entries, which only costs a resend.
 
 **Not built (corrected 2026-10-12).** No `INTENT_ACK_FLUSH_MS` exists
 (`git grep INTENT_ACK_FLUSH_MS` is empty in `src/` and in
-`libs/pmd-contracts`), and the host does not coalesce. What ships, in
+`libs/pmd-shared/pmd-contracts`), and the host does not coalesce. What ships, in
 `FloorSyncService.handleIntentEnvelope` (`floor-sync.service.ts:2548`): each
 envelope that advances a sender's contiguous watermark (`record`,
 `intent-seen.ts:64`) queues ONE `intentsSeen` for that sender alone, through

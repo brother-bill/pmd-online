@@ -677,7 +677,7 @@ present, and the last rejoin outcome.
 
 | # | Deliverable | App | Depends on | Shares a file with |
 |---|---|---|---|---|
-| 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-contracts`) | — | — |
+| 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-shared/pmd-contracts`) | — | — |
 | 2 | api-time `GET /api/pmd/turn-credentials` | api-time | 1 | — |
 | 3 | coturn in the EU, phase A: UDP/TCP 3478, the open ports, DNS | deployment | — | 4 |
 | 4 | TURNS over TLS, phase B: a certificate, 5349 (and 443) | deployment | 3 | 3 |

@@ -37,7 +37,7 @@
         "baseUrl": "../../",
         "paths": {
             "@singularity/pmd-contracts": [
-                "libs/pmd-contracts/src/index.ts"
+                "libs/pmd-shared/pmd-contracts/src/index.ts"
             ],
             "@singularity/http-contract": [
                 "libs/http-contract/src/index.ts"

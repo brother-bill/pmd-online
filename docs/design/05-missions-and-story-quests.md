@@ -61,7 +61,7 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   range plus 1–2 bonus-pool dungeons (doc 02 §6).
 - **Offline/guest fallback:** client generates the identical board locally
   from the same seed function (shared pure code in
-  **`libs/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
+  **`libs/pmd-shared/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
   `features/dungeon/lib/missions/`, so both the client and api-time import the one
   copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
@@ -145,7 +145,7 @@ different times) — exactly the split chosen in the persistence decision.
   three proposed here. The accept/track/complete machine and the per-type
   objective handlers are both in it (`board-rewards.spec.ts` and
   `run-missions.spec.ts` are the guards); the seeded daily generator went to
-  `libs/pmd-contracts/src/board-gen.ts` so the server runs the same code.
+  `libs/pmd-shared/pmd-contracts/src/board-gen.ts` so the server runs the same code.
   `mission-runtime.ts` and `mission-objectives.ts` never existed — do not
   grep for them.
   _(Original proposal: `mission-runtime.ts` (accept/track/complete state

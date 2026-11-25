@@ -330,7 +330,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
 });
 
 /**
- * The contract (libs/pmd-contracts `turn.ts`) as this client reads it. A
+ * The contract (libs/pmd-shared/pmd-contracts `turn.ts`) as this client reads it. A
  * change here is a change to what api-time must send.
  */
 describe('TurnCredentials contract (doc 52 §2.4)', () => {

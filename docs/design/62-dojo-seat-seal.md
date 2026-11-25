@@ -11,7 +11,7 @@ still stands, so production seats refuse until the key pair is filled in._
 _Amended by automated job 3442 (2026-10-16): §10 pins the exact wire contract and
 re-serializes the lanes more narrowly. **Where §10 and §5.2 / §6 / §9
 disagree, §10 wins.** It was re-read against pmd-online `61f3e23a1`,
-api-time `feca4bc` and `libs/pmd-contracts` at the same superproject commit,
+api-time `feca4bc` and `libs/pmd-shared/pmd-contracts` at the same superproject commit,
 and §1 still holds line for line._
 
 Read with doc 28 §5 (the attestation), doc 25 §4.3–§4.5 (the lobby, and the
@@ -25,7 +25,7 @@ honesty about cheating) and doc 39 §2.11 (reliable lobby delivery).
 |---|---|---|
 | Gate | `dojo-session.service.ts:202` `seatAttested()` | returns `true` for every seat; `blockReason()` already maps a false to `'unattested'` (:285) |
 | Refusal line | `en.json:2621` `story.dojo.lobby.blocked-unattested` | keyed in en/es/ja, never shown |
-| Signed roster | `libs/pmd-contracts/src/attestation.ts` | `{ payload: base64(canonical JSON), sig: Ed25519 }`; payload `{ user, teamName, rankTier, issuedAt, expiresAt (+24h), pokemon[{ id, species, dexNo, shiny, mirrorHash, level, moves }] }` |
+| Signed roster | `libs/pmd-shared/pmd-contracts/src/attestation.ts` | `{ payload: base64(canonical JSON), sig: Ed25519 }`; payload `{ user, teamName, rankTier, issuedAt, expiresAt (+24h), pokemon[{ id, species, dexNo, shiny, mirrorHash, level, moves }] }` |
 | Signer | api-time `GET /pmd/registry/attestation` (`pmd.controller.ts:323`, `pmd.service.ts:1200`, `registry-key.service.ts`) | JWT-authenticated; rows `holder: roster, status: active`; level/moves/hash from `row.mirror`, which `PUT /pmd/save` writes |
 | Mirror hash | api-time `registry-mirror.ts` `mirrorOf()` → contracts `canonicalHash` | `{ level, xp, moves, iq, heldItem, statBoosts{6} }`, SHA-256 of canonical JSON. **No client copy of `mirrorOf`.** |
 | Client adapter (#912) | `registry.service.ts` | fetch, verify, cache in `pmdTownRecords.attestation`, account/save-generation ownership; `checkPeerAttestation(payload, sig)` exists, **no caller** |
@@ -91,7 +91,7 @@ time it may be down. So the binding goes into the attestation itself, as a
   - A new verifier treats a payload **without** `holder` as unusable for a
     seat (`legacy-attestation`) and re-fetches through POST when online.
 - **Shared mirror.** `mirrorOf()` moves from api-time into
-  `libs/pmd-contracts` next to `RegisterMirrorSchema`, with a shared
+  `libs/pmd-shared/pmd-contracts` next to `RegisterMirrorSchema`, with a shared
   golden vector, so the client hashes a mirror with the same bytes the
   server signed.
 - **What `holder` means, stated precisely.** "Whoever held this account's
@@ -291,7 +291,7 @@ attestation, so the signed mirror follows the synced one.
 Each lane ships, goes green and merges before the next starts. Paths are the
 narrowest known today.
 
-1. **Contract** (`libs/pmd-contracts`).
+1. **Contract** (`libs/pmd-shared/pmd-contracts`).
    - Optional `holder` on `AttestationPayloadSchema`.
    - Move `mirrorOf()` here with a golden vector.
    - Seat-proof canonical bytes plus verify.
@@ -623,7 +623,7 @@ cooperative dungeons, menus and the offline save. None of them read the book.
 | # | Lane | Repo | Needs | Paths |
 |---|---|---|---|---|
 | 0 | **Refund gaps** | pmd-online | nothing | `dojo-session.service.ts` (+spec): refund on a null `betting.lock` after a spend, and on `leftParty` with a start in flight. Seal-independent, so it can go first. |
-| 1 | **Contract** | `libs/pmd-contracts` *(outside pmd-online)* | — | optional `holder: { alg: 'Ed25519', key }` on `AttestationPayloadSchema`; `mirrorOf()` moved here with a golden vector; rebuild `dist`. No seat proof (§10.3). |
+| 1 | **Contract** | `libs/pmd-shared/pmd-contracts` *(outside pmd-online)* | — | optional `holder: { alg: 'Ed25519', key }` on `AttestationPayloadSchema`; `mirrorOf()` moved here with a golden vector; rebuild `dist`. No seat proof (§10.3). |
 | 2 | **Backend** | api-time *(outside pmd-online)* | 1 | `POST registry/attestation { holderKey }`, JWT plus the GET's throttle, keyed 400 on a key that will not import; GET unchanged; `mirrorOf` from contracts; no entity, no migration. Deploying it is an operator action. |
 | 3 | **Device key** | pmd-online `core/services/registry/` | 1 (2 for live) | IndexedDB store keyed by `userId`, non-extractable Ed25519, dropped on account change; fetch through POST; refuse a cached attestation whose `holder.key` is not ours. Specs: real WebCrypto, account swap, offline cache, cleared key store. |
 | 4a | **Seal, pure** | pmd-online | 1 | `dojo-seal.ts` (§10.3 bytes, the four checks, the token book); `parse.ts` (§10.2 parsers); `spar-lobby-link.ts` (`seats.n`, `seal`, `refuse`, the `att`-until-acked rule); `protocol.ts` (`n`, `seals`). Specs: copied attestation from a foreign peer, another owned row, a null `mirrorHash`, a wrong mirror, an expired one, a missing `holder`, two seats from one user, a stale token, every parser bound, and a legacy decoder that ignores `n`. |

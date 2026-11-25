@@ -130,7 +130,7 @@ divergence and declines to pick.
 | `STATUS.md:304` | "no dungeon music" | `music-registry.ts` maps BGM per theme with per-dungeon overrides (`bgmForDungeon`), the hub, the plot, eight camp terrains, the Monster House and more. Per-**move** SFX is what is missing | **Fixed** |
 | `STATUS.md:278-281` | "weather overlays + status icons … nothing loads them" | both shipped 2026-09-14 | **Fixed** |
 | `STATUS.md:305-308` | "'money'/'key' item categories … implementation still pending" | `key` and `box` shipped as real categories (G9); `poke_money` exists as a def. There is still no `money` **category** — floor Poké pickup is what remains | **Fixed** (narrowed) |
-| `STATUS.md:97-99` | "`pmdTownRecords` is local-only until contracts gains a `townRecords` blob field" | `libs/pmd-contracts/src/save-schema.ts:233` carries it | **Fixed** |
+| `STATUS.md:97-99` | "`pmdTownRecords` is local-only until contracts gains a `townRecords` blob field" | `libs/pmd-shared/pmd-contracts/src/save-schema.ts:233` carries it | **Fixed** |
 | `docs/design/20-story-overhaul.md:448` | "**`scripts/validate-story-keys.ts` needs work** … the validator must be taught to read the config modules — otherwise the entire ambient layer is invisible to CI" | It **was** taught: the script reads `keyBase` values out of `daily-visitor.ts`, `hub-chatter.ts` and `yard-personas.ts`, expands the quick-chat groups into `VARIANTS`, and since #236 scans `dungeon.log.*` alongside `story.*`. A chatter line added without its i18n row fails the gate | **Fixed** |
 | `docs/audit/2026-09-11-shared-primitives.md:315` | canonical home = a new `shared/lib/economy/ticket-ledger.ts` with a `TicketCurrency` key | **Half taken.** The move happened — `shared/lib/economy/` exists and `dojo-tickets.ts` is there — but there is no `ticket-ledger.ts` and no `TicketCurrency`; `dojo-tickets.ts` and `minigames/yard-tickets.ts` are still two modules doing one job. What did land is the `day-key.ts` split, which removes the drift the finding most feared | **Status box added** (not closed) |
 | `docs/design/README.md:3,45,53,65,73-87,185-186` | "Last updated 2026-09-14"; doc 10 as "per-room turn lock"; doc 18 as "recommendation + knobs"; doc 30 as "12/35 statuses, 5/25 traps, weather invisible"; a "Current state (verified 2026-07-04)" block; open questions 1 (sprite coverage) and 2 (evolution) still open; **doc 34 absent from the index entirely** | doc 10's lock was never built; doc 18 is reverted; doc 30 is 22/35 statuses, 21/25 traps + Wonder Tile, seven weather types with overlays; M0–M9 all shipped; both open questions are answered and shipped | **Fixed** — plus a provenance warning at the top naming the seven fleet proposals |
@@ -148,16 +148,16 @@ divergence and declines to pick.
 | `docs/design/25-dojo-pvp.md:241-299,621` | `DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`, `DOJO_TRAPS_MAX`, `DOJO_BUILD_ATTEMPTS` | `dojoArenaSize()` + `BALANCE.dojoArenaPillarChance/WaterChance/TrapChance` + `dojoArenaMaxAttempts` — **per-tile chances, not max-counts per size**. Only `DOJO_TRAP_POOL` kept its name | **Fixed**, and the mirror-symmetry + all-spawns-reachable guarantee the section omitted is now recorded |
 | `docs/design/25-dojo-pvp.md:117,120` | `DojoBout.arenaSeed`, `.requiresCleared` | neither field exists; gating is `requiresBelt` only | **Fixed** |
 | `docs/design/25-dojo-pvp.md:41` | a `DOJO_BGM` entry in `music-registry.ts` | not present | **Fixed** |
-| `docs/design/25-dojo-pvp.md:157-160` | `DayCycleService`, `todayUtcKey()` | `DailyCycleService`; `utcDayKey` / `localDayKey` in `libs/pmd-contracts/src/day-key.ts` | **Fixed** |
+| `docs/design/25-dojo-pvp.md:157-160` | `DayCycleService`, `todayUtcKey()` | `DailyCycleService`; `utcDayKey` / `localDayKey` in `libs/pmd-shared/pmd-contracts/src/day-key.ts` | **Fixed** |
 | `docs/design/21-progression-web.md:371,540,601` | `GET pmd/day`, `DayCycleService`, `todayUtcKey()` | `GET pmd/daily`, `DailyCycleService`, `utcDayKey`/`localDayKey` — and as **two** functions, because one clock let a player west of UTC collect a second ticket allowance early | **Fixed**; server half is F-G |
-| `docs/design/21-progression-web.md:347` | `visitorId` from a `rotationIndex`-style function | `hubVisitorForDayKey` in `libs/pmd-contracts/src/daily-gen.ts` | **Fixed** |
-| `docs/design/05-missions-and-story-quests.md:124-127` | `mission-runtime.ts`, `mission-objectives.ts`, `shared/lib/missions/board-gen.ts` | one file, `shared/lib/missions/run-missions.ts`; the generator is `libs/pmd-contracts/src/board-gen.ts` so the server runs the same code | **Fixed** |
+| `docs/design/21-progression-web.md:347` | `visitorId` from a `rotationIndex`-style function | `hubVisitorForDayKey` in `libs/pmd-shared/pmd-contracts/src/daily-gen.ts` | **Fixed** |
+| `docs/design/05-missions-and-story-quests.md:124-127` | `mission-runtime.ts`, `mission-objectives.ts`, `shared/lib/missions/board-gen.ts` | one file, `shared/lib/missions/run-missions.ts`; the generator is `libs/pmd-shared/pmd-contracts/src/board-gen.ts` so the server runs the same code | **Fixed** |
 | `docs/design/23-chat.md:176` | `syncHubPresence` | the push guarded by `lastHubPresenceSync` / `SQUARE_PRESENCE_SEND_MS` | **Fixed** |
 | `docs/design/23-chat.md:345,485,490` | `quick-chat-menu.component.ts`, `chat-payload.spec.ts`, `chat-sim.spec.ts` | `chat-widget.component.ts` + `quick-chat.config.ts`; `chat-protocol.spec.ts`; `party-chat-roundtrip.spec.ts` + `chat-log.spec.ts` | **Fixed** |
 | `docs/design/22-home-building.md:82,93,131,438` | `createColliders`, `applyStationAnchors`, `peersInHub()`, `editorOpen()` | `collidersFrom()`/`buildColliders()`, `anchorPointsFrom()`/`exitRectsFrom()` (the hub was rebased onto the shared district helpers), `peersIn(location)`, `this.editor.open()` | **Fixed** |
-| `docs/design/24-trading-and-market.md:464,776,787` | `market.config.ts` | `libs/pmd-contracts/src/market.ts` (`MARKET_CONFIG`) | **Fixed** |
+| `docs/design/24-trading-and-market.md:464,776,787` | `market.config.ts` | `libs/pmd-shared/pmd-contracts/src/market.ts` (`MARKET_CONFIG`) | **Fixed** |
 | `docs/design/27-fishing.md:739` | `FishingSession` | `FishingService` + `FishingPhase`/`FishingUiPhase` | **Fixed** |
-| `docs/design/28-guild-register.md:123,422` | `dungeon-spawn-sets.generated.ts` in `libs/pmd-contracts` | not built; the client's `dungeon-spawn-tables.generated.ts` is still the only copy | **Fixed** (marked not-built) |
+| `docs/design/28-guild-register.md:123,422` | `dungeon-spawn-sets.generated.ts` in `libs/pmd-shared/pmd-contracts` | not built; the client's `dungeon-spawn-tables.generated.ts` is still the only copy | **Fixed** (marked not-built) |
 | `docs/design/09-persistence-and-api.md:80` | `board-gen.ts` "must be shared" | done, and the package now holds eleven shared modules — enumerated | **Fixed** |
 | docs 22–28, audits ×4 | `apps/pmd-online/src/app/...`, `guidelines/PROJECT.md` — paths written from the superproject root that do not resolve from this submodule | `src/app/...`, `../../guidelines/PROJECT.md` | **Fixed** across 9 files |
 | `docs/design/02-dungeon-progression.md:297` | "Linear unlock chain read from save data" as a DoD item | shipped, then superseded by `Gate` predicates + region grouping (doc 21, #213) | **Fixed** |
@@ -228,8 +228,8 @@ Recording these so the next audit does not re-derive them.
   1001, 1002, 1014) → 980/1025" matches `MISSING_SPRITE_DEX_NOS` exactly.
 - **doc 09's api-time entity and route names** (`PmdRescueJob`,
   `PmdBoardCompletion`, `JwtAuthGuard`, `UserThrottlerGuard`, …), and doc
-  24's and doc 28's: these live in **api-time and `libs/pmd-contracts`**.
-  The contracts half was verified against `libs/pmd-contracts/src/`.
+  24's and doc 28's: these live in **api-time and `libs/pmd-shared/pmd-contracts`**.
+  The contracts half was verified against `libs/pmd-shared/pmd-contracts/src/`.
   **api-time is not checked out in this worktree**, so every server-side
   identifier in docs 09, 19, 24 and 28 is UNVERIFIED rather than confirmed —
   see F-G. A later pass with the submodule present should finish that.

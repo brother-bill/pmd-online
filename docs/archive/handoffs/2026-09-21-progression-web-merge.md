@@ -69,7 +69,7 @@ added to `worker-state-is-per-test.spec.ts` so the reset has its own guard.
 
 ## Generated files
 
-`libs/pmd-contracts/dist` was rebuilt from source, not merged — it is
+`libs/pmd-shared/pmd-contracts/dist` was rebuilt from source, not merged — it is
 generated and gitignored, and this worktree had never built it. The optional
 `unlockedIds` / `arrivedRegionIds` on `PmdProgressSchema` were already in
 `singularity@61234412b`; `main` carries no competing edit to them.

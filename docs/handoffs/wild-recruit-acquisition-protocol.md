@@ -22,7 +22,7 @@ Every number there is a design value until ticket 4 enforces it.
 |---|---|---|
 | `apps/pmd-online` | `1b9dc2c1e` | yes (fetched 2026-10-16) |
 | `apps/api-time` | `434be53` | yes (fetched 2026-10-16; read from `/workspace/apps/api-time`, which this worktree does not check out) |
-| `libs/pmd-contracts` (superproject) | `da19f7261` | yes |
+| `libs/pmd-shared/pmd-contracts` (superproject) | `da19f7261` | yes |
 
 The audit's prior state ([`guild-register-acquisition-audit.md`](../archive/handoffs/guild-register-acquisition-audit.md))
 still holds on these commits. There is no run, recruit, slot or pond route.
@@ -73,10 +73,10 @@ with `rareCoatChance`), the request and response zod schemas for the three
 calls, `ACQUISITION_ERRORS` (the §3.1.5 codes), and exports. No catalog yet,
 no route and no client.
 
-- Touches: `libs/pmd-contracts/src/acquisition.ts` (new),
-  `libs/pmd-contracts/src/index.ts`,
-  `libs/pmd-contracts/test/acquisition.spec.ts` (new).
-- Reads, does not change: `libs/pmd-contracts/src/register.ts`
+- Touches: `libs/pmd-shared/pmd-contracts/src/acquisition.ts` (new),
+  `libs/pmd-shared/pmd-contracts/src/index.ts`,
+  `libs/pmd-shared/pmd-contracts/test/acquisition.spec.ts` (new).
+- Reads, does not change: `libs/pmd-shared/pmd-contracts/src/register.ts`
   (`RegisterOriginSchema` already has `'recruit'`; `MintResponseSchema` is
   reused as the redemption response).
 - Acceptance: `pnpm --filter @singularity/pmd-contracts run typecheck`,
@@ -93,8 +93,8 @@ client's tables (§3.1.8), plus `rareCoatChance === BALANCE.shinySpawnChance`.
   `apps/pmd-online/package.json` (`generate:acquisition-catalog`,
   `validate:acquisition-catalog`, and its `--check` added to
   `validate:content`),
-  `libs/pmd-contracts/src/acquisition-catalog.generated.ts` (new),
-  `libs/pmd-contracts/src/index.ts`,
+  `libs/pmd-shared/pmd-contracts/src/acquisition-catalog.generated.ts` (new),
+  `libs/pmd-shared/pmd-contracts/src/index.ts`,
   `apps/pmd-online/src/app/shared/config/acquisition-catalog.spec.ts` (new).
 - Reads: `src/app/shared/config/dungeon-spawn-tables.generated.ts`,
   `src/app/shared/config/dungeon-registry.ts`,
@@ -276,14 +276,14 @@ submodules would most plausibly have guessed, with what is actually there:
 
 | Plausible guess | Actual on `origin/main` |
 |---|---|
-| a PMD OpenAPI file (`libs/contracts/openapi/paths/pmd.yaml`, `apps/api-time/openapi.yaml`) | **None exists.** `libs/contracts/openapi` covers no `/pmd` route. PMD's wire contract is zod in `libs/pmd-contracts`, wrapped by `nestjs-zod` DTOs in `apps/api-time/src/app-modules/pmd/dto/index.ts`; Swagger is emitted at runtime from the decorators (`src/swagger.ts`, off in production). No ticket touches an OpenAPI file |
+| a PMD OpenAPI file (`libs/contracts/openapi/paths/pmd.yaml`, `apps/api-time/openapi.yaml`) | **None exists.** `libs/contracts/openapi` covers no `/pmd` route. PMD's wire contract is zod in `libs/pmd-shared/pmd-contracts`, wrapped by `nestjs-zod` DTOs in `apps/api-time/src/app-modules/pmd/dto/index.ts`; Swagger is emitted at runtime from the decorators (`src/swagger.ts`, off in production). No ticket touches an OpenAPI file |
 | `apps/api-time/src/app-modules/pmd/registry/**` or `pmd-registry.service.ts` | No such folder or file. The register lives in `pmd.controller.ts` (`:340-393`), `pmd.service.ts` (`reconcileRegister :385`, `claimRaid :1328`, `mint :1380`), `registry-mirror.ts`, `registry-key.service.ts`. The new routes go in a new `pmd/acquisition/` folder (ticket 4) |
 | `apps/api-time/src/app-modules/pmd/entities/**` | Register entities are `apps/api-time/src/entities/pmd/*.entity.ts` plus `index.ts`. (Only `plots/` keeps entities inside its module) |
 | `apps/api-time/src/config/mikro-orm.config.ts` | `apps/api-time/src/mikro-orm.config.ts` |
 | throttle numbers in the pmd controller | named in `pmd.controller.ts:81-83`; the numbers are in `apps/api-time/src/app/throttlers.ts` |
 | an agent-written migration | operator-only, `src/migrations/` + `.snapshot-tahatime_dev.json` (ticket 5) |
-| contracts inside a submodule | `libs/pmd-contracts` is in the **superproject**, not in `apps/pmd-online` or `apps/api-time`; consumers read its `dist/` (build after a change) |
-| `libs/pmd-contracts/src/registry.ts` | `libs/pmd-contracts/src/register.ts` (origins `:299`, `REGISTER_CONFIG :26`, `MintResponseSchema`); the roster origin enum is `save-schema.ts:136` |
+| contracts inside a submodule | `libs/pmd-shared/pmd-contracts` is in the **superproject**, not in `apps/pmd-online` or `apps/api-time`; consumers read its `dist/` (build after a change) |
+| `libs/pmd-shared/pmd-contracts/src/registry.ts` | `libs/pmd-shared/pmd-contracts/src/register.ts` (origins `:299`, `REGISTER_CONFIG :26`, `MintResponseSchema`); the roster origin enum is `save-schema.ts:136` |
 | `core/services/recruit/**`, `core/services/recruitment/**`, `shared/lib/dungeon/recruitment.ts` | none. The roll is `shared/lib/dungeon/progression/recruitment.ts` plus `turn-engine.ts:6467` `tryWildRecruit`, and the offer and roster write are `core/scenes/dungeon/dungeon.scene.ts:3378-3427` |
 | `shared/config/spawn-tables.ts` | `shared/config/dungeon-spawn-tables.generated.ts` (generated by `scripts/generate-spawn-tables.ts`); the per-floor filter is `dungeon-run.service.ts:860`, and coats roll in `shared/lib/dungeon/turn-system/enemy-spawner.ts:282` |
 | `core/services/multiplayer/**` | none. Party services are `core/services/party/*` (`party-session`, `floor-sync`, `party-rejoin`, …), and the wire is `shared/lib/multiplayer/protocol.ts` + `parse.ts`. **v1 changes none of them** (C9) |

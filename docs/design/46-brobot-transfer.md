@@ -11,7 +11,7 @@ revisit. The ticket asked for this document as number 43; 43 was already
 
 The server half is api-time's (ticket A1: `/api/auth/twitch/link`,
 `current-user.links.twitch`, `/api/pmd/transfer/brobot`) and brobot's (B3);
-the contracts are `libs/pmd-contracts/src/transfer.ts`. This document is what
+the contracts are `libs/pmd-shared/pmd-contracts/src/transfer.ts`. This document is what
 pmd-online does with them.
 
 ## 1. The rules (owner decisions, charter §4)

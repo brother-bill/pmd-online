@@ -93,7 +93,7 @@ registry row, a recipe and a learn source.
 
 ## Not done here (outside this repo, or optional)
 
-- **`libs/pmd-contracts/src/market-items.generated.ts` (superproject).** The
+- **`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` (superproject).** The
   eight new consumables need rows there. `pnpm run generate:market-items`
   writes them (all `common`/`uncommon`, `vaultEligible: true`). The file lives
   in the superproject, not on this branch, so `generate-market-items.ts --check`

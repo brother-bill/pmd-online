@@ -50,7 +50,7 @@ import { WorldRoom } from './world-room';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
 /**
- * Pins `libs/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
+ * Pins `libs/pmd-shared/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
  * against the client it has to fit. pmd-contracts has no test runner of its
  * own, so its specs live here, beside the multiplayer code the world plugs
  * into.
