@@ -60,8 +60,15 @@ the fixes and the numbers are doc 79 §9.
 - `pnpm run typecheck`: exit 0. `pnpm run lint`: exit 0 (0 errors, 142
   existing warnings, none in a touched file). `pnpm exec eslint --no-cache`
   over the touched `src` files: exit 0.
-- `pnpm run test` (once): see the job's final message.
+- `pnpm run test` (once): 1,674 of 1,675 files passed (31,479 tests, 17
+  skipped). The one failure was this job's: `shader-pow-base.spec.ts` wants
+  every `pow` base wrapped in a guard, and the grade's new sRGB transfer
+  clamped its input a line earlier. Wrapped (`aa7c198f7`), and that spec,
+  `material-grade.spec.ts` and `lakeside-dressing.spec.ts` pass; the full
+  suite was not run a second time.
 - Bench and chunk: doc 79 §9 (about 5% at Low on SwiftShader, one draw more;
   chunk 129,750 B gzip of 150 KB).
 - The fleet e2e guard over `e2e/tests/fishing-3d.spec.ts` and
-  `e2e/tests/native-home-pond-ambience.spec.ts`: see the job's final message.
+  `e2e/tests/native-home-pond-ambience.spec.ts` on the final bundle: 2
+  passed (45 s).
+- `pnpm run lint:spelling`: clean after this note.
