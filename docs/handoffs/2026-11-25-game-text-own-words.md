@@ -40,11 +40,28 @@ as in a community IQ FAQ. Neither text was covered by the GPL grant.
 
 ## Behavior (decided)
 
-- **Own words, not @pkmn `shortDesc`.** The audit offered either. `shortDesc`
-  describes the console games: no ranges in tiles, no room-wide hits, no
-  Belly, no Paused. So for the 464 moves it would have described rules this
-  game does not play. Moves outside the table still fall back to `shortDesc`,
-  as before.
+- **Own words, not @pkmn `shortDesc`.** The audit offered either, and the
+  owner's answer (2026-11-25) was "whatever is most accurate for game
+  mechanics". `shortDesc` describes the console games: no ranges in tiles, no
+  room-wide hits, no Belly, no Paused. So for the 464 moves it would have
+  described rules this game does not play. Moves outside the table still fall
+  back to `shortDesc`, as before.
+- **Accuracy pass against the engine (after the owner's answer).** Every
+  line's reach was compared with the range `getPMDMove` resolves, and its
+  side ("every foe", "every other Pokémon") with the target. 23 lines were
+  corrected. 17 said "the target" where the engine reaches from range, two
+  tiles out, everyone adjacent or the whole room (Psychic, Thunder, Surf, Rock
+  Slide …). Five room-wide status moves read as single-target (Leer, Tail
+  Whip, Cotton Spore, Poison Gas, Captivate), and Bonemerang now says it
+  pierces. `pmd-move-descriptions.spec.ts` keeps these checks. A line that
+  promises a reach or a side the engine does not give fails it.
+- The special-rule moves (Rest's nap, Perish Song on the whole floor, the
+  Counter states, Bide) keep the Explorers mechanics, because the engine was
+  built to that spec (`move-support.ts`). Its two comments that quoted the old
+  text now point at the new lines instead.
+- The 22 moves the engine withholds (`WITHHELD_MOVE_REASONS`: Baton Pass,
+  Transform, Spikes, Trick …) keep a line that says what the move does. No
+  learnset offers them, and the withheld reason already says why.
 - The descriptions keep the mechanics the old text described, including the
   Explorers twists (Payback and Pursuit ready a Counter, Avalanche and Revenge
   are Bide). They do not claim more than the old text did. Where the engine
@@ -62,7 +79,9 @@ as in a community IQ FAQ. Neither text was covered by the GPL grant.
 - `pnpm run typecheck`: exit 0.
 - `pnpm run lint`: exit 0. A `--no-cache` eslint over the touched files
   found nothing new.
-- `pnpm run test:dir` on `shared/lib/pokemon-data` (211), `move-details`
+- After the accuracy pass: `pnpm run test:dir` on `shared/lib/pokemon-data`
+  is 214 green, with the new engine-accuracy spec.
+- First pass: `pnpm run test:dir` on `shared/lib/pokemon-data` (211), `move-details`
   (24), `features/wiki` (208), `features/multiplayer/lib` (1,111) and
   `i18n-keys.spec.ts` (28): all green.
 - Full `pnpm run test`: 1,673 of 1,674 files green on the first run. The
