@@ -78,7 +78,7 @@ const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; reado
 
 /**
  * What each camp draws now, per preset: blades (blades/under-layer), none on a camp without grass, and shrubs
- * (the Forest's and the Garden's in clumps since #4818, fewer of them: `camp-3d-clumps.spec.ts`).
+ * (in clumps since #4818, fewer of them: `camp-3d-clumps.spec.ts`; the Forest and the Garden first, then one camp at a time).
  */
 const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly number[]; readonly shrubs: number }>>>>> = {
     forest: {
@@ -119,9 +119,9 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
     cliff: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [60000, 26400], shrubs: 18 },
-        high: { grass: [85000, 37400], shrubs: 24 },
-        ultra: { grass: [100000, 44000], shrubs: 30 },
+        medium: { grass: [60000, 26400], shrubs: 7 },
+        high: { grass: [85000, 37400], shrubs: 10 },
+        ultra: { grass: [100000, 44000], shrubs: 13 },
     },
     canyon: {
         software: { grass: [0, 0], shrubs: 0 },

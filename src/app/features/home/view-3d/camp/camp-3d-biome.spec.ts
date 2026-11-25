@@ -481,11 +481,14 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
      * moves every camp's cover. Re-recorded for the Forest and the Garden on
      * purpose for #4818: their bushes and shrubs are clumps, from a stream of
      * the camp's own, their ferns and rocks thinned off the lens, and the
-     * Garden's hedges natural hedges with specimen shrubs behind them.
+     * Garden's hedges natural hedges with specimen shrubs behind them. Then
+     * for each of the five other camps, one at a time, as its own row's
+     * clumps landed (the Cliff, the Cave Stop, the Canyon, the Spring, the
+     * Snow).
      */
     const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
         forest: ['798c21b4', 5379], cavestop: ['a6977441', 4299], spring: ['889c2384', 5679], snow: ['8157f527', 4027],
-        garden: ['4c798bbd', 5198], cliff: ['f93383b4', 2652], canyon: ['df5cda28', 4808],
+        garden: ['4c798bbd', 5198], cliff: ['a9b1de80', 2621], canyon: ['df5cda28', 4808],
     };
 
     it.each(CAMP_3D_TERRAINS)('stands the %s camp\'s cover exactly where it stood', (id: TerrainId) => {

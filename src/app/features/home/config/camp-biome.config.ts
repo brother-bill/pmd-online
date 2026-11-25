@@ -266,8 +266,16 @@ export interface CampBiomeClumps {
     readonly gap: number;
     /** A clump plant's chance of being one of the shrubs (when the camp grows any); the rest are the palette bushes. */
     readonly shrubShare: number;
-    /** How often a seed is sought at each: a tree's foot, a rock, the bank's inner edge, the camp's rim. */
-    readonly anchors: { readonly trees: number; readonly rocks: number; readonly bank: number; readonly rim: number };
+    /** Every plant's scale times this (the Cliff's small, windswept plants); absent, 1. */
+    readonly size?: number;
+    /** Every plant's height times this, over its width (the Cliff's low ones); absent, 1. */
+    readonly height?: number;
+    /**
+     * How often a seed is sought at each: a tree's foot, a rock, the bank's
+     * inner edge, the camp's rim, and the water's edge (a pool's or a
+     * river's, `shore`; absent, never). No plant ever stands in water or a river's bed.
+     */
+    readonly anchors: { readonly trees: number; readonly rocks: number; readonly bank: number; readonly rim: number; readonly shore?: number };
     /** Clumps keep within this far off the camp's edge, world units: none deep in the woods. */
     readonly within: number;
     /** Off the camp's edge on the camera's side (`forest.view.toward`), no clump's plant within this, world units. */
@@ -432,6 +440,26 @@ const GARDEN_CLUMPS: CampBiomeClumps = {
     within: 12,
     viewClear: 6,
     thin: { within: 10, lane: { ferns: 0.4, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
+};
+
+/**
+ * The Cliff's (#4818): windswept, low and few. A handful of small clumps of
+ * two or three squat plants, by the painting's pines, the rocks and the
+ * ridge's bank, and none toward the drop (the lens's side); its ten ferns
+ * and few rocks thinned only in the lane.
+ */
+const CLIFF_CLUMPS: CampBiomeClumps = {
+    count: 7,
+    plants: { min: 2, max: 3 },
+    radius: 1,
+    gap: 6,
+    shrubShare: 0.6,
+    size: 0.8,
+    height: 0.6,
+    anchors: { trees: 2, rocks: 2, bank: 3, rim: 1 },
+    within: 8,
+    viewClear: 6,
+    thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
 };
 
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
@@ -987,6 +1015,8 @@ const CLIFF: CampBiome = {
         moss: false,
         bankFootprint: 2.2,
         viewClear: 6,
+        // Its bushes and shrubs in a few low clumps, windswept (#4818).
+        clumps: CLIFF_CLUMPS,
         // A ledge in the wind (owner 2026-11-23): four singles across the ledge, windflowers and lavender.
         wildFlowers: {
             meadow: [

@@ -24,8 +24,8 @@ import { campWorld } from './camp-world';
 
 /**
  * The 3D-first shrub layout (#4818, owner on the Garden: "the bush
- * placement is so odd ... straight lined ... cluttered"): the Forest's and
- * the Garden's bushes and shrubs grow as natural clumps (`campClumps`), and
+ * placement is so odd ... straight lined ... cluttered"): every camp's
+ * bushes and shrubs grow as natural clumps (`campClumps`), and
  * their ferns and rocks are thinned where they crowd the lens. The rules
  * that hold for the walk and the camera (no plant on the reached ground,
  * the lens's lane clear) are `camp-3d-biome.spec.ts`'s, on every camp; the
@@ -97,6 +97,34 @@ describe('campClumps', () => {
         expect(spread / mean).toBeGreaterThan(0.15);
     });
 
+    it('seeks the water\'s edge for a row that asks it (`anchors.shore`), and stands nothing in the water', () => {
+        // A river across the site along z = 5, a unit each side; its banks in the camp are wild only on the bank strips.
+        const wet = (x: number, z: number) => Math.abs(z - 5) < 1;
+        const dry = (x: number, z: number, r: number) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => !wet(x + dx, z + dz));
+        const wetSite: ClumpSite = { ...site, fits: (x, z, r) => site.fits(x, z, r) && dry(x, z, r), wet };
+        const shoreRow: CampBiomeClumps = { ...row, anchors: { trees: 0, rocks: 0, bank: 0, rim: 0, shore: 1 }, gap: 1.5 };
+        const shore = campClumps(mulberry32(9), wetSite, shoreRow, 12);
+        const leads = shore.filter((p, i) => i === 0 || shore[i - 1].clump !== p.clump);
+        expect(leads.length).toBeGreaterThan(3);
+        // Each lead just onto the dry ground: past the edge by no more than the walk's step and its offset.
+        for (const lead of leads) expect(Math.abs(lead.z - 5) - 1, `${lead.x},${lead.z}`).toBeLessThanOrEqual(0.2 + 1.1 + 1e-9);
+        for (const p of shore) expect(dry(p.x, p.z, site.kinds[p.kind].reach * p.s)).toBe(true);
+        // With no water to seek, a shore weight seeds nothing there.
+        const dryOnly = campClumps(mulberry32(9), site, { ...shoreRow, anchors: { trees: 1, rocks: 0, bank: 0, rim: 0, shore: 1 } }, 12);
+        for (const p of dryOnly) expect(site.fits(p.x, p.z, site.kinds[p.kind].reach * p.s)).toBe(true);
+    });
+
+    it('grows every plant at the row\'s `size` and `height` (the Cliff\'s low, windswept ones)', () => {
+        const low = campClumps(mulberry32(5), site, { ...row, size: 0.8, height: 0.6 }, 20);
+        expect(low.length).toBeGreaterThan(20);
+        for (const p of low) {
+            const range = site.kinds[p.kind].shrub ? { min: 0.75, spread: 0.55 } : { min: 0.8, spread: 0.9 };
+            expect(p.s).toBeLessThanOrEqual((range.min + range.spread) * 0.8 + 1e-9);
+            expect(p.sy / p.s).toBeGreaterThanOrEqual(0.8 * 0.6 - 1e-9);
+            expect(p.sy / p.s).toBeLessThanOrEqual(1.2 * 0.6 + 1e-9);
+        }
+    });
+
     it('lays the same clumps from the same stream, and none where nothing fits', () => {
         expect(campClumps(mulberry32(5), site, row, 20)).toEqual(plants);
         expect(campClumps(mulberry32(5), { ...site, fits: () => false }, row, 20)).toEqual([]);
@@ -126,9 +154,15 @@ const BEFORE = {
         low: { draws: 17, bushes: 156, shrubs: 0, ferns: 14, rocks: 70 },
         ultra: { draws: 20, bushes: 186, shrubs: 100, ferns: 40, rocks: 70 },
     },
+    // The five other camps on 2026-11-25, before their clumps (#4818's second ticket): the old scatter.
+    cliff: {
+        software: { draws: 7, bushes: 0, shrubs: 0, ferns: 0, rocks: 6 },
+        low: { draws: 17, bushes: 7, shrubs: 0, ferns: 3, rocks: 29 },
+        ultra: { draws: 20, bushes: 17, shrubs: 30, ferns: 10, rocks: 29 },
+    },
 } as const;
 
-describe.each(['forest', 'garden'] as const)('the %s camp\'s clumps, full size', id => {
+describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s clumps, full size', id => {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${id}.png`)));
     const ground = campGround(terrainFor(id), readDistrictMap(terrainMapJson(id)))!;
     const size = exteriorSize(0);
@@ -183,7 +217,10 @@ describe.each(['forest', 'garden'] as const)('the %s camp\'s clumps, full size',
             expect(now.every(p => old.has(key(p))), prefix).toBe(true);
             if (was.some(inLane)) expect(now.filter(inLane).length, prefix).toBeLessThanOrEqual(Math.ceil(was.filter(inLane).length * share) + 1);
         }
-        expect(foliage.counts().ferns + foliage.counts().rocks).toBeLessThan(unthinned.counts().ferns + unthinned.counts().rocks);
+        // Fewer in all, wherever the row thins ground that has any (the Cliff's lane, its drop, holds none).
+        const thinsAny = [...ofOld('camp-3d-ferns'), ...ofOld('camp-3d-rock:')].some(inLane) || row.thin.rest.ferns < 1 || row.thin.rest.rocks < 1;
+        if (thinsAny) expect(foliage.counts().ferns + foliage.counts().rocks).toBeLessThan(unthinned.counts().ferns + unthinned.counts().rocks);
+        else expect(foliage.counts().ferns + foliage.counts().rocks).toBe(unthinned.counts().ferns + unthinned.counts().rocks);
         unthinned.dispose();
     });
 
