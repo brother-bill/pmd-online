@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { libraryBoundaryPatterns } from '../../../eslint-plugin/lib/library-boundary.mjs';
+import { libraryBoundaryPatterns } from '../../../scripts/eslint/library-boundary.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 

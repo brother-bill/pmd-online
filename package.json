@@ -140,6 +140,7 @@
         "trystero": "^0.26.0"
     },
     "devDependencies": {
+        "@singularity/eslint-config": "workspace:*",
         "@singularity/pmd-capture": "workspace:*",
         "@types/three": "catalog:"
     }

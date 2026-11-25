@@ -44,7 +44,7 @@ import { fileURLToPath, URL } from 'node:url';
 // ES2022 package; Angular and unknown subpaths keep ordinary package resolution.
 const SOURCES = new Map([
     ['@singularity/pmd-contracts', '../../../libs/pmd-shared/pmd-contracts/src/index.ts'],
-    ['@singularity/auth-contract', '../../../libs/auth-contract/src/index.ts'],
+    ['@singularity/auth-contract', '../../../libs/kit/auth-contract/src/index.ts'],
 ].map(([specifier, path]) => [specifier, new URL(path, import.meta.url).href]));
 
 /** `./x`, `../x` — the only specifiers app source uses to reach app source. */
