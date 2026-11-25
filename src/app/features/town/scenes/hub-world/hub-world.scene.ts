@@ -4568,7 +4568,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     async changeScene() {
-        await this.transitionTo(Scenes.Dungeon);
+        await this.transitionToLazy(Scenes.Dungeon);
     }
 
     protected override onShutdown(): void {

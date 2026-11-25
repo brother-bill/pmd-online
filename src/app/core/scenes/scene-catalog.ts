@@ -35,6 +35,8 @@ export const SCENE_SOURCES = new InjectionToken<readonly SceneSources[]>('SCENE_
 })
 export class SceneCatalog {
     private sources: SceneSources;
+    /** Lazy scenes already asked for by `prefetch`, by key: one fetch each. */
+    private readonly prefetched = new Map<Scenes, Promise<void>>();
 
     constructor(provided: readonly SceneSources[] = []) {
         this.sources = Object.assign({}, ...provided);
@@ -64,5 +66,25 @@ export class SceneCatalog {
         const source = this.sources[key];
         if (!source) throw new Error(`Scene "${key}" is not in the scene catalog (shell/game-scenes.ts)`);
         return 'scene' in source ? source.scene : source.load();
+    }
+
+    /**
+     * Warm a lazy scene's chunk before anyone walks through its door (the
+     * game host does it for the dungeon at idle, so a new player's tutorial
+     * never waits on a fetch). Idempotent: the source is asked once per key,
+     * and later calls share that answer. Never rejects: a failed fetch is
+     * dropped here, because the real door fetches again under its curtain,
+     * which has Retry. A bundled or unknown key is a no-op.
+     */
+    prefetch(key: Scenes): Promise<void> {
+        const known = this.prefetched.get(key);
+        if (known) return known;
+        const source = this.sources[key];
+        if (!source || !('load' in source)) return Promise.resolve();
+        const warming = Promise.resolve()
+            .then(() => source.load())
+            .then(() => undefined, () => undefined);
+        this.prefetched.set(key, warming);
+        return warming;
     }
 }

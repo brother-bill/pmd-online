@@ -54,11 +54,11 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Intro film → Title (OWN_ENTRANCE: fades up from the white wash, no curtain)'] },
     { file: 'features/story/scenes/personality-quiz/personality-quiz.scene.ts', calls: { transitionTo: 2, transitionToKey: 1 },
         routes: ['Quiz → the scene that opened it', 'Quiz → Beach (first run)', 'Quiz → Square'] },
-    { file: 'features/story/scenes/beach-intro/beach-intro.scene.ts', calls: { transitionTo: 3, transitionToKey: 1 },
-        routes: ['Beach → Tutorial dungeon', 'Beach → Square (plea answered or not)', 'Beach → Square (debug reset)', 'Beach → Plot (tutorial skip)'] },
-    { file: 'features/town/scenes/hub-world/hub-world.scene.ts', calls: { transitionTo: 7, transitionToKey: 1, transitionToLazy: 2 },
+    { file: 'features/story/scenes/beach-intro/beach-intro.scene.ts', calls: { transitionTo: 2, transitionToKey: 1, transitionToLazy: 1 },
+        routes: ['Beach → Tutorial dungeon (lazy chunk)', 'Beach → Square (plea answered or not)', 'Beach → Square (debug reset)', 'Beach → Plot (tutorial skip)'] },
+    { file: 'features/town/scenes/hub-world/hub-world.scene.ts', calls: { transitionTo: 6, transitionToKey: 1, transitionToLazy: 3 },
         routes: ['Square → Plot (west road)', 'Square → Landing (south road)', 'Square → Guild Grounds (north road)',
-            'Square → Beach (plea owed)', 'Square → Plot (tutorial plot)', 'Square → Plot (plot grant)', 'Square → Dungeon (the gate)',
+            'Square → Beach (plea owed)', 'Square → Plot (tutorial plot)', 'Square → Plot (plot grant)', 'Square → Dungeon (the gate, lazy chunk)',
             "Square → a region's own map (the gate's Visit, doc 69 R2; a scene registered at boot)",
             "Square → a region's own map (a lazily loaded region chunk, doc 68 §5)",
             'Square → Skyreach Steps (the Long Walk hand-off, act3.long-walk)'] },
@@ -67,9 +67,9 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
     { file: 'features/town/scenes/district/district.scene.ts', calls: { transitionToKey: 4 },
         routes: ['Any town map → Main menu (skip recovery failed)', 'Any town map → Plot (skip home pending)',
             'Any town map → its road exit', 'Any town map → Square (party Follow)'] },
-    { file: 'features/town/scenes/district/guild-grounds.scene.ts', calls: { transitionTo: 2, transitionToLazy: 3 },
+    { file: 'features/town/scenes/district/guild-grounds.scene.ts', calls: { transitionTo: 1, transitionToLazy: 4 },
         routes: ['Guild Grounds → Café', 'Guild Grounds → Colosseum', 'Guild Grounds → Stadium',
-            'Guild Grounds → Quiz tent', 'Guild Grounds → Dungeon (dojo bout)'] },
+            'Guild Grounds → Quiz tent', 'Guild Grounds → Dungeon (dojo bout, lazy chunk)'] },
     { file: 'features/town/scenes/zone/zone.scene.ts', calls: { transitionToLazy: 1 },
         routes: ['Friend Area (camp) → Plot'] },
     { file: 'features/town/scenes/zone/enter-zone.ts', calls: { transitionTo: 2 },
@@ -87,10 +87,10 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Colosseum → the map it was opened from'] },
     { file: 'features/dungeon/scenes/dungeon.scene.ts', calls: { transitionTo: 2, transitionToKey: 2 },
         routes: ['Dungeon → Square (every run end)', 'Tutorial → Plot (skip home)', 'Tutorial → Plot (home granted)', 'Tutorial → Beach'] },
-    { file: 'features/multiplayer/services/spar-arena-entry.service.ts', calls: { transitionTo: 1 },
-        routes: ['Any world scene → Dungeon (a spar starts)'] },
-    { file: 'shell/test-api/test-api.service.ts', calls: { transitionTo: 1 },
-        routes: ['test API → Dungeon'] },
+    { file: 'features/multiplayer/services/spar-arena-entry.service.ts', calls: { transitionToLazy: 1 },
+        routes: ['Any world scene → Dungeon (a spar starts, lazy chunk)'] },
+    { file: 'shell/test-api/test-api.service.ts', calls: { transitionToLazy: 1 },
+        routes: ['test API → Dungeon (lazy chunk)'] },
     { file: 'features/dev-tools/services/map-preview.service.ts', calls: { transitionTo: 1 },
         routes: ['Developer map browser → a map'] },
     { file: 'features/dev-tools/services/story-dev/story-dev.service.ts', calls: { transitionTo: 1 },
@@ -315,12 +315,47 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         expect(loading.curtain()).toBeNull();
     });
 
-    it('the dungeon lifts its own curtain, per floor, not at create', async () => {
-        scene(Room, Scenes.HubWorld).go(Scenes.Dungeon);
+    it('Square → Dungeon: the curtain is down before the chunk is fetched, then the dungeon lifts it per floor', async () => {
+        const hub = scene(Room, Scenes.HubWorld);
+        const transition = (hub as unknown as { scene: { transition: ReturnType<typeof vi.fn> } }).scene.transition;
+        // Phaser's registration is not this test's subject: the class lands
+        // on a manager that already holds the key.
+        Object.assign(hub.scene, { get: () => ({}) });
+        let arrive!: (kind: typeof Room) => void;
+        const load = vi.fn(() => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        catalog.register({ [Scenes.Dungeon]: { load } });
+        const going = hub.transitionToLazy(Scenes.Dungeon);
+        // Untitled (the floor card is the title) and retryable: no floor has
+        // been built, so fetching the chunk again is safe.
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Dungeon, title: null, canRetry: true, canExit: true });
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.coverMs);
+        expect(load).toHaveBeenCalledOnce();
+        expect(transition).not.toHaveBeenCalled();
+        arrive(Room);
+        await going;
+        // The handoff: the dungeon's own curtain, which never offers Retry,
+        // because its create starts a run.
+        expect(transition).toHaveBeenCalledOnce();
         expect(loading.curtain()).toMatchObject({ target: Scenes.Dungeon, canRetry: false, canExit: true });
         scene(OwnCurtain, Scenes.Dungeon).create();
         await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
         expect(loading.curtain()).toMatchObject({ target: Scenes.Dungeon, revealing: false });
+    });
+
+    it('Square → Dungeon: a chunk that fails offers Retry, and Retry fetches it again from the square', async () => {
+        const hub = scene(Room, Scenes.HubWorld);
+        const handoff = vi.spyOn(hub as unknown as { handOff(): Promise<void> }, 'handOff').mockResolvedValue();
+        const load = vi.fn<() => Promise<typeof Room>>()
+            .mockRejectedValueOnce(new Error('chunk 503'))
+            .mockResolvedValueOnce(Room);
+        catalog.register({ [Scenes.Dungeon]: { load } });
+        await hub.transitionToLazy(Scenes.Dungeon).catch(() => undefined);
+        expect(loading.status()).toBe('stalled');
+        expect(handoff).not.toHaveBeenCalled();
+        loading.retry();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.coverMs);
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(handoff).toHaveBeenCalledOnce();
     });
 
     it('a handoff Phaser refuses takes its curtain back up, unless the target is still building', () => {

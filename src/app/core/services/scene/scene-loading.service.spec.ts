@@ -147,6 +147,25 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         expect(loading.curtain()).toMatchObject({ visit, title: TITLE, indicator: true });
     });
 
+    it('a begin with retry: null takes back the Retry a curtain already held for the target', async () => {
+        const retry = vi.fn();
+        loading.begin('DungeonScene', { retry });
+        expect(loading.curtain()?.canRetry).toBe(true);
+        // A later begin with no retry leaves it…
+        loading.begin('DungeonScene', { title: TITLE });
+        expect(loading.curtain()?.canRetry).toBe(true);
+        // …and null withdraws it, so a stall offers only the way out.
+        loading.begin('DungeonScene', { retry: null });
+        expect(loading.curtain()?.canRetry).toBe(false);
+        loading.fail('DungeonScene');
+        loading.retry();
+        expect(retry).not.toHaveBeenCalled();
+        // A fresh curtain with null is simply one without Retry.
+        loading.clear();
+        loading.begin('PlotScene', { retry: null });
+        expect(loading.curtain()?.canRetry).toBe(false);
+    });
+
     it('counts files across every loader batch of the visit', () => {
         loading.begin('PlotScene');
         loading.reportFiles('PlotScene', { queued: 2 });

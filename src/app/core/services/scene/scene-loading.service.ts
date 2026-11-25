@@ -48,8 +48,14 @@ export type LoadingStatus = 'loading' | 'slow' | 'offline' | 'stalled';
 
 export interface BeginLoading {
     title?: LoadingTitle | null;
-    /** Start the target again from scratch. Without one, a stall offers only the way out. */
-    retry?: () => void;
+    /**
+     * Start the target again from scratch. Without one, a stall offers only
+     * the way out. `null` takes back a Retry the curtain already holds for
+     * this target: the dungeon's handoff does it, because the lazy door's
+     * Retry (fetch the chunk again) stops being safe once the dungeon is
+     * starting a run.
+     */
+    retry?: (() => void) | null;
     /** Give up on the target and go somewhere that works (the main menu). */
     exit?: () => void;
     /** The least time the title stays up (a dungeon floor's card); loading counts toward it. */
@@ -133,10 +139,11 @@ export class SceneLoadingService {
             this.write({
                 ...current,
                 title: options.title ?? current.title,
-                canRetry: current.canRetry || !!options.retry,
+                canRetry: options.retry === null ? false : current.canRetry || !!options.retry,
                 canExit: current.canExit || !!options.exit,
             });
             if (options.retry) this.retryFn = options.retry;
+            else if (options.retry === null) this.retryFn = undefined;
             if (options.exit) this.exitFn = options.exit;
             if (options.holdMs !== undefined) this.holdMs = options.holdMs;
             return current.visit;
@@ -145,7 +152,7 @@ export class SceneLoadingService {
         const visit = ++this.visitCounter;
         this.startedAt = performance.now();
         this.holdMs = options.holdMs ?? 0;
-        this.retryFn = options.retry;
+        this.retryFn = options.retry ?? undefined;
         this.exitFn = options.exit;
         this.loaded = 0;
         this.queued = 0;

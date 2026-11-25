@@ -67,6 +67,8 @@ function makeScene(opts: {
             return opts.choice ?? 'go';
         }),
         transitionTo: vi.fn(async (key: string) => void order.push(key)),
+        // The dungeon is a lazy chunk: its door is the curtained fetch.
+        transitionToLazy: vi.fn(async (key: string) => void order.push(key)),
         ensureScene: vi.fn(async () => Scenes.Plot),
     });
     return { scene, director, staged, order, pair, crashReports };
@@ -87,7 +89,8 @@ describe('BeachIntroScene', () => {
         // before the plea is asked, and the square never comes up.
         expect(order).toEqual(['cold open', `seam:${INTRO_BEAT}`, 'plea', 'run', Scenes.Dungeon]);
         expect(scene.run.startTutorialRun).toHaveBeenCalledOnce();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
+        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon);
+        expect(scene.transitionTo).not.toHaveBeenCalled();
     });
 
     it('an unanswered plea walks into the square for one entry that does not send them back', async () => {

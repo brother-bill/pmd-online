@@ -927,7 +927,7 @@ export class GuildGroundsScene extends DistrictScene {
             return 'blocked';
         }
         this.dialogService.closeAll();
-        await this.transitionTo(Scenes.Dungeon);
+        await this.transitionToLazy(Scenes.Dungeon);
         return 'started';
     }
 

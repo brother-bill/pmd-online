@@ -140,7 +140,7 @@
   },
   "src/app/features/multiplayer/services/spar-arena-entry.service.ts": {
     "pmd/feature-order": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/multiplayer/ui/chat/chat-widget.component.ts": {

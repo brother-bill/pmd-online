@@ -2,7 +2,6 @@ import { Scenes } from '../shared/enums/scenes';
 import type { Provider } from '@angular/core';
 import { SCENE_SOURCES } from '../core/scenes/scene-catalog';
 import type { SceneSources } from '../core/scenes/scene-catalog';
-import { DungeonScene } from '../features/dungeon/scenes/dungeon.scene';
 import { PlotScene } from '../features/home/scenes/plot.scene';
 import { BeachIntroScene } from '../features/story/scenes/beach-intro/beach-intro.scene';
 import { PersonalityQuizScene } from '../features/story/scenes/personality-quiz/personality-quiz.scene';
@@ -33,10 +32,15 @@ export const GAME_SCENES: SceneSources = {
     [Scenes.DistrictNorth]: { scene: GuildGroundsScene },
     [Scenes.DistrictSouth]: { scene: LandingScene },
     [Scenes.Plot]: { scene: PlotScene },
-    [Scenes.Dungeon]: { scene: DungeonScene },
     [Scenes.PersonalityQuiz]: { scene: PersonalityQuizScene },
     [Scenes.BeachIntro]: { scene: BeachIntroScene },
 
+    // The dungeon is its own chunk (#4924: the boot closure was over its
+    // cap): the scene, its TurnEngine, the floor and arena builders and the
+    // scene-only dialogs. Every door into it is a `transitionToLazy`, and
+    // the game host warms the chunk at idle once the first world scene is
+    // up (`SceneCatalog.prefetch`), so the tutorial never waits on it.
+    [Scenes.Dungeon]: { load: () => import('../features/dungeon/scenes/dungeon.scene').then(m => m.DungeonScene) },
     [Scenes.HomeRoom]: { load: () => import('../features/home/scenes/home-room.scene').then(m => m.HomeRoomScene) },
     [Scenes.Zone]: { load: () => import('../features/town/scenes/zone/zone.scene').then(m => m.ZoneScene) },
     [Scenes.Club]: { load: () => import('../features/rhythm/scenes/club.scene').then(m => m.ClubScene) },
