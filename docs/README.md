@@ -18,7 +18,7 @@ test, [`CLAUDE.md`](../CLAUDE.md).
 | [`faq/`](faq/README.md) | The Explorers of Sky community guides the data generators read. **The guides themselves are not in the repository**; the README says which they are and how to re-run a generator with your own copy. |
 | [`patch-notes/`](patch-notes/) | Release notes, one file per release, named `<date>+<commit>.md`; every one so far was backfilled from the git history. `scripts/patch-notes/` checks them (`pnpm run validate:patch-notes`) and publishes them as tags and GitHub Releases. |
 | [`implementation/`](implementation/) | Implementation notes for a feature that does not have a design document of its own. |
-| [`favicon/`](favicon/README.md) | How the favicon is cropped and regenerated. |
+| [`favicon/`](favicon/README.md) | How the favicon tile is built and regenerated. |
 
 ## Single documents
 
