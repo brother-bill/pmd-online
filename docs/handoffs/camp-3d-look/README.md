@@ -208,7 +208,7 @@ counts in `after/counts.json`. Doc 67 §14.10 says what changed.
 | Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg), [golden](before/camp-3d-cavestop-golden-start.jpg) | [day](after/camp-3d-cavestop-day-start.jpg), [golden](after/camp-3d-cavestop-golden-start.jpg) | — | 115 → 42, 55 → 21 | 24 → 0 | 0 → 6,878 | 171,360 → 171,360 |
 | Snow | [day](before/camp-3d-snow-day-start.jpg), [golden](before/camp-3d-snow-golden-start.jpg) | [day](after/camp-3d-snow-day-start.jpg), [golden](after/camp-3d-snow-golden-start.jpg) | — | 47 → 17, 40 → 9 | none | none (no lawn) | none (no lawn) |
 | Canyon | [day](before/camp-3d-canyon-day-start.jpg), [golden](before/camp-3d-canyon-golden-start.jpg) | [day](after/camp-3d-canyon-day-start.jpg), [golden](after/camp-3d-canyon-golden-start.jpg) | — | 47 → 8, 41 → 14 | 41 → 0 | 0 → 2,896 | 85,952 → 85,952 |
-| Spring | [day](before/camp-3d-spring-day-start.jpg), [golden](before/camp-3d-spring-golden-start.jpg) | [day](after/camp-3d-spring-day-start.jpg), [golden](after/camp-3d-spring-golden-start.jpg) | — | 121 → 67, 75 → 53 | 137 → 0 | 0 → 7,488 | 208,080 → 208,080 |
+| Spring | [day](before/camp-3d-spring-day-start.jpg), [golden](before/camp-3d-spring-golden-start.jpg) | [day](after/camp-3d-spring-day-start.jpg), [golden](after/camp-3d-spring-golden-start.jpg) | — | 121 → 67, 75 → 53 | 137 → 1 | 0 → 7,488 | 208,080 → 208,080 |
 | Garden | [day](shrub-builds/camp-3d-garden-day-start.jpg), [golden](shrub-builds/camp-3d-garden-golden-start.jpg) (shrub-builds) | not taken, not taken | — | 176 → —, 84 → — | 184 → — | 0 → — | 244,800 → — |
 
 How to read the table:
@@ -230,8 +230,55 @@ How to read the table:
 - **The grass is the same** on every camp, before and after: the review
   did not touch the lawn.
 
-**Still being taken (this commit is partial).** A camp whose row reads
-"not taken" has no after picture yet; the run is still going.
+**Two things the SwiftShader set does not show.** Read the pictures with
+these in mind, and retake on a GPU (below) before judging them:
+
+- **Wild flowers: none or almost none in the after pictures.** Every camp
+  grows its singles (Forest 6, Garden 6, Spring 5, Cliff 4, Canyon 4, Cave
+  Stop 3; `camp-3d-wild-flowers.spec.ts` pins each camp's), but on the
+  fleet box their models did not land before the shots. The script waits
+  two minutes for the first one ("no wild flowers after 120s" for every
+  camp), and some shots were taken half an hour into the page with still
+  none. A retake of four camps, and then of the Spring alone, did no
+  better (the Spring alone drew 1 of its 5). The before set's flowers did
+  land (the drifts, 24 to 186 plants a camp), so the Wild flowers column
+  reads "drifts → none landed", not "drifts → singles". The flower change
+  is shown on the Forest in [flowers.md](flowers.md) (5 singles drawn),
+  and earlier sets drew each camp's singles: [after-atmosphere](after-atmosphere/)
+  (Forest 5, Canyon 4, Spring 3) and [ground-cover-camps](ground-cover-camps/)
+  (Garden 5, Canyon 4, Spring 3, Cave Stop 2).
+- **Scenery models: most did not load either.** `models` in
+  `after/counts.json` is 0 or 1 on every camp but the Forest, so the tent
+  stands as its 2D picture and the camps' rocks, fences, dead trees and
+  ice pieces are missing or their stand-in rocks. The Forest's far shots
+  have their models. The likely cause of both gaps is the load on the box,
+  not the build: three SwiftShader browsers shared its four CPUs, a frame
+  took ten seconds or more, and `PmdModelLibrary` gives a model 8 s for
+  its HEAD and 30 s for its file (`BALANCE.modelHeadTimeoutMs`,
+  `modelFileTimeoutMs`) before it falls back. The files are on the CDN
+  (`models/flower_daisy_bloom.phone.glb` answers 200).
+
+**The camera is not where the before set had it.** Since #1849 the camp
+opens on a close shot of the leader and the home's front, so the after
+start shots frame the house (and on the Canyon the rocks beside it) where
+the before shots framed the yard and the camp round it. Compare the counts
+column, which counts the whole camp, and the far shots, for the layout.
+
+What to look at in the after pictures:
+
+- **Forest, far (day and golden):** the clumps at the trees' feet and by
+  the rocks with open lawn between them, fewer ferns before the lens, and
+  the ground cover's clover and leaf litter in the lawn's foreground.
+- **Garden, far:** both side hedges unbroken and uneven along their tops,
+  the specimen shrubs alone in the meadows, and the clover lawn with white
+  daisy specks.
+- **Cave Stop, day:** the clumps at the ring's top corners and the
+  camera-side wall bare; the moss-dark clover in the hollow's lawn.
+- **Spring and Canyon:** most of their clumps stand outside the start shot
+  (the pool's ledge, the river's banks). The Canyon's straw lies pale over
+  the bunchgrass.
+- **Snow:** the field bare round the dais; its clumps are on the drifts,
+  outside the frame.
 
 ### Retake the set on a real GPU
 

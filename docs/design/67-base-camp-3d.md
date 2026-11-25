@@ -2052,7 +2052,14 @@ most plus the flowers' whole 10,000 stays within the drifts' old cap of
 at Ultra, is 198,000 + 10,000 = 208,000 against 300,000, so no camp draws
 more triangles than it did before the review.
 
-**The blade lawn is unchanged** by the review: each camp's blade count is
-the same before and after.
+**The blade lawn is unchanged** by the review: each camp's blade count in
+the start shot is the same before and after (Forest and Garden 244,800,
+Spring 208,080, Cave Stop 171,360, Cliff 122,400, Canyon 85,952, Snow
+none).
 
-<!-- §14.10 counts in the shot: filled from the after set -->
+**Pictures.** Every camp's start shot at day and golden hour, before and
+after, and the Garden's and the Forest's farthest zoom, with what each shot
+drew (bushes, shrubs, wild flowers, ground cover, blades), are in the
+review's index, `docs/handoffs/camp-3d-look/README.md` ("After"). They are
+SwiftShader pictures from the fleet box, and its list for retaking them on
+a real GPU is there too.
