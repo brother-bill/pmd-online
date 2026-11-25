@@ -419,9 +419,9 @@ export const FISHING_3D = {
      * procedural jetty's and the model's alike (`lake_jetty`, 7.5 long).
      */
     contact: {
-        alpha: 0.42,
-        spread: 1.55,
-        maxReach: 0.4,
+        alpha: 0.55,
+        spread: 1.8,
+        maxReach: 0.5,
         lift: 0.012,
         waterline: 0.05,
         leader: { w: 0.5, d: 0.3 },
