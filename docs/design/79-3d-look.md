@@ -510,3 +510,96 @@ with ranks 1 and 4 and the albedo (#4820).
 176,112 B (cap 176,128 B, 16 B to spare), camp 178,691 B → 178,943 B (cap 179,200 B), lake
 127,280 B → 127,465 B. No cap was crossed, so none was re-recorded. The
 camp has 257 B left under its cap.
+
+## §9 A contact shadow under every standing piece (ranks 2 and 3, fix order 2)
+
+Added by automated job 6985 (2026-11-25), a sibling ticket of #4819. Fix
+order 2 asked for the camp's pieces to be grounded on every tier, with the
+yard's blobs reaching past the foot at the camp's camera, so Low and the
+software row ground what the shadow map grounds on Medium and up. The room
+had the same gap at a smaller size: a model's blob was three quarters of its
+base, under it, and the model hid it.
+
+**The rule** (`shared/lib/three/contact-shadows.ts`,
+`HOME_3D.contactShadow.footprint`):
+
+- **Over the drawn footprint.** Every standing piece lays its blob over what
+  is drawn of it. For a model that is its visible bounds: `home3dModelBlob`
+  for a fitted furniture model (measured with `expandByVisibleObject`
+  before its heading turns it), and `contactFootprintOf` for any other model
+  (the camp's house, the road sign, Sudowoodo's stand, a ground pickup, a
+  yard model that is not fitted). A card's footprint is its picture across,
+  no wider than its footprint, and its footprint deep, reaching back from its
+  contact line. A box's is its base. A flat thing standing upright (a
+  signpost's card, a pickup's picture, a facade) takes
+  `flatDepthShare` (0.6) of its width as its depth; a facade reaches back
+  from its line, because the house it stands for lies behind it.
+- **Reaching past the foot.** The quad is `reach` (1.4) times the
+  footprint (`contactBlobOver`), so it shows round the piece at the camp's
+  camera too.
+- **The darker core at the foot line.** The blob's darkness is a
+  superellipse (`exponent` 3: a square with its corners rounded off, so a
+  round pot's corners stay light), whole to `core` (0.6) and a smoothstep
+  to nothing at the rim. The foot line, at 1 / `reach`, keeps 0.80 of the
+  peak on each side's middle (`contactShadowAtFoot`). The peak,
+  `HOME_3D.shadowAlpha`, went from 0.25 to 0.4. Under a shadow map the
+  blobs keep `underShadowMap` (0.5) of it, as before. An actor's and a
+  bush's blobs stay round (`ContactBlobShape`).
+- **Every standing piece, both views, every preset.** The room, the yard
+  shell and the camp lay one: model, card and box. That now includes a
+  piece on a host's top, whose blob lies on the top (`Home3dContactShadow.y`;
+  a box's real top, a picture table's guessed top, or the seated model's
+  base), and a placeholder row. Floor and rug pieces still take none
+  (#4720). The yard shell's house and slot sign take one too. Nothing is
+  gated by tier: Low, Medium, High, Ultra and the software row draw the
+  same blobs, at `underShadowMap` where the key light casts a map.
+- **Still one draw per view.** Every piece's blob is an instance of one
+  mesh (`camp-3d-shadows`, `home-3d-shadows`). `camp-3d-scene.spec.ts`
+  states the count: 15 blobs in the budget's case, one instanced draw. No
+  pass changed, so `CAMP_3D.drawBudget` stands.
+
+**What it did to the numbers** (`docs/review/3d-look/contact/`, shipped
+captures, `PROBE_PLAN=shipped`, camp at day, SwiftShader at 640×360; before
+is `main` at fc3c7e09f). `contact` is the floor rows under the foot over
+the ring (below 1, the floor darkens where the piece stands):
+
+| view · preset · time | barrel / crate | logs_small / plant_leafy | chest_open | spread |
+|---|---|---|---|---|
+| camp · Low · day | barrel 0.990 → 0.864 | logs 1.158 → 1.062 | – | 0.718 → 0.784 |
+| camp · Low · day | crate 1.003 → 0.981 | | | |
+| camp · High · day | barrel 0.840 → 0.808, crate 0.865 → 0.861 | logs 1.122 → 1.106 | – | 0.837 → 0.871 |
+| room · Low · day | crate 1.065 → 1.038 | plant 0.978 → 0.696 | 0.978 → 0.656 | 0.227 → 0.225 |
+| room · Low · night | crate 1.089 → 1.061 | plant 0.977 → 0.695 | 0.977 → 0.655 | 0.274 → 0.272 |
+| room · High · day | crate 1.037 → 1.020 | plant 0.957 → 0.812 | 0.986 → 0.823 | 0.271 → 0.271 |
+| room · High · night | crate 1.060 → 1.043 | plant 0.957 → 0.811 | 0.986 → 0.822 | 0.340 → 0.340 |
+
+- **Ranks 2 and 3: closed for the camp at Low.** At Low the camp's pieces
+  stood on nothing (contact 1.00 for the barrel and the crate). Now the
+  floor under the barrel's foot reads 0.86 of the ring (0.99 before) and
+  under the logs 1.06 (1.16). The crops
+  (`camp-low-pieces-before-after.png`) show a soft band at every piece's
+  foot where there was none.
+- **The room grounds its models.** The leafy plant's pot and the open chest
+  went from no contact to 0.66–0.82, at both presets and both hours.
+- **The crate moved least**, in both views (2–3%). Its model fills its
+  whole cell, so its blob shows only the reach's margin past it, and in the
+  room the leader stands over its right side. It reads in the crops as a
+  thin dark line at its foot. A larger `reach` or peak would ground it more,
+  and would darken the floor round the chest and the house as much. Left
+  as is.
+- **The spread** (the range of ln(L / ring)) moved little: −0.002 to +0.066.
+  The pieces' L/ring dropped 0.01–0.02 where their own pixels take a little
+  of the blob at their foot. The "one space" gap stays with ranks 1 and 4
+  and the albedo (#4820).
+
+**Not captured**: Medium, Ultra and the software row. Ultra needs a GPU
+box. The blobs run one code path at every preset (there is no tier gate to
+measure), and the presets differ only in whether the key light casts a map
+(`underShadowMap`), which High and Low above cover from both sides.
+
+**Cost.** Gzip, the chunk specs' own esbuild bundle: room 176,126 B →
+176,122 B (cap 176,128 B), camp 178,982 B → 178,758 B (cap 179,200 B). The
+blobs cost about 480 B gzip in each chunk. They are paid for by moving each
+view's test-API probe into its probe chunk (`installCampProbe`,
+`installRoomProbe`, a dynamic import made only where `__pmdTestApi` is on).
+The room's `actorClearance` moved with it. No cap was raised.
