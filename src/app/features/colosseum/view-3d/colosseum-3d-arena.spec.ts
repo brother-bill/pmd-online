@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { COLOSSEUM_3D } from '../config/colosseum-3d.config';
 import { APRON, PIT_WALL, RIM, STAND_FROM, STAND_ROWS, TILE, arenaLayout } from '../scenes/colosseum-layout';
-import { buildArena, flamePoints, groundPoint, heightAt, propPoint, tierTop } from './colosseum-3d-arena';
+import { buildArena, flamePoints, groundPoint, heightAt, heightGrid, propPoint, sunReaches, sunVisibility, tierTop } from './colosseum-3d-arena';
 
 const H = COLOSSEUM_3D.heights;
 
@@ -64,5 +64,43 @@ describe('the Colosseum 3D bowl', () => {
         // A handful of draws for the whole bowl, never one a tile.
         expect(meshes.length).toBeLessThanOrEqual(4);
         arena.dispose();
+    });
+
+    describe('the sun test a card is shaded by', () => {
+        const grid = heightGrid(layout);
+        const toSun = new THREE.Vector3(...COLOSSEUM_3D.light.sunFrom).normalize();
+        const centre = new THREE.Vector3(pit.x + pit.w / 2, 0, pit.y + pit.h / 2);
+        // The apron tile at the foot of the pit wall on the sun's side (south), mid-way along it.
+        const underSouthWall = new THREE.Vector3(midX + 0.5, 0, pit.y + pit.h - 1 + APRON + 0.5);
+
+        it('holds the stone one height a tile, and its top', () => {
+            expect(grid.w).toBe(layout.gridW);
+            expect(grid.data[(pit.y - STAND_FROM) * grid.w + midX]).toBeCloseTo(tierTop(0), 6);
+            expect(grid.top).toBe(tierTop(STAND_ROWS - 1) + H.rimRise);
+        });
+
+        it('lights the open pit and every seat facing the sun over the pit', () => {
+            expect(sunReaches(grid, centre.x, 0, centre.z, toSun)).toBe(true);
+            // The north stand's top tier faces the sun across the whole pit.
+            const north = new THREE.Vector3(midX + 0.5, tierTop(STAND_ROWS - 1), pit.y - STAND_FROM - (STAND_ROWS - 1) + 0.5);
+            expect(sunReaches(grid, north.x, north.y, north.z, toSun)).toBe(true);
+        });
+
+        it('shades the floor at the foot of the wall between it and the sun', () => {
+            expect(sunReaches(grid, underSouthWall.x, 0, underSouthWall.z, toSun)).toBe(false);
+            // Above the wall's top the same spot is in the sun again.
+            expect(sunReaches(grid, underSouthWall.x, H.pitWallTop + 0.6, underSouthWall.z, toSun)).toBe(true);
+        });
+
+        it('shades a standing card by degrees where a shadow crosses it', () => {
+            expect(sunVisibility(grid, centre, toSun)).toBe(1);
+            const share = sunVisibility(grid, underSouthWall, toSun, 2);
+            expect(share).toBeGreaterThan(0);
+            expect(share).toBeLessThan(1);
+        });
+
+        it('lets a sun straight overhead reach everything', () => {
+            expect(sunReaches(grid, underSouthWall.x, 0, underSouthWall.z, new THREE.Vector3(0, 1, 0))).toBe(true);
+        });
     });
 });

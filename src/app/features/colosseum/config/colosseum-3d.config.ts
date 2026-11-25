@@ -40,6 +40,31 @@ export const COLOSSEUM_3D = {
     /** Torch and brazier light: how many point lights each quality may use. */
     lights: { full: 8, light: 2 },
     /**
+     * The one light the stone and every card stand in (late afternoon in a
+     * bowl): a sky over everything and a low sun from the south-west, so
+     * every riser facing the pit is lit and the west faces fall into shade,
+     * as the 2D painting shades them. The cards take it through
+     * `card-lighting.ts`. Balanced so the pit floor's top lands on its 2D
+     * painting (gain 1.00, measured 2026-11-24 with
+     * `scripts/probe-colosseum-3d-look.cjs`), a little warm (R/B +13%), a
+     * standing card a little under it (0.95) and the sun's shade at 0.82.
+     * No tone curve: the J toggle shows the same bout as the 2D painting,
+     * so the 3D picture keeps its values (doc 80, `docs/design/80-colosseum-3d-look.md`).
+     */
+    light: {
+        sky: 0xfff8ee,
+        ground: 0x5a4232,
+        skyIntensity: 2.15,
+        sun: 0xffeccf,
+        sunIntensity: 1.7,
+        /** Towards the sun from the bowl's centre (tiles; only its direction counts). */
+        sunFrom: [-18, 40, 30] as readonly [number, number, number],
+        /** The sun's shadow map at full quality (the bowl only casts; drawn once a pit). None at light. */
+        shadowMapSize: 2048,
+    },
+    /** The contact blob under a fighter, a host and a prop: its peak opacity, and its width per texel of the frame (tiles, clamped). */
+    contact: { fighter: 0.6, prop: 0.45, crowd: 0.38, widthPerTexel: 0.6 / 24, minTiles: 0.6, maxTiles: 1.2 },
+    /**
      * The sprite scale: screen px per texel is the camera's at the pit's
      * centre, rounded down to one of these steps: the 2D camera's own zoom
      * steps (`BALANCE.colosseumPresenter.zoomSteps`), times the pixel ratio.
