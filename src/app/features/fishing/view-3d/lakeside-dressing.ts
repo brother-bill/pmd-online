@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ModelId } from '../../../shared/config/model-registry';
 import { MODEL_FILE } from '../../../shared/lib/three/pmd-model-library';
 import type { LakePlacement } from './lake-layout';
+import type { LakeFootprint } from './lakeside-contacts';
 
 /** Where the dressing's models come from: the lake's `PmdModelLibrary`, or a spec's own. */
 export interface LakeModelSource {
@@ -62,6 +63,9 @@ const pieceTurn = new THREE.Quaternion();
 const pieceScale = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** The deck's top: a piece standing at this height inside the jetty's width stands on the deck (`FISHING_3D.leaderAnchor`). */
+const DECK_TOP = 0.45;
+
 /**
  * The lake's near scenery (doc 44 §13): `lakeLayout()`'s pieces, one slot
  * at a time, each drawn as its model from `PmdModelLibrary` once that is in
@@ -81,6 +85,10 @@ export class LakesideDressing {
     /** Every ask so far, answered or not (`settled`). */
     private pending: Promise<void> = Promise.resolve();
     private disposed = false;
+    /** Bumped whenever a piece is shown, hidden or swapped for its model: when the footprints change. */
+    private placed = 0;
+    /** Each model's or placeholder's own base box, measured once (its pieces stand it at their scale and turn). */
+    private readonly boxes = new WeakMap<THREE.Object3D, THREE.Box3>();
 
     constructor(
         private readonly placements: readonly LakePlacement[],
@@ -150,6 +158,48 @@ export class LakesideDressing {
         return this.pending;
     }
 
+    /** Changes whenever `footprints` would answer differently. */
+    get version(): number {
+        return this.placed;
+    }
+
+    /**
+     * Every shown piece's base, world units, as it stands now: its model's
+     * box at the piece's scale and turn, or its placeholder's. A piece with
+     * nothing drawn yet (a lake slot waiting for its file) has none. What
+     * the contact shadows are laid under (`lakeContactBlobs`).
+     */
+    footprints(): LakeFootprint[] {
+        const out: LakeFootprint[] = [];
+        for (const draw of this.slots.values()) {
+            for (const batch of draw.batches) {
+                const template = draw.model ?? (batch.placeholder === null ? undefined : this.placeholders[batch.placeholder]);
+                if (!template) continue;
+                const box = this.boxOf(template);
+                if (box.isEmpty()) continue;
+                for (let i = 0; i < batch.shown; i++) {
+                    const p = batch.pieces[i];
+                    // A model stands at the piece's scale; a placeholder at its own built size.
+                    const k = draw.model ? p.modelScale : 1;
+                    const cx = ((box.min.x + box.max.x) / 2) * k;
+                    const cz = ((box.min.z + box.max.z) / 2) * k;
+                    const cos = Math.cos(p.yaw);
+                    const sin = Math.sin(p.yaw);
+                    out.push({
+                        x: p.x + cx * cos + cz * sin,
+                        y: p.y,
+                        z: p.z - cx * sin + cz * cos,
+                        w: (box.max.x - box.min.x) * k,
+                        d: (box.max.z - box.min.z) * k,
+                        yaw: p.yaw,
+                        onDeck: Math.abs(p.y - DECK_TOP) < 0.02,
+                    });
+                }
+            }
+        }
+        return out;
+    }
+
     counts(): LakeDressingCounts {
         let shown = 0;
         let modelPieces = 0;
@@ -202,6 +252,7 @@ export class LakesideDressing {
      * batch's placeholder at the piece's place and turn, at its own size.
      */
     private place(draw: SlotDraw): void {
+        this.placed++;
         const modelled = draw.model !== null;
         let n = 0;
         for (const batch of draw.batches) {
@@ -222,6 +273,19 @@ export class LakesideDressing {
         for (const { mesh } of draw.modelMeshes) settle(mesh, n);
     }
 
+    /** `root`'s box in its own space, the base a piece stands at its scale: measured once. */
+    private boxOf(root: THREE.Object3D): THREE.Box3 {
+        let box = this.boxes.get(root);
+        if (!box) {
+            root.updateMatrixWorld(true);
+            box = new THREE.Box3().setFromObject(root);
+            // In the root's own space: a model is never in the scene, a placeholder sits at the origin.
+            box.applyMatrix4(root.matrixWorld.clone().invert());
+            this.boxes.set(root, box);
+        }
+        return box;
+    }
+
     /** A slot's model, if its row has one; nothing at all for a placeholder row. */
     private ask(draw: SlotDraw): Promise<void> {
         const placeholder = new THREE.Object3D();
@@ -233,6 +297,8 @@ export class LakesideDressing {
                 lakeModelLook(model);
                 const total = draw.batches.reduce((sum, batch) => sum + batch.pieces.length, 0);
                 const meshes = instancesOf(model, total, `lake-model:${draw.slot}`);
+                // Marked as the model's, as the library marks its clone: what a model-wide pass reads (doc 79's `modelMaterials`).
+                for (const { mesh } of meshes) mesh.userData[MODEL_FILE] = file;
                 for (const { mesh } of draw.modelMeshes) {
                     mesh.removeFromParent();
                     mesh.dispose();
@@ -274,6 +340,14 @@ function instancesOf(root: THREE.Object3D, capacity: number, name: string): Inst
     return out;
 }
 
+/**
+ * The define that has a graded material's grade decode its color before the
+ * grade and encode it after (`MATERIAL_GRADE_DISPLAY` in
+ * `shared/lib/three/material-grade.ts`, which is its own chunk, so the name
+ * is restated here; `lakeside-dressing.spec.ts` holds the two equal).
+ */
+export const LAKE_GRADE_DISPLAY = 'PMD_GRADE_DISPLAY';
+
 /** Materials whose colours `lakeModelLook` has already read as display values: once a material, however many clones share it. */
 const LAKE_LOOK = new WeakSet<THREE.Material>();
 
@@ -284,7 +358,9 @@ const LAKE_LOOK = new WeakSet<THREE.Material>();
  * (`NoColorSpace`: an sRGB texture is not decoded first), and each linear
  * colour factor is turned into the display value it stands for. A file
  * then shows the colours it was painted in, as the lake's own pixel
- * textures do, whether the switch is on or off.
+ * textures do, whether the switch is on or off. A model the library graded
+ * (#4820) has its grade read the same display values (`LAKE_GRADE_DISPLAY`),
+ * so it lands on the palette entry it lands on in the room and the camp.
  */
 export function lakeModelLook(root: THREE.Object3D): void {
     root.traverse(child => {
@@ -304,6 +380,8 @@ export function lakeModelLook(root: THREE.Object3D): void {
                 const colour = (material as unknown as Partial<Record<typeof key, THREE.Color>>)[key];
                 if (colour instanceof THREE.Color) colour.convertLinearToSRGB();
             }
+            // A graded model's grade (#4820) reads its texels as display values here, not linear ones (`MATERIAL_GRADE_DISPLAY`).
+            material.defines = { ...material.defines, [LAKE_GRADE_DISPLAY]: '' };
             material.needsUpdate = true;
         }
     });

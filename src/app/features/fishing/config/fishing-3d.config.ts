@@ -403,6 +403,37 @@ export const FISHING_3D = {
         /** A rejected scatter draw is tried again this many times, then left out. */
         scatterTries: 60,
     },
+    /**
+     * What grounds a thing at the lake, which has no shadow map at any
+     * preset (#4819, doc 79 §9). `LakesideContacts` lays a soft blob under
+     * every piece standing on the deck or the shore and under the leader:
+     * `alpha` at its centre (the room's 0.25 is seen from above; the lake's
+     * lens is low and sees a blob's near rim, so it takes more), each piece's
+     * base times `spread` but never more than `maxReach` past it on a side,
+     * lifted `lift` along the ground's normal, and none under a piece whose
+     * base is under `waterline` (the water is not a floor). `leader`: the
+     * fisher's oval on the deck, world units across and deep.
+     *
+     * `deckShade`: the jetty's own contact, in the water's and the land's
+     * shaders, since the deck stands in the swell where no flat blob could
+     * lie: what is under the deck and within `margin` of its edge darkens by
+     * up to `strength`, easing out over the margin. `deck` is the deck's
+     * footprint (x and z of its middle, its width and length), the
+     * procedural jetty's and the model's alike (`lake_jetty`, 7.5 long).
+     */
+    contact: {
+        alpha: 0.42,
+        spread: 1.55,
+        maxReach: 0.4,
+        lift: 0.012,
+        waterline: 0.05,
+        leader: { w: 0.5, d: 0.3 },
+        deckShade: {
+            deck: { x: 0, z: 0.25, w: 1.6, d: 7.5 },
+            margin: 0.45,
+            strength: 0.5,
+        },
+    },
     /** The tackle's lake presentation: positions, cast, and feedback. */
     reel: {
         /** Where the bobber floats, world XZ: about seven tiles out, a touch right. */

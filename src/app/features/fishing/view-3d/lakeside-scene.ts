@@ -40,7 +40,9 @@ import {
     LAKESIDE_FLYER_DEX_ID,
     lakesideFlyerPose,
 } from './lakeside-wildlife';
+import { lakeContactBlobs, LakesideContacts, type LakeFootprint } from './lakeside-contacts';
 import {
+    DECK_SHADE_GLSL,
     shoreZ,
     SKY_FRAGMENT,
     SKY_VERTEX,
@@ -341,6 +343,12 @@ export class LakesideScene {
     private readonly grass: LakesideGrass;
     /** Where the dressing's models come from, at the preset's model tier. */
     private readonly models: PmdModelLibrary;
+    /** The soft dark under every piece on the deck or the shore, and under the leader (`FISHING_3D.contact`). */
+    private readonly contacts: LakesideContacts;
+    /** The dressing's `version` and the leader the blobs were last laid for. */
+    private contactsLaid: { version: number; leader: boolean } | null = null;
+    /** The jetty's shade in the water's and the land's shaders: one pair of uniforms, shared. */
+    private readonly deckShade = deckShadeUniforms();
 
     /** The four stops of the sky lerp (§7), by name. */
     private readonly stops: Record<LakePaletteStop, LivePalette> = {
@@ -510,6 +518,7 @@ export class LakesideScene {
                 uRipple: { value: this.reducedMotion ? w.reducedMotionRippleStrength : w.rippleStrength },
                 uFogNear: { value: 60 },
                 uFogFar: { value: 190 },
+                ...this.deckShade,
             };
             const water = new THREE.Mesh(
                 waterGeometry(this.detail.waterSegments),
@@ -535,6 +544,9 @@ export class LakesideScene {
             this.grass = new LakesideGrass(lakeGrass(lakeSightLines(), layout), this.textures.grass.mean, this.reducedMotion);
             built.unshift(this.grass);
             this.scene.add(this.grass.group);
+            this.contacts = new LakesideContacts();
+            built.unshift(this.contacts);
+            this.scene.add(this.contacts.group);
             this.buildFarBank();
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
             this.reportedTacklePose = this.tackle.pose;
@@ -801,6 +813,7 @@ export class LakesideScene {
         // The dressing's instances and placeholders, then the models' files.
         this.dressing.dispose();
         this.grass.dispose();
+        this.contacts.dispose();
         this.models.dispose();
         for (const tex of Object.values(this.textures)) tex.texture.dispose();
         const geometries = new Set<THREE.BufferGeometry>();
@@ -866,6 +879,7 @@ export class LakesideScene {
             this.hand.set(...F.leaderAnchor).add(HAND_FALLBACK);
         this.tackle.update(clock, hand, this.waterUniforms.uWaveAmp.value);
         this.reportTacklePose();
+        this.layContacts();
         this.catchBillboard?.update(clock, this.spriteView);
         this.skyUniforms.uTime.value = clock / 1000;
         this.grass.step(clock / 1000);
@@ -886,6 +900,24 @@ export class LakesideScene {
         } catch (error) {
             if (!this.disposed) console.error('[Lakeside] background sprite did not load', error);
         }
+    }
+
+    /**
+     * Lay the contact blobs again when what stands changed: a piece shown,
+     * hidden or swapped for its model (the dressing's `version`), or the
+     * leader arriving on the deck.
+     */
+    private layContacts(): void {
+        const version = this.dressing.version;
+        const leader = this.leader !== null;
+        if (this.contactsLaid && this.contactsLaid.version === version && this.contactsLaid.leader === leader) return;
+        this.contactsLaid = { version, leader };
+        const footprints: LakeFootprint[] = this.dressing.footprints();
+        if (leader) {
+            const [x, y, z] = F.leaderAnchor;
+            footprints.push({ x, y, z, ...F.contact.leader, yaw: 0, onDeck: true, actor: true });
+        }
+        this.contacts.set(lakeContactBlobs(footprints));
     }
 
     private reportTacklePose(): void {
@@ -1027,12 +1059,13 @@ export class LakesideScene {
             uSandMean: { value: sand.mean },
             uGrassMean: { value: grass.mean },
             uLandTexels: { value: new THREE.Vector2(grass.width, grass.height) },
+            ...this.deckShade,
         };
         material.onBeforeCompile = shader => {
             Object.assign(shader.uniforms, uniforms);
             shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nattribute float aLand;\nvarying float vLand;')
-                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = aLand;');
+                .replace('#include <common>', '#include <common>\nattribute float aLand;\nvarying float vLand;\nvarying vec2 vLandXz;')
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = aLand;\nvLandXz = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
             shader.fragmentShader = shader.fragmentShader
                 .replace(
                     '#include <common>',
@@ -1043,6 +1076,8 @@ export class LakesideScene {
                         'uniform vec3 uSandMean;',
                         'uniform vec3 uGrassMean;',
                         'uniform vec2 uLandTexels;',
+                        'varying vec2 vLandXz;',
+                        DECK_SHADE_GLSL,
                     ].join('\n'),
                 )
                 .replace(
@@ -1058,6 +1093,8 @@ export class LakesideScene {
     vec3 meanC = vLand < 0.5 ? uSandMean * WET : ( vLand < 1.5 ? uSandMean : uGrassMean );
     texC = mix( texC, meanC, smoothstep( ${F.art.detailFadeNear.toFixed(1)}, ${F.art.detailFadeFar.toFixed(1)}, length( vViewPosition ) ) );
     diffuseColor.rgb *= texC;
+    // The jetty's foot on the beach: the deck's shade, as on the water beside it.
+    diffuseColor.rgb *= 1.0 - deckShade( vLandXz );
 `,
                 );
         };
@@ -1218,6 +1255,15 @@ export class LakesideScene {
             this.scene.add(hill);
         }
     }
+}
+
+/** The jetty's shade's uniforms (`DECK_SHADE_GLSL`), from `FISHING_3D.contact.deckShade`. */
+function deckShadeUniforms(): { uDeckRect: { value: THREE.Vector4 }; uDeckShade: { value: THREE.Vector2 } } {
+    const { deck, margin, strength } = F.contact.deckShade;
+    return {
+        uDeckRect: { value: new THREE.Vector4(deck.x - deck.w / 2, deck.z - deck.d / 2, deck.x + deck.w / 2, deck.z + deck.d / 2) },
+        uDeckShade: { value: new THREE.Vector2(margin, strength) },
+    };
 }
 
 /**
