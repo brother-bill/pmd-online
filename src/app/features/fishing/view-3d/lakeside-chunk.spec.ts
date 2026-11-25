@@ -95,6 +95,7 @@ esbuild.build({
     write: false,
     minify: true,
     treeShaking: true,
+    metafile: true,
     format: 'esm',
     target: 'es2022',
     platform: 'browser',
@@ -120,7 +121,8 @@ esbuild.build({
     }],
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }));
+    const inputs = Object.keys(result.metafile.inputs);
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
 }, error => {
     process.stderr.write(String(error));
     process.exit(1);
@@ -131,13 +133,13 @@ esbuild.build({
  * Only this folder, the three lib and three itself are the chunk's own; everything else resolves
  * to the main chunk and is marked external, so it is not counted.
  */
-function measureLakesideChunk(): { raw: number; gzip: number } {
+function measureLakesideChunk(): { raw: number; gzip: number; inputs: string[] } {
     const out = execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
         env: { ...process.env, APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY },
         encoding: 'utf-8',
         timeout: 60_000,
     });
-    return JSON.parse(out) as { raw: number; gzip: number };
+    return JSON.parse(out) as { raw: number; gzip: number; inputs: string[] };
 }
 
 function sourceFiles(dir: string): string[] {
@@ -150,7 +152,10 @@ function sourceFiles(dir: string): string[] {
 
 describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
     it('three.js plus the lakeside view stays under the measured 150 KB gzip', () => {
-        const { raw, gzip } = measureLakesideChunk();
+        const { raw, gzip, inputs } = measureLakesideChunk();
+        // The probe's own half (`lakeside-probe.ts`: doc 79's look switches and the capture pins) is its dynamic import, a chunk no player fetches.
+        expect(inputs.some(input => input.endsWith('lakeside-scene.ts'))).toBe(true);
+        expect(inputs.filter(input => /look-switches\.ts|lakeside-probe\.ts/.test(input))).toEqual([]);
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(raw).toBeGreaterThan(200 * 1024);

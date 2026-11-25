@@ -62,6 +62,23 @@ void main() {
 }
 `;
 
+/**
+ * The jetty's contact (#4819, `FISHING_3D.contact.deckShade`): how much the
+ * water or the sand at world `xz` is shaded by the deck over it. Full under
+ * the deck's footprint (`uDeckRect`: min x, min z, max x, max z), easing to
+ * nothing `uDeckShade.x` past its edge, at most `uDeckShade.y`. The water
+ * and the land both call it, so the shade meets itself across the shore.
+ */
+export const DECK_SHADE_GLSL = /* glsl */ `
+uniform vec4 uDeckRect;
+uniform vec2 uDeckShade;
+float deckShade(vec2 xz) {
+    vec2 outside = max(uDeckRect.xy - xz, xz - uDeckRect.zw);
+    float d = max(outside.x, outside.y);
+    return (1.0 - smoothstep(0.0, uDeckShade.x, d)) * uDeckShade.y;
+}
+`;
+
 export const WATER_VERTEX = /* glsl */ `
 ${WATER_WAVES_GLSL}
 varying vec3 vWorld;
@@ -89,6 +106,7 @@ uniform float uFogFar;
 uniform vec3 uBank;
 uniform float uTexels;
 varying vec3 vWorld;
+${DECK_SHADE_GLSL}
 ${WATER_RIPPLES_GLSL}// Same curve as the JS shoreZ below, which the land mesh uses.
 float shoreZ(float x) {
     return 1.5 + 2.5 * sin(x * 0.07) + 1.2 * sin(x * 0.19 + 1.3);
@@ -140,6 +158,8 @@ void main() {
     col = mix(col, mix(uShallow, uFoam, 0.35), band * 0.35);
     float foam = (1.0 - step(0.5, cellShore)) * step(0.5, vnoise(cell * 2.5 + uTime * 0.3));
     col = mix(col, uFoam, foam * 0.6);
+    // Under and beside the jetty, the deck takes the sky's light off the water.
+    col *= 1.0 - deckShade(vWorld.xz);
 
     col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, dist));
     gl_FragColor = vec4(col, 1.0);

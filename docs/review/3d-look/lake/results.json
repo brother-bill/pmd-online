@@ -1,0 +1,4237 @@
+{
+ "lake-start": {
+  "pose": null,
+  "presets": {
+   "high": {
+    "preset": {
+     "preset": "high",
+     "mode": "high",
+     "water": "full",
+     "scenery": 177,
+     "tier": "desktop"
+    },
+    "masks": {
+     "pieces": {
+      "tackle_box": {
+       "x": -0.5,
+       "z": -2.05,
+       "model": true,
+       "px": 979
+      },
+      "bait_bucket": {
+       "x": -0.55,
+       "z": -1.35,
+       "model": true,
+       "px": 311
+      },
+      "lantern": {
+       "x": -0.62,
+       "z": 0.4,
+       "model": true,
+       "px": 2148
+      },
+      "mooring_post": {
+       "x": -1.05,
+       "z": -1.9,
+       "model": true,
+       "px": 847
+      },
+      "jetty": {
+       "x": 0,
+       "z": 0.25,
+       "model": true,
+       "px": 22911
+      },
+      "reeds": {
+       "x": -8.43,
+       "z": -0.79,
+       "model": true,
+       "px": 547
+      }
+     },
+     "sprite": 1995
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 40.8,
+         "S": 0.323,
+         "ringL": 60.9,
+         "ringS": 0.419,
+         "ratio": 0.67,
+         "dS": -0.096,
+         "foot": 0.529,
+         "contact": 1.079
+        },
+        "bait_bucket": {
+         "L": 18.4,
+         "S": 0.155,
+         "ringL": 66.9,
+         "ringS": 0.393,
+         "ratio": 0.275,
+         "dS": -0.238,
+         "foot": 0.326,
+         "contact": 0.924
+        },
+        "lantern": {
+         "L": 31.6,
+         "S": 0.5,
+         "ringL": 61.6,
+         "ringS": 0.487,
+         "ratio": 0.512,
+         "dS": 0.012,
+         "foot": 0.713,
+         "contact": 0.657
+        },
+        "mooring_post": {
+         "L": 34.5,
+         "S": 0.466,
+         "ringL": 71.4,
+         "ringS": 0.479,
+         "ratio": 0.483,
+         "dS": -0.014,
+         "foot": 0.504,
+         "contact": 1.054
+        },
+        "jetty": {
+         "L": 55.4,
+         "S": 0.502,
+         "ringL": 66.8,
+         "ringS": 0.737,
+         "ratio": 0.829,
+         "dS": -0.236,
+         "foot": 1.342,
+         "contact": 0.597
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": {
+         "L": 35.6,
+         "S": 0.473,
+         "ringL": 82.4,
+         "ringS": 0.621,
+         "ratio": 0.433,
+         "dS": -0.149,
+         "foot": 0.413,
+         "contact": 1.205
+        }
+       },
+       "sprite": {
+        "L": 65.7,
+        "S": 0.646,
+        "ratio": 1.08,
+        "vsModel": 1.611
+       },
+       "spread": 1.367
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 40.8,
+          "S": 0.323,
+          "ringL": 62.9,
+          "ringS": 0.419,
+          "ratio": 0.648,
+          "dS": -0.096,
+          "foot": 0.518,
+          "contact": 1.067
+         },
+         "bait_bucket": {
+          "L": 18.4,
+          "S": 0.155,
+          "ringL": 68.8,
+          "ringS": 0.393,
+          "ratio": 0.267,
+          "dS": -0.238,
+          "foot": 0.304,
+          "contact": 0.964
+         },
+         "lantern": {
+          "L": 31.6,
+          "S": 0.5,
+          "ringL": 62.9,
+          "ringS": 0.488,
+          "ratio": 0.502,
+          "dS": 0.012,
+          "foot": 0.612,
+          "contact": 0.751
+         },
+         "mooring_post": {
+          "L": 34.5,
+          "S": 0.466,
+          "ringL": 72.5,
+          "ringS": 0.479,
+          "ratio": 0.476,
+          "dS": -0.014,
+          "foot": 0.483,
+          "contact": 1.087
+         },
+         "jetty": {
+          "L": 56.2,
+          "S": 0.502,
+          "ringL": 67.8,
+          "ringS": 0.737,
+          "ratio": 0.828,
+          "dS": -0.236,
+          "foot": 1.342,
+          "contact": 0.589
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": {
+          "L": 35.6,
+          "S": 0.473,
+          "ringL": 82.4,
+          "ringS": 0.621,
+          "ratio": 0.433,
+          "dS": -0.149,
+          "foot": 0.413,
+          "contact": 1.205
+         }
+        },
+        "sprite": {
+         "L": 65.7,
+         "S": 0.646,
+         "ratio": 1.044,
+         "vsModel": 1.611
+        },
+        "spread": 1.362,
+        "delta": {
+         "spread": -0.005,
+         "tackle_box": {
+          "ratio": -0.022,
+          "dS": 0,
+          "foot": -0.011,
+          "contact": -0.012
+         },
+         "bait_bucket": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": -0.022,
+          "contact": 0.04
+         },
+         "lantern": {
+          "ratio": -0.01,
+          "dS": 0,
+          "foot": -0.101,
+          "contact": 0.094
+         },
+         "mooring_post": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.021,
+          "contact": 0.033
+         },
+         "jetty": {
+          "ratio": -0.001,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.008
+         },
+         "reeds": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": 0
+         },
+         "meanAbsLnRatio": 0.016,
+         "meanAbsLnFoot": 0.048,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.036,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.002,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "dawn": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 34.2,
+         "S": 0.319,
+         "ringL": 45.8,
+         "ringS": 0.504,
+         "ratio": 0.745,
+         "dS": -0.185,
+         "foot": 0.568,
+         "contact": 1.081
+        },
+        "bait_bucket": {
+         "L": 15.2,
+         "S": 0.147,
+         "ringL": 53.4,
+         "ringS": 0.481,
+         "ratio": 0.285,
+         "dS": -0.335,
+         "foot": 0.327,
+         "contact": 0.948
+        },
+        "lantern": {
+         "L": 26.6,
+         "S": 0.534,
+         "ringL": 47.9,
+         "ringS": 0.559,
+         "ratio": 0.556,
+         "dS": -0.025,
+         "foot": 0.657,
+         "contact": 0.75
+        },
+        "mooring_post": {
+         "L": 28.2,
+         "S": 0.523,
+         "ringL": 58.4,
+         "ringS": 0.49,
+         "ratio": 0.482,
+         "dS": 0.033,
+         "foot": 0.505,
+         "contact": 1.054
+        },
+        "jetty": {
+         "L": 43.5,
+         "S": 0.566,
+         "ringL": 61.4,
+         "ringS": 0.524,
+         "ratio": 0.708,
+         "dS": 0.042,
+         "foot": 1.152,
+         "contact": 0.599
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": {
+         "L": 29.2,
+         "S": 0.501,
+         "ringL": 73.4,
+         "ringS": 0.446,
+         "ratio": 0.397,
+         "dS": 0.055,
+         "foot": 0.388,
+         "contact": 1.159
+        }
+       },
+       "sprite": {
+        "L": 52.9,
+        "S": 0.679,
+        "ratio": 1.155,
+        "vsModel": 1.548
+       },
+       "spread": 1.398
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 34.2,
+          "S": 0.319,
+          "ringL": 47.4,
+          "ringS": 0.503,
+          "ratio": 0.72,
+          "dS": -0.184,
+          "foot": 0.556,
+          "contact": 1.069
+         },
+         "bait_bucket": {
+          "L": 15.2,
+          "S": 0.147,
+          "ringL": 54.9,
+          "ringS": 0.481,
+          "ratio": 0.278,
+          "dS": -0.335,
+          "foot": 0.305,
+          "contact": 0.987
+         },
+         "lantern": {
+          "L": 26.6,
+          "S": 0.534,
+          "ringL": 48.9,
+          "ringS": 0.559,
+          "ratio": 0.545,
+          "dS": -0.025,
+          "foot": 0.561,
+          "contact": 0.86
+         },
+         "mooring_post": {
+          "L": 28.2,
+          "S": 0.523,
+          "ringL": 59.3,
+          "ringS": 0.49,
+          "ratio": 0.475,
+          "dS": 0.033,
+          "foot": 0.485,
+          "contact": 1.086
+         },
+         "jetty": {
+          "L": 44.1,
+          "S": 0.566,
+          "ringL": 62.3,
+          "ringS": 0.524,
+          "ratio": 0.708,
+          "dS": 0.042,
+          "foot": 1.152,
+          "contact": 0.59
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": {
+          "L": 29.2,
+          "S": 0.501,
+          "ringL": 73.4,
+          "ringS": 0.446,
+          "ratio": 0.397,
+          "dS": 0.055,
+          "foot": 0.388,
+          "contact": 1.159
+         }
+        },
+        "sprite": {
+         "L": 52.9,
+         "S": 0.679,
+         "ratio": 1.116,
+         "vsModel": 1.548
+        },
+        "spread": 1.392,
+        "delta": {
+         "spread": -0.006,
+         "tackle_box": {
+          "ratio": -0.025,
+          "dS": 0.001,
+          "foot": -0.012,
+          "contact": -0.012
+         },
+         "bait_bucket": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.022,
+          "contact": 0.039
+         },
+         "lantern": {
+          "ratio": -0.011,
+          "dS": 0,
+          "foot": -0.096,
+          "contact": 0.11
+         },
+         "mooring_post": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.02,
+          "contact": 0.032
+         },
+         "jetty": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.009
+         },
+         "reeds": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": 0
+         },
+         "meanAbsLnRatio": 0.016,
+         "meanAbsLnFoot": 0.048,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.039,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.002,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "dusk": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 24.7,
+         "S": 0.492,
+         "ringL": 33.7,
+         "ringS": 0.699,
+         "ratio": 0.731,
+         "dS": -0.207,
+         "foot": 0.571,
+         "contact": 1.105
+        },
+        "bait_bucket": {
+         "L": 10.9,
+         "S": 0.295,
+         "ringL": 40.4,
+         "ringS": 0.682,
+         "ratio": 0.271,
+         "dS": -0.387,
+         "foot": 0.324,
+         "contact": 0.95
+        },
+        "lantern": {
+         "L": 19.8,
+         "S": 0.687,
+         "ringL": 36.6,
+         "ringS": 0.733,
+         "ratio": 0.542,
+         "dS": -0.046,
+         "foot": 0.727,
+         "contact": 0.7
+        },
+        "mooring_post": {
+         "L": 20.8,
+         "S": 0.693,
+         "ringL": 42.5,
+         "ringS": 0.613,
+         "ratio": 0.49,
+         "dS": 0.079,
+         "foot": 0.544,
+         "contact": 1.056
+        },
+        "jetty": {
+         "L": 33.9,
+         "S": 0.733,
+         "ringL": 40.3,
+         "ringS": 0.421,
+         "ratio": 0.842,
+         "dS": 0.312,
+         "foot": 1.395,
+         "contact": 0.6
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": {
+         "L": 24.9,
+         "S": 0.681,
+         "ringL": 51.7,
+         "ringS": 0.405,
+         "ratio": 0.482,
+         "dS": 0.275,
+         "foot": 0.436,
+         "contact": 1.225
+        }
+       },
+       "sprite": {
+        "L": 48.8,
+        "S": 0.766,
+        "ratio": 1.447,
+        "vsModel": 1.976
+       },
+       "spread": 1.677
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 24.7,
+          "S": 0.492,
+          "ringL": 34.8,
+          "ringS": 0.7,
+          "ratio": 0.708,
+          "dS": -0.207,
+          "foot": 0.559,
+          "contact": 1.093
+         },
+         "bait_bucket": {
+          "L": 10.9,
+          "S": 0.295,
+          "ringL": 41.5,
+          "ringS": 0.682,
+          "ratio": 0.263,
+          "dS": -0.386,
+          "foot": 0.303,
+          "contact": 0.99
+         },
+         "lantern": {
+          "L": 19.8,
+          "S": 0.687,
+          "ringL": 37.3,
+          "ringS": 0.733,
+          "ratio": 0.531,
+          "dS": -0.047,
+          "foot": 0.626,
+          "contact": 0.797
+         },
+         "mooring_post": {
+          "L": 20.8,
+          "S": 0.693,
+          "ringL": 43.1,
+          "ringS": 0.613,
+          "ratio": 0.483,
+          "dS": 0.079,
+          "foot": 0.521,
+          "contact": 1.088
+         },
+         "jetty": {
+          "L": 34.3,
+          "S": 0.733,
+          "ringL": 40.8,
+          "ringS": 0.421,
+          "ratio": 0.84,
+          "dS": 0.311,
+          "foot": 1.395,
+          "contact": 0.591
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": {
+          "L": 24.9,
+          "S": 0.681,
+          "ringL": 51.7,
+          "ringS": 0.405,
+          "ratio": 0.482,
+          "dS": 0.275,
+          "foot": 0.436,
+          "contact": 1.225
+         }
+        },
+        "sprite": {
+         "L": 48.8,
+         "S": 0.766,
+         "ratio": 1.402,
+         "vsModel": 1.976
+        },
+        "spread": 1.671,
+        "delta": {
+         "spread": -0.006,
+         "tackle_box": {
+          "ratio": -0.023,
+          "dS": 0,
+          "foot": -0.012,
+          "contact": -0.012
+         },
+         "bait_bucket": {
+          "ratio": -0.008,
+          "dS": 0.001,
+          "foot": -0.021,
+          "contact": 0.04
+         },
+         "lantern": {
+          "ratio": -0.011,
+          "dS": -0.001,
+          "foot": -0.101,
+          "contact": 0.097
+         },
+         "mooring_post": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.023,
+          "contact": 0.032
+         },
+         "jetty": {
+          "ratio": -0.002,
+          "dS": -0.001,
+          "foot": 0,
+          "contact": -0.009
+         },
+         "reeds": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": 0
+         },
+         "meanAbsLnRatio": 0.017,
+         "meanAbsLnFoot": 0.047,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.045,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.002,
+         "dL": 0
+        }
+       }
+      }
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 7.9,
+         "S": 0.349,
+         "ringL": 15.8,
+         "ringS": 0.191,
+         "ratio": 0.498,
+         "dS": 0.158,
+         "foot": 0.346,
+         "contact": 1.083
+        },
+        "bait_bucket": {
+         "L": 3.5,
+         "S": 0.502,
+         "ringL": 15.8,
+         "ringS": 0.184,
+         "ratio": 0.219,
+         "dS": 0.317,
+         "foot": 0.28,
+         "contact": 0.9
+        },
+        "lantern": {
+         "L": 5.7,
+         "S": 0.344,
+         "ringL": 15.7,
+         "ringS": 0.237,
+         "ratio": 0.364,
+         "dS": 0.107,
+         "foot": 0.747,
+         "contact": 0.493
+        },
+        "mooring_post": {
+         "L": 7.6,
+         "S": 0.23,
+         "ringL": 16.3,
+         "ringS": 0.298,
+         "ratio": 0.469,
+         "dS": -0.068,
+         "foot": 0.428,
+         "contact": 1.138
+        },
+        "jetty": {
+         "L": 13.1,
+         "S": 0.244,
+         "ringL": 11.8,
+         "ringS": 0.748,
+         "ratio": 1.11,
+         "dS": -0.504,
+         "foot": 1.722,
+         "contact": 0.604
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": {
+         "L": 6.5,
+         "S": 0.281,
+         "ringL": 14.6,
+         "ringS": 0.648,
+         "ratio": 0.445,
+         "dS": -0.367,
+         "foot": 0.456,
+         "contact": 1.279
+        }
+       },
+       "sprite": {
+        "L": 16.4,
+        "S": 0.505,
+        "ratio": 1.038,
+        "vsModel": 2.075
+       },
+       "spread": 1.622
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 7.9,
+          "S": 0.349,
+          "ringL": 16.3,
+          "ringS": 0.191,
+          "ratio": 0.482,
+          "dS": 0.158,
+          "foot": 0.339,
+          "contact": 1.069
+         },
+         "bait_bucket": {
+          "L": 3.5,
+          "S": 0.502,
+          "ringL": 16.3,
+          "ringS": 0.185,
+          "ratio": 0.213,
+          "dS": 0.317,
+          "foot": 0.26,
+          "contact": 0.944
+         },
+         "lantern": {
+          "L": 5.7,
+          "S": 0.344,
+          "ringL": 16,
+          "ringS": 0.238,
+          "ratio": 0.357,
+          "dS": 0.107,
+          "foot": 0.64,
+          "contact": 0.566
+         },
+         "mooring_post": {
+          "L": 7.6,
+          "S": 0.23,
+          "ringL": 16.5,
+          "ringS": 0.298,
+          "ratio": 0.461,
+          "dS": -0.068,
+          "foot": 0.407,
+          "contact": 1.178
+         },
+         "jetty": {
+          "L": 13.3,
+          "S": 0.244,
+          "ringL": 12,
+          "ringS": 0.748,
+          "ratio": 1.111,
+          "dS": -0.505,
+          "foot": 1.722,
+          "contact": 0.596
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": {
+          "L": 6.5,
+          "S": 0.281,
+          "ringL": 14.6,
+          "ringS": 0.648,
+          "ratio": 0.445,
+          "dS": -0.367,
+          "foot": 0.456,
+          "contact": 1.279
+         }
+        },
+        "sprite": {
+         "L": 16.4,
+         "S": 0.505,
+         "ratio": 1.003,
+         "vsModel": 2.075
+        },
+        "spread": 1.653,
+        "delta": {
+         "spread": 0.031,
+         "tackle_box": {
+          "ratio": -0.016,
+          "dS": 0,
+          "foot": -0.007,
+          "contact": -0.014
+         },
+         "bait_bucket": {
+          "ratio": -0.006,
+          "dS": 0,
+          "foot": -0.02,
+          "contact": 0.044
+         },
+         "lantern": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.107,
+          "contact": 0.073
+         },
+         "mooring_post": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": -0.021,
+          "contact": 0.04
+         },
+         "jetty": {
+          "ratio": 0.001,
+          "dS": -0.001,
+          "foot": 0,
+          "contact": -0.008
+         },
+         "reeds": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": 0
+         },
+         "meanAbsLnRatio": 0.016,
+         "meanAbsLnFoot": 0.05,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.035,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0,
+         "dL": 0
+        }
+       }
+      }
+     }
+    },
+    "bench": [
+     {
+      "frames": 37,
+      "wallMs": 3001,
+      "fps": 12.3,
+      "p50Ms": 66.6,
+      "p95Ms": 400,
+      "worstMs": 128806,
+      "bufferPx": {
+       "width": 960,
+       "height": 473
+      },
+      "drawCalls": 43,
+      "triangles": 905351
+     },
+     {
+      "frames": 13,
+      "wallMs": 3000,
+      "fps": 4.3,
+      "p50Ms": 200.1,
+      "p95Ms": 483.4,
+      "worstMs": 483.4,
+      "bufferPx": {
+       "width": 960,
+       "height": 473
+      },
+      "drawCalls": 43,
+      "triangles": 905351
+     },
+     {
+      "frames": 14,
+      "wallMs": 3000,
+      "fps": 4.7,
+      "p50Ms": 200,
+      "p95Ms": 416.6,
+      "worstMs": 416.6,
+      "bufferPx": {
+       "width": 960,
+       "height": 473
+      },
+      "drawCalls": 43,
+      "triangles": 905351
+     }
+    ]
+   },
+   "low": {
+    "preset": {
+     "preset": "low",
+     "mode": "low",
+     "water": "light",
+     "scenery": 87,
+     "tier": "phone"
+    },
+    "masks": {
+     "pieces": {
+      "tackle_box": {
+       "x": -0.5,
+       "z": -2.05,
+       "model": true,
+       "px": 1017
+      },
+      "bait_bucket": {
+       "x": -0.55,
+       "z": -1.35,
+       "model": true,
+       "px": 317
+      },
+      "lantern": {
+       "x": -0.62,
+       "z": 0.4,
+       "model": true,
+       "px": 2489
+      },
+      "mooring_post": {
+       "x": -1.05,
+       "z": -1.9,
+       "model": true,
+       "px": 885
+      },
+      "jetty": {
+       "x": 0,
+       "z": 0.25,
+       "model": true,
+       "px": 23312
+      }
+     },
+     "sprite": 1638
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 39.9,
+         "S": 0.333,
+         "ringL": 61.4,
+         "ringS": 0.425,
+         "ratio": 0.65,
+         "dS": -0.092,
+         "foot": 0.525,
+         "contact": 1.044
+        },
+        "bait_bucket": {
+         "L": 18.6,
+         "S": 0.119,
+         "ringL": 57.8,
+         "ringS": 0.422,
+         "ratio": 0.322,
+         "dS": -0.303,
+         "foot": 0.446,
+         "contact": 0.794
+        },
+        "lantern": {
+         "L": 28.8,
+         "S": 0.418,
+         "ringL": 81,
+         "ringS": 0.504,
+         "ratio": 0.356,
+         "dS": -0.086,
+         "foot": 0.511,
+         "contact": 0.651
+        },
+        "mooring_post": {
+         "L": 36.3,
+         "S": 0.465,
+         "ringL": 72.6,
+         "ringS": 0.481,
+         "ratio": 0.5,
+         "dS": -0.016,
+         "foot": 0.52,
+         "contact": 1.027
+        },
+        "jetty": {
+         "L": 59.6,
+         "S": 0.5,
+         "ringL": 71.9,
+         "ringS": 0.679,
+         "ratio": 0.829,
+         "dS": -0.179,
+         "foot": 1.128,
+         "contact": 0.586
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": null
+       },
+       "sprite": {
+        "L": 62.5,
+        "S": 0.702,
+        "ratio": 1.018,
+        "vsModel": 1.566
+       },
+       "spread": 1.152
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 39.9,
+          "S": 0.333,
+          "ringL": 63.7,
+          "ringS": 0.425,
+          "ratio": 0.626,
+          "dS": -0.092,
+          "foot": 0.52,
+          "contact": 1.021
+         },
+         "bait_bucket": {
+          "L": 18.9,
+          "S": 0.119,
+          "ringL": 59.4,
+          "ringS": 0.422,
+          "ratio": 0.318,
+          "dS": -0.303,
+          "foot": 0.452,
+          "contact": 0.82
+         },
+         "lantern": {
+          "L": 28.9,
+          "S": 0.418,
+          "ringL": 82.9,
+          "ringS": 0.504,
+          "ratio": 0.348,
+          "dS": -0.086,
+          "foot": 0.448,
+          "contact": 0.752
+         },
+         "mooring_post": {
+          "L": 36.3,
+          "S": 0.465,
+          "ringL": 73.6,
+          "ringS": 0.481,
+          "ratio": 0.494,
+          "dS": -0.016,
+          "foot": 0.505,
+          "contact": 1.048
+         },
+         "jetty": {
+          "L": 60.6,
+          "S": 0.5,
+          "ringL": 72.9,
+          "ringS": 0.679,
+          "ratio": 0.831,
+          "dS": -0.179,
+          "foot": 1.128,
+          "contact": 0.578
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": null
+        },
+        "sprite": {
+         "L": 62.5,
+         "S": 0.702,
+         "ratio": 0.981,
+         "vsModel": 1.566
+        },
+        "spread": 1.126,
+        "delta": {
+         "spread": -0.026,
+         "tackle_box": {
+          "ratio": -0.024,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.023
+         },
+         "bait_bucket": {
+          "ratio": -0.004,
+          "dS": 0,
+          "foot": 0.006,
+          "contact": 0.026
+         },
+         "lantern": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": -0.063,
+          "contact": 0.101
+         },
+         "mooring_post": {
+          "ratio": -0.006,
+          "dS": 0,
+          "foot": -0.015,
+          "contact": 0.021
+         },
+         "jetty": {
+          "ratio": 0.002,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.008
+         },
+         "meanAbsLnRatio": 0.017,
+         "meanAbsLnFoot": 0.037,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.037,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.003,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "dawn": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 33.3,
+         "S": 0.331,
+         "ringL": 46.6,
+         "ringS": 0.509,
+         "ratio": 0.714,
+         "dS": -0.179,
+         "foot": 0.562,
+         "contact": 1.052
+        },
+        "bait_bucket": {
+         "L": 15.6,
+         "S": 0.109,
+         "ringL": 50.1,
+         "ringS": 0.495,
+         "ratio": 0.311,
+         "dS": -0.386,
+         "foot": 0.395,
+         "contact": 0.84
+        },
+        "lantern": {
+         "L": 24.3,
+         "S": 0.461,
+         "ringL": 64.9,
+         "ringS": 0.576,
+         "ratio": 0.375,
+         "dS": -0.116,
+         "foot": 0.497,
+         "contact": 0.703
+        },
+        "mooring_post": {
+         "L": 30.3,
+         "S": 0.524,
+         "ringL": 61.8,
+         "ringS": 0.489,
+         "ratio": 0.491,
+         "dS": 0.035,
+         "foot": 0.458,
+         "contact": 1.153
+        },
+        "jetty": {
+         "L": 47.6,
+         "S": 0.568,
+         "ringL": 64.7,
+         "ringS": 0.463,
+         "ratio": 0.736,
+         "dS": 0.105,
+         "foot": 1.007,
+         "contact": 0.591
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": null
+       },
+       "sprite": {
+        "L": 50.1,
+        "S": 0.734,
+        "ratio": 1.076,
+        "vsModel": 1.505
+       },
+       "spread": 1.243
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 33.3,
+          "S": 0.331,
+          "ringL": 48.3,
+          "ringS": 0.51,
+          "ratio": 0.688,
+          "dS": -0.179,
+          "foot": 0.557,
+          "contact": 1.028
+         },
+         "bait_bucket": {
+          "L": 15.8,
+          "S": 0.109,
+          "ringL": 51.4,
+          "ringS": 0.496,
+          "ratio": 0.308,
+          "dS": -0.387,
+          "foot": 0.403,
+          "contact": 0.867
+         },
+         "lantern": {
+          "L": 24.3,
+          "S": 0.461,
+          "ringL": 66.4,
+          "ringS": 0.577,
+          "ratio": 0.367,
+          "dS": -0.116,
+          "foot": 0.436,
+          "contact": 0.813
+         },
+         "mooring_post": {
+          "L": 30.4,
+          "S": 0.524,
+          "ringL": 62.5,
+          "ringS": 0.489,
+          "ratio": 0.486,
+          "dS": 0.035,
+          "foot": 0.445,
+          "contact": 1.18
+         },
+         "jetty": {
+          "L": 48.3,
+          "S": 0.568,
+          "ringL": 65.6,
+          "ringS": 0.463,
+          "ratio": 0.736,
+          "dS": 0.105,
+          "foot": 1.007,
+          "contact": 0.582
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": null
+        },
+        "sprite": {
+         "L": 50.1,
+         "S": 0.734,
+         "ratio": 1.037,
+         "vsModel": 1.505
+        },
+        "spread": 1.214,
+        "delta": {
+         "spread": -0.029,
+         "tackle_box": {
+          "ratio": -0.026,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.024
+         },
+         "bait_bucket": {
+          "ratio": -0.003,
+          "dS": -0.001,
+          "foot": 0.008,
+          "contact": 0.027
+         },
+         "lantern": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": -0.061,
+          "contact": 0.11
+         },
+         "mooring_post": {
+          "ratio": -0.005,
+          "dS": 0,
+          "foot": -0.013,
+          "contact": 0.027
+         },
+         "jetty": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.009
+         },
+         "meanAbsLnRatio": 0.016,
+         "meanAbsLnFoot": 0.038,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.039,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.003,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "dusk": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 24.2,
+         "S": 0.504,
+         "ringL": 33.4,
+         "ringS": 0.706,
+         "ratio": 0.723,
+         "dS": -0.202,
+         "foot": 0.607,
+         "contact": 1.022
+        },
+        "bait_bucket": {
+         "L": 11,
+         "S": 0.31,
+         "ringL": 33.6,
+         "ringS": 0.683,
+         "ratio": 0.327,
+         "dS": -0.374,
+         "foot": 0.459,
+         "contact": 0.852
+        },
+        "lantern": {
+         "L": 18.4,
+         "S": 0.644,
+         "ringL": 44.5,
+         "ringS": 0.744,
+         "ratio": 0.413,
+         "dS": -0.1,
+         "foot": 0.516,
+         "contact": 0.758
+        },
+        "mooring_post": {
+         "L": 21.1,
+         "S": 0.694,
+         "ringL": 40.9,
+         "ringS": 0.596,
+         "ratio": 0.516,
+         "dS": 0.098,
+         "foot": 0.725,
+         "contact": 0.796
+        },
+        "jetty": {
+         "L": 36,
+         "S": 0.738,
+         "ringL": 45.3,
+         "ringS": 0.319,
+         "ratio": 0.795,
+         "dS": 0.419,
+         "foot": 1.118,
+         "contact": 0.586
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": null
+       },
+       "sprite": {
+        "L": 46.8,
+        "S": 0.819,
+        "ratio": 1.399,
+        "vsModel": 1.934
+       },
+       "spread": 1.454
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 24.2,
+          "S": 0.504,
+          "ringL": 34.7,
+          "ringS": 0.706,
+          "ratio": 0.696,
+          "dS": -0.202,
+          "foot": 0.602,
+          "contact": 0.998
+         },
+         "bait_bucket": {
+          "L": 11.1,
+          "S": 0.309,
+          "ringL": 34.4,
+          "ringS": 0.684,
+          "ratio": 0.324,
+          "dS": -0.375,
+          "foot": 0.466,
+          "contact": 0.875
+         },
+         "lantern": {
+          "L": 18.4,
+          "S": 0.644,
+          "ringL": 45.7,
+          "ringS": 0.744,
+          "ratio": 0.402,
+          "dS": -0.1,
+          "foot": 0.451,
+          "contact": 0.874
+         },
+         "mooring_post": {
+          "L": 21.1,
+          "S": 0.695,
+          "ringL": 41.4,
+          "ringS": 0.596,
+          "ratio": 0.509,
+          "dS": 0.098,
+          "foot": 0.707,
+          "contact": 0.81
+         },
+         "jetty": {
+          "L": 36.6,
+          "S": 0.738,
+          "ringL": 45.9,
+          "ringS": 0.319,
+          "ratio": 0.796,
+          "dS": 0.419,
+          "foot": 1.118,
+          "contact": 0.577
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": null
+        },
+        "sprite": {
+         "L": 46.8,
+         "S": 0.819,
+         "ratio": 1.347,
+         "vsModel": 1.934
+        },
+        "spread": 1.425,
+        "delta": {
+         "spread": -0.029,
+         "tackle_box": {
+          "ratio": -0.027,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.024
+         },
+         "bait_bucket": {
+          "ratio": -0.003,
+          "dS": -0.001,
+          "foot": 0.007,
+          "contact": 0.023
+         },
+         "lantern": {
+          "ratio": -0.011,
+          "dS": 0,
+          "foot": -0.065,
+          "contact": 0.116
+         },
+         "mooring_post": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": -0.018,
+          "contact": 0.014
+         },
+         "jetty": {
+          "ratio": 0.001,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.009
+         },
+         "meanAbsLnRatio": 0.018,
+         "meanAbsLnFoot": 0.037,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.052,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.002,
+         "dL": 0
+        }
+       }
+      }
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 7.8,
+         "S": 0.336,
+         "ringL": 16.2,
+         "ringS": 0.192,
+         "ratio": 0.48,
+         "dS": 0.144,
+         "foot": 0.333,
+         "contact": 1.061
+        },
+        "bait_bucket": {
+         "L": 3.5,
+         "S": 0.496,
+         "ringL": 15.9,
+         "ringS": 0.17,
+         "ratio": 0.224,
+         "dS": 0.326,
+         "foot": 0.281,
+         "contact": 0.882
+        },
+        "lantern": {
+         "L": 5.3,
+         "S": 0.342,
+         "ringL": 23.7,
+         "ringS": 0.241,
+         "ratio": 0.224,
+         "dS": 0.101,
+         "foot": 0.476,
+         "contact": 0.479
+        },
+        "mooring_post": {
+         "L": 8.6,
+         "S": 0.228,
+         "ringL": 18.1,
+         "ringS": 0.307,
+         "ratio": 0.476,
+         "dS": -0.08,
+         "foot": 0.336,
+         "contact": 1.396
+        },
+        "jetty": {
+         "L": 15,
+         "S": 0.242,
+         "ringL": 12.8,
+         "ringS": 0.73,
+         "ratio": 1.174,
+         "dS": -0.487,
+         "foot": 1.511,
+         "contact": 0.59
+        },
+        "crate": null,
+        "bench": null,
+        "bush": null,
+        "grass_clump": null,
+        "reeds": null
+       },
+       "sprite": {
+        "L": 15.4,
+        "S": 0.552,
+        "ratio": 0.951,
+        "vsModel": 1.98
+       },
+       "spread": 1.659
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 7.8,
+          "S": 0.336,
+          "ringL": 16.9,
+          "ringS": 0.191,
+          "ratio": 0.462,
+          "dS": 0.145,
+          "foot": 0.332,
+          "contact": 1.032
+         },
+         "bait_bucket": {
+          "L": 3.6,
+          "S": 0.492,
+          "ringL": 16.3,
+          "ringS": 0.17,
+          "ratio": 0.222,
+          "dS": 0.322,
+          "foot": 0.289,
+          "contact": 0.908
+         },
+         "lantern": {
+          "L": 5.3,
+          "S": 0.342,
+          "ringL": 24.2,
+          "ringS": 0.242,
+          "ratio": 0.219,
+          "dS": 0.101,
+          "foot": 0.416,
+          "contact": 0.553
+         },
+         "mooring_post": {
+          "L": 8.6,
+          "S": 0.228,
+          "ringL": 18.3,
+          "ringS": 0.307,
+          "ratio": 0.47,
+          "dS": -0.079,
+          "foot": 0.324,
+          "contact": 1.431
+         },
+         "jetty": {
+          "L": 15.3,
+          "S": 0.242,
+          "ringL": 13,
+          "ringS": 0.729,
+          "ratio": 1.178,
+          "dS": -0.487,
+          "foot": 1.511,
+          "contact": 0.582
+         },
+         "crate": null,
+         "bench": null,
+         "bush": null,
+         "grass_clump": null,
+         "reeds": null
+        },
+        "sprite": {
+         "L": 15.4,
+         "S": 0.552,
+         "ratio": 0.914,
+         "vsModel": 1.98
+        },
+        "spread": 1.681,
+        "delta": {
+         "spread": 0.022,
+         "tackle_box": {
+          "ratio": -0.018,
+          "dS": 0.001,
+          "foot": -0.001,
+          "contact": -0.029
+         },
+         "bait_bucket": {
+          "ratio": -0.002,
+          "dS": -0.004,
+          "foot": 0.008,
+          "contact": 0.026
+         },
+         "lantern": {
+          "ratio": -0.005,
+          "dS": 0,
+          "foot": -0.06,
+          "contact": 0.074
+         },
+         "mooring_post": {
+          "ratio": -0.006,
+          "dS": 0.001,
+          "foot": -0.012,
+          "contact": 0.035
+         },
+         "jetty": {
+          "ratio": 0.004,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.008
+         },
+         "meanAbsLnRatio": 0.017,
+         "meanAbsLnFoot": 0.04,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.037,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0,
+         "dL": 0
+        }
+       }
+      }
+     }
+    },
+    "bench": [
+     {
+      "frames": 69,
+      "wallMs": 3000,
+      "fps": 23,
+      "p50Ms": 16.7,
+      "p95Ms": 83.4,
+      "worstMs": 22989.9,
+      "bufferPx": {
+       "width": 720,
+       "height": 354
+      },
+      "drawCalls": 39,
+      "triangles": 118030
+     },
+     {
+      "frames": 69,
+      "wallMs": 3001,
+      "fps": 23,
+      "p50Ms": 16.7,
+      "p95Ms": 83.4,
+      "worstMs": 100,
+      "bufferPx": {
+       "width": 720,
+       "height": 354
+      },
+      "drawCalls": 39,
+      "triangles": 118030
+     },
+     {
+      "frames": 57,
+      "wallMs": 3000,
+      "fps": 19,
+      "p50Ms": 66.6,
+      "p95Ms": 100,
+      "worstMs": 100,
+      "bufferPx": {
+       "width": 720,
+       "height": 354
+      },
+      "drawCalls": 39,
+      "triangles": 118030
+     }
+    ]
+   }
+  }
+ },
+ "lake-shore": {
+  "pose": {
+   "az": 0.7,
+   "dist": 18
+  },
+  "presets": {
+   "high": {
+    "preset": {
+     "preset": "high",
+     "mode": "high",
+     "water": "full",
+     "scenery": 177,
+     "tier": "desktop"
+    },
+    "masks": {
+     "pieces": {
+      "tackle_box": {
+       "x": -0.5,
+       "z": -2.05,
+       "model": true,
+       "px": 209
+      },
+      "bait_bucket": {
+       "x": -0.55,
+       "z": -1.35,
+       "model": true,
+       "px": 32
+      },
+      "lantern": {
+       "x": -0.62,
+       "z": 0.4,
+       "model": true,
+       "px": 301
+      },
+      "mooring_post": {
+       "x": -1.05,
+       "z": -1.9,
+       "model": true,
+       "px": 92
+      },
+      "jetty": {
+       "x": 0,
+       "z": 0.25,
+       "model": true,
+       "px": 9283
+      },
+      "crate": {
+       "x": -1.75,
+       "z": 3.4,
+       "model": true,
+       "px": 1888
+      },
+      "bench": {
+       "x": -2.9,
+       "z": 4.6,
+       "model": true,
+       "px": 1076
+      },
+      "bush": {
+       "x": -15.53,
+       "z": 1.65,
+       "model": true,
+       "px": 772
+      },
+      "grass_clump": {
+       "x": 4.34,
+       "z": 4.9,
+       "model": true,
+       "px": 451
+      }
+     },
+     "sprite": 234
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 40,
+         "S": 0.314,
+         "ringL": 59.8,
+         "ringS": 0.427,
+         "ratio": 0.668,
+         "dS": -0.113,
+         "foot": 0.513,
+         "contact": 1.125
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 63.3,
+         "ringS": 0.441,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.342,
+         "contact": 0.99
+        },
+        "lantern": {
+         "L": 31.8,
+         "S": 0.599,
+         "ringL": 60.9,
+         "ringS": 0.539,
+         "ratio": 0.522,
+         "dS": 0.06,
+         "foot": 1.045,
+         "contact": 0.585
+        },
+        "mooring_post": {
+         "L": 33.5,
+         "S": 0.543,
+         "ringL": 65.5,
+         "ringS": 0.481,
+         "ratio": 0.511,
+         "dS": 0.062,
+         "foot": 0.889,
+         "contact": 0.847
+        },
+        "jetty": {
+         "L": 49.1,
+         "S": 0.511,
+         "ringL": 64.1,
+         "ringS": 0.642,
+         "ratio": 0.766,
+         "dS": -0.131,
+         "foot": 0.535,
+         "contact": 0.944
+        },
+        "crate": {
+         "L": 37.6,
+         "S": 0.616,
+         "ringL": 66.9,
+         "ringS": 0.518,
+         "ratio": 0.562,
+         "dS": 0.098,
+         "foot": 0.341,
+         "contact": 1.115
+        },
+        "bench": {
+         "L": 76.7,
+         "S": 0.567,
+         "ringL": 43.6,
+         "ringS": 0.701,
+         "ratio": 1.76,
+         "dS": -0.133,
+         "foot": 1.172,
+         "contact": 1.245
+        },
+        "bush": {
+         "L": 36.9,
+         "S": 0.504,
+         "ringL": 42.8,
+         "ringS": 0.714,
+         "ratio": 0.861,
+         "dS": -0.211,
+         "foot": 0.862,
+         "contact": 1.011
+        },
+        "grass_clump": {
+         "L": 38.7,
+         "S": 0.654,
+         "ringL": 63.5,
+         "ringS": 0.653,
+         "ratio": 0.61,
+         "dS": 0.001,
+         "foot": 0.634,
+         "contact": 0.84
+        },
+        "reeds": null
+       },
+       "sprite": {
+        "L": 70.3,
+        "S": 0.675,
+        "ratio": 1.176,
+        "vsModel": 1.757
+       },
+       "spread": 1.237
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 40,
+          "S": 0.314,
+          "ringL": 62.4,
+          "ringS": 0.428,
+          "ratio": 0.64,
+          "dS": -0.114,
+          "foot": 0.508,
+          "contact": 1.088
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 64.9,
+          "ringS": 0.441,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.338,
+          "contact": 0.978
+         },
+         "lantern": {
+          "L": 31.8,
+          "S": 0.599,
+          "ringL": 63.2,
+          "ringS": 0.539,
+          "ratio": 0.503,
+          "dS": 0.06,
+          "foot": 0.92,
+          "contact": 0.64
+         },
+         "mooring_post": {
+          "L": 33.5,
+          "S": 0.543,
+          "ringL": 65.9,
+          "ringS": 0.481,
+          "ratio": 0.508,
+          "dS": 0.062,
+          "foot": 0.861,
+          "contact": 0.871
+         },
+         "jetty": {
+          "L": 49.2,
+          "S": 0.511,
+          "ringL": 65,
+          "ringS": 0.642,
+          "ratio": 0.757,
+          "dS": -0.131,
+          "foot": 0.535,
+          "contact": 0.93
+         },
+         "crate": {
+          "L": 38.1,
+          "S": 0.616,
+          "ringL": 68,
+          "ringS": 0.518,
+          "ratio": 0.56,
+          "dS": 0.098,
+          "foot": 0.363,
+          "contact": 1.136
+         },
+         "bench": {
+          "L": 76.7,
+          "S": 0.567,
+          "ringL": 44,
+          "ringS": 0.701,
+          "ratio": 1.743,
+          "dS": -0.133,
+          "foot": 1.15,
+          "contact": 1.256
+         },
+         "bush": {
+          "L": 36.9,
+          "S": 0.504,
+          "ringL": 44.4,
+          "ringS": 0.715,
+          "ratio": 0.83,
+          "dS": -0.211,
+          "foot": 0.795,
+          "contact": 1.057
+         },
+         "grass_clump": {
+          "L": 38.7,
+          "S": 0.654,
+          "ringL": 63.5,
+          "ringS": 0.653,
+          "ratio": 0.61,
+          "dS": 0.001,
+          "foot": 0.568,
+          "contact": 0.938
+         },
+         "reeds": null
+        },
+        "sprite": {
+         "L": 70.3,
+         "S": 0.675,
+         "ratio": 1.126,
+         "vsModel": 1.757
+        },
+        "spread": 1.242,
+        "delta": {
+         "spread": 0.005,
+         "tackle_box": {
+          "ratio": -0.028,
+          "dS": -0.001,
+          "foot": -0.005,
+          "contact": -0.037
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.004,
+          "contact": -0.012
+         },
+         "lantern": {
+          "ratio": -0.019,
+          "dS": 0,
+          "foot": -0.125,
+          "contact": 0.055
+         },
+         "mooring_post": {
+          "ratio": -0.003,
+          "dS": 0,
+          "foot": -0.028,
+          "contact": 0.024
+         },
+         "jetty": {
+          "ratio": -0.009,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.014
+         },
+         "crate": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0.022,
+          "contact": 0.021
+         },
+         "bench": {
+          "ratio": -0.017,
+          "dS": 0,
+          "foot": -0.022,
+          "contact": 0.011
+         },
+         "bush": {
+          "ratio": -0.031,
+          "dS": 0,
+          "foot": -0.067,
+          "contact": 0.046
+         },
+         "grass_clump": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.066,
+          "contact": 0.098
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.05,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.05,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.005,
+         "dL": 0.2
+        }
+       }
+      }
+     },
+     "dawn": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 33.3,
+         "S": 0.315,
+         "ringL": 46,
+         "ringS": 0.509,
+         "ratio": 0.723,
+         "dS": -0.194,
+         "foot": 0.533,
+         "contact": 1.128
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 50.4,
+         "ringS": 0.509,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.375,
+         "contact": 0.937
+        },
+        "lantern": {
+         "L": 26.9,
+         "S": 0.627,
+         "ringL": 48.2,
+         "ringS": 0.576,
+         "ratio": 0.557,
+         "dS": 0.051,
+         "foot": 1.022,
+         "contact": 0.622
+        },
+        "mooring_post": {
+         "L": 28.8,
+         "S": 0.595,
+         "ringL": 52.2,
+         "ringS": 0.513,
+         "ratio": 0.551,
+         "dS": 0.082,
+         "foot": 0.877,
+         "contact": 0.858
+        },
+        "jetty": {
+         "L": 38.7,
+         "S": 0.568,
+         "ringL": 55.9,
+         "ringS": 0.54,
+         "ratio": 0.692,
+         "dS": 0.028,
+         "foot": 0.53,
+         "contact": 0.914
+        },
+        "crate": {
+         "L": 30.6,
+         "S": 0.65,
+         "ringL": 51.1,
+         "ringS": 0.569,
+         "ratio": 0.599,
+         "dS": 0.081,
+         "foot": 0.367,
+         "contact": 1.106
+        },
+        "bench": {
+         "L": 60.2,
+         "S": 0.619,
+         "ringL": 33.3,
+         "ringS": 0.696,
+         "ratio": 1.805,
+         "dS": -0.077,
+         "foot": 1.236,
+         "contact": 1.226
+        },
+        "bush": {
+         "L": 28.7,
+         "S": 0.467,
+         "ringL": 32.4,
+         "ringS": 0.702,
+         "ratio": 0.886,
+         "dS": -0.235,
+         "foot": 0.907,
+         "contact": 1.005
+        },
+        "grass_clump": {
+         "L": 30.5,
+         "S": 0.643,
+         "ringL": 47.6,
+         "ringS": 0.664,
+         "ratio": 0.641,
+         "dS": -0.02,
+         "foot": 0.665,
+         "contact": 0.842
+        },
+        "reeds": null
+       },
+       "sprite": {
+        "L": 56.6,
+        "S": 0.709,
+        "ratio": 1.232,
+        "vsModel": 1.701
+       },
+       "spread": 1.187
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 33.3,
+          "S": 0.315,
+          "ringL": 48,
+          "ringS": 0.509,
+          "ratio": 0.693,
+          "dS": -0.194,
+          "foot": 0.528,
+          "contact": 1.091
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 51.6,
+          "ringS": 0.509,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.37,
+          "contact": 0.928
+         },
+         "lantern": {
+          "L": 26.9,
+          "S": 0.627,
+          "ringL": 50.1,
+          "ringS": 0.576,
+          "ratio": 0.537,
+          "dS": 0.051,
+          "foot": 0.896,
+          "contact": 0.682
+         },
+         "mooring_post": {
+          "L": 28.8,
+          "S": 0.595,
+          "ringL": 52.5,
+          "ringS": 0.514,
+          "ratio": 0.548,
+          "dS": 0.082,
+          "foot": 0.85,
+          "contact": 0.882
+         },
+         "jetty": {
+          "L": 38.8,
+          "S": 0.568,
+          "ringL": 56.6,
+          "ringS": 0.54,
+          "ratio": 0.686,
+          "dS": 0.028,
+          "foot": 0.53,
+          "contact": 0.903
+         },
+         "crate": {
+          "L": 31,
+          "S": 0.65,
+          "ringL": 51.9,
+          "ringS": 0.57,
+          "ratio": 0.597,
+          "dS": 0.081,
+          "foot": 0.392,
+          "contact": 1.126
+         },
+         "bench": {
+          "L": 60.2,
+          "S": 0.619,
+          "ringL": 33.6,
+          "ringS": 0.697,
+          "ratio": 1.79,
+          "dS": -0.078,
+          "foot": 1.213,
+          "contact": 1.238
+         },
+         "bush": {
+          "L": 28.7,
+          "S": 0.467,
+          "ringL": 33.5,
+          "ringS": 0.702,
+          "ratio": 0.854,
+          "dS": -0.235,
+          "foot": 0.836,
+          "contact": 1.052
+         },
+         "grass_clump": {
+          "L": 30.5,
+          "S": 0.643,
+          "ringL": 47.6,
+          "ringS": 0.664,
+          "ratio": 0.641,
+          "dS": -0.02,
+          "foot": 0.597,
+          "contact": 0.938
+         },
+         "reeds": null
+        },
+        "sprite": {
+         "L": 56.6,
+         "S": 0.709,
+         "ratio": 1.18,
+         "vsModel": 1.701
+        },
+        "spread": 1.205,
+        "delta": {
+         "spread": 0.018,
+         "tackle_box": {
+          "ratio": -0.03,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.037
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.009
+         },
+         "lantern": {
+          "ratio": -0.02,
+          "dS": 0,
+          "foot": -0.126,
+          "contact": 0.06
+         },
+         "mooring_post": {
+          "ratio": -0.003,
+          "dS": 0,
+          "foot": -0.027,
+          "contact": 0.024
+         },
+         "jetty": {
+          "ratio": -0.006,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.011
+         },
+         "crate": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0.025,
+          "contact": 0.02
+         },
+         "bench": {
+          "ratio": -0.015,
+          "dS": -0.001,
+          "foot": -0.023,
+          "contact": 0.012
+         },
+         "bush": {
+          "ratio": -0.032,
+          "dS": 0,
+          "foot": -0.071,
+          "contact": 0.047
+         },
+         "grass_clump": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.068,
+          "contact": 0.096
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.051,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.052,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.004,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "dusk": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 24.1,
+         "S": 0.486,
+         "ringL": 33.3,
+         "ringS": 0.699,
+         "ratio": 0.722,
+         "dS": -0.213,
+         "foot": 0.598,
+         "contact": 1.169
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 39.9,
+         "ringS": 0.695,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.316,
+         "contact": 1.119
+        },
+        "lantern": {
+         "L": 19.9,
+         "S": 0.75,
+         "ringL": 36.6,
+         "ringS": 0.714,
+         "ratio": 0.544,
+         "dS": 0.036,
+         "foot": 1.14,
+         "contact": 0.601
+        },
+        "mooring_post": {
+         "L": 21.5,
+         "S": 0.73,
+         "ringL": 40.5,
+         "ringS": 0.663,
+         "ratio": 0.53,
+         "dS": 0.067,
+         "foot": 0.972,
+         "contact": 0.82
+        },
+        "jetty": {
+         "L": 31.5,
+         "S": 0.737,
+         "ringL": 39.9,
+         "ringS": 0.538,
+         "ratio": 0.789,
+         "dS": 0.199,
+         "foot": 0.666,
+         "contact": 0.932
+        },
+        "crate": {
+         "L": 24.6,
+         "S": 0.781,
+         "ringL": 40.4,
+         "ringS": 0.724,
+         "ratio": 0.608,
+         "dS": 0.056,
+         "foot": 0.417,
+         "contact": 1.156
+        },
+        "bench": {
+         "L": 47.3,
+         "S": 0.764,
+         "ringL": 24.1,
+         "ringS": 0.745,
+         "ratio": 1.959,
+         "dS": 0.019,
+         "foot": 1.153,
+         "contact": 1.442
+        },
+        "bush": {
+         "L": 25.7,
+         "S": 0.512,
+         "ringL": 23.5,
+         "ringS": 0.741,
+         "ratio": 1.09,
+         "dS": -0.229,
+         "foot": 1.076,
+         "contact": 1.001
+        },
+        "grass_clump": {
+         "L": 24.9,
+         "S": 0.722,
+         "ringL": 36.3,
+         "ringS": 0.737,
+         "ratio": 0.686,
+         "dS": -0.015,
+         "foot": 0.767,
+         "contact": 0.83
+        },
+        "reeds": null
+       },
+       "sprite": {
+        "L": 47.5,
+        "S": 0.812,
+        "ratio": 1.424,
+        "vsModel": 1.97
+       },
+       "spread": 1.308
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 24.1,
+          "S": 0.486,
+          "ringL": 34.8,
+          "ringS": 0.7,
+          "ratio": 0.692,
+          "dS": -0.213,
+          "foot": 0.593,
+          "contact": 1.13
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 40.9,
+          "ringS": 0.695,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.312,
+          "contact": 1.106
+         },
+         "lantern": {
+          "L": 19.9,
+          "S": 0.75,
+          "ringL": 38.1,
+          "ringS": 0.714,
+          "ratio": 0.524,
+          "dS": 0.036,
+          "foot": 0.998,
+          "contact": 0.661
+         },
+         "mooring_post": {
+          "L": 21.5,
+          "S": 0.73,
+          "ringL": 40.7,
+          "ringS": 0.663,
+          "ratio": 0.527,
+          "dS": 0.067,
+          "foot": 0.942,
+          "contact": 0.844
+         },
+         "jetty": {
+          "L": 31.5,
+          "S": 0.737,
+          "ringL": 40.4,
+          "ringS": 0.538,
+          "ratio": 0.781,
+          "dS": 0.199,
+          "foot": 0.666,
+          "contact": 0.92
+         },
+         "crate": {
+          "L": 24.8,
+          "S": 0.781,
+          "ringL": 41,
+          "ringS": 0.725,
+          "ratio": 0.606,
+          "dS": 0.056,
+          "foot": 0.438,
+          "contact": 1.176
+         },
+         "bench": {
+          "L": 47.3,
+          "S": 0.764,
+          "ringL": 24.4,
+          "ringS": 0.745,
+          "ratio": 1.941,
+          "dS": 0.018,
+          "foot": 1.136,
+          "contact": 1.451
+         },
+         "bush": {
+          "L": 25.7,
+          "S": 0.512,
+          "ringL": 24.4,
+          "ringS": 0.741,
+          "ratio": 1.051,
+          "dS": -0.23,
+          "foot": 0.989,
+          "contact": 1.049
+         },
+         "grass_clump": {
+          "L": 24.9,
+          "S": 0.722,
+          "ringL": 36.3,
+          "ringS": 0.737,
+          "ratio": 0.686,
+          "dS": -0.015,
+          "foot": 0.687,
+          "contact": 0.927
+         },
+         "reeds": null
+        },
+        "sprite": {
+         "L": 47.5,
+         "S": 0.812,
+         "ratio": 1.365,
+         "vsModel": 1.97
+        },
+        "spread": 1.309,
+        "delta": {
+         "spread": 0.001,
+         "tackle_box": {
+          "ratio": -0.03,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.039
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.004,
+          "contact": -0.013
+         },
+         "lantern": {
+          "ratio": -0.02,
+          "dS": 0,
+          "foot": -0.142,
+          "contact": 0.06
+         },
+         "mooring_post": {
+          "ratio": -0.003,
+          "dS": 0,
+          "foot": -0.03,
+          "contact": 0.024
+         },
+         "jetty": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.012
+         },
+         "crate": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0.021,
+          "contact": 0.02
+         },
+         "bench": {
+          "ratio": -0.018,
+          "dS": -0.001,
+          "foot": -0.017,
+          "contact": 0.009
+         },
+         "bush": {
+          "ratio": -0.039,
+          "dS": -0.001,
+          "foot": -0.087,
+          "contact": 0.048
+         },
+         "grass_clump": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.08,
+          "contact": 0.097
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.049,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.059,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.003,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 7.8,
+         "S": 0.347,
+         "ringL": 16.1,
+         "ringS": 0.191,
+         "ratio": 0.487,
+         "dS": 0.156,
+         "foot": 0.359,
+         "contact": 1.072
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 14.8,
+         "ringS": 0.213,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.302,
+         "contact": 0.907
+        },
+        "lantern": {
+         "L": 5.6,
+         "S": 0.332,
+         "ringL": 15.1,
+         "ringS": 0.304,
+         "ratio": 0.369,
+         "dS": 0.028,
+         "foot": 0.935,
+         "contact": 0.495
+        },
+        "mooring_post": {
+         "L": 6.4,
+         "S": 0.25,
+         "ringL": 15.1,
+         "ringS": 0.273,
+         "ratio": 0.426,
+         "dS": -0.023,
+         "foot": 0.84,
+         "contact": 0.873
+        },
+        "jetty": {
+         "L": 11.2,
+         "S": 0.25,
+         "ringL": 12.1,
+         "ringS": 0.551,
+         "ratio": 0.925,
+         "dS": -0.301,
+         "foot": 0.453,
+         "contact": 1.038
+        },
+        "crate": {
+         "L": 7.6,
+         "S": 0.376,
+         "ringL": 15.9,
+         "ringS": 0.268,
+         "ratio": 0.477,
+         "dS": 0.107,
+         "foot": 0.267,
+         "contact": 1.095
+        },
+        "bench": {
+         "L": 17.5,
+         "S": 0.302,
+         "ringL": 9.3,
+         "ringS": 0.546,
+         "ratio": 1.88,
+         "dS": -0.245,
+         "foot": 1.099,
+         "contact": 1.325
+        },
+        "bush": {
+         "L": 6.5,
+         "S": 0.54,
+         "ringL": 9.2,
+         "ringS": 0.589,
+         "ratio": 0.704,
+         "dS": -0.049,
+         "foot": 0.703,
+         "contact": 1.018
+        },
+        "grass_clump": {
+         "L": 7.4,
+         "S": 0.473,
+         "ringL": 15,
+         "ringS": 0.485,
+         "ratio": 0.49,
+         "dS": -0.012,
+         "foot": 0.514,
+         "contact": 0.834
+        },
+        "reeds": null
+       },
+       "sprite": {
+        "L": 16.3,
+        "S": 0.484,
+        "ratio": 1.016,
+        "vsModel": 2.095
+       },
+       "spread": 1.629
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 7.8,
+          "S": 0.347,
+          "ringL": 16.8,
+          "ringS": 0.191,
+          "ratio": 0.466,
+          "dS": 0.156,
+          "foot": 0.355,
+          "contact": 1.038
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 15.2,
+          "ringS": 0.214,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.297,
+          "contact": 0.897
+         },
+         "lantern": {
+          "L": 5.6,
+          "S": 0.332,
+          "ringL": 15.6,
+          "ringS": 0.305,
+          "ratio": 0.356,
+          "dS": 0.027,
+          "foot": 0.833,
+          "contact": 0.536
+         },
+         "mooring_post": {
+          "L": 6.4,
+          "S": 0.25,
+          "ringL": 15.2,
+          "ringS": 0.273,
+          "ratio": 0.423,
+          "dS": -0.023,
+          "foot": 0.812,
+          "contact": 0.898
+         },
+         "jetty": {
+          "L": 11.3,
+          "S": 0.25,
+          "ringL": 12.4,
+          "ringS": 0.552,
+          "ratio": 0.91,
+          "dS": -0.302,
+          "foot": 0.453,
+          "contact": 1.019
+         },
+         "crate": {
+          "L": 7.7,
+          "S": 0.376,
+          "ringL": 16.1,
+          "ringS": 0.27,
+          "ratio": 0.475,
+          "dS": 0.106,
+          "foot": 0.284,
+          "contact": 1.119
+         },
+         "bench": {
+          "L": 17.5,
+          "S": 0.302,
+          "ringL": 9.4,
+          "ringS": 0.547,
+          "ratio": 1.862,
+          "dS": -0.245,
+          "foot": 1.08,
+          "contact": 1.335
+         },
+         "bush": {
+          "L": 6.5,
+          "S": 0.54,
+          "ringL": 9.6,
+          "ringS": 0.594,
+          "ratio": 0.676,
+          "dS": -0.054,
+          "foot": 0.641,
+          "contact": 1.073
+         },
+         "grass_clump": {
+          "L": 7.4,
+          "S": 0.473,
+          "ringL": 15,
+          "ringS": 0.485,
+          "ratio": 0.49,
+          "dS": -0.012,
+          "foot": 0.458,
+          "contact": 0.936
+         },
+         "reeds": null
+        },
+        "sprite": {
+         "L": 16.3,
+         "S": 0.484,
+         "ratio": 0.973,
+         "vsModel": 2.095
+        },
+        "spread": 1.656,
+        "delta": {
+         "spread": 0.027,
+         "tackle_box": {
+          "ratio": -0.021,
+          "dS": 0,
+          "foot": -0.004,
+          "contact": -0.034
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": -0.01
+         },
+         "lantern": {
+          "ratio": -0.013,
+          "dS": -0.001,
+          "foot": -0.102,
+          "contact": 0.041
+         },
+         "mooring_post": {
+          "ratio": -0.003,
+          "dS": 0,
+          "foot": -0.028,
+          "contact": 0.025
+         },
+         "jetty": {
+          "ratio": -0.015,
+          "dS": -0.001,
+          "foot": 0,
+          "contact": -0.019
+         },
+         "crate": {
+          "ratio": -0.002,
+          "dS": -0.001,
+          "foot": 0.017,
+          "contact": 0.024
+         },
+         "bench": {
+          "ratio": -0.018,
+          "dS": 0,
+          "foot": -0.019,
+          "contact": 0.01
+         },
+         "bush": {
+          "ratio": -0.028,
+          "dS": -0.005,
+          "foot": -0.062,
+          "contact": 0.055
+         },
+         "grass_clump": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.056,
+          "contact": 0.102
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.052,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.043,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0,
+         "dL": 0
+        }
+       }
+      }
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "preset": "low",
+     "mode": "low",
+     "water": "light",
+     "scenery": 87,
+     "tier": "phone"
+    },
+    "masks": {
+     "pieces": {
+      "tackle_box": {
+       "x": -0.5,
+       "z": -2.05,
+       "model": true,
+       "px": 243
+      },
+      "bait_bucket": {
+       "x": -0.55,
+       "z": -1.35,
+       "model": true,
+       "px": 29
+      },
+      "lantern": {
+       "x": -0.62,
+       "z": 0.4,
+       "model": true,
+       "px": 359
+      },
+      "mooring_post": {
+       "x": -1.05,
+       "z": -1.9,
+       "model": true,
+       "px": 125
+      },
+      "jetty": {
+       "x": 0,
+       "z": 0.25,
+       "model": true,
+       "px": 9403
+      },
+      "crate": {
+       "x": -1.75,
+       "z": 3.4,
+       "model": true,
+       "px": 2014
+      },
+      "bench": {
+       "x": -2.9,
+       "z": 4.6,
+       "model": true,
+       "px": 1153
+      },
+      "bush": {
+       "x": -23.65,
+       "z": 3.06,
+       "model": true,
+       "px": 693
+      },
+      "grass_clump": {
+       "x": 4.34,
+       "z": 4.9,
+       "model": true,
+       "px": 670
+      },
+      "reeds": {
+       "x": -13.29,
+       "z": -2.09,
+       "model": true,
+       "px": 914
+      }
+     },
+     "sprite": 458
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 36.6,
+         "S": 0.309,
+         "ringL": 61.4,
+         "ringS": 0.43,
+         "ratio": 0.596,
+         "dS": -0.121,
+         "foot": 0.575,
+         "contact": 1.036
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 64,
+         "ringS": 0.449,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.273,
+         "contact": 1.281
+        },
+        "lantern": {
+         "L": 31.2,
+         "S": 0.509,
+         "ringL": 75.6,
+         "ringS": 0.512,
+         "ratio": 0.413,
+         "dS": -0.003,
+         "foot": 0.934,
+         "contact": 0.646
+        },
+        "mooring_post": {
+         "L": 60.2,
+         "S": 0.52,
+         "ringL": 71.1,
+         "ringS": 0.476,
+         "ratio": 0.846,
+         "dS": 0.044,
+         "foot": 0.848,
+         "contact": 0.836
+        },
+        "jetty": {
+         "L": 51.7,
+         "S": 0.505,
+         "ringL": 77.4,
+         "ringS": 0.602,
+         "ratio": 0.669,
+         "dS": -0.097,
+         "foot": 0.474,
+         "contact": 0.873
+        },
+        "crate": {
+         "L": 41.1,
+         "S": 0.614,
+         "ringL": 72.3,
+         "ringS": 0.481,
+         "ratio": 0.568,
+         "dS": 0.132,
+         "foot": 0.371,
+         "contact": 1.075
+        },
+        "bench": {
+         "L": 78.7,
+         "S": 0.579,
+         "ringL": 59.1,
+         "ringS": 0.635,
+         "ratio": 1.331,
+         "dS": -0.056,
+         "foot": 1.011,
+         "contact": 1.021
+        },
+        "bush": {
+         "L": 39.5,
+         "S": 0.524,
+         "ringL": 56.9,
+         "ringS": 0.671,
+         "ratio": 0.695,
+         "dS": -0.148,
+         "foot": 0.638,
+         "contact": 0.919
+        },
+        "grass_clump": {
+         "L": 32,
+         "S": 0.724,
+         "ringL": 80.6,
+         "ringS": 0.602,
+         "ratio": 0.397,
+         "dS": 0.121,
+         "foot": 0.559,
+         "contact": 0.772
+        },
+        "reeds": {
+         "L": 40.3,
+         "S": 0.411,
+         "ringL": 78.7,
+         "ringS": 0.452,
+         "ratio": 0.512,
+         "dS": -0.042,
+         "foot": 0.413,
+         "contact": 1.311
+        }
+       },
+       "sprite": {
+        "L": 68.4,
+        "S": 0.706,
+        "ratio": 1.116,
+        "vsModel": 1.87
+       },
+       "spread": 1.21
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 36.6,
+          "S": 0.309,
+          "ringL": 63.3,
+          "ringS": 0.43,
+          "ratio": 0.577,
+          "dS": -0.121,
+          "foot": 0.577,
+          "contact": 1.004
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 65.2,
+          "ringS": 0.448,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.267,
+          "contact": 1.29
+         },
+         "lantern": {
+          "L": 31.2,
+          "S": 0.509,
+          "ringL": 78.7,
+          "ringS": 0.511,
+          "ratio": 0.396,
+          "dS": -0.002,
+          "foot": 0.851,
+          "contact": 0.691
+         },
+         "mooring_post": {
+          "L": 60.5,
+          "S": 0.52,
+          "ringL": 71.4,
+          "ringS": 0.476,
+          "ratio": 0.847,
+          "dS": 0.045,
+          "foot": 0.828,
+          "contact": 0.854
+         },
+         "jetty": {
+          "L": 51.9,
+          "S": 0.505,
+          "ringL": 78.5,
+          "ringS": 0.603,
+          "ratio": 0.662,
+          "dS": -0.097,
+          "foot": 0.475,
+          "contact": 0.861
+         },
+         "crate": {
+          "L": 41.6,
+          "S": 0.614,
+          "ringL": 73.6,
+          "ringS": 0.481,
+          "ratio": 0.564,
+          "dS": 0.132,
+          "foot": 0.396,
+          "contact": 1.097
+         },
+         "bench": {
+          "L": 78.7,
+          "S": 0.579,
+          "ringL": 59.9,
+          "ringS": 0.635,
+          "ratio": 1.314,
+          "dS": -0.056,
+          "foot": 0.947,
+          "contact": 1.083
+         },
+         "bush": {
+          "L": 39.5,
+          "S": 0.524,
+          "ringL": 62.6,
+          "ringS": 0.671,
+          "ratio": 0.632,
+          "dS": -0.148,
+          "foot": 0.534,
+          "contact": 1
+         },
+         "grass_clump": {
+          "L": 32.3,
+          "S": 0.723,
+          "ringL": 80.6,
+          "ringS": 0.602,
+          "ratio": 0.4,
+          "dS": 0.121,
+          "foot": 0.498,
+          "contact": 0.925
+         },
+         "reeds": {
+          "L": 40.3,
+          "S": 0.411,
+          "ringL": 79,
+          "ringS": 0.452,
+          "ratio": 0.51,
+          "dS": -0.042,
+          "foot": 0.413,
+          "contact": 1.306
+         }
+        },
+        "sprite": {
+         "L": 68.4,
+         "S": 0.706,
+         "ratio": 1.081,
+         "vsModel": 1.87
+        },
+        "spread": 1.199,
+        "delta": {
+         "spread": -0.011,
+         "tackle_box": {
+          "ratio": -0.019,
+          "dS": 0,
+          "foot": 0.002,
+          "contact": -0.032
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.006,
+          "contact": 0.009
+         },
+         "lantern": {
+          "ratio": -0.017,
+          "dS": 0.001,
+          "foot": -0.083,
+          "contact": 0.045
+         },
+         "mooring_post": {
+          "ratio": 0.001,
+          "dS": 0.001,
+          "foot": -0.02,
+          "contact": 0.018
+         },
+         "jetty": {
+          "ratio": -0.007,
+          "dS": 0,
+          "foot": 0.001,
+          "contact": -0.012
+         },
+         "crate": {
+          "ratio": -0.004,
+          "dS": 0,
+          "foot": 0.025,
+          "contact": 0.022
+         },
+         "bench": {
+          "ratio": -0.017,
+          "dS": 0,
+          "foot": -0.064,
+          "contact": 0.062
+         },
+         "bush": {
+          "ratio": -0.063,
+          "dS": 0,
+          "foot": -0.104,
+          "contact": 0.081
+         },
+         "grass_clump": {
+          "ratio": 0.003,
+          "dS": 0,
+          "foot": -0.061,
+          "contact": 0.153
+         },
+         "reeds": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.005
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.057,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.035,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.007,
+         "dL": 0.2
+        }
+       }
+      }
+     },
+     "dawn": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 30.7,
+         "S": 0.305,
+         "ringL": 47.1,
+         "ringS": 0.512,
+         "ratio": 0.653,
+         "dS": -0.207,
+         "foot": 0.596,
+         "contact": 1.052
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 51.5,
+         "ringS": 0.516,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.292,
+         "contact": 1.217
+        },
+        "lantern": {
+         "L": 26.3,
+         "S": 0.552,
+         "ringL": 61,
+         "ringS": 0.555,
+         "ratio": 0.431,
+         "dS": -0.003,
+         "foot": 0.913,
+         "contact": 0.674
+        },
+        "mooring_post": {
+         "L": 50.1,
+         "S": 0.585,
+         "ringL": 58.3,
+         "ringS": 0.506,
+         "ratio": 0.858,
+         "dS": 0.078,
+         "foot": 0.852,
+         "contact": 0.839
+        },
+        "jetty": {
+         "L": 40.8,
+         "S": 0.566,
+         "ringL": 65.8,
+         "ringS": 0.492,
+         "ratio": 0.62,
+         "dS": 0.074,
+         "foot": 0.467,
+         "contact": 0.867
+        },
+        "crate": {
+         "L": 33,
+         "S": 0.649,
+         "ringL": 55.1,
+         "ringS": 0.54,
+         "ratio": 0.599,
+         "dS": 0.109,
+         "foot": 0.389,
+         "contact": 1.066
+        },
+        "bench": {
+         "L": 60.9,
+         "S": 0.631,
+         "ringL": 44.8,
+         "ringS": 0.652,
+         "ratio": 1.36,
+         "dS": -0.021,
+         "foot": 1.061,
+         "contact": 1.009
+        },
+        "bush": {
+         "L": 30.7,
+         "S": 0.494,
+         "ringL": 42.5,
+         "ringS": 0.676,
+         "ratio": 0.723,
+         "dS": -0.182,
+         "foot": 0.662,
+         "contact": 0.921
+        },
+        "grass_clump": {
+         "L": 25.5,
+         "S": 0.723,
+         "ringL": 60,
+         "ringS": 0.63,
+         "ratio": 0.426,
+         "dS": 0.093,
+         "foot": 0.594,
+         "contact": 0.77
+        },
+        "reeds": {
+         "L": 31.9,
+         "S": 0.388,
+         "ringL": 62.1,
+         "ringS": 0.417,
+         "ratio": 0.514,
+         "dS": -0.029,
+         "foot": 0.421,
+         "contact": 1.291
+        }
+       },
+       "sprite": {
+        "L": 55.6,
+        "S": 0.738,
+        "ratio": 1.182,
+        "vsModel": 1.812
+       },
+       "spread": 1.162
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 30.7,
+          "S": 0.305,
+          "ringL": 48.6,
+          "ringS": 0.512,
+          "ratio": 0.632,
+          "dS": -0.207,
+          "foot": 0.598,
+          "contact": 1.019
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 52.5,
+          "ringS": 0.516,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.285,
+          "contact": 1.227
+         },
+         "lantern": {
+          "L": 26.3,
+          "S": 0.552,
+          "ringL": 63.5,
+          "ringS": 0.555,
+          "ratio": 0.415,
+          "dS": -0.003,
+          "foot": 0.839,
+          "contact": 0.717
+         },
+         "mooring_post": {
+          "L": 50.3,
+          "S": 0.581,
+          "ringL": 58.6,
+          "ringS": 0.506,
+          "ratio": 0.858,
+          "dS": 0.075,
+          "foot": 0.833,
+          "contact": 0.857
+         },
+         "jetty": {
+          "L": 40.9,
+          "S": 0.566,
+          "ringL": 66.6,
+          "ringS": 0.492,
+          "ratio": 0.614,
+          "dS": 0.074,
+          "foot": 0.467,
+          "contact": 0.855
+         },
+         "crate": {
+          "L": 33.4,
+          "S": 0.649,
+          "ringL": 56.2,
+          "ringS": 0.54,
+          "ratio": 0.595,
+          "dS": 0.109,
+          "foot": 0.418,
+          "contact": 1.087
+         },
+         "bench": {
+          "L": 60.9,
+          "S": 0.631,
+          "ringL": 45.4,
+          "ringS": 0.652,
+          "ratio": 1.343,
+          "dS": -0.021,
+          "foot": 0.994,
+          "contact": 1.069
+         },
+         "bush": {
+          "L": 30.7,
+          "S": 0.494,
+          "ringL": 46.7,
+          "ringS": 0.677,
+          "ratio": 0.657,
+          "dS": -0.183,
+          "foot": 0.554,
+          "contact": 1
+         },
+         "grass_clump": {
+          "L": 25.8,
+          "S": 0.723,
+          "ringL": 60,
+          "ringS": 0.63,
+          "ratio": 0.429,
+          "dS": 0.093,
+          "foot": 0.531,
+          "contact": 0.923
+         },
+         "reeds": {
+          "L": 31.9,
+          "S": 0.388,
+          "ringL": 62.4,
+          "ringS": 0.416,
+          "ratio": 0.512,
+          "dS": -0.029,
+          "foot": 0.421,
+          "contact": 1.286
+         }
+        },
+        "sprite": {
+         "L": 55.6,
+         "S": 0.738,
+         "ratio": 1.145,
+         "vsModel": 1.812
+        },
+        "spread": 1.174,
+        "delta": {
+         "spread": 0.012,
+         "tackle_box": {
+          "ratio": -0.021,
+          "dS": 0,
+          "foot": 0.002,
+          "contact": -0.033
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.007,
+          "contact": 0.01
+         },
+         "lantern": {
+          "ratio": -0.016,
+          "dS": 0,
+          "foot": -0.074,
+          "contact": 0.043
+         },
+         "mooring_post": {
+          "ratio": 0,
+          "dS": -0.003,
+          "foot": -0.019,
+          "contact": 0.018
+         },
+         "jetty": {
+          "ratio": -0.006,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.012
+         },
+         "crate": {
+          "ratio": -0.004,
+          "dS": 0,
+          "foot": 0.029,
+          "contact": 0.021
+         },
+         "bench": {
+          "ratio": -0.017,
+          "dS": 0,
+          "foot": -0.067,
+          "contact": 0.06
+         },
+         "bush": {
+          "ratio": -0.066,
+          "dS": -0.001,
+          "foot": -0.108,
+          "contact": 0.079
+         },
+         "grass_clump": {
+          "ratio": 0.003,
+          "dS": 0,
+          "foot": -0.063,
+          "contact": 0.153
+         },
+         "reeds": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.005
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.056,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.037,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.006,
+         "dL": 0.2
+        }
+       }
+      }
+     },
+     "dusk": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 21.8,
+         "S": 0.482,
+         "ringL": 34,
+         "ringS": 0.705,
+         "ratio": 0.641,
+         "dS": -0.223,
+         "foot": 0.644,
+         "contact": 1.078
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 41.4,
+         "ringS": 0.702,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.239,
+         "contact": 1.355
+        },
+        "lantern": {
+         "L": 20,
+         "S": 0.709,
+         "ringL": 43.9,
+         "ringS": 0.705,
+         "ratio": 0.456,
+         "dS": 0.004,
+         "foot": 1.152,
+         "contact": 0.617
+        },
+        "mooring_post": {
+         "L": 32.1,
+         "S": 0.738,
+         "ringL": 43.8,
+         "ringS": 0.65,
+         "ratio": 0.733,
+         "dS": 0.089,
+         "foot": 0.818,
+         "contact": 0.855
+        },
+        "jetty": {
+         "L": 34.2,
+         "S": 0.742,
+         "ringL": 50.2,
+         "ringS": 0.472,
+         "ratio": 0.681,
+         "dS": 0.27,
+         "foot": 0.587,
+         "contact": 0.841
+        },
+        "crate": {
+         "L": 26.7,
+         "S": 0.783,
+         "ringL": 44.2,
+         "ringS": 0.716,
+         "ratio": 0.605,
+         "dS": 0.066,
+         "foot": 0.452,
+         "contact": 1.101
+        },
+        "bench": {
+         "L": 51.5,
+         "S": 0.778,
+         "ringL": 33.8,
+         "ringS": 0.74,
+         "ratio": 1.525,
+         "dS": 0.039,
+         "foot": 1.06,
+         "contact": 1.14
+        },
+        "bush": {
+         "L": 27.3,
+         "S": 0.531,
+         "ringL": 31.4,
+         "ringS": 0.739,
+         "ratio": 0.87,
+         "dS": -0.208,
+         "foot": 0.779,
+         "contact": 0.915
+        },
+        "grass_clump": {
+         "L": 21.8,
+         "S": 0.78,
+         "ringL": 46.8,
+         "ringS": 0.736,
+         "ratio": 0.466,
+         "dS": 0.044,
+         "foot": 0.638,
+         "contact": 0.767
+        },
+        "reeds": {
+         "L": 26.6,
+         "S": 0.572,
+         "ringL": 49.2,
+         "ringS": 0.584,
+         "ratio": 0.54,
+         "dS": -0.011,
+         "foot": 0.425,
+         "contact": 1.293
+        }
+       },
+       "sprite": {
+        "L": 46.2,
+        "S": 0.842,
+        "ratio": 1.361,
+        "vsModel": 2.12
+       },
+       "spread": 1.209
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 21.8,
+          "S": 0.482,
+          "ringL": 35,
+          "ringS": 0.705,
+          "ratio": 0.622,
+          "dS": -0.223,
+          "foot": 0.647,
+          "contact": 1.046
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 42.1,
+          "ringS": 0.702,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.234,
+          "contact": 1.362
+         },
+         "lantern": {
+          "L": 20,
+          "S": 0.709,
+          "ringL": 46,
+          "ringS": 0.705,
+          "ratio": 0.436,
+          "dS": 0.004,
+          "foot": 1.039,
+          "contact": 0.667
+         },
+         "mooring_post": {
+          "L": 32.3,
+          "S": 0.737,
+          "ringL": 44,
+          "ringS": 0.65,
+          "ratio": 0.734,
+          "dS": 0.087,
+          "foot": 0.802,
+          "contact": 0.872
+         },
+         "jetty": {
+          "L": 34.3,
+          "S": 0.742,
+          "ringL": 50.9,
+          "ringS": 0.472,
+          "ratio": 0.673,
+          "dS": 0.27,
+          "foot": 0.587,
+          "contact": 0.829
+         },
+         "crate": {
+          "L": 27.1,
+          "S": 0.783,
+          "ringL": 45,
+          "ringS": 0.717,
+          "ratio": 0.601,
+          "dS": 0.066,
+          "foot": 0.475,
+          "contact": 1.122
+         },
+         "bench": {
+          "L": 51.5,
+          "S": 0.778,
+          "ringL": 34.2,
+          "ringS": 0.74,
+          "ratio": 1.507,
+          "dS": 0.038,
+          "foot": 1,
+          "contact": 1.2
+         },
+         "bush": {
+          "L": 27.3,
+          "S": 0.531,
+          "ringL": 34.5,
+          "ringS": 0.741,
+          "ratio": 0.792,
+          "dS": -0.21,
+          "foot": 0.651,
+          "contact": 0.996
+         },
+         "grass_clump": {
+          "L": 22,
+          "S": 0.78,
+          "ringL": 46.8,
+          "ringS": 0.736,
+          "ratio": 0.47,
+          "dS": 0.044,
+          "foot": 0.567,
+          "contact": 0.916
+         },
+         "reeds": {
+          "L": 26.6,
+          "S": 0.572,
+          "ringL": 49.4,
+          "ringS": 0.584,
+          "ratio": 0.538,
+          "dS": -0.011,
+          "foot": 0.425,
+          "contact": 1.288
+         }
+        },
+        "sprite": {
+         "L": 46.2,
+         "S": 0.842,
+         "ratio": 1.32,
+         "vsModel": 2.12
+        },
+        "spread": 1.24,
+        "delta": {
+         "spread": 0.031,
+         "tackle_box": {
+          "ratio": -0.019,
+          "dS": 0,
+          "foot": 0.003,
+          "contact": -0.032
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": 0.007
+         },
+         "lantern": {
+          "ratio": -0.02,
+          "dS": 0,
+          "foot": -0.113,
+          "contact": 0.05
+         },
+         "mooring_post": {
+          "ratio": 0.001,
+          "dS": -0.002,
+          "foot": -0.016,
+          "contact": 0.017
+         },
+         "jetty": {
+          "ratio": -0.008,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.012
+         },
+         "crate": {
+          "ratio": -0.004,
+          "dS": 0,
+          "foot": 0.023,
+          "contact": 0.021
+         },
+         "bench": {
+          "ratio": -0.018,
+          "dS": -0.001,
+          "foot": -0.06,
+          "contact": 0.06
+         },
+         "bush": {
+          "ratio": -0.078,
+          "dS": -0.002,
+          "foot": -0.128,
+          "contact": 0.081
+         },
+         "grass_clump": {
+          "ratio": 0.004,
+          "dS": 0,
+          "foot": -0.071,
+          "contact": 0.149
+         },
+         "reeds": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.005
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.055,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.041,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0.004,
+         "dL": 0.1
+        }
+       }
+      }
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "tackle_box": {
+         "L": 7.1,
+         "S": 0.341,
+         "ringL": 16.5,
+         "ringS": 0.186,
+         "ratio": 0.43,
+         "dS": 0.155,
+         "foot": 0.421,
+         "contact": 0.972
+        },
+        "bait_bucket": {
+         "L": null,
+         "S": null,
+         "ringL": 14.9,
+         "ringS": 0.218,
+         "ratio": null,
+         "dS": null,
+         "foot": 0.203,
+         "contact": 1.416
+        },
+        "lantern": {
+         "L": 5.7,
+         "S": 0.27,
+         "ringL": 21.2,
+         "ringS": 0.279,
+         "ratio": 0.268,
+         "dS": -0.01,
+         "foot": 0.681,
+         "contact": 0.615
+        },
+        "mooring_post": {
+         "L": 17.4,
+         "S": 0.216,
+         "ringL": 17.4,
+         "ringS": 0.275,
+         "ratio": 1.001,
+         "dS": -0.06,
+         "foot": 0.806,
+         "contact": 0.817
+        },
+        "jetty": {
+         "L": 11.9,
+         "S": 0.239,
+         "ringL": 15.9,
+         "ringS": 0.543,
+         "ratio": 0.749,
+         "dS": -0.304,
+         "foot": 0.392,
+         "contact": 0.889
+        },
+        "crate": {
+         "L": 8.8,
+         "S": 0.369,
+         "ringL": 17.3,
+         "ringS": 0.209,
+         "ratio": 0.511,
+         "dS": 0.161,
+         "foot": 0.283,
+         "contact": 1.078
+        },
+        "bench": {
+         "L": 17.6,
+         "S": 0.322,
+         "ringL": 14.1,
+         "ringS": 0.468,
+         "ratio": 1.244,
+         "dS": -0.146,
+         "foot": 0.863,
+         "contact": 1.023
+        },
+        "bush": {
+         "L": 7.4,
+         "S": 0.553,
+         "ringL": 13.9,
+         "ringS": 0.548,
+         "ratio": 0.532,
+         "dS": 0.005,
+         "foot": 0.464,
+         "contact": 0.92
+        },
+        "grass_clump": {
+         "L": 5.8,
+         "S": 0.564,
+         "ringL": 20.3,
+         "ringS": 0.431,
+         "ratio": 0.286,
+         "dS": 0.133,
+         "foot": 0.467,
+         "contact": 0.77
+        },
+        "reeds": {
+         "L": 8.4,
+         "S": 0.313,
+         "ringL": 17.5,
+         "ringS": 0.36,
+         "ratio": 0.479,
+         "dS": -0.047,
+         "foot": 0.387,
+         "contact": 1.366
+        }
+       },
+       "sprite": {
+        "L": 16.6,
+        "S": 0.515,
+        "ratio": 1.002,
+        "vsModel": 2.333
+       },
+       "spread": 1.533
+      },
+      "switches": {
+       "contactShadows=off": {
+        "applied": true,
+        "touched": 1,
+        "pieces": {
+         "tackle_box": {
+          "L": 7.1,
+          "S": 0.341,
+          "ringL": 17,
+          "ringS": 0.186,
+          "ratio": 0.417,
+          "dS": 0.155,
+          "foot": 0.423,
+          "contact": 0.944
+         },
+         "bait_bucket": {
+          "L": null,
+          "S": null,
+          "ringL": 15.2,
+          "ringS": 0.218,
+          "ratio": null,
+          "dS": null,
+          "foot": 0.198,
+          "contact": 1.423
+         },
+         "lantern": {
+          "L": 5.7,
+          "S": 0.273,
+          "ringL": 22.1,
+          "ringS": 0.28,
+          "ratio": 0.258,
+          "dS": -0.008,
+          "foot": 0.626,
+          "contact": 0.654
+         },
+         "mooring_post": {
+          "L": 17.4,
+          "S": 0.216,
+          "ringL": 17.5,
+          "ringS": 0.275,
+          "ratio": 0.997,
+          "dS": -0.06,
+          "foot": 0.789,
+          "contact": 0.833
+         },
+         "jetty": {
+          "L": 12,
+          "S": 0.24,
+          "ringL": 16.2,
+          "ringS": 0.544,
+          "ratio": 0.739,
+          "dS": -0.304,
+          "foot": 0.392,
+          "contact": 0.873
+         },
+         "crate": {
+          "L": 8.9,
+          "S": 0.368,
+          "ringL": 17.6,
+          "ringS": 0.21,
+          "ratio": 0.507,
+          "dS": 0.158,
+          "foot": 0.303,
+          "contact": 1.103
+         },
+         "bench": {
+          "L": 17.6,
+          "S": 0.322,
+          "ringL": 14.3,
+          "ringS": 0.47,
+          "ratio": 1.229,
+          "dS": -0.148,
+          "foot": 0.809,
+          "contact": 1.085
+         },
+         "bush": {
+          "L": 7.4,
+          "S": 0.553,
+          "ringL": 15.3,
+          "ringS": 0.55,
+          "ratio": 0.484,
+          "dS": 0.003,
+          "foot": 0.388,
+          "contact": 0.999
+         },
+         "grass_clump": {
+          "L": 5.9,
+          "S": 0.563,
+          "ringL": 20.3,
+          "ringS": 0.431,
+          "ratio": 0.289,
+          "dS": 0.132,
+          "foot": 0.418,
+          "contact": 0.921
+         },
+         "reeds": {
+          "L": 8.4,
+          "S": 0.313,
+          "ringL": 17.6,
+          "ringS": 0.36,
+          "ratio": 0.477,
+          "dS": -0.047,
+          "foot": 0.387,
+          "contact": 1.36
+         }
+        },
+        "sprite": {
+         "L": 16.6,
+         "S": 0.515,
+         "ratio": 0.972,
+         "vsModel": 2.333
+        },
+        "spread": 1.56,
+        "delta": {
+         "spread": 0.027,
+         "tackle_box": {
+          "ratio": -0.013,
+          "dS": 0,
+          "foot": 0.002,
+          "contact": -0.028
+         },
+         "bait_bucket": {
+          "ratio": 0,
+          "dS": 0,
+          "foot": -0.005,
+          "contact": 0.007
+         },
+         "lantern": {
+          "ratio": -0.01,
+          "dS": 0.002,
+          "foot": -0.055,
+          "contact": 0.039
+         },
+         "mooring_post": {
+          "ratio": -0.004,
+          "dS": 0,
+          "foot": -0.017,
+          "contact": 0.016
+         },
+         "jetty": {
+          "ratio": -0.01,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.016
+         },
+         "crate": {
+          "ratio": -0.004,
+          "dS": -0.003,
+          "foot": 0.02,
+          "contact": 0.025
+         },
+         "bench": {
+          "ratio": -0.015,
+          "dS": -0.002,
+          "foot": -0.054,
+          "contact": 0.062
+         },
+         "bush": {
+          "ratio": -0.048,
+          "dS": -0.002,
+          "foot": -0.076,
+          "contact": 0.079
+         },
+         "grass_clump": {
+          "ratio": 0.003,
+          "dS": -0.001,
+          "foot": -0.049,
+          "contact": 0.151
+         },
+         "reeds": {
+          "ratio": -0.002,
+          "dS": 0,
+          "foot": 0,
+          "contact": -0.006
+         },
+         "meanAbsLnRatio": null,
+         "meanAbsLnFoot": 0.056,
+         "sprite": {
+          "vsModel": 0,
+          "ratio": -0.03,
+          "S": 0
+         }
+        },
+        "frame": {
+         "changed": 0,
+         "dL": 0.1
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "base": "http://127.0.0.1:4201",
+ "date": "2026-11-25T08:29:31.287Z",
+ "viewport": {
+  "width": 960,
+  "height": 540
+ },
+ "plan": [
+  [
+   "contactShadows",
+   "off"
+  ]
+ ],
+ "stops": [
+  "day",
+  "dawn",
+  "dusk",
+  "night"
+ ]
+}
