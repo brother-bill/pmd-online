@@ -209,7 +209,7 @@ counts in `after/counts.json`. Doc 67 §14.10 says what changed.
 | Snow | [day](before/camp-3d-snow-day-start.jpg), [golden](before/camp-3d-snow-golden-start.jpg) | [day](after/camp-3d-snow-day-start.jpg), [golden](after/camp-3d-snow-golden-start.jpg) | — | 47 → 17, 40 → 9 | none | none (no lawn) | none (no lawn) |
 | Canyon | [day](before/camp-3d-canyon-day-start.jpg), [golden](before/camp-3d-canyon-golden-start.jpg) | [day](after/camp-3d-canyon-day-start.jpg), [golden](after/camp-3d-canyon-golden-start.jpg) | — | 47 → 8, 41 → 14 | 41 → 0 | 0 → 2,896 | 85,952 → 85,952 |
 | Spring | [day](before/camp-3d-spring-day-start.jpg), [golden](before/camp-3d-spring-golden-start.jpg) | [day](after/camp-3d-spring-day-start.jpg), [golden](after/camp-3d-spring-golden-start.jpg) | — | 121 → 67, 75 → 53 | 137 → 1 | 0 → 7,488 | 208,080 → 208,080 |
-| Garden | [day](shrub-builds/camp-3d-garden-day-start.jpg), [golden](shrub-builds/camp-3d-garden-golden-start.jpg) (shrub-builds) | [day](after/camp-3d-garden-day-start.jpg), [golden](after/camp-3d-garden-golden-start.jpg) | — | 176 → 119, 84 → 41 | 184 → 0 | 0 → 9,384 | 244,800 → 244,800 |
+| Garden | [day](shrub-builds/camp-3d-garden-day-start.jpg), [golden](shrub-builds/camp-3d-garden-golden-start.jpg) (shrub-builds) | [day](after/camp-3d-garden-day-start.jpg), [golden](after/camp-3d-garden-golden-start.jpg) | [day](after/camp-3d-garden-day-far.jpg), [golden](after/camp-3d-garden-golden-far.jpg) | 176 → 119, 84 → 41 | 184 → 6 | 0 → 9,384 | 244,800 → 244,800 |
 
 How to read the table:
 
