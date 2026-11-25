@@ -249,9 +249,9 @@ describe('Camp3dProps', () => {
         expect(counts.sign).toBe(true);
         const shadows = props.group.getObjectByName('camp-3d-shadows') as THREE.InstancedMesh;
         expect(shadows).toBeInstanceOf(THREE.InstancedMesh);
-        // The card and the box cast one, and the sign stands on one; the flower bed does not.
-        expect(counts.shadows).toBe(3);
-        expect(shadows.count).toBe(3);
+        // The card and the box cast one, and the house and the sign stand on one (#4819); the flower bed does not.
+        expect(counts.shadows).toBe(4);
+        expect(shadows.count).toBe(4);
         // The yard's two just over the flat square (an instance matrix is Float32).
         const blobs = props.blobs();
         for (const blob of blobs.slice(0, 2)) expect(blob.y).toBeCloseTo(flatHeight + CAMP_3D.view.shadowLift, 6);
@@ -1431,7 +1431,9 @@ describe('Camp3dProps — the room\'s heights and seats in the yard (owner playt
         expect(on.model?.id).toBe(decor.furnitureId);
         expect(on.model?.spot).toMatchObject({ on: host.instanceId, w: side, d: side });
         expect(on.model?.spot?.topH).toBeUndefined();
-        expect(on.piece).toMatchObject({ kind: 'card', surface: true, shadow: null });
+        // Its blob on the table's top, not on the ground under it (#4819).
+        expect(on.piece).toMatchObject({ kind: 'card', surface: true, shadow: { y: expect.any(Number) } });
+        expect(on.piece.kind === 'card' && on.piece.shadow!.y).toBeGreaterThan(0);
         // The same row on the ground stands on no host, filling its cell.
         const own = pieces.find(entry => entry.piece.instanceId === floor.instanceId)!;
         expect(own.model?.spot?.on).toBeUndefined();
@@ -1609,8 +1611,14 @@ describe('Camp3dProps: a yard model\'s contact shadow (owner 2026-11-23: "some p
         expect(blobs).toHaveLength(1);
         expect(blobs[0].x).toBeCloseTo(middle.x, 6);
         expect(blobs[0].z).toBeCloseTo(middle.z, 6);
-        // The picture's blob is at the front of its two-cell footprint: most of a cell off the model.
-        expect(picture.kind === 'card' && Math.abs(picture.shadow!.z - middle.z)).toBeGreaterThan(0.6 * HOME_3D.cellWorld);
+        // Over the model's visible base, reaching past it (#4819), on the ground under it.
+        const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+        const { reach } = HOME_3D.contactShadow.footprint;
+        expect(blobs[0].w).toBeCloseTo(size.x * reach, 6);
+        expect(blobs[0].d).toBeCloseTo(size.z * reach, 6);
+        expect(blobs[0].y).toBeCloseTo(model.position.y + CAMP_3D.view.shadowLift, 6);
+        // The picture's footprint is its two cells, reaching back from its contact line.
+        expect(picture.kind === 'card' && picture.shadow!.d).toBeCloseTo(2 * HOME_3D.cellWorld, 6);
         props.dispose();
     });
 });

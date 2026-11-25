@@ -549,8 +549,8 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         };
         const { scene, three } = build({ yard: many, graphics: graphicsPreset('low') });
         await run(scene);
-        // Thirty-six pieces and the road sign.
-        expect(scene.counts().shadows).toBe(37);
+        // Thirty-six pieces, the house and the road sign (#4819).
+        expect(scene.counts().shadows).toBe(38);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
         expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls);
         scene.dispose();

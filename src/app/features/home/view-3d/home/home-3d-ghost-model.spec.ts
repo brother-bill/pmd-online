@@ -263,7 +263,10 @@ describe('the room stands the ghost as it stands the placed piece', () => {
         const base = new THREE.Box3().setFromObject(cursor.ghostObject!).getCenter(new THREE.Vector3());
         expect(cursor.ghostShadow!.position.x).toBeCloseTo(base.x, 6);
         expect(cursor.ghostShadow!.position.z).toBeCloseTo(base.z, 6);
-        expect(picture!.z - base.z).toBeGreaterThan(0.6 * HOME_3D.cellWorld);
+        // Over the model's visible base, reaching past it (#4819), as the room lays the placed piece's.
+        const size = new THREE.Box3().setFromObject(cursor.ghostObject!).getSize(new THREE.Vector3());
+        expect(cursor.ghostShadow!.scale.x).toBeCloseTo(size.x * HOME_3D.contactShadow.footprint.reach, 6);
+        expect(cursor.ghostShadow!.scale.z).toBeCloseTo(size.z * HOME_3D.contactShadow.footprint.reach, 6);
         cursor.dispose();
         room.dispose();
     });
