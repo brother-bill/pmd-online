@@ -975,7 +975,9 @@ export const CAMP_3D = {
      * for the editor's chunk as `Camp3dEditor.fitDistance`, which only a
      * standing editor asks for. #1862's small decor then grew the measured
      * home folders under it, and the yard fit's one call is what kept it
-     * under; 6 B under the ceiling, so the next growth pays for itself);
+     * under, 6 B under the ceiling. 178,719 B once #1864's haze and height
+     * mist merged beside it, which paid for themselves and more by moving
+     * the Snow's snowfall into a chunk of its own);
      * 178,523 B (2026-11-24: the shared stage light rig,
      * `shared/lib/three/stage-look.ts`, which `CampLook` now composes,
      * parent #4819. +400 B over `main`'s 178,123 B that day. It was 406 B

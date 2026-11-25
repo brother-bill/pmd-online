@@ -199,7 +199,9 @@ spawn and route as they are.
   179,096 B, 104 B under the 179,200 B cap, and this branch measured
   179,818 B: the scene's opening methods, `StageSetCamera.openOn` and the
   library's `frontYaw` line cost 722 B. Two changes brought it under the cap
-  (179,194 B after #1862, which grew the measured home folders too):
+  (179,194 B after #1862, which grew the measured home folders too, and
+  178,719 B after #1864, whose snowfall chunk paid for its own haze and
+  more):
   - The opening's decision moved out of the scene into `CampOpening`, in
     `lib/camp-opening-shot.ts` with the rest of the shot's math. The spec
     does not count that folder. In a real build those bytes still ship in
