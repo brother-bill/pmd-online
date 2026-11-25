@@ -218,6 +218,7 @@ export async function createStagePost(
         const { autoClear } = renderer;
         const shadows = renderer.shadowMap.autoUpdate;
         cameraLayers.mask = camera.layers.mask;
+        const background = scene.background;
         try {
             renderer.autoClear = false;
             renderer.shadowMap.autoUpdate = false;
@@ -225,9 +226,9 @@ export async function createStagePost(
             renderer.clearDepth();
             const u = restoreMaterial.uniforms;
             u['tDepth'].value = sceneDepth;
-            const background = scene.background as THREE.Color | null;
-            u['uPaint'].value = background?.isColor ? 1 : 0;
-            if (background?.isColor) (u['uBackdrop'].value as THREE.Color).copy(background).convertLinearToSRGB();
+            const backdrop = (background as THREE.Color | null)?.isColor ? (background as THREE.Color) : null;
+            u['uPaint'].value = backdrop ? 1 : 0;
+            if (backdrop) (u['uBackdrop'].value as THREE.Color).copy(backdrop).convertLinearToSRGB();
             restoreQuad.render(renderer);
             const join = (node: THREE.Object3D) => {
                 if (node.layers.isEnabled(STAGE_POST_AFTER_LAYER)) return;
@@ -239,8 +240,11 @@ export async function createStagePost(
                 if ((node as THREE.Light).isLight) join(node);
             });
             camera.layers.set(STAGE_POST_AFTER_LAYER);
+            // A color background clears the canvas whatever `autoClear` says (three's `WebGLBackground`): held off for this draw.
+            scene.background = null;
             renderer.render(scene, camera);
         } finally {
+            scene.background = background;
             for (const node of onLayer.splice(0)) node.layers.disable(STAGE_POST_AFTER_LAYER);
             camera.layers.mask = cameraLayers.mask;
             renderer.autoClear = autoClear;
