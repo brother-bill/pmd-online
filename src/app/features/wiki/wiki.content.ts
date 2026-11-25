@@ -355,7 +355,8 @@ const IQ_SKILLS_INERT: Record<string, string> = {};
 
 /**
  * Skills that work as this game's closest version of the Explorers of Sky
- * rule. The table prints this text instead of the original's.
+ * rule. The table prints this text instead of the plain effect line
+ * (`IQ_SKILL_EFFECTS`), saying what was adapted.
  */
 const IQ_SKILLS_ADAPTED: Record<string, string> = {
     Escapist: 'At a quarter HP or less, it backs away from every foe it can see. A cornered Pokémon still fights.',

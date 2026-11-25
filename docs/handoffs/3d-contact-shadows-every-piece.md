@@ -2,7 +2,7 @@
 
 Fleet job 6985, parent #4819 (doc 79 §4 ranks 2 and 3, fix order 2). The
 design record, the numbers and the captures are in
-`docs/design/79-3d-look.md` §9 and `docs/review/3d-look/contact/`.
+`docs/design/79-3d-look.md` §10 and `docs/review/3d-look/contact/`.
 
 ## What changed
 
@@ -56,7 +56,7 @@ design record, the numbers and the captures are in
   pieces** in the camp, and the house and sign in the yard shell. A facade's
   footprint reaches back from its line.
 - **Tuning**: reach 1.4, core 0.6, exponent 3, peak 0.4. The crate (a model
-  filling its cell) grounds least, 2–3% (doc 79 §9). Raising reach or the
+  filling its cell) grounds least, 2–3% (doc 79 §10). Raising reach or the
   peak would ground it more and darken round the chest and the house as
   much. I left it.
 - **The probes appear once their chunk lands**, a moment after the view's
@@ -75,7 +75,7 @@ From `apps/pmd-online/`:
 - `pnpm run test`: 1672 files, 31,476 tests passed, 17 skipped.
 - Captures: `scripts/probe-3d-look.cjs` (`PROBE_PLAN=shipped`, camp and
   room, High and Low), before (`main` at fc3c7e09f) and after builds on this
-  box. See doc 79 §9.
+  box. See doc 79 §10.
 - Bench, Low and Medium, camp and room, before and after alternated twice
   on this box (`docs/review/3d-look/contact/bench.json`): room Low 44.5 →
   43.4 fps, Medium 26.9 → 26.3, draw calls unchanged (22, 25). The camp

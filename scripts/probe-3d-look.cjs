@@ -644,17 +644,20 @@ function framesPass(file) {
     console.log(`filled ${filled} frame deltas`);
 }
 
-if (process.argv[2] === '--frames') {
+if (require.main === module && process.argv[2] === '--frames') {
     framesPass(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
     process.exit(0);
 }
 
-if (process.argv[2] === '--table') {
+if (require.main === module && process.argv[2] === '--table') {
     table(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
     process.exit(0);
 }
 
-(async () => {
+module.exports = { luminance, saturation, round, diffMask, erode, meanOver, ringOver, footStep, measure, frameDelta, delta, pair, table };
+
+/** Run as a script; `probe-lake-look.cjs` requires it for the measures above. */
+if (require.main === module) (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     fs.mkdirSync(RAW, { recursive: true });
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-dev-shm-usage', '--mute-audio'] });

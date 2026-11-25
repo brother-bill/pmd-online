@@ -1,5 +1,5 @@
-import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
-import a11yConfig from '../../eslint.angular-a11y.config.mjs';
+import { createAngularConfig } from '@singularity/eslint-config';
+import a11yConfig from '@singularity/eslint-config/a11y';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 import noFeatureImport from './eslint-rules/no-feature-import.mjs';
 import noShellImport from './eslint-rules/no-shell-import.mjs';
@@ -11,7 +11,7 @@ import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
 import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
-import { libraryBoundaryPatterns } from '../../eslint-plugin/lib/library-boundary.mjs';
+import { libraryBoundaryPatterns } from '../../scripts/eslint/library-boundary.mjs';
 
 /** One plugin object: ESLint refuses a second definition of `pmd`. */
 const pmd = {

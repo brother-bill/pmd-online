@@ -2,11 +2,11 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/camp-biome.config';
+import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
-    BUSH_PALETTES, CONIFER_PALETTES, conifer, fern, leafClusterTexture, type CampCrowns,
+    BUSH_PALETTES, CONIFER_PALETTES, conifer, fern, leafClusterTexture, type CampCrowns, type ClumpAnchor, type CoverStand,
     OAK_PALETTES, oak, palette, rock, SHRUB_PALETTES, SHRUB_REACH, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
@@ -123,31 +123,6 @@ const GOLDEN = 0.6180339887498949;
 export function keptAtShare(i: number, share: number): boolean {
     if (share >= 1) return true;
     return (((i + 1) * GOLDEN) % 1) < share;
-}
-
-/**
- * The hedge rows' bushes (`cover.hedges`): along each painting-px polyline,
- * one every `spacing` world units from its first point to its last, at the
- * row's `scale`; `[x, z, scale]` in world units.
- */
-export function hedgeBushes(hedges: readonly CampBiomeHedge[], worldPerPx: number): [number, number, number][] {
-    const out: [number, number, number][] = [];
-    for (const hedge of hedges) {
-        const pts = hedge.points.map(([x, y]) => [x * worldPerPx, y * worldPerPx] as const);
-        let carry = 0;
-        for (let i = 1; i < pts.length; i++) {
-            const [ax, az] = pts[i - 1];
-            const [bx, bz] = pts[i];
-            const length = Math.hypot(bx - ax, bz - az);
-            let at = carry;
-            for (; at <= length; at += hedge.spacing) {
-                const t = length > 0 ? at / length : 0;
-                out.push([ax + (bx - ax) * t, az + (bz - az) * t, hedge.scale]);
-            }
-            carry = at - length;
-        }
-    }
-    return out;
 }
 
 /**
@@ -444,77 +419,65 @@ export class CampFoliage {
         const fernGeometry = fern(4);
         this.fernShape = shapeOf(fernGeometry);
         this.ferns = this.add('ferns', instanced(fernGeometry, this.materials.plants, fernsAt.length, true, true), true);
-        for (const [x, z] of fernsAt) {
+        const { view } = biome.forest;
+        /** On the camera's side of the camp (`forest.view.toward`), within `within` off its edge: the lens's lane. */
+        const inLane = (x: number, z: number, within = cover.clumps?.thin.within ?? 0): boolean => {
+            const toward = (z - world.centre.z) / Math.max(Math.hypot(x - world.centre.x, z - world.centre.z), 1e-6);
+            return toward > view.toward && world.campDistance(x, z) < within;
+        };
+        fernsAt.forEach(([x, z], i) => {
             const s = 0.9 + rng() * 0.8;
             const matrix = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
-            this.fernsPlaced.push({ matrix, colour: new THREE.Color().setScalar(0.85 + rng() * 0.3).multiply(coverTint(this.tintRng)) });
-        }
+            const colour = new THREE.Color().setScalar(0.85 + rng() * 0.3).multiply(coverTint(this.tintRng));
+            // A camp grown in clumps thins its ferns where they crowd the view, after their draws are spent.
+            const thin = cover.clumps?.thin;
+            if (thin && !keptAtShare(i, inLane(x, z) ? thin.lane.ferns : thin.rest.ferns)) return;
+            this.fernsPlaced.push({ matrix, colour });
+        });
 
         // A bush or a boulder inside the camp keeps its footprint on the bank (`bankFootprint`
         // × its scale each way), so none overhangs ground the walker stands on.
         const onBankAround = (x: number, z: number, r: number): boolean => r <= 0 || world.campDistance(x, z) > 0
             || [[r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => world.campDistance(x + dx, z + dz) > 0 || world.onBank(x + dx, z + dz));
         // Off the camp's edge on the camera's side, a walled camp keeps its boulders and shrubs out of the lens (`viewClear`).
-        const { view } = biome.forest;
         const inView = (x: number, z: number): boolean => {
             if (cover.viewClear <= 0) return false;
             const edge = world.campDistance(x, z);
             const toward = (z - world.centre.z) / Math.max(Math.hypot(x - world.centre.x, z - world.centre.z), 1e-6);
             return edge > 0 && edge < cover.viewClear && toward > view.toward;
         };
+        const bushPalettes = palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES;
+        // The scattered bushes, drawn from the cover's stream: a camp that grows them in clumps
+        // (`cover.clumps`) still spends these draws, so its rocks stand where they did.
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
-        const hedgesAt = hedgeBushes(cover.hedges ?? [], world.field.worldPerPx);
-        (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
-            const geometry = scatterOf.crowns.bush(11 + v, pal);
-            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, bushesAt.length + hedgesAt.length, true, false), true));
-            this.bushMax.push(0);
-            this.bushShapes.push(shapeOf(geometry));
-            this.bushMatrices.push([]);
-            this.hedgeMatrices.push([]);
-            this.bushTints.push([]);
-            this.hedgeTints.push([]);
-        });
-        // The hedge rows first: each bush on its wall, a variant in turn, never thinned.
-        // Turned by the golden angle, not the scatter's draw, so the rows never shift the scatter.
-        hedgesAt.forEach(([x, z, s], i) => {
-            const v = i % this.bushes.length;
-            const matrix = compose(x, world.heightAt(x, z) - 0.05, z, (i * 2.399963) % (Math.PI * 2), s);
-            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length, matrix);
-            this.hedgeMatrices[v].push(matrix);
-            this.hedgeTints[v].push(coverTint(this.tintRng));
-        });
-        if (hedgesAt.length > 0) {
-            const pal = (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES)[0];
-            this.hedgeSolid = this.add('hedge-solid', instanced(scatterOf.crowns.solidBush(7, pal), this.materials.rock, hedgesAt.length, false, true), false);
-            this.hedgeMatrices.flat().forEach((matrix, i) => this.hedgeSolid!.setMatrixAt(i, matrix));
-        }
+        const scattered: { x: number; z: number; v: number; s: number; turn: number }[] = [];
         for (const [x, z] of bushesAt) {
-            const v = Math.floor(rng() * this.bushes.length);
+            const v = Math.floor(rng() * bushPalettes.length);
             const s = 0.9 + rng() * 0.9;
             if (!onBankAround(x, z, s * cover.bankFootprint)) continue;
-            const matrix = compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s);
-            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length + this.bushMax[v]++, matrix);
-            this.bushMatrices[v].push(matrix);
-            this.bushTints[v].push(coverTint(this.tintRng));
+            scattered.push({ x, z, v, s, turn: rng() * Math.PI * 2 });
         }
+        const clumps = cover.clumps;
 
-        this.bushKinds = this.bushes.length;
-        this.placeShrubs(scaled(cover.shrubs), scatterOf, (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
-
-        const rockMax = scaled(cover.rocks) + cover.pondRocks + standIns.length;
-        for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
-            const geometry = rock(seed, moss && cover.moss, cover.rockColour, cover.capColour);
-            this.rocks.push(this.add(`rock:${seed - 1}`, instanced(geometry, this.materials.rock, rockMax, true, true), false));
-            this.rockPlaced.push([]);
-        }
+        // The rocks are placed before the clumps, which stand by them; their draws are added after the shrubs'.
+        for (let v = 0; v < 4; v++) this.rockPlaced.push([]);
         const putRock = (x: number, z: number, s: number, v: number, sink: number, pond: boolean) => {
             this.rockPlaced[v].push({ matrix: compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s), pond });
         };
+        // The scattered rocks a clump may stand by (`cover.clumps`), and whether each is kept.
+        const rockAnchors: ClumpAnchor[] = [];
+        let rocksSeen = 0;
         for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && world.fallAt(x, z) === 0 && wild(x, z) && !inView(x, z))) {
             const s = cover.rockScale.min + rng() * cover.rockScale.spread;
             const v = Math.floor(rng() * 4);
             if (!onBankAround(x, z, s * cover.bankFootprint)) continue;
             putRock(x, z, s, v, 0.12, false);
+            // Thinned where it crowds the view, by place order, after its draws are spent.
+            if (clumps && !keptAtShare(rocksSeen++, inLane(x, z) ? clumps.thin.lane.rocks : clumps.thin.rest.rocks)) {
+                this.rockPlaced[v].pop();
+                continue;
+            }
+            rockAnchors.push({ x, z, r: s * STAND_IN_REACH });
         }
         const { pond } = world;
         for (let i = 0; i < cover.pondRocks; i++) {
@@ -524,6 +487,70 @@ export class CampFoliage {
         // A capped variant (moss, or the biome's snow), sized so its widest
         // reach (~1.4 of its scale across the narrow way) stays on its box.
         standIns.forEach((standIn, i) => putRock(standIn.x, standIn.z, standIn.r / STAND_IN_REACH, i % 3, 0.12, true));
+
+        const hedgesAt = scatterOf.crowns.hedges(cover.hedges ?? [], world.field.worldPerPx);
+        const bushGeometries = bushPalettes.map((pal, v) => scatterOf.crowns.bush(11 + v, pal));
+        const bushShapes = bushGeometries.map(geometry => shapeOf(geometry));
+        // The clumps (`cover.clumps`), from a stream of the camp's own: the palette bushes, then the shrubs.
+        const shrubKinds = clumps && cover.shrubs > 0 ? (Object.keys(SHRUB_PALETTES) as ShrubKind[]) : [];
+        const laid = clumps
+            ? scatterOf.crowns.clumps({
+                world,
+                seed: scatterOf.seed ?? 'forest',
+                row: clumps,
+                count: scaled(clumps.count),
+                bushReaches: bushShapes.map(shape => shape.r),
+                shrubKinds,
+                hedges: cover.hedges ?? [],
+                trees: this.placed.flatMap((list, v) => list.map(tree => boundAt(this.treeShapes[v][0], tree.matrix))),
+                rocks: rockAnchors,
+                open: (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z) && clearOfKeepOut(scatterOf.keepOut ?? [], x, z),
+                inLane,
+            })
+            : null;
+        const bushesPlaced = laid ? laid.bushes : scattered.map(p => ({ ...p, sy: p.s }));
+        bushGeometries.forEach((geometry, v) => {
+            const max = hedgesAt.filter(p => p.v % bushPalettes.length === v).length + bushesPlaced.filter(p => p.v === v).length;
+            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, max, true, false), true));
+            this.bushMax.push(0);
+            this.bushShapes.push(bushShapes[v]);
+            this.bushMatrices.push([]);
+            this.hedgeMatrices.push([]);
+            this.bushTints.push([]);
+            this.hedgeTints.push([]);
+        });
+        // The hedge rows first: each plant on its wall's line, never thinned (`hedgePlants`).
+        for (const plant of hedgesAt) {
+            const v = plant.v % this.bushes.length;
+            const matrix = compose(plant.x, world.heightAt(plant.x, plant.z) - 0.05, plant.z, plant.turn, plant.s, plant.sy);
+            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length, matrix);
+            this.hedgeMatrices[v].push(matrix);
+            this.hedgeTints[v].push(coverTint(this.tintRng));
+        }
+        if (hedgesAt.length > 0) {
+            this.hedgeSolid = this.add('hedge-solid', instanced(scatterOf.crowns.solidBush(7, bushPalettes[0]), this.materials.rock, hedgesAt.length, false, true), false);
+            this.hedgeMatrices.flat().forEach((matrix, i) => this.hedgeSolid!.setMatrixAt(i, matrix));
+        }
+        for (const { x, z, v, s, sy, turn } of bushesPlaced) {
+            const matrix = compose(x, world.heightAt(x, z) - 0.05, z, turn, s, sy);
+            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length + this.bushMax[v]++, matrix);
+            this.bushMatrices[v].push(matrix);
+            this.bushTints[v].push(coverTint(this.tintRng));
+        }
+
+        this.bushKinds = this.bushes.length;
+        if (laid) {
+            // The meadows' specimen shrubs, then each kind's clump plants (`layoutClumps`).
+            this.addShrubs(scatterOf, shrubKinds, (_, k) => laid.shrubs[k]);
+        } else {
+            this.placeShrubs(scaled(cover.shrubs), scatterOf, (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
+        }
+
+        const rockMax = scaled(cover.rocks) + cover.pondRocks + standIns.length;
+        for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
+            const geometry = rock(seed, moss && cover.moss, cover.rockColour, cover.capColour);
+            this.rocks.push(this.add(`rock:${seed - 1}`, instanced(geometry, this.materials.rock, rockMax, true, true), false));
+        }
         // Room for a contact under every bush, shrub and fern at once: the mesh never grows, so the AO list holds it.
         const contactsMax = this.bushes.reduce((sum, _, v) => sum + this.bushMatrices[v].length + this.hedgeMatrices[v].length, 0) + this.fernsPlaced.length;
         this.contacts = new ContactShadows('camp-3d-cover-contacts', CAMP_3D.cover.contact.alpha, contactsMax);
@@ -822,13 +849,7 @@ export class CampFoliage {
         const rng = mulberry32(hashString(`camp-3d-shrubs:${scatterOf.seed ?? 'forest'}`));
         const keepOut = scatterOf.keepOut ?? [];
         const kinds = Object.keys(SHRUB_PALETTES) as ShrubKind[];
-        const own = this.biome.forest.palettes?.shrubs;
-        const firsts = kinds.map((kind, k) => {
-            const geometry = scatterOf.crowns.shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
-            // Its footprint is the kind's pinned reach (the build is held inside it), so the scatter never moves with a build.
-            return { geometry, shape: { ...shapeOf(geometry), r: SHRUB_REACH[kind] } };
-        });
-        const accepted: [number, number, number, number, number][] = [];
+        const accepted: { x: number; z: number; v: number; s: number; turn: number }[] = [];
         for (let i = 0; i < max * 8 && accepted.length < max; i++) {
             const a = rng() * Math.PI * 2;
             const rr = Math.sqrt(rng()) * this.biome.cover.reach;
@@ -837,21 +858,39 @@ export class CampFoliage {
             const v = Math.floor(rng() * kinds.length);
             const s = 0.8 + rng() * 0.5;
             const turn = rng() * Math.PI * 2;
-            const r = firsts[v].shape.r * s;
+            // Its footprint is the kind's pinned reach (the build is held inside it), so the scatter never moves with a build.
+            const r = SHRUB_REACH[kinds[v]] * s;
             const clear = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]
                 .every(([dx, dz]) => ground(x + dx, z + dz) && clearOfKeepOut(keepOut, x + dx, z + dz));
-            if (clear) accepted.push([x, z, v, s, turn]);
+            if (clear) accepted.push({ x, z, v, s, turn });
         }
-        firsts.forEach(({ geometry, shape }, k) => {
-            const mine = accepted.filter(([, , v]) => v === k);
-            const mesh = this.add(`shrub:${kinds[k]}`, instanced(geometry, this.materials.bush, mine.length, true, false), true);
-            const matrices = mine.map(([x, z, , s, turn]) => compose(x, world.heightAt(x, z) - 0.05, z, turn, s));
+        this.addShrubs(scatterOf, kinds, kind => accepted.filter(p => kinds[p.v] === kind).map(p => ({ ...p, sy: p.s })));
+    }
+
+    /**
+     * One instanced draw per shrub kind (`camp-3d-shrub:<kind>`), in the
+     * camp's own palette, standing the plants `of` gives it in that order:
+     * drawn with the bushes, as extra variants past `bushKinds`.
+     */
+    private addShrubs(
+        scatterOf: CampFoliageScatter,
+        kinds: readonly ShrubKind[],
+        of: (kind: ShrubKind, k: number) => readonly CoverStand[],
+    ): void {
+        const { world } = this;
+        const own = this.biome.forest.palettes?.shrubs;
+        kinds.forEach((kind, k) => {
+            const geometry = scatterOf.crowns.shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
+            const mine = of(kind, k);
+            const mesh = this.add(`shrub:${kind}`, instanced(geometry, this.materials.bush, mine.length, true, false), true);
+            const matrices = mine.map(({ x, z, s, sy, turn }) => compose(x, world.heightAt(x, z) - 0.05, z, turn, s, sy));
             matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
             this.bushTints.push(matrices.map(() => coverTint(this.tintRng)));
             this.hedgeTints.push([]);
             this.bushes.push(mesh);
             this.bushMax.push(matrices.length);
-            this.bushShapes.push(shape);
+            // Its footprint is the kind's pinned reach (the build is held inside it), so the scatter never moves with a build.
+            this.bushShapes.push({ ...shapeOf(geometry), r: SHRUB_REACH[kind] });
             this.bushMatrices.push(matrices);
             this.hedgeMatrices.push([]);
         });

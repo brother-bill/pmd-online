@@ -10,7 +10,7 @@ import type { SceneWalker } from './live-walker';
  * district scene: Phaser flips the current scene at `init`, the scene still
  * holds the walker its last shutdown destroyed, and the new one is built
  * later in `onCreate`. `requirePlayerPos` / `waitForPlayerControl`
- * (`libs/pmd-capture`) take the first answer that is not null, so the dead
+ * (`libs/pmd-shared/pmd-capture`) take the first answer that is not null, so the dead
  * walker has to read as no walker. The café's door-to-door e2e landed "at
  * (160,672)" in the 2026-11-07 nightly on exactly that read.
  */

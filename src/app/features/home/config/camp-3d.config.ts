@@ -974,7 +974,21 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 179,194 B (2026-11-25: the opening shot on the leader and
+     * Measured 176,037 B (2026-11-25, the headroom ticket: 2,945 B under
+     * `main`'s 178,982 B by the spec's own measure, 3,163 B under this
+     * ceiling. The hover outline's hull and ring, `ObjectOutline`, about
+     * 2.1 KB, left for the editor's chunk, which the camp asks for after
+     * its first drawn frame, long before a walk reaches a prompt; it now
+     * stands in `object-outline-rings.ts`, a file of its own, because a
+     * bundler puts a whole file in one chunk and the props still read
+     * `isOutlineMesh` from `object-outline.ts`. The dig target, the
+     * watering and the emote particles, about 0.8 KB, followed it into that
+     * chunk. The next heaviest code the first frame never runs: the
+     * editor mode's surface rules, `home-3d-editor-surface.ts`, ~0.9 KB,
+     * and the pointer verbs, `home-3d-input.ts`, ~0.9 KB, both read in
+     * step by the view's own signals, so neither is a cheap move; the
+     * Spring's light column, ~0.4 KB, which every exit's shaft builds on);
+     * 179,194 B (2026-11-25: the opening shot on the leader and
      * the home's front, owner 2026-11-24, option B of the door ticket: the
      * scene's hookup and `StageSetCamera.openOn`, its math in
      * `lib/camp-opening-shot.ts`. `main` measured 179,096 B that morning

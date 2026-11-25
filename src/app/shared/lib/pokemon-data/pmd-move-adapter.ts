@@ -4,6 +4,7 @@ import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType, PMDVfxAnch
 import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
+import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { getCanonMoveRange } from './pmd-canon-ranges';
 import { pmdGenerations as gens } from './pmd-generations';
 import {
@@ -205,7 +206,7 @@ function inferParticleKey(move: Move): string {
  *   3. classifyMove — dex-signal heuristics for moves PMD never shipped
  */
 function adaptMove(move: Move): PMDMove {
-    // Generated EoS import (PP / sure-hit accuracy / description) is the base
+    // Generated EoS import (PP / sure-hit accuracy, facts only) is the base
     // layer; a hand-authored override for the same move always wins.
     const override = { ...PMD_MOVE_DATA[move.id], ...PMD_MOVE_OVERRIDES[move.id] };
     const canon = getCanonMoveRange(move.id);
@@ -289,9 +290,9 @@ function createTackleFallback(moveName: string): PMDMove {
  * One move's facts as fields, for a panel that labels each one (the army
  * picker's move details, `app-move-details`). The numbers are the
  * PMD-adapted move's, as `getPMDMove` resolves it; an accuracy of 0 is a
- * sure hit. `description` is registry English, PMD's own line where the
- * game had one and the mainline shortDesc otherwise, and undefined when
- * neither knows the move.
+ * sure hit. `description` is registry English: this game's own line
+ * (pmd-move-descriptions.ts) where it has one, the mainline shortDesc
+ * otherwise, and undefined when neither knows the move.
  */
 export interface MoveDetails {
     readonly name: string;
@@ -307,11 +308,10 @@ export interface MoveDetails {
 
 export function moveDetails(moveName: string, genNum = 9): MoveDetails {
     const m = getPMDMove(moveName, genNum);
-    // Prefer the PMD-authentic description; fall back to the mainline @pkmn
-    // shortDesc (covers the J–R moves the reference truncated, and gen-5+ moves
-    // the classic PMD list never had).
-    const pmdDesc =
-        PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DATA[m.id]?.pmdDescription;
+    // Prefer this game's own line (a hand override, then the hand-written
+    // table); fall back to the mainline @pkmn shortDesc for the moves the
+    // table does not cover (mostly gen-5+ moves the classic PMD list never had).
+    const pmdDesc = PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DESCRIPTIONS[m.id];
     const description = pmdDesc ?? gens.get(genNum).moves.get(moveName)?.shortDesc;
     return {
         name: m.name,

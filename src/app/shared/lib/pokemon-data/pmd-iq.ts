@@ -1,4 +1,5 @@
-import { IQ_SKILLS, IQ_GROUPS, type IqSkill } from './pmd-iq-data.generated';
+import { IQ_SKILL_ROWS, IQ_GROUPS, type IqSkillRow } from './pmd-iq-data.generated';
+import { IQ_SKILL_EFFECTS } from './pmd-iq-effects';
 
 /**
  * PMD IQ groups + skill unlocking (doc 16; data from docs/faq/iq skill.txt).
@@ -11,8 +12,15 @@ import { IQ_SKILLS, IQ_GROUPS, type IqSkill } from './pmd-iq-data.generated';
  * Darkrai) are never synthesised for newer mons.
  */
 
-export type { IqSkill };
-export { IQ_SKILLS };
+/** A skill's facts (generated) with its effect line (hand-written, pmd-iq-effects.ts). */
+export interface IqSkill extends IqSkillRow {
+    effect: string;
+}
+
+export const IQ_SKILLS: readonly IqSkill[] = IQ_SKILL_ROWS.map(row => ({
+    ...row,
+    effect: IQ_SKILL_EFFECTS[row.name] ?? '',
+}));
 
 /** Egg group → IQ group, role-matched. Deterministic; used only for #494+. */
 const EGG_GROUP_TO_IQ: Record<string, string> = {

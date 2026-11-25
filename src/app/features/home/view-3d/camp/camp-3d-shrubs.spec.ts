@@ -123,8 +123,10 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
         const other = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'cliff', keepOut, crowns: CAMP_CROWNS });
         other.applyGraphics(graphicsPreset('ultra'));
         expect(placed(other)).not.toEqual(all);
-        // The bushes, ferns and rocks are the cover stream's, untouched by the shrubs' seed.
-        expect({ ...other.counts(), shrubs: 0 }).toEqual({ ...foliage.counts(), shrubs: 0 });
+        // The ferns and rocks are the cover stream's, untouched by the camp's seed; the Forest's
+        // bushes and shrubs are its clumps since #4818, from that seed (`camp-3d-clumps.ts`).
+        const stream = ({ nearTrees, farTrees, ferns, rocks }: ReturnType<CampFoliage['counts']>) => ({ nearTrees, farTrees, ferns, rocks });
+        expect(stream(other.counts())).toEqual(stream(foliage.counts()));
         for (const f of [again, other]) f.dispose();
     });
 

@@ -82,11 +82,11 @@ From `apps/pmd-online`:
   `--no-cache`), with no warnings in the changed files.
   `pnpm run lint:spelling`: passed after this note.
 - `pnpm run typecheck`: passed on all five projects. That needed the
-  superproject's current `libs/pmd-contracts`. This checkout's superproject
+  superproject's current `libs/pmd-shared/pmd-contracts`. This checkout's superproject
   (90459c102) predates singularity #1782, so `pmd-online`'s own `main` fails
   typecheck here on `minecraft-link-parse.ts` and `minecraft-link.store.ts`
   ("has no exported member `MinecraftAccountLinkAssociation`"). For the
-  checks, `libs/pmd-contracts` was checked out from the superproject's
+  checks, `libs/pmd-shared/pmd-contracts` was checked out from the superproject's
   `origin/main` and built, then restored and rebuilt afterward. Nothing
   outside `apps/pmd-online` is part of this change.
 - `pnpm run test` (once, over that same library): 1,665 files, 30,205

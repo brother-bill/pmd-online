@@ -94,5 +94,5 @@ stage.
 The worktree had no generated `@singularity/contracts` Angular client and a
 stale `pmd-contracts` dist. Typecheck needed `pnpm run generate:contracts`
 from the superproject root, then `pnpm run build` in `libs/contracts`
-(after `rm -rf libs/pmd-contracts/dist` and its turbo build). Both outputs
+(after `rm -rf libs/pmd-shared/pmd-contracts/dist` and its turbo build). Both outputs
 are gitignored.

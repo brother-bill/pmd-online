@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(APP, 'package.json'));
 const { chromium } = require(resolve(APP, '../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(resolve(APP, '../../libs/pmd-capture/dist/automation/index.js'));
+const auto = require(resolve(APP, '../../libs/pmd-shared/pmd-capture/dist/automation/index.js'));
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || '.';

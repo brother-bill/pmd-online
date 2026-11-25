@@ -1,13 +1,8 @@
 import * as THREE from 'three';
 
-import type { PlotFacts } from '../../services/plot-scene-source';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
-import type { CampBiomeHedge } from '../../config/camp-biome.config';
-import { hedgeBushes, type FoliageKeepOut } from './camp-3d-foliage';
-
-/** A palette bush's reach at scale 1 (`bush()`'s widest leaf card off its axis; the spec measures it). */
-export const HEDGE_BUSH_REACH = 0.61;
+import type { FoliageKeepOut } from './camp-3d-foliage';
 
 /**
  * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):
@@ -20,35 +15,6 @@ export const HEDGE_BUSH_REACH = 0.61;
 /** Does a setting draw the wild flowers? From `CAMP_3D.wildFlowers.fromDensity` of foliage density up. */
 export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDensity'>): boolean {
     return settings.foliageDensity >= CAMP_3D.wildFlowers.fromDensity;
-}
-
-/**
- * Where no wild flower stands (operator review, 2026-11-23: bellflowers
- * stood on the plot-sale signs and on the road sign by the walker's
- * arrival): a circle of `CAMP_3D.wildFlowers.stationClear` round every walk-up
- * and arrival point of the map (`PlotFacts.stations`), the road sign and
- * Sudowoodo's stand, and round each way off's
- * trigger that far past its corners; and `hedgeClear` past the reach of
- * each bush of the biome's hedge rows (`cover.hedges`, the Garden's), so a
- * bed's singles stand beside a hedge, never in it. World units; `worldPerPx`
- * the field's.
- */
-export function campFlowerKeepOut(
-    facts: Pick<PlotFacts, 'stations' | 'sign' | 'wares' | 'exits'>,
-    worldPerPx: number,
-    hedges: readonly CampBiomeHedge[] = [],
-): FoliageKeepOut[] {
-    const r = CAMP_3D.wildFlowers.stationClear;
-    const points = [...(facts.stations ?? []), ...(facts.sign ? [facts.sign] : []), ...(facts.wares ? [facts.wares] : [])];
-    const out: FoliageKeepOut[] = points.map(point => ({ x: point.x * worldPerPx, z: point.y * worldPerPx, r }));
-    for (const { trigger } of facts.exits ?? []) {
-        const half = Math.hypot(trigger.w, trigger.h) / 2;
-        out.push({ x: (trigger.x + trigger.w / 2) * worldPerPx, z: (trigger.y + trigger.h / 2) * worldPerPx, r: half * worldPerPx + r });
-    }
-    for (const [x, z, scale] of hedgeBushes(hedges, worldPerPx)) {
-        out.push({ x, z, r: HEDGE_BUSH_REACH * scale + CAMP_3D.wildFlowers.hedgeClear });
-    }
-    return out;
 }
 
 /** What the scene asks of the wild flowers once their chunk has landed (`CampWildFlowers`). */

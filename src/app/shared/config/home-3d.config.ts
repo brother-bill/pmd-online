@@ -504,7 +504,11 @@ export const HOME_3D = {
      * 172 KB since the room and the yard stand on the shared light rig
      * (#4819's room ticket, 2026-11-25: `StageLightRig`, ACES and the
      * hemisphere fill): main measured 174,791 B just before, 175,919 B
-     * after, 815 B over 171.
+     * after, 815 B over 171. The hover outline left for a chunk of its own
+     * on 2026-11-25 (`object-outline-rings.ts`, asked for at the room's
+     * first draw through `Home3dSceneOptions.loadOutline`): `main` measured
+     * 176,126 B just before, 2 B under 172, and 174,067 B after, 2,061 B of
+     * headroom under the same 172 KB.
      */
     maxGzipBytes: 172 * 1024,
 } as const;

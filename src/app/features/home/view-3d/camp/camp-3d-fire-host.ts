@@ -12,7 +12,8 @@ import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } fr
  * `CAMP_3D_VFX.fire`:
  *
  * - a warm point light, flickering as `.82 + .1 sin(13.1t) + .06 sin(27.3t)
- *   + .05 sin(5.3t)`, times the time of day's factor;
+ *   + .05 sin(5.3t)`, times the time of day's factor, held down where
+ *   fires crowd together (`campFireCrowd`, `CAMP_3D_VFX.fire.crowd`);
  * - a glow sprite over it;
  * - the flame licking up off the logs (`CampFlame`), embers that climb
  *   higher and a thin smoke column (`CampSmokeColumn`), which are the
@@ -58,9 +59,33 @@ export interface CampFireParticles {
     dispose(): void;
 }
 
+/** What a placed piece's flame reads off its stand (the props' own): its row, its picture, the model standing for it, its fire. */
+export interface CampPieceFlameStand {
+    readonly id: string;
+    readonly entry: { readonly piece: { readonly furnitureId: string; readonly h: number } };
+    /** Its upright picture, pivoted on its feet. */
+    readonly mesh: THREE.Object3D;
+    readonly model: THREE.Object3D | null;
+    readonly fire: { readonly group: THREE.Object3D } | null;
+}
+
+/**
+ * The yard's small flames, the effects chunk's (`camp-3d-piece-flames.ts`):
+ * one draw for every torch, lantern and candle, and every placed fire moved
+ * onto the wood that stands for it, each draw.
+ */
+export interface CampPieceFlamesLayer {
+    readonly mesh: THREE.Object3D;
+    readonly drawCalls: number;
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void;
+    step(stands: Iterable<CampPieceFlameStand>, seconds: number, reducedMotion: boolean): void;
+    dispose(): void;
+}
+
 /** What the camp asks of the effects chunk (`camp-3d-vfx.ts`). */
 export interface CampFireVfxChunk {
     campFireParticles(seed: number, clock: CampFireClock): CampFireParticles;
+    campPieceFlames(): CampPieceFlamesLayer;
 }
 
 /** The glow sprite's picture: a warm radial falloff, drawn once. */
@@ -80,11 +105,27 @@ function glowTexture(): THREE.Texture {
     return texture;
 }
 
+/**
+ * Each fire's crowd this draw (`CAMP_3D_VFX.fire.crowd`): itself, and every
+ * other fire within the radius, weighted from 1 at its spot down to 0 at the
+ * radius. Read by `CampFire.step`, which holds a crowded fire's light.
+ */
+export function campFireCrowd(fires: readonly CampFire[]): void {
+    const radius = CAMP_3D_VFX.fire.crowd.radius;
+    for (const fire of fires) {
+        let crowd = 0;
+        for (const other of fires) crowd += Math.max(0, 1 - fire.group.position.distanceTo(other.group.position) / radius);
+        fire.crowd = crowd;
+    }
+}
+
 export class CampFire {
     readonly group = new THREE.Group();
     readonly light: THREE.PointLight;
     /** The seed its particles are scattered from: the same fire every visit. */
     readonly seed: number;
+    /** How many fires share its light's ground, itself included (`campFireCrowd`): 1 alone. */
+    crowd = 1;
     private readonly glow: THREE.Sprite;
     private readonly clock: CampFireClock = { time: { value: 0 }, px: { value: 600 } };
     private particles: CampFireParticles | null = null;
@@ -179,7 +220,9 @@ export class CampFire {
         this.particles?.step(t);
         const fire = CAMP_3D_VFX.fire;
         const flicker = reducedMotion ? 0.9 : 0.82 + 0.1 * Math.sin(13.1 * t) + 0.06 * Math.sin(27.3 * t) + 0.05 * Math.sin(5.3 * t);
-        this.light.intensity = fire.light.intensity * this.factor * flicker;
+        // A crowded fire gives no more than its share of `crowd.cap` night fires.
+        const held = Math.min(this.factor, (fire.crowd.cap * fire.timeFactor.night) / this.crowd);
+        this.light.intensity = fire.light.intensity * held * flicker;
         this.glow.scale.setScalar(fire.glow.scale * fire.scale * (0.94 + 0.06 * flicker));
     }
 

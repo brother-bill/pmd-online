@@ -27,7 +27,8 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-l
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
-import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+import type * as ObjectOutlineChunk from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -129,6 +130,13 @@ export interface Home3dSceneOptions {
      * Absent: no bed is damp (stage, tint and radiant need no day).
      */
     readonly gardenDay?: string;
+    /**
+     * The hover outline's chunk (`object-outline-rings.ts`, its hull and
+     * ring shaders): asked for once, at the room's first draw, so it is
+     * here before a walk reaches a prompt or the editor's cursor comes up
+     * (`home-3d-chunk.spec.ts`). Absent: the room rings nothing.
+     */
+    readonly loadOutline?: () => Promise<typeof ObjectOutlineChunk>;
 }
 
 /** What the room's effects draw now: for a spec and the probe. */
@@ -319,8 +327,18 @@ export class Home3dScene {
      * The hover outline (`home3dOutlineTarget`): the highlight's piece while
      * editing, the walk-up prompt's target while walking, ringed in gold as
      * drawn, a model as its model. Nothing stands while nothing is ringed.
+     * Built from its own chunk (`options.loadOutline`, asked for at the
+     * first draw) the first time something is ringed; null until then.
      */
-    private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
+    private outline: ObjectOutline | null = null;
+    /** The outline's chunk once it landed; null before, or with no loader. */
+    private outlineChunk: typeof ObjectOutlineChunk | null = null;
+    /** Its load, once asked for (`ensureOutline`); null before, or after a failed load. */
+    private outlineLoading: Promise<void> | null = null;
+    /** Was the outline asked to ring something last draw? A new hover after a failed load asks for the chunk again. */
+    private ringing = false;
+    /** Has the first draw asked for the outline's chunk? */
+    private outlineAsked = false;
     /**
      * A loaded billboard joins the scene once, when its sheet lands;
      * `dispose` takes it out. Each stands on a soft contact shadow on the
@@ -534,7 +552,7 @@ export class Home3dScene {
         }
         this.surfaceKey = surfaceKey;
         // The rings come off the room going; the next draw rings the new one's.
-        this.outline.set([]);
+        this.outline?.set([]);
         this.room.dispose();
         this.room = this.buildRoom(layout, art);
         this.room.setHighlight(this.highlight);
@@ -757,7 +775,12 @@ export class Home3dScene {
 
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
     outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
-        return { objects: this.outline.outlined, meshes: this.outline.meshes() };
+        return { objects: this.outline?.outlined ?? [], meshes: this.outline?.meshes() ?? [] };
+    }
+
+    /** Settles once the outline's chunk landed or failed; at once with none asked for. */
+    outlineSettled(): Promise<void> {
+        return this.outlineLoading ?? Promise.resolve();
     }
 
     /** What the yard's authored house shows now (cell, night share), or null without one — for a spec and the probe. */
@@ -968,7 +991,8 @@ export class Home3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.outline.dispose();
+        this.outline?.dispose();
+        this.outline = null;
         this.actors.dispose();
         this.cursor.dispose();
         this.clearAmbience();
@@ -1191,6 +1215,20 @@ export class Home3dScene {
         billboard.setAnchor(this.anchor.set(x, 0, actor.anchor.z));
     };
 
+    /** Ask for the outline's chunk (`options.loadOutline`), unless it is here or on its way. */
+    private ensureOutline(): void {
+        const load = this.options.loadOutline;
+        if (!load || this.outlineChunk || this.outlineLoading || this.disposed) return;
+        this.outlineLoading = load().then(
+            chunk => {
+                this.outlineChunk = chunk;
+            },
+            () => {
+                this.outlineLoading = null;
+            },
+        );
+    }
+
     /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
     private outlineObjects(roomFrame: Home3dRoomFrame | null): THREE.Object3D[] {
         const target = home3dOutlineTarget(this.cursorState !== null, this.highlight, roomFrame?.prompt);
@@ -1239,7 +1277,15 @@ export class Home3dScene {
         this.cursor.frame(worldPerPx, pose.az);
         this.seeThrough();
         // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
-        this.outline.set(this.outlineObjects(roomFrame));
+        const ringed = this.outlineObjects(roomFrame);
+        // At the first draw, and again at a new hover if that load failed.
+        if (!this.outlineAsked || (ringed.length > 0 && !this.ringing)) this.ensureOutline();
+        this.outlineAsked = true;
+        this.ringing = ringed.length > 0;
+        if (!this.outline && ringed.length > 0 && this.outlineChunk) {
+            this.outline = new this.outlineChunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
+        }
+        this.outline?.set(ringed);
         this.options.framed?.(roomFrame);
         const actors = home3dActors(this.layout, roomFrame);
         this.actors.sync(actors, this.mountActor, nowMs);

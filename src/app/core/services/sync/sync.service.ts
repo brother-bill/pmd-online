@@ -460,7 +460,7 @@ export class SyncService {
             ]);
 
         // NOTE (doc 19 §1): `pmdTownRecords` is deliberately NOT in the blob
-        // yet. The blob's Zod schema lives in `libs/pmd-contracts`, which is
+        // yet. The blob's Zod schema lives in `libs/pmd-shared/pmd-contracts`, which is
         // the superproject repo rather than this submodule, and zod strips
         // unknown keys (doc 21 §3.6 / M-A) so smuggling the field through
         // would silently drop it. Play-Yard tickets are therefore local-only

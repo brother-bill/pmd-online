@@ -925,4 +925,4 @@ its wire format.
 A server-side team-name check on `PUT /pmd/save` was drafted here and is
 **not filed**: the owner decided on 2026-09-09 that party scoping is the
 safeguard and no filtering is needed yet. If it is ever wanted it is an
-S-sized api-time ticket with the wordlist published from `libs/pmd-contracts`.
+S-sized api-time ticket with the wordlist published from `libs/pmd-shared/pmd-contracts`.

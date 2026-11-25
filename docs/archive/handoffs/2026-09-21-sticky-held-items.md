@@ -10,7 +10,7 @@ to either remote, so there is no PR link yet — the work is **committed on
 | singularity | `fleet/job-876` | `744dafa5a` feat(pmd-contracts): roster rows carry `heldItemSticky` (+ submodule bump) |
 
 Two commits because the shared Zod contract lives in the SUPERPROJECT
-(`libs/pmd-contracts`) and the client in the submodule. Merge them together:
+(`libs/pmd-shared/pmd-contracts`) and the client in the submodule. Merge them together:
 the client writes a field the old contract would strip.
 
 ## What shipped
@@ -129,7 +129,7 @@ Everything else auto-merged and was read rather than assumed. #212's
 `balance.config.ts`; both sides' i18n keys and both sides' doc 30 rows are
 present; every file only `main` touched is byte-identical to `origin/main`.
 
-`libs/pmd-contracts/dist` was **rebuilt, not merged** — it is compiler
+`libs/pmd-shared/pmd-contracts/dist` was **rebuilt, not merged** — it is compiler
 output, and this worktree's copy predated `heldItemSticky`.
 
 ## Verification run
@@ -145,7 +145,7 @@ From `apps/pmd-online`, all green on the merged, committed tree:
   guard from CLAUDE.md)
 - `pnpm run validate:content` — 1823 story keys, 0 warnings; trade rules in
   sync
-- `libs/pmd-contracts`: `pnpm run build`
+- `libs/pmd-shared/pmd-contracts`: `pnpm run build`
 
 Playwright was not run (fleet jobs skip it, per the job brief). The
 `__pmdTestApi.heldItems()` hook was added for whoever does drive a probe:

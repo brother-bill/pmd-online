@@ -511,7 +511,135 @@ with ranks 1 and 4 and the albedo (#4820).
 127,280 B → 127,465 B. No cap was crossed, so none was re-recorded. The
 camp has 257 B left under its cap.
 
-## §9 A contact shadow under every standing piece (ranks 2 and 3, fix order 2)
+## §9 Whiscash Pond: models, bank, water and sprites in one light
+
+Added by automated job 6967 (2026-11-25), a sibling ticket of #4819. The
+lake keeps its own pipeline (pixels in, pixels out, doc 44 §5.3: linear
+output with no encode, no tone curve, every texture `NoColorSpace`, every
+authored color a display value). This section measures it with §1's method
+and fixes what did not read as one place.
+
+**The instrument.** `features/fishing/view-3d/lakeside-probe.ts`, the
+lake's probe-only half, reached through `__pmdTestApi.lakeside` (a dynamic
+import, so it ships in no player's chunk; `lakeside-chunk.spec.ts` holds
+that). `look()` answers §1's `LookTarget` over the lake: its renderer and
+scene, the leader (and a landed catch) as the sprites, and each dressing
+slot by its model id as a "piece". The lake also needs four pins the camp
+and the room did not: `pinStop(stop)` holds the sky at one of the four
+palette stops (day, dawn, dusk, night) against the view's clock,
+`freeze(ms)` hands every draw one clock time (the swell, the grass, the
+leader's frame and the bobber stand still, so two captures differ only by
+what changed), `pose({ az, dist })` holds the lens, and `toClient`,
+`pieces` and `ground` place the rings. The dressing's model instances now
+carry their model's `MODEL_FILE` mark, so `modelMaterials` finds them.
+
+`scripts/probe-lake-look.cjs` drives it, with §1's measures required
+from `probe-3d-look.cjs` (now importable) rather than copied. Two shots,
+both a player's: **start**, the lake as it opens, and **shore**, the
+right-hand stop (az 0.7) zoomed all the way out, which has the beach, the
+bank, the jetty and the fisher in one frame. Each at High and Low, at all
+four stops, 960×540 under SwiftShader. A piece's ring is the surface it
+stands on: the deck for the fisher's things (the jetty's own mask is not
+left out of their rings, since the deck is the jetty), the land or the
+bank's grass for the beach and bank pieces, and the water beside the deck
+for the jetty. `docs/review/3d-look/lake/`: `results-before.json` (every
+switch that applies), `results.json` (after: shipped and `contactShadows`,
+with the benches), and the pairs.
+
+### What the baseline said
+
+- **Nothing grounded anything.** The lake has no shadow map at any preset
+  and drew no contact blob: contact (the floor under a foot over its ring)
+  was 1.0 or above under every piece, and `contactShadows` had nothing to
+  switch.
+- **The fisher left the place as the light fell.** Sprite L/ring was 1.30
+  at day, 1.61 at dawn, 2.13 at dusk and 1.74 at night (High, start), and
+  sprite/model went from 2.0 to 3.6. `spriteTint=white` was the largest
+  lever after a tone curve (+0.31 spread). Two causes:
+  1. **A regression since 2026-11-18.** #1534 made the shared billboard's
+     unlit line decode its color (`sRGBTransferEOTF`) and leave the encode to
+     the output. The lake's output encodes nothing, so every sprite at the
+     lake was drawn decoded: darker and redder than its art, its tint taking
+     effect to the power 2.2.
+  2. Each palette carried a hand-set `spriteTint` (night 0.58, 0.64, 0.86)
+     that did not follow the lights the deck stands in.
+- **The models' rule from ticket 5 holds at the lake.** `modelMaterials=lambert`
+  moved a piece's L/ring by 0.06 at most (mean 0.04–0.06), as in the camp
+  and the room. But the library's color GRADE (#4820, crate, barrel and
+  bench) did not hold: it converts a texel to CIELAB as linear, and the
+  lake hands it display values, so a texel sat far lighter in CIELAB than
+  its cluster and the grade missed it.
+- **The bank's tufts are darker than their own land.** The bush's L/ring
+  was 0.87 at High and 0.63 at Low, where no tufts draw: the camp's tuft
+  shades each blade root to tip with LINEAR vertex colors (0.72 to 1.1),
+  which the lake read as display values.
+- **The foam glowed after dark.** It is unlit and was authored per
+  palette; at night (0.45, 0.52, 0.65) it stood three to four times as
+  bright as the moonlit sand it laps.
+- Fog changed no piece at these framings, and `unlit=lit` changed nothing.
+  ACES would widen the spread by 0.6 (the lake keeps no curve, doc 44 §5.3).
+
+### What changed
+
+| fix | where |
+|---|---|
+| The lake's billboards draw their art as painted: the decode is swapped for the display line in the lake's own copies (`lakeBillboardLook`). The shared shader is untouched (the room's chunk is 16 B under its cap). | `lakeside-scene.ts` |
+| The sprites' tint is the light a round object takes from the stop's own lights (half the hemisphere's sky and ground, a quarter of the sun or moon: §6's `meanLight`, the rule the camp and the room light cards by), `lakeSpriteLight`. The palettes' `spriteTint` is gone. A caught item's icon takes it too. | `lakeside-scene.ts`, `fishing-3d.config.ts` |
+| Contact blobs under every piece on the deck or the shore and under the fisher (`LakesideContacts`): the shared falloff, but each reaching past its foot (`spread` 1.8, at most 0.5 a side), since the lens is low and a base-sized blob hides under its piece, and lying on the land's slope. None in the water. | `lakeside-contacts.ts`, `lakeside-dressing.ts` (`footprints`, `version`) |
+| The jetty's own contact: the water's and the land's shaders shade what is under the deck and within 0.45 of it, up to 0.5 (`DECK_SHADE_GLSL`). | `lakeside-shaders.ts`, `lakeside-scene.ts` |
+| A graded model's grade reads display values at the lake: `PMD_GRADE_DISPLAY` decodes the color before the grade and encodes it after. | `material-grade.ts`, `lakeModelLook` |
+| The tufts' vertex colors are turned into display values (`lakeTuft`). | `lakeside-grass.ts` |
+| Fidelity: the foam is the day's foam in each stop's light (`lakeFoam`, the flat sand's light over the day's); the palettes' `foam` is gone. | `lakeside-scene.ts`, `fishing-3d.config.ts` |
+
+### After
+
+Spread, the fisher's L/ring, and contact under the jetty, the crate and the bench:
+
+| shot | preset | stop | spread | sprite L/ring | jetty contact | crate contact | bench contact |
+|---|---|---|---|---|---|---|---|
+| start | high | day | 1.58 → 1.37 | 1.30 → 1.08 | 1.13 → 0.60 | – | – |
+| start | high | dawn | 1.76 → 1.40 | 1.61 → 1.16 | 1.14 → 0.60 | – | – |
+| start | high | dusk | 2.09 → 1.68 | 2.13 → 1.45 | 1.14 → 0.60 | – | – |
+| start | high | night | 2.10 → 1.62 | 1.74 → 1.04 | 1.14 → 0.60 | – | – |
+| start | low | day | 1.47 → 1.15 | 1.28 → 1.02 | 1.11 → 0.59 | – | – |
+| start | low | dawn | 1.63 → 1.24 | 1.57 → 1.08 | 1.12 → 0.59 | – | – |
+| start | low | dusk | 1.89 → 1.45 | 2.14 → 1.40 | 1.11 → 0.59 | – | – |
+| start | low | night | 2.19 → 1.66 | 1.68 → 0.95 | 1.12 → 0.59 | – | – |
+| shore | high | day | 1.54 → 1.24 | 1.42 → 1.18 | 1.40 → 0.94 | 1.18 → 1.11 | 1.17 → 1.25 |
+| shore | high | dawn | 1.50 → 1.19 | 1.73 → 1.23 | 1.36 → 0.91 | 1.17 → 1.11 | 1.16 → 1.23 |
+| shore | high | dusk | 1.74 → 1.31 | 2.23 → 1.42 | 1.39 → 0.93 | 1.22 → 1.16 | 1.37 → 1.44 |
+| shore | high | night | 1.94 → 1.63 | 1.81 → 1.02 | 1.63 → 1.04 | 1.17 → 1.09 | 1.24 → 1.32 |
+| shore | low | day | 1.49 → 1.21 | 1.37 → 1.12 | 1.27 → 0.87 | 1.16 → 1.07 | 1.01 → 1.02 |
+| shore | low | dawn | 1.64 → 1.16 | 1.68 → 1.18 | 1.27 → 0.87 | 1.15 → 1.07 | 1.00 → 1.01 |
+| shore | low | dusk | 1.85 → 1.21 | 2.17 → 1.36 | 1.25 → 0.84 | 1.18 → 1.10 | 1.13 → 1.14 |
+| shore | low | night | 2.19 → 1.53 | 1.77 → 1.00 | 1.42 → 0.89 | 1.17 → 1.08 | 1.01 → 1.02 |
+
+- The spread fell by 0.2–0.6 at every shot, preset and stop, and the
+  fisher's L/ring now spans 0.95–1.45 over the day instead of 1.28–2.23.
+  Dusk stays the highest: a low orange sun lights a round thing's flank
+  more than the flat deck, which the rule follows.
+- The jetty is grounded: the water and sand at its foot read at 0.6 of
+  their ring (start) instead of above it.
+- **The blobs show, but §1's contact number under-reads them here.** In
+  the opening shot they darken ~1,300 px by ~10 levels (by pixel diff
+  against `contactShadows=off`), and the crate's contact moved 1.17 →
+  1.09. A blob spread past the foot also darkens the ring the number
+  divides by, and at this lens most of each blob is behind its piece, so
+  the bench's number rose a little. The pairs are the reading for the
+  blobs.
+- The rest of the spread is albedo (the dark tackle box and bait bucket
+  against the light deck, #4820), as §4 found in the camp.
+
+**Bench** (`lakeside.bench`, three 3 s runs a preset, the opening shot at
+day, SwiftShader at 960×473 on the fleet box, before and after twice each,
+alternated): High 4.0–5.0 → 3.3–5.3 fps (draws 42 → 43, +272 triangles),
+Low 19.7–20.3 → 18.3–19.7 fps (38 → 39 draws, +136 triangles): one draw
+for the blobs and the deck shade's few instructions a water and land
+pixel, about 5% at Low on the software rasterizer. **Chunk:** 127,465 B →
+129,750 B gzip, under the lake's 150 KB; the probe and the look switches
+are not in it.
+
+## §10 A contact shadow under every standing piece (ranks 2 and 3, fix order 2)
 
 Added by automated job 6985 (2026-11-25), a sibling ticket of #4819. Fix
 order 2 asked for the camp's pieces to be grounded on every tier, with the

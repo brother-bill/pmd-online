@@ -67,8 +67,8 @@ POST /admin/fleet/jobs/N/retire {reason: "Published by hand as <PR>"}
 pmd-online branches: same idea inside `apps/pmd-online` (`git checkout -B
 fix/x fleet/job-N`, merge `origin/main`, gates, `git push origin
 fix/x:fleet/job-N`, merge the PR). **Gates against develop's contracts**: the
-main checkout's `libs/pmd-contracts` may be behind; overlay from develop
-(`git show origin/develop:libs/pmd-contracts/src/<f> > libs/pmd-contracts/src/<f>`
+main checkout's `libs/pmd-shared/pmd-contracts` may be behind; overlay from develop
+(`git show origin/develop:libs/pmd-shared/pmd-contracts/src/<f> > libs/pmd-shared/pmd-contracts/src/<f>`
 for board-gen, board-rewards, index, market-items.generated, home), rebuild
 with `pnpm --filter @singularity/pmd-contracts run build`, restore after.
 
@@ -79,7 +79,7 @@ develop, merge — never the pointer bump itself (the workflow does that).
 
 **Any PR that adds an item** must regenerate the market table
 (`pnpm run generate:market-items` in pmd-online writes into
-`libs/pmd-contracts` in the SUPERPROJECT) and may move the daily-board golden
+`libs/pmd-shared/pmd-contracts` in the SUPERPROJECT) and may move the daily-board golden
 (`pnpm test:goldens:update`), or the pointer-bump compat gate holds.
 
 **Automation that needs a nudge:**

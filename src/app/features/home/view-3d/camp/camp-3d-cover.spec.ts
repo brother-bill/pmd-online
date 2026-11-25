@@ -76,56 +76,59 @@ const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; reado
     canyon: { share: 0.45, shrubs: { software: 0, low: 0 } },
 };
 
-/** What each camp draws now, per preset: blades (blades/under-layer), none on a camp without grass, and shrubs. */
+/**
+ * What each camp draws now, per preset: blades (blades/under-layer), none on a camp without grass, and shrubs
+ * (in clumps since #4818, fewer of them: `camp-3d-clumps.spec.ts`; the Forest and the Garden first, then one camp at a time).
+ */
 const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readonly grass: readonly number[]; readonly shrubs: number }>>>>> = {
     forest: {
-        software: { grass: [0, 0], shrubs: 14 },
-        low: { grass: [0, 0], shrubs: 60 },
-        medium: { grass: [120000, 52800], shrubs: 71 },
-        high: { grass: [170000, 74800], shrubs: 101 },
-        ultra: { grass: [200000, 88000], shrubs: 120 },
+        software: { grass: [0, 0], shrubs: 5 },
+        low: { grass: [0, 0], shrubs: 27 },
+        medium: { grass: [120000, 52800], shrubs: 32 },
+        high: { grass: [170000, 74800], shrubs: 45 },
+        ultra: { grass: [200000, 88000], shrubs: 55 },
     },
     cavestop: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [84000, 36960], shrubs: 40 },
-        high: { grass: [119000, 52360], shrubs: 58 },
-        ultra: { grass: [140000, 61600], shrubs: 70 },
+        medium: { grass: [84000, 36960], shrubs: 17 },
+        high: { grass: [119000, 52360], shrubs: 24 },
+        ultra: { grass: [140000, 61600], shrubs: 30 },
     },
     spring: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [102000, 44880], shrubs: 53 },
-        high: { grass: [144500, 63580], shrubs: 75 },
-        ultra: { grass: [170000, 74800], shrubs: 90 },
+        medium: { grass: [102000, 44880], shrubs: 36 },
+        high: { grass: [144500, 63580], shrubs: 52 },
+        ultra: { grass: [170000, 74800], shrubs: 62 },
     },
     snow: {
         software: { grass: [], shrubs: 0 },
         low: { grass: [], shrubs: 0 },
-        medium: { grass: [], shrubs: 29 },
-        high: { grass: [], shrubs: 41 },
-        ultra: { grass: [], shrubs: 50 },
+        medium: { grass: [], shrubs: 7 },
+        high: { grass: [], shrubs: 10 },
+        ultra: { grass: [], shrubs: 13 },
     },
     garden: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [120000, 52800], shrubs: 59 },
-        high: { grass: [170000, 74800], shrubs: 84 },
-        ultra: { grass: [200000, 88000], shrubs: 100 },
+        medium: { grass: [120000, 52800], shrubs: 20 },
+        high: { grass: [170000, 74800], shrubs: 28 },
+        ultra: { grass: [200000, 88000], shrubs: 35 },
     },
     cliff: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [60000, 26400], shrubs: 18 },
-        high: { grass: [85000, 37400], shrubs: 24 },
-        ultra: { grass: [100000, 44000], shrubs: 30 },
+        medium: { grass: [60000, 26400], shrubs: 7 },
+        high: { grass: [85000, 37400], shrubs: 10 },
+        ultra: { grass: [100000, 44000], shrubs: 13 },
     },
     canyon: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [48000, 12672], shrubs: 29 },
-        high: { grass: [68000, 17952], shrubs: 41 },
-        ultra: { grass: [80000, 21120], shrubs: 50 },
+        medium: { grass: [48000, 12672], shrubs: 11 },
+        high: { grass: [68000, 17952], shrubs: 16 },
+        ultra: { grass: [80000, 21120], shrubs: 20 },
     },
 };
 
@@ -328,7 +331,9 @@ describe('the Forest camp, full size', () => {
             camp.at(preset);
             expect(camp.grass.count, preset).toBeGreaterThan(Math.floor(OLD_LAWN.tufts * graphicsPreset(preset).foliageDensity));
         }
-        expect(camp.foliage.counts().shrubs).toBeGreaterThan(CAMP_3D.cover.bushes / 4);
+        // Its shrubs grow in clumps since #4818: fewer than the scatter's 120, every kind still there.
+        expect(camp.foliage.counts().shrubs).toBeGreaterThan(CAMP_3D.cover.bushes / 8);
+        expect(camp.shrubs.every(mesh => mesh.count > 0)).toBe(true);
     });
 
     it('grows half as many blades again or more on the camp\'s own grass at High as the first blade lawn did', () => {

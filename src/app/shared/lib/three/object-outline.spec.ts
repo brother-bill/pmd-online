@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { cardAxes, ensureOutlineNormals, isOutlineMesh, ObjectOutline, OUTLINE_NORMAL } from './object-outline';
+import { isOutlineMesh, OUTLINE_NORMAL } from './object-outline';
+import { cardAxes, ensureOutlineNormals, ObjectOutline } from './object-outline-rings';
 
 /** A model as the library hands one out: a group over two box meshes. */
 function model(): { root: THREE.Group; meshes: THREE.Mesh[] } {
