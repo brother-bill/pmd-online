@@ -244,7 +244,7 @@ export interface Home3dGraphicsState {
 
 /** A resident to stand in the room: who, which coat, which cell. */
 /**
- * The room's actors and its walls (`Home3dScene.actorClearance`), world
+ * The room's actors and its walls (`roomActorClearance` in `home-3d-probe.ts`), world
  * units. A body is clear of the walls when `x - left` and `x + right` lie
  * inside the side walls' faces and it sorts upright with `depthZ` in front
  * of the back wall's face (`e2e/helpers/wall-clearance.ts` judges it).
@@ -513,11 +513,6 @@ export class Home3dScene {
     /** The instance ids drawn as a 3D model now: the probe's view of the furniture. */
     modelled(): string[] {
         return this.disposed ? [] : this.room.modelled();
-    }
-
-    /** Every standing model's lowest point against its support (`Home3dRoom.modelSupports`): the probe's float check. */
-    modelSupports(): ReturnType<Home3dRoom['modelSupports']> {
-        return this.disposed ? [] : this.room.modelSupports();
     }
 
     start(): void {
@@ -1188,23 +1183,6 @@ export class Home3dScene {
     /** Where an actor's feet are drawn this frame: its x kept inside the walls (`drawActor`), its z the frame's. */
     private drawnFeet(actor: Home3dActor): { x: number; z: number } {
         return { x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z };
-    }
-
-    /**
-     * Every actor's drawn body and the room's walls, world units, for the
-     * probe (`__pmdTestApi.home3d.walkerClearance`, owner 2026-11-21): where
-     * each is drawn, how far its body reaches across, the z its depth stands
-     * on and whether it sorts upright (`PmdBillboard.reach`), and the faces of
-     * the side walls and the back wall. Null with no walls (the yard).
-     */
-    actorClearance(): Home3dActorClearance | null {
-        const { floor, outdoors, wallZ } = this.room.shell;
-        if (outdoors) return null;
-        const actors: Home3dActorClearance['actors'] = [];
-        this.actors.each((actor, billboard) => {
-            if (billboard.mesh.visible) actors.push({ id: actor.id, x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z, ...billboard.reach(this.camera) });
-        });
-        return { walls: { left: floor.x - floor.w / 2, right: floor.x + floor.w / 2, back: wallZ }, actors };
     }
 
     /** One mounted actor, this draw: stand it, face it, animate it. */

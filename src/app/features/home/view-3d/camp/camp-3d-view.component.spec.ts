@@ -672,6 +672,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { pace(fps: number): boolean };
             expect(probe.pace(2)).toBe(true);
             expect(rig.scene().pace).toHaveBeenLastCalledWith(2);
@@ -706,6 +708,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { bench(ms: number, phaserParked: boolean): Promise<unknown> };
             const scene = rig.scene();
             scene.bench.mockImplementationOnce(async () => {
@@ -723,6 +727,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { setQuality(mode: string): void; state(): Record<string, unknown> };
             // Light is the Low preset, through Settings → Video's own store.
             probe.setQuality('light');
@@ -741,6 +747,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { pace(fps: number): boolean };
             const scene = rig.scene();
             scene.options.onContextLost();
@@ -753,6 +761,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
             expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
             // The facts the camp was built from, its yard among them (#4606).

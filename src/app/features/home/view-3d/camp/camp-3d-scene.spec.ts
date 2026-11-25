@@ -549,8 +549,8 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         };
         const { scene, three } = build({ yard: many, graphics: graphicsPreset('low') });
         await run(scene);
-        // Thirty-six pieces and the road sign.
-        expect(scene.counts().shadows).toBe(37);
+        // Thirty-six pieces, the house and the road sign (#4819).
+        expect(scene.counts().shadows).toBe(38);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
         expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls);
         scene.dispose();
@@ -679,6 +679,15 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await scene.grassSettled();
         const counts = scene.counts();
         expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
+        // Every standing thing's contact shadow is ONE instanced draw (#4819): 15 blobs, the yard's
+        // ten standing pieces (its two flower beds lie on the ground), the house, the road sign and
+        // the three pickups.
+        const blobDraws = three.getObjectsByProperty('name', 'camp-3d-shadows');
+        expect(blobDraws).toHaveLength(1);
+        expect(blobDraws[0]).toBeInstanceOf(THREE.InstancedMesh);
+        expect(counts.shadows).toBe((blobDraws[0] as THREE.InstancedMesh).count);
+        expect(counts.shadows).toBe(15);
+        expect(fullest.placed.filter(piece => piece.layer === 'object')).toHaveLength(10);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const quality of ['full', 'light'] as const) {
             scene.setGraphics(graphicsForQuality(quality));

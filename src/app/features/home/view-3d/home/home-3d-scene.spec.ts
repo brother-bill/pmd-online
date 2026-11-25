@@ -1436,8 +1436,10 @@ describe('Home3dCursor — selection and depth cues', () => {
         expect(shadow.position.x).toBeCloseTo(piece.shadow.x, 12);
         expect(shadow.position.y).toBe(HOME_3D.floorLift.shadow);
         expect(shadow.position.z).toBeCloseTo(piece.shadow.z, 12);
-        expect(shadow.scale.x).toBeCloseTo(piece.shadow.w, 12);
-        expect(shadow.scale.z).toBeCloseTo(piece.shadow.d, 12);
+        // Over its drawn footprint, reaching past it (#4819), as the room lays it.
+        const { reach } = HOME_3D.contactShadow.footprint;
+        expect(shadow.scale.x).toBeCloseTo(piece.shadow.w * reach, 12);
+        expect(shadow.scale.z).toBeCloseTo(piece.shadow.d * reach, 12);
         expect((shadow.material as THREE.MeshBasicMaterial).opacity).toBe(HOME_3D.shadowAlpha);
         // On the floor, it has no drop line.
         expect(c.dropLine).toBeNull();
@@ -1528,10 +1530,11 @@ describe('Home3dCursor — selection and depth cues', () => {
         const before = new Set<THREE.Object3D>();
         c.group.traverse(object => before.add(object));
         // The worst case: refused (the cross), a tabletop piece (its drop
-        // line) — 4 edges and 2 strokes, two-tone, the ghost, the fill and the line.
+        // line) — 4 edges and 2 strokes, two-tone, the ghost, the fill, its
+        // shadow on the table's top (#4819) and the line.
         c.set({ rect: home3dCursorRect(ROOM, TABLE, 1, 1), valid: false, ghost: { piece: vase, art: null } });
         c.frame(0.01, 0);
-        expect(draws()).toBe(12 + 1 + 1 + 2);
+        expect(draws()).toBe(12 + 1 + 1 + 1 + 2);
         // A floor piece that fits: the outline, the ghost, its fill and its shadow.
         c.set({ rect: home3dCursorRect(ROOM, { x: 3, y: 3 }, 1, 1), valid: true, ghost: { piece: card, art: null } });
         c.frame(0.01, 0);
