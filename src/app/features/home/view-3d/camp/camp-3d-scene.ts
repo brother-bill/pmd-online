@@ -1387,12 +1387,11 @@ export class Camp3dScene {
     }
 
     /**
-     * Fit the yard (`camp3dEditorDistance`, in the editor's chunk, which an
-     * editor standing means has landed) in the area the dock leaves, as the
-     * room's view fits on each new frame.
+     * Fit the yard (`Camp3dEditor.fitDistance`, in the editor's chunk) in
+     * the area the dock leaves, as the room's view fits on each new frame.
      */
     private fitEditor(): void {
-        this.stageCamera.fitTo(this.editorChunk!.camp3dEditorDistance(this.editor!.yard() ?? { w: 0, h: 0 }, this.camera.aspect * (1 - this.inset)));
+        this.stageCamera.fitTo(this.editor!.fitDistance(this.camera.aspect * (1 - this.inset)));
     }
 
     /** The projection: the canvas's aspect, the lens shifted left by half the dock inset (`Home3dScene`'s). */

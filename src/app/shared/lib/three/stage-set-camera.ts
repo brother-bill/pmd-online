@@ -260,7 +260,7 @@ export class StageSetCamera {
     openOn(shot: StageSetOpening): void {
         if (this.scripted || !Number.isFinite(shot.x) || !Number.isFinite(shot.z) || !Number.isFinite(shot.dist)) return;
         const dist = this.clampDistance(shot.dist);
-        this.opening = { x: shot.x, z: shot.z, dist };
+        this.opening = { ...shot, dist };
         this.ground.x = shot.x;
         this.ground.z = shot.z;
         this.pose.dist = dist;

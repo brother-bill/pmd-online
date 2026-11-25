@@ -143,6 +143,11 @@ export class Camp3dEditor {
         return this.host.props.editorYard().layout;
     }
 
+    /** The camera's distance that fits the yard in a framed area of `aspect` (`camp3dEditorDistance`). */
+    fitDistance(aspect: number): number {
+        return camp3dEditorDistance(this.yard() ?? { w: 0, h: 0 }, aspect);
+    }
+
     /**
      * The editor's cursor and the piece in hand (`Home3dCursorState`, in
      * the yard's own room space), or null for none. While there is one,

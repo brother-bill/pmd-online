@@ -293,7 +293,7 @@ export class PmdModelLibrary {
         scene.position.y += row.yOffset;
         // A file exported facing away from +Z is turned to face it, inside the
         // root: a caller's own heading on the root composes with it.
-        if (row.frontYaw) scene.rotation.y += row.frontYaw;
+        scene.rotation.y += row.frontYaw ?? 0;
         const root = new THREE.Group();
         root.name = `model:${id}`;
         root.userData[MODEL_FILE] = url;

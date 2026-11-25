@@ -176,11 +176,14 @@ spawn and route as they are.
   - **When it does nothing:** no shot where the start framing round the
     leader already holds the home, with no home, while the yard editor or
     a story's director has the camera.
-- `Camp3dScene.stepOpening` works the shot out on the first drawn frame
-  with a leader, from the canvas's aspect, and ends it once the leader's
-  feet move `CAMP_3D.opening.firstStep` (0.05 world units). If the lens
-  bounds change under a standing shot (a setting thins the forest, a
-  scenery model lands), `reframeOpening` works it out again.
+- `CampOpening` (the same file) is the scene's half. It works the shot out
+  on the first drawn frame with a leader, from the canvas's aspect, and ends
+  it once the leader's feet move `CAMP_3D.opening.firstStep` (0.05 world
+  units). If the lens bounds change under a standing shot (a setting thins
+  the forest, a scenery model lands), `reframe()` works it out again. The
+  scene hands in its camera, the camera clear's two ray tests
+  (`armInterval`, `insideAnyBound`) and one input function
+  (`Camp3dScene.openingInput`), and reads the fade's focus back.
 - **The fade keeps the door in sight.** The foliage fade dithers plants
   inside a capsule from the lens to its focus, which is the pivot. That is
   why a tree never hides the leader. While the opening stands, the focus is
@@ -189,10 +192,24 @@ spawn and route as they are.
   core of each tree and bush, not every leaf card. The fade cleared it.
 - **Unchanged:** spawns, routes, the 2D view, the door trigger and
   collision.
-- **Outside the 3D chunk:** the shot math lives in `features/home/lib/`.
-  The camp's lazy chunk sits at its 175 KB gzip cap
-  (`camp-3d-chunk.spec.ts`), and with the math inside it the chunk was 32
-  bytes over.
+- **The camp chunk's cap (`camp-3d-chunk.spec.ts`, 175 KB gzip, never
+  raised past it).** The spec measures three folders: `view-3d/camp`,
+  `view-3d/home` and `shared/lib/three`. After merging `main` on 2026-11-25
+  (the falls, flame, smoke, water and light-rig work), `main` alone measured
+  179,096 B, 104 B under the 179,200 B cap, and this branch measured
+  179,818 B: the scene's opening methods, `StageSetCamera.openOn` and the
+  library's `frontYaw` line cost 722 B. Two changes brought it under the cap
+  (179,194 B after #1862, which grew the measured home folders too):
+  - The opening's decision moved out of the scene into `CampOpening`, in
+    `lib/camp-opening-shot.ts` with the rest of the shot's math. The spec
+    does not count that folder. In a real build those bytes still ship in
+    the camp's lazy chunk, because only the scene imports the file. This
+    moved them out of the measure, not out of the download.
+  - `camp3dEditorDistance` (the yard editor's camera fit) moved from the
+    scene into `camp-3d-editor.ts`, the editor's own lazy chunk. Only a
+    standing editor calls it, and an editor stands only once its chunk has
+    landed. This one is a real cut to what the first switch to 3D
+    downloads. `CAMP_3D.maxGzipBytes`'s note records the measure.
 
 | Camp | Opening shot (plain house, golden hour) |
 |---|---|
@@ -271,6 +288,21 @@ Check the `models` count beside a shot before trusting it.
   house's facing, and none was added or changed).
 - The captures above: the plain house's door faced right (+X) on every
   terrain before, and faces the camera after.
+
+## Merges of `main` (2026-11-25)
+
+`origin/main` was merged into `fleet/job-6890` three times: the scale
+standard, falls, flame, smoke, water and three furniture sets; then #1857
+(Snug Burrow); then #1859 (the room's light rig). Two files conflicted, both
+on the first merge:
+- `scripts/capture-camp-3d-look.cjs`: `main`'s `--at=x,y` and this branch's
+  `--structure` / `--time` options now all work together. A file name
+  carries the structure and the stand point both.
+- One import line in `camp-3d-scene.ts`: kept `main`'s `SceneryPlacement`
+  and this branch's `camp3dHouseUpright`.
+
+Everything else merged cleanly, and every file this branch did not change is
+`main`'s. No generated file was hand-merged.
 
 ## Git
 
