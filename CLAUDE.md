@@ -1057,6 +1057,15 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     `GraphicsFrameCap`); `Camp3dScene` and `colosseum-3d-scene.ts` still carry their own
     copies, and move onto it next (the camp's `GraphicsFrameCap` becomes its `frameDue`). Never write another one. Live actors as billboards are
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
+  - **Post chain:** `createStagePost` (`shared/lib/three/stage-post.ts`,
+    #4819): GTAO, bloom and `OutputPass`, the numbers the view's
+    (`CAMP_3D.post`, `HOME_3D.post`), its addons a lazy chunk both chunk
+    specs hold out. The view names what the AO normal pass must not see
+    (`hiddenFromAo`). A view tuned drawn straight (the room) also names
+    what it blends over the picture (`afterOutput`: blobs, glows, UI marks),
+    which is drawn after the output as a straight render draws it. The room
+    uses it where AO is on (`home3dPostWanted`), the camp wherever AO or
+    bloom is. Never write a second composer.
   - **Phaser behind a view:** `PhaserLoopPark.simulate(game, { hideCanvas:
     true })` steps the scene headless and hides its canvas, and `wake()`
     shows the canvas again only on Phaser's first DRAWN frame. A canvas

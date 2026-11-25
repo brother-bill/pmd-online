@@ -839,3 +839,93 @@ after under SwiftShader, as in §7 and §10.
 
 **Cost.** The room's chunk measures 174,791 B gzip (the chunk spec's
 bundle), under its 172 KB cap (176,128 B). No cap was raised.
+
+## §12 The camp's post chain, shared: AO in the room at High and Ultra
+
+Added by automated job 7021 (2026-11-25), a sibling ticket of #4819 (§4
+rank 6: "no AO in the room"). §4 called the camp's AO minor and never
+measured the room with one, so it did not show that the missing AO is not
+a cause. This section measures it.
+
+**What changed.**
+
+- **`shared/lib/three/stage-post.ts`** (`createStagePost`) is the camp's
+  chain, moved: a half-float target with a depth texture, GTAO, bloom and
+  `OutputPass`, its addons dynamic imports. Every number is passed in
+  (`StagePostNumbers`). A view names what the AO normal pass must not see
+  (`hiddenFromAo`), and may add one pass of its own after the scene's
+  (`afterScene`). `camp-3d-post.ts` is now that chain at `CAMP_3D.post`,
+  with its height mist as `afterScene`. The camp's spec is unchanged and
+  green, and its chunk measures 176,163 B gzip before and after.
+- **The room** draws through it wherever the setting wants AO
+  (`home3dPostWanted`: High, Ultra, or a Custom row with AO), at its own
+  numbers (`HOME_3D.post`: radius 0.35, thickness 0.6, 16 samples, blend
+  0.7, no MSAA, the camp's bloom). The chunk is the view's `loadPost`,
+  asked for at the first draw. Low, Medium and the software row never
+  fetch it (`home-3d-chunk.spec.ts`, `camp-3d-chunk.spec.ts`). `ThreeStage`
+  gained a `render` seam for it.
+- **Hidden from the AO normal pass, as the camp hides them**: every piece
+  drawn as its picture (cards, floor and wall decals), the slot's sign and
+  a pictured house, the residents' billboards, the window's glass and its
+  caster (`Home3dRoom.hiddenFromAo`, `Home3dScene.hiddenFromAo`).
+- **Drawn after the output** (`StagePostOptions.afterOutput`). The chain
+  blends in linear light and tone-maps after, so a layer tuned to blend
+  over the finished picture changes under it. A first build without this
+  measured the change: the window's shaft and patch lost their warmth, the
+  crate under the shaft read 11% darker, the contact blobs weakened by
+  2–6% (AO only won that back), the void behind the cutaway went from
+  0x0a0c14 to black under ACES, and the gold UI marks would have gone
+  through the curve too. So the contact shadows (pieces' and residents'),
+  the garden's marks, the yard's veils, the shaft, the patch and the
+  door's spill, the lamps' glow, the effects, the cursor and the hover
+  rings sit the chain out. They are drawn after the output, straight onto
+  the canvas, through a camera that sees only them and the lights, with
+  the scene's depth written back first and the backdrop painted where
+  nothing was drawn (`Home3dRoom.afterOutput`, `Home3dScene.afterOutput`).
+  Two pitfalls were found on the way: three clears for a color background
+  even with `autoClear` off (the backdrop is held off for that draw), and
+  a 4x multisampled target's resolved depth put the crate in front of the
+  shaft that falls on it (the room takes no MSAA, as its canvas never had).
+
+**Captures** (`docs/review/3d-look/room-post/`, 640×360 under SwiftShader,
+`PROBE_VIEWS=house PROBE_PLAN=shipped PROBE_COMPARE=<before raw>`; before
+is `main` at 5bd105d6f). The pairs are `house-high-*-before-after.jpg`
+and `house-low-*-before-after.jpg`. The AO switch on the new build gives
+`house-high-*-ambientOcclusion-off.jpg` and `results-switches-high.json`.
+
+| preset · time | crate L/ring | plant L/ring | chest L/ring | contact (crate · plant · chest) | spread |
+|---|---|---|---|---|---|
+| High · day | 0.633 → 0.621 | 0.559 → 0.521 | 0.602 → 0.596 | 0.972 → 0.958 · 0.829 → 0.790 · 0.823 → 0.770 | 0.259 → 0.329 |
+| High · night | 0.629 → 0.616 | 0.522 → 0.481 | 0.559 → 0.552 | 1.018 → 0.999 · 0.823 → 0.774 · 0.820 → 0.750 | 0.415 → 0.494 |
+| Low · day and night | unchanged | unchanged | unchanged | unchanged | unchanged |
+
+- **Only the AO changed.** With the AO pass switched off on the new build,
+  the High frame matches the old one pixel for pixel (no channel off by
+  more than 2) at day and at night. Bloom is on there, and nothing in the
+  room clears its threshold. Low is identical to the old build.
+- **What the AO does.** 7.3% of the frame moves by more than 2 levels at
+  day (6.7% at night), and 0.17% by more than 20: the floor round each
+  piece's foot, the wall's foot along the floor, and the inside of the
+  open chest. The floor under the chest darkens 6.4% at day (0.823 → 0.770)
+  and the plant's 4.7%. The crate barely moves, because its blob already
+  reads (1.4%).
+- **It widens the spread** by 0.07–0.08, because the AO darkens the plant's
+  leaves and the crate's slats as well as the floor. The models' L/ring
+  falls by 0.006–0.041. That is AO's usual price, and the reason `blend`
+  is 0.7, not the camp's 0.85.
+- So rank 6 is **confirmed small for the room**, as §4 found for the camp.
+  It is grounding, not a fix for the "one space" reading: the contact rows
+  move as much as the §10 blobs did, and the rest of §4's spread is
+  untouched.
+
+**Bench** (`bench.json`, house at High, 640×360 under SwiftShader, Phaser
+parked, three 3 s runs, before and after alternated twice): 12.7–21.7 fps
+before, 2.3–8.7 after. GTAO's 16 samples and its denoise are per-pixel
+work, which a software rasterizer pays in full. The camp at High measured
+0.7–1.0 fps on the same box. Auto never picks High on a software
+rasterizer (it picks the software row, doc 67 §9.2), so this is a box no
+player runs High on. A GPU bench is still owed (§5's "Ultra" row needs
+the same box).
+
+**Cost.** The room's chunk measures 175,314 B gzip (174,791 B before,
++523 B), under its 176,128 B cap. No cap was raised.

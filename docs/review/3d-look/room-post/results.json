@@ -40,9 +40,9 @@
     },
     "masks": {
      "pieces": {
-      "crate": 1835,
-      "plant_leafy": 1046,
-      "chest_open": 7013
+      "crate": 1813,
+      "plant_leafy": 1000,
+      "chest_open": 6922
      },
      "sprite": 1056,
      "cellPx": 35.7
@@ -52,33 +52,33 @@
       "shipped": {
        "pieces": {
         "crate": {
-         "L": 79.5,
-         "S": 0.836,
+         "L": 89,
+         "S": 0.818,
          "ringL": 143.4,
          "ringS": 0.678,
-         "ratio": 0.555,
-         "dS": 0.157,
-         "foot": 0.45,
-         "contact": 0.964
+         "ratio": 0.621,
+         "dS": 0.14,
+         "foot": 0.467,
+         "contact": 0.958
         },
         "plant_leafy": {
-         "L": 74.3,
+         "L": 74,
          "S": 0.945,
-         "ringL": 142.1,
+         "ringL": 142,
          "ringS": 0.678,
-         "ratio": 0.523,
+         "ratio": 0.521,
          "dS": 0.267,
-         "foot": 0.633,
-         "contact": 0.789
+         "foot": 0.625,
+         "contact": 0.79
         },
         "chest_open": {
-         "L": 86.8,
-         "S": 0.511,
+         "L": 86.4,
+         "S": 0.518,
          "ringL": 145,
          "ringS": 0.673,
-         "ratio": 0.599,
-         "dS": -0.161,
-         "foot": 0.692,
+         "ratio": 0.596,
+         "dS": -0.155,
+         "foot": 0.698,
          "contact": 0.77
         }
        },
@@ -86,9 +86,9 @@
         "L": 103.9,
         "S": 0.688,
         "ratio": 0.725,
-        "vsModel": 1.307
+        "vsModel": 1.167
        },
-       "spread": 0.327
+       "spread": 0.329
       },
       "switches": {}
      },
@@ -96,33 +96,33 @@
       "shipped": {
        "pieces": {
         "crate": {
-         "L": 54.8,
-         "S": 0.843,
+         "L": 62.3,
+         "S": 0.83,
          "ringL": 101.2,
          "ringS": 0.664,
-         "ratio": 0.541,
-         "dS": 0.179,
-         "foot": 0.413,
-         "contact": 1.005
+         "ratio": 0.616,
+         "dS": 0.166,
+         "foot": 0.43,
+         "contact": 0.999
         },
         "plant_leafy": {
-         "L": 49.2,
-         "S": 0.958,
-         "ringL": 101.9,
+         "L": 49,
+         "S": 0.959,
+         "ringL": 101.8,
          "ringS": 0.69,
-         "ratio": 0.483,
+         "ratio": 0.481,
          "dS": 0.269,
-         "foot": 0.596,
-         "contact": 0.772
+         "foot": 0.59,
+         "contact": 0.774
         },
         "chest_open": {
-         "L": 56.8,
-         "S": 0.427,
+         "L": 56.5,
+         "S": 0.43,
          "ringL": 102.4,
          "ringS": 0.685,
-         "ratio": 0.555,
-         "dS": -0.258,
-         "foot": 0.656,
+         "ratio": 0.552,
+         "dS": -0.255,
+         "foot": 0.662,
          "contact": 0.75
         }
        },
@@ -130,9 +130,9 @@
         "L": 79.9,
         "S": 0.719,
         "ratio": 0.789,
-        "vsModel": 1.458
+        "vsModel": 1.282
        },
-       "spread": 0.491
+       "spread": 0.494
       },
       "switches": {}
      }
@@ -251,7 +251,7 @@
   }
  },
  "base": "http://127.0.0.1:4302",
- "date": "2026-11-25T15:06:28.888Z",
+ "date": "2026-11-25T15:30:21.162Z",
  "viewport": {
   "width": 640,
   "height": 360

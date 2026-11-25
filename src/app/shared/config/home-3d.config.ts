@@ -538,10 +538,16 @@ export const HOME_3D = {
      *   0.55 reaches over a whole one. The floor and the walls already
      *   carry a baked occlusion map (`home-3d-surfaces.ts`), so `blend`
      *   lays less of it than the camp's 0.85.
-     * - `bloom` and `msaaSamples`: the camp's (`CAMP_3D.post`).
+     * - `msaaSamples` 0: the room's canvas never multisampled (`antialias:
+     *   false`), so its edges stay as Low draws them. Measured too: with
+     *   the camp's 4 the depth written back for the layers drawn after the
+     *   output came out of the multisample resolve nearer than the scene's,
+     *   and the window's shaft no longer fell on the crate under it (doc 79
+     *   §12).
+     * - `bloom`: the camp's (`CAMP_3D.post`).
      */
     post: {
-        msaaSamples: 4,
+        msaaSamples: 0,
         ambientOcclusion: { radius: 0.35, distanceExponent: 1.5, thickness: 0.6, scale: 1.0, samples: 16, blend: 0.7 },
         bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
     },
