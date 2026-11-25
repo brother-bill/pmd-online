@@ -68,7 +68,22 @@ curve's toe, the fill and the albedo (#4820).
 
 ## Verification
 
-(Filled in at the end.)
+- `pnpm run test:dir` over `src/app/shared/lib/three`,
+  `src/app/features/home/view-3d`, `src/app/features/fishing/view-3d` and
+  `src/app/features/dev-tools/lib/model-viewer`: 129 files and 2,479 tests
+  green. The room, camp and lake chunk specs are among them.
+- `pnpm run test` (once): 1,671 files green (31,420 tests, 17 skipped).
+- `pnpm run typecheck`: clean. `pnpm run lint`: exit 0.
+  `pnpm exec eslint . --no-cache`: 0 errors. Its 142 warnings are all in
+  files this change did not touch.
+- `pnpm run lint:spelling`: clean after this note was written.
+- The fleet e2e guard over `fishing-3d.spec.ts` and `camp-3d-default.spec.ts`
+  was **not run**. The owner asked for this job to end once lint,
+  typecheck, the folders' tests, one full unit run and the captures were
+  done, to keep tonight's deploy window. Both specs are unproven on this
+  branch.
+- Captures: the before and after builds (`pnpm run e2e:build`), both served
+  by `scripts/e2e-serve.mjs`, through the two capture scripts above.
 
 ## Notes for the next agent
 
