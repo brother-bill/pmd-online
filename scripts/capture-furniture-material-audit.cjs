@@ -43,7 +43,7 @@
  *           the source's own shift, so a lighter or darker tone of the part
  *           taking the source's old place is the grade working.
  * A remap that passes both is fixed; any other goes on the re-texture list. Boots through `@singularity/pmd-capture`'s automation
- * (run `pnpm run build` in libs/pmd-capture once). Not a spec: nothing is
+ * (run `pnpm exec turbo run build --filter=@singularity/pmd-capture` once). Not a spec: nothing is
  * asserted.
  */
 const fs = require('node:fs');
@@ -85,7 +85,7 @@ function git(command) {
 
 async function capture(ledger) {
     if (!BASE) throw new Error('usage: capture-furniture-material-audit.cjs <baseUrl> [outDir] [id,id,...]');
-    const auto = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation/index.js'));
+    const auto = require('@singularity/pmd-capture/automation');
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const page = await browser.newPage({ baseURL: BASE, viewport: { width: 1280, height: 720 } });
     page.on('pageerror', error => console.log('pageerror', error.message));
