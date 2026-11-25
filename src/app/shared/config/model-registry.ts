@@ -28,9 +28,11 @@ import type { CampId } from './terrain-registry';
  *
  * Every model renders SMOOTH (owner, 2026-11-02): linear texture filtering
  * and normal shading, never nearest-filtered or pixelated, whatever the
- * file's samplers say (`PmdModelLibrary` sets both). A file's front faces
- * +Z, which is where the camp's camera looks from; a file exported facing
- * elsewhere says so in its row's `frontYaw`, and the library turns it.
+ * file's samplers say (`PmdModelLibrary` sets both). Every model is MATTE
+ * as the surfaces around it are (#4819, doc 79 §8): metalness 0 and
+ * roughness 1, unless its row says `metal`. A file's front faces +Z, which
+ * is where the camp's camera looks from; a file exported facing elsewhere
+ * says so in its row's `frontYaw`, and the library turns it.
  */
 export type ModelStatus = 'placeholder' | 'shipped';
 
@@ -54,6 +56,16 @@ export interface ModelRow {
      * stand it, and the room alone re-fits it.
      */
     readonly fitted?: boolean;
+    /**
+     * The file's metalness and roughness stand as authored: a model that
+     * really is metal. Absent, `PmdModelLibrary` holds the model to the
+     * stage rule at load (`STAGE_MODEL_MATERIAL`: metalness 0, roughness 1,
+     * matte as the surfaces around it). No row sets it. The material audit
+     * (`docs/review/3d-look/model-materials.md`) found every metal-looking
+     * piece's metal painted into its albedo, and no view has the
+     * environment a metal surface reflects, so a metal row draws dark.
+     */
+    readonly metal?: boolean;
     /**
      * The turn about +Y (radians, three.js's sense: positive turns +X toward
      * -Z) that brings the FILE's front round to +Z, for a file exported

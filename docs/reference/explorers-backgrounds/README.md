@@ -1,5 +1,22 @@
 # Explorers of Sky background import
 
+> **The renders are not in this repository (2026-11-25, epic 74).** They are
+> other people's art: the Explorers of Sky map renders, their atlas pages, the
+> contact sheets, and the inventories and readiness record that carried the
+> operator's evidence were taken out of the tree. The game loads the renders
+> from the asset CDN under `feature/zone/eos/`. What stays here is the
+> converter and its test (`pipeline/`), the gallery evidence it reads
+> (`gallery-evidence.json`) and the credit rows it wrote
+> (`attribution-rows.json`), and the staged manifest and upload allowlist
+> (keys, sizes and hashes; their copies are
+> `src/testing/fixtures/zone-manifest.json` and
+> `src/testing/fixtures/zone-art-allowlist.json`). The unit suite reads
+> facts derived from the renders (`src/testing/zone-pixels/README.md`), never
+> the renders. A re-run of the import writes into the gitignored
+> `local-assets/` ([asset-pipeline.md](../../asset-pipeline.md)). The text
+> below is the record of the 2026-10-14 import as it was then; the files it
+> links to by name are in the git history, not in this tree.
+
 Prepared locally on fleet/job-2956 after merging origin/main into source commit
 ad90f62e71b60a3fbe817a84fc535a4014204a09. The recovery snapshot only pointed to
 565f4a889 (the earlier docs-only preparation already retained on this branch).
@@ -12,7 +29,7 @@ No live upload, CDN cache operation or overwritten public object occurred.
 - Stage: 383 native frame-zero PNGs + 58 bounded atlas PNGs + 58 Phaser JSONs + 1 combined manifest.
 - Dimensions: 256–1440 wide, 192–1344 high. These are native map renders, not resized DS screenshots.
 
-[Contact sheets](contact-sheets/) contain every unique export, 20 per page (20 pages).
+Contact sheets contain every unique export, 20 per page (20 pages).
 Only these review previews are resized. IDs include stable format/album variants;
 labels give native size, still/animation and alias count. Exact aliases and source
 filenames are in the inventory and manifest. Frame-zero is the Reduce-motion still.
@@ -27,9 +44,9 @@ replacement and must be compared against the current live manifest before upload
 No Rescue Team image is in the upload set. Existing Rescue Team rows and staging
 remain unchanged. HEAD verification waits for operator publication.
 
-[inventory.json](inventory.json) records every source byte hash, composited-frame
+inventory.json records every source byte hash, composited-frame
 hash, native dimension, exact delay, canonical export and alias decision.
-[operator-inventory.json](operator-inventory.json) is the independent measured
+operator-inventory.json is the independent measured
 inventory provided with the source mount; conversion tests compare every export
 to it. [gallery-evidence.json](gallery-evidence.json) records observed album/item
 links and role evidence. The still album and individual item bodies were blocked;
@@ -69,7 +86,7 @@ heap, resolved using the repository lint setting of 6 GiB.
 
 ## Publication checkpoint — 2026-10-15
 
-[Exact readiness record](publication-readiness-20261015.json): all 500 local
+Exact readiness record: all 500 local
 allowlisted objects (46,803,435 bytes) match their declared size and SHA-256;
 the generated 452-row registry is current. The public manifest still contains
 69 Rescue Team rows and matches the retained RT manifest byte-for-byte. Its

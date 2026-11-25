@@ -5,9 +5,9 @@ licensed under the GNU GPL v3 (`LICENSE`; `NOTICE` explains why GPL). That
 grant covers **only the code and text written for this project**. Everything
 listed under "Art, audio, fonts and game text" keeps its own owners and terms.
 The game loads most of it from its CDN at run time. Some third-party material
-is in this repository too: reference images and screenshots under `docs/`, the
-tab icon and the Twitch mark under `public/`, the two fonts, and game text in
-two generated data files. "Third-party material in this repository" below
+is in this repository too: screenshots of the game under `docs/`, the tab
+icon and the Twitch mark under `public/`, the two fonts, and game text in two
+generated data files. "Third-party material in this repository" below
 lists each of them.
 
 **Pokémon** and every Pokémon character, name, design, sound and piece of
@@ -193,12 +193,7 @@ them; the game text is under "Data and references".
 
 | Material | Where it is | Source and terms |
 |---|---|---|
-| Explorers of Sky map renders and contact sheets of them | `docs/reference/explorers-backgrounds/`, `docs/art/eos-zone-contact-sheet.png` | Project Pokémon's galleries (below). The original game's rights holders; no license |
-| Rescue Team friend-area and boss-arena captures | `docs/reference/zone-paintings/staging/` | The zone paintings row above. The original game's rights holders; no license |
-| A house sprite, a home-ground painting, an Explorers of Sky frame (Luminous Spring) and yard captures, kept as redraw references | `docs/art/house-redraw-2015/references/` (the PNGs) | The house sprite is PMDO's (the PMDO row above), and the home ground is a painting the game serves from its CDN, under that painting's own row; the Luminous Spring frame is one of the map renders below; the yard captures show this game's art |
-| PixelLab's API description | `docs/art/house-redraw-2015/references/pixellab-openapi-20261015.json` | PixelLab's own document (https://pixellab.ai) |
-| Two reference screenshots of a dungeon HUD and a dungeon gate | `docs/design/assets/` | Not recorded. Treated as third-party, with no license |
-| Screenshots of the Phaser 3 version of this game, and other captures of the game (handoffs, reviews, art evidence) | `docs/reference/phaser3/` and other folders under `docs/` | Captures of this game, showing the art above. Each piece of art shown keeps its own terms |
+| Captures of this game (handoffs, reviews, art evidence) | Folders under `docs/` | Captures of this game, showing the art above. Each piece of art shown keeps its own terms |
 | The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck image the tile's face is cropped from | `public/favicon.ico`, `public/favicon-*.png`, `public/apple-touch-icon.png`, `public/android-chrome-*.png`, `scripts/assets/favicon-tile.png`, `scripts/assets/favicon-source.png`, `docs/favicon/` | An image the project's owner made with an AI image tool, as the owner recalls; the tool and the date are not recorded (it is in the "Generated art" table above). Cropped and set on a teal tile with a gold rim by `scripts/generate-favicons.sh`. No third-party artist. It depicts Psyduck, a Pokémon character whose rights belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the game |
 | Twitch's Glitch logo, on the Sign in with Twitch button | `public/twitch-glitch-white.svg` | A trademark of Twitch Interactive, Inc., used only to label that button. Twitch's brand guidelines (https://brand.twitch.com) govern its use |
 
@@ -216,7 +211,9 @@ credits uploader evandixon and ripper MegaMinerd. The
 credits uploader Parakoopa and warns that animation speed may differ from the game.
 No original artist or GIF ripper is inferred. The still album was inaccessible
 when checked on 2026-10-14; its provenance follows the operator-verified catalog.
-Per-source filenames, byte hashes, observed item links, exact composited-frame
-hashes and export delays are recorded in `docs/reference/explorers-backgrounds/`,
-which also holds copies of the renders themselves (see "Third-party material in
-this repository").
+Per-source filenames, byte hashes, observed item links and export delays are
+recorded in the staged zone manifest
+(`docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json`),
+and the album evidence in
+`docs/reference/explorers-backgrounds/gallery-evidence.json`. The renders
+themselves are not in this repository; the game loads them from its CDN.

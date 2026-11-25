@@ -19,9 +19,9 @@ source PNG, manifest or registry changes are involved.
 | Peanut Swamp | 528 × 336 | `93cf8932dad8aad28f7a5231cc3ebec8a0a4f64beee3ee171fddf23f4812e0c6` | 7 | 26,529 | 8,935,760 |
 | Turtleshell Pond | 480 × 336 | `86ced91b86f4b46f0a7fdfd7aa22d08b12496c9884c40cd95e8f710a726b07c2` | 4 | 12,990 | 4,197,472 |
 
-The source files remain under `docs/reference/zone-paintings/staging/feature/zone/`.
-Their import provenance belongs to that directory's existing manifest and
-README. These sidecars introduce no replacement painting and no new artwork
+The source files are served from the CDN under `feature/zone/` (they left this
+repository on 2026-11-25, epic 74). Their import provenance belongs to
+`docs/reference/zone-paintings/`'s manifest and README. These sidecars introduce no replacement painting and no new artwork
 license claim.
 
 ## 2. What moves

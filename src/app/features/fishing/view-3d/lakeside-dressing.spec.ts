@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MODEL_FILE } from '../../../shared/lib/three/pmd-model-library';
+import { MODEL_FILE, PmdModelLibrary } from '../../../shared/lib/three/pmd-model-library';
 import type { LakePlacement } from './lake-layout';
 import { lakeModelLook, LakesideDressing, type LakeModelSource } from './lakeside-dressing';
 
@@ -175,5 +175,34 @@ describe('lakeModelLook (doc 44 §5.3)', () => {
         expect(material.color.r).toBeCloseTo(0.5, 2);
         lakeModelLook(root);
         expect(material.color.r).toBeCloseTo(0.5, 2);
+    });
+
+    it('still holds over the stage material rule: the jetty as the library hands it over is matte, then read as stored', async () => {
+        const map = new THREE.Texture();
+        map.colorSpace = THREE.SRGBColorSpace;
+        const normalMap = new THREE.Texture();
+        const packed = new THREE.Texture();
+        // The file's factors, with a packed metal-rough map on top (the one file in the set that has one).
+        const material = new THREE.MeshStandardMaterial({ map, normalMap, metalnessMap: packed, roughnessMap: packed, metalness: 0, roughness: 0.9 });
+        material.color.setRGB(0.214, 0.214, 0.214, THREE.LinearSRGBColorSpace);
+        const library = new PmdModelLibrary({
+            resolveUrl: relative => `https://cdn.test/${relative}`,
+            registry: { lake_jetty: { path: 'models/lake_jetty.glb', scale: 1, yOffset: 0, status: 'shipped' } },
+            fetch: (async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
+            createParser: async () => ({
+                parse: async () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), material)),
+                dispose: () => undefined,
+            }),
+            misses: new Set(),
+        });
+        const jetty = await library.load('lake_jetty', new THREE.Object3D());
+        expect([material.metalness, material.roughness, material.metalnessMap, material.roughnessMap]).toEqual([0, 1, null, null]);
+        lakeModelLook(jetty);
+        expect(map.colorSpace).toBe(THREE.NoColorSpace);
+        expect(normalMap.colorSpace).toBe(THREE.NoColorSpace);
+        expect(material.color.r).toBeCloseTo(0.5, 2);
+        // The lake's pass touches colors and textures only: the rule's factors stand.
+        expect([material.metalness, material.roughness]).toEqual([0, 1]);
+        library.dispose();
     });
 });
