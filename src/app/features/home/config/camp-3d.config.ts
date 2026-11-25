@@ -861,8 +861,9 @@ export const CAMP_3D = {
      * 2026-11-25 (#4819): every standing thing lies on a blob over its drawn
      * footprint, the house, the road sign, Sudowoodo's stand and the pickups'
      * models among them, and the yard's blob draw is still ONE instanced
-     * draw however many stand (the case lays 17 in it: the yard's object
-     * pieces, the house, the sign and the three pickups, a floor piece none);
+     * draw however many stand (the case lays 15 in it: the yard's ten
+     * standing pieces, the house, the sign and the three pickups; its two
+     * flower beds lie on the ground and take none);
      * the spec counts both. No pass changed.
      */
     drawBudget: {
