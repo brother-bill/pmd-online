@@ -58,9 +58,33 @@ export interface CampFireParticles {
     dispose(): void;
 }
 
+/** What a placed piece's flame reads off its stand (the props' own): its row, its picture, the model standing for it, its fire. */
+export interface CampPieceFlameStand {
+    readonly id: string;
+    readonly entry: { readonly piece: { readonly furnitureId: string; readonly h: number } };
+    /** Its upright picture, pivoted on its feet. */
+    readonly mesh: THREE.Object3D;
+    readonly model: THREE.Object3D | null;
+    readonly fire: { readonly group: THREE.Object3D } | null;
+}
+
+/**
+ * The yard's small flames, the effects chunk's (`camp-3d-piece-flames.ts`):
+ * one draw for every torch, lantern and candle, and every placed fire moved
+ * onto the wood that stands for it, each draw.
+ */
+export interface CampPieceFlamesLayer {
+    readonly mesh: THREE.Object3D;
+    readonly drawCalls: number;
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void;
+    step(stands: Iterable<CampPieceFlameStand>, seconds: number, reducedMotion: boolean): void;
+    dispose(): void;
+}
+
 /** What the camp asks of the effects chunk (`camp-3d-vfx.ts`). */
 export interface CampFireVfxChunk {
     campFireParticles(seed: number, clock: CampFireClock): CampFireParticles;
+    campPieceFlames(): CampPieceFlamesLayer;
 }
 
 /** The glow sprite's picture: a warm radial falloff, drawn once. */
