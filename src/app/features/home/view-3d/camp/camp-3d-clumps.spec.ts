@@ -175,6 +175,11 @@ const BEFORE = {
         low: { draws: 20, bushes: 73, shrubs: 0, ferns: 147, rocks: 89 },
         ultra: { draws: 23, bushes: 146, shrubs: 90, ferns: 420, rocks: 89 },
     },
+    snow: {
+        software: { draws: 11, bushes: 6, shrubs: 0, ferns: 0, rocks: 38 },
+        low: { draws: 19, bushes: 27, shrubs: 0, ferns: 0, rocks: 159 },
+        ultra: { draws: 22, bushes: 56, shrubs: 50, ferns: 0, rocks: 159 },
+    },
 } as const;
 
 describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s clumps, full size', id => {

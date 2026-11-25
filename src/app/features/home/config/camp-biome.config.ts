@@ -515,6 +515,23 @@ const SPRING_CLUMPS: CampBiomeClumps = {
     thin: { within: 10, lane: { ferns: 0.35, rocks: 0.6 }, rest: { ferns: 0.8, rocks: 1 } },
 };
 
+/**
+ * The Snow's (#4818): frosted clumps on the drifts (the camp's bank) and the
+ * slopes just off it, by the snow-capped rocks, and the field bare; none by
+ * the far wood, none on the lens's side. Its rocks thinned in the lane.
+ */
+const SNOW_CLUMPS: CampBiomeClumps = {
+    count: 14,
+    plants: { min: 2, max: 4 },
+    radius: 1.3,
+    gap: 4.2,
+    shrubShare: 0.45,
+    anchors: { trees: 0, rocks: 2, bank: 4, rim: 3 },
+    within: 7,
+    viewClear: 8,
+    thin: { within: 10, lane: { ferns: 1, rocks: 0.6 }, rest: { ferns: 1, rocks: 0.9 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
@@ -827,8 +844,10 @@ const SNOW: CampBiome = {
         capColour: 0xf2f6fc,
         bankFootprint: 2.2,
         viewClear: 8,
+        // Its bushes and shrubs in frosted clumps on the drifts and slopes, the field bare (#4818).
+        clumps: SNOW_CLUMPS,
     },
-    // Bare snow, as the painting is (§14.5): the shrubs carry the field's variety.
+    // Bare snow, as the painting is (§14.5): the frosted clumps on the drifts carry its variety.
     grass: { share: 0 },
     water: CAMP_3D.water,
     lightColumn: null,
