@@ -215,8 +215,13 @@ floor back onto the painting is untested. It would not remove the hue shift,
 which comes from the curve's per-channel shoulder.
 
 This does not follow doc 79's fix order for the camp and the room (one
-curve for both). Those views have no 2D painting of the same moment to
-match. This one does.
+curve for both). Since #1859 the room and its yard stand on the shared light
+rig (`shared/lib/three/stage-look.ts`, ACES at a row's exposure), so the
+Colosseum is the one 3D view without the curve. Those views have no 2D
+painting of the same moment to match, and this one does. Moving the view
+onto that rig is the separate step doc 67 §3.1 lists. If it moves, the
+rig's `applyTo` would put ACES back, so the move should either skip
+`applyTo` or redo this measurement under the curve.
 
 ## §6 Cost
 
