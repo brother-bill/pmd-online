@@ -105,9 +105,10 @@ pieces stand as their pictures: the owner's case).
 
 Counts per shot are in `after-burning-pieces/counts.json`. The lit Forest
 also has its own campfire, so it shows four fires (`fires=4`), and the
-Spring three. The Spring could not place the paper lantern, the iron lantern
-or the stone lantern (no free cell near the leader), so the tiki torch is
-the one small flame these shots show.
+Spring three. Neither camp could place the stone, paper or iron lantern
+(the tier-1 yard had no free cell left), so the tiki torch is the one small
+flame these shots show. The lanterns' and the candle's flames are covered
+by the unit specs only, and their table rows have not been checked by eye.
 
 **For the owner: four fires at night wash the sand near-white.** The
 `--lit` staging packs every piece onto the free cells nearest the leader,
