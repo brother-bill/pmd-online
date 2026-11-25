@@ -28,10 +28,11 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
+import { camp3dEditorDistance } from './camp-3d-editor';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
 import type { CardRimUniforms } from './camp-3d-materials';
-import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
+import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';

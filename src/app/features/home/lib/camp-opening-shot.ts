@@ -1,5 +1,7 @@
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { CAMP_3D } from '../config/camp-3d.config';
+import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
+import { camp3dHouseModelId } from './camp-model-ids';
 
 /*
  * The camp's opening shot (owner 2026-11-24, the door ticket's option B):
@@ -7,8 +9,12 @@ import { CAMP_3D } from '../config/camp-3d.config';
  * together, so the first thing a player sees of their camp is their home,
  * door to the camera. No three.js: the scene hands in the points and the
  * ground's height, and `StageSetCamera.openOn` stands the answer. Outside
- * the 3D chunk (its gzip cap, `CAMP_3D.maxGzipBytes`), and so importing
- * nothing from `shared/lib/three` (`lakeside-chunk.spec.ts`).
+ * the folders the 3D chunk's cap measures (`CAMP_3D.maxGzipBytes`,
+ * `camp-3d-chunk.spec.ts`), and so importing nothing from
+ * `shared/lib/three` (`lakeside-chunk.spec.ts`). `CampOpening`, at the
+ * end, is the scene's half: when the shot is decided, worked out again and
+ * handed back. The camera clear's ray tests it uses are plain math (a type
+ * import of three, no more).
  */
 
 /** The shot: the pivot on the ground, the distance, and whether that distance holds every point. */
@@ -188,4 +194,141 @@ export function camp3dOpeningShot(
     }
     const dist = Math.min(lens.maxDistance, Math.max(lens.startDistance, best.need));
     return { x: best.x, z: best.z, dist, holds: best.need <= lens.maxDistance };
+}
+
+/** The camera the opening shot stands on: `StageSetCamera`'s opening half. */
+export interface CampOpeningCamera {
+    readonly inOpening: boolean;
+    readonly inCinematic: boolean;
+    openOn(shot: { readonly x: number; readonly z: number; readonly dist: number }): void;
+    endOpening(): void;
+}
+
+/** A plant's or a rock's solid volume for the lens (`camp-3d-camera-clear.ts`'s `FoliageBound`): an upright cylinder. */
+export interface CampLensBound {
+    readonly x: number;
+    readonly z: number;
+    readonly r: number;
+    readonly y0: number;
+    readonly y1: number;
+}
+
+/** The camera clear's ray tests (`camp-3d-camera-clear.ts`), which the scene hands in. */
+export interface CampLensClear {
+    insideAnyBound(p: CampShotPoint, bounds: readonly CampLensBound[], margin: number): boolean;
+    armInterval(pivot: CampShotPoint, lens: CampShotPoint, bound: CampLensBound, margin: number): readonly [number, number] | null;
+}
+
+/** The leader as the camp draws it: its anchor on the ground and its feet's height, world units. */
+export interface CampOpeningLeader {
+    readonly anchor: { readonly x: number; readonly z: number };
+    readonly feetY: number;
+}
+
+/** The house as the camp stands it (`camp3dHouseUpright`): its middle on the door line, its width and height. */
+export interface CampUprightHouse {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** What the camp hands in for a shot, or null when it wants none (no home, the editor up). */
+export interface CampOpeningInput {
+    readonly house: Pick<Home3dYardHouse, 'structure' | 'intended' | 'modelScale' | 'modelSetbacks'>;
+    readonly upright: CampUprightHouse;
+    /** The framed share of the canvas, width over height; no shot while it is not positive (no canvas yet). */
+    readonly aspect: number;
+    readonly world: { heightAt(x: number, z: number): number };
+    /** The plants and rocks the lens keeps clear of (the camera clear's). */
+    readonly bounds: readonly CampLensBound[];
+}
+
+/**
+ * The opening shot for `leader` and `input`, and the door the foliage fade
+ * keeps in sight while it stands. A tree between the pulled-back lens and a
+ * sight is a shot to pass over, and so is a lens the clear arm would pull
+ * in (inside a bound), and one that has the house itself in front of the
+ * leader (the Garden): its body, narrowed to stand clear of the door's
+ * sights.
+ */
+export function campOpeningFor(
+    leader: CampOpeningLeader,
+    input: CampOpeningInput,
+    clear: CampLensClear,
+): { readonly shot: CampOpeningShot | null; readonly door: CampShotPoint } {
+    const { house, upright: at, bounds } = input;
+    const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
+    const setback = house.modelSetbacks?.[camp3dHouseModelId(house)];
+    // How far back from the door line the body runs: the model's measure where it has one, else as deep as it is wide.
+    const depth = setback !== undefined ? setback * 2 * (house.modelScale ?? 1) : at.w;
+    const sights = campOpeningSights(feet, at);
+    const { margin } = CAMP_3D.cameraClear.arm;
+    const body: CampLensBound = { x: at.x, z: at.z - depth / 2, r: (Math.min(at.w, depth) / 2) * 0.9, y0: at.y, y1: at.y + at.h };
+    const shot = input.aspect > 0
+        ? camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => input.world.heightAt(x, z), campShotLens(input.aspect), sights,
+            (from, to) => clear.insideAnyBound(from, bounds, margin) || clear.armInterval(to, from, body, 0) !== null
+                || bounds.some(bound => clear.armInterval(to, from, bound, margin) !== null))
+        : null;
+    return { shot, door: sights[0] };
+}
+
+/**
+ * The scene's half of the opening shot (owner 2026-11-24): cut to on the
+ * first drawn frame with a leader, and handed back to the follow at the
+ * leader's first step (`CAMP_3D.opening.firstStep`). No shot when the start
+ * framing already holds the home, with no home, or while the editor or a
+ * story's director has the camera (`input` answers null, or the camera is
+ * in a cinematic). A player's own camera input ends it in the camera.
+ */
+export class CampOpening<L extends CampOpeningLeader> {
+    private decided = false;
+    /** The leader when the shot was cut to, whose first step hands back; null with no shot standing. */
+    private leader: L | null = null;
+    private door: CampShotPoint | null = null;
+
+    constructor(
+        private readonly camera: CampOpeningCamera,
+        private readonly clear: CampLensClear,
+        private readonly input: () => CampOpeningInput | null,
+    ) {}
+
+    /** Every drawn frame with a leader. */
+    step(leader: L): void {
+        if (!this.decided) {
+            this.decided = true;
+            if (this.cut(leader)) this.leader = leader;
+            return;
+        }
+        const standing = this.leader;
+        if (!standing) return;
+        if (this.camera.inOpening && Math.hypot(leader.anchor.x - standing.anchor.x, leader.anchor.z - standing.anchor.z) > CAMP_3D.opening.firstStep) {
+            this.camera.endOpening();
+        }
+        if (!this.camera.inOpening) this.leader = null;
+    }
+
+    /**
+     * The plants and rocks the lens keeps clear of changed under a standing
+     * shot (a scenery model landed, a setting thinned the forest): work it
+     * out again, so the clear arm never pulls its lens in.
+     */
+    reframe(): void {
+        if (this.leader && this.camera.inOpening) this.cut(this.leader);
+    }
+
+    /** What the foliage fade keeps in sight: the door while the shot stands, else null (the pivot). */
+    get focus(): CampShotPoint | null {
+        return this.camera.inOpening ? this.door : null;
+    }
+
+    private cut(leader: L): boolean {
+        const input = this.camera.inCinematic ? null : this.input();
+        const framed = input ? campOpeningFor(leader, input, this.clear) : null;
+        if (!framed?.shot) return false;
+        this.door = framed.door;
+        this.camera.openOn(framed.shot);
+        return true;
+    }
 }

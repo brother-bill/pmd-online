@@ -40,8 +40,7 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { camp3dOpeningShot, campOpeningPoints, campOpeningSights, campShotLens } from '../../lib/camp-opening-shot';
-import { camp3dHouseModelId } from '../../lib/camp-model-ids';
+import { CampOpening, type CampOpeningInput } from '../../lib/camp-opening-shot';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
@@ -425,14 +424,8 @@ export class Camp3dScene {
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
     private followHeld = false;
-    /**
-     * The opening shot (`openingShot`): decided on the first drawn frame
-     * with a leader, and the leader then, whose first step hands the camera
-     * back to the follow.
-     */
-    private opening: { decided: boolean; leader: Camp3dActor | null } = { decided: false, leader: null };
-    /** What the foliage fade keeps in sight while the opening shot stands: the door, not the pivot. */
-    private readonly openingFocus = new THREE.Vector3();
+    /** The opening shot on the leader and the home's front (owner 2026-11-24): cut to on the first drawn frame, handed back at the first step. */
+    private readonly opening: CampOpening<Camp3dActor>;
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -602,6 +595,7 @@ export class Camp3dScene {
             this.scene.add(this.scenery.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
+            this.opening = new CampOpening(this.stageCamera, { armInterval, insideAnyBound }, () => this.openingInput());
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
         } catch (error) {
@@ -1392,9 +1386,13 @@ export class Camp3dScene {
         );
     }
 
-    /** Fit the yard (`camp3dEditorDistance`) in the area the dock leaves, as the room's view fits on each new frame. */
+    /**
+     * Fit the yard (`camp3dEditorDistance`, in the editor's chunk, which an
+     * editor standing means has landed) in the area the dock leaves, as the
+     * room's view fits on each new frame.
+     */
     private fitEditor(): void {
-        this.stageCamera.fitTo(camp3dEditorDistance(this.editor!.yard() ?? { w: 0, h: 0 }, this.camera.aspect * (1 - this.inset)));
+        this.stageCamera.fitTo(this.editorChunk!.camp3dEditorDistance(this.editor!.yard() ?? { w: 0, h: 0 }, this.camera.aspect * (1 - this.inset)));
     }
 
     /** The projection: the canvas's aspect, the lens shifted left by half the dock inset (`Home3dScene`'s). */
@@ -1407,71 +1405,12 @@ export class Camp3dScene {
         if (this.editor?.active) this.fitEditor();
     }
 
-    /**
-     * The camp opens on one shot that holds the leader and the front of the
-     * player's home together (owner 2026-11-24, `camp3dOpeningShot`), cut to
-     * on the first drawn frame with a leader, and handed back to the follow
-     * at the leader's first step. No shot when the start framing already
-     * holds the home, with no home, or while the editor or a story's
-     * director has the camera.
-     */
-    private stepOpening(leader: Camp3dActor): void {
-        if (!this.opening.decided) {
-            this.opening.decided = true;
-            const shot = this.openingShot(leader);
-            if (shot) {
-                this.stageCamera.openOn(shot);
-                this.opening.leader = leader;
-            }
-            return;
-        }
-        const standing = this.opening.leader;
-        if (!standing) return;
-        if (!this.stageCamera.inOpening) {
-            this.opening.leader = null;
-            return;
-        }
-        if (Math.hypot(leader.anchor.x - standing.anchor.x, leader.anchor.z - standing.anchor.z) > CAMP_3D.opening.firstStep) {
-            this.stageCamera.endOpening();
-            this.opening.leader = null;
-        }
-    }
-
-    /**
-     * The plants and rocks the lens keeps clear of changed under a standing
-     * opening shot (a scenery model landed, a setting thinned the forest):
-     * work it out again, so the clear arm never pulls its lens in.
-     */
-    private reframeOpening(): void {
-        const leader = this.opening.leader;
-        if (!leader || !this.stageCamera.inOpening) return;
-        const shot = this.openingShot(leader);
-        if (shot) this.stageCamera.openOn(shot);
-    }
-
-    /** The opening shot for this camp and canvas, or null (`stepOpening`). */
-    private openingShot(leader: Camp3dActor) {
+    /** What the opening shot is worked out from (`CampOpening`), or null for none: no home, the editor up. */
+    private openingInput(): CampOpeningInput | null {
         const house = this.facts.house;
-        if (!house || this.editor?.active || this.stageCamera.inCinematic || !(this.camera.aspect > 0)) return null;
-        const at = camp3dHouseUpright(house, this.field);
-        const scale = house.modelScale ?? 1;
-        const setback = house.modelSetbacks?.[camp3dHouseModelId(house)];
-        const depth = setback !== undefined ? setback * 2 * scale : at.w;
-        const feet = { x: leader.anchor.x, y: leader.feetY, z: leader.anchor.z };
-        const [door] = campOpeningSights(feet, at);
-        this.openingFocus.set(door.x, door.y, door.z);
-        const lens = campShotLens(this.camera.aspect * (1 - this.inset));
-        // A tree between the pulled-back lens and the door is a shot to pass
-        // over, and so is a lens the clear arm would pull in (`keepLensClear`),
-        // and one that has the house itself in front of the leader (the
-        // Garden): its body, narrowed to stand clear of the door's sights.
-        const bounds = this.lensBounds;
-        const { margin } = CAMP_3D.cameraClear.arm;
-        const body: FoliageBound = { x: at.x, z: at.z - depth / 2, r: (Math.min(at.w, depth) / 2) * 0.9, y0: at.y, y1: at.y + at.h };
-        return camp3dOpeningShot(feet, campOpeningPoints(feet, at, depth), (x, z) => this.world.heightAt(x, z), lens,
-            campOpeningSights(feet, at),
-            (from, to) => insideAnyBound(from, bounds, margin) || armInterval(to, from, body, 0) !== null
-                || bounds.some(bound => armInterval(to, from, bound, margin) !== null));
+        return house && !this.editor?.active
+            ? { house, upright: camp3dHouseUpright(house, this.field), aspect: this.camera.aspect * (1 - this.inset), world: this.world, bounds: this.lensBounds }
+            : null;
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
@@ -1581,7 +1520,7 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        if (leader) this.stepOpening(leader);
+        if (leader) this.opening.step(leader);
         // The editor's cursor, while it is up, is what the camera follows,
         // and nothing while a pointer put it there (`setCursor`'s hold).
         const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
@@ -1651,7 +1590,7 @@ export class Camp3dScene {
     private refreshLensBounds(): void {
         const scenery = this.scenery.bounds();
         this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
-        this.reframeOpening();
+        this.opening.reframe();
     }
 
     private keepLensClear(dt: number): void {
@@ -1672,7 +1611,7 @@ export class Camp3dScene {
             this.camera.updateMatrixWorld();
         }
         // The opening shot is of the home: a plant between the lens and its door fades, as one before the leader does.
-        this.uniforms.uFocus.value.copy(this.stageCamera.inOpening ? this.openingFocus : this.pivot);
+        this.uniforms.uFocus.value.copy(this.opening.focus ?? this.pivot);
         this.uniforms.uFadeOn.value = 1;
     }
 
@@ -1695,40 +1634,6 @@ function castShadows(props: Camp3dProps): void {
         object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });
-}
-
-/**
- * The camera's distance while the yard editor is up (`CAMP_3D.editor`): the
- * nearest that holds the yard's four ground corners about its centre, the
- * margin clear, at every camera stop, in a framed area of `aspect` (the
- * canvas less the docked palette), held to the editor's clamps. Where even
- * the farthest cannot hold the yard's width (a phone held upright), the
- * camera follows the cursor along it.
- *
- * Closed form, not a search: with the lens `dist` from the pivot at the
- * stop's azimuth and the camp's pitch, a ground point `along` the view (+
- * towards the lens) and `across` it lies `pivotRise · cos + dist − along ·
- * sin` deep and `pivotRise · sin + along · cos` below the centre, so the
- * distance that puts it on the frame's edge is linear in what it must clear.
- * `camp-3d-scene.spec.ts` checks the answer through the camera itself.
- */
-export function camp3dEditorDistance(yard: { readonly w: number; readonly h: number }, aspect: number): number {
-    const { minDistance, maxDistance } = CAMP_3D.editor;
-    const { pitch, stops } = CAMP_3D.camera;
-    const { cameraFovDeg, pivotRise } = CAMP_3D.view;
-    const reach = Math.tan((cameraFovDeg * Math.PI) / 360) * (1 - HOME_3D.frameMargin);
-    const half = HOME_3D.cellWorld / 2;
-    let fit = 0;
-    for (const az of stops) {
-        for (const x of [yard.w * half, -yard.w * half]) {
-            for (const z of [yard.h * half, -yard.h * half]) {
-                const along = x * Math.sin(az) + z * Math.cos(az);
-                const clear = Math.max(Math.abs(pivotRise * Math.sin(pitch) + along * Math.cos(pitch)), Math.abs(x * Math.cos(az) - z * Math.sin(az)) / aspect);
-                fit = Math.max(fit, clear / reach + (along * Math.sin(pitch) - pivotRise * Math.cos(pitch)));
-            }
-        }
-    }
-    return Math.min(maxDistance, Math.max(minDistance, fit));
 }
 
 /**

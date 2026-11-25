@@ -224,11 +224,8 @@ export class StageSetCamera {
      */
     cinematic(goal: StageSetCinematic): void {
         if (!Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return;
-        // The story's framing wins; its release goes back to the follow, not to the shot.
-        if (this.opening) {
-            this.opening = null;
-            this.home = null;
-        }
+        // The story's framing wins; its release goes back to the follow (or where the shot stood), not to the shot.
+        this.opening = null;
         if (!this.scripted) this.home = this.releasing && this.home ? this.home : { ...this.ground };
         this.scripted = {
             x: goal.x,
@@ -267,8 +264,8 @@ export class StageSetCamera {
         this.ground.x = shot.x;
         this.ground.z = shot.z;
         this.pose.dist = dist;
+        // A release under way is cut short; `home` is reset by whatever ends the shot.
         this.releasing = false;
-        this.home = null;
     }
 
     /**

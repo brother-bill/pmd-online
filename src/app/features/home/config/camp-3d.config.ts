@@ -967,7 +967,13 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 178,523 B (2026-11-24: the shared stage light rig,
+     * Measured 179,165 B (2026-11-25: the opening shot on the leader and
+     * the home's front, owner 2026-11-24, option B of the door ticket: the
+     * scene's hookup and `StageSetCamera.openOn`, its math in
+     * `lib/camp-opening-shot.ts`. +69 B over `main`'s 179,096 B that day,
+     * paid for by `camp3dEditorDistance` leaving for the editor's chunk,
+     * which only a standing editor asks for; 179,818 B before that);
+     * 178,523 B (2026-11-24: the shared stage light rig,
      * `shared/lib/three/stage-look.ts`, which `CampLook` now composes,
      * parent #4819. +400 B over `main`'s 178,123 B that day. It was 406 B
      * over this ceiling on the older base it was written on, and the owner
