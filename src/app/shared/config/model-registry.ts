@@ -596,6 +596,18 @@ export const MODEL_REGISTRY = {
     'burrow_headboard_shelf': roomShipped('burrow_headboard_shelf'),
     'burrow_peg_rail': roomShipped('burrow_peg_rail'),
     'burrow_wall_sconce': roomShipped('burrow_wall_sconce'),
+    // Emberglow Parlor (2026-11-24, docs/art/furniture-sets-2026-11/art-order/ember.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its floor cushion and its
+    // two wall pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight
+    // published as tiers.
+    'ember_log_hoop': roomShipped('ember_log_hoop'),
+    'ember_side_table': roomShipped('ember_side_table'),
+    'ember_piano_bench': roomShipped('ember_piano_bench'),
+    'ember_floor_lamp': roomShipped('ember_floor_lamp'),
+    'ember_photo_frames': roomShipped('ember_photo_frames'),
+    'ember_floor_cushion': roomShipped('ember_floor_cushion'),
+    'ember_chimney_breast': roomShipped('ember_chimney_breast'),
+    'ember_sconce': roomShipped('ember_sconce'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -689,6 +701,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
     // Snug Burrow's standing and surface pieces.
     'burrow_nightstand', 'burrow_bed_bench', 'burrow_chair', 'burrow_bedside_clock', 'burrow_book_stack',
+    // Emberglow Parlor's standing and surface pieces.
+    'ember_log_hoop', 'ember_side_table', 'ember_piano_bench', 'ember_floor_lamp', 'ember_photo_frames',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */
