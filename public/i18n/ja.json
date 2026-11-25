@@ -10584,6 +10584,9 @@
             "visit_aria": "{{region}}へ行く：マップへ移動",
             "browse": "ダンジョンに入る",
             "browse_aria": "{{region}}のダンジョンに入る：場所を表示"
+        },
+        "wildlife": {
+            "loading": "ここに住むポケモンを確認中…"
         }
     }
 }

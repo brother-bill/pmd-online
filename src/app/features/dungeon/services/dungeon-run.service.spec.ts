@@ -16,6 +16,7 @@ import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 
 describe('DungeonRunService', () => {
     let service: DungeonRunService;
@@ -51,15 +52,28 @@ describe('DungeonRunService', () => {
         expect(service.onBossFloor()).toBe(true);
     });
 
-    it('builds a weighted loader-ready pool from the generated spawn table', () => {
+    it('builds a weighted loader-ready pool from the generated spawn table', async () => {
         service.startRun(getDungeonByIndex(1)!);
-        const pool = service.buildEnemyPool();
+        const pool = await service.buildEnemyPool();
         expect(pool.length).toBeGreaterThanOrEqual(8);
         for (const entry of pool) {
             expect(entry.id).toMatch(/^\d{4}$/);
             expect(entry.id).not.toBe('0000');
             expect(entry.weight).toBeGreaterThan(0);
         }
+    });
+
+    it('fetches the on-demand spawn tables on every run kind, the tutorial included', async () => {
+        const load = vi.fn(async () => ({ 'tiny-woods': [{ species: 'Pidgey', weight: 10 }] }));
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: DungeonSpawnTablesService, useValue: { load } }] });
+        const run = TestBed.inject(DungeonRunService);
+        run.startTutorialRun(42);
+        expect(await run.buildEnemyPool(1)).toEqual([]);
+        expect(load).toHaveBeenCalledTimes(1);
+        run.startRun(getDungeonByIndex(1)!); // Tiny Woods: the stand-in's table, not the generated one
+        expect((await run.buildEnemyPool(1)).map(cfg => cfg.name)).toEqual(['Pidgey']);
+        expect(load).toHaveBeenCalledTimes(2);
     });
 
     it('resets on endRun', () => {
@@ -501,7 +515,7 @@ describe('tutorial runs', () => {
         service = TestBed.inject(DungeonRunService);
     });
 
-    it('starts a separate authored run with two floors and no party rejoin or first-clear cap', () => {
+    it('starts a separate authored run with two floors and no party rejoin or first-clear cap', async () => {
         service.startTutorialRun(42);
         expect(service.isActive()).toBe(true);
         expect(service.isTutorial()).toBe(true);
@@ -515,14 +529,14 @@ describe('tutorial runs', () => {
         expect(service.describeForParty(2)).toBeNull();
         for (const floor of [1, 2, 3]) {
             expect(service.stairsLeadToBoss(floor)).toBe(false);
-            expect(service.buildEnemyPool(floor)).toEqual([]);
+            expect(await service.buildEnemyPool(floor)).toEqual([]);
         }
-        expect(service.buildEnemyPool()).toEqual([]);
+        expect(await service.buildEnemyPool()).toEqual([]);
         expect(service.missionPlan()).toBeNull();
         expect(service.runSeed()).toBe(42);
     });
 
-    it('starts a story run (the Back Lanes, doc 68 §2.4): solo, its own pool, three floors, its crew', () => {
+    it('starts a story run (the Back Lanes, doc 68 §2.4): solo, its own pool, three floors, its crew', async () => {
         service.notePartyPresence(true);
         expect(service.startStoryRun(RASCAL_CHASE_ID, 7)).toBe(true);
         expect(service.isStoryRun()).toBe(true);
@@ -532,7 +546,7 @@ describe('tutorial runs', () => {
         expect(service.totalFloors()).toBe(3);
         expect(service.describeForParty(1)).toBeNull();
         expect(service.storyRun()?.crew.map(member => member.species)).toEqual(['Sableye', 'Zangoose', 'Shuppet']);
-        const pool = service.buildEnemyPool(1);
+        const pool = await service.buildEnemyPool(1);
         expect(pool.length).toBeGreaterThan(0);
         expect(service.stairsLeadToBoss(3)).toBe(true);
         // An unknown id starts nothing.

@@ -14,12 +14,13 @@
  *
  * The boss is not in the spawn table, so it is never listed. Species without
  * a sprite are dropped, exactly as `DungeonRunService.buildEnemyPool` drops
- * them: they never spawn. Pure and synchronous; `wildlifeTiers` memoises per
+ * them: they never spawn. Pure and synchronous over a table the caller
+ * hands in (the generated tables load on demand, #4924: the Set Out dialog
+ * passes `DungeonSpawnTablesService.tables()`); `wildlifeTiers` memoises per
  * dungeon because the tables are static.
  */
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getDungeonById, type SpawnEntry } from '../../../../shared/config/dungeon-registry';
-import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 
 export type WildTier = 'common' | 'uncommon' | 'rare' | 'veryRare';
@@ -85,19 +86,26 @@ function spawnable(table: readonly SpawnEntry[]): SpawnEntry[] {
     return table.filter(e => getPMDSpriteInfo(e.species).hasSprite);
 }
 
-const memo = new Map<string, readonly WildlifeEntry[]>();
+/** Per tables object, then per dungeon id: a stand-in table never reads the real one's answers. */
+const memo = new WeakMap<object, Map<string, readonly WildlifeEntry[]>>();
 
 /**
- * A registry dungeon's local wildlife, tiered. Unknown ids and dungeons
- * without a table give an empty list. Memoised per id.
+ * A registry dungeon's local wildlife over `tables` (the generated spawn
+ * tables, keyed by dungeon id), tiered. Unknown ids and dungeons without a
+ * table give an empty list. Memoised per id.
  */
-export function wildlifeTiers(dungeonId: string): readonly WildlifeEntry[] {
-    const cached = memo.get(dungeonId);
+export function wildlifeTiers(
+    dungeonId: string,
+    tables: Readonly<Record<string, readonly SpawnEntry[]>>,
+): readonly WildlifeEntry[] {
+    let byId = memo.get(tables);
+    if (!byId) memo.set(tables, (byId = new Map()));
+    const cached = byId.get(dungeonId);
     if (cached) return cached;
     const def = getDungeonById(dungeonId);
-    const table = DUNGEON_SPAWN_TABLES[dungeonId];
+    const table = tables[dungeonId];
     const result: readonly WildlifeEntry[] = def && table ? Object.freeze(tierWildlife(spawnable(table), def.floors)) : [];
-    memo.set(dungeonId, result);
+    byId.set(dungeonId, result);
     return result;
 }
 

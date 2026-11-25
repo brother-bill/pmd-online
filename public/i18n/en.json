@@ -454,7 +454,8 @@
             "hidden_tile": "{{tier}}: found after your first clear",
             "hidden_note": "Rare and very rare Pokémon show once you have cleared this place.",
             "pit": "The Pit's wildlife changes every five floors.",
-            "raid": "The wildlife of {{dungeon}}."
+            "raid": "The wildlife of {{dungeon}}.",
+            "loading": "Checking which Pokémon live here…"
         },
         "requests": {
             "heading": "Requests for this place",

@@ -10584,6 +10584,9 @@
             "visit_aria": "Visitar {{region}}: ir a su mapa",
             "browse": "Entrar en una mazmorra",
             "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+        },
+        "wildlife": {
+            "loading": "Comprobando qué Pokémon viven aquí…"
         }
     }
 }
