@@ -768,6 +768,20 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     piece('chart_spyglass', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
     piece('chart_inkstand', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
 
+    // ─── Snug Burrow (2026-11-24) ───
+    // The set's five crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/burrow.json), each on the station the approved set names.
+    piece(
+        'burrow_bed_bench',
+        'sewing',
+        [{ itemId: 'plank', qty: 3 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
+        ['saw', 'needle'],
+    ),
+    piece('burrow_peg_rail', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
+    piece('burrow_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
+    piece('burrow_curtains', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['scissors']),
+    piece('burrow_book_stack', 'table', [{ itemId: 'paper', qty: 1 }], []),
+
     // ─── Emberglow Parlor (2026-11-24) ───
     // The set's four crafted NEW pieces (docs/art/furniture-sets-2026-11,
     // art-order/ember.json), each on the station the approved set names.

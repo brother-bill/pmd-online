@@ -514,7 +514,7 @@ describe('the box candidates (doc 58 §2.4)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
     const candidates = all.filter(isBoxCandidate).map(def => def.id);
 
-    it("are the doc's 42 current box rows after stump turnarounds, crafting v2's four, Hearthside Kitchen's four, Brookstone Washroom's one, Chartroom Study's three and Emberglow Parlor's one", () => {
+    it("are the doc's 42 current box rows after stump turnarounds, crafting v2's four, Hearthside Kitchen's four, Brookstone Washroom's one, Chartroom Study's three, Snug Burrow's nightstand and Emberglow Parlor's side table", () => {
         expect(candidates.sort()).toEqual(
             [
                 ...['chest', 'chest_open', 'storage_box', 'crate', 'extra_crates', 'winter_present'],
@@ -530,6 +530,7 @@ describe('the box candidates (doc 58 §2.4)', () => {
                 ...['hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table', 'hearth_cupboard'],
                 'brook_linen_cupboard',
                 ...['chart_map_table', 'chart_map_chest', 'chart_bookcase_corner'],
+                'burrow_nightstand',
                 'ember_side_table',
             ].sort(),
         );

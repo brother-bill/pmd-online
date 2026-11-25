@@ -16,7 +16,7 @@ import { isCraftGated } from '../../../shared/config/shops/shop.config';
 
 /** The six art-group sets of 2026-10, then the approved whole-room sets in the order they shipped. */
 const FIRST_SETS: readonly string[] = ['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter'];
-const WHOLE_ROOM_SETS: readonly string[] = ['hearth', 'brook', 'chart', 'ember'];
+const WHOLE_ROOM_SETS: readonly string[] = ['hearth', 'brook', 'chart', 'burrow', 'ember'];
 
 describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
     it('ships the six first sets, then the whole-room sets in the order they shipped, with unique ids', () => {
@@ -68,6 +68,7 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
             hearth: { members: 22, minPieces: 15, prefix: 'hearth_' },
             brook: { members: 20, minPieces: 14, prefix: 'brook_' },
             chart: { members: 20, minPieces: 14, prefix: 'chart_' },
+            burrow: { members: 22, minPieces: 15, prefix: 'burrow_' },
             ember: { members: 22, minPieces: 15, prefix: 'ember_' },
         };
         for (const set of FURNITURE_SETS.filter(each => WHOLE_ROOM_SETS.includes(each.id))) {
@@ -81,6 +82,7 @@ describe('FURNITURE_SETS (doc 58 §4.2.1)', () => {
         expect(getFurnitureSet('hearth')!.effects).toEqual({ light: 'dawn', mood: 'cosy' });
         expect(getFurnitureSet('brook')!.effects).toEqual({ ambience: 'sparkles', mood: 'restful' });
         expect(getFurnitureSet('chart')!.effects).toEqual({ mood: 'solemn', light: 'candle' });
+        expect(getFurnitureSet('burrow')!.effects).toEqual({ mood: 'restful', light: 'moonlit' });
         expect(getFurnitureSet('ember')!.effects).toEqual({ light: 'candle', mood: 'cosy' });
     });
 

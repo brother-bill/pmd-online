@@ -33,7 +33,8 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  */
 
 export type FurnitureSetId =
-    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart' | 'ember';
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart' | 'burrow'
+    | 'ember';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -231,6 +232,41 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 14,
         effects: { mood: 'solemn', light: 'candle' },
+    },
+    {
+        // Snug Burrow (art-order/burrow.json): 22 pieces, 12 existing and 10 NEW, in the
+        // approved board's order. It is set 1 of the approved list and shipped last of
+        // the four, so it follows Hearthside Kitchen, Brookstone Washroom and Chartroom Study.
+        // Its existing rows alone cannot complete it.
+        id: 'burrow',
+        nameKey: 'story.home.sets.burrow',
+        effectKey: 'story.home.set-effects.burrow',
+        members: [
+            'bed_double',
+            'burrow_nightstand',
+            'burrow_bed_bench',
+            'burrow_headboard_shelf',
+            'wardrobe_closet',
+            'dresser',
+            'bookshelf',
+            'burrow_peg_rail',
+            'chair_soft',
+            'table',
+            'burrow_chair',
+            'burrow_floor_cushion',
+            'lamp',
+            'burrow_wall_sconce',
+            'rug_round',
+            'window',
+            'burrow_curtains',
+            'painting_small',
+            'burrow_bedside_clock',
+            'burrow_book_stack',
+            'bouquet_vase',
+            'plant_tall',
+        ],
+        minPieces: 15,
+        effects: { mood: 'restful', light: 'moonlit' },
     },
     {
         // Emberglow Parlor (art-order/ember.json): 22 pieces, 13 existing and 9 NEW, in the

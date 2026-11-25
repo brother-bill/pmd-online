@@ -2855,6 +2855,16 @@
                 "chart_compass_rug": "コンパスの ラグ",
                 "chart_spyglass": "ぼうえんきょう",
                 "chart_inkstand": "インクつぼ",
+                "burrow_nightstand": "ナイトテーブル",
+                "burrow_bed_bench": "ベッド ベンチ",
+                "burrow_headboard_shelf": "まくらもとの たな",
+                "burrow_peg_rail": "かべかけ フック",
+                "burrow_chair": "しんしつの いす",
+                "burrow_floor_cushion": "キルトの クッション",
+                "burrow_wall_sconce": "かべかけ ランプ",
+                "burrow_curtains": "カーテン",
+                "burrow_bedside_clock": "めざまし どけい",
+                "burrow_book_stack": "つみかさねた ほん",
                 "ember_chimney_breast": "いしの えんとつ",
                 "ember_log_hoop": "まきの ラック",
                 "ember_side_table": "サイドテーブル",
@@ -2875,6 +2885,7 @@
                 "hearth": "かまどの キッチン",
                 "brook": "せせらぎの 洗面所",
                 "chart": "ちずの しょさい",
+                "burrow": "ぬくぬく すあな",
                 "ember": "だんろの いま"
             },
             "set-effects": {
@@ -2887,6 +2898,7 @@
                 "hearth": "朝の光がさして、みんなが くつろぐようになった",
                 "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった",
                 "chart": "ろうそくの灯りがともり、みんなが しずかに すごすようになった",
+                "burrow": "つきあかりが さして、みんなが うとうと するようになった",
                 "ember": "ろうそくの灯りがともり、みんなが だんろの そばで くつろぐようになった"
             },
             "editor": {
@@ -3075,6 +3087,7 @@
                     "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
                     "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。",
                     "chart": "しょさいが そろったね。ちずを ひろげて つぎの たんけんを けいかくしよう。",
+                    "burrow": "しんしつが そろったね。すぐにでも まるくなって ひるねが できそう。",
                     "ember": "いまが そろったね。だんろの そばで あたたまろう。"
                 },
                 "room-mood": {

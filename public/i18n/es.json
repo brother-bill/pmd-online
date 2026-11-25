@@ -2855,6 +2855,16 @@
                 "chart_compass_rug": "Alfombra rosa de los vientos",
                 "chart_spyglass": "Catalejo",
                 "chart_inkstand": "Tintero",
+                "burrow_nightstand": "Mesita de noche",
+                "burrow_bed_bench": "Banco de pie de cama",
+                "burrow_headboard_shelf": "Repisa de cabecero",
+                "burrow_peg_rail": "Perchero de pared",
+                "burrow_chair": "Silla de dormitorio",
+                "burrow_floor_cushion": "Cojín acolchado",
+                "burrow_wall_sconce": "Aplique de pared",
+                "burrow_curtains": "Cortinas",
+                "burrow_bedside_clock": "Despertador",
+                "burrow_book_stack": "Pila de libros",
                 "ember_chimney_breast": "Frente de chimenea",
                 "ember_log_hoop": "Aro para leña",
                 "ember_side_table": "Mesita auxiliar",
@@ -2875,6 +2885,7 @@
                 "hearth": "Cocina del hogar",
                 "brook": "Baño de piedra del arroyo",
                 "chart": "Estudio de mapas",
+                "burrow": "Madriguera acogedora",
                 "ember": "Salón de las brasas"
             },
             "set-effects": {
@@ -2887,6 +2898,7 @@
                 "hearth": "ahora la sala brilla como al alba y todos se quedan",
                 "brook": "ahora flotan pompas de jabón y todos descansan",
                 "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
+                "burrow": "ahora la luz de la luna llena la sala y todos dormitan",
                 "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
             },
             "editor": {
@@ -3075,6 +3087,7 @@
                     "hearth": "La cocina ya está completa. Ya huele a algo rico.",
                     "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
                     "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
+                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo.",
                     "ember": "El salón ya está completo. Sentémonos junto al fuego a entrar en calor."
                 },
                 "room-mood": {

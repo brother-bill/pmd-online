@@ -5090,6 +5090,16 @@
                 "chart_compass_rug": "Compass Rug",
                 "chart_spyglass": "Spyglass",
                 "chart_inkstand": "Inkstand",
+                "burrow_nightstand": "Nightstand",
+                "burrow_bed_bench": "Foot Bench",
+                "burrow_headboard_shelf": "Headboard Shelf",
+                "burrow_peg_rail": "Peg Rail",
+                "burrow_chair": "Bedroom Chair",
+                "burrow_floor_cushion": "Quilted Cushion",
+                "burrow_wall_sconce": "Wall Sconce",
+                "burrow_curtains": "Curtains",
+                "burrow_bedside_clock": "Bedside Clock",
+                "burrow_book_stack": "Book Stack",
                 "ember_chimney_breast": "Chimney Breast",
                 "ember_log_hoop": "Log Hoop",
                 "ember_side_table": "Side Table",
@@ -5110,6 +5120,7 @@
                 "hearth": "Hearthside Kitchen",
                 "brook": "Brookstone Washroom",
                 "chart": "Chartroom Study",
+                "burrow": "Snug Burrow",
                 "ember": "Emberglow Parlor"
             },
             "set-effects": {
@@ -5122,6 +5133,7 @@
                 "hearth": "the room glows like morning, and everyone lingers now",
                 "brook": "soap bubbles drift here, and everyone rests now",
                 "chart": "the room glows by candlelight, and everyone keeps still and quiet now",
+                "burrow": "moonlight fills the room, and everyone dozes off now",
                 "ember": "the room glows by candlelight, and everyone lingers by the fire now"
             },
             "editor": {
@@ -5310,6 +5322,7 @@
                     "hearth": "The kitchen is all here now. Something smells good already.",
                     "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
                     "chart": "The study is all here now. Let's spread out a map and plan our next expedition.",
+                    "burrow": "The bedroom is all here now. I could curl up and nap right away.",
                     "ember": "The parlor is all here now. Let's sit by the fire and warm up."
                 },
                 "room-mood": {

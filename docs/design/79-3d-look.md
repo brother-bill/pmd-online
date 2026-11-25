@@ -354,3 +354,62 @@ contract's. The room (fix order 1 and 3) needs:
 against `main`'s 178,123 B on 2026-11-24, under the 175 KB ceiling
 (`CAMP_3D.maxGzipBytes`, whose comment records the measure). The ceiling
 stays at 175 KB, and the payback is #4882.
+
+## §7 The room and the yard on the rig (fix order 1 and 3, the room's side)
+
+Added by automated job 6935 (2026-11-25), a sibling ticket of #4819. The
+room's renderer (`Home3dScene`) now stands on `StageLightRig` through
+`home3dLightRig`, over two rows in `HOME_3D.lighting`:
+
+| row | key | fill sky / ground, intensity | exposure |
+|---|---|---|---|
+| `indoor` | 0xffe4b0 at 2.2, from `keyPosition` | 0xfff1d2 / 0xc2b79f at 3.12 | 0.70 |
+| `outdoor` (the yard shell) | white at 2.0 | white / 0xc2c2c2 at 3.38 | 0.68 |
+
+- **§4 rank 1 (no tone curve): fixed for the room.** ACES is set once, at
+  construction, and each row sets its exposure. The exposure lands a mid
+  floor (albedo 0.214, the house's noon ring in §3) where the old pipeline
+  drew it. Measured: the house's Low floor ring went from L 141.6 to 141.5 at
+  day, and from 125.3 to 124.1 at night.
+- **§4 rank 4 (the flat ambient): fixed.** The fill is a hemisphere of the
+  old ambient's MEAN (half the sky plus half the ground = 2.4 × 0xfff1d2
+  indoors, 2.6 × white in the yard), split 1.3 to 0.7, as the `ambientFill`
+  switch measured. A room's mood leans the ground at its own share of the
+  sky (`home3dGroundShare`), so the split holds under a rug's light.
+- **The grade is laid once.** In the yard the town tint multiplies the fill
+  and the key. The unlit sign and house take it as their only grade, and so
+  do the unlit effects (`tint`: the emote particles, the sparkles and the
+  ambience). The residents stay white and take it from the lights.
+  **§4 rank 8 (sprites graded twice) stays ruled out**: the code had already
+  stopped doing it (§2.5), so this ticket changed nothing there beyond
+  pinning it.
+- **§4 rank 5's metalness half stays ruled out** (`dielectric`: 0 in every
+  capture). The environment map is still fix order 5.
+- **Kept out of the curve** (`toneMapped: false`): the cursor's outline and
+  fill (shared with the camp's editor, so the camp's marks lose the ACES
+  shift too), the dig target (already was) and the room's lamp glow decals
+  (`HOME_3D.lamps.glowToneMapped`; the camp's glow keeps its curve). The
+  hover outline is a shader with no tone mapping chunk, so it never had one.
+- **Lamps**: the room's point lights take `HOME_3D.lamps.lightScale` 1.15
+  over the shared `BALANCE.furnitureLight3d.intensity`. ACES gives a pool the
+  same rise on a mid floor, and less on a light one, which the old pipeline
+  lit until it went white.
+
+**What it did to the numbers** (`docs/review/3d-look/room-rig/`, shipped
+captures only, `PROBE_PLAN=shipped`; `results-before.json` is `main` at
+be8aed79f). The crate's L/ring in the house moved from 0.77–0.82 to
+0.63–0.67, toward the camp's 0.31: the dark models now sit in the curve's toe,
+as they do in the camp. The room's spread WIDENED, from 0.10–0.17 to
+0.23–0.34. The models dropped, while the sprite's L/ring held (0.72 → 0.72
+in the house at Low, day), so sprite/model rose from 0.94 to 1.12. That is
+§4's rank-1 reading in the room: under the toe, a sprite's flat art is not
+crushed the way the models' dark albedo is. The camp's half of fix order 1 (lifting
+the dark pieces out of the toe there) and albedo (#4820) are what close
+it.
+
+**Bench** (`bench.json`, SwiftShader at 640×360, house, before and after
+alternated on a quiet box): Low 52.5 → 50.3 fps, Medium 29.5 → 28.1 fps, with
+draw calls unchanged (22 and 25). The cost is per pixel (the curve and the
+hemisphere term). Low stays above Auto's 38 fps step-down (doc 67 §9.1).
+The chunk crossed its cap: 174,791 B → 175,919 B, and `HOME_3D.maxGzipBytes` is
+172 KB with a history line.

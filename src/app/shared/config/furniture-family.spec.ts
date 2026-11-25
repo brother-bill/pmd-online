@@ -13,6 +13,10 @@ const IDS = Object.keys(FURNITURE_REGISTRY);
 
 /** The NEW rows each approved set has shipped so far, as its art order lists them. */
 const ROOM_SET_NEW_ROWS: Partial<Record<FurnitureFamily, readonly string[]>> = {
+    burrow: [
+        'burrow_nightstand', 'burrow_bed_bench', 'burrow_headboard_shelf', 'burrow_peg_rail', 'burrow_chair',
+        'burrow_floor_cushion', 'burrow_wall_sconce', 'burrow_curtains', 'burrow_bedside_clock', 'burrow_book_stack',
+    ],
     hearth: [
         'hearth_chimney_hood', 'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table',
         'hearth_cupboard', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_chair',
