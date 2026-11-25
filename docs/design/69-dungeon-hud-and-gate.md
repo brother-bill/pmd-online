@@ -50,9 +50,60 @@ each member is).
 
 ### The two references
 
-| HUD (`assets/ref-dungeon-hud.png`) | Gate (`assets/ref-dungeon-gate.png`) |
-|---|---|
-| ![The in-dungeon HUD the owner wants ours to resemble](assets/ref-dungeon-hud.png) | ![The "Set Out Exploring" Dungeon Gate the owner wants](assets/ref-dungeon-gate.png) |
+The owner supplied two screenshots on 2026-11-03. Where they came from was
+not recorded, so they were treated as third-party and taken out of the
+repository on 2026-11-25 (epic 74). This is what they showed, as layout
+only. Later sections say "the HUD reference" and "the gate reference" for
+these two descriptions.
+
+**The HUD reference** (a wide desktop frame, a dungeon floor filling it):
+
+- *Top left:* a small leader card. The portrait, the name, a level pill, one
+  HP bar and `HP / max`, with a chevron tab under it that folds the team.
+- *Top center:* one pill, `Floor 1/3 · Turn 44`.
+- *Top right:* the minimap in its own dark panel, explored rooms and
+  corridors only.
+- *Bottom left:* the message log, five lines, newest at the bottom with a
+  caret beside it, Pokémon names bold, with a fold chevron above its top
+  edge.
+- *Bottom center to right:* one bar along the bottom edge. From left to
+  right: a round portrait with an HP ring and `HP / max` under it; the
+  name, a level pill and a status pill (Poisoned); EXP and Belly as two
+  thin labeled bars with their values; four move cards (a number badge,
+  the move name, a type pill, the target such as Front or Self, the
+  category and power, `PP / max`, and a row of PP pips), the fourth slot
+  empty; then a 4×2 grid of quick item slots; and at the far right two
+  round buttons, the bag and a menu.
+- *Above the bar's left end:* four small round icon buttons (map, view,
+  team, target).
+- *Above the bar's right end:* a requests card, `REQUESTS 0/3`, with its
+  key hint and one line of text.
+
+**The gate reference** (a large centered pane over the dimmed town):
+
+- *Header:* a compass icon, the title "Set Out Exploring" and a one-line
+  subtitle; on the right a difficulty switch (Easy, Normal, Hard, with a
+  short caption beside it), a "Requests taken 0/3" counter and a round
+  close button.
+- *Left rail:* category tiles with an icon, a name and a one-line status
+  (Featured "Pick up here", Story "Chapter 1", Free Exploration, Sanctuaries
+  and Spin-offs "Coming soon", Events "Open"), and a filter box at the
+  bottom ("Places with notices").
+- *Middle list:* grouped rows (Featured, Requests on the board, Coming
+  soon), each row a thumbnail or portrait, a small colored kicker
+  (Continue the story, Event, the sanctuary's owner), the place name, a
+  meta line (chapter, floors, level range) and a pill on the right (a
+  notice count, Ongoing, Coming soon). Locked rows show a padlock.
+- *Right detail pane:* a banner of the place with a category tag and a
+  "Current chapter" tag, the place name large and its chapter line; three
+  stat tiles (floors, wild level range, team level cap); "Local wildlife"
+  as portrait rows by rarity (Common, Uncommon, then Rares and Very rare
+  shown as "?"); flag chips (Recruiting possible, a Monster House may be
+  here, the story moves on when you clear it); and "Requests for this
+  place" as rows with their state on the right.
+- *Footer:* "Setting out" with the bag state and one line on what fainting
+  costs, the team as small portrait cards, and on the right a Play
+  Together button beside the large primary button (Leave).
 
 They are references for **layout and information density**, not art to copy
 pixel for pixel. Our panel family (`--dhud-*`, `_dungeon-hud-chrome.scss`),
@@ -153,7 +204,7 @@ rail's buttons and the open chat log.
 
 ## §3 The HUD: layout, region by region
 
-Mapped to `assets/ref-dungeon-hud.png`, as revised after the owner's
+Mapped to the HUD reference (§0), as revised after the owner's
 2026-11-03 playtest (the "2026-11-03 pass" notes below) and again after
 the 2026-11-04 playtest ("round 2" notes, which win where the two differ).
 Lengths are design-space px (1920×1080) unless a piece is a canvas sibling
@@ -399,7 +450,7 @@ other prefs.
 
 ## §4 The Dungeon Gate: layout, region by region
 
-Mapped to `assets/ref-dungeon-gate.png`. The gate becomes a **CDK pane
+Mapped to the gate reference (§0). The gate becomes a **CDK pane
 through `DialogService`**, chromed by `PmdDialogFrameComponent`, so it is in
 *screen space, zoomed* (§7): author real px.
 

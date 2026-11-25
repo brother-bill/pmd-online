@@ -130,10 +130,14 @@ PMD_ASSETS_CDN_BASE=<cdn base> pipeline/bin/diff-cdn.sh item icon bg
 
 ## Explorers of Sky map backgrounds — staged 2026-10-14
 
-Actual import artifacts and the converter live in
+The converter and its evidence inputs live in
 [reference/explorers-backgrounds](reference/explorers-backgrounds/README.md).
-The converter is committed here, beside its artifacts, so the asset pipeline
-can run the same conversion without an undocumented local patch. It reads only
+The converter is committed so the asset pipeline can run the same conversion
+without an undocumented local patch. Its output (the renders, atlases,
+inventory and allowlist) is third-party art and its records, so it is written
+outside the repository, into the gitignored `local-assets/` (epic 74, removed
+from the tree on 2026-11-25). The staged manifest and allowlist stay (keys,
+sizes and hashes, no art), with copies in `src/testing/fixtures/`. It reads only
 JSON and image data from a local download of the Project Pokémon map-background
 albums (`<inbox>` below: any folder holding that download's `catalogue.json`
 and album directories); catalogue.images is empty, so the three known album
@@ -141,11 +145,16 @@ directories are the inventory.
 
 ```bash
 # Use the asset pipeline's Pillow 11.3.0 environment, or a local venv with that version.
+# The importer reads its gallery evidence, and the previous manifest whose
+# reviewed names it keeps, from --output.
+mkdir -p local-assets/explorers-backgrounds/staging/feature/zone
+cp docs/reference/explorers-backgrounds/gallery-evidence.json local-assets/explorers-backgrounds/
+cp docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json local-assets/explorers-backgrounds/staging/feature/zone/
 python docs/reference/explorers-backgrounds/pipeline/import_eos.py \
   --inbox <inbox> \
-  --output docs/reference/explorers-backgrounds \
+  --output local-assets/explorers-backgrounds \
   --rescue-manifest docs/reference/zone-paintings/staging/feature/zone/manifest.json
-pnpm run generate:zone-registry docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json
+pnpm run generate:zone-registry local-assets/explorers-backgrounds/staging/feature/zone/manifest.json
 pnpm run generate:credits
 python -m unittest discover -s docs/reference/explorers-backgrounds/pipeline -p 'test_*.py' -v
 pnpm run validate:credits
@@ -161,7 +170,8 @@ available; blocked item bodies and the still album are recorded, not invented.
 animate. Original byte hashes yield 406 unique payloads (14 duplicate groups).
 Complete composited RGBA frames, native dimensions and the full delay sequence
 yield 383 exports: 326 stills and 57 animations, with 36 alias groups. All 420
-source filenames, IDs and byte hashes survive in sourceAliases and inventory.json.
+source filenames, IDs and byte hashes survive in sourceAliases (the inventory.json
+that also held them left the repository with the renders).
 No title-based or first-frame dedupe, crop, rescale or transparency normalization.
 Native dimensions range from 256–1440 px wide and 192–1344 px high; map renders
 larger than the DS screen are retained as delivered.
@@ -191,8 +201,8 @@ is a3aa64bf5334be6a355d3c1bc2dfffa3295a7720efc9e56fcc17147b9c1b1249;
 the staged combined manifest SHA256 is
 a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5.
 The existing Rescue Team staging manifest remains unchanged.
-The [2026-10-15 publication audit](reference/explorers-backgrounds/publication-readiness-20261015.json)
-verified every local object. The live manifest still has 69 Rescue Team rows,
+The 2026-10-15 publication audit (its record left the repository with the
+renders) verified every local object. The live manifest still has 69 Rescue Team rows,
 matching the retained RT bytes; the 452-row manifest has not been published.
 Its replacement remains held for a coordinated compatible-client release.
 

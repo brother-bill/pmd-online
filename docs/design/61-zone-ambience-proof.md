@@ -18,11 +18,13 @@ art and manifest keys. Neither image was edited, resized or re-exported.
 
 | Zone | Painting | Native size | Manifest sha256 | Registry `sourceId` |
 |---|---|---|---|---|
-| Waterfall Lake | [`waterfall-lake.png`](../reference/zone-paintings/staging/feature/zone/waterfall-lake.png) | 456×312 | `222beb15…cb910cbb1` | `Bo2Rrca` |
-| Rub-a-Dub River | [`rub-a-dub-river.png`](../reference/zone-paintings/staging/feature/zone/rub-a-dub-river.png) | 480×336 | `1b342c8f…cb8f6a0` | `q14gNas` |
+| Waterfall Lake | [`waterfall-lake.png`](https://assets.tahatime.com/feature/zone/waterfall-lake.png) | 456×312 | `222beb15…cb910cbb1` | `Bo2Rrca` |
+| Rub-a-Dub River | [`rub-a-dub-river.png`](https://assets.tahatime.com/feature/zone/rub-a-dub-river.png) | 480×336 | `1b342c8f…cb8f6a0` | `q14gNas` |
 
 The runtime loads the same art as `feature/zone/<slug>.png` from the CDN,
-listed in the [staging manifest](../reference/zone-paintings/staging/feature/zone/manifest.json).
+listed in the [Rescue Team manifest](../reference/zone-paintings/staging/feature/zone/manifest.json).
+The paintings themselves are third-party art and are not in this repository
+(epic 74); the specs read facts derived from them (`src/testing/zone-pixels/`).
 The sidecars are `public/zone-ambience/waterfall-lake.json` and
 `public/zone-ambience/rub-a-dub-river.json`.
 

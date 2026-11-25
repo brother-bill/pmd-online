@@ -257,7 +257,8 @@ down changes no grade. None sets `biome` or `lava`.
 one to these rules. A later batch follows the same rules, in its own spec:
 
 - **The painting is checked by SHA-256** against the tracked reference
-  manifest (`docs/reference/zone-paintings/staging/feature/zone/manifest.json`),
+  manifest (`docs/reference/zone-paintings/staging/feature/zone/manifest.json`;
+  the paintings themselves left the repository on 2026-11-25),
   both in the spec and in the manifest's row, at the native size, which is
   also the sidecar's `painting` and the map's size.
 - **The parse is strict and byte for byte:** the file parses to exactly

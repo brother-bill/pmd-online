@@ -1,0 +1,3 @@
+# Third-party art (epic 74): the paintings and their contact sheet stay out
+# of the repository. Only the manifest stays in staging/.
+*.png

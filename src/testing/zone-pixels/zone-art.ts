@@ -11,10 +11,11 @@
  *    `local-assets/zone-art/<key>` (gitignored) so the next run is offline.
  * 2. `PMD_ZONE_ART_DIR=<dir>`: a CDN-shaped tree anywhere on disk.
  * 3. `local-assets/zone-art/` (that cache, or a mirror put there by hand).
- * 4. The staging trees the paintings were prepared in, while a checkout
- *    still has them: `docs/reference/explorers-backgrounds/staging/`
- *    (Explorers of Sky, and the CDN's manifest) and
- *    `docs/reference/zone-paintings/staging/` (Rescue Team).
+ * 4. The staging trees the paintings were prepared in:
+ *    `docs/reference/explorers-backgrounds/staging/` and
+ *    `docs/reference/zone-paintings/staging/`. Since 2026-11-25 (epic 74)
+ *    they hold only their `feature/zone/manifest.json`, no painting; the
+ *    Explorers one is the 452-row manifest the allowlist pins.
  *
  * Every read is held to its byte pin (`zone-art-pins.ts`) before a deriver
  * sees it, so a fixture is never derived from a file the CDN does not serve.
