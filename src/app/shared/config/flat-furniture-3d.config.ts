@@ -50,7 +50,7 @@ function ownModel(id: string, meanwhile?: string): FlatFurniture3d {
     return meanwhile ? { kind: 'model', modelId: id, meanwhile } : { kind: 'model', modelId: id };
 }
 
-/** The 64 flat rows, by furniture id, grouped as the parent plan sorts them. */
+/** The 69 flat rows, by furniture id, grouped as the parent plan sorts them. */
 export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     // Floor and rug: truly flat.
     tile_compass: FLAT,
@@ -78,6 +78,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     cushion: ownModel('cushion'),
     pokeball_cushion: ownModel('pokeball_cushion'),
     yarn_cushion: ownModel('yarn_cushion'),
+    burrow_floor_cushion: ownModel('burrow_floor_cushion'),
     // A weed patch is the landscape's grass clump; the clover patch has its own, the clump until it ships.
     weeds: { kind: 'model', modelId: 'scenery_grass_clump' },
     weeds_clover: ownModel('weeds_clover', 'scenery_grass_clump'),
@@ -98,6 +99,9 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     brook_wall_shelf: ownModel('brook_wall_shelf'),
     brook_sconce: ownModel('brook_sconce'),
     chart_ship_lantern: ownModel('chart_ship_lantern'),
+    burrow_headboard_shelf: ownModel('burrow_headboard_shelf'),
+    burrow_peg_rail: ownModel('burrow_peg_rail'),
+    burrow_wall_sconce: ownModel('burrow_wall_sconce'),
     // Wall panels, thin: paper or cloth hung flat.
     wall_calendar: THIN,
     explorer_poster: THIN,
@@ -110,6 +114,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     expedition_map_wall: THIN,
     festival_fan: THIN,
     winter_stocking: THIN,
+    burrow_curtains: THIN,
     // Wall panels, framed: a picture, glass or face in a frame.
     painting_small: FRAMED,
     painting_large: FRAMED,

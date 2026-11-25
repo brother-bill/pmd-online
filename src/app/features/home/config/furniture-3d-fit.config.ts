@@ -95,6 +95,9 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     // Hearthside Kitchen's ladder-back chair: the dining table's matching chair, so it stands
     // at the wooden chair's height (its master's front already faces +Z).
     hearth_chair: { heightCells: 1.1, stretch: 1, exception: SMALLER },
+    // Snug Burrow's arch-backed chair: `table`'s matching chair, at the same height (its
+    // master's front already faces +Z). Its 1.4-cell picture would stand it over the seat band.
+    burrow_chair: { heightCells: 1.1, stretch: 1, exception: SMALLER },
     bookshelf: { yaw: -Math.PI / 2, anchor: 'back' },
     // One panel: a post at each end and two rails. Its registry size puts
     // its posts one cell apart, so a row's panels share the post between
@@ -167,6 +170,8 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     hearth_hanging_lamp: { exception: UPRIGHT },
     // A brass arm and a frosted globe, hung on the face: narrower than its cell, as the lamp is.
     brook_sconce: { exception: UPRIGHT },
+    // Snug Burrow's sconce: a brass arm and a small shade on the face, narrower than its cell.
+    burrow_wall_sconce: { exception: UPRIGHT },
     garden_lantern_post: { exception: UPRIGHT },
     tech_lava_lamp: { exception: UPRIGHT },
     garden_sunflower: { exception: UPRIGHT },
