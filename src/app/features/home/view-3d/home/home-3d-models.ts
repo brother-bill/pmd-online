@@ -8,6 +8,7 @@ import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../../../shared/c
 import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { gridToWorld, headingYaw } from '../../../../shared/lib/three/grid-world';
+import { expandByVisibleObject } from '../../../../shared/lib/three/visible-bounds';
 import { FURNITURE_3D_SURFACE_FALLBACK_Y, furniture3dFlatModelWorld, furniture3dPress } from '../../config/furniture-3d-heights.config';
 import { furniture3dFitRow } from '../../config/furniture-3d-fit.config';
 import { FURNITURE_3D_OWN_SIZE_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dOwnSize, furniture3dSeat, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf, type Furniture3dWalls } from '../../lib/furniture-3d-fit';
@@ -296,9 +297,8 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     const front = new THREE.Group();
     front.rotation.y = row.yaw ?? 0;
     front.add(model);
-    // The model's own box before the piece's heading turns it: what its contact shadow is sized by.
-    front.updateMatrixWorld(true);
-    const own = new THREE.Box3().setFromObject(front).getSize(new THREE.Vector3());
+    // What of the model is drawn, before the piece's heading turns it: what its contact shadow is sized by.
+    const own = expandByVisibleObject(new THREE.Box3(), front).getSize(new THREE.Vector3());
     turn.add(front);
     holder.add(turn);
     holder.updateMatrixWorld(true);
@@ -344,31 +344,34 @@ interface Home3dModelFootprint {
 }
 
 /**
- * The contact shadow under a stood model (`home3dStandModel`'s holder, where
- * it stands now), world x and z: on the middle of the model's base, the
- * share of its width and depth the 2D picture's blob takes of its footprint
- * (`HOME_3D.contactShadow.modelShare`), turned with it. Null for a holder
- * `home3dStandModel` did not stand (a flower bed's, an empty file's).
+ * The drawn footprint of a stood model (`home3dStandModel`'s holder, where
+ * it stands now), what its contact shadow is laid over (`contactBlobOver`,
+ * #4819): the middle of the model's base, world x and z, and `y` its
+ * holder's height (the floor, the ground, or a host's top for a seated
+ * piece), and the model's visible width and depth as it stands, turned with
+ * it. Null for a holder `home3dStandModel` did not stand (a flower bed's,
+ * an empty file's).
  *
- * The picture's blob lies on the picture's contact line, at the FRONT of its
- * footprint, where the 2D sprite's feet are; a model stands on the middle of
- * its footprint, or against the wall behind it. Kept under a model, the
- * picture's blob lay a cell in front of a potted plant two cells deep, and
- * the plant read as floating over it (owner 2026-11-23: "some plants / pot
- * floats in the air it seems"). A model's blob is therefore its own.
+ * The picture's footprint reaches back from the picture's contact line, at
+ * the FRONT of the footprint, where the 2D sprite's feet are; a model
+ * stands on the middle of its footprint, or against the wall behind it.
+ * Kept under a model, the picture's blob lay a cell in front of a potted
+ * plant two cells deep, and the plant read as floating over it (owner
+ * 2026-11-23: "some plants / pot floats in the air it seems"). A model's
+ * blob is therefore its own. Until 2026-11-25 it was three quarters of the
+ * base, so the model hid it (doc 79 §4 rank 3).
  */
-export function home3dModelBlob(holder: THREE.Object3D): { x: number; z: number; w: number; d: number; yaw?: number } | null {
+export function home3dModelBlob(holder: THREE.Object3D): { x: number; y: number; z: number; w: number; d: number; yaw?: number } | null {
     const footprint = holder.userData[MODEL_FOOTPRINT] as Home3dModelFootprint | undefined;
     if (!footprint) return null;
-    const share = HOME_3D.contactShadow.modelShare;
     const x = holder.position.x + footprint.dx;
+    const y = holder.position.y;
     const z = holder.position.z + footprint.dz;
-    const w = footprint.w * share;
-    const d = footprint.d * share;
+    const { w, d } = footprint;
     // As a picture's blob turns (`turnedShadow`): square to the grid on a quarter-turn, its sides swapped on an odd one.
-    if (footprint.heading % 90 !== 0) return { x, z, w, d, yaw: headingYaw(footprint.heading) };
+    if (footprint.heading % 90 !== 0) return { x, y, z, w, d, yaw: headingYaw(footprint.heading) };
     const across = Math.round(footprint.heading / 90) % 2 === 1;
-    return { x, z, w: across ? d : w, d: across ? w : d };
+    return { x, y, z, w: across ? d : w, d: across ? w : d };
 }
 
 /**

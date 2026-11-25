@@ -9,8 +9,18 @@
  */
 export type Home3dQuality = 'full' | 'light';
 
-/** Toward the key from the room (`HOME_3D.lighting.keyPosition`, any length): up, left and toward the lens. */
+/** Toward the YARD's key from the ground (`HOME_3D.lighting.keyPosition`, any length): up, left and toward the lens. */
 const HOME_3D_KEY_FROM = { x: -3, y: 6, z: 5 } as const;
+
+/**
+ * Which way the window's light comes into a room (`HOME_3D.diorama.window.shaft`,
+ * any length): right (+x) through the left wall's window, down, and a little
+ * toward the back wall (-z), so it falls from the lens's side of the window
+ * and still reaches the back wall and a card's face. The shaft, the patch
+ * it lands on and the room's key all take this one direction
+ * (`home3dWindowLight`).
+ */
+const HOME_3D_WINDOW_SUN = { x: 1, y: 0.85, z: -0.3 } as const;
 
 export const HOME_3D = {
     cellWorld: 0.5,
@@ -64,8 +74,9 @@ export const HOME_3D = {
      * diagonal stripes where it is refused, `stripesPerCell` to a cell. The
      * stripes are the shape that tells the two apart without the colour
      * (WCAG 1.4.1), beside the cross. The ghost casts a contact shadow
-     * (`HOME_3D.shadowAlpha`, the room's own), and a wall or tabletop piece,
-     * which casts none, hangs a `dropLinePx` two-tone line to the floor.
+     * (`HOME_3D.shadowAlpha`, the room's own, on what it stands on), and a
+     * wall or tabletop piece, off the floor, hangs a `dropLinePx` two-tone
+     * line to the floor.
      */
     cursor: {
         linePx: 2,
@@ -175,17 +186,24 @@ export const HOME_3D = {
     surfaceNudge: 0.02,
     /** A box's face turned away from the top-left light: 20% darker (doc 58 §2.3). */
     boxShade: 0.8,
-    /** A standing piece's contact shadow: its darkness at the centre (`ContactShadows`). */
-    shadowAlpha: 0.25,
+    /**
+     * A standing piece's contact shadow: its darkness at the centre
+     * (`ContactShadows`), held at `contactShadow.footprint`'s foot line.
+     * 0.25 until 2026-11-25, on a blob three quarters of the footprint that
+     * the piece hid: doc 79 §4 rank 3 measured no contact at the camp's
+     * camera.
+     */
+    shadowAlpha: 0.4,
     /**
      * The soft contact shadows (`shared/lib/three/contact-shadows.ts`),
      * under every standing piece, model and actor at every video tier, in
-     * both views. `core`: the share of the radius at full darkness, easing
-     * to nothing at the rim. `underShadowMap`: the share of the darkness a
-     * piece's blob keeps while the sun casts a shadow map (the camp from
-     * Medium up), so it still grounds the piece without doubling the map's
-     * own shade. An actor casts nothing into the map, so its blob keeps its
-     * whole `actor.alpha` there.
+     * both views. `core`: the share of the radius at full darkness of a
+     * ROUND blob (an actor's, a bush's), easing to nothing at the rim.
+     * `underShadowMap`: the share of the darkness a piece's blob keeps
+     * while the key light casts a shadow map (the camp from Medium up, the
+     * room at High and Ultra), so it still grounds the piece without
+     * doubling the map's own shade. An actor casts nothing into the map, so
+     * its blob keeps its whole `actor.alpha` there.
      *
      * `actor`: the blob under a Pokémon's billboard, `alpha` at its centre.
      * Its width is the species' own `Shadow` frame's (what the 2D game
@@ -194,18 +212,29 @@ export const HOME_3D = {
      * its depth is `depthShare` of that (the 2D game's oval, lying on the
      * ground). `lift`: over the ground the view supplies, as the pieces'.
      *
-     * `modelShare`: the blob under a furniture model (`home3dModelBlob`),
-     * this share of the model's own width and depth as it stands, on the
-     * middle of its base. The 2D picture's blob takes the same share of its
-     * footprint's width (`shadowBox`), on the picture's contact line; a
-     * model keeps its own, so it never stands a cell behind its shadow
-     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
+     * `footprint`: the blob under a standing piece, model, card or box
+     * (`contactBlobOver`, #4819), laid over the piece's DRAWN footprint (a
+     * model's visible bounds, `home3dModelBlob` / `contactFootprintOf`; a
+     * card's picture across its footprint's depth; a box's base). The quad
+     * is `reach` times the footprint, so its rim shows past the foot at the
+     * camp's camera too, and its darkness is a superellipse of `exponent`
+     * (a square with its corners rounded, so a round pot's corners stay
+     * light), whole to `core` and a smoothstep to nothing at the rim. The
+     * foot line, at 1 / `reach`, keeps 0.80 of the peak on each side's
+     * middle: the darker core where the piece meets the floor that doc 79's
+     * foot-line measurement reads (`contact`). Until 2026-11-25 a model's
+     * blob was three quarters of its base, under it, and hidden by it.
+     *
+     * `flatDepthShare`: a flat thing standing upright (a signpost's card, a
+     * facade, a ground pickup's picture) has no depth of its own, so its
+     * footprint is this share of its width deep.
      */
     contactShadow: {
         core: 0.3,
         textureSize: 32,
         underShadowMap: 0.5,
-        modelShare: 0.75,
+        footprint: { reach: 1.4, core: 0.6, exponent: 3 },
+        flatDepthShare: 0.6,
         actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
     },
     /**
@@ -230,6 +259,13 @@ export const HOME_3D = {
      * both. Dark models now sit lower against the floor, in the curve's
      * toe, as the camp's do.
      *
+     * The room's key is the WINDOW's light since 2026-11-25 (#4819's
+     * window ticket): `indoor.keyFrom` is the way back up the window's
+     * shaft (`diorama.window.shaft`), not `keyPosition`, and the hour moves
+     * it (`hour`). It comes in lower than `keyPosition` did (0.63 of
+     * straight up against 0.72), so `keyIntensity` went from 2.2 to 2.5:
+     * the same light on the floor (`home-3d-light-rows.spec.ts`).
+     *
      * Each row is a `StageLightRow` (`shared/lib/three/stage-look.ts`),
      * checked where `home3dLightRig` hands it to the rig: config imports
      * nothing from the 3D lib, which only lazy chunks may reach
@@ -237,7 +273,7 @@ export const HOME_3D = {
      */
     lighting: {
         indoor: {
-            key: 0xffe4b0, keyIntensity: 2.2, keyFrom: HOME_3D_KEY_FROM,
+            key: 0xffe4b0, keyIntensity: 2.5, keyFrom: { x: -HOME_3D_WINDOW_SUN.x, y: HOME_3D_WINDOW_SUN.y, z: -HOME_3D_WINDOW_SUN.z },
             fillSky: 0xfff1d2, fillGround: 0xc2b79f, fillIntensity: 3.12,
             exposure: 0.7,
         },
@@ -246,6 +282,7 @@ export const HOME_3D = {
             fillSky: 0xffffff, fillGround: 0xc2c2c2, fillIntensity: 3.38,
             exposure: 0.68,
         },
+        /** The yard's key (`outdoor.keyFrom`). A room's comes from its window (`home3dWindowLight`). */
         keyPosition: HOME_3D_KEY_FROM,
         /**
          * The key light's shadow map, on a video preset that has one
@@ -268,13 +305,34 @@ export const HOME_3D = {
          */
         moodMix: 3,
         /**
-         * The window at night (`buildHome3dDiorama.setDaylight`): the shaft
-         * and its patch turn to moonlight rather than going out, and the key
-         * light, which comes from the window's side, leans `rimMix` of the
-         * way to `rimColour` at full night — a cool rim on the window side of
-         * every card and model.
+         * The hour on a room's light (`home3dWindowHour`), from the town's
+         * frame: `day` is 1 - `nightStrength`, and the SUNSET is `duskMix`
+         * while it is still day (1 at the town's 19:00 dusk, 0 at noon and
+         * at night).
+         * - The key is the window's sun by day. At the sunset it leans
+         *   `duskColourMix` of the way to `dusk` and falls to `duskShare` of
+         *   its intensity; by night it is the moon, `moon` at `moonShare`.
+         *   The shaft and its patch take the same colour and share
+         *   (`Home3dDiorama.setDaylight`).
+         * - The fill is the window's light thrown about the room, so it goes
+         *   down with it: `duskFill` at the sunset, `nightFill` by night.
+         *   By night the lamps carry the room (`Home3dLamps`: point lights on
+         *   the `full` tier, the floor glow on `light`), whose strength is
+         *   `1 - day`.
+         * Until 2026-11-25 the key held 2.2 all day and night and only took
+         * a cool rim at night (0x8fa8ff, 0.45 of the way), and the fill
+         * never moved: doc 79 §3 measured the room's floor 11% darker at
+         * night, the camp's 33%.
          */
-        moon: { rimColour: 0x8fa8ff, rimMix: 0.45 },
+        hour: {
+            moon: 0x8fa8ff,
+            moonShare: 0.35,
+            dusk: 0xffa060,
+            duskColourMix: 0.55,
+            duskShare: 0.7,
+            duskFill: 0.88,
+            nightFill: 0.85,
+        },
     },
     /**
      * Pieces that give light (`FurnitureDef.emissive`, `home-3d-lamps.ts`).
@@ -387,10 +445,25 @@ export const HOME_3D = {
             frame: 0.05,
             dayGlass: 0xfff2b8,
             nightGlass: 0x2a3550,
-            /** Which way the sun comes in: right (+x), down, and towards the front (+z). */
-            shaft: { x: 1, y: 0.85, z: 0.3 },
+            /**
+             * Which way the sun comes in (`HOME_3D_WINDOW_SUN`): the shaft, its
+             * patch and the room's key (`HOME_3D.lighting.indoor.keyFrom`).
+             * It was `{ x: 1, y: 0.85, z: 0.3 }`, toward the front, until the
+             * key came from the window: from behind the window a card and the
+             * back wall would take none of the key.
+             */
+            shaft: HOME_3D_WINDOW_SUN,
             shaftColour: 0xffd27a,
             shaftStrength: 0.28,
+            /**
+             * The painted patch's opacity, over the key's own light. Under the
+             * key's shadow map the left wall casts, its window cut out of it
+             * (`home-3d-window-caster`), so the key lights the patch and the
+             * floor beside the wall lies in the wall's shadow; the paint
+             * stays whole there too, the sun through a window being brighter
+             * than the room it falls in, and the patch reading the same on
+             * every preset.
+             */
             patchAlpha: 0.32,
             /** The same shaft at full night: moonlight, cooler and fainter. */
             moonColour: 0x9fb6ff,

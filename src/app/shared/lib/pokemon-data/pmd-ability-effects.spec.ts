@@ -21,9 +21,9 @@ describe('pmd-ability-effects', () => {
         }
     });
 
-    it('resolves PMD description for a covered ability, undefined otherwise', () => {
-        expect(getPMDAbilityDesc('Static')).toMatch(/12% chance to become paralyzed/);
-        expect(getPMDAbilityDesc('Levitate')).toMatch(/immune to Ground/);
+    it('resolves the description for a covered ability, undefined otherwise', () => {
+        expect(getPMDAbilityDesc('Static')).toMatch(/12% chance to be paralyzed/);
+        expect(getPMDAbilityDesc('Levitate')).toMatch(/It floats/);
         expect(getPMDAbilityDesc('Some Fake Ability')).toBeUndefined();
         expect(getPMDAbilityDesc(null)).toBeUndefined();
     });

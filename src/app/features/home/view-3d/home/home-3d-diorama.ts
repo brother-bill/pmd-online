@@ -42,10 +42,69 @@ import { home3dDoorway, type Home3dShell } from './home-3d-layout';
  */
 export interface Home3dDiorama {
     readonly group: THREE.Group;
-    /** How much daylight falls through the window now, 0 (night) to 1 (noon); the glass follows it, the shaft turns from sunlight to moonlight, and the door's lantern lights and its spill warms as night comes. */
-    setDaylight(day: number): void;
+    /**
+     * How much daylight falls through the window now, 0 (night) to 1 (noon),
+     * and how far the sun has set (`sunset`, 0 to 1: `home3dWindowHour`); the
+     * glass follows it, the shaft and its patch turn from sunlight through
+     * the sunset to moonlight, as the room's key does, and the door's
+     * lantern lights and its spill warms as night comes.
+     */
+    setDaylight(day: number, sunset?: number): void;
+    /** The key light casts a shadow map now (or not): under one the left wall casts, its window cut out (`home-3d-window-caster`). */
+    setShadowMapped(mapped: boolean): void;
     /** Frees the dressing's own textures. Its geometry and materials go with the room's `disposeObject`. */
     dispose(): void;
+}
+
+/** A room's window and the light through it, world units: the shaft, the patch and the room's key all read it. */
+export interface Home3dWindowLight {
+    /** The opening's middle on the left wall's face. */
+    readonly centre: THREE.Vector3;
+    /** The opening's corners on the face: top back, top front, bottom front, bottom back. */
+    readonly opening: readonly THREE.Vector3[];
+    /** Toward the light from the room, unit length: the key's direction (`HOME_3D.lighting.indoor.keyFrom`). */
+    readonly toward: THREE.Vector3;
+    /** Where each corner's ray lands on the floor, in `opening`'s order. */
+    readonly landing: readonly THREE.Vector3[];
+    /** The patch those land in, on the floor: its middle and its size across x and z. */
+    readonly patch: { readonly x: number; readonly z: number; readonly w: number; readonly d: number };
+}
+
+/**
+ * The window in a room's left wall and the light through it
+ * (`HOME_3D.diorama.window`): the opening on the wall's face, the way the
+ * light comes (`shaft`, reversed: toward the light), and the patch each of
+ * the opening's corners lands on along it. One answer for the shaft and the
+ * patch (`buildHome3dDiorama`) and the room's key (`home3dKeyShadowFrame`),
+ * so the key's shadows run the shaft's way and a piece in the patch is lit
+ * from where the patch is.
+ */
+export function home3dWindowLight(shell: Home3dShell): Home3dWindowLight {
+    const win = HOME_3D.diorama.window;
+    const { floor, wallZ } = shell;
+    const wallX = floor.x - floor.w / 2;
+    const front = floor.z + floor.d / 2;
+    const z = wallZ + (front - wallZ) * win.along;
+    const y = win.sill + win.h / 2;
+    const x = wallX + 0.01;
+    const opening = [
+        new THREE.Vector3(x, y + win.h / 2, z - win.w / 2),
+        new THREE.Vector3(x, y + win.h / 2, z + win.w / 2),
+        new THREE.Vector3(x, y - win.h / 2, z + win.w / 2),
+        new THREE.Vector3(x, y - win.h / 2, z - win.w / 2),
+    ];
+    const toward = new THREE.Vector3(-win.shaft.x, win.shaft.y, -win.shaft.z).normalize();
+    // Each corner along the light's way (minus `toward`) down to just over the floor.
+    const landing = opening.map(point => point.clone().addScaledVector(toward, -(point.y - 0.004) / toward.y));
+    const xs = landing.map(point => point.x);
+    const zs = landing.map(point => point.z);
+    const patch = {
+        x: (Math.min(...xs) + Math.max(...xs)) / 2,
+        z: (Math.min(...zs) + Math.max(...zs)) / 2,
+        w: Math.max(...xs) - Math.min(...xs),
+        d: Math.max(...zs) - Math.min(...zs),
+    };
+    return { centre: new THREE.Vector3(x, y, z), opening, toward, landing, patch };
 }
 
 /** The soft patch's coverage at (`u`, `v`), each -1..1 across the patch: 1 at its middle, 0 at and past the rim. */
@@ -228,6 +287,9 @@ function windowLitWood(colour: THREE.Color): THREE.MeshLambertMaterial {
     return material;
 }
 
+/** How far the window's frame stands out of the left wall's face. */
+const FRAME_DEPTH = 0.05;
+
 /** A matrix placing a piece at (x, y, z), turned by the Euler angles given. */
 function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Matrix4 {
     return new THREE.Matrix4().compose(
@@ -266,6 +328,71 @@ function addBackDoor(wood: Batch, shell: Home3dShell, cellX: number, back: numbe
         place(x + door.w / 2 - inset - knob.size / 2, door.h * 0.48, back + door.leafDepth + knob.size / 2), knob.colour);
     wood.add(new THREE.BoxGeometry(door.w + door.jamb * 2, door.sill.h, door.sill.d),
         place(x, door.sill.h / 2, back + door.sill.d / 2), door.sill.colour, trim);
+}
+
+/**
+ * The left wall as the key's shadow sees it: the wall up to the beam's top,
+ * the window's opening cut out of it, and the window's cross bars in the
+ * opening, one geometry. It only casts. It writes no colour and no depth,
+ * inside the wall's own box, so the room's camera sees the room's wall and
+ * nothing of it; and it shows only while the key casts a shadow map
+ * (`setShadowMapped`), so a preset without one draws nothing more. (A layer
+ * of its own would not do: three r185's shadow pass tests a caster's layers
+ * against the VIEW's camera, not the shadow camera.) So the key reaches the
+ * floor by the left wall through the window alone, as the patch, and the
+ * cross bars' shadows fall across it.
+ */
+function windowCaster(shell: Home3dShell, wallX: number, height: number): THREE.Mesh {
+    const win = HOME_3D.diorama.window;
+    const thick = HOME_3D.wallThickness;
+    const { floor, wallZ } = shell;
+    const front = floor.z + floor.d / 2;
+    const { centre } = home3dWindowLight(shell);
+    const near = centre.z - win.w / 2;
+    const far = centre.z + win.w / 2;
+    const sill = win.sill;
+    const top = win.sill + win.h;
+    // Inside the wall's own box, clear of its room face, so it never shades that face.
+    const x = wallX - thick / 2 - 0.01;
+    const depth = thick - 0.02;
+    const geometries: THREE.BufferGeometry[] = [];
+    const block = (z0: number, z1: number, y0: number, y1: number, at = x, d = depth) => {
+        if (!(z1 > z0 && y1 > y0)) return;
+        const box = new THREE.BoxGeometry(d, y1 - y0, z1 - z0);
+        box.translate(at, (y0 + y1) / 2, (z0 + z1) / 2);
+        geometries.push(box);
+    };
+    const back = wallZ - thick;
+    block(back, near, 0, height);
+    block(far, front, 0, height);
+    block(near, far, 0, sill);
+    block(near, far, top, height);
+    // The cross bars, where the frame draws them (`buildHome3dDiorama`), on the wall's room face.
+    const bar = win.frame * 0.6;
+    const frameX = wallX + FRAME_DEPTH / 2;
+    block(centre.z - bar / 2, centre.z + bar / 2, sill, top, frameX, FRAME_DEPTH);
+    block(near, far, centre.y - bar / 2, centre.y + bar / 2, frameX, FRAME_DEPTH);
+    const geometry = mergeBoxes(geometries);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    mesh.name = 'home-3d-window-caster';
+    mesh.visible = false;
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    return mesh;
+}
+
+/** Boxes as one non-indexed geometry of their positions alone: all a shadow pass reads. */
+function mergeBoxes(boxes: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+    const positions: number[] = [];
+    for (const box of boxes) {
+        const flat = box.toNonIndexed();
+        positions.push(...(flat.getAttribute('position').array as Float32Array));
+        flat.dispose();
+        box.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    return geometry;
 }
 
 /**
@@ -377,7 +504,7 @@ export function buildHome3dDiorama(
     const winZ = back + (front - back) * win.along;
     const winY = win.sill + win.h / 2;
     const bar = win.frame;
-    const frameDepth = 0.05;
+    const frameDepth = FRAME_DEPTH;
     const bars: [number, number, number, number, boolean][] = [
         // [width along z, height, centre z offset, centre y offset, a cross bar (inside the opening)]
         [win.w + bar * 2, bar, 0, win.h / 2 + bar / 2, false],
@@ -418,26 +545,17 @@ export function buildHome3dDiorama(
     glass.position.set(wallX + 0.004, winY, winZ);
     group.add(glass);
 
-    // The shaft: from the opening, down and across to the floor patch.
-    const toward = new THREE.Vector3(win.shaft.x, -win.shaft.y, win.shaft.z).normalize();
-    const opening = [
-        new THREE.Vector3(wallX + 0.01, winY + win.h / 2, winZ - win.w / 2),
-        new THREE.Vector3(wallX + 0.01, winY + win.h / 2, winZ + win.w / 2),
-        new THREE.Vector3(wallX + 0.01, winY - win.h / 2, winZ + win.w / 2),
-        new THREE.Vector3(wallX + 0.01, winY - win.h / 2, winZ - win.w / 2),
-    ];
-    const landing = opening.map(point => {
-        const t = (point.y - 0.004) / -toward.y;
-        return point.clone().addScaledVector(toward, t);
-    });
+    // The shaft: from the opening, down and across to the floor patch, the
+    // way the room's key comes (`home3dWindowLight`).
+    const light = home3dWindowLight(shell);
     const shaftMat = shaftMaterial(win.shaftColour);
-    const shaft = new THREE.Mesh(shaftGeometry(opening, landing), shaftMat);
+    const shaft = new THREE.Mesh(shaftGeometry(light.opening, light.landing), shaftMat);
     shaft.name = 'home-3d-shaft';
     shaft.renderOrder = 2;
     group.add(shaft);
-    const centre = landing.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / landing.length);
-    const xs = landing.map(point => point.x);
-    const zs = landing.map(point => point.z);
+    // The key's shadow, through the window alone (shadow-mapped presets only).
+    const caster = windowCaster(shell, wallX, wallTop + config.beamHeight);
+    group.add(caster);
     const patchMap = home3dSoftPatchTexture();
     textures.push(patchMap);
     const patchMaterial = new THREE.MeshBasicMaterial({
@@ -447,8 +565,8 @@ export function buildHome3dDiorama(
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), patchMaterial);
     patch.name = 'home-3d-sun-patch';
     patch.rotation.x = -Math.PI / 2;
-    patch.scale.set((Math.max(...xs) - Math.min(...xs)) * 1.25, (Math.max(...zs) - Math.min(...zs)) * 1.25, 1);
-    patch.position.set(centre.x, 0.005, centre.z);
+    patch.scale.set(light.patch.w * 1.25, light.patch.d * 1.25, 1);
+    patch.position.set(light.patch.x, 0.005, light.patch.z);
     patch.renderOrder = 2;
     group.add(patch);
 
@@ -481,17 +599,23 @@ export function buildHome3dDiorama(
     const nightGlass = new THREE.Color(win.nightGlass);
     const sun = new THREE.Color(win.shaftColour);
     const moon = new THREE.Color(win.moonColour);
+    const hour = HOME_3D.lighting.hour;
+    const sunset = new THREE.Color(hour.dusk);
+    const sky = new THREE.Color();
     const shaftColour = shaftMat.uniforms['colour'].value as THREE.Color;
     // Day to night the shaft never goes out: it turns from the sun's warm
-    // light to the moon's cool one, fainter (owner ticket, home room 3D light).
-    const setDaylight = (day: number) => {
+    // light to the moon's cool one, fainter (owner ticket, home room 3D light),
+    // and through the sunset's on the way, as the key does (`home3dWindowHour`).
+    const setDaylight = (day: number, set = 0) => {
         const k = Math.min(1, Math.max(0, Number.isFinite(day) ? day : 1));
+        const dusk = Math.min(1, Math.max(0, Number.isFinite(set) ? set : 0)) * k;
+        const sinking = 1 - (1 - hour.duskShare) * dusk;
         glassMaterial.color.copy(nightGlass).lerp(dayGlass, k);
-        shaftColour.copy(moon).lerp(sun, k);
-        shaftMat.uniforms['strength'].value = win.moonStrength + (win.shaftStrength - win.moonStrength) * k;
-        windowLight.copy(shaftColour).multiplyScalar(frameLight.moonStrength + (frameLight.strength - frameLight.moonStrength) * k);
+        shaftColour.copy(moon).lerp(sky.copy(sun).lerp(sunset, hour.duskColourMix * dusk), k);
+        shaftMat.uniforms['strength'].value = (win.moonStrength + (win.shaftStrength - win.moonStrength) * k) * sinking;
+        windowLight.copy(shaftColour).multiplyScalar((frameLight.moonStrength + (frameLight.strength - frameLight.moonStrength) * k) * sinking);
         patchMaterial.color.copy(shaftColour);
-        patchMaterial.opacity = win.moonPatchAlpha + (win.patchAlpha - win.moonPatchAlpha) * k;
+        patchMaterial.opacity = (win.moonPatchAlpha + (win.patchAlpha - win.moonPatchAlpha) * k) * sinking;
         spillMaterial.color.copy(spillNight).lerp(spillDay, k);
         spillMaterial.opacity = spill.nightAlpha + (spill.dayAlpha - spill.nightAlpha) * k;
         lanternMaterial.emissive.copy(lanternGlow).multiplyScalar(1 - k);
@@ -501,6 +625,9 @@ export function buildHome3dDiorama(
     return {
         group,
         setDaylight,
+        setShadowMapped: mapped => {
+            caster.visible = mapped;
+        },
         dispose: () => {
             for (const texture of textures) texture.dispose();
             textures.length = 0;

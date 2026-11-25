@@ -16,11 +16,14 @@ import { home3dLightRig } from './home-3d-scene';
  *
  * The rows were a flat `AmbientLight` and the key, with no tone curve, until
  * 2026-11-25. Those values are written out here, as `BEFORE`, because they
- * are what the new rows are held to.
+ * are what the new rows are held to. Both keys came from `keyPosition`'s way
+ * then; the room's comes from its window now (`indoor.keyFrom`, lower), and
+ * is held to the same light on the floor.
  */
+const OLD_KEY_FROM = { x: -3, y: 6, z: 5 } as const;
 const BEFORE = {
-    indoor: { ambient: 0xfff1d2, ambientIntensity: 2.4, key: 0xffe4b0, keyIntensity: 2.2 },
-    outdoor: { ambient: 0xffffff, ambientIntensity: 2.6, key: 0xffffff, keyIntensity: 2 },
+    indoor: { ambient: 0xfff1d2, ambientIntensity: 2.4, key: 0xffe4b0, keyIntensity: 2.2, keyFrom: OLD_KEY_FROM },
+    outdoor: { ambient: 0xffffff, ambientIntensity: 2.6, key: 0xffffff, keyIntensity: 2, keyFrom: OLD_KEY_FROM },
 } as const;
 
 const ROWS = (['indoor', 'outdoor'] as const).map(name => [name, HOME_3D.lighting[name] as StageLightRow] as const);
@@ -54,8 +57,9 @@ describe('the room\'s light rows (doc 79 §6, the rig)', () => {
         for (const [name, row] of ROWS) {
             const up = keyDir(row).y;
             const old = BEFORE[name];
+            const oldUp = new THREE.Vector3(old.keyFrom.x, old.keyFrom.y, old.keyFrom.z).normalize().y;
             const oldLinear = new THREE.Color(old.ambient).multiplyScalar(old.ambientIntensity)
-                .add(new THREE.Color(old.key).multiplyScalar(old.keyIntensity * up))
+                .add(new THREE.Color(old.key).multiplyScalar(old.keyIntensity * oldUp))
                 .multiplyScalar(albedo / Math.PI);
             // A floor faces straight up: the whole sky, none of the ground.
             const newLinear = new THREE.Color(row.fillSky).multiplyScalar(row.fillIntensity)

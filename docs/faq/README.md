@@ -58,7 +58,8 @@ These ones are cited in design notes and comments. No generator reads them:
 What the game keeps from them is facts: numbers, rates, tables and which
 Pokémon learns what. The guides' wording is not kept, and neither is the
 game's own text that some of them quote. The generators read past the
-prose: the move descriptions (`pmd-move-descriptions.ts`) and the IQ-skill
-effect lines (`pmd-iq-effects.ts`) are hand-written in this project's
-words, so a new one is written fresh, never pasted. The in-game wiki credits the guide authors under
+prose: the move descriptions (`pmd-move-descriptions.ts`), the IQ-skill
+effect lines (`pmd-iq-effects.ts`) and the ability descriptions
+(`pmd-ability-effects.ts`) are hand-written in this project's words, so a
+new one is written fresh, never pasted. The in-game wiki credits the guide authors under
 *Credits & asset sources*.

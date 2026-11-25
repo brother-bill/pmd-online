@@ -130,11 +130,14 @@ describe('every furniture model stands on what is under it: object rows on the f
                 expect(room.shadowBlobs(), `${def.id} ${name}`).toHaveLength(1);
                 expect(Math.abs(blob.x - middle.x), `${def.id} ${name}: its shadow off its base across`).toBeLessThanOrEqual(TOLERANCE);
                 expect(Math.abs(blob.z - middle.z), `${def.id} ${name}: its shadow off its base in depth`).toBeLessThanOrEqual(TOLERANCE);
-                // Never wider than the model on the grid (a free heading's blob is turned, its box is not).
+                // Over the model's visible base, reaching past it so its foot line is in the blob's dark (#4819;
+                // a free heading's blob is turned, its box is not).
                 if (item.heading === undefined) {
-                    expect(blob.w, `${def.id} ${name}`).toBeLessThanOrEqual(box.max.x - box.min.x + TOLERANCE);
-                    expect(blob.d, `${def.id} ${name}`).toBeLessThanOrEqual(box.max.z - box.min.z + TOLERANCE);
+                    const { reach } = HOME_3D.contactShadow.footprint;
+                    expect(blob.w, `${def.id} ${name}`).toBeCloseTo((box.max.x - box.min.x) * reach, 3);
+                    expect(blob.d, `${def.id} ${name}`).toBeCloseTo((box.max.z - box.min.z) * reach, 3);
                 }
+                expect(blob.y, `${def.id} ${name}: its shadow on the floor`).toBeCloseTo(HOME_3D.floorLift.shadow, 6);
             }
             room.dispose();
         }
@@ -160,6 +163,13 @@ describe('every furniture model stands on what is under it: surface rows on ever
                 expect(middle.x, `${def.id} on ${hostDef.id}`).toBeLessThanOrEqual(top.max.x + TOLERANCE);
                 expect(middle.z, `${def.id} on ${hostDef.id}`).toBeGreaterThanOrEqual(top.min.z - TOLERANCE);
                 expect(middle.z, `${def.id} on ${hostDef.id}`).toBeLessThanOrEqual(top.max.z + TOLERANCE);
+                // Its shadow on the host's top, under its base (#4819), beside the host's own on the floor.
+                const blobs = room.shadowBlobs();
+                expect(blobs, `${def.id} on ${hostDef.id}`).toHaveLength(2);
+                const own = blobs.find(blob => Math.abs(blob.y - on!.support - HOME_3D.floorLift.shadow) <= TOLERANCE);
+                expect(own, `${def.id} on ${hostDef.id}: no shadow on the top at ${on!.support}`).toBeDefined();
+                expect(Math.abs(own!.x - middle.x), `${def.id} on ${hostDef.id}`).toBeLessThanOrEqual(TOLERANCE);
+                expect(Math.abs(own!.z - middle.z), `${def.id} on ${hostDef.id}`).toBeLessThanOrEqual(TOLERANCE);
                 room.dispose();
             }
         }
@@ -175,11 +185,14 @@ describe('the contact shadow under a model', () => {
         const picture = home3dPieces({ id: 'main', ...SIZE, placed: [item] })[0];
         const box = worldBox(room, item.instanceId);
         const [blob] = room.shadowBlobs();
-        // The picture's blob was most of a cell in front of the pot it stood for.
-        expect(picture.kind === 'card' && picture.shadow!.z - box.getCenter(new THREE.Vector3()).z).toBeGreaterThan(0.6 * HOME_3D.cellWorld);
+        // The picture's footprint reaches back from its contact line, the front of its two cells.
+        expect(picture.kind === 'card' && picture.shadow!.d).toBeCloseTo(2 * HOME_3D.cellWorld, 6);
         expect(blob.z).toBeCloseTo(box.getCenter(new THREE.Vector3()).z, 6);
-        expect(blob.w).toBeCloseTo((box.max.x - box.min.x) * HOME_3D.contactShadow.modelShare, 6);
-        expect(blob.d).toBeCloseTo((box.max.z - box.min.z) * HOME_3D.contactShadow.modelShare, 6);
+        // Over the model's visible base, reaching past it (#4819), so the model never hides it.
+        const { reach } = HOME_3D.contactShadow.footprint;
+        expect(blob.w).toBeCloseTo((box.max.x - box.min.x) * reach, 6);
+        expect(blob.d).toBeCloseTo((box.max.z - box.min.z) * reach, 6);
+        expect(blob.y).toBeCloseTo(HOME_3D.floorLift.shadow, 6);
         room.dispose();
     });
 

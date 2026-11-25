@@ -638,3 +638,204 @@ for the blobs and the deck shade's few instructions a water and land
 pixel, about 5% at Low on the software rasterizer. **Chunk:** 127,465 B →
 129,750 B gzip, under the lake's 150 KB; the probe and the look switches
 are not in it.
+
+## §10 A contact shadow under every standing piece (ranks 2 and 3, fix order 2)
+
+Added by automated job 6985 (2026-11-25), a sibling ticket of #4819. Fix
+order 2 asked for the camp's pieces to be grounded on every tier, with the
+yard's blobs reaching past the foot at the camp's camera, so Low and the
+software row ground what the shadow map grounds on Medium and up. The room
+had the same gap at a smaller size: a model's blob was three quarters of its
+base, under it, and the model hid it.
+
+**The rule** (`shared/lib/three/contact-shadows.ts`,
+`HOME_3D.contactShadow.footprint`):
+
+- **Over the drawn footprint.** Every standing piece lays its blob over what
+  is drawn of it. For a model that is its visible bounds: `home3dModelBlob`
+  for a fitted furniture model (measured with `expandByVisibleObject`
+  before its heading turns it), and `contactFootprintOf` for any other model
+  (the camp's house, the road sign, Sudowoodo's stand, a ground pickup, a
+  yard model that is not fitted). A card's footprint is its picture across,
+  no wider than its footprint, and its footprint deep, reaching back from its
+  contact line. A box's is its base. A flat thing standing upright (a
+  signpost's card, a pickup's picture, a facade) takes
+  `flatDepthShare` (0.6) of its width as its depth; a facade reaches back
+  from its line, because the house it stands for lies behind it.
+- **Reaching past the foot.** The quad is `reach` (1.4) times the
+  footprint (`contactBlobOver`), so it shows round the piece at the camp's
+  camera too.
+- **The darker core at the foot line.** The blob's darkness is a
+  superellipse (`exponent` 3: a square with its corners rounded off, so a
+  round pot's corners stay light), whole to `core` (0.6) and a smoothstep
+  to nothing at the rim. The foot line, at 1 / `reach`, keeps 0.80 of the
+  peak on each side's middle (`contactShadowAtFoot`). The peak,
+  `HOME_3D.shadowAlpha`, went from 0.25 to 0.4. Under a shadow map the
+  blobs keep `underShadowMap` (0.5) of it, as before. An actor's and a
+  bush's blobs stay round (`ContactBlobShape`).
+- **Every standing piece, both views, every preset.** The room, the yard
+  shell and the camp lay one: model, card and box. That now includes a
+  piece on a host's top, whose blob lies on the top (`Home3dContactShadow.y`;
+  a box's real top, a picture table's guessed top, or the seated model's
+  base), and a placeholder row. Floor and rug pieces still take none
+  (#4720). The yard shell's house and slot sign take one too. Nothing is
+  gated by tier: Low, Medium, High, Ultra and the software row draw the
+  same blobs, at `underShadowMap` where the key light casts a map.
+- **Still one draw per view.** Every piece's blob is an instance of one
+  mesh (`camp-3d-shadows`, `home-3d-shadows`). `camp-3d-scene.spec.ts`
+  states the count: 15 blobs in the budget's case, one instanced draw. No
+  pass changed, so `CAMP_3D.drawBudget` stands.
+
+**What it did to the numbers** (`docs/review/3d-look/contact/`, shipped
+captures, `PROBE_PLAN=shipped`, camp at day, SwiftShader at 640×360; before
+is `main` at fc3c7e09f). `contact` is the floor rows under the foot over
+the ring (below 1, the floor darkens where the piece stands):
+
+| view · preset · time | barrel / crate | logs_small / plant_leafy | chest_open | spread |
+|---|---|---|---|---|
+| camp · Low · day | barrel 0.990 → 0.864 | logs 1.158 → 1.062 | – | 0.718 → 0.784 |
+| camp · Low · day | crate 1.003 → 0.981 | | | |
+| camp · High · day | barrel 0.840 → 0.808, crate 0.865 → 0.861 | logs 1.122 → 1.106 | – | 0.837 → 0.871 |
+| room · Low · day | crate 1.065 → 1.038 | plant 0.978 → 0.696 | 0.978 → 0.656 | 0.227 → 0.225 |
+| room · Low · night | crate 1.089 → 1.061 | plant 0.977 → 0.695 | 0.977 → 0.655 | 0.274 → 0.272 |
+| room · High · day | crate 1.037 → 1.020 | plant 0.957 → 0.812 | 0.986 → 0.823 | 0.271 → 0.271 |
+| room · High · night | crate 1.060 → 1.043 | plant 0.957 → 0.811 | 0.986 → 0.822 | 0.340 → 0.340 |
+
+- **Ranks 2 and 3: closed for the camp at Low.** At Low the camp's pieces
+  stood on nothing (contact 1.00 for the barrel and the crate). Now the
+  floor under the barrel's foot reads 0.86 of the ring (0.99 before) and
+  under the logs 1.06 (1.16). The crops
+  (`camp-low-pieces-before-after.png`) show a soft band at every piece's
+  foot where there was none.
+- **The room grounds its models.** The leafy plant's pot and the open chest
+  went from no contact to 0.66–0.82, at both presets and both hours.
+- **The crate moved least**, in both views (2–3%). Its model fills its
+  whole cell, so its blob shows only the reach's margin past it, and in the
+  room the leader stands over its right side. It reads in the crops as a
+  thin dark line at its foot. A larger `reach` or peak would ground it more,
+  and would darken the floor round the chest and the house as much. Left
+  as is.
+- **The spread** (the range of ln(L / ring)) moved little: −0.002 to +0.066.
+  The pieces' L/ring dropped 0.01–0.02 where their own pixels take a little
+  of the blob at their foot. The "one space" gap stays with ranks 1 and 4
+  and the albedo (#4820).
+
+**Not captured**: Medium, Ultra and the software row. Ultra needs a GPU
+box. The blobs run one code path at every preset (there is no tier gate to
+measure), and the presets differ only in whether the key light casts a map
+(`underShadowMap`), which High and Low above cover from both sides.
+
+**Bench** (`bench.json`, SwiftShader at 640×360, Phaser parked, three 3 s
+runs a preset, before and after alternated twice on one box):
+
+| view · preset | before (fps, mean of 6) | after (fps, mean of 6) | draw calls |
+|---|---|---|---|
+| room · Low | 44.5 | 43.4 | 22 → 22 |
+| room · Medium | 26.9 | 26.3 | 25 → 25 |
+| camp · Low | 5.7 | 6.8 | 58–60 → 58 |
+| camp · Medium | 1.7 | 1.7 | – |
+
+The box carried a load average of about 14 from other jobs on a 4-CPU
+quota, and runs of one build swung by more than the change (room Low 38.2
+to 49.3 before). No change measured: the room moves 2–2.5%, inside that
+swing, and the camp is lost in the load. Draw calls are unchanged, because
+the blobs were already one instanced draw a view and stay one. The room's
+Low stays above Auto's 38 fps step-down (doc 67 §9.1). Its Medium was under
+it before and after under SwiftShader, as in §7. The camp's absolute
+numbers here say nothing about a device; doc 67 §9.2 holds its software-row
+measure.
+
+**Cost.** Gzip, the chunk specs' own esbuild bundle: room 176,126 B →
+176,122 B (cap 176,128 B), camp 178,982 B → 178,758 B (cap 179,200 B). The
+blobs cost about 480 B gzip in each chunk. They are paid for by moving each
+view's test-API probe into its probe chunk (`installCampProbe`,
+`installRoomProbe`, a dynamic import made only where `__pmdTestApi` is on).
+The room's `actorClearance` moved with it. No cap was raised.
+
+## §11 The room's window is its daylight, its lamps its night light
+
+Added by automated job 6998 (2026-11-25), a sibling ticket of #4819. §2.4
+found that the window's light was not light: the shaft and the sun patch
+were additive planes, the key came from a fixed `keyPosition` up, left and
+toward the lens, and §3 measured the room's floor only 11% darker at night
+(the camp's 33%).
+
+**What changed** (`home-3d-diorama.ts`, `home-3d-scene.ts`,
+`HOME_3D.lighting.hour`):
+
+- **One direction for the shaft, the patch and the key.**
+  `home3dWindowLight(shell)` gives the opening on the left wall's face, the
+  way the light comes (`diorama.window.shaft`, reversed) and where each
+  corner of the opening lands on the floor. The diorama builds the shaft and
+  lays the patch from it. `home3dKeyFrom` aims the room's key that way
+  (`home3dKeyShadowFrame` keeps the room's tight box), and
+  `lighting.indoor.keyFrom` is the same direction. The yard keeps
+  `keyPosition`.
+- **The sun comes a little from the lens's side now** (`shaft` z −0.3, was
+  +0.3). From behind the window, a card (lit by `cardPhase` against the lens)
+  and the back wall would have taken none of the key. The patch moved about
+  0.25 units toward the back wall. The key comes in lower than before (0.63
+  of straight up against 0.72), so `keyIntensity` went from 2.2 to 2.5: the
+  same light on the floor (`home-3d-light-rows.spec.ts`).
+- **Under a shadow map, the left wall casts with its window cut out.**
+  `home-3d-window-caster` is the wall up to the beam's top, minus the
+  opening, plus the cross bars, as one geometry. It writes no color and no
+  depth. It shows only while the key casts (`setShadowMapped`), so Low and
+  the software row draw nothing more. A layer of its own would not do: three
+  r185's shadow pass tests a caster's layers against the view's camera. So
+  on Medium and up, the floor beside the left wall lies in the wall's shadow
+  and the key reaches it only through the window: the patch is lit by the
+  key, a piece standing in it is lit on its window side, and the cross bars'
+  shadows fall across it. The painted patch stays at full over that light on
+  every preset.
+- **The hour moves the key, sun to moon** (`home3dWindowHour`,
+  `home3dWindowKeyColour`). Day is 1 − the town's `nightStrength`. The sunset
+  is `duskMix` while it is still day. At the town's 19:00 dusk the key leans
+  0.55 of the way to 0xffa060 at 0.7 of its strength. By night it is the moon,
+  0x8fa8ff at 0.35. The fill, the window's light thrown about the room, goes
+  to 0.88 at dusk and 0.85 by night. The shaft and its patch take the key's
+  color and share. The old night rim (`lighting.moon`) is gone. The lamps
+  were already `1 − day` strong: point lights on `full`, the floor glow on
+  `light`. `Home3dLamps` is untouched, so the camp's lamps are as they were.
+- **The floor's own light does not fight the window.** The ticket's
+  `home3dCellLight` became `home3dFloorLight` (#4727): a smooth field in the
+  floor's `aoMap`, which takes down only indirect light. The key and the
+  patch fall on it whole, so it needed no change.
+
+**Captures** (`docs/review/3d-look/window/`, before on the left, 960×540
+under SwiftShader, `PROBE_PLAN=shipped PROBE_ROOM_TIMES=day,dusk,night
+PROBE_ROOM_EXTRA='barrel:1:2;lamp:6:5'`). The probe gained the town's
+`dusk` as a pinned hour for the room (`pinnedTownLight('dusk')`) and
+`PROBE_ROOM_EXTRA`: a barrel on the patch's back half and a lamp clear of
+the chest. The "before" build is `main` with only that probe change.
+
+| preset · time | floor ring L (crate's) | barrel L | spread |
+|---|---|---|---|
+| High · day | 140.8 → 142.0 | 80.2 → 69.3 | 0.83 → 0.93 |
+| High · dusk | 138.7 → 120.1 | 78.4 → 58.5 | 0.85 → 0.96 |
+| High · night | 123.3 → 99.8 | 68.4 → 48.4 | 0.86 → 1.05 |
+| Low · day | 142.5 → 151.9 | 79.0 → 74.7 | 0.83 → 0.90 |
+| Low · dusk | 140.3 → 127.1 | 77.2 → 61.6 | 0.84 → 0.94 |
+| Low · night | 124.7 → 103.2 | 67.4 → 49.1 | 0.50 → 0.59 |
+
+- **The room follows the hour now.** Its floor ring falls 29% from day to
+  night at High (142 → 100) and 32% at Low (152 → 103), against 12% before.
+  The camp's ground falls 33%.
+- **The spread widened by 0.07 to 0.19.** The lamp is in it now, and it
+  stays bright as the room darkens round it, which is the point. The barrel
+  stands on the patch's back half, with its front in the sunlit patch and its
+  body in the wall's shadow band at High. The crops in the pairs show the
+  patch lit by the key inside the band.
+- Low's floor at day rose 9 L: the key now reaches the floor beside the
+  crate from the window's side, where the old key's direction let the crate
+  shade it.
+
+**Bench** (`bench.json`, house, 640×360, Phaser parked, three 3 s runs a
+preset, before and after alternated twice): Low 41.8 → 41.0 fps with 22
+draws either side. Medium 25.1 → 25.2 fps, with draws 25 → 27: the caster,
+once in the view (writing nothing) and once in the shadow pass. Low stays
+above Auto's 38 fps step-down (doc 67 §9.1). Medium was under it before and
+after under SwiftShader, as in §7 and §10.
+
+**Cost.** The room's chunk measures 174,791 B gzip (the chunk spec's
+bundle), under its 172 KB cap (176,128 B). No cap was raised.

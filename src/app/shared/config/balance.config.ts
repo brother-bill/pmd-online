@@ -1670,41 +1670,45 @@ export const BALANCE = {
      * in `pmd-ability-effects.ts` (one `mechanic` per ability) and the hooks
      * in `ability-engine.ts`; only the magnitudes belong here.
      *
-     * Where Explorers of Sky states a number its own description ("12%
-     * chance", "two stages", "at maximum five turns") that number is the
-     * value below — the EoS text is the spec. Where it says only "faster"
-     * or "more likely", the value is this game's pick and is called out.
-     * Evasion/accuracy figures are on the PMD 0–20 stage scale (10 neutral),
-     * the same scale Compound Eyes' +2 already uses.
+     * Each ability's `description` in that table states the value it reads
+     * from here: interpolated where it is a count or a chance, so a retune
+     * rewrites the line by itself, and in words where it is a scalar ("half
+     * as many turns", "counts double"), where `pmd-ability-descriptions.spec.ts`
+     * fails until the words are rewritten for the new value. The
+     * starting values are Explorers of Sky's figures where it has one (a 12%
+     * chance, a five-turn cap) and this game's pick where it does not, which
+     * each knob says. Evasion/accuracy figures are steps on the PMD 0–20
+     * stage scale (10 neutral), the scale Compound Eyes' +2 already uses; a
+     * description counts two steps as one stage, as the move lines do.
      */
     abilities: {
-        /** Super Luck: "more likely to deal critical hits" — our pick, on top of critRate. */
+        /** Super Luck: added to critRate on the holder's own attacks. Our pick. */
         superLuckCritBonus: 0.15,
-        /** Cute Charm: EoS's stated 12% to infatuate a physical attacker. */
+        /** Cute Charm: chance to infatuate an opposite-gender physical attacker (EoS's figure). */
         cuteCharmChance: 0.12,
-        /** Serene Grace: "an extra chance" — doubled, as in the main series. */
+        /** Serene Grace: multiplier on the holder's extra-effect chances, as in the main series. */
         sereneGraceScalar: 2,
-        /** Simple: "doubled in their magnitude" — EoS's own word. */
+        /** Simple: multiplier on every stat-stage change on the holder. */
         simpleStatScalar: 2,
-        /** Early Bird: "wakes up faster" — half the rolled sleep/yawn turns. */
+        /** Early Bird: scale on rolled sleep/yawn turns — half. Our pick. */
         earlyBirdSleepScalar: 0.5,
-        /** Natural Cure: EoS's "lasting at maximum five turns", verbatim. */
+        /** Natural Cure: the most turns any affliction lasts on the holder (EoS's figure). */
         naturalCureMaxTurns: 5,
-        /** Sand Veil: EoS's "boost in Evasion of two stages". */
+        /** Sand Veil: evasion steps in a sandstorm (one stage, EoS's figure). */
         sandVeilEvasionStages: 2,
-        /** Tangled Feet: EoS's "evasion is boosted two stages". */
+        /** Tangled Feet: evasion steps while confused (one stage, EoS's figure). */
         tangledFeetEvasionStages: 2,
-        /** Rain Dish: "recovers its HP faster" — twice as often (half the interval). */
+        /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
         rainDishRegenScalar: 0.5,
-        /** Pressure: EoS's "one more PP than normal". */
+        /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
         pressureExtraPp: 1,
         /** Bad Dreams: flat HP per turn off each sleeper in reach — our pick. */
         badDreamsDamage: 4,
-        /** Bad Dreams: "in the vicinity" — Chebyshev tiles. Our pick. */
+        /** Bad Dreams: reach in Chebyshev tiles. Our pick. */
         badDreamsRadius: 2,
-        /** Plus / Minus: EoS's "Sp. Atk. is boosted by 50%", as a damage scalar. */
+        /** Plus / Minus: damage scalar on special moves while the pair shares a floor (EoS's 50%). */
         plusMinusSpecialScalar: 1.5,
-        /** Steadfast / Unburden: "movement speed boosted by one stage". */
+        /** Steadfast / Unburden: movement-speed levels gained per trigger. */
         speedLevelsPerBoost: 1,
     },
 
@@ -2106,16 +2110,18 @@ export const BALANCE = {
     swallowHealHp: [0, 20, 40, 80],
     /**
      * Stench: the chance a Pokémon that just damaged the holder is Terrified
-     * by the smell. The shipped EoS description says 12%, and that is the
-     * number — this knob exists so the owner can move it without editing a
-     * transcribed description.
+     * by the smell. 12% is Explorers of Sky's figure. Stench's line in
+     * `pmd-ability-effects.ts` prints this value, so moving the knob moves
+     * the line with it.
      */
     stenchTerrifyChance: 0.12,
     /**
      * Run Away: a non-leader that falls under this share of its max HP is
-     * Terrified. The leader is exempt by the ability's own description, which
-     * is also the only thing that keeps it from being a self-inflicted
-     * paralysis on the one Pokémon the player is steering.
+     * Terrified. The leader is exempt (Run Away's line in
+     * `pmd-ability-effects.ts` says so), which is the only thing that keeps
+     * it from being a self-inflicted paralysis on the one Pokémon the player
+     * is steering. The line says "half" for 0.5: retuning it means rewriting
+     * that word, and `pmd-ability-descriptions.spec.ts` fails until you do.
      */
     runAwayHpFraction: 0.5,
 

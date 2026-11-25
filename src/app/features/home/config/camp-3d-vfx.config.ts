@@ -45,13 +45,25 @@
  *   tenth of an alpha that barely read. The fire's row (`fire.smoke`) is its
  *   kind, its height and how far over the flames' base it leaves, before
  *   `scale` (2.4 and 0.45 world units). A kind (`kinds`) is its shape and
- *   motion, every width a share of the height: a campfire's today, and a
- *   chimney adds its own row with `footGlow` 0. `segments`: the ribbon's
+ *   motion, every width a share of the height: a campfire's, and a
+ *   chimney's (below). `pale` lifts a kind's color towards white, a share
+ *   of the way, over the time of day's. `segments`: the ribbon's
  *   rows up the column. `colour` and `alpha` are the light by time of day
  *   (gray-white by day, warm at golden hour, cool and faint at night,
  *   linear RGB), and `foot` the fire's orange on the column's lowest `reach`
  *   after dusk. `renderOrder`: before the glow (6) and the flame (7), so
  *   the flame stands in front of its smoke.
+ * - **`chimney`**: the smoke on a camp house's chimney (`CampChimneySmoke`,
+ *   `camp-3d-chimney-smoke.ts`, the chimney smoke ticket, 2026-11-25), on
+ *   the flue `CAMP_HOUSE_CHIMNEYS` names for the house's model. Its kind
+ *   (`smoke.kinds.chimney`) is narrower and paler than a campfire's: a
+ *   column a little over half as wide at its top (0.32 world units across
+ *   against 0.58) and as wide at its foot, where it leaves the flue's
+ *   opening (0.1 across, inside the pot's 0.21 on Phanpy's tent), thinner (`density` 0.75), lifted a third of the way to white,
+ *   slower to climb and with no fire under it (`footGlow` 0). `height`:
+ *   world units at the house's own size, times the house's fit
+ *   (`modelScale`) where a tight camp shrinks it. It smokes all day and all
+ *   night, lit by the time of day like the campfire's; presentation only.
  * - **`drawBudget`**: what the effects add to `CAMP_3D.drawBudget` once
  *   their chunk has landed, for each fire, held EXACTLY by
  *   `camp-3d-scene.spec.ts` ("phone tiers"): the flame (one mesh of
@@ -63,7 +75,9 @@
  *   `pieceFlames`: every small flame on a torch, lantern or candle
  *   (`CAMP_3D_PIECE_FLAMES`), ONE instanced draw for the whole yard however
  *   many stand, once the chunk has landed and one stands; none at Light
- *   (2026-11-25).
+ *   (2026-11-25). `chimney`: the house's chimney smoke (a ribbon), one
+ *   draw while the house standing has a flue, the chunk has landed and
+ *   motion is on; none at Light (2026-11-25).
  */
 export const CAMP_3D_VFX = {
     fire: {
@@ -77,6 +91,9 @@ export const CAMP_3D_VFX = {
         embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
         smoke: { kind: 'campfire', height: 4, lift: 0.75 },
         glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
+    },
+    chimney: {
+        smoke: { kind: 'chimney', height: 1.8 },
     },
     flame: {
         sideHeat: 0.35,
@@ -92,7 +109,8 @@ export const CAMP_3D_VFX = {
         renderOrder: 5,
         segments: 28,
         kinds: {
-            campfire: { base: 0.02, top: 0.12, rise: 0.5, lean: 0.3, meander: 0.04, erosion: 1.5, density: 1, footGlow: 1 },
+            campfire: { base: 0.02, top: 0.12, rise: 0.5, lean: 0.3, meander: 0.04, erosion: 1.5, density: 1, footGlow: 1, pale: 0 },
+            chimney: { base: 0.028, top: 0.09, rise: 0.35, lean: 0.35, meander: 0.03, erosion: 1.3, density: 0.75, footGlow: 0, pale: 0.3 },
         } satisfies Record<string, CampSmokeRow>,
         colour: {
             day: [0.62, 0.62, 0.64],
@@ -106,6 +124,7 @@ export const CAMP_3D_VFX = {
         full: { main: 3, shadow: 0, ao: 0 },
         light: { main: 0, shadow: 0, ao: 0 },
         pieceFlames: { full: { main: 1, shadow: 0, ao: 0 }, light: { main: 0, shadow: 0, ao: 0 } },
+        chimney: { full: { main: 1, shadow: 0, ao: 0 }, light: { main: 0, shadow: 0, ao: 0 } },
     },
 } as const;
 
@@ -214,9 +233,11 @@ interface CampSmokeRow {
     readonly density: number;
     /** How much the fire lights its foot after dusk, times the time of day's (`CAMP_3D_VFX.smoke.foot.byTime`): 0 for smoke over no fire. */
     readonly footGlow: number;
+    /** How far its color is lifted towards white, a share of the way: 0 is the time of day's own (`CAMP_3D_VFX.smoke.colour`). */
+    readonly pale: number;
 }
 
-/** A smoke column's kind (`CampSmokeColumn`): a campfire's today; a chimney adds its own row. */
+/** A smoke column's kind (`CampSmokeColumn`): a campfire's, and a chimney's. */
 export type CampSmokeKind = keyof typeof CAMP_3D_VFX.smoke.kinds;
 
 /** A flame's kind (`CampFlame`): the campfire's ring of tongues, a torch's pair, a lantern's one calm tongue. */

@@ -203,8 +203,8 @@ export function abilityStatChangeScalar(target: DungeonEntity): number {
  * Wonder Guard — the holder only takes damage from a super-effective hit.
  * `typeEffectiveness` is the PMD figure (1.4 per super-effective step, doc
  * 07), so "super effective" is `> PMD neutral`. A TYPELESS swing — the
- * regular attack, a thrown item — goes through, exactly as the PMD
- * description says.
+ * regular attack, a thrown item — goes through, as Wonder Guard's line in
+ * pmd-ability-effects.ts says.
  */
 export function abilityWondersGuard(
     defender: DungeonEntity,
@@ -236,9 +236,10 @@ export function abilityBlocksMoveFlag(
  *
  * Both act on the number AFTER the roll, never on the draw, so the seeded
  * stream is identical whether or not the ability is present. Natural Cure is
- * the one that can shorten an untimed state: EoS says its ailments "recover
- * naturally, lasting at maximum five turns", which is exactly what turns a
- * timerless poison into a five-turn one.
+ * the one that can shorten an untimed state: no affliction outlasts its cap
+ * (its line in pmd-ability-effects.ts says "even one that would otherwise
+ * last until cured"), which is exactly what turns a timerless poison into a
+ * capped one.
  */
 export function abilityStatusDuration(
     entity: DungeonEntity,
@@ -346,7 +347,7 @@ export function abilitySleepAura(
 }
 
 /**
- * Plus / Minus — is this attacker's Sp. Atk boost live? EoS pairs them: the
+ * Plus / Minus — is this attacker's special boost live? EoS pairs them: the
  * holder needs the OTHER of the two on the floor with it. Returns the damage
  * scalar (1 when the partner is absent, or when the move is not special),
  * which the caller hands to pmd-damage as an explicit PMD modifier.
@@ -440,9 +441,9 @@ export function resolveDefenderOnHit(
 
     switch (mechanic.kind) {
         case 'contactStatus':
-            // PMD text: "whenever another Pokémon attacks the wielder" — any
-            // damaging hit, not just physical, EXCEPT where the ability's own
-            // description says physical (Cute Charm). The category test comes
+            // Any damaging hit by another Pokémon, physical or special, as
+            // Static's and Flame Body's lines say — EXCEPT a `physicalOnly`
+            // row (Cute Charm, whose line says "physical hit"). The category test comes
             // FIRST so a special hit against a Cute Charm holder draws no RNG
             // and the seeded stream stays where the golden left it.
             if (mechanic.physicalOnly && move?.category !== 'Physical') break;
@@ -508,11 +509,10 @@ export function resolveDefenderOnHit(
             // Run Away (doc 30 §1.1, G4d): the hit that takes the holder
             // under its threshold frightens it off attacking. The one
             // reaction in this switch that lands on the DEFENDER, which is
-            // what its own description says and why it could not borrow
-            // `contactStatus`'s row.
+            // why it could not borrow `contactStatus`'s row.
             //
-            // The leader is exempt by that description, and the exemption is
-            // load-bearing: a player who cannot swing and cannot see why
+            // The leader is exempt, and Run Away's line says so. The
+            // exemption is load-bearing: a player who cannot swing and cannot see why
             // would read it as the game breaking, not as an ability.
             if (defender.isPlayer) break;
             const pinched = defender.stats.hp < defender.stats.maxHp * mechanic.hpFraction;

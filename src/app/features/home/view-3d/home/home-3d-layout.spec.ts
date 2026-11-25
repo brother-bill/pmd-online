@@ -117,7 +117,11 @@ describe('home 3D pieces', () => {
         expect(card.w).toBeCloseTo(box.w * HOME_3D_WORLD_PER_PX, 12);
         expect(card.h).toBeCloseTo(box.h * HOME_3D_WORLD_PER_PX, 12);
         expect(card.y).toBeCloseTo(-box.feet * HOME_3D_WORLD_PER_PX, 12);
-        expect(card.shadow).not.toBeNull();
+        // Its drawn footprint (#4819): the picture across, no wider than its footprint, reaching back from its feet.
+        const deep = chair.footprint.h * HOME_3D.cellWorld;
+        expect(card.shadow).toEqual({
+            x: card.x, z: expect.closeTo(card.z - deep / 2, 12), w: expect.closeTo(Math.min(card.w, chair.footprint.w * HOME_3D.cellWorld), 12), d: deep,
+        });
     });
 
     it('drops a card by its feet, so the feet and not the padding meet the floor', () => {
@@ -177,7 +181,11 @@ describe('home 3D pieces', () => {
         expect(card.y).toBeGreaterThan(0);
         expect(card.y).toBeLessThan(hostCard.h);
         expect(card.z).toBeCloseTo(hostCard.z + HOME_3D.surfaceNudge, 12);
-        expect(card.shadow).toBeNull();
+        // Its blob lies on the top it stands on (#4819), under its feet, a flat picture's depth deep.
+        const across = Math.min(card.w, def.footprint.w * HOME_3D.cellWorld);
+        expect(card.shadow).toEqual({
+            x: card.x, y: hostCard.h * HOME_3D.surfaceTopFraction, z: card.z, w: across, d: across * HOME_3D.contactShadow.flatDepthShare,
+        });
     });
 
     it('skips an id the registry does not know, as the 2D room does', () => {
@@ -361,7 +369,8 @@ describe('home 3D boxes (doc 58 §2.3)', () => {
         expect(box.kind).toBe('box');
         expect(card.kind).toBe('card');
         expect(card.surface).toBe(true);
-        expect(card.shadow).toBeNull();
+        // Its blob on the box's real top, over its own cell (#4819).
+        expect(card.shadow).toMatchObject({ x: card.x, y: expect.closeTo(box.height, 12), z: card.z, d: HOME_3D.cellWorld });
         expect(card.y).toBeCloseTo(box.height - propDrawBox(vaseDef, vase, { x: 0, y: 0 }).feet * PX, 12);
         const centre = world(r, 2.5 * CELL_PX, (y + 0.5) * CELL_PX);
         expect(card.x).toBeCloseTo(centre.x, 12);
@@ -403,7 +412,8 @@ describe('home 3D card pieces on a host', () => {
         const box = home3dPiece(r, host) as Home3dBox;
         expect(box.kind).toBe('box');
         const card = home3dPiece(r, decor) as Home3dCard;
-        expect(card).toMatchObject({ kind: 'card', surface: true, shadow: null });
+        // Its blob on the box's real top (#4819), never on the floor under it.
+        expect(card).toMatchObject({ kind: 'card', surface: true, shadow: { x: card.x, y: expect.closeTo(box.height, 12), z: card.z } });
         expect(card.y).toBeCloseTo(box.height - propDrawBox(def, decor, { x: 0, y: 0 }).feet * PX, 12);
         const cell = world(r, (decor.x + 0.5) * CELL_PX, (decor.y + 0.5) * CELL_PX);
         expect(card.x).toBeCloseTo(cell.x, 12);
@@ -415,7 +425,7 @@ describe('home 3D card pieces on a host', () => {
     it('stands a box row placed on a host as a card on its top, never a box of its own', () => {
         const { room: r, decor } = decorOnHost({ decor: 'chest' });
         expect(furniture3dKind(getFurnitureDef('chest')!)).toBe('box');
-        expect(home3dPiece(r, decor)).toMatchObject({ kind: 'card', surface: true, shadow: null });
+        expect(home3dPiece(r, decor)).toMatchObject({ kind: 'card', surface: true, shadow: { y: expect.any(Number) } });
     });
 });
 

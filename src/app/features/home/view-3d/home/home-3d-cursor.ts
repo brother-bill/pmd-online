@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
+import { contactBlobOver, contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
@@ -130,9 +130,9 @@ export class Home3dCursor {
     private readonly blockedMaterial: THREE.MeshBasicMaterial;
     /** The footprint's fill: one mesh, its material the verdict's. */
     private readonly fill: THREE.Mesh;
-    /** The ghost's soft blob, the room's own (`contactShadowTexture`). */
+    /** The ghost's soft blob, the room's own (`contactShadowTexture`'s footprint falloff, `contactBlobOver`). */
     private readonly shadowUnit = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    private readonly shadowFalloff = contactShadowTexture();
+    private readonly shadowFalloff = contactShadowTexture(HOME_3D.contactShadow.textureSize, 'footprint');
     private readonly shadowMaterial = new THREE.MeshBasicMaterial({
         color: BLACK,
         alphaMap: this.shadowFalloff,
@@ -352,18 +352,21 @@ export class Home3dCursor {
     /**
      * The ghost where the piece in hand would stand now: a model by its
      * view's rule, a picture on the piece's point. Its contact shadow goes
-     * with it: under a model, the model's own (`home3dModelBlob`), as the
-     * room lays the placed piece's; under a picture, the picture's.
+     * with it, over its drawn footprint (`contactBlobOver`): under a model,
+     * the model's own (`home3dModelBlob`), as the room lays the placed
+     * piece's; under a picture, the picture's (on its host's top for a
+     * piece on a table).
      */
     private placeGhost(): void {
         const { ghost, ghostPiece: piece } = this;
         if (ghost && this.ghostCopies) this.liveModel?.place(ghost);
         else if (ghost && piece) ghost.position.set(piece.x, piece.y, piece.z);
         const picture = piece && 'shadow' in piece ? piece.shadow : null;
-        const contact = picture && ghost && this.ghostCopies ? home3dModelBlob(ghost) ?? picture : picture;
-        this.shadow.visible = contact !== null;
-        if (contact) {
-            this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
+        const footprint = picture && ghost && this.ghostCopies ? home3dModelBlob(ghost) ?? picture : picture;
+        this.shadow.visible = footprint !== null;
+        if (footprint) {
+            const contact = contactBlobOver({ ...footprint, y: footprint.y ?? 0 });
+            this.shadow.position.set(contact.x, contact.y + HOME_3D.floorLift.shadow, contact.z);
             this.shadow.scale.set(contact.w, 1, contact.d);
             this.shadow.rotation.y = contact.yaw ?? 0;
         }

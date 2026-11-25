@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
-import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
+import { ContactShadows, contactBlobOver, contactFootprintFlat, contactFootprintOf, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { crispDecalSampling, crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
@@ -206,7 +206,7 @@ interface CardVisual {
 interface PieceVisual {
     readonly piece: Home3dPiece;
     readonly mesh: THREE.Mesh;
-    /** Its blob on the floor (one instance of the room's `ContactShadows`), or null. */
+    /** Its drawn footprint, `y` over the floor, what its blob is laid over (one instance of the room's `ContactShadows`), or null. */
     readonly shadow: ContactBlob | null;
     /** Its colour under white light: white over its picture, its tint without one. */
     readonly hasArt: boolean;
@@ -502,7 +502,9 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  *   as bright as the model beside it, and is sampled crisp
  *   (`crispCardEdges`), so its cut edge holds still as it turns.
  * - Every contact shadow is one soft instance of ONE mesh
- *   (`ContactShadows`), shown at every tier.
+ *   (`ContactShadows`), shown at every tier: every standing piece's
+ *   (model, card or box, a floor piece never), the yard's house and a
+ *   slot's sign, each over its drawn footprint (`contactBlobOver`, #4819).
  *
  * Pictures arrive asynchronously; a piece waits invisible for its own and
  * falls back to its tint if it never comes, as the 2D placeholder does.
@@ -511,7 +513,7 @@ export class Home3dRoom {
     readonly group = new THREE.Group();
     private readonly cards: CardVisual[] = [];
     /** Every piece's contact shadow: one soft instanced draw, at every tier. */
-    private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha);
+    private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha, 8, 'footprint');
     /** Every drawn piece, by `pieceKey`, in placement order. */
     private readonly pieces = new Map<string, PieceVisual>();
     /** The surfaces' own copies of shared textures, repeated or woven: the registry owns the originals, this owns these. */
@@ -580,6 +582,8 @@ export class Home3dRoom {
     private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
     private diorama: Home3dDiorama | null = null;
+    /** Whether the key casts a shadow map now (`setShadowMapped`): a dressing built later takes it. */
+    private shadowMapped = false;
     /** The authored house's paired facade, when the yard stands one and no model took its place. */
     private house: Home3dHouseFacade | null = null;
     /** The yard's house: its placeholder, its model slots and the model that came (`standHouse`). */
@@ -587,7 +591,7 @@ export class Home3dRoom {
     /** Is the house drawn see-through (`setHouseSeeThrough`)? */
     private houseFaded = false;
     /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
-    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly h: number; base: number } | null = null;
+    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly w: number; readonly h: number; base: number } | null = null;
     private disposed = false;
     private supportDeadline: ReturnType<typeof setTimeout> | null = null;
     private supportFailed = false;
@@ -781,32 +785,56 @@ export class Home3dRoom {
     }
 
     /**
-     * Every piece's contact shadow: a piece drawn as its picture keeps the
-     * picture's blob, on its contact line; a piece a model stands for lies on
-     * the model's own (`home3dModelBlob`), under the middle of its base, so a
-     * model centered on a deep footprint or set back against a wall never
-     * stands behind its shadow (owner 2026-11-23: "some plants / pot floats
-     * in the air it seems"). Run whenever a piece or a model comes or goes.
+     * Every standing piece's contact shadow, over its drawn footprint
+     * (`contactBlobOver`, #4819): a piece drawn as its picture keeps the
+     * picture's, reaching back from its contact line (on its host's top for
+     * a piece on a table); a piece a model stands for lies on the model's own
+     * (`home3dModelBlob`), under the middle of its visible base at its
+     * holder's height, so a model centered on a deep footprint or set back
+     * against a wall never stands behind its shadow (owner 2026-11-23: "some
+     * plants / pot floats in the air it seems"). The yard's house and a
+     * slot's sign stand on theirs too. Run whenever a piece, a model or the
+     * house comes or goes.
      */
     private layShadows(): void {
+        if (this.disposed) return;
         const stood = new Map<string, THREE.Object3D>();
         for (const visual of this.models.values()) if (visual.holder) stood.set(visual.spot.instanceId, visual.holder);
-        this.shadows.set([...this.pieces.values()].flatMap(visual => {
+        const footprints = [...this.pieces.values()].flatMap(visual => {
             if (!visual.shadow) return [];
             const holder = stood.get(visual.piece.instanceId);
-            const blob = holder ? home3dModelBlob(holder) : null;
-            return [blob ? { ...blob, y: visual.shadow.y } : visual.shadow];
-        }));
+            return [(holder ? home3dModelBlob(holder) : null) ?? visual.shadow];
+        });
+        const house = this.houseFootprint();
+        if (house) footprints.push(house);
+        const sign = this.sign;
+        if (sign) footprints.push(contactFootprintFlat(sign.mesh.position.x, 0, sign.mesh.position.z, sign.w));
+        this.shadows.set(footprints.map(footprint => contactBlobOver({ ...footprint, y: footprint.y + HOME_3D.floorLift.shadow })));
+    }
+
+    /**
+     * The yard's house's footprint while it stands: its model's visible
+     * bounds, or its facade's (or card's) line with the house reaching back
+     * from it. Null indoors, with none, and while it is held for its model.
+     */
+    private houseFootprint(): ContactBlob | null {
+        const slot = this.houseSlot;
+        if (slot?.model?.parent) return contactFootprintOf(slot.model);
+        return slot?.placeholder?.parent ? contactFootprintFlat(slot.at.x, 0, slot.at.z, slot.at.w, true) : null;
     }
 
     /**
      * The key light casts a shadow map now (or not): the blobs stay, at
      * `contactShadow.underShadowMap` of their darkness under one, so a piece
      * is grounded at every preset and a model is never shaded twice over.
+     * Under one the left wall casts too, its window cut out, and the key
+     * lights the window's patch itself (`Home3dDiorama.setShadowMapped`).
      */
     setShadowMapped(mapped: boolean): void {
         if (this.disposed) return;
+        this.shadowMapped = mapped;
         this.shadows.setOpacity(HOME_3D.shadowAlpha * (mapped ? HOME_3D.contactShadow.underShadowMap : 1));
+        this.diorama?.setShadowMapped(mapped);
     }
 
     /** The blobs' opacity now: for a spec and the probe. */
@@ -1056,9 +1084,9 @@ export class Home3dRoom {
         return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length, decals: this.decalSampling.size, decalAnisotropy: this.decalSampling.anisotropy };
     }
 
-    /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
-    setDaylight(day: number): void {
-        if (!this.disposed) this.diorama?.setDaylight(day);
+    /** How much daylight comes through the window, 0 (night) to 1, and how far the sun has set: the shaft, its patch and the glass. A yard has none. */
+    setDaylight(day: number, sunset = 0): void {
+        if (!this.disposed) this.diorama?.setDaylight(day, sunset);
     }
 
     /**
@@ -1156,6 +1184,7 @@ export class Home3dRoom {
         const slot = this.houseSlot;
         if (this.disposed || !slot?.ids.length || slot.ask) return;
         slot.placeholder?.removeFromParent();
+        this.layShadows();
         void this.askHouse(slot, source);
     }
 
@@ -1221,9 +1250,11 @@ export class Home3dRoom {
             slot.placeholder = this.house = null;
             // Its materials are fresh copies, opaque: the next frame's sight lines fade it if they must.
             this.houseFaded = false;
+            this.layShadows();
             return;
         }
         if (slot.placeholder && !slot.model) this.group.add(slot.placeholder);
+        this.layShadows();
     }
 
     /**
@@ -1415,7 +1446,7 @@ export class Home3dRoom {
         mesh.position.set(x, 0, z);
         mesh.visible = false;
         this.group.add(mesh);
-        const sign = { mesh, material, h, base: 0xffffff };
+        const sign = { mesh, material, w, h, base: 0xffffff };
         this.sign = sign;
         this.tintSign();
         void this.textures.load(art).then(
@@ -1626,6 +1657,7 @@ export class Home3dRoom {
         this.group.add(wall);
 
         this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor);
+        this.diorama.setShadowMapped(this.shadowMapped);
         this.group.add(this.diorama.group);
     }
 
@@ -1722,9 +1754,9 @@ export class Home3dRoom {
             this.cards.push({ piece, mesh });
         }
         if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) {
-            // Turned about the floor's normal by its heading (doc 73); a model standing for it stands on it too.
-            const { x, z, w, d, yaw } = piece.shadow;
-            shadow = { x, y: HOME_3D.floorLift.shadow, z, w, d, ...(yaw === undefined ? {} : { yaw }) };
+            // Turned about the floor's normal by its heading (doc 73); on its host's top for a piece on a table.
+            const { x, y = 0, z, w, d, yaw } = piece.shadow;
+            shadow = { x, y, z, w, d, ...(yaw === undefined ? {} : { yaw }) };
         }
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };
