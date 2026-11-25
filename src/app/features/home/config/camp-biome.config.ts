@@ -481,6 +481,23 @@ const CAVESTOP_CLUMPS: CampBiomeClumps = {
     thin: { within: 10, lane: { ferns: 0.3, rocks: 0.4 }, rest: { ferns: 0.7, rocks: 0.8 } },
 };
 
+/**
+ * The Canyon's (#4818): sparse dry clumps of two to four, by the red rocks
+ * and on the river's banks (`anchors.shore`, past the camp where the river
+ * runs on), never in the river or its bed; none by the wood's trees.
+ */
+const CANYON_CLUMPS: CampBiomeClumps = {
+    count: 14,
+    plants: { min: 2, max: 4 },
+    radius: 1.2,
+    gap: 4.5,
+    shrubShare: 0.55,
+    anchors: { trees: 0, rocks: 3, bank: 1, rim: 0, shore: 4 },
+    within: 10,
+    viewClear: 6,
+    thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
@@ -1160,6 +1177,8 @@ const CANYON: CampBiome = {
         moss: false,
         bankFootprint: 1.2,
         viewClear: 6,
+        // Its bushes and shrubs in sparse dry clumps by the rocks and the river's banks (#4818).
+        clumps: CANYON_CLUMPS,
         // A dry canyon floor's (owner 2026-11-23): four singles, sunflowers and poppies, never in the river.
         wildFlowers: {
             meadow: [

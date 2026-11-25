@@ -107,7 +107,7 @@ describe('campClumps', () => {
         const leads = shore.filter((p, i) => i === 0 || shore[i - 1].clump !== p.clump);
         expect(leads.length).toBeGreaterThan(3);
         // Each lead just onto the dry ground: past the edge by no more than the walk's step and its offset.
-        for (const lead of leads) expect(Math.abs(lead.z - 5) - 1, `${lead.x},${lead.z}`).toBeLessThanOrEqual(0.2 + 1.1 + 1e-9);
+        for (const lead of leads) expect(Math.abs(lead.z - 5) - 1, `${lead.x},${lead.z}`).toBeLessThanOrEqual(0.2 + 1.7 + 1e-9);
         for (const p of shore) expect(dry(p.x, p.z, site.kinds[p.kind].reach * p.s)).toBe(true);
         // With no water to seek, a shore weight seeds nothing there.
         const dryOnly = campClumps(mulberry32(9), site, { ...shoreRow, anchors: { trees: 1, rocks: 0, bank: 0, rim: 0, shore: 1 } }, 12);
@@ -165,6 +165,11 @@ const BEFORE = {
         low: { draws: 14, bushes: 68, shrubs: 0, ferns: 182, rocks: 413 },
         ultra: { draws: 17, bushes: 137, shrubs: 70, ferns: 520, rocks: 413 },
     },
+    canyon: {
+        software: { draws: 10, bushes: 6, shrubs: 0, ferns: 0, rocks: 16 },
+        low: { draws: 17, bushes: 29, shrubs: 0, ferns: 3, rocks: 69 },
+        ultra: { draws: 20, bushes: 59, shrubs: 50, ferns: 10, rocks: 69 },
+    },
 } as const;
 
 describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s clumps, full size', id => {
@@ -208,6 +213,21 @@ describe.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])('the %s camp\'s cl
         expect(plants.length).toBeGreaterThan(row.count);
         const alone = plants.filter(p => !plants.some(q => q !== p && Math.hypot(p.x - q.x, p.z - q.z) <= 2 * row.radius));
         expect(alone.map(key)).toEqual([]);
+    });
+
+    it('stands no bush or shrub in water or a river\'s bed (the Canyon\'s river, the Spring\'s pool, the Forest\'s pond)', () => {
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const scale = new THREE.Vector3();
+        const wet = (x: number, z: number) => world.pondField(x, z) < 1 || world.riverCutAt(x, z) > 0;
+        const bad = meshes.filter(mesh => /^camp-3d-(bush|shrub):/.test(mesh.name)).flatMap(mesh => Array.from({ length: mesh.count }, (_, i) => {
+            mesh.getMatrixAt(i, m);
+            m.decompose(at, new THREE.Quaternion(), scale);
+            // Its foot and four points round it at the smallest kind's reach (a shrub's, 0.4 at scale 1).
+            const r = 0.4 * scale.x;
+            return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => wet(at.x + dx, at.z + dz)) ? [`${mesh.name} ${key(at)}`] : [];
+        }).flat());
+        expect(bad).toEqual([]);
     });
 
     it('thins the ferns and rocks in the lens\'s lane to the row\'s share, and keeps the pond\'s ring', () => {

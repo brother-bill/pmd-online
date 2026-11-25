@@ -104,7 +104,10 @@ const BANK_EDGE = 1.4;
 const RIM_OFF = { min: 0.3, spread: 2.6 } as const;
 /** The water's edge: walked out from a wet point in steps of `step`, at most `max`, then this far onto the dry, `min` to `min + spread`. */
 const SHORE_WALK = { step: 0.2, max: 8 } as const;
-const SHORE_OFF = { min: 0.2, spread: 0.9 } as const;
+const SHORE_OFF = { min: 0.3, spread: 1.4 } as const;
+/** Looks for a wet point per shore seed, and directions walked out of it. */
+const SHORE_LOOKS = 24;
+const SHORE_TURNS = 8;
 
 /**
  * The camp's clumps, from `rng` (a stream of the camp's own): `count` seeds
@@ -147,17 +150,26 @@ export function campClumps(rng: () => number, site: ClumpSite, row: CampBiomeClu
         return [[BANK_EDGE, 0], [-BANK_EDGE, 0], [0, BANK_EDGE], [0, -BANK_EDGE]].some(([dx, dz]) => walked(dx, dz)) ? [x, z] : null;
     };
     const shore = (): Point | null => {
-        // A wet point round the camp, then out in a random direction to the first dry ground and a little past it.
+        // A wet point round the camp (a few looks for one: a river is a thin strip), then out in a
+        // few random directions to the first dry ground and a little past it, the first that fits.
         const wet = site.wet!;
-        const x = camp.x0 - row.within + rng() * (w + 2 * row.within);
-        const z = camp.z0 - row.within + rng() * (h + 2 * row.within);
-        if (!wet(x, z)) return null;
-        const a = rng() * Math.PI * 2;
-        const off = SHORE_OFF.min + rng() * SHORE_OFF.spread;
-        for (let d = SHORE_WALK.step; d <= SHORE_WALK.max; d += SHORE_WALK.step) {
-            const sx = x + Math.cos(a) * d;
-            const sz = z + Math.sin(a) * d;
-            if (!wet(sx, sz)) return [sx + Math.cos(a) * off, sz + Math.sin(a) * off];
+        for (let look = 0; look < SHORE_LOOKS; look++) {
+            const x = camp.x0 - row.within + rng() * (w + 2 * row.within);
+            const z = camp.z0 - row.within + rng() * (h + 2 * row.within);
+            if (!wet(x, z)) continue;
+            for (let turn = 0; turn < SHORE_TURNS; turn++) {
+                const a = rng() * Math.PI * 2;
+                const off = SHORE_OFF.min + rng() * SHORE_OFF.spread;
+                for (let d = SHORE_WALK.step; d <= SHORE_WALK.max; d += SHORE_WALK.step) {
+                    const sx = x + Math.cos(a) * d;
+                    const sz = z + Math.sin(a) * d;
+                    if (wet(sx, sz)) continue;
+                    const at: Point = [sx + Math.cos(a) * off, sz + Math.sin(a) * off];
+                    if (site.fits(at[0], at[1], 0)) return at;
+                    break;
+                }
+            }
+            return null;
         }
         return null;
     };

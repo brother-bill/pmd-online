@@ -488,7 +488,7 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
      */
     const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
         forest: ['798c21b4', 5379], cavestop: ['ebecc4a3', 3913], spring: ['889c2384', 5679], snow: ['8157f527', 4027],
-        garden: ['4c798bbd', 5198], cliff: ['a9b1de80', 2621], canyon: ['df5cda28', 4808],
+        garden: ['4c798bbd', 5198], cliff: ['a9b1de80', 2621], canyon: ['c814f6d6', 4729],
     };
 
     it.each(CAMP_3D_TERRAINS)('stands the %s camp\'s cover exactly where it stood', (id: TerrainId) => {
