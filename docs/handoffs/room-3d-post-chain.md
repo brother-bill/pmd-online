@@ -68,7 +68,10 @@ phone-tier device for nothing visible.
   touched file). `pnpm exec eslint --no-cache` over `shared/lib/three`,
   `features/home/view-3d` and every `three-stage` importer: clean.
 - `pnpm run typecheck`: exit 0.
-- `pnpm run test`: see the final message for its result.
+- `pnpm run test`: 1,682 files, 31,602 tests passed, 17 skipped, exit 0.
+  It started just before `msaaSamples` went from 4 to 0, and no spec
+  reads that value. Both `test:dir` runs above were repeated on the final
+  tree and passed.
 - Captures and bench: under SwiftShader on the fleet box (no GPU). The
   High bench fell from 12.7–21.7 fps to 2.3–8.7 fps there (GTAO is
   per-pixel work), against 0.7–1.0 for the camp at High on the same box.
