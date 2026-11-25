@@ -796,6 +796,37 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
+    it('keeps the chimney\'s smoke to its own budget on top once the chunk lands: one draw at Full on a house with a flue, none at Light', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [] };
+        const tent = { structure: 'tent' as const, intended: 'tent_phanpy' as const, sheet: 'Tent.Flip', w: 80, h: 80, door: { x: 144, y: 136 } };
+        const { scene, three } = build({
+            source: { facts: () => ({ ...facts(yard), house: tent }), frame: plotFrame },
+            graphics: graphicsForQuality('full'),
+            reducedMotion: false,
+            models: { registry: registryWith('house_tent_phanpy'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await scene.propsSettled();
+        await scene.vfxSettled();
+        tick!(16 * 4);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            const settings = graphicsForQuality(quality);
+            scene.setGraphics(settings);
+            tick!(16 * 5);
+            const chimney = { main: 0, shadow: 0, ao: 0 };
+            three.getObjectByName('camp-3d-chimney-smoke')!.traverseVisible(object => {
+                if (!(object instanceof THREE.Mesh)) return;
+                chimney.main++;
+                if (settings.shadowMapSize > 0 && object.castShadow) chimney.shadow++;
+                if (settings.ambientOcclusion && !hidden.includes(object)) chimney.ao++;
+            });
+            expect(chimney, quality).toEqual(CAMP_3D_VFX.drawBudget.chimney[quality]);
+        }
+        scene.dispose();
+    });
+
     it('asks for no effects chunk on Low or the software row; the first setting that lights the fire asks once', async () => {
         const load = vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadVfx(): Promise<unknown> }, 'loadVfx');
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
