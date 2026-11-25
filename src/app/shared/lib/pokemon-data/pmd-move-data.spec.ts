@@ -1,4 +1,5 @@
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
+import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { describeMove, getPMDMove, pmdGenerations } from './pmd-move-adapter';
 
 describe('pmd-move-data (generated EoS import)', () => {
@@ -19,10 +20,12 @@ describe('pmd-move-data (generated EoS import)', () => {
         expect(bad).toEqual([]);
     });
 
-    it('imported broadly (≥400 moves) with a large description set', () => {
+    it('imported broadly (≥400 moves), and carries facts only: no description text', () => {
         expect(Object.keys(PMD_MOVE_DATA).length).toBeGreaterThanOrEqual(400);
-        const withDesc = Object.values(PMD_MOVE_DATA).filter(d => d.pmdDescription).length;
-        expect(withDesc).toBeGreaterThanOrEqual(200);
+        const withText = Object.entries(PMD_MOVE_DATA).filter(([, d]) =>
+            Object.keys(d).some(k => !/^pmd(Pp|Accuracy)$/.test(k)),
+        );
+        expect(withText).toEqual([]);
     });
 
     it('carries PMD-authentic PP that diverges from mainline where expected', () => {
@@ -42,9 +45,30 @@ describe('pmd-move-data (generated EoS import)', () => {
         expect(getPMDMove('Aerial Ace').accuracy).toBe(0);
     });
 
-    it('describeMove prefers the PMD description over the mainline shortDesc', () => {
-        expect(describeMove('Tackle')).toContain('Inflicts damage on the target.');
-        // A move whose description the reference DID carry
-        expect(describeMove('Explosion')).toMatch(/blow up in a huge explosion/i);
+    it("describeMove prefers this game's own line over the mainline shortDesc", () => {
+        expect(describeMove('Tackle')).toMatch(/ — Hits the target\.$/);
+        expect(describeMove('Explosion')).toMatch(/The user explodes, hitting every Pokémon within two tiles/);
+    });
+});
+
+describe('pmd-move-descriptions (hand-written)', () => {
+    it('names only real moves, each one the EoS import knows', () => {
+        const GENS = [9, 8, 7, 6, 5, 4, 3] as const;
+        const ids = Object.keys(PMD_MOVE_DESCRIPTIONS);
+        expect(ids.length).toBeGreaterThanOrEqual(460);
+        expect(ids.filter(id => !GENS.some(g => pmdGenerations.get(g).moves.get(id)?.id === id))).toEqual([]);
+        expect(ids.filter(id => !PMD_MOVE_DATA[id])).toEqual([]);
+    });
+
+    it('writes each line as whole sentences', () => {
+        const bad = Object.entries(PMD_MOVE_DESCRIPTIONS).filter(
+            ([, text]) => !/^[A-Z].*\.$/.test(text) || /\s{2}/.test(text),
+        );
+        expect(bad).toEqual([]);
+    });
+
+    it("keeps none of the old transcription's stock phrases (a pasted line comes back with them)", () => {
+        const stock = /Inflicts damage|status condition|even at a distance|by \d levels?\b|You can't link/;
+        expect(Object.entries(PMD_MOVE_DESCRIPTIONS).filter(([, text]) => stock.test(text))).toEqual([]);
     });
 });

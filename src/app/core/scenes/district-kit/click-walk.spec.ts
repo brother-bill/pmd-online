@@ -113,6 +113,24 @@ describe('ClickWalk', () => {
         expect(trailClear(ground, walked.trail)).toBe(true);
     });
 
+    it('aims at the corner it is walking to, then the next, and at nothing once ended (the walker\'s step clamp reads it)', () => {
+        const ground = field();
+        const walk = new ClickWalk();
+        expect(walk.aim).toBeNull();
+        const { end } = start(walk, ground, { x: 100, y: 30 }, { x: 100, y: 170 });
+        const firstCorner = walk.aim!;
+        expect(firstCorner).not.toBeNull();
+        expect(firstCorner).not.toEqual(walk.destination);
+        // Reading it steers nothing: the walk is where it was.
+        expect(walk.aim).toEqual(firstCorner);
+        // Standing on the corner turns the aim to the next leg.
+        walk.steer(firstCorner, STEP_PX, 0);
+        expect(walk.aim).not.toEqual(firstCorner);
+        walkOut(walk, walk.aim!, end);
+        expect(end.value).toBe('arrived');
+        expect(walk.aim).toBeNull();
+    });
+
     it('cancels: no more steering, onCancel once, and never onEnd', () => {
         const ground = field();
         const walk = new ClickWalk();

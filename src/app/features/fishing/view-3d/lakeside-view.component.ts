@@ -80,7 +80,7 @@ import {
     type TacklePose,
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
-import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt } from './lake-time';
+import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt, type LakePaletteStop } from './lake-time';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -1434,6 +1434,15 @@ export class LakesideViewComponent {
             phase: () => this.phase(),
             tacklePose: () => this.tacklePose(),
             description: () => this.description(),
+            // Doc 79's look switches and the capture script's pins (`lakeside-probe.ts`, a dynamic import no player fetches).
+            look: async () => (await import('./lakeside-probe')).lakeLook(this.scene),
+            pinStop: async (stop: LakePaletteStop | null) => (await import('./lakeside-probe')).pinLakeStop(this.scene, stop),
+            freeze: async (ms: number | null) => (await import('./lakeside-probe')).freezeLake(this.scene, ms),
+            frames: async () => (await import('./lakeside-probe')).lakeFrames(this.scene),
+            toClient: async (x: number, y: number, z: number) => (await import('./lakeside-probe')).lakeToClient(this.scene, x, y, z),
+            pieces: async (slot: string) => (await import('./lakeside-probe')).lakePieces(this.scene, slot),
+            ground: async (x: number, z: number) => (await import('./lakeside-probe')).lakeGround(x, z),
+            pose: async (pose: { az: number; dist: number; polar?: number } | null) => (await import('./lakeside-probe')).poseLake(this.scene, pose),
         };
         api['lakeside'] = probe;
         return () => {

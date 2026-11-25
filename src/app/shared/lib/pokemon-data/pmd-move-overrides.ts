@@ -38,7 +38,8 @@ export interface PMDMoveOverride {
     pmdCategory?: MoveCategory;
     pmdAccuracy?: number; // override accuracy for PMD (0 = sure hit)
     pmdPp?: number; // override PP for PMD
-    pmdDescription?: string; // PMD-authentic move description (preferred over @pkmn shortDesc)
+    /** This game's description, over the table in pmd-move-descriptions.ts and @pkmn's shortDesc. */
+    pmdDescription?: string;
 }
 
 /**
@@ -46,7 +47,7 @@ export interface PMDMoveOverride {
  * (pmd-move-data.generated.ts). It's the base layer beneath the hand-authored
  * PMD_MOVE_OVERRIDES — a hand override for the same move always wins.
  */
-export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy' | 'pmdDescription'>;
+export type PMDMoveData = Pick<PMDMoveOverride, 'pmdPp' | 'pmdAccuracy'>;
 
 /**
  * Known PMD move overrides. Keys are lowercased move IDs (@pkmn/data format).
@@ -319,14 +320,12 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     hail: { particleKey: 'Hail' },
     snowscape: { particleKey: 'Hail' },
 
-    // ─── Descriptions the EoS import gets wrong for this engine ───
-    // The shipped EoS text for Disable reads "Afflicts the target with a
-    // Paralysis status" — a transcription of the Explorers entry, where
-    // Disable was re-pointed at an existing condition. Implementing THAT
-    // would have given Thunder Wave a second name and added no state, so
-    // Disable here is the mainline lock the dex volatile already describes
-    // (doc 30 §1.1, G4c) and the description says what it does. This is the
-    // one place a PMD description is overridden rather than transcribed.
+    // ─── Descriptions where this engine leaves the Explorers rule ───
+    // In Explorers of Sky, Disable paralyzes its target, and
+    // pmd-move-descriptions.ts says so. Implementing THAT would have given
+    // Thunder Wave a second name and added no state, so Disable here is the
+    // mainline lock the dex volatile already describes (doc 30 §1.1, G4c)
+    // and the description says what it does.
     disable: {
         particleKey: 'X_RSE', // an X over the sealed move
         pmdDescription:
@@ -608,7 +607,7 @@ export const PMD_VARIABLE_DAMAGE = {
         [499, 30], [599, 35], [699, 40], [Infinity, 45]],
     frustrationDamage: [[49, 45], [99, 40], [199, 35], [299, 30], [399, 25],
         [499, 20], [599, 15], [699, 10], [Infinity, 5]],
-    /** EoS: "Inflicts 20 HP damage" / "Inflicts 30 HP damage" (movelist.txt). */
+    /** EoS: a flat 20 and a flat 30 damage (movelist.txt). */
     sonicBoomDamage: 20,
     dragonRageDamage: 30,
     /** Psywave: the user's level x (50 + 10n)% for n in 0..10, one draw per use (gen 4). */

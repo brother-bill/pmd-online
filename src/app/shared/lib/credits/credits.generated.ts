@@ -15,7 +15,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. The game loads most of it from its CDN at run time. Some third-party material is in this repository too: screenshots of the game under docs/, the tab icon and the Twitch mark under public/, the two fonts, and game text in two generated data files. \"Third-party material in this repository\" below lists each of them."
+                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. The game loads most of it from its CDN at run time. Some third-party material is in this repository too: screenshots of the game under docs/, the tab icon and the Twitch mark under public/, and the two fonts. \"Third-party material in this repository\" below lists each of them."
                         }
                     ]
                 },
@@ -864,7 +864,7 @@ export const CREDITS: CreditsData = {
                                     "label": "What the game takes from it",
                                     "value": [
                                         {
-                                            "text": "Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (*.generated.ts). One exception is text, not facts: the IQ-skill effect lines (next rows)"
+                                            "text": "Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (*.generated.ts). No wording is taken: the move descriptions (pmd-move-descriptions.ts) and IQ-skill effect lines (pmd-iq-effects.ts) are written in this project's own words, and moves those do not cover use @pkmn's shortDesc (MIT, above)"
                                         }
                                     ]
                                 },
@@ -873,56 +873,6 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "The guides are their authors' copyright and are not in this repository. docs/faq/README.md lists them"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "IQ-skill effect lines in src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "What the game takes from it",
-                                    "value": [
-                                        {
-                                            "text": "The effect text of the 62 IQ skills, as written in FatRatKnight's IQ Skills FAQ"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Terms",
-                                    "value": [
-                                        {
-                                            "text": "The guide author's words, so they are not covered by this project's GPL grant. Whether they are rewritten in this project's own words is an open question"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Explorers of Sky move descriptions in src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "What the game takes from it",
-                                    "value": [
-                                        {
-                                            "text": "464 short move descriptions, transcribed from a hand-pasted web reference whose source page was not recorded"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Terms",
-                                    "value": [
-                                        {
-                                            "text": "The text reads as the original game's own, so it belongs to the game's rights holders (above). It is not covered by this project's GPL grant. Whether it is rewritten in this project's own words is an open question"
                                         }
                                     ]
                                 }
@@ -2643,7 +2593,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Everything below is committed in this repository and is not covered by the GPL grant. The two fonts are in the table above, with their licenses beside them; the game text is under \"Data and references\"."
+                            "text": "Everything below is committed in this repository and is not covered by the GPL grant. The two fonts are in the table above, with their licenses beside them."
                         }
                     ]
                 },

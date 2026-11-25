@@ -88,9 +88,9 @@ export const DECOY_MOVE = 'Substitute';
  * needed no entry anywhere; Perish Song carries NONE — in the dex it is an
  * `onHitField` hook we don't run, so there is no volatile to whitelist and no
  * target list to resolve. It is branched by name in the resolver, where it
- * reaches every hostile on the FLOOR (its canon EoS range, and the range the
- * shipped EoS description already promises: "afflicts all enemies on the
- * floor"). `RangeResolver` cannot answer that — a floor is not a tile list —
+ * reaches every hostile on the FLOOR (its canon EoS range, and the reach its
+ * line in pmd-move-descriptions.ts promises). `RangeResolver` cannot answer
+ * that — a floor is not a tile list —
  * which is the other half of why this is a name and not a table row.
  */
 export const PERISH_SONG_MOVE = 'Perish Song';
@@ -120,9 +120,9 @@ export const INGRAIN_MOVE = 'Ingrain';
  * which is correct behaviour for a move the engine could not perform, and is
  * exactly what this ticket is here to end.
  *
- * The shipped EoS description is the specification: "Gives the user a Napping
- * status. A Pokémon with the Napping status falls asleep, THEN LATER awakens
- * with all HP restored and status problems healed." So the resolver branches
+ * The Explorers of Sky rule is the specification: the user takes a nap, sleeps
+ * for a while, and only THEN wakes with full HP and no status problems (its
+ * line in pmd-move-descriptions.ts says the same). So the resolver branches
  * on this name to lay `napping` on the user, and `StatusEngine.wakeFromNap`
  * pays the heal out when — and only when — the clock reaches zero. Whoever
  * later teaches the dex to hand over an `onHit` must not let Rest fall back

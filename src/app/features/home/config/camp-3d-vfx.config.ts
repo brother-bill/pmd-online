@@ -15,7 +15,17 @@
  *   light by time of day; the night's was raised from 1.5 when the night's
  *   floor lifted the moonlight (2026-11-20), so at the ring the fire still
  *   lights the ground at least as much as the whole night does, and its
- *   pool reads. `baseLift`: the flames' base over the ground, on the
+ *   pool reads. `crowd` keeps a cluster of fires warm (the fire follow-up,
+ *   2026-11-25: four fires within three cells lit the sand near-white at
+ *   night): each fire counts itself and every fire within `radius` world
+ *   units, each weighted down to 0 at the radius (`campFireCrowd`), and
+ *   its light is held so that its light times that count never passes
+ *   `cap` fires at the night's factor. One fire, or two `radius / 2` or
+ *   more apart (two cells), never pass the cap. By day and at golden
+ *   hour (a factor of 0.6 and 1 against the night's 2.2) only a count past
+ *   5.5 and 3.3 would, so the day's and the evening's clusters look as
+ *   they did.
+ *   `baseLift`: the flames' base over the ground, on the
  *   ring's logs. The light and the glow (`light`, `glow`) are the camp
  *   chunk's, there from the fire's first frame; the flame (`flame`: its
  *   kind and its height before `scale`), the `embers` and the `smoke` are
@@ -61,6 +71,7 @@ export const CAMP_3D_VFX = {
         fromDensity: 0.5,
         baseLift: 0.08,
         timeFactor: { day: 0.6, golden: 1, night: 2.2 },
+        crowd: { radius: 2, cap: 1.5 },
         light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
         flame: { kind: 'campfire', size: 1 },
         embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
@@ -122,6 +133,14 @@ export const CAMP_3D_VFX = {
  *   camera about its feet, and the flame a lens-facing card leaning back
  *   with the camera's pitch, so a flame standing IN the picture's plane
  *   would go behind its back logs. On a model the real wood hides the root.
+ *   A row's own `near` stands for it where it is set: a lantern's and the
+ *   candle's are their flame's height (the fire follow-up, 2026-11-25).
+ *   A nearer flame also projects further from the middle of the screen,
+ *   and at the nearest zoom 0.2 put the stone lantern's flame 11 to 17 px
+ *   (of 1080) to the side of its drawn window. Its height is twice what
+ *   the card needs: the flame card leans back by the camera's elevation
+ *   (about 30 degrees, `CAMP_3D.camera.pitch`, 1.04 rad from straight down), so
+ *   its tip stands half its height behind its base.
  * - Not here, so no flame: `spooky_cauldron` and `spooky_ghost_lamp` (no
  *   wick), and the indoor-only `fireplace`. Low and the software row draw no
  *   flame at all (their glow stands in), as for the campfire.
@@ -133,12 +152,12 @@ export const CAMP_3D_PIECE_FLAMES = {
         campfire_set: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
         explorer_campfire_set: { kind: 'campfire', size: 1, lift: 0.15, at: [0, 0], picture: 0.2 },
         beach_tiki_torch: { kind: 'torch', size: 0.2, lift: 0.88, at: [0, 0], picture: 0.82 },
-        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5 },
-        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4 },
-        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3 },
-        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65 },
-        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45 },
-        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75 },
+        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5, near: 0.09 },
+        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4, near: 0.08 },
+        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3, near: 0.08 },
+        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65, near: 0.08 },
+        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45, near: 0.08 },
+        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75, near: 0.06 },
     } satisfies Record<string, CampPieceFlameRow>,
 } as const;
 
@@ -153,6 +172,8 @@ export interface CampPieceFlameRow {
     readonly at: readonly [number, number];
     /** The flame's base on the upright picture: a share of its height. */
     readonly picture: number;
+    /** How far towards the lens it stands on the picture, world units; `pictureNear` when not set. */
+    readonly near?: number;
 }
 
 /** One kind of flame's shape and motion (`CAMP_3D_VFX.flame.kinds`), every length a share of the flame's height. */

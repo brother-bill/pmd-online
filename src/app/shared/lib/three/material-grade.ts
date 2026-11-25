@@ -221,6 +221,15 @@ vec3 pmdLabToLinear( vec3 lab ) {
         0.0556434 * x - 0.2040259 * y + 1.0572252 * z
     ), 0.0, 1.0 );
 }
+// The sRGB transfer both ways, for a material whose texels are display values (the lake, PMD_GRADE_DISPLAY).
+vec3 pmdDisplayToLinear( vec3 c ) {
+    c = clamp( c, 0.0, 1.0 );
+    return mix( pow( max( c * 0.9478672986 + vec3( 0.0521327014 ), vec3( 0.0 ) ), vec3( 2.4 ) ), c * 0.0773993808, vec3( lessThanEqual( c, vec3( 0.04045 ) ) ) );
+}
+vec3 pmdLinearToDisplay( vec3 c ) {
+    c = clamp( c, 0.0, 1.0 );
+    return mix( pow( max( c, vec3( 0.0 ) ), vec3( 0.4166667 ) ) * 1.055 - vec3( 0.055 ), c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) );
+}
 vec3 pmdMaterialGrade( vec3 rgb ) {
     vec3 lab = pmdLinearToLab( rgb );
     float near[ PMD_GRADE_REMAPS ];
@@ -257,7 +266,23 @@ vec3 pmdMaterialGrade( vec3 rgb ) {
 /** The line it follows: the map sample and the vertex colors are in `diffuseColor` by then. */
 const AFTER_COLOR = '#include <color_fragment>';
 const AFTER_COMMON = '#include <common>';
-const GRADE_LINE = '\n\tdiffuseColor.rgb = pmdMaterialGrade( diffuseColor.rgb );';
+/**
+ * A material that defines this reads its texels as DISPLAY values: the
+ * lake's pixels-in, pixels-out pipeline (doc 44 §5.3), whose models'
+ * textures are `NoColorSpace` and whose color factors are display values
+ * (`lakeModelLook`). The grade's centers are linear CIELAB, so the color
+ * is decoded before the grade and encoded after it, and a texel lands on
+ * the same palette entry as it does in the room and the camp. Without it,
+ * a display value read as linear sits far lighter in CIELAB than the
+ * cluster it belongs to, and the grade misses it.
+ */
+export const MATERIAL_GRADE_DISPLAY = 'PMD_GRADE_DISPLAY';
+const GRADE_LINE = `
+#ifdef ${MATERIAL_GRADE_DISPLAY}
+	diffuseColor.rgb = pmdLinearToDisplay( pmdMaterialGrade( pmdDisplayToLinear( diffuseColor.rgb ) ) );
+#else
+	diffuseColor.rgb = pmdMaterialGrade( diffuseColor.rgb );
+#endif`;
 
 /** Each graded material's grade, for `materialGradeOf` (the audit's albedo stand-in reads it). */
 const graded = new WeakMap<THREE.Material, CompiledMaterialGrade>();

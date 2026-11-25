@@ -51,7 +51,7 @@ import type {
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
-import { IQ_SKILLS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
+import { IQ_SKILL_ROWS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import {
     LOG_SIDES,
@@ -618,7 +618,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         ),
         belly: optional(raw['belly'], sheetStat),
     };
-    const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILLS.length, entry => id(entry)));
+    const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILL_ROWS.length, entry => id(entry)));
     const sheetStatuses = optional(raw['statuses'], statuses);
     const statStages = optional(raw['statStages'], v =>
         map(v, STAT_STAGE_KEYS.length, (entry, key) =>

@@ -50,6 +50,15 @@
  * refuses every model file, so each piece stands as its upright picture.
  * Files carry `-at-fire`, `-turn<n>`, `-pictures` and `-near`.
  *
+ * `--piece=<id>[,<id>...]` stages ONE named piece per camp visit, as
+ * `--lit` stages its yard (the 2D editor, the free cell nearest the
+ * leader's start, a reload into 3D), and stands the walker a cell west of
+ * it, so `--near` frames its flame: the lantern and candle rows of
+ * `CAMP_3D_PIECE_FLAMES`, which `--lit`'s tier-1 yard had no cell left for
+ * (the fire follow-up, 2026-11-25). A piece that sits on another
+ * (`PIECE_STAGES`: the candle on a driftwood table) brings it. Each id is
+ * its own context, so its own save; files carry `-piece-<id>`.
+ *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
  * frame (the Canyon's river: `--at=600,365`; the Forest's west pond, off
@@ -103,6 +112,10 @@ const structureArg = argv.find(a => a.startsWith('--structure='));
 const timeArg = argv.find(a => a.startsWith('--time='));
 const AT_FLAG = argv.find(a => a.startsWith('--at='));
 const TURN_FLAG = argv.find(a => a.startsWith('--turn='));
+const PIECE_FLAG = argv.find(a => a.startsWith('--piece='));
+/** `--piece=<id>[,<id>...]`: each named piece staged alone beside the leader, one visit each. */
+const PIECES = PIECE_FLAG ? PIECE_FLAG.slice('--piece='.length).split(',').filter(Boolean) : [];
+if (PIECE_FLAG && !PIECES.length) throw new Error(`--piece wants a furniture id, got ${PIECE_FLAG}`);
 /** `--turn=<n>`: the camera turned n azimuth stops before the shots ('.' n times; negative, ',' instead). */
 const TURN = TURN_FLAG ? Number(TURN_FLAG.slice('--turn='.length)) : 0;
 if (!Number.isInteger(TURN)) throw new Error(`--turn wants a whole number of stops, got ${TURN_FLAG}`);
@@ -111,7 +124,7 @@ if (ONE_TIME !== null && !ALL_TIMES.includes(ONE_TIME)) throw new Error(`unknown
 const STRUCTURE_NAME = structureArg ? structureArg.slice('--structure='.length) : null;
 if (STRUCTURE_NAME !== null && !STRUCTURES[STRUCTURE_NAME]) throw new Error(`unknown structure ${STRUCTURE_NAME} (one of ${Object.keys(STRUCTURES).join(', ')})`);
 const STRUCTURE = STRUCTURE_NAME ? STRUCTURES[STRUCTURE_NAME] : null;
-const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG && a !== TURN_FLAG));
+const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG && a !== TURN_FLAG && a !== PIECE_FLAG));
 const positional = argv.filter(a => !a.startsWith('--'));
 const BASE = positional[0] || 'http://localhost:4201';
 const OUT = path.resolve(positional[1] || '.');
@@ -134,6 +147,7 @@ const TIMES = ONE_TIME ? [ONE_TIME] : flags.has('--night') ? ['night'] : flags.h
 const AT_ARG = AT_FLAG ? AT_FLAG.slice('--at='.length) : null;
 const AT = AT_ARG === 'pond' || AT_ARG === 'fire' ? AT_ARG : AT_ARG ? AT_ARG.split(',').map(Number) : null;
 if (Array.isArray(AT) && (AT.length !== 2 || !AT.every(Number.isFinite))) throw new Error(`--at wants x,y in plot px or pond, got ${AT_FLAG}`);
+if (PIECES.length && (AT || LIT || STRUCTURE)) throw new Error('--piece stages its own yard and stands its own walker: not with --at, --lit or --structure');
 const AT_NAME = typeof AT === 'string' ? AT : AT ? AT.join('-') : '';
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
@@ -147,6 +161,11 @@ const LIT_YARD = {
     tier: 1,
     pieces: ['campfire_set', 'explorer_campfire_set', 'campfire', 'beach_tiki_torch', 'lantern_stone', 'lantern_paper', 'iron_lantern'],
 };
+/**
+ * `--piece`: what a named piece needs placed first, in order, the piece last.
+ * The candle is a `surface` piece: it stands on a table's top or nowhere.
+ */
+const PIECE_STAGES = { candle: ['driftwood_table', 'candle'] };
 /** The yard grid's cell, plot px (the 2D editor's tile). */
 const YARD_CELL_PX = 16;
 
@@ -264,12 +283,12 @@ async function atFilmTime(page, at, body) {
     return frozen;
 }
 
-async function shoot(page, terrain, time, distance, results) {
+async function shoot(page, terrain, time, distance, results, piece = null) {
     const t0 = Date.now();
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${TURN ? `-turn${TURN}` : ''}${PICTURES ? '-pictures' : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${piece ? `-piece-${piece}` : ''}${TURN ? `-turn${TURN}` : ''}${PICTURES ? '-pictures' : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -293,7 +312,7 @@ async function shoot(page, terrain, time, distance, results) {
     }
     const c = state?.counts ?? {};
     const row = {
-        file: path.basename(file), terrain, structure: STRUCTURE_NAME, house: state?.house, lit: LIT, time, distance,
+        file: path.basename(file), terrain, structure: STRUCTURE_NAME, house: state?.house, lit: LIT, piece, time, distance,
         motion: STILL ? 'still' : 'frozen', filmMs: film?.at ?? null, filmFixed: film ? film.fixed : null,
         dist: state?.dist, grass: c.grass, groundCover: c.groundCover, wildFlowers: c.wildFlowers, foliage: c.foliage,
         pieces: c.pieces, models: c.models, fires: c.fires, lamps: c.lamps, gpu: state?.gpu, preset: state?.preset,
@@ -311,14 +330,14 @@ async function openPlot(page) {
  * `--lit`'s yard, in the 2D editor: the tier, the pieces in the bag, each
  * placed on the free cell nearest the leader's start. Returns the cells.
  */
-async function stageLitYard(page, terrain) {
+async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
     await page.evaluate(async ({ terrain: t, tier, pieces, house }) => {
         const api = window.__pmdTestApi;
         api.pickTerrain(t);
         await api.setHomeTier(tier);
         if (house) await api.setHomeHouse(house);
         for (const id of pieces) await api.addToBag(id, 1);
-    }, { terrain, ...LIT_YARD, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
+    }, { terrain, ...LIT_YARD, pieces, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
     await openPlot(page);
     // Decorate from the yard walks in and opens the editor on the Yard. The
     // plot can take its first keys before it listens under SwiftShader, so
@@ -354,7 +373,7 @@ async function stageLitYard(page, terrain) {
             out.push({ id, at: where });
         }
         return out;
-    }, { pieces: LIT_YARD.pieces, cellPx: YARD_CELL_PX });
+    }, { pieces, cellPx: YARD_CELL_PX });
     for (const p of placed) if (!p.at) log(`   ${terrain}: could not place ${p.id} anywhere in the yard`);
     log(`   ${terrain}: lit yard ${placed.filter(p => p.at).map(p => `${p.id}@${p.at.x},${p.at.y}`).join(' ')}`);
     await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
@@ -362,11 +381,12 @@ async function stageLitYard(page, terrain) {
     await page.waitForFunction(n => !window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.plotBase().yard.placed >= n, want, { timeout: 60_000 });
     // The editor's save lands asynchronously; give it a moment before the reload drops the page.
     await page.waitForTimeout(2500);
-    return want;
+    return placed;
 }
 
-async function camp(browser, terrain, results) {
-    log(`${terrain}: opening the camp${LIT ? ' (lit yard)' : ''}`);
+async function camp(browser, terrain, results, piece = null) {
+    log(`${terrain}: opening the camp${LIT ? ' (lit yard)' : ''}${piece ? ` (${piece} alone)` : ''}`);
+    const staging = piece ? PIECE_STAGES[piece] ?? [piece] : LIT ? LIT_YARD.pieces : null;
     const context = await browser.newContext({
         baseURL: BASE,
         viewport: { width: 1920, height: 1080 },
@@ -384,13 +404,19 @@ async function camp(browser, terrain, results) {
             if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) log('console error', message.text().slice(0, 4000));
         });
         let pieces = 0;
-        if (LIT) {
+        let walkTo = AT;
+        if (staging) {
             // Init scripts run in the order they were added, so `INIT` has
             // already stored 3D for this first load: store 2D here too, or the
             // staging visit opens the 3D camp and F never opens the yard editor.
             await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
             await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
-            pieces = await stageLitYard(page, terrain);
+            const placed = await stageLitYard(page, terrain, staging);
+            pieces = placed.filter(p => p.at).length;
+            const subject = piece ? placed[placed.length - 1] : null;
+            if (subject && !subject.at) throw new Error(`${terrain}: ${piece} found no cell in the yard`);
+            // A cell west of the staged pieces' west edge, level with the subject's cell middle.
+            if (subject) walkTo = { piece, west: Math.min(...placed.filter(p => p.at).map(p => p.at.x)), y: subject.at.y };
             // Back in 3D on the same save: the page's clock starts again at 0 here.
             await page.evaluate(() => sessionStorage.setItem('camp-look-renderer', '3d'));
             await auto.openApp(page);
@@ -436,8 +462,9 @@ async function camp(browser, terrain, results) {
             tag.textContent = css;
             document.head.appendChild(tag);
         }, HIDE_CHROME);
-        if (AT) {
-            const placed = await page.evaluate(at => {
+        const atName = piece ? `piece-${piece}` : AT_NAME;
+        if (walkTo) {
+            const placed = await page.evaluate(([at, cell]) => {
                 const api = window.__pmdTestApi;
                 // The pond's middle is 2 world units (64 px at 1/32) north of the camp's; stand 40 px south of it.
                 // A fire: the camp's own campfire (the door cell plus its dressing offset, 2 and 3 cells), stood
@@ -447,12 +474,16 @@ async function camp(browser, terrain, results) {
                     const cell = 16;
                     return [yard.origin.x + (Math.floor(yard.w / 2) + 2) * cell + cell / 2 - 1.5 * cell, yard.origin.y + (Math.floor(yard.h / 2) + 3) * cell + cell / 2];
                 };
-                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at === 'fire' ? fire() : at;
+                const beside = () => {
+                    const { yard } = api.plotBase();
+                    return [yard.origin.x + (at.west - 1) * cell, yard.origin.y + (at.y + 0.5) * cell];
+                };
+                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at === 'fire' ? fire() : at.piece ? beside() : at;
                 return api.placeWalker(x, y);
-            }, AT);
-            if (!placed) log(`   ${terrain}: no walker body to stand at ${AT_NAME}; shooting from the start`);
+            }, [walkTo, YARD_CELL_PX]);
+            if (!placed) log(`   ${terrain}: no walker body to stand at ${atName}; shooting from the start`);
             // The camera eases after the walker: wait until it stands.
-            await settled(page, `${terrain} camera at ${AT_NAME}`, () => page.evaluate(() => {
+            await settled(page, `${terrain} camera at ${atName}`, () => page.evaluate(() => {
                 const c = window.__pmdTestApi.camp3d.state().camera;
                 return c ? [c.x.toFixed(2), c.z.toFixed(2)] : null;
             }), { maxPolls: 120 });
@@ -480,10 +511,10 @@ async function camp(browser, terrain, results) {
                 dist = next;
             }
             await settled(page, `${terrain} near zoom`, async () => Number((await counts(page)).dist.toFixed(4)));
-            for (const time of TIMES) await shoot(page, terrain, time, 'near', results);
+            for (const time of TIMES) await shoot(page, terrain, time, 'near', results, piece);
             return;
         }
-        for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
+        for (const time of TIMES) await shoot(page, terrain, time, 'start', results, piece);
         if (FAR) {
             // Wheel away from the middle of the canvas until the distance stops growing (the clamp).
             await page.mouse.move(960, 540);
@@ -497,7 +528,7 @@ async function camp(browser, terrain, results) {
             }
             // The zoom eases in when motion is on: wait for it to stand.
             await settled(page, `${terrain} far zoom`, async () => Number((await counts(page)).dist.toFixed(4)));
-            for (const time of TIMES) await shoot(page, terrain, time, 'far', results);
+            for (const time of TIMES) await shoot(page, terrain, time, 'far', results, piece);
         }
     } finally {
         await context.close();
@@ -512,8 +543,10 @@ async function camp(browser, terrain, results) {
     const countsFile = path.join(OUT, 'counts.json');
     const results = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
     for (const terrain of TERRAINS) {
-        await camp(browser, terrain, results);
-        fs.writeFileSync(countsFile, JSON.stringify(results, null, 2) + '\n');
+        for (const piece of PIECES.length ? PIECES : [null]) {
+            await camp(browser, terrain, results, piece);
+            fs.writeFileSync(countsFile, JSON.stringify(results, null, 2) + '\n');
+        }
     }
     await browser.close();
     log(`done in ${Math.round((Date.now() - started) / 1000)}s`);

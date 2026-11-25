@@ -1,5 +1,5 @@
 import { describeMove, getPMDMove, moveDetails, pmdGenerations } from './index';
-import { PMD_MOVE_DATA } from './pmd-move-data.generated';
+import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 
 /**
@@ -12,8 +12,7 @@ function describeMoveBefore(moveName: string, genNum = 9): string {
         m.category === 'Status'
             ? `${m.type} · Status`
             : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
-    const pmdDesc =
-        PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DATA[m.id]?.pmdDescription;
+    const pmdDesc = PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DESCRIPTIONS[m.id];
     const desc = pmdDesc ?? pmdGenerations.get(genNum).moves.get(moveName)?.shortDesc;
     return [`${stats} · range: ${m.range}`, desc].filter(Boolean).join(' — ');
 }
@@ -29,9 +28,7 @@ describe('moveDetails', () => {
             maxPp: 12,
             range: 'front-10',
             target: 'enemy',
-            description:
-                'Inflicts damage on the target, even at a distance. It may also afflict the targeted ' +
-                'enemy with a Burn status condition. It thaws out frozen Pokémon.',
+            description: 'Hits a target from range. Sometimes burns it. A frozen Pokémon it hits is thawed.',
         });
     });
 
@@ -45,16 +42,14 @@ describe('moveDetails', () => {
             maxPp: 13,
             range: 'around-1',
             target: 'enemy',
-            description:
-                'Afflicts all enemies within a 1-tile range with a Sleep status condition. ' +
-                'A Pokémon with the Sleep status is incapable of action.',
+            description: 'Puts every foe next to the user to sleep.',
         });
         expect(moveDetails('Swords Dance')).toMatchObject({ range: 'self', target: 'self', accuracy: 0 });
     });
 
     it('falls back to the mainline shortDesc where PMD had no line', () => {
         const gen9Only = [...pmdGenerations.get(9).moves].find(
-            m => !PMD_MOVE_DATA[m.id]?.pmdDescription && !PMD_MOVE_OVERRIDES[m.id]?.pmdDescription && m.shortDesc,
+            m => !PMD_MOVE_DESCRIPTIONS[m.id] && !PMD_MOVE_OVERRIDES[m.id]?.pmdDescription && m.shortDesc,
         )!;
         expect(moveDetails(gen9Only.name).description).toBe(gen9Only.shortDesc);
     });
@@ -73,11 +68,10 @@ describe('describeMove, rebuilt on moveDetails', () => {
 
     it('still reads as one English line', () => {
         expect(describeMove('Sleep Powder')).toBe(
-            'Grass · Status · range: around-1 — Afflicts all enemies within a 1-tile range with a ' +
-                'Sleep status condition. A Pokémon with the Sleep status is incapable of action.',
+            'Grass · Status · range: around-1 — Puts every foe next to the user to sleep.',
         );
         expect(describeMove('Flamethrower')).toMatch(
-            /^Fire · Special · 90 power · 100% accuracy · range: front-10 — Inflicts damage/,
+            /^Fire · Special · 90 power · 100% accuracy · range: front-10 — Hits a target from range/,
         );
         expect(describeMove('Not A Move')).toBe('Normal · Physical · 40 power · 100% accuracy · range: front-1');
     });
