@@ -60,7 +60,10 @@ export interface LookTarget {
 export const LOOK_SWITCHES = {
     /** (a) The renderer's tone curve: none, or ACES at the view's own exposure. */
     toneCurve: ['shipped', 'none', 'aces'],
-    /** (b) The glTF models' materials: as loaded (PBR), a Lambert copy (same map and colour), or the PBR material with metalness 0. */
+    /**
+     * (b) The glTF models' materials: as loaded (PBR, already matte under the load rule, doc 79 §8), a Lambert copy
+     * (same map and colour), or the PBR material with metalness 0 (which the load rule has made a no-op).
+     */
     modelMaterials: ['shipped', 'lambert', 'dielectric'],
     /** (c) The shadow map: off (no light casts, the renderer renders none). */
     shadowMap: ['shipped', 'off'],
