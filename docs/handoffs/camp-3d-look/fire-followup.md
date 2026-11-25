@@ -126,7 +126,8 @@ therefore still the first guess from #4865.
 | Shot | Before | After |
 |---|---|---|
 | Forest, lit yard (four fires), night | [before](fire-followup/before/camp-3d-forest-lit-night-start.jpg) | [after](fire-followup/after/camp-3d-forest-lit-night-start.jpg) |
-| Stone lantern, picture, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-day-near.jpg) | not taken (see "Not done") |
+| Stone lantern, picture, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-day-near.jpg) | not taken (its row is unchanged; see "Not done") |
+| Stone lantern, model, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-model-day-near.jpg) (no flame) | [after](fire-followup/after/camp-3d-forest-piece-lantern_stone-model-day-near.jpg) (the flame in the window, on its sill, a few px right of its middle) |
 
 ## Checks
 
@@ -199,8 +200,10 @@ candle on its open wick.
 
 ## Not done in this job, and why
 
-- **Only one piece was checked in the game after the change.** See
-  "Pictures" for which shot was taken. Every other row is from the art
+- **Only one piece was checked in the game after the change**: the stone
+  lantern's model, where the flame now stands in the window on its sill.
+  A picture shot of the stone lantern was started and stopped to make
+  room for it (its picture row is unchanged since #4911). Every other row is from the art
   and the offline preview. The run for the rest is the one above, one
   piece at a time, model and `--pictures`.
 - The preview is not the game's light or post: it shows where the flame
