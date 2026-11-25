@@ -191,8 +191,14 @@ assert {entry['file'] for entry in checksums} == {entry['file'] for entry in his
 for original in historical_checksums:
     if original['file'] != 'operator-preflight.json':
         assert next(entry for entry in checksums if entry['file'] == original['file']) == original
+# The pack's images and PixelLab's OpenAPI copy left the repository on
+# 2026-11-25 (epic 74: third-party art); their rows stay as the record.
+REMOVED_REFERENCES = {'House_Normal.None.png', 'home-ground-spring.png', 'luminous-spring-frame0.png',
+                      'pixellab-openapi-20261015.json', 'yard-2d-night.png', 'yard-2d-noon.png', 'yard-3d.png'}  # gitleaks:allow (file names)
 for entry in checksums:
     path = ref / entry['file']
+    if entry['file'] in REMOVED_REFERENCES and not path.exists():
+        continue
     assert path.stat().st_size == entry['bytes']
     assert sha(path) == entry['sha256'], path
     if 'native_dimensions' in entry:

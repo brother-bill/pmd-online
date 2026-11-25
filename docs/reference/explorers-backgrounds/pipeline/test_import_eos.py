@@ -98,6 +98,9 @@ class Conversion(unittest.TestCase):
             self.assertNotEqual(first.read_bytes(), second.read_bytes())
             self.assertEqual(decode(first)[3], decode(second)[3])
 
+    @unittest.skipUnless((ROOT / 'operator-inventory.json').exists() and (ROOT / 'staging').is_dir(),
+                         'the staged renders and inventories are not in the repository (epic 74); '
+                         'run against an --output that holds them')
     def test_staged_exports_against_independent_operator_frame_hashes(self):
         inventory = json.loads((ROOT / 'inventory.json').read_text())
         measured = {r['file']: r for r in json.loads((ROOT / 'operator-inventory.json').read_text())['records']}

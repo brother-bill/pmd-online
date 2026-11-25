@@ -19,9 +19,13 @@ What the models stand among, per world unit:
   the ground shader's detail).
 
 The room's surfaces, the camp ground and the cards are Lambert. The models
-keep the loader's metal-rough material (`MeshStandardMaterial`):
-`PmdModelLibrary` touches only filtering and flat shading, and no view sets a
-scene environment.
+keep the loader's metal-rough material (`MeshStandardMaterial`), and no view
+sets a scene environment. When this audit was taken `PmdModelLibrary`
+touched only filtering and flat shading. Since 2026-11-25 it also holds
+every material to the "matte, like the surfaces" rule below at load
+(`matteModel`, `STAGE_MODEL_MATERIAL`: metalness 0, roughness 1, with a
+per-row `metal` opt-out no row uses). Doc 79 §8 has the decision. The
+census below is the files as authored, before that rule.
 
 ## Material response: one setting everywhere, so a rule changes all or nothing
 

@@ -5,6 +5,7 @@ import type { FurnitureMaterialGrade } from '../../config/furniture-material-gra
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../config/model-registry';
 import { modelFileCandidates, type ModelFileCandidate, type ModelManifest } from '../graphics/model-tiers';
 import type * as MaterialGradeModule from './material-grade';
+import { STAGE_MODEL_MATERIAL, type StageModelMaterial } from './stage-look';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is
@@ -152,7 +153,11 @@ export const MODEL_FILE = 'pmdModelFile';
  * A row with a color grade (`FURNITURE_MATERIAL_GRADES`, #4820 part 2) has
  * its materials graded as its file is parsed (`material-grade.ts`), so
  * every placement and every view shows the recolored model. A row with
- * none, such as the lake's or the scenery's, is left exactly as the file is.
+ * none, such as the lake's or the scenery's, keeps the file's colors.
+ *
+ * Every row but a `metal` one answers the light as the surfaces around it
+ * do (#4819, doc 79 §8): `matteModel` holds its materials to
+ * `STAGE_MODEL_MATERIAL` as its file is parsed, beside `smoothModel`.
  */
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;
@@ -284,6 +289,7 @@ export class PmdModelLibrary {
             return { outcome: 'miss' };
         }
         smoothModel(scene);
+        if (!row.metal) matteModel(scene);
         // The grades and their table are a chunk of their own, fetched with the first model file.
         this.grading ??= import('./material-grade');
         const { gradeModel, materialGradeFor } = await this.grading;
@@ -372,6 +378,41 @@ export function smoothModel(root: THREE.Object3D): void {
             texture.needsUpdate = true;
         }
     }
+}
+
+/**
+ * The stage's one material rule for a model (#4819, doc 79 §8): every
+ * metal-rough material under `root` is clamped to `rule`, by default
+ * `STAGE_MODEL_MATERIAL` (metalness 0, roughness 1, matte as the room's
+ * shell, the camp's ground and the cards are). A metalness map goes once
+ * the factor is 0, and a roughness map goes under a floor, since it could
+ * only lower the factor; a map no slot holds any more is freed. The color,
+ * its map, the normal map and the emissive are the file's.
+ */
+export function matteModel(root: THREE.Object3D, rule: StageModelMaterial = STAGE_MODEL_MATERIAL): void {
+    const materials = modelMaterials(root);
+    const dropped = new Set<THREE.Texture>();
+    for (const material of materials) {
+        const standard = material as THREE.MeshStandardMaterial;
+        if (!standard.isMeshStandardMaterial) continue;
+        standard.metalness = Math.min(standard.metalness, rule.maxMetalness);
+        standard.roughness = Math.max(standard.roughness, rule.minRoughness);
+        // A map toggles a define: the program has to be built again without it.
+        if (standard.metalnessMap && rule.maxMetalness <= 0) {
+            dropped.add(standard.metalnessMap);
+            standard.metalnessMap = null;
+            standard.needsUpdate = true;
+        }
+        if (standard.roughnessMap && rule.minRoughness > 0) {
+            dropped.add(standard.roughnessMap);
+            standard.roughnessMap = null;
+            standard.needsUpdate = true;
+        }
+    }
+    if (!dropped.size) return;
+    // glTF packs metalness and roughness in one texture, which other materials of the file may share.
+    for (const material of materials) for (const texture of materialTextures(material)) dropped.delete(texture);
+    for (const texture of dropped) texture.dispose();
 }
 
 function modelMaterials(root: THREE.Object3D): Set<THREE.Material> {

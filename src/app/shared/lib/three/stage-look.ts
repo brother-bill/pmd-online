@@ -22,6 +22,38 @@ import * as THREE from 'three';
  * a blend never builds a program.
  */
 
+/**
+ * How a glTF model's metal-rough material answers the rig (parent #4819,
+ * doc 79 §8). `PmdModelLibrary` holds every model to it at load, beside
+ * `smoothModel`, unless its `MODEL_REGISTRY` row says `metal`.
+ *
+ * - `maxMetalness`: the factor is clamped to it, and a metalness map goes
+ *   once it is 0 (a factor of 0 leaves the map nothing to scale).
+ * - `minRoughness`: the factor is raised to it, and a roughness map goes
+ *   (it can only lower the factor, under the floor).
+ */
+export interface StageModelMaterial {
+    readonly maxMetalness: number;
+    readonly minRoughness: number;
+}
+
+/**
+ * Matte, as the room's shell, the camp's ground and the cards are
+ * (Lambert): metalness 0, roughness 1. The material audit
+ * (`docs/review/3d-look/model-materials.md`) found 1,056 of the set's 1,110
+ * materials at metalness 0 and roughness 0.9 with a color map and nothing
+ * else, so the rule moves every model by 0.1 of roughness. What it takes
+ * away is the broad key highlight a Standard material still draws at 0.9,
+ * which the Lambert floor beside it never has.
+ *
+ * The rig gives the models no environment, on purpose. Three (r185) adds a
+ * hemisphere fill to a Standard material's diffuse exactly as it does to a
+ * Lambert one, so the models already take the fill the surfaces take, and
+ * a `scene.environment` reaches Lambert and Phong too: it would be a
+ * second fill on every surface, not the models' missing one.
+ */
+export const STAGE_MODEL_MATERIAL: StageModelMaterial = { maxMetalness: 0, minRoughness: 1 };
+
 /** One named row of light. Colours are sRGB hex. */
 export interface StageLightRow {
     /** The key's colour and intensity. A row whose key is off says intensity 0. */
