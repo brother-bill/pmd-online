@@ -1,5 +1,6 @@
 import { IQ_SKILLS, iqGroupFor, unlockedIqSkills, hasIqSkill } from './pmd-iq';
-import { IQ_GROUPS } from './pmd-iq-data.generated';
+import { IQ_GROUPS, IQ_SKILL_ROWS } from './pmd-iq-data.generated';
+import { IQ_SKILL_EFFECTS } from './pmd-iq-effects';
 
 describe('pmd-iq — groups + skill unlocking', () => {
     it('imported all 62 skills with valid group bitmaps and reqs', () => {
@@ -7,6 +8,15 @@ describe('pmd-iq — groups + skill unlocking', () => {
         for (const s of IQ_SKILLS) {
             expect(s.iqvReq).toBeGreaterThanOrEqual(0);
             expect(s.groups).toMatch(/^[A-J]+$/);
+        }
+    });
+
+    it('gives every skill exactly one hand-written effect line, and no stray ones', () => {
+        const names = IQ_SKILL_ROWS.map(row => row.name);
+        expect(Object.keys(IQ_SKILL_EFFECTS).sort()).toEqual([...names].sort());
+        for (const skill of IQ_SKILLS) {
+            expect(skill.effect, skill.name).toBe(IQ_SKILL_EFFECTS[skill.name]);
+            expect(skill.effect, skill.name).toMatch(/^[A-Z].*\.$/);
         }
     });
 
