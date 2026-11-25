@@ -637,6 +637,20 @@ const LOG_STICK_EPSILON_PX = 24;
             $log-height: 240px;
 
             /*
+             * The HUD panel's chrome (_dungeon-hud-chrome.scss's panel-frame):
+             * the soft frame, the gradient and the drop. The panel, the
+             * cafe's resting icon and the help dialog all wear it, and the
+             * placeholder emits it once for the three. No flat 'background'
+             * fallback before the gradient: every browser in .browserslistrc
+             * draws gradients, so it never applied.
+             */
+            %hud-panel-chrome {
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+            }
+
+            /*
              * ── One panel, in every scene (owner 2026-11-06) ────────────
              *
              * "The chat in the dungeon log looks much nicer than the black,
@@ -691,11 +705,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 flex-direction: column;
                 padding: design-em(8px) design-em(10px) design-em(10px);
                 gap: design-em(6px);
-                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                @extend %hud-panel-chrome;
                 border-radius: design-em(chrome.$radius);
-                background: var(--dhud-panel-bg);
-                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
-                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
                 color: var(--dhud-text);
                 /* The Quick Chat wheel is a themed lib component whose own
                    token is 'calc(24px * var(--ui-font-scale, 1))' — the same
@@ -907,17 +918,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 white-space: normal;
             }
 
-            .sr-only {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                padding: 0;
-                margin: -1px;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
-            }
+            /* '.sr-only' is styles.scss's one global rule (every declaration
+               '!important'), so it is not restated here. */
 
             /*
              * ── The footer: the chat input ──────────────────────────────
@@ -989,6 +991,11 @@ const LOG_STICK_EPSILON_PX = 24;
              * composing, with the gaps between. Under it the words leave the
              * screen and stay the button's name (and its tooltip). On a
              * 1920 desktop the row is twice what it needs, so nothing folds.
+             *
+             * Emitted eight times (four queries here, four for touch), so it
+             * holds only what does work: 'white-space: nowrap' is inherited
+             * from .quick-btn, and an absolutely positioned label is no
+             * longer a flex item, so the button's gap has nothing to space.
              */
             @mixin quick-label-folded {
                 .quick-label {
@@ -997,10 +1004,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     height: 1px;
                     overflow: hidden;
                     clip: rect(0, 0, 0, 0);
-                    white-space: nowrap;
-                }
-                .quick-btn {
-                    gap: 0;
                 }
             }
             @container chat-row (width < calc(120px + 12em)) {
@@ -1040,8 +1043,10 @@ const LOG_STICK_EPSILON_PX = 24;
             /* The global .lib-game-btn is authored in real px (padding
                6px 16px) for a pane that magnifies it with 'zoom'. Nothing
                magnifies it here, so the widget's own buttons restate their
-               box in em. */
-            .chat-panel .lib-game-btn {
+               box in em. The help dialog's buttons (it is lifted out of the
+               panel when open) take the same box. */
+            .chat-panel .lib-game-btn,
+            .chat-help .lib-game-btn {
                 padding: 0.3em 0.7em;
                 border-radius: 0.25em;
                 border-width: max(1px, 0.03em);
@@ -1067,10 +1072,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* The panel's own chrome, so the icon reads over the café's
                    cream wall as the panel did (the secondary button alone is
                    a 10% white wash, invisible there). */
-                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
-                background: var(--dhud-panel-bg);
-                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
-                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+                @extend %hud-panel-chrome;
             }
             .chat-icon .unread {
                 position: absolute;
@@ -1126,11 +1128,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 line-height: 1.25;
                 color: var(--dhud-text);
-                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                @extend %hud-panel-chrome;
                 border-radius: design-em(chrome.$radius);
-                background: var(--dhud-panel-bg);
-                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
-                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
             }
 
             .chat-help[hidden] {
@@ -1153,9 +1152,6 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             .chat-help .lib-game-btn {
-                padding: 0.3em 0.7em;
-                border-radius: 0.25em;
-                border-width: max(1px, 0.03em);
                 font-size: 1em;
             }
 
