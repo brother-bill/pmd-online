@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
 
 /**
  * The camp's post chain (ticket #3338), the slice's: a 4× MSAA half-float
@@ -13,7 +14,62 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  * The AO pass's normal pass must not see cut-out cards, billboards, the sky
  * or the water: a card would read as a solid quad and leave a dark halo. It
  * hides them for that pass and shows them again after.
+ *
+ * The height mist (2026-11-24, `camp-3d-atmosphere.config.ts`) is the
+ * first pass after the scene's, while the scene's depth is still the target
+ * it reads: the exponential height fog integrated along each pixel's ray,
+ * `density × e^(-falloff × h)` with `h` the height over the camp's water,
+ * in the haze's colour, at most `CAMP_3D_MIST.maxOpacity` of the pixel. So
+ * it lies thick in hollows and over water and thin on high ground. The sky
+ * (nothing drawn, depth 1) takes none. The water writes no depth, so a
+ * point seen below the water's level is the bed through the surface: the
+ * ray is cut where it crosses that level. A density of 0 turns the pass off.
  */
+
+/** What the mist reads each frame: the haze (linear, working space), its density now and the water's height. */
+export interface CampMist {
+    readonly colour: THREE.Color;
+    readonly density: number;
+    readonly floorY: number;
+}
+
+const MIST_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const MIST_FRAGMENT = /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform mat4 uProjInv;
+uniform mat4 uViewInv;
+uniform vec3 uCam;
+uniform vec3 uColour;
+uniform float uDensity;
+uniform float uFalloff;
+uniform float uFloor;
+uniform float uMax;
+varying vec2 vUv;
+void main() {
+    vec4 col = texture2D(tDiffuse, vUv);
+    float z = texture2D(tDepth, vUv).x;
+    if (z >= 1.0) { gl_FragColor = col; return; }
+    vec4 v = uProjInv * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0);
+    vec3 p = (uViewInv * vec4(v.xyz / v.w, 1.0)).xyz;
+    float d = distance(p, uCam);
+    float h0 = max(uCam.y - uFloor, 0.0);
+    float h1 = p.y - uFloor;
+    if (h1 < 0.0) { d *= h0 / (h0 - h1); h1 = 0.0; }
+    float e0 = exp(-uFalloff * h0);
+    float dh = h1 - h0;
+    float k = abs(dh) > 1e-3 ? (e0 - exp(-uFalloff * h1)) / (uFalloff * dh) : e0;
+    float m = min(uMax, 1.0 - exp(-uDensity * d * k));
+    gl_FragColor = vec4(mix(col.rgb, uColour, m), col.a);
+}
+`;
 
 export interface CampPostEffects {
     readonly ambientOcclusion: boolean;
@@ -38,18 +94,54 @@ export async function createCampPost(
     scene: THREE.Scene,
     camera: THREE.Camera,
     hiddenFromAo: () => readonly THREE.Object3D[],
+    mist: CampMist,
 ): Promise<CampPost> {
-    const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+    const [{ EffectComposer }, { RenderPass }, { ShaderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'),
         import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/ShaderPass.js'),
         import('three/addons/postprocessing/GTAOPass.js'),
         import('three/addons/postprocessing/UnrealBloomPass.js'),
         import('three/addons/postprocessing/OutputPass.js'),
     ]);
     const { post } = CAMP_3D;
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: post.msaaSamples });
+    // The scene's depth as a texture, for the mist; the composer's second buffer clones it.
+    const target = new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        samples: post.msaaSamples,
+        depthTexture: new THREE.DepthTexture(1, 1),
+    });
     const composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, camera));
+
+    const mistPass = new ShaderPass({
+        uniforms: {
+            tDiffuse: { value: null },
+            tDepth: { value: null },
+            uProjInv: { value: new THREE.Matrix4() },
+            uViewInv: { value: new THREE.Matrix4() },
+            uCam: { value: new THREE.Vector3() },
+            uColour: { value: new THREE.Color() },
+            uDensity: { value: 0 },
+            uFalloff: { value: CAMP_3D_MIST.falloff },
+            uFloor: { value: 0 },
+            uMax: { value: CAMP_3D_MIST.maxOpacity },
+        },
+        vertexShader: MIST_VERTEX,
+        fragmentShader: MIST_FRAGMENT,
+    });
+    // The scene's pass drew into the buffer this pass reads: its depth is that buffer's,
+    // seen by the camera as it stood for that draw. (ShaderPass copies the uniforms it is given.)
+    const renderMist = mistPass.render.bind(mistPass);
+    mistPass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+        const u = mistPass.uniforms;
+        u['tDepth'].value = readBuffer.depthTexture;
+        u['uProjInv'].value.copy(camera.projectionMatrixInverse);
+        u['uViewInv'].value.copy(camera.matrixWorld);
+        u['uCam'].value.setFromMatrixPosition(camera.matrixWorld);
+        renderMist(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    };
+    composer.addPass(mistPass);
 
     const ao = post.ambientOcclusion;
     const gtao = new GTAOPass(scene, camera, 1, 1);
@@ -87,8 +179,16 @@ export async function createCampPost(
             gtao.enabled = ambientOcclusion;
             bloom.enabled = glow;
         },
-        render: deltaSeconds => composer.render(deltaSeconds),
+        render: deltaSeconds => {
+            const u = mistPass.uniforms;
+            mistPass.enabled = mist.density > 0;
+            u['uDensity'].value = mist.density;
+            u['uFloor'].value = mist.floorY;
+            u['uColour'].value.copy(mist.colour);
+            composer.render(deltaSeconds);
+        },
         dispose: () => {
+            mistPass.dispose();
             gtao.dispose();
             bloom.dispose();
             output.dispose();

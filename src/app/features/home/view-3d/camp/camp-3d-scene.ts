@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
+import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -57,7 +58,7 @@ import { CampLook } from './camp-3d-look';
 import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
-import type { CampPost } from './camp-3d-post';
+import type { CampMist, CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
@@ -253,7 +254,8 @@ function heapBytes(): number | null {
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
  * shadow map (the contact blobs stay under it, fainter),
  * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
- * and impostor distances, AO and bloom through a lazily loaded post chain,
+ * and impostor distances, AO and bloom through a lazily loaded post chain
+ * (which also lays the height mist wherever it runs, Medium and up),
  * and the models' tier, whose files are swapped in place as the new tier's
  * land (`Camp3dProps.reloadModels`). `setLimits` caps the pixel ratio and
  * the frame rate. All of it applies live. Nothing here adds a rule or a
@@ -454,7 +456,7 @@ export class Camp3dScene {
             // The camp's biome (doc 67 §14): what grows, lies and shines round it.
             const biome = campBiome(this.facts.terrainId);
             this.world = campWorld(this.field, this.facts, biome.world);
-            this.look = new CampLook(this.scene, this.uniforms, biome.look);
+            this.look = new CampLook(this.scene, this.uniforms, biome.look, campAtmosphere(this.facts.terrainId));
             built.push(this.look);
             this.groundStepScale = this.graphics.groundStepScale;
             this.ground = this.buildGround(this.groundStepScale);
@@ -616,7 +618,19 @@ export class Camp3dScene {
     /** The post chain's own lazy chunk; a spec hands in its own. */
     protected async loadPost(): Promise<CampPost> {
         const { createCampPost } = await import('./camp-3d-post');
-        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo());
+        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo(), this.mist());
+    }
+
+    /** The post chain's height mist: the look's haze and density now, its floor the camp's water. */
+    protected mist(): CampMist {
+        const { look, world } = this;
+        return {
+            colour: look.haze,
+            get density() {
+                return look.mistDensity;
+            },
+            floorY: world.waterY,
+        };
     }
 
     start(): void {
