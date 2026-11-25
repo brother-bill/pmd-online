@@ -1989,8 +1989,12 @@ thinned (`thin`, by place order).
 | Spring | 38, 2 to 6 | the ledge and the pool's edge (`shore`), the side banks | 122 → 61, 75 → 55 |
 | Snow | 14, 2 to 4 | the drifts and the slopes just off them; the field bare | 47 → 17, 41 → 10 |
 
-The counts are `CampFoliage.counts()` on a new player's yard. No preset of
-any camp draws more meshes, bushes, shrubs, ferns or rocks than before.
+The counts are `CampFoliage.counts()` on a new player's yard, with the
+camp's own keep-outs. No preset of any camp draws more meshes, bushes,
+shrubs, ferns or rocks than before. (The built game's own count in a
+start shot differs from these by a few plants either way, the Forest's 68
+bushes and 40 shrubs, the Cliff's 5 and 8: the live camp's keep-outs are
+not exactly the spec's. The review's pictures carry the live counts.)
 
 **The Garden's hedges** are natural hedges now, not rows of one bush; §14.6
 describes them.

@@ -239,8 +239,9 @@ these in mind, and retake on a GPU (below) before judging them:
   fleet box their models did not land before the shots. The script waits
   two minutes for the first one ("no wild flowers after 120s" for every
   camp), and some shots were taken half an hour into the page with still
-  none. A retake of four camps, and then of the Spring alone, did no
-  better (the Spring alone drew 1 of its 5). The before set's flowers did
+  none. Retakes did no better: the Canyon and the Cliff settled with none
+  again (stopped there), and the Spring, retaken beside one other browser,
+  drew 1 of its 5 (its pictures are that retake). The before set's flowers did
   land (the drifts, 24 to 186 plants a camp), so the Wild flowers column
   reads "drifts → none landed", not "drifts → singles". The flower change
   is shown on the Forest in [flowers.md](flowers.md) (5 singles drawn),
