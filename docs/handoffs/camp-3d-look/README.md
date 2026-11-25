@@ -192,6 +192,119 @@ before the freeze may show another frame of its Idle.
 | Spring | [day](before/camp-3d-spring-day-start.jpg) | [golden](before/camp-3d-spring-golden-start.jpg) | — | 208,080 | 137 | 568, 2304, 351, 121, 75, 89 |
 | Garden | not taken | | | | | |
 
+## After: every camp at the end of the review (High, SwiftShader)
+
+The finished tree of #4818's look tickets (2026-11-25, `main` at 01c6ecd00:
+the clumps on all seven camps, the Garden's natural hedges, the wild flowers
+as singles and the shader ground cover), the same shots as the before set:
+each camp's start distance at day and golden hour, and the farthest zoom for
+the Garden and the Forest. The pictures are in [`after/`](after/) and their
+counts in `after/counts.json`. Doc 67 §14.10 says what changed.
+
+<!-- table:after -->
+
+| Camp | Before (day, golden) | After (day, golden) | After, far (day, golden) | Bushes, shrubs | Wild flowers | Ground cover | Blades |
+|---|---|---|---|---|---|---|---|
+| Forest | [day](before/camp-3d-forest-day-start.jpg), [golden](before/camp-3d-forest-golden-start.jpg) | [day](after/camp-3d-forest-day-start.jpg), [golden](after/camp-3d-forest-golden-start.jpg) | [day](after/camp-3d-forest-day-far.jpg), [golden](after/camp-3d-forest-golden-far.jpg) | 199 → 68, 99 → 40 | 186 → 5 | 0 → 10,710 | 244,800 → 244,800 |
+| Cliff | [day](before/camp-3d-cliff-day-start.jpg), [golden](before/camp-3d-cliff-golden-start.jpg) | [day](after/camp-3d-cliff-day-start.jpg), [golden](after/camp-3d-cliff-golden-start.jpg) | — | 12 → 5, 24 → 8 | 92 → 4 | 0 → 3,230 | 122,400 → 122,400 |
+| Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg), [golden](before/camp-3d-cavestop-golden-start.jpg) | [day](after/camp-3d-cavestop-day-start.jpg), [golden](after/camp-3d-cavestop-golden-start.jpg) | — | 115 → 42, 55 → 21 | 24 → 2 | 0 → 6,878 | 171,360 → 171,360 |
+| Snow | [day](before/camp-3d-snow-day-start.jpg), [golden](before/camp-3d-snow-golden-start.jpg) | [day](after/camp-3d-snow-day-start.jpg), [golden](after/camp-3d-snow-golden-start.jpg) | — | 47 → 17, 40 → 9 | none | none (no lawn) | none (no lawn) |
+| Canyon | [day](before/camp-3d-canyon-day-start.jpg), [golden](before/camp-3d-canyon-golden-start.jpg) | [day](after/camp-3d-canyon-day-start.jpg), [golden](after/camp-3d-canyon-golden-start.jpg) | — | 47 → 8, 41 → 14 | 41 → 4 | 0 → 2,896 | 85,952 → 85,952 |
+| Spring | [day](before/camp-3d-spring-day-start.jpg), [golden](before/camp-3d-spring-golden-start.jpg) | [day](after/camp-3d-spring-day-start.jpg), [golden](after/camp-3d-spring-golden-start.jpg) | — | 121 → 67, 75 → 53 | 137 → 3 | 0 → 7,488 | 208,080 → 208,080 |
+| Garden | [day](shrub-builds/camp-3d-garden-day-start.jpg), [golden](shrub-builds/camp-3d-garden-golden-start.jpg) (shrub-builds) | [day](after/camp-3d-garden-day-start.jpg), [golden](after/camp-3d-garden-golden-start.jpg) | [day](after/camp-3d-garden-day-far.jpg), [golden](after/camp-3d-garden-golden-far.jpg) | 176 → 119, 84 → 41 | 184 → 6 | 0 → 9,384 | 244,800 → 244,800 |
+
+How to read the table:
+
+- **Counts are what the shot drew,** `camp3d.state().counts` at the day
+  start shot (the golden shot's are the same). Bushes include the Garden's
+  hedge plants. Ground cover is plants in both of its draws. Blades are the
+  lawn's blades drawn.
+- **Before is `before/`** for six camps. That set has no Garden, because the
+  Garden's screenshot timed out there. Its before is the same shot from
+  [shrub-builds](shrub-builds.md), which is `main` with the new crown builds
+  and nothing else of the review: the old scatter, the old hedges, the
+  flower drifts and no ground cover. Its foliage counts match `main`'s.
+  No before set has far shots.
+- **Before and after differ in mode.** The before set was taken still
+  (`--still`, reduced motion). The after set was taken with motion on under
+  the film clock, the script's default since #4858. In a new player's yard
+  that changes the grass's lean in the wind, and nothing else in the frame.
+- **The grass is the same** on every camp, before and after: the review
+  did not touch the lawn.
+
+**How the set was taken, and why each camp was taken alone.** The first
+pass ran three capture browsers at once (Forest and Garden, then Cliff,
+Cave Stop and Snow, then Canyon and Spring) on the fleet box's four CPUs,
+which other jobs shared (load 10 to 21). Under that load no wild flower
+landed in any camp ("no wild flowers after 120s", and still none half an
+hour into the page), and almost no scenery model did: the tent stood as
+its 2D picture and the camps' rocks, fences and dead trees were missing.
+`PmdModelLibrary` gives a model 8 s for its HEAD and 30 s for its file
+(`BALANCE.modelHeadTimeoutMs`, `modelFileTimeoutMs`) before it falls
+back, and a SwiftShader frame then took ten seconds or more. Taken one
+camp at a time, every camp's flowers and models landed within two minutes
+of its page (`models` 5 to 7 a camp in `after/counts.json`), so every picture linked above is from a call of its own (one
+camp a call, nothing else capturing). The first pass is not kept.
+
+**The wild flowers drawn are the built game's**, a few under each camp's
+singles in the spec (`camp-3d-wild-flowers.spec.ts`: Forest 6, Garden 6,
+Spring 5, Cliff 4, Canyon 4, Cave Stop 3) where a scenery model's or a
+sign's keep-out takes a spot. Earlier sets drew the same: the Spring 3 in
+[after-atmosphere](after-atmosphere/) and [after-falls](after-falls/), the
+Forest 5 in [flowers.md](flowers.md).
+
+**The camera is not where the before set had it.** Since #1849 the camp
+opens on a close shot of the leader and the home's front, so the after
+start shots frame the house where the before shots framed the yard and
+the camp round it. For the layout, read the counts column, which counts
+the whole camp, and the far shots.
+
+What to look at in the after pictures:
+
+- **Garden, far (day):** both side hedges run unbroken and uneven along
+  their tops, the specimen shrubs (two blue hydrangeas, a pink azalea)
+  stand alone in the meadows, and the singles stand apart in the beds:
+  yellow tulips, white pansies. The lawn is clover with white daisy specks.
+- **Forest, far:** the clumps at the trees' feet and by the rocks with
+  open lawn between them, fewer ferns before the lens, and the ground
+  cover's leaf litter in the lawn's foreground.
+- **Cave Stop, day:** the shade clumps at the ring's top corners beside
+  the cave mouth, and the camera-side wall bare. Its two singles stand
+  outside this frame.
+- **Spring and Canyon:** most of their clumps stand outside the start shot
+  (the pool's ledge, the river's banks). The Canyon's straw lies pale over
+  the bunchgrass.
+- **Cliff, day:** a single windflower on the ledge's lawn and lavender by
+  the few small, squat clumps on the ridge (top of the frame), and nothing
+  between the fences at the lip and the drop.
+- **Snow:** the field bare round the dais; its clumps are on the drifts,
+  outside the frame.
+
+### Retake the set on a real GPU
+
+The pictures above are SwiftShader. For leaf edges, the ground cover's cut
+outlines and soft light, an operator retakes them on a machine with a GPU:
+
+1. From `apps/pmd-online/`, build and serve the e2e app:
+   `pnpm run e2e:build`, then `pnpm run e2e:serve &` (http://localhost:4201).
+2. Take all seven camps, day and golden hour, into a new folder:
+   `node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/after-gpu --no-night --gpu`.
+3. Take the far shots of the Garden and the Forest into the same folder:
+   `node scripts/capture-camp-3d-look.cjs http://localhost:4201 docs/handoffs/camp-3d-look/after-gpu garden forest --no-night --far --gpu`.
+   (`counts.json` there is merged, so the second call adds to the first.)
+4. Check `after-gpu/counts.json`: every row's `gpu` must name the machine's
+   GPU, not SwiftShader, and `preset` must be `high`.
+5. Check every lawn camp's row counts its wild flowers (`wildFlowers` above
+   0: Forest 6, Garden 6, Spring 5, Cliff 4, Canyon 4, Cave Stop 3; the Snow
+   has none) and its scenery (`models` above 0). If a row has 0, take that
+   camp again on its own.
+6. For a fair pair, take the before set on the same GPU from a checkout
+   of a2f8c4f42, the commit that took the SwiftShader before set: its own
+   build and its own script, with `--gpu` (and `--far` for the Garden and
+   the Forest). That script shoots day and golden hour only, held still, so
+   take the after set with `--still` too for that pair.
+7. Add an "After on a GPU" column to the table above.
+
 ## Later tickets
 
 - [water.md](water.md): camp water at camp scale (after-water/).
