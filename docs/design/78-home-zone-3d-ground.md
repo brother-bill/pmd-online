@@ -77,9 +77,11 @@ Read from `public/maps/zone-<slug>.json` and the row batches in
 - **One painting.** Every one of the 57 zone maps has exactly one image layer,
   `Below Player` (`feature/zone/<slug>.png` on the CDN). **No zone map has an
   above layer**, so the ticket's "the above-layer as standing cut-outs or
-  omitted" has nothing to act on. The native paintings are committed, pinned
-  by hash, under `docs/reference/zone-paintings/staging/feature/zone/`; all 51
-  home zones' paintings are there. A script can read them offline.
+  omitted" has nothing to act on. The native paintings are pinned by hash in
+  `docs/reference/zone-paintings/staging/feature/zone/manifest.json`, and
+  served from the CDN; they are not in this repository (epic 74). A script
+  reads them through `src/testing/zone-pixels/zone-art.ts`, which caches
+  each one under the gitignored `local-assets/zone-art/`.
 - **Collision.** An `obstacles` object layer of rects on the 8 px grid
   (`author:zone-collision`'s seed, reviewed by hand), frozen per zone in
   `src/testing/fixtures/zone-<slug>-obstacles.json`.

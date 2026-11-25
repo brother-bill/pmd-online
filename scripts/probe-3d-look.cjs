@@ -80,7 +80,8 @@ const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 /** Empty (`PROBE_PRESETS=`): no captures, for a bench-only run (`PROBE_BENCH`). */
 const PRESETS = (process.env.PROBE_PRESETS ?? 'high,low,auto').split(',').filter(Boolean);
 const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
-const TIMES = { camp: ['day', 'golden', 'night'], room: ['day', 'night'], yard: ['day', 'night'] };
+/** `PROBE_CAMP_TIMES=day,night` narrows the camp's rows (a before/after run that needs no golden hour). */
+const TIMES = { camp: (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(','), room: ['day', 'night'], yard: ['day', 'night'] };
 /**
  * One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`).
  * `PROBE_PLAN=shipped` takes none: the shipped captures only (a before/after run).

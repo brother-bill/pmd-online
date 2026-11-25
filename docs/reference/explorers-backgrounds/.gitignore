@@ -1,0 +1,9 @@
+# Third-party art (epic 74): the renders, atlases and contact sheets stay out
+# of the repository. Only the staged manifest stays (keys, sizes, hashes).
+*.png
+staging/**
+!staging/**/
+!staging/feature/zone/manifest.json
+contact-sheets/
+inventory.json
+operator-inventory.json

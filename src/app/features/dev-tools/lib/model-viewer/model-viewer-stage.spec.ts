@@ -142,6 +142,26 @@ describe('ModelViewerThreeStage', () => {
         stage.dispose();
     });
 
+    it('shows a model under the stage material rule, the room fit too: the file\'s metalness 0, roughness 0.9 stands matte (#4819)', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200 });
+        const { stage, files } = build({ fetch, manifest: manifestFor('bench') });
+        files.parse.mockImplementationOnce(async () => new THREE.Group().add(
+            new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.9 })),
+        ));
+        const shown = await stage.show({ id: 'bench', tier: 'desktop', placed: true });
+        expect(shown.kind).toBe('loaded');
+        const materials: THREE.MeshStandardMaterial[] = [];
+        for (const placed of stage.standing) {
+            placed.traverse(child => {
+                const mesh = child as THREE.Mesh;
+                if (mesh.isMesh && (mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) materials.push(mesh.material as THREE.MeshStandardMaterial);
+            });
+        }
+        expect(materials.length).toBeGreaterThan(0);
+        for (const material of materials) expect([material.metalness, material.roughness]).toEqual([0, 1]);
+        stage.dispose();
+    });
+
     it('choosing another model frees the last one', async () => {
         const fetch = cdn({ [desktop('bench')]: 200, [desktop('pot')]: 200 });
         const { stage, files } = build({ fetch, manifest: manifestFor('bench', 'pot') });

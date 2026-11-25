@@ -6,15 +6,20 @@ scene captures (58 friend areas, 11 boss arenas), prepared for publication under
 `pnpm run generate:zone-registry` turns into the game's zone registry
 (`src/app/shared/config/zones/zone-registry.generated.ts`).
 
-**Status: real inbox processed and reviewed; upload and deployment pending.**
-The committed `staging/feature/zone/` contains 69 native-size RGBA PNGs plus
-`manifest.json` (70 objects, one upload card). `pipeline/sheets/zone-paintings.png`
-and its HTML companion show all 69. `src/testing/fixtures/zone-manifest.json`
-is the real manifest, and the registry spec pins its identities and sizes.
-The unit suite no longer reads these PNGs: the specs read what
-`pnpm run fixtures:zone-pixels` derived from them
+**Status: published; the paintings are not in this repository.** The 69
+paintings are served from the asset CDN under `feature/zone/`. They are
+other people's art, so the PNGs and the contact sheet
+(`pipeline/sheets/zone-paintings.png`) were taken out of the tree on
+2026-11-25 (epic 74); the HTML companion is kept as a record of the labels,
+and its images resolve only in a checkout that has staged the paintings.
+`staging/feature/zone/manifest.json` (the 69-row Rescue Team manifest) stays,
+and `src/testing/fixtures/zone-manifest.json` is the real manifest, whose
+identities and sizes the registry spec pins. The unit suite reads what
+`pnpm run fixtures:zone-pixels` derived from the paintings
 (`src/testing/zone-pixels/README.md`), and that generator's check run holds
-every staged file to its manifest hash.
+every painting it reads (from the CDN or a local mirror) to its manifest
+hash. Do not stage a painting back into this folder: `.gitignore` here
+refuses PNGs, and a build writes to a `--staging` outside the repository.
 
 Reviewed 2026-10-13: no GBA UI/status bars in any painting. Only Transform
 Forest's flat outer padding (10px left/right, 3px top) and Final Island's
@@ -72,6 +77,9 @@ to load. Game code asks the manifest for it and never builds
 `feature/zone/<slug>.png` itself (doc 30 §3).
 
 ## Host staging and bucket plan
+
+The commands below are the record of the 2026-10-13 staging. The second
+block copied the committed paintings, which are no longer in this folder.
 
 Run from the checkout containing this PR on the operator's host. The pipeline
 is stdlib-only; copying it into the asset workspace satisfies the existing
