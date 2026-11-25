@@ -266,8 +266,16 @@ export interface CampBiomeClumps {
     readonly gap: number;
     /** A clump plant's chance of being one of the shrubs (when the camp grows any); the rest are the palette bushes. */
     readonly shrubShare: number;
-    /** How often a seed is sought at each: a tree's foot, a rock, the bank's inner edge, the camp's rim. */
-    readonly anchors: { readonly trees: number; readonly rocks: number; readonly bank: number; readonly rim: number };
+    /** Every plant's scale times this (the Cliff's small, windswept plants); absent, 1. */
+    readonly size?: number;
+    /** Every plant's height times this, over its width (the Cliff's low ones); absent, 1. */
+    readonly height?: number;
+    /**
+     * How often a seed is sought at each: a tree's foot, a rock, the bank's
+     * inner edge, the camp's rim, and the water's edge (a pool's or a
+     * river's, `shore`; absent, never). No plant ever stands in water or a river's bed.
+     */
+    readonly anchors: { readonly trees: number; readonly rocks: number; readonly bank: number; readonly rim: number; readonly shore?: number };
     /** Clumps keep within this far off the camp's edge, world units: none deep in the woods. */
     readonly within: number;
     /** Off the camp's edge on the camera's side (`forest.view.toward`), no clump's plant within this, world units. */
@@ -434,6 +442,98 @@ const GARDEN_CLUMPS: CampBiomeClumps = {
     thin: { within: 10, lane: { ferns: 0.4, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
 };
 
+/**
+ * The Cliff's (#4818): windswept, low and few. A handful of small clumps of
+ * two or three squat plants, by the painting's pines, the rocks and the
+ * ridge's bank, and none toward the drop (the lens's side); its ten ferns
+ * and few rocks thinned only in the lane.
+ */
+const CLIFF_CLUMPS: CampBiomeClumps = {
+    count: 7,
+    plants: { min: 2, max: 3 },
+    radius: 1,
+    gap: 6,
+    shrubShare: 0.6,
+    size: 0.8,
+    height: 0.6,
+    anchors: { trees: 2, rocks: 2, bank: 3, rim: 1 },
+    within: 8,
+    viewClear: 6,
+    thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
+};
+
+/**
+ * The Cave Stop's (#4818): shade shrubs against the rock ring. Clumps seeded
+ * on the ring's inner edge and by its boulders, kept within a few units of
+ * the camp so none climbs the rim, and none on the walls on the camera's
+ * side (`viewClear`, the ring's own lane included). Its crowded ferns and
+ * rocks thinned hard in the lens's lane and a little elsewhere.
+ */
+const CAVESTOP_CLUMPS: CampBiomeClumps = {
+    count: 30,
+    plants: { min: 2, max: 6 },
+    radius: 1.4,
+    gap: 3.2,
+    shrubShare: 0.4,
+    anchors: { trees: 0, rocks: 2, bank: 5, rim: 2 },
+    within: 6,
+    viewClear: 10,
+    thin: { within: 10, lane: { ferns: 0.3, rocks: 0.4 }, rest: { ferns: 0.7, rocks: 0.8 } },
+};
+
+/**
+ * The Canyon's (#4818): sparse dry clumps of two to four, by the red rocks
+ * and on the river's banks (`anchors.shore`, past the camp where the river
+ * runs on), never in the river or its bed; none by the wood's trees.
+ */
+const CANYON_CLUMPS: CampBiomeClumps = {
+    count: 14,
+    plants: { min: 2, max: 4 },
+    radius: 1.2,
+    gap: 4.5,
+    shrubShare: 0.55,
+    anchors: { trees: 0, rocks: 3, bank: 1, rim: 0, shore: 4 },
+    within: 10,
+    viewClear: 6,
+    thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
+};
+
+/**
+ * The Spring's (#4818): lush clumps round the ledge and the pool's edge
+ * (`anchors.shore`), and under the side banks' trees, never in the water.
+ * Two plants make a clump, so a pair fits the pool's narrow banks by its
+ * boulders; up to six elsewhere. Its ferns thinned in the lens's lane and a
+ * little elsewhere.
+ */
+const SPRING_CLUMPS: CampBiomeClumps = {
+    count: 38,
+    plants: { min: 2, max: 6 },
+    radius: 1.6,
+    gap: 3.4,
+    shrubShare: 0.45,
+    anchors: { trees: 1, rocks: 1, bank: 4, rim: 1, shore: 5 },
+    within: 10,
+    viewClear: 5,
+    thin: { within: 10, lane: { ferns: 0.35, rocks: 0.6 }, rest: { ferns: 0.8, rocks: 1 } },
+};
+
+/**
+ * The Snow's (#4818): frosted clumps on the drifts (the camp's bank) and the
+ * slopes just off it, by the snow-capped rocks, and the field bare; none by
+ * the far wood, none on the lens's side. Its rocks thinned in the lane.
+ */
+const SNOW_CLUMPS: CampBiomeClumps = {
+    count: 14,
+    plants: { min: 2, max: 4 },
+    radius: 1.3,
+    gap: 4.2,
+    shrubShare: 0.45,
+    anchors: { trees: 0, rocks: 2, bank: 4, rim: 3 },
+    within: 7,
+    viewClear: 8,
+    thin: { within: 10, lane: { ferns: 1, rocks: 0.6 }, rest: { ferns: 1, rocks: 0.9 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
@@ -522,6 +622,8 @@ const CAVESTOP: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 9,
+        // Its bushes and shrubs in shade clumps against the ring, its walls on the lens's side bare (#4818).
+        clumps: CAVESTOP_CLUMPS,
         // A shaded hollow's (owner 2026-11-23): three singles in the shade, bellflowers and an orchid.
         wildFlowers: {
             meadow: [
@@ -623,6 +725,8 @@ const SPRING: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 0,
+        // Its bushes and shrubs in lush clumps round the ledge and the pool, never in the water (#4818).
+        clumps: SPRING_CLUMPS,
         // A spring's (owner 2026-11-23), as four singles and a lotus: two lilies on the pool's shore,
         // two hyacinths on the banks and one lotus afloat, in the painting's cool white, blue and lilac.
         wildFlowers: {
@@ -742,8 +846,10 @@ const SNOW: CampBiome = {
         capColour: 0xf2f6fc,
         bankFootprint: 2.2,
         viewClear: 8,
+        // Its bushes and shrubs in frosted clumps on the drifts and slopes, the field bare (#4818).
+        clumps: SNOW_CLUMPS,
     },
-    // Bare snow, as the painting is (§14.5): the shrubs carry the field's variety.
+    // Bare snow, as the painting is (§14.5): the frosted clumps on the drifts carry its variety.
     grass: { share: 0 },
     water: CAMP_3D.water,
     lightColumn: null,
@@ -987,6 +1093,8 @@ const CLIFF: CampBiome = {
         moss: false,
         bankFootprint: 2.2,
         viewClear: 6,
+        // Its bushes and shrubs in a few low clumps, windswept (#4818).
+        clumps: CLIFF_CLUMPS,
         // A ledge in the wind (owner 2026-11-23): four singles across the ledge, windflowers and lavender.
         wildFlowers: {
             meadow: [
@@ -1109,6 +1217,8 @@ const CANYON: CampBiome = {
         moss: false,
         bankFootprint: 1.2,
         viewClear: 6,
+        // Its bushes and shrubs in sparse dry clumps by the rocks and the river's banks (#4818).
+        clumps: CANYON_CLUMPS,
         // A dry canyon floor's (owner 2026-11-23): four singles, sunflowers and poppies, never in the river.
         wildFlowers: {
             meadow: [

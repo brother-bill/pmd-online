@@ -397,7 +397,7 @@ export interface CoverStand {
  * rock, and the two ground rules a plant's footprint is held to.
  */
 export interface ClumpLayout {
-    readonly world: Pick<CampWorld, 'camp' | 'campDistance' | 'onBank' | 'field'>;
+    readonly world: Pick<CampWorld, 'camp' | 'campDistance' | 'onBank' | 'field' | 'pondField' | 'riverCutAt'>;
     /** The camp's scatter seed (`CampFoliageScatter.seed`): the clumps' stream is `camp-3d-clumps:<seed>`. */
     readonly seed: string;
     readonly row: CampBiomeClumps;
