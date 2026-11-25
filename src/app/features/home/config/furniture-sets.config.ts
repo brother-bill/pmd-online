@@ -33,7 +33,7 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  */
 
 export type FurnitureSetId =
-    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart';
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart' | 'ember';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -231,6 +231,39 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 14,
         effects: { mood: 'solemn', light: 'candle' },
+    },
+    {
+        // Emberglow Parlor (art-order/ember.json): 22 pieces, 13 existing and 9 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'ember',
+        nameKey: 'story.home.sets.ember',
+        effectKey: 'story.home.set-effects.ember',
+        members: [
+            'fireplace',
+            'ember_chimney_breast',
+            'extra_fireplace_tools',
+            'ember_log_hoop',
+            'sofa_cozy',
+            'extra_armchair_leather',
+            'ember_side_table',
+            'kotatsu',
+            'ember_floor_cushion',
+            'piano_upright',
+            'ember_piano_bench',
+            'extra_grandfather_clock',
+            'ember_floor_lamp',
+            'ember_sconce',
+            'rug_long',
+            'painting_large',
+            'extra_mirror_gold',
+            'ember_drapes',
+            'candle',
+            'vase',
+            'ember_photo_frames',
+            'flowerpot_pink',
+        ],
+        minPieces: 15,
+        effects: { light: 'candle', mood: 'cosy' },
     },
 ];
 

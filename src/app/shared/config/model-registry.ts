@@ -567,6 +567,18 @@ export const MODEL_REGISTRY = {
     'chart_spyglass': roomShipped('chart_spyglass'),
     'chart_inkstand': roomShipped('chart_inkstand'),
     'chart_ship_lantern': roomShipped('chart_ship_lantern'),
+    // Emberglow Parlor (2026-11-24, docs/art/furniture-sets-2026-11/art-order/ember.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its floor cushion and its
+    // two wall pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight
+    // published as tiers.
+    'ember_log_hoop': roomShipped('ember_log_hoop'),
+    'ember_side_table': roomShipped('ember_side_table'),
+    'ember_piano_bench': roomShipped('ember_piano_bench'),
+    'ember_floor_lamp': roomShipped('ember_floor_lamp'),
+    'ember_photo_frames': roomShipped('ember_photo_frames'),
+    'ember_floor_cushion': roomShipped('ember_floor_cushion'),
+    'ember_chimney_breast': roomShipped('ember_chimney_breast'),
+    'ember_sconce': roomShipped('ember_sconce'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -658,6 +670,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'brook_soap_dish',
     // Chartroom Study's standing and surface pieces.
     'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
+    // Emberglow Parlor's standing and surface pieces.
+    'ember_log_hoop', 'ember_side_table', 'ember_piano_bench', 'ember_floor_lamp', 'ember_photo_frames',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

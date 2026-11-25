@@ -2714,7 +2714,7 @@
                 "explorer_map": "たからの ちず",
                 "explorer_poster": "おたずねもの ポスター",
                 "explorer_scrolls": "まきものの かご",
-                "extra_armchair_leather": "かわの ひじかけ イス",
+                "extra_armchair_leather": "ぬのばりの ひじかけ イス",
                 "extra_bookcase_tall": "せの たかい ほんだな",
                 "extra_crates": "つみかさねた きばこ",
                 "extra_desk_writing": "かきもの づくえ",
@@ -2854,7 +2854,16 @@
                 "chart_ship_lantern": "ふねの ランタン",
                 "chart_compass_rug": "コンパスの ラグ",
                 "chart_spyglass": "ぼうえんきょう",
-                "chart_inkstand": "インクつぼ"
+                "chart_inkstand": "インクつぼ",
+                "ember_chimney_breast": "いしの えんとつ",
+                "ember_log_hoop": "まきの ラック",
+                "ember_side_table": "サイドテーブル",
+                "ember_floor_cushion": "ボタンどめ クッション",
+                "ember_piano_bench": "ピアノの イス",
+                "ember_floor_lamp": "スタンドライト",
+                "ember_sconce": "ろうそくの ウォールランプ",
+                "ember_drapes": "ベルベットの カーテン",
+                "ember_photo_frames": "しゃしんたて"
             },
             "sets": {
                 "cottage": "森のコテージ",
@@ -2865,7 +2874,8 @@
                 "winter": "冬のロッジ",
                 "hearth": "かまどの キッチン",
                 "brook": "せせらぎの 洗面所",
-                "chart": "ちずの しょさい"
+                "chart": "ちずの しょさい",
+                "ember": "だんろの いま"
             },
             "set-effects": {
                 "cottage": "ホタルが舞うようになった",
@@ -2876,7 +2886,8 @@
                 "winter": "ろうそくの灯りに雪が舞うようになった",
                 "hearth": "朝の光がさして、みんなが くつろぐようになった",
                 "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった",
-                "chart": "ろうそくの灯りがともり、みんなが しずかに すごすようになった"
+                "chart": "ろうそくの灯りがともり、みんなが しずかに すごすようになった",
+                "ember": "ろうそくの灯りがともり、みんなが だんろの そばで くつろぐようになった"
             },
             "editor": {
                 "title": "模様替え",
@@ -3063,7 +3074,8 @@
                     "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
                     "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
                     "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。",
-                    "chart": "しょさいが そろったね。ちずを ひろげて つぎの たんけんを けいかくしよう。"
+                    "chart": "しょさいが そろったね。ちずを ひろげて つぎの たんけんを けいかくしよう。",
+                    "ember": "いまが そろったね。だんろの そばで あたたまろう。"
                 },
                 "room-mood": {
                     "cosy": "居心地のいい部屋だね。もう少しここにいようかな。",

@@ -10,23 +10,23 @@
     "f": "aspect"
   },
   "summary": {
-    "rows": 383,
-    "ok": 360,
+    "rows": 392,
+    "ok": 367,
     "fixAnchor": 0,
-    "newArt": 23,
+    "newArt": 25,
     "byRule": {
       "width": 0,
-      "shallow": 3,
+      "shallow": 5,
       "feet-gap": 3,
       "angled": 7,
-      "one-box": 15,
+      "one-box": 16,
       "aspect": 5
     }
   },
   "kinds3d": {
-    "floor-decal": 77,
-    "wall-decal": 39,
-    "card": 211,
+    "floor-decal": 78,
+    "wall-decal": 42,
+    "card": 216,
     "box": 32,
     "turnaround": 24
   },
@@ -220,7 +220,7 @@
     {"id":"explorer_map","label":"Treasure Map","sheet":"Explorer_Map.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"explorer_poster","label":"Wanted Poster","sheet":"Explorer_Poster.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"explorer_scrolls","label":"Scroll Basket","sheet":"Explorer_Scrolls.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
-    {"id":"extra_armchair_leather","label":"Leather Armchair","sheet":"Extra_Armchair_Leather.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"turnaround","turnaround":{"manifest":{"key":"Turn4_extra_armchair_leather_oct8","name":"Turn4_extra_armchair_leather_oct8","suffix":"","image":"Turn4_extra_armchair_leather_oct8.png","json":"Turn4_extra_armchair_leather_oct8.json","width":224,"height":56,"rows":1,"frames_per_row":4,"frame_width":56,"frame_height":56,"row_directions":["down"],"flip_hint":false,"notes":["Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."]},"sha256":"093c5aa6c6d4d63f37e6678caa8677db577609f5b7755e6901699bba03b9a3ad","frames":[{"index":0,"opaque":{"x":11,"y":18,"w":33,"h":38},"feetEmptyPx":0},{"index":1,"opaque":{"x":13,"y":18,"w":29,"h":38},"feetEmptyPx":0},{"index":2,"opaque":{"x":8,"y":21,"w":39,"h":35},"feetEmptyPx":0},{"index":3,"opaque":{"x":13,"y":18,"w":29,"h":38},"feetEmptyPx":0}]}},
+    {"id":"extra_armchair_leather","label":"Upholstered Armchair","sheet":"Extra_Armchair_Leather.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"turnaround","turnaround":{"manifest":{"key":"Turn4_extra_armchair_leather_oct8","name":"Turn4_extra_armchair_leather_oct8","suffix":"","image":"Turn4_extra_armchair_leather_oct8.png","json":"Turn4_extra_armchair_leather_oct8.json","width":224,"height":56,"rows":1,"frames_per_row":4,"frame_width":56,"frame_height":56,"row_directions":["down"],"flip_hint":false,"notes":["Cardinal views south,east,north,west; shared opaque baseline; accepted low top-down pilot."]},"sha256":"093c5aa6c6d4d63f37e6678caa8677db577609f5b7755e6901699bba03b9a3ad","frames":[{"index":0,"opaque":{"x":11,"y":18,"w":33,"h":38},"feetEmptyPx":0},{"index":1,"opaque":{"x":13,"y":18,"w":29,"h":38},"feetEmptyPx":0},{"index":2,"opaque":{"x":8,"y":21,"w":39,"h":35},"feetEmptyPx":0},{"index":3,"opaque":{"x":13,"y":18,"w":29,"h":38},"feetEmptyPx":0}]}},
     {"id":"extra_bookcase_tall","label":"Tall Bookcase","sheet":"Extra_Bookcase_Tall.None","layer":"object","footprint":{"w":1,"h":1},"rotations":2,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":15.5},
     {"id":"extra_crates","label":"Stacked Crates","sheet":"Extra_Crates_Front.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":10},
     {"id":"extra_desk_writing","label":"Writing Desk","sheet":"Extra_Desk_Writing.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":10},
@@ -414,6 +414,15 @@
     {"id":"chart_ship_lantern","label":"Ship's Lantern","sheet":"Chart_Ship_Lantern.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"chart_compass_rug","label":"Compass Rug","sheet":"Chart_Compass_Rug.None","layer":"rug","footprint":{"w":3,"h":2},"rotations":2,"art":{"w":48,"h":32},"frame":{"w":72,"h":48},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 2×3 cells but draws the rot-0 picture at 48×32 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 2×3 cells but draws the rot-0 picture at 48×32 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"floor-decal"},
     {"id":"chart_spyglass","label":"Spyglass","sheet":"Chart_Spyglass.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
-    {"id":"chart_inkstand","label":"Inkstand","sheet":"Chart_Inkstand.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"}
+    {"id":"chart_inkstand","label":"Inkstand","sheet":"Chart_Inkstand.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"ember_chimney_breast","label":"Chimney Breast","sheet":"Ember_Chimney_Breast.None","layer":"wall","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":40},"frame":{"w":48,"h":60},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
+    {"id":"ember_log_hoop","label":"Log Hoop","sheet":"Ember_Log_Hoop.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"ember_side_table","label":"Side Table","sheet":"Ember_Side_Table.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":14},"frame":{"w":24,"h":21},"findings":[{"rule":"shallow","detail":"art is 14 px tall on a 1-row footprint (16 px of top face at least)"}],"fix":null,"verdict":{"kind":"new-art","reason":"(b) art is 14 px tall at 16 px wide — less than one cell of top face"},"kind3d":"card","boxTopProposed":null},
+    {"id":"ember_floor_cushion","label":"Tufted Cushion","sheet":"Ember_Floor_Cushion.None","layer":"rug","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":8},"frame":{"w":24,"h":12},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
+    {"id":"ember_piano_bench","label":"Piano Bench","sheet":"Ember_Piano_Bench.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":12},"frame":{"w":48,"h":18},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×12 (sticks out sideways) — needs its own rot-1 view"},{"rule":"shallow","detail":"art is 12 px tall on a 1-row footprint (16 px of top face at least)"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×12 (sticks out sideways) — needs its own rot-1 view; (b) art is 12 px tall at 32 px wide — less than one cell of top face"},"kind3d":"card"},
+    {"id":"ember_floor_lamp","label":"Floor Lamp","sheet":"Ember_Floor_Lamp.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":30},"frame":{"w":24,"h":45},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"ember_sconce","label":"Candle Sconce","sheet":"Ember_Sconce.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
+    {"id":"ember_drapes","label":"Drapes","sheet":"Ember_Drapes.None","layer":"wall","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":30},"frame":{"w":48,"h":45},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
+    {"id":"ember_photo_frames","label":"Photo Frames","sheet":"Ember_Photo_Frames.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"}
   ]
 }

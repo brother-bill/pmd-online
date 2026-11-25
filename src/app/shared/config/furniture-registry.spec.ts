@@ -134,9 +134,10 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         // (2026-11-18) added the twelve new breeds' 36 beds, and the flower
         // crafts their two bouquets, two wreaths and the clover weeds. The
         // Hearthside Kitchen set (2026-11-24) added its fourteen NEW rows,
-        // the Brookstone Washroom set its ten, and the Chartroom Study set its eight.
+        // the Brookstone Washroom set its ten, the Chartroom Study set its eight,
+        // and the Emberglow Parlor set its nine.
         const real = all.filter(def => !def.placeholder);
-        expect(real.length).toBe(383);
+        expect(real.length).toBe(392);
         expect(all.filter(def => def.placeholder).map(def => def.id)).toEqual([]);
         for (const id of [
             'flowerpot_pink', 'flowerpot_white', 'hedge',

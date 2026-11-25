@@ -16,13 +16,14 @@ const FLAMES = [
     'campfire', 'campfire_set', 'explorer_campfire_set', 'fireplace', 'beach_tiki_torch', 'candle',
     'lantern_paper', 'lantern_stone', 'iron_lantern', 'festival_lantern_stand', 'guild_lantern',
     'spooky_ghost_lamp', 'spooky_cauldron', 'hearth_hanging_lamp', 'brook_water_heater', 'chart_ship_lantern',
+    'ember_sconce',
 ];
 
 /** Pieces whose light is steady: lamps, crystals, a glowing statue. */
 const STEADY = [
     'lamp', 'extra_side_table_lamp', 'pokeball_lamp', 'tech_lava_lamp', 'beach_shell_lamp',
     'cottage_acorn_lamp', 'glass_lamp', 'garden_lantern_post', 'crystal_lamp', 'crystal_glow_shroom',
-    'statue_jirachi', 'wonder_tile_plinth', 'brook_sconce',
+    'statue_jirachi', 'wonder_tile_plinth', 'brook_sconce', 'ember_floor_lamp',
 ];
 
 const LIT = [...FLAMES, ...STEADY];
