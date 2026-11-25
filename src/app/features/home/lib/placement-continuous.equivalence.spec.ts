@@ -215,6 +215,15 @@ const legacy = (() => {
 // ─── seeded integer layouts ───
 
 const IDS = Object.keys(FURNITURE_REGISTRY).sort();
+/**
+ * The pieces the seeded layouts are built from: every row but the `perch`
+ * rows. Since #4859 a perch row may also stand on a host's top, a rule that
+ * came after doc 73 and that the frozen oracle above never had (as the back
+ * room's door, `randomRoom`). Their own specs are placement.spec.ts,
+ * home-snapshot.spec.ts and layout-reconcile.spec.ts; this one compares
+ * geometry.
+ */
+const FUZZ_IDS = IDS.filter(id => !getFurnitureDef(id)!.perch);
 const LAYERS: FurnitureLayer[] = ['floor', 'rug', 'object', 'wall', 'surface'];
 
 function stream(seed: number) {
@@ -237,7 +246,7 @@ function randomRoom(r: ReturnType<typeof stream>): RoomLayout {
 }
 
 function randomPiece(r: ReturnType<typeof stream>, room: RoomLayout, n: number): PlacedItem {
-    const def = getFurnitureDef(r.pick(IDS))!;
+    const def = getFurnitureDef(r.pick(FUZZ_IDS))!;
     return {
         instanceId: `${def.id}-${n}`,
         furnitureId: def.id,
@@ -368,7 +377,7 @@ describe('integer layouts behave exactly as before doc 73 H1', () => {
         for (let n = 0; n < 40; n++) {
             const raw: Record<string, unknown> = {
                 instanceId: `piece-${n}`,
-                furnitureId: r.rng() < 0.95 ? r.pick(IDS) : 'not-a-piece',
+                furnitureId: r.rng() < 0.95 ? r.pick(FUZZ_IDS) : 'not-a-piece',
                 x: r.int(-2, room.w + 1),
                 y: r.int(-2, room.h + 1),
                 rot: r.int(-1, 5),
@@ -382,6 +391,7 @@ describe('integer layouts behave exactly as before doc 73 H1', () => {
     it('covers the real catalogue and the real caps', () => {
         // Guards the fuzz from going vacuous: the registry is the real one.
         expect(IDS.length).toBeGreaterThan(100);
+        expect(FUZZ_IDS.length).toBeGreaterThan(100);
         expect(BALANCE.homeSlotsByTier.length).toBeGreaterThan(1);
     });
 });

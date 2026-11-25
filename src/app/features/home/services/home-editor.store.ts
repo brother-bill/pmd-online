@@ -44,8 +44,12 @@ import {
     EXTERIOR_ID,
     footprintBox,
     footprintCells,
+    PERCH_RULES,
     isNewerLayoutRules,
+    isPerched,
     itemAt,
+    layerAllowed,
+    perchedPlacement,
     refusalKey,
     roomSlotCap,
     roomsForTier,
@@ -440,13 +444,26 @@ export class HomeEditorStore {
         if (!held || !room) return null;
         const def = getFurnitureDef(held);
         if (!def) return null;
-        return validatePlacement(this.contextFor(room), this.candidate(def));
+        return validatePlacement(this.contextFor(room), this.heldCandidate(def));
+    });
+
+    /**
+     * Would the piece in hand go on a host's top here (#4859)? A `perch` row
+     * aimed inside a host with a free slot; false for anything else, and
+     * with empty hands.
+     */
+    readonly heldOnTop = computed<boolean>(() => {
+        const def = this.heldDef();
+        if (!def?.perch || !this.room()) return false;
+        return isPerched(def, this.heldCandidate(def));
     });
 
     readonly validityKey = computed(() => {
         const result = this.validity();
         if (!result) return null;
-        return result.ok ? 'story.home.editor.fits' : refusalKey(result.reason);
+        // Said, not only drawn: a perch piece over a table goes on its top.
+        if (result.ok) return this.heldOnTop() ? 'story.home.editor.fits-on-top' : 'story.home.editor.fits';
+        return refusalKey(result.reason);
     });
 
     /** The placed piece under the cursor — what Lift or Put away would take. */
@@ -2355,6 +2372,11 @@ export class HomeEditorStore {
             // storage, where dropping the row here would lose it on the
             // next save.
             const turned = headingPose(def, item.heading);
+            // The layer is the row's, except the one choice the rules give
+            // a `perch` row: a host's top (#4859), stamped with the rules
+            // it was laid out under. Whether a host is really under it is
+            // the reconcile's question, like every other rule.
+            const perched = def.perch === true && item.layer === 'surface' && layerAllowed(def, item.layer);
             placed.push({
                 instanceId: String(item.instanceId ?? `${def.id}-0`),
                 furnitureId: def.id,
@@ -2365,7 +2387,7 @@ export class HomeEditorStore {
                 // The height a later build stood the piece at (doc 73 §2.3),
                 // kept so a save from here does not drop it to the floor.
                 ...(typeof item.z === 'number' && Number.isFinite(item.z) ? { z: item.z } : {}),
-                layer: def.layer,
+                ...(perched ? { layer: 'surface' as const, rules: PERCH_RULES } : { layer: def.layer }),
                 ...(state ? { state } : {}),
             });
         }
@@ -2395,6 +2417,16 @@ export class HomeEditorStore {
         return highest;
     }
 
+    /**
+     * The piece in hand at the cursor, as `place()` would write it: a new
+     * piece from the palette or the lifted one, set on a host's top when it
+     * is a `perch` row aimed at one (`perchedPlacement`, #4859).
+     */
+    private heldCandidate(def: FurnitureDef): PlacedItem {
+        const lifted = this._lifted();
+        return lifted ? this.movedCandidate(lifted.item) : this.candidate(def);
+    }
+
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
         // A bed the player plants goes in as a mound (#4607): a seed, unwatered,
@@ -2406,7 +2438,7 @@ export class HomeEditorStore {
             this.clock.trusted() ? this.clock.now().getTime() : undefined,
             this.daily.current()?.dayKey ?? this.daily.localDay().dayKey,
         );
-        return {
+        return this.onTopIfAimed({
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,
             x: placementCoord(def, cursor.x),
@@ -2414,7 +2446,13 @@ export class HomeEditorStore {
             ...this.turnInHand(def),
             layer: def.layer,
             ...(state ? { state } : {}),
-        };
+        });
+    }
+
+    /** `perchedPlacement` in the room on screen: a `perch` row aimed at a top goes on it (#4859). */
+    private onTopIfAimed(candidate: PlacedItem, movingInstanceId?: string): PlacedItem {
+        const room = this.room();
+        return room ? perchedPlacement(room, candidate, movingInstanceId) : candidate;
     }
 
     /** A lifted piece at the cursor, in hand's turn — same instance, same state. */
@@ -2422,12 +2460,12 @@ export class HomeEditorStore {
         const cursor = this._cursor();
         const def = getFurnitureDef(item.furnitureId);
         const { heading: _was, ...rest } = item;
-        return {
+        return this.onTopIfAimed({
             ...rest,
             x: def ? placementCoord(def, cursor.x) : cursor.x,
             y: def ? placementCoord(def, cursor.y) : cursor.y,
             ...(def ? this.turnInHand(def) : { rot: this._rot() as PlacedItem['rot'] }),
-        };
+        }, item.instanceId);
     }
 
     /**

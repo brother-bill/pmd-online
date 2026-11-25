@@ -24,7 +24,7 @@ import {
     sanitizePlaced,
 } from './home-snapshot';
 import type { HomeSnapshot } from './home-snapshot';
-import { EXTERIOR_ID, roomDoor, unreachableCells } from '../home-layout/placement';
+import { EXTERIOR_ID, PERCH_RULES, roomDoor, unreachableCells } from '../home-layout/placement';
 import { resolveRoomEffects } from '../../../features/home/lib/room-effects';
 
 /**
@@ -256,6 +256,21 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         // One view: a heading nearest another turn is the authored front.
         expect(sanitizePlaced({ ...row, furnitureId: 'sign', heading: 90 }, { w: 8, h: 6 }))
             .toMatchObject({ rot: 0, heading: 0 });
+    });
+
+    it('keeps a top for a perch row only, and the row\'s own layer for anything else (#4859)', () => {
+        const room = { w: 8, h: 6 };
+        const doll = { instanceId: 'doll_eevee-1', furnitureId: 'doll_eevee', x: 3, y: 3, rot: 0, layer: 'surface' };
+        expect(sanitizePlaced(doll, room)).toEqual({ ...doll, rules: PERCH_RULES });
+        // On the floor it is what it always was.
+        expect(sanitizePlaced({ ...doll, layer: 'object' }, room)).toEqual({ ...doll, layer: 'object' });
+        // A perch row claims nothing else, and a row that is not one claims nothing at all.
+        expect(sanitizePlaced({ ...doll, layer: 'rug' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, layer: 'wall' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, furnitureId: 'chest', layer: 'surface' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, furnitureId: 'chest', layer: 'surface' }, room)).not.toHaveProperty('rules');
+        // A sent stamp is never kept: only the layer earns one.
+        expect(sanitizePlaced({ ...doll, layer: 'object', rules: 9 }, room)).not.toHaveProperty('rules');
     });
 
     it('keeps a garden piece on its cell, whatever a sender wrote', () => {

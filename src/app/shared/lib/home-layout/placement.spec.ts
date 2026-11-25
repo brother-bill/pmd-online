@@ -3,7 +3,9 @@ import { getFurnitureDef } from '../../config/furniture-registry';
 import {
     BACK_ROOM_ID,
     EXTERIOR_ID,
+    LAYOUT_RULES_VERSION,
     MAIN_ROOM_ID,
+    PERCH_RULES,
     backRoomDoor,
     backRoomDoorCells,
     blockedCells,
@@ -14,9 +16,13 @@ import {
     footprintBox,
     footprintCells,
     footprintSize,
+    isNewerLayoutRules,
+    isPerched,
     isWallCell,
     itemAt,
+    layerAllowed,
     layerOccupancy,
+    perchedPlacement,
     poseHeading,
     quarterTurnAnchor,
     reachableFrom,
@@ -612,5 +618,106 @@ describe('placements off the grid (doc 73 H1)', () => {
         expect(check(r, at('crate', 3, 3, { rot: 1, heading: 46 })).ok).toBe(true);
         // The lamp has one view; any heading nearest another turn has no art.
         expectRefused(check(r, at('lamp', 3, 3, { rot: 1 as never, heading: 90 })), 'bad-rotation');
+    });
+});
+
+describe('small decor on a top (#4859, perch rows)', () => {
+    /** A doll on the table's top: the row says object, the placement says surface. */
+    const perched = (furnitureId: string, x: number, y: number): PlacedItem =>
+        ({ ...place(furnitureId, x, y), layer: 'surface', rules: PERCH_RULES });
+
+    it('lets a perch row stand on a table, and on the floor as itself', () => {
+        const table = place('table', 2, 2);
+        const r = room({ placed: [table] });
+        expect(getFurnitureDef('doll_eevee')!.layer).toBe('object');
+        expect(check(r, perched('doll_eevee', 3, 3)).ok).toBe(true);
+        expect(check(r, place('doll_eevee', 5, 3)).ok).toBe(true);
+        // On the table's own cells at its own layer, the table is in the way.
+        expect(check(room({ placed: [table, place('vase', 2, 2), place('vase', 3, 2)] }), place('doll_eevee', 3, 3)))
+            .toEqual({ ok: false, reason: 'surface-full' });
+    });
+
+    it('judges a perched piece by the surface rules', () => {
+        // No host under it.
+        expectRefused(check(room(), perched('doll_eevee', 3, 3)), 'needs-surface');
+        // A host with no slot left.
+        const table = place('table', 2, 2);
+        const full = room({ placed: [table, place('vase', 2, 2), place('teaset', 3, 2)] });
+        expectRefused(check(full, perched('doll_eevee', 3, 3)), 'surface-full');
+        // A host with no top at all.
+        expectRefused(check(room({ placed: [place('chair_wood', 2, 2)] }), perched('doll_eevee', 2, 2)), 'needs-surface');
+        // Two pieces on one place of the top.
+        const doll = perched('doll_eevee', 3, 3);
+        expectRefused(check(room({ placed: [table, doll] }), perched('trophy_gold', 3, 3)), 'occupied');
+        // A perched piece and a surface row share the host's slots.
+        expect(surfaceSlotsFree(room({ placed: [table, doll, place('vase', 2, 2)] }), table)).toBe(0);
+        // Outdoors it is still the yard's rule: a doll is not made for it.
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [place('plank_table', 1, 2)] };
+        expectRefused(check(yard, perched('doll_eevee', 1, 2), 4), 'outdoors-only');
+        expect(check(yard, perched('clay_vase', 1, 2), 4).ok).toBe(true);
+    });
+
+    it('lets only a perch row onto a top, and never onto another layer', () => {
+        const r = room({ placed: [place('table', 2, 2)] });
+        expectRefused(check(r, { ...place('chest', 3, 3), layer: 'surface' }), 'unknown-piece');
+        expectRefused(check(r, { ...place('doll_eevee', 5, 3), layer: 'rug' }), 'unknown-piece');
+        expectRefused(check(r, { ...place('doll_eevee', 5, 0), layer: 'wall' }), 'unknown-piece');
+        const doll = getFurnitureDef('doll_eevee')!;
+        expect(layerAllowed(doll, 'object')).toBe(true);
+        expect(layerAllowed(doll, 'surface')).toBe(true);
+        expect(layerAllowed(doll, 'floor')).toBe(false);
+        expect(layerAllowed(getFurnitureDef('chest')!, 'surface')).toBe(false);
+        expect(layerAllowed(getFurnitureDef('vase')!, 'surface')).toBe(true);
+        expect(isPerched(doll, { layer: 'surface' })).toBe(true);
+        expect(isPerched(doll, { layer: 'object' })).toBe(false);
+        expect(isPerched(getFurnitureDef('vase')!, { layer: 'surface' })).toBe(false);
+    });
+
+    it('rides on its host: no wall for a walker, no door it can seal, never the host itself', () => {
+        const table = place('table', 2, 3);
+        const doll = perched('doll_eevee', 3, 4);
+        const r = room({ placed: [table, doll] });
+        expect([...blockedCells(r.placed)].sort()).toEqual([...blockedCells([table])].sort());
+        // The topmost thing under the cursor is the doll, and the table carries it.
+        expect(itemAt(r, { x: 3, y: 4 })).toBe(doll);
+        expect(itemAt(r, { x: 2, y: 3 })).toBe(table);
+        expect(surfaceHostAt(r, { x: 3, y: 4 })).toBe(table);
+        // The same doll on the floor stands like any other piece.
+        const floorDoll = place('doll_eevee', 6, 3);
+        expect(blockedCells([floorDoll]).has(cellKey(6, 3))).toBe(true);
+    });
+
+    it('is placed on the top it is aimed at while a slot is free, and on the floor otherwise', () => {
+        const table = place('table', 2, 2);
+        const r = room({ placed: [table] });
+        const onTop = perchedPlacement(r, place('doll_eevee', 3, 3));
+        expect(onTop).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
+        expect(check(r, onTop).ok).toBe(true);
+        const onFloor = perchedPlacement(r, place('doll_eevee', 5, 3));
+        expect(onFloor.layer).toBe('object');
+        expect('rules' in onFloor).toBe(false);
+        // Set back down on the floor, a perched doll drops its stamp.
+        expect('rules' in perchedPlacement(r, { ...perched('doll_eevee', 5, 3) })).toBe(false);
+        // Half off the table's edge is not on it.
+        expect(perchedPlacement(r, { ...place('doll_eevee', 3, 3), x: 3.5 }).layer).toBe('object');
+        // A full top: the floor's layer, refused for the top's reason.
+        const full = room({ placed: [table, place('vase', 2, 2), place('teaset', 3, 2)] });
+        const aimed = perchedPlacement(full, place('doll_eevee', 3, 3));
+        expect(aimed.layer).toBe('object');
+        expectRefused(check(full, aimed), 'surface-full');
+        // Moving the doll already on that top keeps its own slot.
+        const doll = perched('doll_eevee', 3, 3);
+        const own = room({ placed: [table, place('vase', 2, 2), doll] });
+        expect(perchedPlacement(own, { ...doll, x: 2, y: 3 }, doll.instanceId).layer).toBe('surface');
+        // Any other row comes back as it was.
+        const chest = place('chest', 3, 3);
+        expect(perchedPlacement(r, chest)).toBe(chest);
+    });
+
+    it('raises the layout rules to the version that brought perching in', () => {
+        expect(LAYOUT_RULES_VERSION).toBe(2);
+        expect(PERCH_RULES).toBe(2);
+        expect(isNewerLayoutRules({ rules: PERCH_RULES })).toBe(false);
+        expect(isNewerLayoutRules({ rules: 3 })).toBe(true);
     });
 });
