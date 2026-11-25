@@ -557,6 +557,16 @@ export const MODEL_REGISTRY = {
     'brook_soap_dish': roomShipped('brook_soap_dish'),
     'brook_wall_shelf': roomShipped('brook_wall_shelf'),
     'brook_sconce': roomShipped('brook_sconce'),
+    // Chartroom Study (2026-11-24, docs/art/furniture-sets-2026-11/art-order/chart.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall piece with a model
+    // of its own (`FLAT_FURNITURE_3D`'s `ownModel`), all seven published as tiers.
+    'chart_captain_chair': roomShipped('chart_captain_chair'),
+    'chart_map_table': roomShipped('chart_map_table'),
+    'chart_map_chest': roomShipped('chart_map_chest'),
+    'chart_bookcase_corner': roomShipped('chart_bookcase_corner'),
+    'chart_spyglass': roomShipped('chart_spyglass'),
+    'chart_inkstand': roomShipped('chart_inkstand'),
+    'chart_ship_lantern': roomShipped('chart_ship_lantern'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -646,6 +656,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // Brookstone Washroom's standing and surface pieces.
     'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
     'brook_soap_dish',
+    // Chartroom Study's standing and surface pieces.
+    'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

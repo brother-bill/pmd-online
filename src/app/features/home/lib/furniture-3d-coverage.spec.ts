@@ -219,7 +219,7 @@ describe('furniture3dCoverage', () => {
 
     it('names every wall row in a room as a panel of its depth class or a model hung on the face, and none in a yard', () => {
         const walls = COVERAGE.filter(entry => getFurnitureDef(entry.id)!.layer === 'wall');
-        expect(walls).toHaveLength(38);
+        expect(walls).toHaveLength(39);
         for (const entry of walls) expect(entry.yard, entry.id).toEqual({ kind: 'not-placed' });
         const panels = walls.filter(entry => entry.room.kind === 'wall-decal');
         expect(panels).toHaveLength(28);
@@ -236,7 +236,8 @@ describe('furniture3dCoverage', () => {
         }
         const shipped = { ...MODEL_REGISTRY, explorer_bag: { ...MODEL_REGISTRY.explorer_bag, status: 'shipped' as const } };
         const [bag] = furniture3dCoverage([getFurnitureDef('explorer_bag')!], shipped);
-        expect(bag.room).toMatchObject({ kind: 'model', modelId: 'explorer_bag', pictureless: true });        // Hearthside Kitchen's five wall pieces shipped with their models: each hangs on the face.
+        expect(bag.room).toMatchObject({ kind: 'model', modelId: 'explorer_bag', pictureless: true });
+        // Hearthside Kitchen's five wall pieces shipped with their models: each hangs on the face.
         for (const id of ['hearth_chimney_hood', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_hanging_lamp']) {
             expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: id, pictureless: true });
         }
@@ -244,6 +245,8 @@ describe('furniture3dCoverage', () => {
         for (const id of ['brook_wall_shelf', 'brook_sconce']) {
             expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: id, pictureless: true });
         }
+        // Chartroom Study's ship's lantern shipped with its model: it hangs on the face.
+        expect(row('chart_ship_lantern').room).toMatchObject({ kind: 'model', modelId: 'chart_ship_lantern', pictureless: true });
     });
 
     it('reports a flower bed in a room as its stages, as in the yard', () => {

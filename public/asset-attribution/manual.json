@@ -13018,6 +13018,76 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Brookstone Washroom furniture set, docs/art/furniture-sets-2026-11/art-order/brook.json; task ids in art-order/provenance/brook.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 15a845c2-4403-4210-afca-6043305a7bdc, 5 credits), then image_to_3d v3.1 (master task 1f286e8d-060b-4dda-9d99-29cdfe0e199e; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,702 triangles). Yawed -90 (front turned from +X to +Z); depth scaled 0.86. The master's colors were then palette-baked to the set's materials (art-order/brook.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive brook_sconce-v2.glb brook_sconce --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,498/9,702 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "c13cae115c29fd95ccf5b74c911102f3378b6fbd340091067a1b07a1b90b6af4"
+    },
+    {
+      "path": "models/chart_captain_chair.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task f19eb47c-652c-4887-a6b6-d8851790f206, 5 credits), then image_to_3d v3.1 (master task 00ab8eb5-467b-4dc7-8619-139b33b8a52a; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,860 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_captain_chair.glb chart_captain_chair --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,673/4,499/8,860 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "d90a6d53b607cba6f2af034d5d7b1d8ed849fe8273f421432c5a1915e7e90d40"
+    },
+    {
+      "path": "models/chart_map_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task fa66252e-a498-4fea-92cd-1c6e85f694d1, 5 credits), then image_to_3d v3.1 (master task de82e3b2-1ea3-4d96-a69c-c99adea6be2c; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,039 triangles). No fix beyond the standard re-base to y=0 and centering (square; map already reads upright from +Z). The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_map_table.glb chart_map_table --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/11,039/11,039 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "283ebdec11cf77ce6b9d37477284c0c1cdb53cc65d7c2d833ffd41d6652b786b"
+    },
+    {
+      "path": "models/chart_map_chest.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task c2a41319-df38-4bb6-9f90-edf98ec7383c, 5 credits), then image_to_3d v3.1 (master task 0eae92d0-4200-46df-b4e9-8301af44c876; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,863 triangles). Yawed -90 (front turned from +X to +Z); height scaled 0.78. The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_map_chest.glb chart_map_chest --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 3,999/8,863/8,863 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "fdc21337b23d75eb95dc7a04f32f8fed84ca7ac170c6e0e1dd52c983f45915b6"
+    },
+    {
+      "path": "models/chart_bookcase_corner.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task cc33622c-0668-4840-9c09-10472d0cde9b, 5 credits), then image_to_3d v3.1 (master task d263de74-38e3-44b0-abf7-676d55ff5836; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,536 triangles). Scaled 0.876,1.12,1.15 (wedge came out 74.6 degrees wide, stretched to 90), then any-angle yaw -45 so its flat sides lie on -X and -Z (yaw-any.mjs), then re-based/centered. The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_bookcase_corner-v2.glb chart_bookcase_corner --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,217/4,500/8,536 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7086c0b7f01844bb1d166e1b91ea8b8b6c82bc8459deb730c732c6ccfd34bbea"
+    },
+    {
+      "path": "models/chart_ship_lantern.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 5ce5db03-7345-490f-b9bc-ce8dc0559f6c, 5 credits), then image_to_3d v3.1 (master task 1bbe3437-15e1-49c2-8d90-95a0328f8987; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,038 triangles). Yawed -90 (front turned from +X to +Z); back flattened at z=-0.145 (back half of the 0.24-thick walnut plate cut away). The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_ship_lantern-v2.glb chart_ship_lantern --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,038 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "e1f8729718122308d9174cfc5b3558daa999009d574388c2d2bbf11abcf6783f"
+    },
+    {
+      "path": "models/chart_spyglass.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 9e770f98-d442-427f-bbf9-b9dbf5d4b2c6, 5 credits), then image_to_3d v3.1 (master task 6240aa89-851e-4da1-85c7-fc202cfb6a3d; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,598 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_spyglass.glb chart_spyglass --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,598 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "1017a7c9e5dcaea83ac1354338ef974f8cf7892d5cda8cad7111f044b1d8b2c9"
+    },
+    {
+      "path": "models/chart_inkstand.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Chartroom Study furniture set, docs/art/furniture-sets-2026-11/art-order/chart.json; task ids in art-order/provenance/chart.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 2eb74f96-061f-477f-8625-3800eb9bec2f, 5 credits), then image_to_3d v3.1 (master task 536d38dd-abfc-419d-812f-720c72e985b3; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,576 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/chart.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive chart_inkstand.glb chart_inkstand --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,198/4,766/9,576 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "0ef3ce34629433cd75b5fde7d5a310ae184bc82bf2fd3813a18b44c294d53221"
     }
   ]
 }
