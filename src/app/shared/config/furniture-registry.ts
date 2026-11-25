@@ -247,8 +247,21 @@ export interface FurnitureDef extends ObjectConfig {
     rotations: 1 | 2 | 4;
     /** Rugs and mats: the player walks over them (door-path rule cares). */
     walkable?: boolean;
-    /** A surface piece holds this many `layer: 'surface'` items on top. */
+    /**
+     * A surface piece holds this many `layer: 'surface'` items on top: a
+     * surface row, or a `perch` row set on the top. A shelf counts its top
+     * only, never the shelves inside its art.
+     */
     surfaceSlots?: number;
+    /**
+     * Small decor that may also stand on a host's top (#4859): an `object`
+     * row that is placed either on the floor, as itself, or on a table, a
+     * counter or a shelf with a free slot (`layer: 'surface'` on the
+     * placement, under the surface rules). The row's own `layer` stays
+     * `object`; only a placement says where one stands. Set from `PERCH_ROWS`
+     * below, never by hand on a row.
+     */
+    perch?: true;
     /**
      * doc 26 minigame id — this object is a game table. It IS the row's verb:
      * a `table` implies `play` (`interactVerbOf`), which opens the Play
@@ -350,6 +363,37 @@ const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
     // "Cosmos" is singular as well as plural: a cosmos.
     flowers_cosmos_1: 'a', flowers_cosmos_2: 'a', flowers_cosmos_wild: 'a',
 };
+
+/**
+ * The rows that may stand on a host's top as well as on the floor (#4859,
+ * `FurnitureDef.perch`). The owner's rule (Q5): by default, 1×1 decor or
+ * small object rows with a model that are not seating, garden pieces or
+ * stations. Read that way, and also leaving out a row with a walk-up verb
+ * and a row that is itself a host: dolls, trophies, globes, plush and toys,
+ * table lamps, vases and small pots, and the little things a top is for (a
+ * cocoa, a present, a basket). `furniture-registry.spec.ts` holds every row
+ * here to that rule.
+ */
+const PERCH_ROWS: ReadonlySet<string> = new Set([
+    // Dolls and plush.
+    'doll_bulbasaur', 'doll_charmander', 'doll_squirtle', 'doll_eevee', 'doll_jigglypuff', 'doll_togepi',
+    'doll_psyduck', 'doll_mudkip', 'toys_plush',
+    // Trophies.
+    'trophy_bronze', 'trophy_silver', 'trophy_gold', 'trophy_diamond', 'trophy_master',
+    // Globes, toys and ornaments.
+    'explorer_globe', 'extra_globe_blue', 'toys_blocks', 'toys_train', 'festival_daruma', 'bath_rubber_duck',
+    // Table lamps and candlesticks.
+    'lamp', 'glass_lamp', 'beach_shell_lamp', 'cottage_acorn_lamp', 'pokeball_lamp', 'tech_lava_lamp',
+    'spooky_ghost_lamp', 'spooky_candelabra',
+    // Vases and small pots.
+    'clay_vase', 'extra_succulent', 'cafe_herb_pot',
+    // The little things a top is for.
+    'winter_cocoa', 'winter_present', 'woven_basket', 'cottage_honey_pot', 'berry_basket_blue',
+    'berry_basket_red', 'spooky_pumpkin',
+]);
+
+/** The ids `PERCH_ROWS` names, for the spec that holds each to the owner's rule. */
+export const PERCH_ROW_IDS: readonly string[] = [...PERCH_ROWS];
 
 /** The label and, when it has one, the declared article of a row. */
 function naming(id: string): Pick<FurnitureDef, 'label' | 'article'> {
@@ -601,6 +645,7 @@ type FurnitureRow = Omit<
     | 'baseTexture'
     | 'placeholder'
     | 'animated'
+    | 'perch'
 >;
 
 /** Real CDN props (`objects/<Name>.<Flip|None>.png`), live-checked doc 22 §8. */
@@ -613,6 +658,7 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         frameType: ObjectFrameType.Single,
         baseTexture,
         ...rest,
+        ...(PERCH_ROWS.has(id) ? { perch: true as const } : {}),
     };
 }
 
@@ -2928,6 +2974,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
+        // Its top holds small decor (#4859); the shelves inside are art, not slots.
+        surfaceSlots: 1,
         interact: 'read',
         category: 'storage',
         size: 'medium',
@@ -4721,6 +4769,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
+        // A shelf counts its top only (#4859): one slot a cell.
+        surfaceSlots: 2,
         category: 'storage',
         size: 'small',
         source: 'craft',
@@ -5281,6 +5331,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 4,
+        // Its top holds small decor (#4859); the shelves inside are art, not slots.
+        surfaceSlots: 1,
         interact: 'read',
         category: 'storage',
         size: 'medium',

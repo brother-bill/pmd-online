@@ -5,7 +5,7 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { AMBIENT_DEPTH } from '../../../core/scenes/hub-props/hub-ambient-props';
-import { buildYardSet, yardPropDepth, yardWalkerDepth } from './yard-set';
+import { buildYardSet, yardPieceDepth, yardPropDepth, yardWalkerDepth } from './yard-set';
 import type { YardSetOptions } from './yard-set';
 import { flowerLook, plantedFlower } from '../../../shared/lib/garden/garden';
 import { LightingSpriteFixture, sceneFixture, textureFixture } from '../../../shared/lib/lighting/lighting-test-fixtures';
@@ -433,6 +433,28 @@ describe('yardWalkerDepth — the leader sorts against the yard', () => {
  * flowerbed is a thing you stand in the middle of. The interior has banded
  * floor and rug under the residents since D2; this is the yard catching up.
  */
+describe('yardPieceDepth — a piece on a top sorts on its host (#4859)', () => {
+    const host: PlacedItem = { instanceId: 'driftwood_table-1', furnitureId: 'driftwood_table', x: 2, y: 2, rot: 0, layer: 'object' };
+    const vase: PlacedItem = { instanceId: 'clay_vase-2', furnitureId: 'clay_vase', x: 2, y: 2, rot: 0, layer: 'surface' };
+    const yard: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [host, vase] };
+    const vaseDef = getFurnitureDef('clay_vase')!;
+    const hostDef = getFurnitureDef('driftwood_table')!;
+
+    it('puts a vase on the back half of a 2×2 table in front of the table, and behind a walker level with both', () => {
+        // The vase's own row is 2, the table's bottom row 3: by its own row it would hide behind the table.
+        const table = yardPieceDepth(yard, hostDef, host, 3);
+        const onTop = yardPieceDepth(yard, vaseDef, vase, 2);
+        expect(yardPropDepth(vaseDef, 2)).toBeLessThan(table);
+        expect(onTop).toBeGreaterThan(table);
+        expect(onTop).toBeLessThan(yardWalkerDepth(ORIGIN.y, ORIGIN.y + 4 * CELL_PX));
+    });
+
+    it('sorts the same row by its own row on the ground', () => {
+        const floor = { ...vase, x: 6, y: 6, layer: 'object' as const };
+        expect(yardPieceDepth(yard, vaseDef, floor, 6)).toBe(yardPropDepth(vaseDef, 6));
+    });
+});
+
 describe('yardPropDepth — ground is under the walker, standing props sort by row', () => {
     const flower = getFurnitureDef('flowers_town_1')!;
     const hedge = getFurnitureDef('hedge')!;

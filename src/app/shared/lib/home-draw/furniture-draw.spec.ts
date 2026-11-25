@@ -276,6 +276,12 @@ describe('the ground shadow (doc 31 §1)', () => {
         expect(castsShadow(getFurnitureDef('vase')!)).toBe(false); // surface
     });
 
+    it('is not drawn under a piece standing on a host\'s top (#4859)', () => {
+        const doll = getFurnitureDef('doll_eevee')!;
+        expect(castsShadow(doll, { layer: 'object' })).toBe(true);
+        expect(castsShadow(doll, { layer: 'surface' })).toBe(false);
+    });
+
     it('never shadows a labelled placeholder — a diagram casts nothing', () => {
         // A STANDING placeholder: an object-layer row that would cast one if
         // it had art (bookshelf did, as a placeholder, until 2026-10-04).

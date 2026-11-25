@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { EXTERIOR_ID, footprintBox, validatePlacement } from './placement';
+import { EXTERIOR_ID, footprintBox, perchedPlacement, validatePlacement } from './placement';
 import type { PlacedItem, Pose, RoomLayout } from './placement';
 import { snapFreePose } from './snap';
 import type { SnapRules } from './snap';
@@ -69,6 +69,11 @@ describe('snapFreePose (#4859: Free placement snaps flush)', () => {
         { name: 'a vase a sliver off its table\'s edge is pulled back onto it', room: () => room([piece('table', 2, 2)]), piece: 'vase', pose: at(3.125, 2.5), expected: { x: 3, y: 2.5 } },
         { name: 'a vase snaps flush beside another vase on the same table', room: () => room([piece('table', 2, 2), piece('vase', 2, 2)]), piece: 'vase', pose: at(3.0625, 2.0625), expected: { x: 3, y: 2 } },
 
+        // ── a perch row: on a top, or on the floor (#4859) ──
+        { name: 'a doll a sliver off its table\'s edge is pulled back onto the top', room: () => room([piece('table', 2, 2)]), piece: 'doll_eevee', pose: at(3.125, 2.5), expected: { x: 3, y: 2.5 } },
+        { name: 'a doll on the floor beside a table goes flush on its edge', room: () => room([piece('table', 2, 2)]), piece: 'doll_eevee', pose: at(4.1875, 2.5), expected: { x: 4, y: 2.5 } },
+        { name: 'a doll on a top snaps flush beside a vase there', room: () => room([piece('table', 2, 2), piece('vase', 2, 2)]), piece: 'doll_eevee', pose: at(3.0625, 2.0625), expected: { x: 3, y: 2 } },
+
         // ── refused snaps keep the pointed pose ──
         { name: 'a snap onto the doorway is dropped, and the pose stays as pointed', room: () => room([piece('table', 1, 4)]), piece: 'chair_wood', pose: at(3.125, 4.875), expected: { x: 3.125, y: 4.875 } },
         { name: 'a garden piece is never snapped', room: () => room([], { id: EXTERIOR_ID, w: 8, h: 6 }), piece: 'crop_bed_reviver', pose: at(0.125, 0.125), expected: { x: 0.125, y: 0.125 } },
@@ -90,9 +95,11 @@ describe('snapFreePose (#4859: Free placement snaps flush)', () => {
             const result = snap(r, row.piece, row.pose, movingId, { ...RULES, placedInBucket: r.placed.length });
             if (result.x === row.pose.x && result.y === row.pose.y) continue;
             const def = getFurnitureDef(row.piece)!;
+            // Where the editor would put it: a perch row aimed at a top goes on it.
+            const probe = perchedPlacement(r, { instanceId: 'probe', furnitureId: def.id, layer: def.layer, ...result }, movingId);
             const verdict = validatePlacement(
                 { room: r, tier: 1, placedInBucket: r.placed.length, movingInstanceId: movingId },
-                { instanceId: 'probe', furnitureId: def.id, layer: def.layer, ...result },
+                probe,
             );
             expect(verdict, row.name).toEqual({ ok: true });
         }

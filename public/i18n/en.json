@@ -5132,6 +5132,7 @@
                 "no-room": "There is no room to decorate yet: a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Lift a placed piece to move it, Put away sends it back to storage, and everything saves as you go.",
                 "fits": "Fits here.",
+                "fits-on-top": "Fits here, on top.",
                 "slots": "{{used}} of {{total}} spaces used",
                 "cursor-at": "Cursor at column {{x}}, row {{y}}",
                 "under-cursor": "Under the cursor: {{item}}",

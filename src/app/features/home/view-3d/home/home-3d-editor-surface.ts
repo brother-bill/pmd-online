@@ -1,5 +1,5 @@
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { footprintSize, perchedPlacement, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
 import type { WalkPromptFrame, WalkPromptTarget } from '../../services/walk-frame';
 import type { PieceToolbarMode } from '../../config/piece-toolbar.config';
@@ -67,7 +67,7 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
         const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
         return { rect, cells, target: instanceId, valid: true, ghost: null };
     }
-    const candidate = ghostItem(editor, def);
+    const candidate = ghostItem(editor, def, room);
     const size = footprintSize(def, candidate);
     const piece = home3dPiece(room, candidate);
     return {
@@ -81,9 +81,10 @@ export function home3dEditorCursorState(editor: Home3dEditorReads, sheets: Home3
 /**
  * The piece in hand as the room would hold it at the cursor: the ghost's
  * placement, at the hand's turn and heading, carrying a lifted piece's own
- * state (`liftedItem`) as the store's moved candidate does.
+ * state (`liftedItem`) as the store's moved candidate does, and on a host's
+ * top when it is a `perch` row aimed at one (`perchedPlacement`, #4859).
  */
-function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
+function ghostItem(editor: Home3dEditorReads, def: FurnitureDef, room: RoomLayout): PlacedItem {
     const cell = editor.cursor();
     const rot = editor.rot() as PlacedItem['rot'];
     const lifted = editor.liftedItem?.();
@@ -94,7 +95,7 @@ function ghostItem(editor: Home3dEditorReads, def: FurnitureDef): PlacedItem {
     };
     // A quarter-turn writes no heading, as the store's candidate (`turnPose`).
     if (heading === rot * 90) delete item.heading;
-    return item;
+    return perchedPlacement(room, item, lifted?.instanceId);
 }
 
 /**
@@ -113,7 +114,7 @@ export function home3dEditorToolbarAnchor(
     const room = mode ? editor.room() : undefined;
     if (!room) return null;
     const def = mode === 'carrying' ? editor.heldDef() : undefined;
-    const item = def ? ghostItem(editor, def) : mode === 'selected' ? editor.itemUnderCursor() : undefined;
+    const item = def ? ghostItem(editor, def, room) : mode === 'selected' ? editor.itemUnderCursor() : undefined;
     const piece = item ? home3dPiece(room, item) : null;
     return piece ? home3dPieceCorners(piece) : null;
 }
