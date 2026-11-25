@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
 import type { WildlifeEntry } from '../../../../lib/wildlife/wildlife-tiers';
+import { DUNGEON_SPAWN_TABLES } from '../../../../config/dungeon-spawn-tables.generated';
 import { gateWildlife, revealTiers, visibleWildSpecies } from './wildlife';
 
 /**
@@ -47,15 +48,15 @@ describe('gate wildlife (G3)', () => {
 
     it('a real dungeon: hidden tiers add the hint, a cleared one shows every face', () => {
         const withRare = DUNGEON_REGISTRY.find(def => {
-            const w = gateWildlife(t, { kind: 'dungeon', dungeonId: def.id, cleared: false });
+            const w = gateWildlife(t, { kind: 'dungeon', dungeonId: def.id, cleared: false }, DUNGEON_SPAWN_TABLES);
             return w?.tiers.some(tier => tier.hidden);
         });
         expect(withRare).toBeDefined();
-        const shut = gateWildlife(t, { kind: 'dungeon', dungeonId: withRare!.id, cleared: false })!;
+        const shut = gateWildlife(t, { kind: 'dungeon', dungeonId: withRare!.id, cleared: false }, DUNGEON_SPAWN_TABLES)!;
         expect(shut.heading).toBe(t('set_out.wildlife.heading'));
         expect(shut.note).toBe(t('set_out.wildlife.hidden_note'));
         expect(shut.key).toBe(withRare!.id);
-        const open = gateWildlife(t, { kind: 'dungeon', dungeonId: withRare!.id, cleared: true })!;
+        const open = gateWildlife(t, { kind: 'dungeon', dungeonId: withRare!.id, cleared: true }, DUNGEON_SPAWN_TABLES)!;
         expect(open.tiers.every(tier => !tier.hidden)).toBe(true);
         expect(visibleWildSpecies(open).length).toBeGreaterThan(visibleWildSpecies(shut).length);
         // Empty tiers are left out, never shown as an empty row.
@@ -63,13 +64,30 @@ describe('gate wildlife (G3)', () => {
     });
 
     it('the Pit says its wildlife changes; the raid reads its source dungeon', () => {
-        const pit = gateWildlife(t, { kind: 'pit' })!;
+        const pit = gateWildlife(t, { kind: 'pit' }, DUNGEON_SPAWN_TABLES)!;
         expect(pit.tiers).toEqual([]);
         expect(pit.note).toBe(t('set_out.wildlife.pit'));
         const source = DUNGEON_REGISTRY[0];
-        const raid = gateWildlife(t, { kind: 'raid', sourceDungeonId: source.id, cleared: true });
+        const raid = gateWildlife(t, { kind: 'raid', sourceDungeonId: source.id, cleared: true }, DUNGEON_SPAWN_TABLES);
         expect(raid?.key).toBe(source.id);
-        expect(gateWildlife(t, { kind: 'dungeon', dungeonId: 'no-such-place', cleared: true })).toBeNull();
+        expect(gateWildlife(t, { kind: 'dungeon', dungeonId: 'no-such-place', cleared: true }, DUNGEON_SPAWN_TABLES)).toBeNull();
         expect(visibleWildSpecies(null)).toEqual([]);
+    });
+
+    it('while the spawn tables load: the heading and a checking line, no tiers; the Pit needs no table', () => {
+        const id = DUNGEON_REGISTRY[0].id;
+        const loading = gateWildlife(t, { kind: 'dungeon', dungeonId: id, cleared: true }, null)!;
+        expect(loading).toEqual({
+            key: id,
+            heading: t('set_out.wildlife.heading'),
+            tiers: [],
+            note: t('set_out.wildlife.loading'),
+        });
+        expect(visibleWildSpecies(loading)).toEqual([]);
+        const raid = gateWildlife(t, { kind: 'raid', sourceDungeonId: id, cleared: false }, null)!;
+        expect(raid.note).toBe(t('set_out.wildlife.loading'));
+        expect(gateWildlife(t, { kind: 'pit' }, null)!.note).toBe(t('set_out.wildlife.pit'));
+        // An unknown place is still nothing, loaded or not.
+        expect(gateWildlife(t, { kind: 'dungeon', dungeonId: 'no-such-place', cleared: true }, null)).toBeNull();
     });
 });

@@ -3062,10 +3062,11 @@ export class DungeonScene extends BaseScene {
               this.secretRoom?.tiles ??
               this.last(this.dungeonGenerationResult.generationSteps)!.dungeon_data.list_tiles);
 
-        // Registry-driven pool + per-floor level; debug pool in free-roam mode
+        // Registry-driven pool + per-floor level; debug pool in free-roam mode.
+        // The pool awaits the on-demand spawn tables (#4924), under the curtain.
         const runActive = this.run.isActive();
         const enemyPool = runActive
-            ? this.run.buildEnemyPool(this.dungeonTurnStore.floorNumber())
+            ? await this.run.buildEnemyPool(this.dungeonTurnStore.floorNumber())
             : availablePokemon.filter(p => p.id !== '0000' && p.id !== this.currentPokemonId);
         const floorLevel = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber());
         const spawnOptions = runActive

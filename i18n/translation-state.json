@@ -1938,6 +1938,7 @@
         "set_out.wildlife.heading": [null,null],
         "set_out.wildlife.hidden_note": [null,null],
         "set_out.wildlife.hidden_tile": [null,null],
+        "set_out.wildlife.loading": ["c91e932f76caaf68","c91e932f76caaf68"],
         "set_out.wildlife.pit": [null,null],
         "set_out.wildlife.raid": [null,null],
         "set_out.wildlife.tier.common": [null,null],

@@ -54,12 +54,16 @@ describe('wildlife tiers (doc 69 §4.1)', () => {
 
     it('returns nothing for an empty table or an unknown dungeon', () => {
         expect(tierWildlife([], 3)).toEqual([]);
-        expect(wildlifeTiers('no-such-dungeon')).toEqual([]);
+        expect(wildlifeTiers('no-such-dungeon', DUNGEON_SPAWN_TABLES)).toEqual([]);
     });
 
-    it('memoises per dungeon', () => {
+    it('memoises per dungeon, and reads the table it is handed', () => {
         const id = DUNGEON_REGISTRY[0].id;
-        expect(wildlifeTiers(id)).toBe(wildlifeTiers(id));
+        expect(wildlifeTiers(id, DUNGEON_SPAWN_TABLES)).toBe(wildlifeTiers(id, DUNGEON_SPAWN_TABLES));
+        // A different table is its own answer, not the memo of the real one.
+        const standIn = { [id]: [{ species: 'Pikachu', weight: 1 }] };
+        expect(wildlifeTiers(id, standIn).map(e => e.species)).toEqual(['Pikachu']);
+        expect(wildlifeTiers(id, {})).toEqual([]);
     });
 
     describe('every registry dungeon', () => {
@@ -67,7 +71,7 @@ describe('wildlife tiers (doc 69 §4.1)', () => {
             const table = DUNGEON_SPAWN_TABLES[def.id];
             if (!table?.length) continue;
             it(`${def.id}: at least one common, no species twice, boss excluded`, () => {
-                const tiers = wildlifeTiers(def.id);
+                const tiers = wildlifeTiers(def.id, DUNGEON_SPAWN_TABLES);
                 expect(tiers.length).toBeGreaterThan(0);
                 expect(speciesInTier(tiers, 'common').length).toBeGreaterThanOrEqual(1);
                 const names = tiers.map(e => e.species);
