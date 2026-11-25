@@ -53,6 +53,37 @@ const MID = 2;
 
 const srgb = (hex: number) => new THREE.Color().setHex(hex, THREE.SRGBColorSpace);
 
+/**
+ * The ground mesh's own triangles whose footprint (x, z) overlaps the
+ * points' box: the same vertices and the same triangulation, so a ray
+ * straight down at any of the points meets exactly what it meets on the
+ * whole mesh (a triangle it can hit lies over the point, so inside the box),
+ * at a fraction of the cost.
+ */
+function trianglesUnder(mesh: THREE.Mesh, points: readonly { x: number; z: number }[]): THREE.Mesh {
+    const x0 = Math.min(...points.map(p => p.x));
+    const x1 = Math.max(...points.map(p => p.x));
+    const z0 = Math.min(...points.map(p => p.z));
+    const z1 = Math.max(...points.map(p => p.z));
+    const position = mesh.geometry.getAttribute('position');
+    const index = mesh.geometry.index!;
+    const kept: number[] = [];
+    for (let t = 0; t < index.count; t += 3) {
+        const corners = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+        const xs = corners.map(v => position.getX(v));
+        const zs = corners.map(v => position.getZ(v));
+        if (Math.max(...xs) < x0 || Math.min(...xs) > x1 || Math.max(...zs) < z0 || Math.min(...zs) > z1) continue;
+        kept.push(...corners);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', position);
+    geometry.setIndex(kept);
+    const patch = new THREE.Mesh(geometry, mesh.material);
+    patch.matrixWorld.copy(mesh.matrixWorld);
+    patch.matrixAutoUpdate = false;
+    return patch;
+}
+
 describe('the falls\' anchors', () => {
     it('lie on the ledge model, inside its unit cube: each fall across its face, the profile curling out and down from the lip', () => {
         const bounds = CAMP_MODEL_BOUNDS[`scenery_${CAMP_FALLS_KIND}`];
@@ -131,25 +162,31 @@ describe('the Spring\'s falls on its ground', () => {
     });
 
     it('lies over the ground as it is DRAWN, never through it: a ray down from every point above the water meets the ground mesh under it', () => {
+        const points = campFallSheets(ledges[0], world).flatMap(fall => fall.rows.slice(CAMP_3D_FALLS.profile.length).flatMap(row => row.filter(p => p.y > pool.waterY)));
         const ground = buildCampGround(world, { size: CAMP_3D.world.size, coarseStep: CAMP_3D.world.coarseStep });
         ground.mesh.updateMatrixWorld(true);
+        const under = trianglesUnder(ground.mesh, points);
+        // A patch of the ground, not all of it: the whole mesh cost ~10 ms a ray (#4891's sibling).
+        expect(under.geometry.index!.count).toBeLessThan(ground.mesh.geometry.index!.count / 50);
         const ray = new THREE.Raycaster();
         const down = new THREE.Vector3(0, -1, 0);
-        let checked = 0;
-        for (const fall of campFallSheets(ledges[0], world)) {
-            for (const row of fall.rows.slice(CAMP_3D_FALLS.profile.length)) {
-                for (const point of row.filter(p => p.y > pool.waterY)) {
-                    ray.set(new THREE.Vector3(point.x, point.y + 5, point.z), down);
-                    const hit = ray.intersectObject(ground.mesh)[0];
-                    expect(hit, `${point.x},${point.z}`).toBeDefined();
-                    expect(point.y - hit.point.y, `${point.x},${point.z}`).toBeGreaterThan(CAMP_3D_FALLS.lift * 0.9);
-                    // …and the reading the sheet takes is that mesh's own.
-                    expect(drawnGroundAt(world, point.x, point.z)).toBeCloseTo(hit.point.y, 4);
-                    checked++;
-                }
-            }
+        const castDown = (mesh: THREE.Mesh, point: { x: number; y: number; z: number }) => {
+            ray.set(new THREE.Vector3(point.x, point.y + 5, point.z), down);
+            return ray.intersectObject(mesh)[0];
+        };
+        for (const point of points) {
+            const hit = castDown(under, point);
+            expect(hit, `${point.x},${point.z}`).toBeDefined();
+            expect(point.y - hit.point.y, `${point.x},${point.z}`).toBeGreaterThan(CAMP_3D_FALLS.lift * 0.9);
+            // …and the reading the sheet takes is that mesh's own.
+            expect(drawnGroundAt(world, point.x, point.z)).toBeCloseTo(hit.point.y, 4);
         }
-        expect(checked).toBeGreaterThan(60);
+        // The patch meets the same ground the whole mesh does: a few rays cast against both.
+        for (const point of [points[0], points[points.length >> 1], points[points.length - 1]]) {
+            expect(castDown(ground.mesh, point).point).toEqual(castDown(under, point).point);
+        }
+        expect(points.length).toBeGreaterThan(60);
+        under.geometry.dispose();
         ground.dispose();
     });
 
