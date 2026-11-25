@@ -3,11 +3,9 @@
 The fifth set in the approved list of
 `docs/art/furniture-sets-2026-11/README.md` (Snug Burrow, Hearthside Kitchen,
 Chartroom Study, Brookstone Washroom, Emberglow Parlor), built from
-`art-order/ember.json` and its `provenance/ember.json`. On `main` the
-whole-room sets are `hearth`, `brook` and `chart` (Snug Burrow is still in
-review on job 6926), so `ember` goes after `chart`, at the END of
-`FURNITURE_SETS`. If Snug Burrow lands first, the merge puts both at the end
-in landing order, as `chart` and `brook` did.
+`art-order/ember.json` and its `provenance/ember.json`. The other four sets
+are on `main` (`hearth`, `brook`, `chart`, `burrow`, in landing order), so
+`ember` goes after `burrow`, at the END of `FURNITURE_SETS`.
 
 ## Precondition
 
@@ -130,18 +128,35 @@ unchanged here.
   and server rolls disagree on the new rows. api-time is not checked out in
   this worktree (only its `node_modules`), so none of its specs were run
   against the new catalog.
-- `rescue-gift-items.generated.ts` and `gift-catalog.generated.ts`
-  (singularity) are not regenerated. Their generators read only the canonical
-  pmd-online `origin/main`, so they run after this merges (`pnpm run
-  generate:rescue-gift-items --source ../../apps/pmd-online` and `pnpm run
-  generate:gift-catalog --source ../../apps/pmd-online` from
-  `libs/pmd-contracts`). Until then the 9 new pieces cannot be sent as a
-  rescue gift or a player gift.
 - The run-time remaps of the six remapped existing members (`fireplace`,
   `extra_fireplace_tools`, `sofa_cozy`, `extra_armchair_leather`,
   `extra_grandfather_clock`, `candle`) are the remap ticket's, and
   `kotatsu`'s re-texture is the operator's.
-- If Snug Burrow merges first, the conflicts are the usual generated and
-  counted ones (`FURNITURE_SETS`'s order, the registry count, the flat-row
-  counts, the wiki and resident maps, the Wares golden). Take each generated
-  file from `main` and rerun its script, as Chartroom Study's merge did.
+
+## The merge with Snug Burrow and the light rig (2026-11-25)
+
+`origin/main` (Snug Burrow, #1857, and the room light rig, #1859) was merged
+into this branch and into the singularity branch. No file was resolved by
+picking lines inside conflict blocks:
+
+- **Hand-written files** were taken from `main`, and this branch's own patch
+  for each was applied again on top. Emberglow comes after Snug Burrow
+  everywhere (the set row, the registry rows and labels, the model rows and
+  `ROOM_MODEL_FURNITURE`, the recipes, the flat table, the wiki and resident
+  maps, the notices and the evidence row). The specs' counts now cover both
+  sets: 402 real registry rows, 73 flat rows, 46 wall rows, 30 wall panels,
+  25 flat rows with a model of their own. `ROOM_SET_FLAT_MODELS` (Burrow's
+  name for the list) holds Emberglow's three.
+- **Generated files** were taken from `main` and rewritten by their scripts:
+  `measure:furniture-models -- --write`, `audit:furniture-fit -- --write`,
+  `audit:model-scale -- --write`, `audit:furniture-projection`,
+  `generate:credits` and `i18n:state` (with the armchair's es and ja marked
+  current again). `manual.json` and the three packs are `main`'s plus this
+  set's rows and names, added by script.
+- **singularity**: `generate:market-items`, then
+  `generate:rescue-gift-items` and `generate:gift-catalog` (`--source
+  ../../apps/pmd-online --candidate <this branch's merge commit>`), so the 9
+  new pieces can be sent as gifts from this merge on. The
+  `BEFORE_SET_SLOTS` golden was re-recorded the same way as before, over the
+  merged catalog.
+
