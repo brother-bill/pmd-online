@@ -100,7 +100,14 @@ By eye:
   than the pot, and leans back down the lawn's wind, fading out over the
   pond. It reads as smoke from the pot, not from the tent's cloth.
 
-(The golden and night rows are added below once checked.)
+- **Golden (Spring).** The same column turns a warm beige with the hour,
+  paler than the campfire's amber smoke would be, against the gold-lit pond.
+- **Night (Spring).** A faint bluish gray, the moon's color, still visible
+  against the dark pond but well under the day's opacity. No orange foot:
+  there is no fire in the pot.
+- The Forest's three shots are taken the same way. The first run's Forest
+  screenshot timed out while the unit suite shared the box's CPUs, and the
+  Forest was then shot alone.
 
 ## Behavior (decided)
 
