@@ -205,3 +205,27 @@ candle on its open wick.
   piece at a time, model and `--pictures`.
 - The preview is not the game's light or post: it shows where the flame
   stands against the mesh, not how it reads at night or with bloom.
+
+## Behavior (decided), the lantern rows
+
+- A lantern's flame on its model stands on the lamp's front face, in front
+  of the painted window, rather than inside the mesh. At the side camera
+  stops (0.4 rad) it is still over the window in the preview.
+- The model takes the row's `near` as the picture does, rather than a
+  second number per row.
+- The guild lantern has no wick drawn, only a lit face panel: its flame
+  stands at the panel's lower half on both the model and the picture.
+
+## Checks (the lantern rows)
+
+From `apps/pmd-online/`:
+
+- `pnpm run typecheck`: exit 0.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 46 files, 1160
+  tests, all green.
+- `eslint --no-cache` on the four changed files: 0 problems.
+- `pnpm run lint:spelling`: clean.
+- The full `pnpm run test` was not run in this job.
+- `CAMP_3D.maxGzipBytes` is unchanged. The change is in the effects chunk
+  (`camp-3d-piece-flames.ts`) and the config it reads, and
+  `camp-3d-chunk.spec.ts` passed in the camp run above.
