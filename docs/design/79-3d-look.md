@@ -413,3 +413,75 @@ draw calls unchanged (22 and 25). The cost is per pixel (the curve and the
 hemisphere term). Low stays above Auto's 38 fps step-down (doc 67 §9.1).
 The chunk crossed its cap: 174,791 B → 175,919 B, and `HOME_3D.maxGzipBytes` is
 172 KB with a history line.
+
+## §8 The models' material rule (rank 5, settled)
+
+Added by automated job 6942 (2026-11-25), a sibling ticket of #4819. Rank 5
+asked whether the glTF models answer the light the way the Lambert surfaces
+around them do. It is settled with the material audit's census
+(`docs/review/3d-look/model-materials.md`) and the `modelMaterials` switch
+above.
+
+**The rule: matte, at load.** `PmdModelLibrary` puts every model through
+`matteModel` as its file is parsed, beside `smoothModel`. Every
+`MeshStandardMaterial` is clamped to `STAGE_MODEL_MATERIAL`
+(`shared/lib/three/stage-look.ts`): metalness at most 0 and roughness at
+least 1. A metalness map goes once the factor is 0. A roughness map goes
+under the floor, since it could only lower the factor. A packed map no slot
+holds any more is freed. Color, color map, normal map and emissive are the
+file's. The rule runs before the color grade (`material-grade.ts`), and on
+every view that loads through the library: the room, the camp, the lake and
+the Dev tools model viewer.
+
+- **What it changes.** 1,056 of the set's 1,110 materials are metalness 0
+  and roughness 0.9, and 51 more (the blooms' petals) are 0 and 0.92, so the
+  rule moves every model by 0.1 of roughness or less. It also overrides
+  `sudowoodo_stand`'s packed map, which only restated the same values. All
+  it takes away is the broad key highlight a Standard material still draws
+  at 0.9, which the Lambert floor beside it never has.
+- **Opt-out: `ModelRow.metal`**, for a model that really is metal. No row
+  sets it. The audit found every metal-looking piece's metal painted into
+  its albedo, and a metallic surface with nothing to reflect draws dark.
+- **No environment, on purpose.** The candidate was a small environment
+  built from the rig's own sky and ground colors. three r185 already adds a
+  hemisphere fill to a Standard material's diffuse exactly as it does to a
+  Lambert one (`RE_IndirectDiffuse_Physical` and `RE_IndirectDiffuse_Lambert`
+  both take `irradiance × albedo / π`), so the models already take the fill
+  the surfaces take. And `scene.environment` reaches `MeshLambertMaterial`
+  and `MeshPhongMaterial` too (r185 adds its irradiance to theirs,
+  `lights_fragment_end`). An environment would be a second fill on every
+  Lambert and Phong surface, not the models' missing share, and
+  every reviewed grade would have to be re-balanced under it. Metal stays the
+  one case that needs an environment, and no model is metal.
+
+**Held by** `card-model-shading.spec.ts`, which gained a real PBR model: a
+`MeshStandardMaterial` at the audit's factors (0, 0.9), put through
+`matteModel`, and shaded with three's physical model term for term. That
+means the Lambert diffuse, plus each key's `BRDF_GGX_Multiscatter`, its DFG
+terms integrated over the hemisphere, and no indirect specular, since no view
+has an environment. Measured at every camp row and stop and both home rows:
+
+| rig | card / PBR model (bound 0.8–1.25) | PBR / Lambert model, as filed (r 0.9) | under the rule (r 1) |
+|---|---|---|---|
+| camp day | 1.146–1.151 | 1.023–1.024 | 1.018–1.019 |
+| camp golden | 1.130–1.131 | 1.021–1.024 | 1.016–1.017 |
+| camp night | 1.095–1.126 | 1.033–1.034 | 1.026–1.029 |
+| home room | 1.039–1.051 | 1.013–1.014 | 1.011–1.014 |
+| home yard | 1.038–1.049 | 1.011–1.013 | 1.010–1.012 |
+
+The highlight is 1–3% of a round model's brightness, and the rule takes
+0.1–0.6% of it away. That matches rank 5's capture-scale reading ("a few
+percent of L"). The spec also checks that the rule never moves the model
+away from the Lambert one. `pmd-model-library.spec.ts` covers the clamp, the
+maps and the opt-out; `lakeside-dressing.spec.ts` covers the lake (below);
+`model-viewer-stage.spec.ts` covers the viewer.
+
+**The lake keeps its pipeline** (doc 44 §5.3). `lakeModelLook` re-tags each
+texture `NoColorSpace` and turns each linear color factor into its display
+value. It runs after the library, on the matte material, and touches neither
+factor, so both hold together. The spec loads a jetty through a real library
+with a packed metal-rough map and checks both.
+
+**Cost** (gzip, the chunk specs' own esbuild bundle): room 175,955 B →
+176,112 B (cap 176,128 B, 16 B to spare), camp 178,691 B → 178,943 B (cap 179,200 B), lake
+127,280 B → 127,465 B. No cap was crossed, so none was re-recorded.
