@@ -203,7 +203,7 @@ counts in `after/counts.json`. Doc 67 §14.10 says what changed.
 
 | Camp | Before (day, golden) | After (day, golden) | After, far (day, golden) | Bushes, shrubs | Wild flowers | Ground cover | Blades |
 |---|---|---|---|---|---|---|---|
-| Forest | [day](before/camp-3d-forest-day-start.jpg), [golden](before/camp-3d-forest-golden-start.jpg) | not taken, not taken | — | 199 → —, 99 → — | 186 → — | 0 → — | 244,800 → — |
+| Forest | [day](before/camp-3d-forest-day-start.jpg), [golden](before/camp-3d-forest-golden-start.jpg) | [day](after/camp-3d-forest-day-start.jpg), [golden](after/camp-3d-forest-golden-start.jpg) | [day](after/camp-3d-forest-day-far.jpg), [golden](after/camp-3d-forest-golden-far.jpg) | 199 → 68, 99 → 40 | 186 → 0 | 0 → 10,710 | 244,800 → 244,800 |
 | Cliff | [day](before/camp-3d-cliff-day-start.jpg), [golden](before/camp-3d-cliff-golden-start.jpg) | [day](after/camp-3d-cliff-day-start.jpg), [golden](after/camp-3d-cliff-golden-start.jpg) | — | 12 → 5, 24 → 8 | 92 → 0 | 0 → 3,230 | 122,400 → 122,400 |
 | Cave Stop | [day](before/camp-3d-cavestop-day-start.jpg), [golden](before/camp-3d-cavestop-golden-start.jpg) | [day](after/camp-3d-cavestop-day-start.jpg), [golden](after/camp-3d-cavestop-golden-start.jpg) | — | 115 → 42, 55 → 21 | 24 → 0 | 0 → 6,878 | 171,360 → 171,360 |
 | Snow | [day](before/camp-3d-snow-day-start.jpg), [golden](before/camp-3d-snow-golden-start.jpg) | [day](after/camp-3d-snow-day-start.jpg), [golden](after/camp-3d-snow-golden-start.jpg) | — | 47 → 17, 40 → 9 | none | none (no lawn) | none (no lawn) |
