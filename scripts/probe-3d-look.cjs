@@ -80,8 +80,11 @@ const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 const PRESETS = (process.env.PROBE_PRESETS || 'high,low,auto').split(',');
 const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
 const TIMES = { camp: ['day', 'golden', 'night'], room: ['day', 'night'], yard: ['day', 'night'] };
-/** One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`). */
-const LOOK_PLAN = [
+/**
+ * One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`).
+ * `PROBE_PLAN=shipped` takes none: the shipped captures only (a before/after run).
+ */
+const LOOK_PLAN = process.env.PROBE_PLAN === 'shipped' ? [] : [
     ['toneCurve', 'aces'],
     ['toneCurve', 'none'],
     ['modelMaterials', 'lambert'],
@@ -99,6 +102,16 @@ const LOOK_PLAN = [
 const YARD = { pieces: [['barrel', 1, 6, 1, 1], ['crate', 3, 6, 1, 1], ['logs_small', 6, 6, 1, 1]], walker: [-0.2, 6.6] };
 const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1]], walker: [3.0, 4.0] };
 const CELL = 16;
+/**
+ * `PROBE_COMPARE=<raw dir>`: an earlier run's `PROBE_RAW` (the build before a
+ * change). Each shipped capture that has a twin of the same name there is
+ * written as a pair, the earlier on the left and this run's on the right:
+ * `<view>-<preset>-<time>-before-after.jpg`.
+ */
+/** `PROBE_BENCH=low,medium`: the room's presets to bench after its captures, three runs of `PROBE_BENCH_MS` each. */
+const BENCH = (process.env.PROBE_BENCH || '').split(',').filter(Boolean);
+const BENCH_MS = Number(process.env.PROBE_BENCH_MS || 3000);
+const COMPARE = process.env.PROBE_COMPARE ? path.resolve(process.env.PROBE_COMPARE) : null;
 
 const luminance = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const saturation = (r, g, b) => {
@@ -401,6 +414,8 @@ async function runPreset(page, label, view, preset, times, layout, ids, toClient
         await drawn(page, view, SETTLE);
         const shipFile = path.join(RAW, `${tag}-${time}-shipped.png`);
         const shippedPng = await shoot(page, shipFile, view);
+        const earlier = COMPARE && path.join(COMPARE, path.basename(shipFile));
+        if (earlier && fs.existsSync(earlier)) await pair(page, earlier, shipFile, path.join(OUT, `${tag}-${time}-before-after.jpg`), `${label} · ${preset} · ${time}`, 'after (right)');
         const shipped = measure(shippedPng, masks);
         const row = { shipped, switches: {} };
         out.times[time] = row;
@@ -535,6 +550,17 @@ async function roomView(page, results, label) {
     results[label] = view;
     for (const preset of PRESETS) {
         view.presets[preset] = await runPreset(page, label, 'home3d', preset, TIMES.room, ROOM, ids, roomClient(page));
+        await saveResults(results);
+    }
+    // `PROBE_BENCH=low,medium`: the room's frame rate at each preset (`home3d.bench`), Phaser parked, on this box.
+    for (const preset of BENCH) {
+        await pinPreset(page, 'home3d', preset);
+        await page.evaluate(() => window.__pmdTestApi.home3d.setTimeOfDay('day'));
+        await drawn(page, 'home3d', SETTLE);
+        const runs = [];
+        for (let i = 0; i < 3; i++) runs.push(await page.evaluate(ms => window.__pmdTestApi.home3d.bench(ms, true), BENCH_MS));
+        (view.bench ??= {})[preset] = runs;
+        console.log(label, 'bench', preset, JSON.stringify(runs));
         await saveResults(results);
     }
     await page.evaluate(() => window.__pmdTestApi.home3d.setTimeOfDay(null));

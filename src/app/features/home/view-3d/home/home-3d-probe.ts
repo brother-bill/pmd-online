@@ -11,7 +11,7 @@ export { pinnedTownLight };
  * members it reads are read here by name.
  */
 export interface RoomLook {
-    /** The stage's renderer and scene, the flat ambient, the actors and the placed pieces; the room has no post chain. */
+    /** The stage's renderer and scene, the actors and the placed pieces; the room has no post chain. */
     readonly target: LookTarget;
     readonly LookSwitches: typeof LookSwitches;
 }
@@ -23,7 +23,8 @@ export function roomLook(scene: Home3dScene | null): RoomLook | null {
         renderer: stage.renderer,
         scene: stage.scene,
         post: () => null,
-        ambient: scene['ambient'],
+        // The room's fill is a hemisphere since #4819's room ticket: no flat ambient left to swap.
+        ambient: null,
         sprites: () => scene['actors'].billboards().map(entry => entry.billboard.mesh),
         pieceObjects: instanceId => (scene['disposed'] ? [] : scene['room'].pieceObjects(instanceId)),
     };
