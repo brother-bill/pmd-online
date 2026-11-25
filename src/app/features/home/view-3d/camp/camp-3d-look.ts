@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campAtmosphere, type CampAtmosphere, type CampHaze } from '../../config/camp-3d-atmosphere.config';
 import { campBiome, type CampBiome, type CampBiomeTime } from '../../config/camp-biome.config';
 import {
     blendRowColour,
@@ -29,8 +30,12 @@ import {
  *   sun by day, the moon by night (cool, high, its shadow softer);
  * - a gradient sky dome, `mix(horizon, zenith, h^0.55)` plus the sun's
  *   glow (`camp-3d-sky-glsl.ts`, which the water reflects too), whose
- *   horizon IS the fog colour, so the forest fades into it;
- * - linear fog that closes at the draw distance;
+ *   horizon band eases into the haze, the fog's colour, so the forest
+ *   fades into the sky;
+ * - linear fog that closes at the draw distance, in the haze's colour and
+ *   at the haze's distances for the time of day
+ *   (`camp-3d-atmosphere.config.ts`: warm amber at golden hour, cool blue
+ *   at night), with the height mist's density for the post chain;
  * - the exposure the renderer's ACES tone mapping uses.
  *
  * All of it is a BLEND of the biome's three rows (`setTime`, a
@@ -80,8 +85,11 @@ export function fogRange(
     return stageFogRange(drawDistance, fog);
 }
 
-/** A camp row as the stage rig reads it: the sun is the key, the hemisphere the fill, the horizon the fog. */
-export function campStageRow(row: CampBiomeTime): StageLightRow {
+/**
+ * A camp row as the stage rig reads it: the sun is the key, the hemisphere
+ * the fill, and the fog the time's haze (`air`), or the horizon without one.
+ */
+export function campStageRow(row: CampBiomeTime, air?: CampHaze): StageLightRow {
     return {
         key: row.sun,
         keyIntensity: row.sunIntensity,
@@ -90,15 +98,16 @@ export function campStageRow(row: CampBiomeTime): StageLightRow {
         fillGround: row.hemiGround,
         fillIntensity: row.hemiIntensity,
         exposure: row.exposure,
-        fog: row.horizon,
+        fog: air ? air.haze : row.horizon,
     };
 }
 
 /** A biome's three rows (`CampBiome['look']['times']`, or `CAMP_3D.look.times`) for the stage rig. */
 export function campStageRows(
     times: Readonly<Record<CampTimeOfDay, CampBiomeTime>>,
+    air?: CampAtmosphere,
 ): Readonly<Record<CampTimeOfDay, StageLightRow>> {
-    return Object.fromEntries(CAMP_TIMES.map(t => [t, campStageRow(times[t])])) as Record<CampTimeOfDay, StageLightRow>;
+    return Object.fromEntries(CAMP_TIMES.map(t => [t, campStageRow(times[t], air?.[t])])) as Record<CampTimeOfDay, StageLightRow>;
 }
 
 export class CampLook {
@@ -111,9 +120,11 @@ export class CampLook {
     readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
     /** Toward the sun (or moon), unit length. */
     readonly sunDir: THREE.Vector3;
-    /** The sky's colour at the horizon (the fog's own colour, one object) and overhead, at this blend. */
-    readonly horizon: THREE.Color;
+    /** The sky's colour at the horizon and overhead, at this blend. */
+    readonly horizon = new THREE.Color();
     readonly zenith = new THREE.Color();
+    /** The haze: the fog's own colour (one object), the sky's horizon band and the mist's colour. */
+    readonly haze: THREE.Color;
     /** What multiplies the actors' unlit sprites. */
     readonly actorTint = new THREE.Color(0xffffff);
     /** The rim's colour, before its strength. */
@@ -123,16 +134,26 @@ export class CampLook {
      * and direction, so a blend writes each once; the water reflects them.
      */
     readonly skyUniforms: CampSkyUniforms;
+    /** The height mist's density at its floor at this blend, per world unit (the post chain's, Medium and up). */
+    mistDensity = 0;
     private rimStrengthNow = 0;
+    private drawDistance = 0;
+    private readonly air: CampAtmosphere;
 
-    /** `look`: the camp's biome's light and fog (`camp-biome.config.ts`); absent, the Forest's. */
+    /**
+     * `look`: the camp's biome's light and fog (`camp-biome.config.ts`);
+     * `terrain`: whose haze by time of day it breathes
+     * (`camp-3d-atmosphere.config.ts`). Absent, the Forest's.
+     */
     constructor(
         scene: THREE.Scene,
         private readonly uniforms: FoliageUniforms,
         private readonly look: CampBiome['look'] = campBiome('forest').look,
+        terrain = 'forest',
     ) {
+        const air = (this.air = campAtmosphere(terrain));
         const initial = campTimeBlend(CAMP_3D.look.defaultTime);
-        this.rig = new StageLightRig(scene, campStageRows(look.times), {
+        this.rig = new StageLightRig(scene, campStageRows(look.times, air), {
             order: CAMP_TIMES,
             initial,
             fog: look.fog,
@@ -142,13 +163,15 @@ export class CampLook {
         this.sun = this.rig.key;
         this.fog = this.rig.fog!;
         this.sunDir = this.rig.keyDir;
-        this.horizon = this.fog.color;
+        this.haze = this.fog.color;
         this.skyUniforms = {
             uZenith: { value: this.zenith },
             uHorizon: { value: this.horizon },
             uGround: { value: new THREE.Color() },
             uSunDir: { value: this.sunDir },
             uGlow: { value: new THREE.Color() },
+            uHaze: { value: this.haze },
+            uHazeBand: { value: 0 },
         };
 
         this.sky = new THREE.Mesh(
@@ -201,10 +224,20 @@ export class CampLook {
         this.rig.setBlend(blend);
         const rows = this.look.times;
         const colour = (key: keyof CampBiomeTime, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
-        // The horizon IS the fog's colour, which the rig has just mixed from the same rows.
+        const air = (key: keyof CampHaze) => blendRowNumber(CAMP_TIMES, this.air, blend, key);
+        // The haze IS the fog's colour, which the rig has just mixed from the same blend.
+        colour('horizon', this.horizon);
         colour('zenith', this.zenith);
         const u = this.skyUniforms;
-        u.uGround.value.copy(this.horizon).multiplyScalar(sky.groundShade);
+        u.uGround.value.copy(this.haze).multiplyScalar(sky.groundShade);
+        u.uHazeBand.value = air('band');
+        this.mistDensity = air('mist');
+        // The biome's fog for the draw distance, drawn in to the haze's `near` and `far` (none until a draw distance is set).
+        if (this.drawDistance) {
+            const { near, far } = stageFogRange(this.drawDistance, this.look.fog);
+            this.fog.near = near * air('near');
+            this.fog.far = far * air('far');
+        }
         colour('sunGlow', u.uGlow.value);
         colour('actorTint', this.actorTint);
         colour('rim', this.rimColour);
@@ -228,8 +261,10 @@ export class CampLook {
     }
 
     setDrawDistance(drawDistance: number): void {
-        this.rig.setDrawDistance(drawDistance);
+        this.drawDistance = drawDistance;
+        this.setTime(this.blend);
     }
+
 
     /** A shadow map of `size` px a side, or none at 0. Returns whether the map changed size. */
     setShadowMap(size: number): boolean {

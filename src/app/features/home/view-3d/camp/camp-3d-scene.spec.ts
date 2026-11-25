@@ -5,6 +5,7 @@ import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { groundCoverDrawBudget } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
@@ -31,6 +32,7 @@ import * as Camp3dEditorChunk from './camp-3d-editor';
 import { camp3dEditorDistance } from './camp-3d-editor';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
+import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
@@ -112,6 +114,11 @@ class HeadlessCamp3dScene extends Camp3dScene {
     /** The Spring's falls, the module itself, for the same reason. A spec awaits `fallsSettled`. */
     protected override loadFalls(): Promise<typeof Camp3dFallsChunk> {
         return Promise.resolve(Camp3dFallsChunk);
+    }
+
+    /** The Snow's snowfall, the module itself, for the same reason. A spec awaits `snowfallSettled`. */
+    protected override loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
+        return Promise.resolve(Camp3dSnowfallChunk);
     }
 }
 
@@ -935,6 +942,48 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 });
 
+describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
+    const snow = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'snow' as const }), frame: () => ({ ...plotFrame(), terrainId: 'snow' as const }) },
+    };
+    const loadSnowfall = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadSnowfall(): Promise<unknown> }, 'loadSnowfall');
+
+    it('asks for the snowfall once on the Snow, and it falls under the light, setting and viewport standing when it lands', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build({ ...snow, graphics: graphicsPreset('high') });
+        await scene.snowfallSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        const points = three.getObjectByName('camp-3d-snowfall') as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        expect(points).toBeDefined();
+        await run(scene, 1);
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.setTimeOfDay('night');
+        scene.setGraphics(graphicsPreset('low'));
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
+    it('asks for none on a camp without snow', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build();
+        await scene.snowfallSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+
+    it('leaves the camp without snow, and standing, when the chunk fails', async () => {
+        loadSnowfall().mockRejectedValueOnce(new Error('offline'));
+        const { scene, three } = build(snow);
+        await scene.snowfallSettled();
+        await run(scene, 1);
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+});
+
 describe('Camp3dScene — the Spring\'s falls', () => {
     const spring = {
         source: { facts: () => ({ ...facts(null), terrainId: 'spring' as const }), frame: () => ({ ...plotFrame(), terrainId: 'spring' as const }) },
@@ -1011,7 +1060,9 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
         const fog = three.fog as THREE.Fog;
-        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42), 130 * 1.1]);
+        // The biome's fog at the draw distance, drawn in to golden hour's haze (the camp's default time).
+        const { near, far } = campAtmosphere('forest').golden;
+        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42) * near, 130 * 1.1 * far]);
         const ultra = scene.counts();
         expect(ultra.grass).toBeGreaterThan(0);
 
@@ -1022,7 +1073,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));
-        expect([fog.near, fog.far]).toEqual([45 * 0.42, 45 * 1.1]);
+        expect([fog.near, fog.far]).toEqual([45 * 0.42 * near, 45 * 1.1 * far]);
         const low = scene.counts();
         expect(low.foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.35));
         expect(low.foliage.nearTrees + low.foliage.farTrees).toBeLessThanOrEqual(ultra.foliage.nearTrees + ultra.foliage.farTrees);
@@ -1224,7 +1275,8 @@ describe('Camp3dScene — the look', () => {
         expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.night.exposure);
         const hemi = three.children.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
         expect(hemi.intensity).toBe(CAMP_3D.look.times.night.hemiIntensity);
-        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.horizon).getHex());
+        // The fog is the night's haze, not its horizon.
+        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(campAtmosphere('forest').night.haze).getHex());
         expect(gpu.bakes.mock.calls.length).toBe(bakes + CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
         const internal = scene as unknown as { tint: THREE.Color };
         expect(internal.tint.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.actorTint).getHex());
