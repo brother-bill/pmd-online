@@ -46,8 +46,9 @@
  * steps in until the distance stops shrinking), and `--turn=<n>` turns the
  * camera n azimuth stops first (its `.` key; negative, `,`): with
  * `--at=fire`, which stands the walker a cell and a half west of the camp's
- * own campfire, they are the close shots of a flame on its wood. Files carry
- * `-at-fire`, `-turn<n>` and `-near`.
+ * own campfire, they are the close shots of a flame on its wood. `--pictures`
+ * refuses every model file, so each piece stands as its upright picture.
+ * Files carry `-at-fire`, `-turn<n>`, `-pictures` and `-near`.
  *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
@@ -80,7 +81,7 @@ const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring',
 const ALL_TIMES = ['day', 'golden', 'night'];
 const DISTANCES = ['start', 'far', 'near'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const FLAGS = ['--gpu', '--far', '--near', '--lit', '--night', '--no-night', '--still'];
+const FLAGS = ['--gpu', '--far', '--near', '--pictures', '--lit', '--night', '--no-night', '--still'];
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
@@ -118,6 +119,8 @@ const TERRAINS = positional.length > 2 ? positional.slice(2) : ALL_TERRAINS;
 const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
 const NEAR = flags.has('--near');
+/** `--pictures`: every model file refused, so each piece stands as its upright picture (the owner's flame-anchor finding, 2026-11-24). */
+const PICTURES = flags.has('--pictures');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
 if (flags.has('--night') && flags.has('--no-night')) throw new Error('--night and --no-night are opposites: pick one');
@@ -266,7 +269,7 @@ async function shoot(page, terrain, time, distance, results) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${TURN ? `-turn${TURN}` : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${TURN ? `-turn${TURN}` : ''}${PICTURES ? '-pictures' : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -371,6 +374,7 @@ async function camp(browser, terrain, results) {
     });
     try {
         await context.addInitScript({ content: INIT });
+        if (PICTURES) await context.route(/\/models\/.+\.glb(\?|$)/, route => route.fulfill({ status: 404, body: '' }));
         if (!STILL) await context.addInitScript({ content: VIRTUAL_CLOCK });
         const page = await context.newPage();
         page.on('pageerror', error => log('pageerror', error.message));
