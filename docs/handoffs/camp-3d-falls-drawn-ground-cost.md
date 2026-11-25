@@ -55,4 +55,6 @@ sphere every time, so each ray tested all ~196k triangles.
 
 - `pnpm run test:dir src/app/features/home/view-3d/camp/camp-3d-falls.spec.ts`: 10 passed.
 - `pnpm run lint` and `pnpm run typecheck`: both pass (lint has no hits in this spec).
-- `pnpm run test` (the full suite): see the PR body.
+- `pnpm run test` (the full suite, one worker, 420 s): 1,671 files, 31,393
+  passed, 17 skipped, exit 0. The default reporter does not print per-test
+  durations, so the test's time inside the full run was not recorded.
