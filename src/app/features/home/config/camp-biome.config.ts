@@ -462,6 +462,25 @@ const CLIFF_CLUMPS: CampBiomeClumps = {
     thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
 };
 
+/**
+ * The Cave Stop's (#4818): shade shrubs against the rock ring. Clumps seeded
+ * on the ring's inner edge and by its boulders, kept within a few units of
+ * the camp so none climbs the rim, and none on the walls on the camera's
+ * side (`viewClear`, the ring's own lane included). Its crowded ferns and
+ * rocks thinned hard in the lens's lane and a little elsewhere.
+ */
+const CAVESTOP_CLUMPS: CampBiomeClumps = {
+    count: 30,
+    plants: { min: 2, max: 6 },
+    radius: 1.4,
+    gap: 3.2,
+    shrubShare: 0.4,
+    anchors: { trees: 0, rocks: 2, bank: 5, rim: 2 },
+    within: 6,
+    viewClear: 10,
+    thin: { within: 10, lane: { ferns: 0.3, rocks: 0.4 }, rest: { ferns: 0.7, rocks: 0.8 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
@@ -550,6 +569,8 @@ const CAVESTOP: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 9,
+        // Its bushes and shrubs in shade clumps against the ring, its walls on the lens's side bare (#4818).
+        clumps: CAVESTOP_CLUMPS,
         // A shaded hollow's (owner 2026-11-23): three singles in the shade, bellflowers and an orchid.
         wildFlowers: {
             meadow: [

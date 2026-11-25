@@ -487,7 +487,7 @@ describe('the cover after the procedural flower heads went (2026-11-23)', () => 
      * Snow).
      */
     const FINGERPRINTS: Readonly<Record<string, readonly [string, number]>> = {
-        forest: ['798c21b4', 5379], cavestop: ['a6977441', 4299], spring: ['889c2384', 5679], snow: ['8157f527', 4027],
+        forest: ['798c21b4', 5379], cavestop: ['ebecc4a3', 3913], spring: ['889c2384', 5679], snow: ['8157f527', 4027],
         garden: ['4c798bbd', 5198], cliff: ['a9b1de80', 2621], canyon: ['df5cda28', 4808],
     };
 

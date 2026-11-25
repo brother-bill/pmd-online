@@ -91,9 +91,9 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
     cavestop: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [84000, 36960], shrubs: 40 },
-        high: { grass: [119000, 52360], shrubs: 58 },
-        ultra: { grass: [140000, 61600], shrubs: 70 },
+        medium: { grass: [84000, 36960], shrubs: 17 },
+        high: { grass: [119000, 52360], shrubs: 24 },
+        ultra: { grass: [140000, 61600], shrubs: 30 },
     },
     spring: {
         software: { grass: [0, 0], shrubs: 0 },
