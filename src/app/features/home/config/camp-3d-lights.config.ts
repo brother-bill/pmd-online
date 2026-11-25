@@ -38,16 +38,20 @@ import type { ModelTier } from '../../../shared/config/model-registry';
  *   (`Home3dLamps.glowTintAt`); on a lit tier the pool's lights light it
  *   as they light a card.
  * - **`campFirePieces`**: placed rows that burn as the dressing's campfire
- *   does (`CampFire`: flames, embers and its own light). A piece with a
- *   `CampFire` gives its light once: the fire's on the settings where the
- *   fire lights, a glow below them, never a pool light as well.
+ *   does (`CampFire`: flames, embers and its own light): every campfire row
+ *   since 2026-11-25 (the plain campfire, the stone set and the explorer
+ *   set), the rows `CAMP_3D_PIECE_FLAMES` gives the `campfire` kind. A
+ *   piece with a `CampFire` gives its light once: the fire's on the
+ *   settings where the fire lights, a glow below them, never a pool light
+ *   as well. Torches, lanterns and a candle keep the pool's light and show
+ *   a small flame (`camp-3d-piece-flames.ts`).
  */
 export const CAMP_3D_LIGHTS = {
     pointLights: { phone: 0, desktop: 4, high: 6 } satisfies Readonly<Record<ModelTier, number>>,
     daylight: { day: 1, golden: 0.55, night: 0 },
     glow: { max: 16, glowOfReach: 1.2, glowAlpha: 0.3, glowLift: 0.012 },
     actorTint: { gain: 0.6 },
-    campFirePieces: ['explorer_campfire_set'] as readonly string[],
+    campFirePieces: ['campfire', 'campfire_set', 'explorer_campfire_set'] as readonly string[],
 } as const;
 
 /** The pool every camp scene builds: its largest tier's share, so a setting only ever hides lights. */

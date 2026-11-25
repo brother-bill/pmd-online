@@ -1841,7 +1841,7 @@ plus reuse, 160 plan generations, $0 of credits):**
   - Presence is `zone` with `zoneId: region:<id>` and `placeKey: <id>`, so
     party cards name the region and ghosts stay on their map. **Not a Zosma
     world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
-    (`libs/pmd-contracts/src/world.ts`) and the relay.
+    (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay.
   - **TODO:** A2-1a and the epilogue still play from the Landing (now over
     the Saltlight backdrop); moving their home to `SaltlightScene` and
     staging Lanturn on the lighthouse is the next step. No region board, no
@@ -2125,7 +2125,7 @@ study (2026-11-03): no migration needed.**
   shared. The story browser's dev slot already does a version of this.
 - **In the cloud**, the parked slot rides inside the existing save blob as
   one optional opaque key (`slots`), stored in the same JSONB column, so no
-  column or table changes. It needs a `libs/pmd-contracts` change and an
+  column or table changes. It needs a `libs/pmd-shared/pmd-contracts` change and an
   api-time deploy before the client ships, or the server strips it.
 - **Shared by both slots** (per account): Post Vault wallet and items, the
   market, daily claims, raids, board completions, friends, the public home

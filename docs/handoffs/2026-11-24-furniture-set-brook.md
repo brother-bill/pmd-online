@@ -49,7 +49,7 @@ fresh, hashes to the `desktopSha256` in `provenance/brook.json`.
 - **Set table**: `brook` at the end of `FURNITURE_SETS`, with the board's 20
   members in its order, `minPieces: 14`,
   `{ ambience: 'sparkles', mood: 'restful' }`.
-- **Wares catalog** (singularity, `libs/pmd-contracts/src/market-items.generated.ts`,
+- **Wares catalog** (singularity, `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`,
   by `pnpm run generate:market-items`): the 6 new Wares rows, the 4 new
   scrolls, and `set: true` on every Wares member of the set (the 6 new ones
   plus `bathtub`, `bath_sink`, `bath_toilet`, `wall_mirror`,
@@ -119,7 +119,7 @@ fresh, hashes to the `desktopSha256` in `provenance/brook.json`.
   their generators read only the canonical pmd-online `origin/main`, so they
   run after this merges (`pnpm run generate:rescue-gift-items --source
   ../../apps/pmd-online` and `pnpm run generate:gift-catalog --source
-  ../../apps/pmd-online` from `libs/pmd-contracts`). Until then the 10 new
+  ../../apps/pmd-online` from `libs/pmd-shared/pmd-contracts`). Until then the 10 new
   pieces cannot be sent as a rescue gift or a player gift.
 - The run-time remaps of the four remapped existing members (`bathtub`,
   `bath_sink`, `bath_toilet`, `woven_basket`) are the remap ticket's.

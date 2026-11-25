@@ -21,7 +21,7 @@ and both definitions write into the same RxDB document.**
 
 | implementation | file:line | day boundary | what it stamps into the save |
 |---|---|---|---|
-| `utcDayKey(date)` | `libs/pmd-contracts/src/daily-gen.ts:29` | **UTC** | `pmdTownRecords.fishing.ticketDayKey` / `.contestDayKey` |
+| `utcDayKey(date)` | `libs/pmd-shared/pmd-contracts/src/daily-gen.ts:29` | **UTC** | `pmdTownRecords.fishing.ticketDayKey` / `.contestDayKey` |
 | `localDayKey(now)` | `src/app/shared/lib/minigames/yard-tickets.ts:49` | **UTC** (misnamed — see F2) | `pmdTownRecords.yard.day` |
 | `TownRecordsService.dayKey(now)` | `src/app/core/services/town-records/town-records.service.ts:66` | **local calendar** | `pmdTownRecords.dojo.ticketDay` |
 | `ticketDayKey(now)` | `src/app/shared/lib/multiplayer/dojo-tickets.ts:28` | **local calendar** | `pmdProfile.activityTickets.day` |
@@ -220,7 +220,7 @@ the only call. The documented contract is unimplemented.
 
 #### Canonical home
 
-**`libs/pmd-contracts/src/daily-gen.ts`**, beside `utcDayKey`/`parseDayKey`,
+**`libs/pmd-shared/pmd-contracts/src/daily-gen.ts`**, beside `utcDayKey`/`parseDayKey`,
 gaining one sibling:
 
 ```ts
@@ -322,7 +322,7 @@ under `lib/multiplayer/` is already wrong for something the solo dojo depends on
 > **merge** did not: there is no `ticket-ledger.ts` and no `TicketCurrency`.
 > `dojo-tickets.ts` and `shared/lib/minigames/yard-tickets.ts` are still two
 > modules doing the same job, and the pond's is a third. What did land in
-> between is the day-key split (`libs/pmd-contracts/src/day-key.ts`): every
+> between is the day-key split (`libs/pmd-shared/pmd-contracts/src/day-key.ts`): every
 > ticket cap now stamps `localDayKey`, which removes the specific drift this
 > finding was most worried about. Grep `ticket-ledger` and you get nothing.
 
@@ -367,7 +367,7 @@ no behavior change today, and it removes the drift trap.
 
 | file:line | exported? |
 |---|---|
-| `libs/pmd-contracts/src/rng.ts:18` | **yes**, re-exported from the package index (`index.ts:27`) |
+| `libs/pmd-shared/pmd-contracts/src/rng.ts:18` | **yes**, re-exported from the package index (`index.ts:27`) |
 | `src/app/shared/lib/dungeon/rng.ts:11` | no (private; drives `seedGameplayRng`) |
 | `src/app/shared/config/shop.config.ts:60` | no (pre-existing) |
 | `src/app/shared/config/fishing.config.ts:226` | no (**new**, #19) |
@@ -376,7 +376,7 @@ FNV-1a string hashing — 6 copies:
 
 | file:line | symbol | notes |
 |---|---|---|
-| `libs/pmd-contracts/src/rng.ts:9` | `hashString` | **canonical**, exported |
+| `libs/pmd-shared/pmd-contracts/src/rng.ts:9` | `hashString` | **canonical**, exported |
 | `src/app/shared/config/shop.config.ts:51` | `hashString` | pre-existing |
 | `src/app/shared/config/fishing.config.ts:217` | `hashString` | **new** (#19) |
 | `src/app/core/services/home/home-residents.service.ts:146` | `hash` | **new** (#23) |
@@ -431,7 +431,7 @@ population, and no golden test covers three of the four.
 
 #### Canonical home
 
-**`libs/pmd-contracts/src/rng.ts`** — it is already the exported one, already
+**`libs/pmd-shared/pmd-contracts/src/rng.ts`** — it is already the exported one, already
 consumed by both client and api-time, and already the file whose header says
 *"Same algorithm on client and server"*.
 
@@ -644,7 +644,7 @@ and cleared.
 **Roster paging vs contracts paging — justified separation.**
 `shared/lib/roster/roster-query.ts` (`RosterQuery`/`RosterPage`, offset paging,
 `pageCountFor`/`clampPage` at `:112–119`) and
-`libs/pmd-contracts/src/paging.ts` (`PageQuery`/`Page<T>`, keyset cursors) hold
+`libs/pmd-shared/pmd-contracts/src/paging.ts` (`PageQuery`/`Page<T>`, keyset cursors) hold
 similar shapes for genuinely different reasons, and `paging.ts:12–17` argues the
 keyset case correctly: rows are minted and released while a server list is being
 read, so offset paging repeats rows. The local roster is a capped (1,000),
@@ -713,7 +713,7 @@ the reason stated (`:89–92`). Left alone.
 
 Stated plainly, because a gap you cannot see reads as coverage.
 
-1. **`libs/pmd-contracts` internal duplication.** I read `rng.ts`, `paging.ts`,
+1. **`libs/pmd-shared/pmd-contracts` internal duplication.** I read `rng.ts`, `paging.ts`,
    `daily-gen.ts` and skimmed `market.ts`/`register.ts`, but I did **not** audit
    the two rival market vocabularies the ticket mentions, nor the 29 deleted
    exports. That is a contracts-dimension question and I stayed out of it.

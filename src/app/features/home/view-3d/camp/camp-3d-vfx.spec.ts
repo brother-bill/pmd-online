@@ -147,7 +147,7 @@ describe('CampFire', () => {
         const fire = new CampFire(new THREE.Vector3());
         fire.dispose();
         const made = vi.fn(Camp3dVfx.campFireParticles);
-        fire.addParticles({ campFireParticles: made });
+        fire.addParticles({ campFireParticles: made, campPieceFlames: Camp3dVfx.campPieceFlames });
         expect(made).not.toHaveBeenCalled();
         expect(fire.hasParticles).toBe(false);
     });

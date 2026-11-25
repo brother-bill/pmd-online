@@ -16,6 +16,17 @@ import { camp3dYardOffset, inScene, type Camp3dProps } from './camp-3d-props';
 import type { CampScenery } from './camp-3d-scenery';
 import type { CampHeightfield } from './camp-heightfield';
 
+/**
+ * What the walk's first paint never draws rides in this chunk rather than
+ * the camp's, which asks for it right after that paint: the hover outline's
+ * hull and ring (`ObjectOutline`, `Camp3dScene.outlineLayer`), and the dig
+ * target, the watering and the emote particles
+ * (`Camp3dScene.walkEffectsLayer`).
+ */
+export { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+export { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+export { EmoteParticles } from '../home/home-3d-emote-particles';
+
 /** A rect on the plot, painting px: the flat yard square (`campYardSquare`). */
 export interface Camp3dPlotRect extends PlotPoint {
     readonly w: number;

@@ -63,7 +63,7 @@ const vec = (rgb: readonly number[]) => rgb.map(v => v.toFixed(3)).join(', ');
 const FLAME_VERTEX = /* glsl */ `
 attribute vec2 corner;
 attribute vec4 card;
-uniform float uTime, uFlicker;
+uniform float uTime, uFlicker, uNear;
 varying vec2 vUv;
 varying float vSeed, vHeat;
 void main() {
@@ -72,7 +72,8 @@ void main() {
     // The card's place is in VIEW space: beside and behind the flame's root,
     // so the ring always flanks the middle tongue, whatever the camera stop.
     vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-    mv.xyz += position;
+    // In front of an upright picture of the wood, when one stands for the model (uNear).
+    mv.xyz += position + vec3(0.0, 0.0, uNear);
     mv.xy += vec2(corner.x * card.x, corner.y * card.y * flick);
     gl_Position = projectionMatrix * mv;
     vUv = corner;
@@ -81,10 +82,15 @@ void main() {
 }
 `;
 
-const FLAME_FRAGMENT = /* glsl */ `
-uniform float uTime, uSpeed, uLick, uErosion, uGain;
-varying vec2 vUv;
-varying float vSeed, vHeat;
+/**
+ * The tongue's fragment shader under `head`: the declarations of `uTime`,
+ * `uSpeed`, `uLick`, `uErosion` and `uGain` (uniforms for one flame; for the
+ * yard's small flames, one instanced draw, the shape's are per-instance
+ * varyings `#define`d to those names, `camp-3d-piece-flames.ts`), and
+ * `vUv`, `vSeed`, `vHeat`.
+ */
+export const flameFragment = (head: string) => /* glsl */ `
+${head}
 float flameHash(vec2 p) {
     p = fract(p * vec2(127.13, 311.71));
     p += dot(p, p + 41.37);
@@ -224,10 +230,11 @@ export class CampFlame {
                 uLick: { value: row.lick },
                 uErosion: { value: row.erosion },
                 uFlicker: { value: row.flicker },
+                uNear: { value: 0 },
                 uGain: { value: 1 },
             },
             vertexShader: FLAME_VERTEX,
-            fragmentShader: FLAME_FRAGMENT,
+            fragmentShader: flameFragment('uniform float uTime, uSpeed, uLick, uErosion, uGain;\nvarying vec2 vUv;\nvarying float vSeed, vHeat;'),
             transparent: true,
             depthWrite: false,
             blending: THREE.NormalBlending,

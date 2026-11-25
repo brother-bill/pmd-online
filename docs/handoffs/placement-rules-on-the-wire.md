@@ -7,7 +7,7 @@ piece. The client put it back on read. Now the contract carries it.
 
 ## What changed
 
-- **pmd-contracts** (superproject `libs/pmd-contracts`):
+- **pmd-contracts** (superproject `libs/pmd-shared/pmd-contracts`):
   - `HomePlacementSchema.rules`: optional, a whole number from 1 to
     `HOME_LAYOUT_RULES_MAX` (255, exported). Every schema built on it gets
     it: the home upload and the visit (`PutHomeRequestSchema`,
@@ -94,7 +94,7 @@ piece. The client put it back on read. Now the contract carries it.
 
 All on 2026-11-25, on the final tree.
 
-- `libs/pmd-contracts`: `pnpm run test` exit 0 (389 node tests and the
+- `libs/pmd-shared/pmd-contracts`: `pnpm run test` exit 0 (389 node tests and the
   generator suites), `pnpm run typecheck` exit 0, `pnpm run lint` exit 0.
 - `apps/pmd-online`:
   - `pnpm run typecheck`: exit 0.

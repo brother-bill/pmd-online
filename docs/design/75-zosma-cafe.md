@@ -9,7 +9,7 @@ picture, the doc gives options and a recommendation, and §5 lists those
 places. The plan's owner question 1 (payment) stays open on #4189: §2.6
 records the plan's recommendation, which is not a ruling. Read at pmd-online
 `da3523b6` and the superproject `b3a96d08` (pmd-world,
-`libs/pmd-contracts`). Line numbers will drift._
+`libs/pmd-shared/pmd-contracts`). Line numbers will drift._
 
 Links: [doc 45](45-restaurant.md) (the shipped café and its sync, §3, §12–§16)
 · [doc 50](50-zosma-world-server.md) (Zosma, the relay, its allow-list; §6,
@@ -123,7 +123,7 @@ party who walks in **spectates**. The party itself is capped at
   `ckIntent`, `ckFrame`, `ckHello`, `ckBye`, `ckSnapReq`, `ckSnap`, `ckHistReq`
   and `ckHist`. Every payload is parsed in `features/restaurant/lib/kitchen/kitchen-parse.ts`
   before a session sees it. The lobby rides the table protocol's `tbl*`.
-- **Never on the world.** `WORLD_ACTIONS` (`libs/pmd-contracts/src/world.ts:334`)
+- **Never on the world.** `WORLD_ACTIONS` (`libs/pmd-shared/pmd-contracts/src/world.ts:334`)
   lists no `ck*` or `tbl*` action, and `WorldRoom` drops them client-side
   before they leave the browser (doc 50 §6). `world-contract.spec.ts` reads
   the declared party actions, `KITCHEN_ACTIONS` included, off a recording
@@ -757,10 +757,10 @@ tip jar beside the shift's own pay.
 ## §6 Implementation map
 
 Paths are from `apps/pmd-online/`. **Dependencies:** the contract
-(`libs/pmd-contracts/src/world.ts`: `t: 'cafe'` frames, `WORLD_CAFE`,
+(`libs/pmd-shared/pmd-contracts/src/world.ts`: `t: 'cafe'` frames, `WORLD_CAFE`,
 `WORLD_CAFE_THEMES`, the dish-id pattern) and the relay (`apps/pmd-world`)
 are siblings outside this repo and ship first (§2.8 deploy order). A
-worktree whose `libs/pmd-contracts/dist` predates the contract fails
+worktree whose `libs/pmd-shared/pmd-contracts/dist` predates the contract fails
 typecheck with "has no exported member" until `pnpm run build` there.
 
 Every client ticket runs `pnpm run lint`, `pnpm run typecheck`,
@@ -882,8 +882,8 @@ The account-age gate (§2.2, §5.4) needs a claim api-time does not mint:
 ```
 FLEET_TICKET_BEGIN
 World ticket: an account created-at claim for pmd-world's café age gate
-touches: apps/api-time/src/app-modules/pmd/** (the world-ticket mint; exact path unread, the submodule was empty in this worktree), libs/pmd-contracts/src/world.ts, apps/pmd-world/src/tickets.ts, apps/pmd-world/src/tickets.spec.ts
+touches: apps/api-time/src/app-modules/pmd/** (the world-ticket mint; exact path unread, the submodule was empty in this worktree), libs/pmd-shared/pmd-contracts/src/world.ts, apps/pmd-world/src/tickets.ts, apps/pmd-world/src/tickets.spec.ts
 apps: api-time, singularity
-pmd-online doc 75 §5.4. `WorldTicketClaimsSchema` (`libs/pmd-contracts/src/world.ts:751`) has sub, alias, aud, iat, exp and jti, and no account created-at. Add an optional `ca` (unix seconds, the account's creation time) minted by api-time's `POST /api/pmd/world/ticket`; carry it into the resume claims so a resumed session keeps it; the relay reads it for `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (refusing `vol` and `ask` to a younger account, never the room). Optional in the schema for one deploy, like `auth_at`. Specs: a ticket with and without `ca` parses; a resume carries it. Acceptance: contracts build; api-time lint, typecheck, unit; pmd-world unit.
+pmd-online doc 75 §5.4. `WorldTicketClaimsSchema` (`libs/pmd-shared/pmd-contracts/src/world.ts:751`) has sub, alias, aud, iat, exp and jti, and no account created-at. Add an optional `ca` (unix seconds, the account's creation time) minted by api-time's `POST /api/pmd/world/ticket`; carry it into the resume claims so a resumed session keeps it; the relay reads it for `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (refusing `vol` and `ask` to a younger account, never the room). Optional in the schema for one deploy, like `auth_at`. Specs: a ticket with and without `ca` parses; a resume carries it. Acceptance: contracts build; api-time lint, typecheck, unit; pmd-world unit.
 FLEET_TICKET_END
 ```

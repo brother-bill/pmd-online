@@ -143,11 +143,11 @@ Endpoints: `GET/PUT /api/pmd/save`, `GET /api/pmd/board` (server-side
 
 **Shared code note:** `board-gen.ts` and the mission/save Zod schemas must be
 shared between the Angular client and the NestJS server. **Done** — they live
-at `libs/pmd-contracts/src/board-gen.ts` and `.../save-schema.ts`, alongside
+at `libs/pmd-shared/pmd-contracts/src/board-gen.ts` and `.../save-schema.ts`, alongside
 `board-rewards.ts`, `daily-gen.ts`, `day-key.ts`, `market.ts`, `mission.ts`,
 `paging.ts`, `raid-gen.ts`, `register.ts`, `rng.ts` and
 `market-items.generated.ts`. Home:
-`libs/` (e.g. `libs/pmd-contracts`) per the monorepo's shared-code rule —
+`libs/` (e.g. `libs/pmd-shared/pmd-contracts`) per the monorepo's shared-code rule —
 keeps the client and api-time consuming identical schema + seed logic.
 
 ## §4 Quiz & starter persistence (explicit requirements)
@@ -168,7 +168,7 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] RxDB collections + SaveService with the checkpoint matrix
 - [x] Quiz-completion gate in scene flow; starter = quiz result
 - [x] Run-state quicksave/resume
-- [x] `libs/pmd-contracts` with shared schemas + board-gen
+- [x] `libs/pmd-shared/pmd-contracts` with shared schemas + board-gen
 - [x] `pmd` module in api-time with the 4 entities + endpoints, migration created
 - [x] Login → restore/push flow incl. fork prompt; guest → account link merge
 - [x] Origin allowlisted; e2e smoke: save, wipe IndexedDB, restore (`e2e/tests/persistence.spec.ts`). **The LOGIN leg is not covered** — Google sign-in cannot be driven headlessly, so the signed-in fork-resolution path has unit coverage only

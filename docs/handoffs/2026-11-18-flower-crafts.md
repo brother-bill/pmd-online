@@ -74,7 +74,7 @@ from flowers." This ticket wires the 'Wiring' section of
    up in the weeds." needs a new `story.home.garden.roll.clover` key.
 3. **Drawing**: nothing is needed. The clover patch is an ordinary prop row,
    drawn by its texture in 2D and as a floor decal in 3D.
-4. **Market items**: `libs/pmd-contracts/src/market-items.generated.ts` was
+4. **Market items**: `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` was
    already stale before this ticket (`validate:market-items` fails on the
    base commit too). Regenerating it adds `weeds_clover` (furniture 50 / 12,
    the weeds row's twin). The crafted pieces, the charm and the crown are

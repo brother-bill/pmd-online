@@ -32,8 +32,8 @@ Paths are relative to `apps/pmd-online/` unless they start with `libs/`.
 | `post-intro-cutscene.ts` | `src/app/features/town/scenes/district/post-intro-cutscene.ts` |
 | `market.service.ts` | `src/app/features/town/services/market.service.ts` |
 | `en.json` | `public/i18n/en.json` |
-| `market.ts` | `libs/pmd-contracts/src/market.ts` |
-| `pseudonym.ts` | `libs/pmd-contracts/src/pseudonym.ts` |
+| `market.ts` | `libs/pmd-shared/pmd-contracts/src/market.ts` |
+| `pseudonym.ts` | `libs/pmd-shared/pmd-contracts/src/pseudonym.ts` |
 | `item-registry.ts` | `src/app/shared/config/item-registry.ts` |
 | `balance.config.ts` | `src/app/shared/config/balance.config.ts` |
 | `landing-stations.ts` | `src/app/features/town/scenes/district/landing-stations.ts` |
@@ -348,7 +348,7 @@ vault row with a Choose button (`:606-623`). Choosing one shows a numeric
   shows.** The field is `type="number"` (`:629-636`). The hint says "The
   Post's number for the team you're sending to" (`en.json:3543`). No surface
   prints a player's account id: player cards show a team name and a
-  pseudonym (`PlayerCardSchema` in `libs/pmd-contracts/src/home.ts:359-365`).
+  pseudonym (`PlayerCardSchema` in `libs/pmd-shared/pmd-contracts/src/home.ts:359-365`).
   The pseudonym's "#4821" is NOT the id. It is a discriminator hashed from a
   digest (`pseudonym.ts:658-671`), so a player who types the number they CAN
   see sends to a stranger, or gets "that player ID doesn't exist"
@@ -674,7 +674,7 @@ T-1, T-3 and T-7 to T-10 were not part of this redesign.
 ## What stays
 
 - **Pokémon in parcels are unnamed.** A parcel side carries register uuids
-  only (`ParcelSideSchema` in `libs/pmd-contracts/src/market.ts`), so a
+  only (`ParcelSideSchema` in `libs/pmd-shared/pmd-contracts/src/market.ts`), so a
   parcel's Pokémon is "1 Pokémon" on both ends (P-8). Naming them is a
   contract change and an api-time change (the parcel routes would have to
   return the register rows), not a client one.

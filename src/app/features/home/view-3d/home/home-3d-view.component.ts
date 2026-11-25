@@ -713,6 +713,8 @@ export class Home3dViewComponent {
                     particleSheet: key => this.particles.sheet(key),
                     // The day the room scene draws its beds on; each frame carries it on.
                     gardenDay: this.facts?.gardenDay,
+                    // The hover outline, its own chunk: asked for at the first draw, here before the first hover.
+                    loadOutline: () => import('../../../../shared/lib/three/object-outline-rings'),
                 },
                 this.surfaceKey(room),
             );

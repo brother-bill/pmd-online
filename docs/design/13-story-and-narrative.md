@@ -661,7 +661,7 @@ All humor calibrates against the shipped guardian cutscene
   (`<key>.species_<slug>` falling back to `<key>`). Budget: garnish, never
   structure — the scene must play identically without the override.
 - **Cast names in dialog (shipped).** The Partner marker is
-  `PmdProfile.partnerRosterId` (`libs/pmd-contracts/src/save-schema.ts`,
+  `PmdProfile.partnerRosterId` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts`,
   "the one-time post-quiz partner pick", added in profile v2), resolved with
   `heroRosterId` by `StoryStateService.cast()`
   (`features/story/services/story-state.service.ts`). It is a pointer on the

@@ -50,6 +50,10 @@
  *   `castsNoShadow`) and GTAO sees none. Light (Low) draws none and fetches nothing.
  *   The fire's glow is the camp chunk's, a sprite in every tier's budget.
  *   Recorded 2026-11-24, when the particles left the camp chunk.
+ *   `pieceFlames`: every small flame on a torch, lantern or candle
+ *   (`CAMP_3D_PIECE_FLAMES`), ONE instanced draw for the whole yard however
+ *   many stand, once the chunk has landed and one stands; none at Light
+ *   (2026-11-25).
  */
 export const CAMP_3D_VFX = {
     fire: {
@@ -90,8 +94,66 @@ export const CAMP_3D_VFX = {
     drawBudget: {
         full: { main: 3, shadow: 0, ao: 0 },
         light: { main: 0, shadow: 0, ao: 0 },
+        pieceFlames: { full: { main: 1, shadow: 0, ao: 0 }, light: { main: 0, shadow: 0, ao: 0 } },
     },
 } as const;
+
+/**
+ * Where a placed fire's flame sits (the every-placed-fire-burns ticket,
+ * 2026-11-25), read only by the effects chunk (`camp-3d-piece-flames.ts`),
+ * so none of it is in the camp chunk. Every row with a flickering
+ * `emissive` and a wick, a torch head or a fire bed:
+ *
+ * - **`rows`**: furniture id → its flame. `kind` is a row of
+ *   `CAMP_3D_VFX.flame.kinds`. A `campfire` row burns as a `CampFire`
+ *   (`CAMP_3D_LIGHTS.campFirePieces` names the same rows: its own light,
+ *   flame, embers and smoke, the lamp pool's light skipped); every other
+ *   row is a SMALL flame of `size` world units, one instance of ONE draw for
+ *   all of them, with no light of its own: its light stays the lamp pool's
+ *   and it flickers in step with it (`furnitureLightFlicker`, same seed).
+ *   `lift` is where the flame's base sits on the standing MODEL, a share of
+ *   its height from its lowest point, and `at` a nudge off the model's
+ *   middle, x and z shares of its width and depth (all checked by eye on
+ *   each model at High). `picture` is the same base on the piece's upright
+ *   picture while it stands in for the model: a share of the picture's
+ *   height up its middle, the wood or the wick as drawn.
+ * - **`pictureNear`**: how far towards the lens (view space, world units) a
+ *   flame on a PICTURE stands. The picture is an upright card turned to the
+ *   camera about its feet, and the flame a lens-facing card leaning back
+ *   with the camera's pitch, so a flame standing IN the picture's plane
+ *   would go behind its back logs. On a model the real wood hides the root.
+ * - Not here, so no flame: `spooky_cauldron` and `spooky_ghost_lamp` (no
+ *   wick), and the indoor-only `fireplace`. Low and the software row draw no
+ *   flame at all (their glow stands in), as for the campfire.
+ */
+export const CAMP_3D_PIECE_FLAMES = {
+    pictureNear: 0.2,
+    rows: {
+        campfire: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
+        campfire_set: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
+        explorer_campfire_set: { kind: 'campfire', size: 1, lift: 0.15, at: [0, 0], picture: 0.2 },
+        beach_tiki_torch: { kind: 'torch', size: 0.2, lift: 0.88, at: [0, 0], picture: 0.82 },
+        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5 },
+        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4 },
+        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3 },
+        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65 },
+        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45 },
+        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75 },
+    } satisfies Record<string, CampPieceFlameRow>,
+} as const;
+
+/** A placed row's flame (`CAMP_3D_PIECE_FLAMES.rows`). */
+export interface CampPieceFlameRow {
+    readonly kind: CampFlameKind;
+    /** The tallest tongue, world units: a small flame's (a `campfire` row burns at the fire's own size). */
+    readonly size: number;
+    /** The flame's base on the model: a share of its height from its lowest point. */
+    readonly lift: number;
+    /** …and off its middle: x and z shares of its width and depth. */
+    readonly at: readonly [number, number];
+    /** The flame's base on the upright picture: a share of its height. */
+    readonly picture: number;
+}
 
 /** One kind of flame's shape and motion (`CAMP_3D_VFX.flame.kinds`), every length a share of the flame's height. */
 interface CampFlameRow {

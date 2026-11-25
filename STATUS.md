@@ -277,13 +277,13 @@ object layer).
   default, adjustable, and never decide a game.
 
 **Known follow-ups, re-checked 2026-09-21:**
-- ~~`pmdTownRecords` is local-only until `libs/pmd-contracts` (superproject
+- ~~`pmdTownRecords` is local-only until `libs/pmd-shared/pmd-contracts` (superproject
   repo) gains a `townRecords` blob field~~ — **closed**,
-  `libs/pmd-contracts/src/save-schema.ts:233` carries `townRecords`.
+  `libs/pmd-shared/pmd-contracts/src/save-schema.ts:233` carries `townRecords`.
 - ~~`GET pmd/day` does not exist~~ — **closed**: it shipped as `GET pmd/daily`
   (`DailyCycleService`), and on 2026-09-28 api-time made it and `raid`/`board`
   `@Public()`, which ended the production `/pmd/raid` 401s (doc 21 §4.2). The
-  split that made the endpoint safe to add: `libs/pmd-contracts/src/day-key.ts` separates `utcDayKey`
+  split that made the endpoint safe to add: `libs/pmd-shared/pmd-contracts/src/day-key.ts` separates `utcDayKey`
   (shared content — board, visitor, coin flip, pond contest) from
   `localDayKey` (per-player pacing caps), so one save no longer carries two
   clocks and a player west of UTC no longer collects a second allowance early.
@@ -348,7 +348,7 @@ api-time pmd 40 green, lint clean, 72 item textures CDN-verified):
   from every snapshot; added (with `statBoosts`) as optional fields.
   ~~⚠ Redeploy api-time so the server stops stripping them on its side.~~
   **Done** (closed 2026-10-13): the contract carries all four
-  (`libs/pmd-contracts/src/save-schema.ts:103-109`), and api-time has been
+  (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:103-109`), and api-time has been
   redeployed many times since July — the 2026-09-28 `@Public()` clock fix
   and the TURN credentials production mints (doc 49 §7.1) both had to go
   live to be observed working.
@@ -454,7 +454,7 @@ removed from the hosting configuration at leisure.
 
 **Closed 2026-09-21.** Every item of the 2026-07-05 campaign has been
 committed and merged across all three repos: the pmd-online fixes, the
-`libs/pmd-contracts` schema additions (which now also carry `statBoosts`,
+`libs/pmd-shared/pmd-contracts` schema additions (which now also carry `statBoosts`,
 `heldItemSticky` and `townRecords`), and the api-time specs. The section is
 kept only so the history reads straight — there is nothing to pick up here.
 This warning sat at the top of the "needs the user" list for **eleven weeks**

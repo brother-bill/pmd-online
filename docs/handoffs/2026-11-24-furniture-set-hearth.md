@@ -45,7 +45,7 @@ matches `provenance/hearth.json`.
   name it.
 - **Set table**: `hearth` at the end of `FURNITURE_SETS`, with the board's 22
   members in its order, `minPieces: 15`, `{ light: 'dawn', mood: 'cosy' }`.
-- **Wares catalog** (singularity, `libs/pmd-contracts/src/market-items.generated.ts`,
+- **Wares catalog** (singularity, `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`,
   by `pnpm run generate:market-items`): the 8 new Wares rows, the 6 new
   scrolls, and `set: true` on every Wares member of the set (the 8 new ones
   plus `stove`, `logs_small`, `kitchen_counter`, `dining_table`, `teaset` and
@@ -100,11 +100,11 @@ review docs are regenerated.
   and server rolls disagree on the new rows.
 - `rescue-gift-items.generated.ts` and `gift-catalog.generated.ts` (singularity)
   are not regenerated. Their generators read only the canonical pmd-online
-  `origin/main` (`libs/pmd-contracts/scripts/pmd-source.ts`: "Local
+  `origin/main` (`libs/pmd-shared/pmd-contracts/scripts/pmd-source.ts`: "Local
   origin/main is stale", "Source checkout must be clean"), so they run
   after this merges: `pnpm run generate:rescue-gift-items --source
   ../../apps/pmd-online` and `pnpm run generate:gift-catalog --source
-  ../../apps/pmd-online` from `libs/pmd-contracts`. Until then the 14 new
+  ../../apps/pmd-online` from `libs/pmd-shared/pmd-contracts`. Until then the 14 new
   pieces cannot be sent as a rescue gift or a player gift. No CI check holds
   those two files to the submodule.
 - The run-time remaps of the five existing members (`stove`, `logs_small`,

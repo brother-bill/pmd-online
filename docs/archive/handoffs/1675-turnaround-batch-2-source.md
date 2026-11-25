@@ -50,7 +50,7 @@ The earlier unattended-job verification below remains historical evidence. Root 
 
 ## Initial verification (job 2672)
 
-- Rebuilt `libs/pmd-contracts` and `libs/pmd-capture`: passed.
+- Rebuilt `libs/pmd-shared/pmd-contracts` and `libs/pmd-shared/pmd-capture`: passed.
 - `pnpm run emit:objects-manifest`: passed against live CDN (382 sheets).
 - `pnpm run audit:furniture-projection --no-sheet`: passed against live CDN, full registry (259 rows); all eleven batch-2 rows are turnaround/four rotations. No unrelated generated row differences.
 - `pnpm run lint`: passed, including 25 ESLint-rule tests.
@@ -68,7 +68,7 @@ The recovery snapshot records the parent repository's pointer to `afc2a12f`, alr
 
 All checks below ran sequentially, with no concurrent lint/typecheck/unit build:
 
-- Rebuilt `libs/pmd-contracts` and `libs/pmd-capture`: passed.
+- Rebuilt `libs/pmd-shared/pmd-contracts` and `libs/pmd-shared/pmd-capture`: passed.
 - `pnpm run emit:objects-manifest` and `pnpm run audit:furniture-projection --no-sheet`: passed against the live CDN. Both generated files match the retained commit. Reconfirmed all 371 previous manifest entries unchanged by key, exactly eleven additions, and only the eleven batch-2 audit rows changed from batch 1.
 - `pnpm run lint`: passed with the project's 6144 MiB heap setting, including 25 ESLint-rule tests.
 - `pnpm run typecheck`: passed for app and spec; `pnpm exec tsc --noEmit -p e2e/tsconfig.json`: passed (typecheck only).

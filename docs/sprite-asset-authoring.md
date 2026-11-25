@@ -58,7 +58,6 @@ arguments, rather than the older docs.
 | PMDODump `RawAsset/Object/` and the project's own object art through `pipeline/bin/ingest.sh objects` | Copy PNGs unchanged; emit Phaser atlas JSON and `objects/manifest.json`. The same sheet step makes `icon/`, `bg/` and `beam/` | Asset tools; runtime schema verified below |
 | PMDODump `RawAsset/Tile/` | Painted towns and interiors to crop motifs from. Curved perspective often needs cleanup by hand | Doc 31 and the September handoff |
 | `pipeline/bin/serve-staging.sh` | Serves `pipeline/staging/` (or `PMD_STAGING_DIR`) on port 8788 with `Access-Control-Allow-Origin: *`, for the game's `?assets=` override | Asset tools; [asset-cdn.md](asset-cdn.md#pointing-the-game-somewhere-else-assets) |
-| [Legacy character splitter](../scripts/splitSprites/split_sprites.py) and [shell wrapper](../scripts/splitSprites/split_sprites.sh) | Read `AnimData.xml` and animation/offset/shadow PNGs next to the script, crop eight direction rows, extract offsets, then pack `phaser-json-hash` with TexturePacker. Outputs `split_sprites/` and `final_output/`. Requires Pillow and TexturePacker. | Repo-verified; **character format**, not a floor/object converter |
 | [Sheet manifest emitter](../scripts/emit-sheet-manifest.ts) | Fetch the **live CDN** `objects`, `icon` or `bg` manifest and write a formatted JSON test fixture. It does not create an atlas or publish a runtime manifest. | Repo-verified |
 | [Map obstacle emitter](../scripts/emit-map-obstacles.ts) | Read a registered map from `public/maps/`, write `src/testing/fixtures/<map>-obstacles.json` using the runtime collider parser. | Repo-verified |
 
@@ -302,7 +301,7 @@ The existing label, `story.home.furniture.chair_wood` translations, price
 band, footprint and `sit` verb already exist. No new i18n key or market item
 is needed for this art-only replacement. For a genuinely new catalog row,
 add the label and en/es/ja keys, then run `pnpm run generate:market-items`;
-it writes `../../libs/pmd-contracts/src/market-items.generated.ts` in the
+it writes `../../libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` in the
 superproject, so coordinate that change with its maintainer.
 
 [plot.scene.ts](../src/app/features/home/scenes/plot.scene.ts) loads still furniture

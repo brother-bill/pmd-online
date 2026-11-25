@@ -36,7 +36,7 @@ Recheck these exact sources before implementing follow-ups: PMD
 `src/app/core/services/party/dojo-session.service.ts` and
 `src/app/core/services/fishing/fishing.service.ts`; API
 `src/app-modules/pmd/pmd.controller.ts`, `pmd.service.ts` and
-`market/vault.service.ts`; shared `libs/pmd-contracts/src/attestation.ts`.
+`market/vault.service.ts`; shared `libs/pmd-shared/pmd-contracts/src/attestation.ts`.
 The API/shared paths are read-only dependencies for this PMD ticket, owned by
 another shell. No keys, production data or generated outputs were changed.
 
