@@ -38,10 +38,11 @@ THIRD_PARTY_NOTICES.md lists every one with its author, license and source.
 
 Most of that material is loaded from the game's CDN and is not in this
 repository. Some of it is: reference images and screenshots under docs/,
-the tab icon and the Twitch logo under public/, the two fonts, and game
-text in two generated data files under src/. THIRD_PARTY_NOTICES.md lists
-those under "Third-party material in this repository", and they are not
-covered by the GPL grant either.
+the tab icon (a Psyduck face from SpriteCollab, CC BY-NC 4.0) under
+public/ and scripts/assets/, the Twitch logo under public/, the two fonts,
+and game text in two generated data files under src/.
+THIRD_PARTY_NOTICES.md lists those under "Third-party material in this
+repository", and they are not covered by the GPL grant either.
 
 Pokémon and all Pokémon characters, names, designs, sounds and music are the
 property of Nintendo, Creatures Inc., GAME FREAK inc. and The Pokémon
