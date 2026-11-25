@@ -53,7 +53,7 @@ import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import type * as Camp3dVfxChunk from './camp-3d-vfx';
 import type * as Camp3dFallsChunk from './camp-3d-falls';
-import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
+import { CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook } from './camp-3d-look';
@@ -539,7 +539,7 @@ export class Camp3dScene {
                     chunk.scatterWildFlowers(this.world, wild, {
                         seed: this.facts.terrainId,
                         keepOut,
-                        clear: campFlowerKeepOut(this.facts, this.field.worldPerPx, biome.cover.hedges),
+                        clear: chunk.campFlowerKeepOut(this.facts, this.field.worldPerPx, biome.cover.hedges),
                         detail: (options.foliage ?? FULL_FOLIAGE).cover,
                         lawn: biome.grass.blades,
                     }),

@@ -42,6 +42,12 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    target, the watering and the emote particles (`camp-3d-effects.ts`,
  *    `home-3d-emote-particles.ts`): the camp builds them from it once it
  *    lands, after the first drawn frame (2026-11-25, the headroom ticket).
+ *    So is the cover's clump layout and the Garden's hedges
+ *    (`camp-3d-clumps.ts`, `camp-3d-hedge.ts`, #4818): they ride the
+ *    bushes' and shrubs' builds' chunk (`camp-3d-crowns.ts`, loaded beside
+ *    the heightmap and handed to `CampFoliage` as `crowns`), and the wild
+ *    flowers' keep-out (`campFlowerKeepOut`, round the hedges' whole depth)
+ *    lives in the flowers' own chunk; the camp chunk carries neither.
  *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -193,6 +199,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         const rings = readFileSync(join(THREE_LIB_DIR, 'object-outline-rings.ts'), 'utf-8');
         for (const word of ['uAxisU', 'alphaAt']) expect(rings, word).toContain(word);
         expect(readFileSync(join(THREE_LIB_DIR, 'object-outline.ts'), 'utf-8')).not.toMatch(/ShaderMaterial|glsl/);
+        // And the cover's clumps and the Garden's hedges (`CampCrowns.clumps` and `.hedges`, #4818), in the crowns' chunk,
+        // with the flowers' keep-out round them in the flowers' chunk (`campFlowerKeepOut`, `camp-3d-wild-flowers.ts`).
+        expect(inputs.filter(input => /camp-3d-clumps\.ts|camp-3d-hedge\.ts|camp-3d-crowns\.ts/.test(input))).toEqual([]);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
