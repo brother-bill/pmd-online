@@ -7,10 +7,11 @@ import { PMD_DIRECTIONS } from '../../../shared/lib/grid/grid-util';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import type { FormationEdit } from '../lib/colosseum-formation';
 import { frameRect as sheetFrameRect, PmdSpriteSheets } from '../../../shared/lib/three/pmd-sprite-sheets';
+import { cardLight, cardLightOf, cardNormal } from '../../../shared/lib/three/card-lighting';
 import type { ThreeQuality } from '../../../shared/lib/three/three-quality.service';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from '../scenes/colosseum-bar-layout';
 import { ARENA_DARK } from '../scenes/colosseum-arena-paint';
-import { APRON, STAND_FACING, TILE, type ArenaLayout } from '../scenes/colosseum-layout';
+import { APRON, STAND_FACING, STAND_FROM, TILE, type ArenaLayout } from '../scenes/colosseum-layout';
 import { SIDE_COLOURS } from '../scenes/colosseum-presenter';
 import {
     CHEER_MIN_AMP,
@@ -25,7 +26,7 @@ import {
     type CrowdPlan,
 } from '../scenes/colosseum-crowd-plan';
 import type { Colosseum3dSource } from '../services/colosseum-3d-view.service';
-import { buildArena, flamePoints, groundPoint, propPoint, tierTop, type ArenaMesh } from './colosseum-3d-arena';
+import { buildArena, flamePoints, groundPoint, heightGrid, propPoint, sunVisibility, tierTop, type ArenaMesh, type HeightGrid } from './colosseum-3d-arena';
 import { frameRect, placeCamera, settle, standingBox, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../shared/lib/three/pmd-sprite-sheets';
@@ -52,6 +53,8 @@ const FEET_PX = 8;
 const BRAZIER_LIGHT = 5;
 const TORCH_LIGHT = 3;
 const SIN_PITCH = Math.sin(THREE.MathUtils.degToRad(COLOSSEUM_3D.camera.pitchDeg));
+const LIGHT = COLOSSEUM_3D.light;
+const CONTACT = COLOSSEUM_3D.contact;
 
 export type Colosseum3dStage = 'loading' | 'ready' | 'placing' | 'watching' | 'settled';
 
@@ -106,6 +109,18 @@ export class Colosseum3dScene {
     private readonly glows: DecalBatch;
     private readonly shadows: DecalBatch;
     private readonly lines: DecalBatch;
+    /** The one light: the stone is lit by it in three's Lambert, every card by `cardLight` over the same list. */
+    private readonly hemi: THREE.HemisphereLight;
+    private readonly sun: THREE.DirectionalLight;
+    private readonly lights: THREE.Light[] = [];
+    private readonly skyLights: THREE.Light[] = [];
+    private readonly toSun = new THREE.Vector3(...LIGHT.sunFrom).normalize();
+    private readonly cardLit = cardLightOf();
+    private readonly normal = new THREE.Vector3();
+    private readonly toCamera = new THREE.Vector3();
+    private heights: HeightGrid | null = null;
+    private crowdShadowTex: THREE.Texture;
+    private crowdContacts: DecalBatch | null = null;
     private readonly flames: { light: THREE.PointLight | null; glow: THREE.Sprite; base: number; phase: number }[] = [];
     private readonly flameRoot = new THREE.Group();
     private readonly glowTexture: THREE.Texture;
@@ -132,6 +147,7 @@ export class Colosseum3dScene {
     private disposed = false;
     private readonly onLost: (event: Event) => void;
     private readonly scratch = new THREE.Vector3();
+    private readonly scratchColour = new THREE.Color();
     private barSpots = new Map<string, BarSpot>();
     private barKey = '';
 
@@ -142,6 +158,12 @@ export class Colosseum3dScene {
     ) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        // No tone curve (doc 80): the stone and the cards land on their 2D painting.
+        this.renderer.toneMapping = THREE.NoToneMapping;
+        const shadowed = deps.quality() === 'full';
+        // Only the bowl casts, and it never moves: drawn once a pit (`ensureArena`).
+        this.renderer.shadowMap.enabled = shadowed;
+        this.renderer.shadowMap.autoUpdate = false;
         this.overlay = overlayCanvas.getContext('2d');
         this.onLost = event => {
             event.preventDefault();
@@ -155,13 +177,18 @@ export class Colosseum3dScene {
         const dark = new THREE.Color().setRGB(ARENA_DARK[0] / 255, ARENA_DARK[1] / 255, ARENA_DARK[2] / 255, THREE.SRGBColorSpace);
         this.scene.background = dark;
         this.scene.fog = new THREE.Fog(dark, 70, 160);
-        // Late afternoon in a bowl: a warm sky over everything and a low sun
-        // from the south-west, so every riser that faces the pit is lit and
-        // the west faces fall into shade, as the 2D painting shades them.
-        this.scene.add(new THREE.HemisphereLight(0xfff2de, 0x5a3c2a, 1.9));
-        const sun = new THREE.DirectionalLight(0xffe0b0, 1.5);
-        sun.position.set(-18, 40, 30);
-        this.scene.add(sun);
+        // Late afternoon in a bowl (`COLOSSEUM_3D.light`).
+        this.hemi = new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, LIGHT.skyIntensity);
+        this.sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
+        this.sun.position.copy(this.toSun).multiplyScalar(50);
+        if (shadowed) {
+            this.sun.castShadow = true;
+            this.sun.shadow.mapSize.set(LIGHT.shadowMapSize, LIGHT.shadowMapSize);
+            this.sun.shadow.bias = -0.0004;
+            this.sun.shadow.normalBias = 0.03;
+        }
+        this.scene.add(this.hemi, this.sun, this.sun.target);
+        this.skyLights.push(this.hemi, this.sun);
         this.scene.add(this.cardRoot, this.flameRoot);
 
         // The presenter's ring, texel for texel (a 26x12 ellipse in a 30x16
@@ -186,15 +213,18 @@ export class Colosseum3dScene {
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, 64, 64);
         });
+        // A contact blob: a dark core where the feet meet the ground, soft past it.
         const shadowTex = canvasTexture(64, 32, ctx => {
             const g = ctx.createRadialGradient(32, 16, 0, 32, 16, 30);
-            g.addColorStop(0, 'rgba(0,0,0,0.85)');
-            g.addColorStop(0.6, 'rgba(0,0,0,0.5)');
+            g.addColorStop(0, 'rgba(0,0,0,1)');
+            g.addColorStop(0.35, 'rgba(0,0,0,0.8)');
+            g.addColorStop(0.7, 'rgba(0,0,0,0.32)');
             g.addColorStop(1, 'rgba(0,0,0,0)');
             ctx.setTransform(1, 0, 0, 0.5, 0, 8);
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, 64, 64);
         });
+        this.crowdShadowTex = shadowTex;
         const lineTex = canvasTexture(4, 4, ctx => {
             ctx.fillStyle = '#fff';
             ctx.fillRect(0, 0, 4, 4);
@@ -203,6 +233,7 @@ export class Colosseum3dScene {
         this.glows = new DecalBatch(this.glowTexture, 160, { additive: true, renderOrder: 2 });
         this.rings = new DecalBatch(ringTex, 160, { renderOrder: 3 });
         this.lines = new DecalBatch(lineTex, 8, { renderOrder: 1 });
+        this.shadows.mesh.name = 'contact-cards';
         for (const b of [this.shadows, this.glows, this.rings, this.lines]) this.scene.add(b.mesh);
     }
 
@@ -262,6 +293,7 @@ export class Colosseum3dScene {
 
         // The fighters' feet first: the camera frames them, and the bars, numbers and marks hang off them.
         this.updateCamera(dt, mirror, time);
+        this.updateFlames(dt);
         const view = { viewportPx: this.viewportPx, scale: this.scale };
 
         // Cards: fighters, hosts, props, VFX.
@@ -274,6 +306,9 @@ export class Colosseum3dScene {
             let card = this.cards.get(obj);
             if (!card) {
                 card = new SpriteCard(s.role === 'particle' ? { blend: true, depthNudge: 1.1, renderOrder: 6 } : { depthNudge: 0.35 });
+                // What the look probe hides by (`colosseum-3d-probe.ts`).
+                card.mesh.name = s.role;
+                card.mesh.userData['id'] = s.id;
                 this.cards.set(obj, card);
                 this.cardRoot.add(card.mesh);
             }
@@ -328,13 +363,13 @@ export class Colosseum3dScene {
             card.dispose();
             this.cards.delete(obj);
         }
+        this.lightCards(mirror);
 
         this.drawDecals(mirror, layout);
         const stands = this.stands.frame(layout.pit, this.deps.source.crowd());
         if (stands.clear) this.clearCrowd();
         if (stands.build) void this.buildCrowd(stands.build);
         this.updateCrowd(view);
-        this.updateFlames(dt);
         this.updatePlacement(layout);
 
         this.renderer.render(this.scene, this.camera);
@@ -407,8 +442,65 @@ export class Colosseum3dScene {
         this.arena?.dispose();
         this.arena = buildArena(layout);
         this.scene.add(this.arena.group);
+        this.heights = heightGrid(layout);
+        this.placeSun(layout);
         this.buildFlames(layout);
         this.goal = null;
+    }
+
+    /**
+     * The sun over this bowl: aimed at its centre, its shadow camera round
+     * the whole of it. Only the stone casts and takes the shadow map, and it
+     * is drawn once here; a card takes the same shade from `sunVisibility`.
+     */
+    private placeSun(layout: ArenaLayout): void {
+        const centre = new THREE.Vector3(layout.gridW / 2, 0, layout.gridH / 2);
+        const reach = Math.hypot(layout.gridW, layout.gridH) / 2 + 1;
+        this.sun.target.position.copy(centre);
+        this.sun.position.copy(centre).addScaledVector(this.toSun, reach + 10);
+        this.sun.target.updateMatrixWorld();
+        this.sun.updateMatrixWorld();
+        if (!this.sun.castShadow) return;
+        const cam = this.sun.shadow.camera;
+        cam.left = -reach;
+        cam.right = reach;
+        cam.top = reach;
+        cam.bottom = -reach;
+        cam.near = 1;
+        cam.far = 2 * reach + 20;
+        cam.updateProjectionMatrix();
+        this.arena!.group.traverse(object => {
+            object.castShadow = true;
+            object.receiveShadow = true;
+        });
+        this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    /** How much of the sun a standing card at `at` takes (1 where nothing casts). */
+    private sunAt(at: THREE.Vector3, height = 1): number {
+        return this.sun.castShadow && this.heights ? sunVisibility(this.heights, at, this.toSun, height) : 1;
+    }
+
+    /**
+     * Every fighter, host and prop card in the arena's light (`cardLight`):
+     * the sky, the sun by how much of it reaches the card, and the flames
+     * near it, at the leaned normal every standing card takes. A move's VFX
+     * stays white: it is light, not lit.
+     */
+    private lightCards(mirror: ReturnType<typeof readMirror>): void {
+        cardNormal(this.camera, this.normal);
+        for (const s of mirror.sprites) {
+            const card = this.cards.get(s.obj);
+            if (!card) continue;
+            if (s.role === 'particle') {
+                card.light.setRGB(1, 1, 1);
+                continue;
+            }
+            const at = card.anchor;
+            this.toCamera.copy(this.camera.position).sub(at).normalize();
+            cardLight(this.lights, at, this.normal, this.toCamera, this.cardLit);
+            card.light.copy(this.cardLit.unshadowed).add(this.scratchColour.copy(this.cardLit.shadowed).multiplyScalar(this.sunAt(at)));
+        }
     }
 
     private buildFlames(layout: ArenaLayout): void {
@@ -418,6 +510,8 @@ export class Colosseum3dScene {
         }
         this.flames.length = 0;
         this.flameRoot.clear();
+        this.lights.length = 0;
+        this.lights.push(...this.skyLights);
         const points = flamePoints(layout);
         const lights = COLOSSEUM_3D.lights[this.deps.quality()];
         // The braziers first (the pit's corners), then torches nearest the gong.
@@ -446,6 +540,7 @@ export class Colosseum3dScene {
                 light = new THREE.PointLight(0xffa456, p.role === 'brazier' ? BRAZIER_LIGHT : TORCH_LIGHT, p.role === 'brazier' ? 7 : 5, 1.8);
                 light.position.copy(p.at);
                 this.flameRoot.add(light);
+                this.lights.push(light);
             }
             this.flames.push({ light, glow, base, phase: i * 1.37 });
         });
@@ -493,6 +588,7 @@ export class Colosseum3dScene {
         };
         const standIndex = { north: 0, south: 1, west: 2, east: 3 } as const;
         const perSheet = new Map<string, CrowdBody[]>();
+        const contacts: { anchor: THREE.Vector3; w: number; shade: number }[] = [];
         for (const b of plan.bodies) {
             const k = sheetOf(b);
             const anim = loaded.get(k)!.animations.get('Idle')!;
@@ -504,8 +600,11 @@ export class Colosseum3dScene {
             const t = b.traits;
             const frames = t.animated ? loopFrames(anim, row) : 1;
             const list = perSheet.get(k) ?? [];
+            const anchor = new THREE.Vector3(b.x / TILE, tierTop(b.row), b.y / TILE);
+            const tall = (rect.h * shrink) / TILE;
+            contacts.push({ anchor, w: THREE.MathUtils.clamp(rect.w * shrink * CONTACT.widthPerTexel, 0.4, 0.9), shade: 1 - b.row * P.crowdRowDim });
             list.push({
-                anchor: new THREE.Vector3(b.x / TILE, tierTop(b.row), b.y / TILE),
+                anchor,
                 quad: [-(rect.w / 2) * shrink, -anim.feetTexels * shrink, rect.w * shrink, rect.h * shrink],
                 uv: [rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h],
                 shade: 1 - b.row * P.crowdRowDim,
@@ -513,6 +612,7 @@ export class Colosseum3dScene {
                 cheer: [cheerScale(t), cheerJitterMs(t) / 1000, cheerHopMs(t) / 1000],
                 anim: [frames, t.frameMs / 1000, rect.w / w],
                 stand: standIndex[b.stand],
+                sun: this.sunAt(anchor, tall),
             });
             perSheet.set(k, list);
         }
@@ -524,16 +624,27 @@ export class Colosseum3dScene {
         };
         for (const [k, bodies] of perSheet) {
             const batch = new CrowdBatch(loaded.get(k)!.animations.get('Idle')!.texture, bodies, rules, TILE);
+            batch.mesh.name = 'crowd';
             this.crowd.push(batch);
             this.crowdBodies += bodies.length;
             this.scene.add(batch.mesh);
         }
+        // Each body's blob on its seat: drawn once, and it stays on the seat when the body hops.
+        const blobs = new DecalBatch(this.crowdShadowTex, contacts.length, { renderOrder: 1 });
+        blobs.mesh.name = 'contact-crowd';
+        blobs.begin();
+        for (const c of contacts) blobs.add(c.anchor.x, c.anchor.z, c.w, (c.w * 0.5) / SIN_PITCH, 0x000000, CONTACT.crowd * c.shade, c.anchor.y + 0.02);
+        blobs.end();
+        this.crowdContacts = blobs;
+        this.scene.add(blobs.mesh);
     }
 
     private clearCrowd(): void {
         for (const c of this.crowd) c.dispose();
         this.crowd = [];
         this.crowdBodies = 0;
+        this.crowdContacts?.dispose();
+        this.crowdContacts = null;
     }
 
     private updateCrowd(view: { viewportPx: THREE.Vector2; scale: number }): void {
@@ -545,7 +656,18 @@ export class Colosseum3dScene {
             const wave = still ? null : this.deps.source.cheer(stand);
             this.waves[i] = wave ? { start: this.clock - wave.agoMs / 1000, originX: wave.atX ?? -1, height: cheerBaseAmp(wave.share) } : null;
         });
-        for (const c of this.crowd) c.update(view, this.clock, still ? 0 : 1, this.waves);
+        if (this.crowd.length && this.layout) {
+            // The stands' light: the sky and the sun at a seat halfway up the bowl
+            // (the flames' pools stay on the apron), each body taking its own share of the sun.
+            const { pit } = this.layout;
+            const at = this.scratch.set(pit.x + pit.w / 2, tierTop(2), pit.y - STAND_FROM - 2);
+            this.toCamera.copy(this.camera.position).sub(at).normalize();
+            cardLight(this.skyLights, at, this.normal, this.toCamera, this.cardLit);
+        }
+        for (const c of this.crowd) {
+            c.light(this.cardLit.unshadowed, this.cardLit.shadowed);
+            c.update(view, this.clock, still ? 0 : 1, this.waves);
+        }
     }
 
     // ─── Decals ────────────────────────────────────────────────────────────
@@ -574,15 +696,16 @@ export class Colosseum3dScene {
         for (const s of mirror.sprites) {
             if (s.role !== 'fighter' && s.role !== 'host') continue;
             const o = s.obj;
-            const w = Math.min(1.1, Math.max(0.55, ((o.frame?.realWidth ?? 24) * 0.55) / TILE));
+            // Wide as the frame's drawing, so the blob reaches past the feet either side.
+            const w = THREE.MathUtils.clamp((o.frame?.realWidth ?? 24) * CONTACT.widthPerTexel, CONTACT.minTiles, CONTACT.maxTiles);
             const base = s.role === 'host' ? (this.hostBase.get(o) ?? o.y) : o.y;
-            this.shadows.add(o.x / TILE, (base + FEET_PX) / TILE, w, w * 0.5, 0x000000, 0.42 * o.alpha);
+            this.shadows.add(o.x / TILE, (base + FEET_PX) / TILE, w, (w * 0.5) / SIN_PITCH, 0x000000, CONTACT.fighter * o.alpha);
         }
         for (const p of layout.props) {
             if (p.role === 'flag' || p.role === 'banner') continue;
             const at = propPoint(layout, p, this.scratch);
-            const w = p.role === 'brazier' || p.role === 'gong' ? 1.1 : 0.7;
-            this.shadows.add(at.x, at.z - 0.08, w, w * 0.5, 0x000000, 0.35, at.y + 0.02);
+            const w = p.role === 'brazier' || p.role === 'gong' ? 1.2 : 0.8;
+            this.shadows.add(at.x, at.z - 0.08, w, (w * 0.5) / SIN_PITCH, 0x000000, CONTACT.prop, at.y + 0.02);
         }
         this.rings.end();
         this.glows.end();
@@ -926,8 +1049,7 @@ export class Colosseum3dScene {
         this.canvas.removeEventListener('webglcontextlost', this.onLost);
         for (const card of this.cards.values()) card.dispose();
         this.cards.clear();
-        for (const c of this.crowd) c.dispose();
-        this.crowd = [];
+        this.clearCrowd();
         for (const b of [this.rings, this.glows, this.shadows, this.lines]) {
             (b.mesh.material as THREE.ShaderMaterial).uniforms['uMap']?.value?.dispose?.();
             b.dispose();

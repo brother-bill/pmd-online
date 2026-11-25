@@ -358,3 +358,60 @@ export function flamePoints(layout: ArenaLayout): { at: THREE.Vector3; role: Pro
             return { at, role: p.role };
         });
 }
+
+/** The bowl's stone heights, one a tile (`heightAt`), for the sun test's march. */
+export interface HeightGrid {
+    readonly w: number;
+    readonly h: number;
+    readonly data: Float32Array;
+    /** The highest stone, tiles: above it nothing shades. */
+    readonly top: number;
+}
+
+export function heightGrid(layout: Pick<ArenaLayout, 'pit' | 'gateRows' | 'gridW' | 'gridH'>): HeightGrid {
+    const data = new Float32Array(layout.gridW * layout.gridH);
+    let top = 0;
+    for (let ty = 0; ty < layout.gridH; ty++) {
+        for (let tx = 0; tx < layout.gridW; tx++) {
+            const h = heightAt(layout, tx, ty);
+            data[ty * layout.gridW + tx] = h;
+            top = Math.max(top, h);
+        }
+    }
+    return { w: layout.gridW, h: layout.gridH, data, top };
+}
+
+/**
+ * Does the sun reach (x, y, z)? A march towards it (`toSun`, unit) over the
+ * bowl's stone in quarter-tile steps: the same columns the shadow map draws
+ * the bowl from, so a card and the stone under it agree on the shade.
+ */
+export function sunReaches(grid: HeightGrid, x: number, y: number, z: number, toSun: THREE.Vector3): boolean {
+    const across = Math.hypot(toSun.x, toSun.z);
+    if (across < 1e-6) return true;
+    const k = 0.25 / across;
+    let px = x;
+    let py = y + 0.02;
+    let pz = z;
+    for (let i = 0; i < 400; i++) {
+        px += toSun.x * k;
+        py += toSun.y * k;
+        pz += toSun.z * k;
+        if (py > grid.top) return true;
+        const tx = Math.floor(px);
+        const tz = Math.floor(pz);
+        if (tx < 0 || tz < 0 || tx >= grid.w || tz >= grid.h) return true;
+        if (grid.data[tz * grid.w + tx]! > py) return false;
+    }
+    return true;
+}
+
+/** Heights (tiles) up a standing card the sun test is taken at: its feet, its middle, its head. */
+const CARD_SAMPLES = [0.05, 0.5, 1];
+
+/** The share of a standing card at `at` the sun reaches (0..1), its feet, middle and head alike: a card crossing a shadow's edge shades by degrees. */
+export function sunVisibility(grid: HeightGrid, at: THREE.Vector3, toSun: THREE.Vector3, height = 1): number {
+    let lit = 0;
+    for (const rise of CARD_SAMPLES) if (sunReaches(grid, at.x, at.y + rise * height, at.z, toSun)) lit++;
+    return lit / CARD_SAMPLES.length;
+}
