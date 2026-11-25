@@ -18,6 +18,14 @@ export interface StageSetCinematic extends StageSetPoint {
     readonly stop?: number;
 }
 
+/**
+ * An opening shot (`openOn`): the pivot and the distance the set is first
+ * seen from. Unlike a cinematic's, the distance is not optional.
+ */
+export interface StageSetOpening extends StageSetPoint {
+    readonly dist: number;
+}
+
 export interface StageSetCameraOptions {
     readonly reducedMotion: boolean;
     /** The pivot's first place on the ground; absent, the origin. */
@@ -56,6 +64,14 @@ const RELEASE_SETTLE = 1e-3;
  * player's framing. Input during a cinematic still moves the player's goal,
  * which is where the release lands.
  *
+ * An opening shot (`openOn`) is a cut, not an ease: the pivot and the
+ * distance stand there from the next frame, and the camera holds them,
+ * following nothing, until `endOpening()`, a player's own camera input
+ * (which keeps the shot's distance as the player's), a fit or a cinematic.
+ * It ends as a release does, easing back to the player's distance and the
+ * follow target. It is separate from a cinematic because a story's
+ * director releases its cinematic every frame it has none.
+ *
  * Reduced motion snaps every ease: a turn, the zoom, the follow, a
  * cinematic and its release. Input is the view's: it maps keys to `turn`
  * and `zoomStep`, and the wheel to `wheel`.
@@ -81,6 +97,8 @@ export class StageSetCamera {
     /** Where the pivot stood when a cinematic took it, for a release with no follow. */
     private home: StageSetPoint | null = null;
     private releasing = false;
+    /** The opening shot holding the camera (`openOn`), or null. */
+    private opening: StageSetOpening | null = null;
 
     constructor(options: StageSetCameraOptions) {
         this.config = options.config ?? STAGE_SET_CAMERA;
@@ -134,6 +152,11 @@ export class StageSetCamera {
         return this.scripted !== null;
     }
 
+    /** Is an opening shot (`openOn`) holding the camera? */
+    get inOpening(): boolean {
+        return this.opening !== null;
+    }
+
     /** Is the camera still easing back after a `release()`? */
     get isReleasing(): boolean {
         return this.releasing;
@@ -143,12 +166,14 @@ export class StageSetCamera {
 
     /** Step to the neighbouring stop, `-1` or `+1`; the ends hold. */
     turn(direction: -1 | 1): void {
+        this.endOpening(true);
         this.playerStop = this.clampStop(this.playerStop + Math.sign(direction));
         this.aim();
     }
 
     /** Back to the start stop and the start distance. */
     recentre(): void {
+        this.endOpening();
         this.playerStop = this.startStop;
         this.playerDist = this.startDistance;
         this.aim();
@@ -158,6 +183,7 @@ export class StageSetCamera {
 
     /** Move the goal's distance by `delta` world units (positive = away). */
     zoom(delta: number): void {
+        this.endOpening(true);
         if (Number.isFinite(delta)) this.playerDist = this.clampDistance(this.playerDist + delta);
     }
 
@@ -168,11 +194,13 @@ export class StageSetCamera {
 
     /** Wheel pixels (down = away). Multiplicative, as the home stage's is. */
     wheel(deltaPx: number): void {
+        this.endOpening(true);
         this.zoom(this.playerDist * deltaPx * this.config.zoomPerWheelPx);
     }
 
     /** Set the goal's distance outright, within the clamps. */
     zoomTo(dist: number): void {
+        this.endOpening();
         if (Number.isFinite(dist)) this.playerDist = this.clampDistance(dist);
     }
 
@@ -182,6 +210,7 @@ export class StageSetCamera {
      */
     fitTo(dist: number): void {
         if (!Number.isFinite(dist)) return;
+        this.endOpening();
         this.startDistance = this.clampDistance(dist);
         this.playerDist = this.startDistance;
     }
@@ -195,6 +224,8 @@ export class StageSetCamera {
      */
     cinematic(goal: StageSetCinematic): void {
         if (!Number.isFinite(goal.x) || !Number.isFinite(goal.z)) return;
+        // The story's framing wins; its release goes back to the follow (or where the shot stood), not to the shot.
+        this.opening = null;
         if (!this.scripted) this.home = this.releasing && this.home ? this.home : { ...this.ground };
         this.scripted = {
             x: goal.x,
@@ -218,6 +249,40 @@ export class StageSetCamera {
         this.aim();
     }
 
+    // ─── the opening shot ───
+
+    /**
+     * Cut to `shot`: the pivot and the distance (clamped) stand there from
+     * the next frame, with no ease, and hold until `endOpening()` or
+     * anything else that ends it (the class's doc). Refused under a
+     * cinematic, and for a shot that is not finite.
+     */
+    openOn(shot: StageSetOpening): void {
+        if (this.scripted || !Number.isFinite(shot.x) || !Number.isFinite(shot.z) || !Number.isFinite(shot.dist)) return;
+        const dist = this.clampDistance(shot.dist);
+        this.opening = { ...shot, dist };
+        this.ground.x = shot.x;
+        this.ground.z = shot.z;
+        this.pose.dist = dist;
+        // A release under way is cut short; `home` is reset by whatever ends the shot.
+        this.releasing = false;
+    }
+
+    /**
+     * End the opening shot, if one holds the camera: the camera eases back
+     * to the player's distance and the follow target, as after a release.
+     * `keepDistance` makes the shot's distance the player's first (a zoom
+     * or a turn starts from the picture on screen, not from a distance the
+     * player never saw).
+     */
+    endOpening(keepDistance = false): void {
+        if (!this.opening) return;
+        if (keepDistance) this.playerDist = this.opening.dist;
+        this.opening = null;
+        this.home = null;
+        this.releasing = true;
+    }
+
     // ─── every frame ───
 
     /**
@@ -234,6 +299,8 @@ export class StageSetCamera {
 
         if (this.scripted) {
             this.easePivot(this.scripted, k);
+        } else if (this.opening) {
+            // A cut holds where it stands: nothing to follow until it ends.
         } else if (this.releasing) {
             const back = target ?? this.home ?? this.ground;
             this.easePivot(back, k);
@@ -293,7 +360,7 @@ export class StageSetCamera {
     }
 
     private effectiveDist(): number {
-        return this.scripted?.dist ?? this.playerDist;
+        return this.scripted?.dist ?? this.opening?.dist ?? this.playerDist;
     }
 
     private clampStop(index: number): number {

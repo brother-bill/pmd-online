@@ -13,6 +13,7 @@ const REGISTRY: Record<string, ModelRow> = {
     tree: { path: 'models/tree.glb', scale: 2, yOffset: 0.25, status: 'shipped' },
     rock: { path: 'models/rock.glb', scale: 1, yOffset: 0, status: 'shipped' },
     stump: { path: 'models/stump.glb', scale: 1, yOffset: 0, status: 'placeholder' },
+    shed: { path: 'models/shed.glb', scale: 3, yOffset: 0, status: 'shipped', frontYaw: -Math.PI / 2 },
 };
 
 type FetchArgs = [url: string, init: RequestInit];
@@ -172,6 +173,23 @@ describe('PmdModelLibrary', () => {
         expect(a.children[0].position.y).toBe(0.25);
         a.position.set(5, 0, 5);
         expect(b.position.x).toBe(0);
+    });
+
+    it('turns a file exported facing away from +Z by its row\'s frontYaw, inside the root (owner 2026-11-24)', async () => {
+        const fetch = cdn({ [`${CDN}models/shed.glb`]: 200, [`${CDN}models/tree.glb`]: 200 });
+        const { lib } = library(fetch);
+        const shed = await lib.load('shed', new THREE.Object3D());
+        const tree = await lib.load('tree', new THREE.Object3D());
+        expect(shed.children[0].rotation.y).toBeCloseTo(-Math.PI / 2);
+        expect(tree.children[0].rotation.y).toBe(0);
+        // A caller's own heading on the root composes with the turn, never replaces it.
+        expect(shed.rotation.y).toBe(0);
+        shed.rotation.y = Math.PI / 2;
+        shed.updateMatrixWorld(true);
+        const front = new THREE.Vector3(1, 0, 0).applyMatrix4(shed.children[0].matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(shed.children[0].matrixWorld));
+        // The file's +X (its door) went to +Z under the row's turn, then the caller's quarter turn took +Z to +X.
+        expect(front.x).toBeCloseTo(3);
+        expect(front.z).toBeCloseTo(0);
     });
 
     it('renders every model smooth: linear, mipmapped textures and normal shading, whatever the file said (owner, 2026-11-02)', async () => {

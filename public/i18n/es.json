@@ -2907,6 +2907,7 @@
                 "closed": "Editor de la casa cerrado. Todo está guardado.",
                 "no-room": "Todavía no hay ninguna habitación que decorar: una tienda es una tienda. Pregúntale a Persian por la escritura de una cabaña; la cabaña es la primera habitación donde caben muebles.",
                 "fits": "Cabe aquí.",
+                "fits-on-top": "Cabe aquí, encima.",
                 "slots": "{{used}} de {{total}} espacios ocupados",
                 "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
                 "rooms": "Habitaciones",

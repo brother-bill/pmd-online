@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 import type { PlotPoint } from '../../services/camp-3d-walk.service';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import type { StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
@@ -139,6 +141,11 @@ export class Camp3dEditor {
     /** The editor's room on screen: the owner's yard, or null on a camp with none. */
     yard(): RoomLayout | null {
         return this.host.props.editorYard().layout;
+    }
+
+    /** The camera's distance that fits the yard in a framed area of `aspect` (`camp3dEditorDistance`). */
+    fitDistance(aspect: number): number {
+        return camp3dEditorDistance(this.yard() ?? { w: 0, h: 0 }, aspect);
     }
 
     /**
@@ -462,4 +469,40 @@ const MIN_SIZE = new THREE.Vector3(MIN_EXTENT, MIN_EXTENT, MIN_EXTENT);
 function drawn(mesh: THREE.Mesh, root: THREE.Object3D): boolean {
     const shown = [mesh.material].flat().some(material => material.visible);
     return mesh.visible && shown && inScene(mesh, root);
+}
+
+/**
+ * The camera's distance while the yard editor is up (`CAMP_3D.editor`): the
+ * nearest that holds the yard's four ground corners about its centre, the
+ * margin clear, at every camera stop, in a framed area of `aspect` (the
+ * canvas less the docked palette), held to the editor's clamps. Where even
+ * the farthest cannot hold the yard's width (a phone held upright), the
+ * camera follows the cursor along it.
+ *
+ * Closed form, not a search: with the lens `dist` from the pivot at the
+ * stop's azimuth and the camp's pitch, a ground point `along` the view (+
+ * towards the lens) and `across` it lies `pivotRise · cos + dist − along ·
+ * sin` deep and `pivotRise · sin + along · cos` below the centre, so the
+ * distance that puts it on the frame's edge is linear in what it must clear.
+ * `camp-3d-scene.spec.ts` checks the answer through the camera itself. It
+ * lives in the editor's chunk, not the camp's: only an editor standing
+ * asks for it (`Camp3dScene.fitEditor`).
+ */
+export function camp3dEditorDistance(yard: { readonly w: number; readonly h: number }, aspect: number): number {
+    const { minDistance, maxDistance } = CAMP_3D.editor;
+    const { pitch, stops } = CAMP_3D.camera;
+    const { cameraFovDeg, pivotRise } = CAMP_3D.view;
+    const reach = Math.tan((cameraFovDeg * Math.PI) / 360) * (1 - HOME_3D.frameMargin);
+    const half = HOME_3D.cellWorld / 2;
+    let fit = 0;
+    for (const az of stops) {
+        for (const x of [yard.w * half, -yard.w * half]) {
+            for (const z of [yard.h * half, -yard.h * half]) {
+                const along = x * Math.sin(az) + z * Math.cos(az);
+                const clear = Math.max(Math.abs(pivotRise * Math.sin(pitch) + along * Math.cos(pitch)), Math.abs(x * Math.cos(az) - z * Math.sin(az)) / aspect);
+                fit = Math.max(fit, clear / reach + (along * Math.sin(pitch) - pivotRise * Math.cos(pitch)));
+            }
+        }
+    }
+    return Math.min(maxDistance, Math.max(minDistance, fit));
 }

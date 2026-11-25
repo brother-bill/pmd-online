@@ -1,4 +1,4 @@
-import { FRIEND_PLOT_CONFIG, FriendPlotSchema } from '@singularity/pmd-contracts';
+import { FRIEND_PLOT_CONFIG, FriendPlotSchema, HOME_LAYOUT_RULES_MAX } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
@@ -263,9 +263,29 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
         // on a host's top (#4859). A perched piece blocks nothing of its
         // own, so a false claim buys a small ornament a walker passes
         // through, never a wall or a floor.
-        ...(perched ? { layer: 'surface' as const, rules: PERCH_RULES } : { layer: def.layer }),
+        ...(perched ? { layer: 'surface' as const, rules: perchedRules(raw['rules']) } : { layer: def.layer }),
         ...(state ? { state } : {}),
     };
+}
+
+/**
+ * The `rules` stamp a perched row is read with (#4876).
+ *
+ * The stamp rides the wire since #4876 (`HomePlacementSchema.rules`), so a
+ * sent one is the row's own: a whole number from `PERCH_RULES` (the rules
+ * perching came in under) up to the contract's ceiling, kept as sent, which
+ * is what lets a later build's stamp reach a later build's editor. Anything
+ * else gets `PERCH_RULES`. That fallback is for the rows api-time stored
+ * before #4876, when its schema stripped the field: a visited home or a
+ * friend plot saved then still says `layer: 'surface'` and nothing more.
+ *
+ * A row that is not perched carries no stamp, whatever was sent: on the
+ * floor it is today's rules, which is what an absent stamp says.
+ */
+function perchedRules(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= PERCH_RULES && value <= HOME_LAYOUT_RULES_MAX
+        ? value
+        : PERCH_RULES;
 }
 
 /** A stored coordinate on the placement quantum, or -1 (outside every room) for junk. */

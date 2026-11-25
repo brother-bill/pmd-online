@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu] [--at=x,y]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y]
  *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
@@ -48,11 +48,17 @@
  * the camp's west edge: `--at=pond`). Its files carry `-at-x-y` (`-at-pond`).
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
- * garden); a run can be split by terrain to keep each call short. `--night`
- * shoots the night only. `--gpu` drops the SwiftShader flags for an operator
+ * garden); a run can be split by terrain to keep each call short.
+ * `--structure=<name>` stands a home other than a new player's tent before
+ * the camp opens (`STRUCTURES`: the save's tier, its house pick and the
+ * hero whose line themes it), so the door's facing can be checked for each
+ * structure the 3D camp stands (owner 2026-11-24: the door faced right, off
+ * screen). Its name goes into the file name. `--time=<day|golden|night>`
+ * shoots that one time only. `--night` shoots the night only, `--no-night`
+ * the day and golden hour only. `--gpu` drops the SwiftShader flags for an operator
  * on a real GPU (run headed or with a GPU-backed headless Chromium).
  *
- * Writes `<outDir>/camp-3d-<terrain>[-lit]-<day|golden|night>-<start|far>.jpg`
+ * Writes `<outDir>/camp-3d-<terrain>[-<structure>][-lit]-<day|golden|night>-<start|far>.jpg`
  * (1920x1080, JPEG quality 90) and prints each shot's counts (grass, wild
  * flowers, foliage, pieces, fires) beside its file, plus `<outDir>/counts.json`,
  * merged with what an earlier run left there.
@@ -67,11 +73,33 @@ const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring',
 const ALL_TIMES = ['day', 'golden', 'night'];
 const DISTANCES = ['start', 'far'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
+const FLAGS = ['--gpu', '--far', '--lit', '--night', '--no-night', '--still'];
+
+/**
+ * `--structure=<name>`: the home the camp stands, each at a tier that stands
+ * it (`houseForTier`). A save the test API stamps has no story cast, so
+ * `heroStarterTheme` is undefined and the plot stands the PLAIN tent and the
+ * plain house whatever the starter (`homeStructureFor`): a hero house or a
+ * starter tent cannot be staged this way. Eevee, on no starter line, keeps
+ * the plain house the plain house if the boot ever records a cast.
+ */
+const STRUCTURES = {
+    tent: { tier: 0, house: 'house', starter: null },
+    house: { tier: 4, house: 'house', starter: { nature: 'Docile', species: 'Eevee' } },
+    dome: { tier: 4, house: 'dome', starter: null },
+    hut: { tier: 4, house: 'hut', starter: null },
+};
 
 const argv = process.argv.slice(2);
+const structureArg = argv.find(a => a.startsWith('--structure='));
+const timeArg = argv.find(a => a.startsWith('--time='));
 const AT_FLAG = argv.find(a => a.startsWith('--at='));
-const flags = new Set(argv.filter(a => a.startsWith('--') && a !== AT_FLAG));
+const ONE_TIME = timeArg ? timeArg.slice('--time='.length) : null;
+if (ONE_TIME !== null && !ALL_TIMES.includes(ONE_TIME)) throw new Error(`unknown time ${ONE_TIME} (one of ${ALL_TIMES.join(', ')})`);
+const STRUCTURE_NAME = structureArg ? structureArg.slice('--structure='.length) : null;
+if (STRUCTURE_NAME !== null && !STRUCTURES[STRUCTURE_NAME]) throw new Error(`unknown structure ${STRUCTURE_NAME} (one of ${Object.keys(STRUCTURES).join(', ')})`);
+const STRUCTURE = STRUCTURE_NAME ? STRUCTURES[STRUCTURE_NAME] : null;
+const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG));
 const positional = argv.filter(a => !a.startsWith('--'));
 const BASE = positional[0] || 'http://localhost:4201';
 const OUT = path.resolve(positional[1] || '.');
@@ -80,7 +108,8 @@ const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
-const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
+if (flags.has('--night') && flags.has('--no-night')) throw new Error('--night and --no-night are opposites: pick one');
+const TIMES = ONE_TIME ? [ONE_TIME] : flags.has('--night') ? ['night'] : flags.has('--no-night') ? ['day', 'golden'] : ALL_TIMES;
 /**
  * `--at=x,y`: the walker stood on that plot px before the shots
  * (`placeWalker`), e.g. by the Canyon's river. `--at=pond`: by the west pond,
@@ -165,7 +194,8 @@ async function drawn(page, count) {
 
 const counts = page => page.evaluate(() => {
     const s = window.__pmdTestApi.camp3d?.state();
-    return s ? { counts: s.counts, dist: s.dist, terrain: s.terrain, timeOfDay: s.timeOfDay, gpu: s.gpu, quality: s.quality, preset: s.graphics?.preset } : null;
+    const house = window.__pmdTestApi.plotBase()?.house;
+    return s ? { counts: s.counts, dist: s.dist, terrain: s.terrain, timeOfDay: s.timeOfDay, gpu: s.gpu, quality: s.quality, preset: s.graphics?.preset, house } : null;
 });
 
 /** Wait until `read` gives the same answer `times` polls running, `gapFrames` drawn frames apart. */
@@ -224,7 +254,7 @@ async function shoot(page, terrain, time, distance, results) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -248,7 +278,7 @@ async function shoot(page, terrain, time, distance, results) {
     }
     const c = state?.counts ?? {};
     const row = {
-        file: path.basename(file), terrain, lit: LIT, time, distance,
+        file: path.basename(file), terrain, structure: STRUCTURE_NAME, house: state?.house, lit: LIT, time, distance,
         motion: STILL ? 'still' : 'frozen', filmMs: film?.at ?? null, filmFixed: film ? film.fixed : null,
         dist: state?.dist, grass: c.grass, groundCover: c.groundCover, wildFlowers: c.wildFlowers, foliage: c.foliage,
         pieces: c.pieces, models: c.models, fires: c.fires, lamps: c.lamps, gpu: state?.gpu, preset: state?.preset,
@@ -267,12 +297,13 @@ async function openPlot(page) {
  * placed on the free cell nearest the leader's start. Returns the cells.
  */
 async function stageLitYard(page, terrain) {
-    await page.evaluate(async ({ terrain: t, tier, pieces }) => {
+    await page.evaluate(async ({ terrain: t, tier, pieces, house }) => {
         const api = window.__pmdTestApi;
         api.pickTerrain(t);
         await api.setHomeTier(tier);
+        if (house) await api.setHomeHouse(house);
         for (const id of pieces) await api.addToBag(id, 1);
-    }, { terrain, ...LIT_YARD });
+    }, { terrain, ...LIT_YARD, ...(STRUCTURE ? { tier: STRUCTURE.tier, house: STRUCTURE.house } : {}) });
     await openPlot(page);
     // Decorate from the yard walks in and opens the editor on the Yard. The
     // plot can take its first keys before it listens under SwiftShader, so
@@ -342,15 +373,22 @@ async function camp(browser, terrain, results) {
             // already stored 3D for this first load: store 2D here too, or the
             // staging visit opens the 3D camp and F never opens the yard editor.
             await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
-            await auto.bootToHub(page);
+            await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
             pieces = await stageLitYard(page, terrain);
             // Back in 3D on the same save: the page's clock starts again at 0 here.
             await page.evaluate(() => sessionStorage.setItem('camp-look-renderer', '3d'));
             await auto.openApp(page);
             await auto.playFromMenu(page, { starter: null });
         } else {
-            await auto.bootToHub(page);
-            await page.evaluate(t => window.__pmdTestApi.pickTerrain(t), terrain);
+            await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
+            await page.evaluate(async ({ t, structure }) => {
+                const api = window.__pmdTestApi;
+                api.pickTerrain(t);
+                if (structure) {
+                    await api.setHomeTier(structure.tier);
+                    await api.setHomeHouse(structure.house);
+                }
+            }, { t: terrain, structure: STRUCTURE });
         }
         await openPlot(page);
         await page.waitForFunction(t => {
@@ -421,7 +459,7 @@ async function camp(browser, terrain, results) {
     fs.mkdirSync(OUT, { recursive: true });
     const started = Date.now();
     const browser = await chromium.launch({ args: [...(GPU ? [] : SWIFTSHADER), '--disable-dev-shm-usage', '--mute-audio'] });
-    log(`${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}, times ${TIMES.join(' ')}${LIT ? ', lit yard' : ''}${FAR ? ', with far shots' : ''}, ${STILL ? 'still (reduced motion)' : 'motion on, frozen film clock'}`);
+    log(`${BASE} (${GPU ? 'GPU' : 'SwiftShader'}), terrains ${TERRAINS.join(' ')}${STRUCTURE_NAME ? `, structure ${STRUCTURE_NAME}` : ''}, times ${TIMES.join(' ')}${LIT ? ', lit yard' : ''}${FAR ? ', with far shots' : ''}, ${STILL ? 'still (reduced motion)' : 'motion on, frozen film clock'}`);
     const countsFile = path.join(OUT, 'counts.json');
     const results = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
     for (const terrain of TERRAINS) {

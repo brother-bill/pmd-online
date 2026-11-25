@@ -7,7 +7,7 @@ import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
-import { groundCoverDrawBudget } from '../../config/camp-ground-cover.config';
+import { CAMP_GROUND_COVER_ROWS, groundCoverDrawBudget, type CampGroundCoverRow } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
@@ -29,11 +29,12 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
+import { camp3dEditorDistance } from './camp-3d-editor';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type { CardRimUniforms } from './camp-3d-materials';
-import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
+import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
@@ -437,9 +438,15 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader', async () => {
-        const { scene, options } = build();
+    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
+        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
+        let x = 26;
+        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 1);
+        expect(scene.stageCamera.inOpening).toBe(true);
+        x = 28;
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -452,6 +459,40 @@ describe('Camp3dScene — on the heightfield', () => {
         expect((lens.z - feet.z) / Math.sin(pitch)).toBeCloseTo(up, 6);
         expect(up).toBeGreaterThanOrEqual(CAMP_3D.cameraClear.arm.minLength - 1e-6);
         expect(up).toBeLessThanOrEqual(startDistance + 1e-6);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
+    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
+        const { scene, options } = build();
+        await run(scene, 3);
+        const camera = scene.stageCamera;
+        expect(camera.inOpening).toBe(true);
+        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
+        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+        // Between the leader and the house, not on the leader.
+        const feet = options.field.toWorld(28, 300);
+        const door = options.field.toWorld(144, 136);
+        expect(camera.pivot.x).toBeGreaterThan(feet.x);
+        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        scene.dispose();
+    });
+
+    it('has no cut where there is no home to show', async () => {
+        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        scene.dispose();
+    });
+
+    it('hands back to the follow on a zoom, as on a step', async () => {
+        const { scene } = build();
+        await run(scene, 2);
+        const shot = scene.stageCamera.step(0, null).dist;
+        scene.stageCamera.zoomStep(1);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
         scene.dispose();
     });
 });
@@ -879,15 +920,36 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 
     it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
+        // Every camp with a lawn grows it now (the Snow, the one row off, has no lawn), so the Garden's row is turned off for this case.
+        const rows = CAMP_GROUND_COVER_ROWS as Record<string, CampGroundCoverRow>;
+        const garden = rows['garden'];
+        rows['garden'] = { on: false };
+        try {
+            const { scene, three } = build({
+                graphics: graphicsForQuality('full'),
+                source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
+            });
+            await run(scene, 1);
+            await scene.grassSettled();
+            expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+            expect(scene.counts().grass).toBeGreaterThan(0);
+            expect(scene.counts().groundCover).toBeUndefined();
+            scene.dispose();
+        } finally {
+            rows['garden'] = garden;
+        }
+    });
+
+    it('grows the Garden\'s own ground cover beside its lawn: its look\'s clover and specks, no litter or ferns', async () => {
         const { scene, three } = build({
             graphics: graphicsForQuality('full'),
             source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
         });
         await run(scene, 1);
         await scene.grassSettled();
-        expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
-        expect(scene.counts().grass).toBeGreaterThan(0);
-        expect(scene.counts().groundCover).toBeUndefined();
+        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
+        expect(scene.counts().groundCover).toBeGreaterThan(0);
         scene.dispose();
     });
 

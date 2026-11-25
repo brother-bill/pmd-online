@@ -66,6 +66,21 @@ describe('MODEL_REGISTRY', () => {
         expect(uncredited(registry, { assets: [{ path: 'models/tree.glb', kind: 'model' }] })).toEqual([]);
     });
 
+    it('turns a file only by whole quarter turns, a quarter at most either way, and names the turn only where one is needed', () => {
+        const turned = Object.entries(MODEL_REGISTRY as Readonly<Record<string, ModelRow>>).filter(([, row]) => row.frontYaw !== undefined);
+        for (const [id, row] of turned) {
+            const quarters = row.frontYaw! / (Math.PI / 2);
+            expect(Math.abs(quarters - Math.round(quarters)), id).toBeLessThan(1e-9);
+            expect(Math.abs(quarters), id).toBeLessThanOrEqual(1);
+            expect(row.frontYaw, id).not.toBe(0);
+        }
+        // Rendered from each side on 2026-11-24 (every structure's desktop tier): the plain
+        // house's file has its door on +X; the dome, the hut, every starter tent and every hero
+        // house already face +Z. A re-export facing +Z drops its row's turn.
+        expect(turned.map(([id]) => id)).toEqual(['house_house']);
+        expect(MODEL_REGISTRY.house_house.frontYaw).toBe(-Math.PI / 2);
+    });
+
     it('a model row in manual.json names a registry row', () => {
         const paths = new Set(MODEL_IDS.map(id => MODEL_REGISTRY[id].path));
         const strays = manual.assets.filter(asset => asset.kind === 'model' && !paths.has(asset.path));

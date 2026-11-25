@@ -63,13 +63,14 @@ ticket's pictures with "before" pictures taken in the same mode.
 ```bash
 node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
 pnpm run e2e:serve &                                  # http://localhost:4201
-node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu]
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu]
 ```
 
 - The terrains default to all seven. Each camp gets its own browser
   context: a fresh save, a fresh page and a fresh page clock, so a camp's
   pictures do not depend on which camps came before it in the call.
-- `--night` shoots the night only (the day and golden shots are skipped).
+- `--night` shoots the night only (the day and golden shots are skipped),
+  and `--no-night` the day and golden hour only (the night is skipped).
 - `--lit` stages the lit yard first, the way the title capture's `camp3d`
   beat does (`scripts/title-capture/beats-v6.mjs`): the camp in 2D,
   `setHomeTier(1)`, the pieces into the bag with `addToBag`, each placed
@@ -95,6 +96,9 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...
   2026-11-24 a SwiftShader shot took about 13 minutes on the fleet box,
   nearly all of it the screenshot, and every 300 s wait failed, on `main`'s
   build too ([shrub-builds.md](shrub-builds.md#how-these-were-taken)).
+- `--structure=<tent|house|hero|dome|hut>` stands that home first (the
+  save's tier, house pick and hero), and `--time=<day|golden|night>` shoots
+  one time only ([house-door.md](house-door.md), the door's facing).
 - The script prints each shot's counts (grass blades, wild flowers, the
   foliage, pieces and fires) beside its file and writes them to
   `<outDir>/counts.json`, with the shot's mode (`motion`) and film time

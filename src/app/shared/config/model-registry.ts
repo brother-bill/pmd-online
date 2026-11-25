@@ -31,7 +31,8 @@ import type { CampId } from './terrain-registry';
  * file's samplers say (`PmdModelLibrary` sets both). Every model is MATTE
  * as the surfaces around it are (#4819, doc 79 §8): metalness 0 and
  * roughness 1, unless its row says `metal`. A file's front faces +Z, which
- * is where the camp's camera looks from.
+ * is where the camp's camera looks from; a file exported facing elsewhere
+ * says so in its row's `frontYaw`, and the library turns it.
  */
 export type ModelStatus = 'placeholder' | 'shipped';
 
@@ -65,6 +66,18 @@ export interface ModelRow {
      * environment a metal surface reflects, so a metal row draws dark.
      */
     readonly metal?: boolean;
+    /**
+     * The turn about +Y (radians, three.js's sense: positive turns +X toward
+     * -Z) that brings the FILE's front round to +Z, for a file exported
+     * facing another way. The library applies it inside the model's root
+     * (`PmdModelLibrary`), so every view, every measured box and a caller's
+     * own heading on the root see a model that already faces +Z, and the
+     * footprint the 2D walker collides with turns with it
+     * (`house-model-footprint.ts`). A quarter turn at most either way, and
+     * only ever a multiple of one (`model-registry.spec.ts`), so a turned
+     * footprint stays an axis-aligned box. Absent: the file already faces +Z.
+     */
+    readonly frontYaw?: number;
 }
 
 /** The file a view at `tier` fetches for a row: `path`, or its tier's beside it. */
@@ -193,7 +206,10 @@ export const MODEL_REGISTRY = {
     'camp-fire': placeholder('camp-fire'),
     // The structures, one a house id (`house-registry.ts`).
     'house_tent': shipped('house_tent', 2.48, 0.411),
-    'house_house': shipped('house_house', 3.0, 0.489),
+    // Exported with its door on +X (owner 2026-11-24, the Spring camp: "the
+    // door is facing to the right which is off screen"): a quarter turn back
+    // stands it facing the camp's camera, as every other structure's file does.
+    'house_house': { ...shipped('house_house', 3.0, 0.489), frontYaw: -Math.PI / 2 },
     'house_dome': shipped('house_dome', 2.98, 0.43),
     'house_hut': shipped('house_hut', 2.83, 0.5),
     'house_tent_bulbasaur': starterTent('house_tent_bulbasaur', 0.46),
