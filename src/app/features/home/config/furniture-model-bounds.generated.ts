@@ -2,7 +2,7 @@
 // Do not edit: run `pnpm run measure:furniture-models -- --write` after a re-export.
 
 /** When the files below were measured. */
-export const FURNITURE_MODEL_BOUNDS_MEASURED = '2026-11-24';
+export const FURNITURE_MODEL_BOUNDS_MEASURED = '2026-11-25';
 
 /** A model file's axis-aligned box, in FILE units: [x, y, z]. */
 export interface FurnitureModelBounds {
@@ -288,4 +288,28 @@ export const FURNITURE_MODEL_BOUNDS: Readonly<Record<string, FurnitureModelBound
     brook_soap_dish: { min: [-0.5, 0, -0.364], max: [0.5, 0.349, 0.364] },
     brook_wall_shelf: { min: [-0.5, 0, -0.115], max: [0.5, 0.413, 0.115] },
     brook_sconce: { min: [-0.291, 0, -0.197], max: [0.291, 1, 0.197] },
+    chart_captain_chair: { min: [-0.472, 0, -0.378], max: [0.472, 1, 0.378] },
+    chart_map_table: { min: [-0.5, 0, -0.5], max: [0.5, 0.45, 0.5] },
+    chart_map_chest: { min: [-0.5, 0, -0.257], max: [0.5, 0.566, 0.257] },
+    chart_bookcase_corner: { min: [-0.357, 0, -0.355], max: [0.357, 1.121, 0.355] },
+    chart_spyglass: { min: [-0.5, 0, -0.184], max: [0.5, 0.535, 0.184] },
+    chart_inkstand: { min: [-0.5, 0, -0.423], max: [0.5, 0.599, 0.423] },
+    chart_ship_lantern: { min: [-0.308, 0, -0.203], max: [0.308, 1, 0.203] },
+    burrow_nightstand: { min: [-0.5, 0, -0.456], max: [0.5, 0.934, 0.456] },
+    burrow_bed_bench: { min: [-0.5, 0, -0.228], max: [0.5, 0.458, 0.228] },
+    burrow_chair: { min: [-0.319, 0, -0.254], max: [0.319, 1, 0.254] },
+    burrow_bedside_clock: { min: [-0.43, 0, -0.176], max: [0.43, 1, 0.176] },
+    burrow_book_stack: { min: [-0.294, 0, -0.5], max: [0.294, 0.38, 0.5] },
+    burrow_floor_cushion: { min: [-0.5, 0, -0.499], max: [0.5, 0.267, 0.499] },
+    burrow_headboard_shelf: { min: [-0.5, 0, -0.092], max: [0.5, 0.401, 0.092] },
+    burrow_peg_rail: { min: [-0.5, 0, -0.076], max: [0.5, 0.398, 0.076] },
+    burrow_wall_sconce: { min: [-0.265, 0, -0.198], max: [0.265, 1, 0.198] },
+    ember_log_hoop: { min: [-0.468, 0, -0.319], max: [0.468, 1, 0.319] },
+    ember_side_table: { min: [-0.5, 0, -0.499], max: [0.5, 0.886, 0.499] },
+    ember_piano_bench: { min: [-0.561, 0, -0.307], max: [0.561, 0.449, 0.307] },
+    ember_floor_lamp: { min: [-0.172, 0, -0.171], max: [0.172, 1, 0.171] },
+    ember_photo_frames: { min: [-0.5, 0, -0.188], max: [0.5, 0.838, 0.188] },
+    ember_floor_cushion: { min: [-0.5, 0, -0.488], max: [0.5, 0.25, 0.488] },
+    ember_chimney_breast: { min: [-0.401, 0, -0.084], max: [0.401, 1, 0.084] },
+    ember_sconce: { min: [-0.414, 0, -0.206], max: [0.414, 1, 0.206] },
 };

@@ -2714,7 +2714,7 @@
                 "explorer_map": "Mapa del tesoro",
                 "explorer_poster": "Cartel de «Se busca»",
                 "explorer_scrolls": "Cesta de pergaminos",
-                "extra_armchair_leather": "Sillón de cuero",
+                "extra_armchair_leather": "Sillón tapizado",
                 "extra_bookcase_tall": "Estantería alta",
                 "extra_crates": "Cajas apiladas",
                 "extra_desk_writing": "Escritorio con pluma",
@@ -2846,7 +2846,34 @@
                 "brook_frosted_window": "Ventana esmerilada",
                 "brook_sconce": "Aplique de globo",
                 "brook_bath_mat": "Alfombrilla de baño",
-                "brook_soap_dish": "Jabonera"
+                "brook_soap_dish": "Jabonera",
+                "chart_captain_chair": "Silla de capitán",
+                "chart_map_table": "Mesa de mapas",
+                "chart_map_chest": "Cómoda de mapas",
+                "chart_bookcase_corner": "Librería de esquina",
+                "chart_ship_lantern": "Farol de barco",
+                "chart_compass_rug": "Alfombra rosa de los vientos",
+                "chart_spyglass": "Catalejo",
+                "chart_inkstand": "Tintero",
+                "burrow_nightstand": "Mesita de noche",
+                "burrow_bed_bench": "Banco de pie de cama",
+                "burrow_headboard_shelf": "Repisa de cabecero",
+                "burrow_peg_rail": "Perchero de pared",
+                "burrow_chair": "Silla de dormitorio",
+                "burrow_floor_cushion": "Cojín acolchado",
+                "burrow_wall_sconce": "Aplique de pared",
+                "burrow_curtains": "Cortinas",
+                "burrow_bedside_clock": "Despertador",
+                "burrow_book_stack": "Pila de libros",
+                "ember_chimney_breast": "Frente de chimenea",
+                "ember_log_hoop": "Aro para leña",
+                "ember_side_table": "Mesita auxiliar",
+                "ember_floor_cushion": "Cojín capitoné",
+                "ember_piano_bench": "Banqueta de piano",
+                "ember_floor_lamp": "Lámpara de pie",
+                "ember_sconce": "Aplique de velas",
+                "ember_drapes": "Cortinajes",
+                "ember_photo_frames": "Marcos de fotos"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2856,7 +2883,10 @@
                 "spooky": "Salón encantado",
                 "winter": "Refugio invernal",
                 "hearth": "Cocina del hogar",
-                "brook": "Baño de piedra del arroyo"
+                "brook": "Baño de piedra del arroyo",
+                "chart": "Estudio de mapas",
+                "burrow": "Madriguera acogedora",
+                "ember": "Salón de las brasas"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2866,7 +2896,10 @@
                 "spooky": "ahora un silencio cae sobre la sala",
                 "winter": "ahora nieva a la luz de las velas",
                 "hearth": "ahora la sala brilla como al alba y todos se quedan",
-                "brook": "ahora flotan pompas de jabón y todos descansan"
+                "brook": "ahora flotan pompas de jabón y todos descansan",
+                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
+                "burrow": "ahora la luz de la luna llena la sala y todos dormitan",
+                "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -3052,7 +3085,10 @@
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
                     "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
                     "hearth": "La cocina ya está completa. Ya huele a algo rico.",
-                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera."
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
+                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
+                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo.",
+                    "ember": "El salón ya está completo. Sentémonos junto al fuego a entrar en calor."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",

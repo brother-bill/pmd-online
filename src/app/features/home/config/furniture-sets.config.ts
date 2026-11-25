@@ -32,7 +32,9 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook';
+export type FurnitureSetId =
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart' | 'burrow'
+    | 'ember';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -199,6 +201,105 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 14,
         effects: { ambience: 'sparkles', mood: 'restful' },
+    },
+    {
+        // Chartroom Study (art-order/chart.json): 20 pieces, 12 existing and 8 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'chart',
+        nameKey: 'story.home.sets.chart',
+        effectKey: 'story.home.set-effects.chart',
+        members: [
+            'extra_desk_writing',
+            'chart_captain_chair',
+            'chart_map_table',
+            'chart_map_chest',
+            'bookcase_wide',
+            'chart_bookcase_corner',
+            'explorer_scrolls',
+            'explorer_globe',
+            'explorer_compass',
+            'extra_grandfather_clock_2',
+            'extra_fireplace_small',
+            'glass_lamp',
+            'chart_ship_lantern',
+            'chart_compass_rug',
+            'explorer_map',
+            'explorer_poster',
+            'wall_star_chart',
+            'chart_spyglass',
+            'chart_inkstand',
+            'extra_succulent',
+        ],
+        minPieces: 14,
+        effects: { mood: 'solemn', light: 'candle' },
+    },
+    {
+        // Snug Burrow (art-order/burrow.json): 22 pieces, 12 existing and 10 NEW, in the
+        // approved board's order. It is set 1 of the approved list and shipped last of
+        // the four, so it follows Hearthside Kitchen, Brookstone Washroom and Chartroom Study.
+        // Its existing rows alone cannot complete it.
+        id: 'burrow',
+        nameKey: 'story.home.sets.burrow',
+        effectKey: 'story.home.set-effects.burrow',
+        members: [
+            'bed_double',
+            'burrow_nightstand',
+            'burrow_bed_bench',
+            'burrow_headboard_shelf',
+            'wardrobe_closet',
+            'dresser',
+            'bookshelf',
+            'burrow_peg_rail',
+            'chair_soft',
+            'table',
+            'burrow_chair',
+            'burrow_floor_cushion',
+            'lamp',
+            'burrow_wall_sconce',
+            'rug_round',
+            'window',
+            'burrow_curtains',
+            'painting_small',
+            'burrow_bedside_clock',
+            'burrow_book_stack',
+            'bouquet_vase',
+            'plant_tall',
+        ],
+        minPieces: 15,
+        effects: { mood: 'restful', light: 'moonlit' },
+    },
+    {
+        // Emberglow Parlor (art-order/ember.json): 22 pieces, 13 existing and 9 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'ember',
+        nameKey: 'story.home.sets.ember',
+        effectKey: 'story.home.set-effects.ember',
+        members: [
+            'fireplace',
+            'ember_chimney_breast',
+            'extra_fireplace_tools',
+            'ember_log_hoop',
+            'sofa_cozy',
+            'extra_armchair_leather',
+            'ember_side_table',
+            'kotatsu',
+            'ember_floor_cushion',
+            'piano_upright',
+            'ember_piano_bench',
+            'extra_grandfather_clock',
+            'ember_floor_lamp',
+            'ember_sconce',
+            'rug_long',
+            'painting_large',
+            'extra_mirror_gold',
+            'ember_drapes',
+            'candle',
+            'vase',
+            'ember_photo_frames',
+            'flowerpot_pink',
+        ],
+        minPieces: 15,
+        effects: { light: 'candle', mood: 'cosy' },
     },
 ];
 

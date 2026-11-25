@@ -23,9 +23,9 @@ function renderer(): THREE.WebGLRenderer {
     } as unknown as THREE.WebGLRenderer;
 }
 
-/** A mist the test can change: the look's haze, its density now, the water's height. */
-function mistState(density = 0.03): { -readonly [K in keyof CampMist]: CampMist[K] } {
-    return { colour: new THREE.Color(0.8, 0.5, 0.2), density, floorY: 0.4 };
+/** A look the test can change: its haze and its mist's density now. */
+function mistState(mistDensity = 0.03): { -readonly [K in keyof CampMist]: CampMist[K] } {
+    return { haze: new THREE.Color(0.8, 0.5, 0.2), mistDensity };
 }
 
 /** The composer's passes, in order, by what each one is. */
@@ -49,7 +49,7 @@ async function build(hidden: THREE.Object3D[] = [], mist = mistState()) {
     const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
-    const post = await createCampPost(renderer(), scene, camera, () => hidden, mist);
+    const post = await createCampPost(renderer(), scene, camera, () => hidden, mist, 0.4);
     const passes = { gtao: gtao.mock.contexts[0] as unknown as GtaoHooks, bloom: bloom.mock.contexts[0] as UnrealBloomPass };
     const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
     vi.restoreAllMocks();
@@ -113,11 +113,11 @@ describe('createCampPost', () => {
         expect(mist.enabled).toBe(true);
         expect(u['uDensity'].value).toBe(0.03);
         expect(u['uFloor'].value).toBe(0.4);
-        expect((u['uColour'].value as THREE.Color).equals(state.colour)).toBe(true);
-        state.colour.setRGB(0.1, 0.2, 0.6);
-        state.density = 0;
+        expect((u['uColour'].value as THREE.Color).equals(state.haze)).toBe(true);
+        state.haze.setRGB(0.1, 0.2, 0.6);
+        state.mistDensity = 0;
         post.render(0.016);
-        expect((u['uColour'].value as THREE.Color).equals(state.colour)).toBe(true);
+        expect((u['uColour'].value as THREE.Color).equals(state.haze)).toBe(true);
         expect(mist.enabled).toBe(false);
         expect(draw).toHaveBeenCalledTimes(2);
         draw.mockRestore();

@@ -28,11 +28,10 @@ import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
  * ray is cut where it crosses that level. A density of 0 turns the pass off.
  */
 
-/** What the mist reads each frame: the haze (linear, working space), its density now and the water's height. */
+/** What the mist reads each frame from the camp's look: the haze (linear, working space) and its density now. */
 export interface CampMist {
-    readonly colour: THREE.Color;
-    readonly density: number;
-    readonly floorY: number;
+    readonly haze: THREE.Color;
+    readonly mistDensity: number;
 }
 
 const MIST_VERTEX = /* glsl */ `
@@ -101,6 +100,8 @@ export async function createCampPost(
     camera: THREE.Camera,
     hiddenFromAo: () => readonly THREE.Object3D[],
     mist: CampMist,
+    /** The camp's water level: the mist's floor. */
+    floorY: number,
 ): Promise<CampPost> {
     const [{ EffectComposer }, { RenderPass }, { ShaderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'),
@@ -188,10 +189,10 @@ export async function createCampPost(
         },
         render: deltaSeconds => {
             const u = mistPass.uniforms;
-            mistPass.enabled = mist.density > 0;
-            u['uDensity'].value = mist.density;
-            u['uFloor'].value = mist.floorY;
-            u['uColour'].value.copy(mist.colour);
+            mistPass.enabled = mist.mistDensity > 0;
+            u['uDensity'].value = mist.mistDensity;
+            u['uFloor'].value = floorY;
+            u['uColour'].value.copy(mist.haze);
             composer.render(deltaSeconds);
         },
         dispose: () => {

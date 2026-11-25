@@ -134,21 +134,24 @@ export class CampLook {
      * and direction, so a blend writes each once; the water reflects them.
      */
     readonly skyUniforms: CampSkyUniforms;
+    /** The height mist's density at its floor at this blend, per world unit (the post chain's, Medium and up). */
+    mistDensity = 0;
     private rimStrengthNow = 0;
-    private mistNow = 0;
     private drawDistance = 0;
+    private readonly air: CampAtmosphere;
 
     /**
      * `look`: the camp's biome's light and fog (`camp-biome.config.ts`);
-     * `air`: its haze by time of day (`camp-3d-atmosphere.config.ts`).
-     * Absent, the Forest's.
+     * `terrain`: whose haze by time of day it breathes
+     * (`camp-3d-atmosphere.config.ts`). Absent, the Forest's.
      */
     constructor(
         scene: THREE.Scene,
         private readonly uniforms: FoliageUniforms,
         private readonly look: CampBiome['look'] = campBiome('forest').look,
-        private readonly air: CampAtmosphere = campAtmosphere('forest'),
+        terrain = 'forest',
     ) {
+        const air = (this.air = campAtmosphere(terrain));
         const initial = campTimeBlend(CAMP_3D.look.defaultTime);
         this.rig = new StageLightRig(scene, campStageRows(look.times, air), {
             order: CAMP_TIMES,
@@ -210,11 +213,6 @@ export class CampLook {
         return this.rimStrengthNow;
     }
 
-    /** The height mist's density at its floor at this blend, per world unit (the post chain's, Medium and up). */
-    get mistDensity(): number {
-        return this.mistNow;
-    }
-
     /** The night's share of the light, 0..1: the moon's. */
     get nightShare(): number {
         return this.rig.blend.night;
@@ -233,8 +231,13 @@ export class CampLook {
         const u = this.skyUniforms;
         u.uGround.value.copy(this.haze).multiplyScalar(sky.groundShade);
         u.uHazeBand.value = air('band');
-        this.mistNow = air('mist');
-        this.fogAt(air('near'), air('far'));
+        this.mistDensity = air('mist');
+        // The biome's fog for the draw distance, drawn in to the haze's `near` and `far` (none until a draw distance is set).
+        if (this.drawDistance) {
+            const { near, far } = stageFogRange(this.drawDistance, this.look.fog);
+            this.fog.near = near * air('near');
+            this.fog.far = far * air('far');
+        }
         colour('sunGlow', u.uGlow.value);
         colour('actorTint', this.actorTint);
         colour('rim', this.rimColour);
@@ -262,13 +265,6 @@ export class CampLook {
         this.setTime(this.blend);
     }
 
-    /** The biome's fog for the draw distance, drawn in to the haze's `near` and `far` (none until a draw distance is set). */
-    private fogAt(near: number, far: number): void {
-        if (this.drawDistance <= 0) return;
-        this.rig.setDrawDistance(this.drawDistance);
-        this.fog.near *= near;
-        this.fog.far *= far;
-    }
 
     /** A shadow map of `size` px a side, or none at 0. Returns whether the map changed size. */
     setShadowMap(size: number): boolean {

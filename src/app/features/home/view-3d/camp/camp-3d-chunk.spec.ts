@@ -31,8 +31,14 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    fires' particles (`camp-3d-vfx.ts`, the flames, embers and smoke column,
  *    asked for the first time a setting lights a standing fire; the
  *    fire's light and glow stay here in `camp-3d-fire-host.ts`, so the
- *    scene's light count never waits on a chunk). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
- *    to the next 5 KB (held both ways, so it stays a measure), never above
+ *    scene's light count never waits on a chunk). So are the Spring's moving
+ *    falls (`camp-3d-falls.ts`: their sheets, mist and foam), asked for only
+ *    where a ledge with painted falls stands and a setting draws them; the
+ *    camp chunk carries their loader, never their geometry or shaders.
+ *    So is the Snow's falling snow (`camp-3d-snowfall.ts`), asked for only
+ *    by the Snow's biome (2026-11-25, to pay for the camp's haze and height
+ *    mist, `camp-3d-atmosphere.config.ts`).
+ *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
  *    slots (#3303 steps 5 and 6), so the library itself is in the chunk,
@@ -109,7 +115,7 @@ esbuild.build({
     const inputs = Object.keys(result.metafile.inputs);
     // The fire's shader words: in the effects chunk's source only (camp-3d-vfx.ts, camp-3d-flame.ts, camp-3d-smoke.ts).
     const text = Buffer.from(bytes).toString('utf-8');
-    const shaders = ['uSpread', 'uRise', 'vLife', 'flameFbm', 'uErosion', 'smokeFbm', 'uMeander'].filter(word => text.includes(word));
+    const shaders = ['uSpread', 'uRise', 'vLife', 'flameFbm', 'uErosion', 'smokeFbm', 'uMeander', 'fallsNoise', 'fallFlow', 'vPuff'].filter(word => text.includes(word));
     process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs, shaders }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
@@ -169,6 +175,13 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         const smoke = readFileSync(join(FEATURE_DIR, 'camp-3d-smoke.ts'), 'utf-8');
         for (const word of ['smokeFbm', 'uMeander']) expect(smoke, word).toContain(word);
         expect(inputs.some(input => input.endsWith('camp-3d-fire-host.ts'))).toBe(true);
+        // And the Spring's falls (`Camp3dScene.loadFalls`: the sheets, the mist and foam and their shaders), asked for where a
+        // ledge with painted falls stands and a setting draws them: only their loader is in here.
+        expect(inputs.filter(input => /camp-3d-falls\.ts/.test(input))).toEqual([]);
+        const falls = readFileSync(join(FEATURE_DIR, 'camp-3d-falls.ts'), 'utf-8');
+        for (const word of ['fallsNoise', 'fallFlow', 'vPuff']) expect(falls, word).toContain(word);
+        // And the Snow's snowfall (`Camp3dScene.loadSnowfall`), asked for by the Snow's biome alone.
+        expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);

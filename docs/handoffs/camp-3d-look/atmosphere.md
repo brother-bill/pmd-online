@@ -30,7 +30,8 @@ below). They are SwiftShader, not a GPU.
   row's fog color, so the rig blends it with the sun, fill and exposure.
   The horizon is now its own color, blended from the same rows. The fog's
   distances follow the blend (`setDrawDistance` keeps the draw distance and
-  `setTime` scales the biome's range). It exposes `haze` and `mistDensity`.
+  `setTime` scales the biome's range). It takes the camp's terrain id and
+  exposes `haze` and `mistDensity`.
 - **The sky meets the haze** (`camp-3d-sky-glsl.ts`). `campSky` eases into
   the haze within `uHazeBand` of the horizon, above and below, and the
   dome's below-horizon shade is the haze's. So the far trees, fogged to the
@@ -42,7 +43,7 @@ below). They are SwiftShader, not a GPU.
   after the scene's, while the scene's depth is still the buffer it reads.
   The composer's target now carries a `DepthTexture`. The pass integrates
   exponential height fog along each pixel's ray: `density × e^(-0.9 h)`,
-  with `h` the height over the camp's water (`world.waterY`). It starts 10
+  with `h` the height over the camp's water (`world.waterY`, handed to `createCampPost`). It starts 10
   units from the lens, caps at 35% of the pixel, and uses the haze's color.
   So it lies thick in hollows and over water and thin on high ground. The
   sky (depth 1) takes none. **The water writes no depth**, so a point seen
@@ -82,8 +83,25 @@ below). They are SwiftShader, not a GPU.
   distances. The night floor and no-jump checks are unchanged and green,
   and a new no-jump check walks the haze, fog distance and mist minute by
   minute from 16:00 to 21:00.
-- Chunk: 179,108 B gzip (`camp-3d-chunk.spec.ts`'s bundle), 92 B under
-  the 175 KB ceiling. The mist shader is in the post chain's lazy chunk.
+- **The Snow's snowfall became its own chunk, to pay for this.** After
+  merging `main` (#1860, with the Spring's falls just before it), the camp
+  chunk measured 179,479 B gzip, 279 B over its 175 KB ceiling: `main` alone
+  stood at 179,141 B, and this change adds about 340 B of look, sky, water
+  and scene code. The config's own comment says the next growth "has to
+  pay for itself", and the spec holds the ceiling at 175 KB. Compacting this
+  change's code saved 81 B (the look takes the terrain id, and the post
+  chain reads the look's `haze` and `mistDensity` directly). That was not
+  enough, so `camp-3d-snowfall.ts` now loads behind a dynamic import, on
+  the falls' pattern (`Camp3dScene.loadSnowfall`, `snowfallSettled`). Only
+  the Snow's biome asks for it, and it takes the light, the setting and the
+  viewport standing when it lands. A chunk that fails leaves the Snow
+  without snow and the camp standing. The chunk now measures 178,691 B,
+  509 B under the ceiling and inside its 5 KB step, so `maxGzipBytes` is
+  unchanged. `camp-3d-chunk.spec.ts` asserts that the snowfall is out of
+  the chunk, and three new scene specs cover the load, no load off the
+  Snow, and a failed load. The e2e camp tour already allows the Snow's
+  flakes to arrive late (`snowflakes: expect.any(Boolean)`). The
+  pictures were taken before this move.
 
 ## Pictures (High, SwiftShader, `after-atmosphere/`)
 
@@ -148,7 +166,24 @@ soft gradients, so judge the haze's edges on a GPU set:
 
 ## Verification
 
-From `apps/pmd-online/`, on the committed tree:
+**After merging `origin/main` (6ff829b2f, #1860) on 2026-11-25.** The only
+conflict was the review index's list (both rows kept). The snowfall moved
+into its own chunk (above). Then:
+
+- `pnpm run test`: 1,671 files, 31,402 passed, 17 skipped, 3 failed. All
+  three fail on `origin/main` itself, with the same three tests in a
+  checkout of 6ff829b2f: `furniture-sets.config.spec.ts` (Wares'
+  catalog does not mark the set members it sells) and two in
+  `shop.config.spec.ts` (the Workshop shelf's scroll rotation, and a gated
+  piece left unobtainable). They come from #1860's furniture data, which
+  this branch does not touch.
+- `pnpm run test:dir src/app/features/home/view-3d src/app/features/fishing
+  src/app/features/dev-tools/lib/model-viewer`: 112 files, 2,285 tests
+  passed, the chunk spec (178,691 B) and the look's recorded values
+  included.
+- `pnpm run lint`, `pnpm run typecheck` and `pnpm run lint:spelling`: pass.
+
+Before the merge, from `apps/pmd-online/`, on the committed tree:
 
 - `pnpm run test`: 1,669 files, 31,244 tests passed, 17 skipped, on a quiet
   box (one worker, limited by memory). An earlier full run beside a

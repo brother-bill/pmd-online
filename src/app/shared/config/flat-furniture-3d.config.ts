@@ -50,7 +50,7 @@ function ownModel(id: string, meanwhile?: string): FlatFurniture3d {
     return meanwhile ? { kind: 'model', modelId: id, meanwhile } : { kind: 'model', modelId: id };
 }
 
-/** The 62 flat rows, by furniture id, grouped as the parent plan sorts them. */
+/** The 73 flat rows, by furniture id, grouped as the parent plan sorts them. */
 export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     // Floor and rug: truly flat.
     tile_compass: FLAT,
@@ -70,6 +70,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     carpet_tidepool: FLAT,
     hearth_rag_rug: FLAT,
     brook_bath_mat: FLAT,
+    chart_compass_rug: FLAT,
     // Floor and rug: something stands in the art.
     picnic_blanket: ownModel('picnic_blanket'),
     flowerbed: ownModel('flowerbed'),
@@ -77,6 +78,8 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     cushion: ownModel('cushion'),
     pokeball_cushion: ownModel('pokeball_cushion'),
     yarn_cushion: ownModel('yarn_cushion'),
+    burrow_floor_cushion: ownModel('burrow_floor_cushion'),
+    ember_floor_cushion: ownModel('ember_floor_cushion'),
     // A weed patch is the landscape's grass clump; the clover patch has its own, the clump until it ships.
     weeds: { kind: 'model', modelId: 'scenery_grass_clump' },
     weeds_clover: ownModel('weeds_clover', 'scenery_grass_clump'),
@@ -96,6 +99,12 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     hearth_hanging_lamp: ownModel('hearth_hanging_lamp'),
     brook_wall_shelf: ownModel('brook_wall_shelf'),
     brook_sconce: ownModel('brook_sconce'),
+    chart_ship_lantern: ownModel('chart_ship_lantern'),
+    burrow_headboard_shelf: ownModel('burrow_headboard_shelf'),
+    burrow_peg_rail: ownModel('burrow_peg_rail'),
+    burrow_wall_sconce: ownModel('burrow_wall_sconce'),
+    ember_chimney_breast: ownModel('ember_chimney_breast'),
+    ember_sconce: ownModel('ember_sconce'),
     // Wall panels, thin: paper or cloth hung flat.
     wall_calendar: THIN,
     explorer_poster: THIN,
@@ -108,6 +117,8 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     expedition_map_wall: THIN,
     festival_fan: THIN,
     winter_stocking: THIN,
+    burrow_curtains: THIN,
+    ember_drapes: THIN,
     // Wall panels, framed: a picture, glass or face in a frame.
     painting_small: FRAMED,
     painting_large: FRAMED,

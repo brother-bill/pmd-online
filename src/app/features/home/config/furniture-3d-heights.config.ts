@@ -34,6 +34,9 @@ export const FURNITURE_3D_HEIGHTS = {
         hearth_work_table: 1,
         hearth_counter_drawers: 1,
         hearth_counter_corner: 1,
+        // Snug Burrow's nightstand: its top is the bed rail, the 14 px line of its 18 px art
+        // box, level with the foot bench (docs/art/furniture-sets-2026-11/art-order/burrow.json).
+        burrow_nightstand: 0.875,
         desk_study: 1,
         extra_desk_writing: 1,
         storage_box: 1.4,
@@ -62,6 +65,9 @@ export const FURNITURE_3D_HEIGHTS = {
         cushion: 0.25,
         pokeball_cushion: 0.25,
         yarn_cushion: 0.25,
+        burrow_floor_cushion: 0.25,
+        // Emberglow Parlor's tufted floor cushion (art-order/ember.json), held as `cushion` is.
+        ember_floor_cushion: 0.25,
         weeds: 0.5,
         weeds_clover: 0.5,
     } as Readonly<Partial<Record<string, number>>>,

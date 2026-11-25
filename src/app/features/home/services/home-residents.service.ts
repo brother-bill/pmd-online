@@ -160,6 +160,9 @@ const SET_LINES: Record<FurnitureSetId, string> = {
     winter: 'story.home.resident.set.winter',
     hearth: 'story.home.resident.set.hearth',
     brook: 'story.home.resident.set.brook',
+    chart: 'story.home.resident.set.chart',
+    burrow: 'story.home.resident.set.burrow',
+    ember: 'story.home.resident.set.ember',
 };
 const ROOM_MOOD_LINES: Record<RoomMood, string> = {
     cosy: 'story.home.resident.room-mood.cosy',

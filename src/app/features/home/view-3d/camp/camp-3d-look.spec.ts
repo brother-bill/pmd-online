@@ -480,7 +480,7 @@ describe('CampLook — the haze by time of day', () => {
 
     it('lays the fog in the haze\'s colour at the haze\'s distances, drawn in at golden hour and night', () => {
         for (const { id, biome } of camps) {
-            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, campAtmosphere(id));
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, id);
             look.setDrawDistance(90);
             const base = fogRange(90, biome.look.fog);
             const ranges = Object.fromEntries(CAMP_TIMES.map(time => {
@@ -529,7 +529,7 @@ describe('CampLook — the haze by time of day', () => {
 
     it('moves the haze with the town\'s clock and no jump, from golden hour to deep night', () => {
         for (const { id, biome } of camps) {
-            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, campAtmosphere(id));
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, id);
             look.setDrawDistance(90);
             look.setTime(campTimeAtMinute(16 * 60));
             let previous = { haze: look.haze.clone(), far: look.fog.far, mist: look.mistDensity };
