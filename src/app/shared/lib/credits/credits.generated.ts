@@ -2314,6 +2314,39 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The tab icon's Psyduck image, which every tab and app icon is cut from"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Made by the project's owner with an AI image tool, as the owner recalls. The tool and the date are not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "scripts/assets/favicon-source.png in this repository, under \"Third-party material in this repository\" below"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -2777,7 +2810,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "The tab icon: favicons, the Apple touch icon, the Android icons and the source they are cut from"
+                                    "text": "The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck image the tile's face is cropped from"
                                 }
                             ],
                             "fields": [
@@ -2785,7 +2818,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "public/favicon.ico, public/favicon-*.png, public/apple-touch-icon.png, public/android-chrome-*.png, scripts/assets/favicon-source.png, docs/favicon/"
+                                            "text": "public/favicon.ico, public/favicon-*.png, public/apple-touch-icon.png, public/android-chrome-*.png, scripts/assets/favicon-tile.png, scripts/assets/favicon-source.png, docs/favicon/"
                                         }
                                     ]
                                 },
@@ -2793,7 +2826,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Source and terms",
                                     "value": [
                                         {
-                                            "text": "A crop of a Psyduck sprite. Which copy it was taken from is not recorded: SpriteCollab's (CC BY-NC 4.0) or the original game's. No license is established for it"
+                                            "text": "An image the project's owner made with an AI image tool, as the owner recalls; the tool and the date are not recorded (it is in the \"Generated art\" table above). Cropped and set on a teal tile with a gold rim by scripts/generate-favicons.sh. No third-party artist. It depicts Psyduck, a Pokémon character whose rights belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the game"
                                         }
                                     ]
                                 }
