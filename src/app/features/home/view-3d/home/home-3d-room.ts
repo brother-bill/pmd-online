@@ -582,6 +582,8 @@ export class Home3dRoom {
     private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
     private diorama: Home3dDiorama | null = null;
+    /** Whether the key casts a shadow map now (`setShadowMapped`): a dressing built later takes it. */
+    private shadowMapped = false;
     /** The authored house's paired facade, when the yard stands one and no model took its place. */
     private house: Home3dHouseFacade | null = null;
     /** The yard's house: its placeholder, its model slots and the model that came (`standHouse`). */
@@ -825,10 +827,14 @@ export class Home3dRoom {
      * The key light casts a shadow map now (or not): the blobs stay, at
      * `contactShadow.underShadowMap` of their darkness under one, so a piece
      * is grounded at every preset and a model is never shaded twice over.
+     * Under one the left wall casts too, its window cut out, and the key
+     * lights the window's patch itself (`Home3dDiorama.setShadowMapped`).
      */
     setShadowMapped(mapped: boolean): void {
         if (this.disposed) return;
+        this.shadowMapped = mapped;
         this.shadows.setOpacity(HOME_3D.shadowAlpha * (mapped ? HOME_3D.contactShadow.underShadowMap : 1));
+        this.diorama?.setShadowMapped(mapped);
     }
 
     /** The blobs' opacity now: for a spec and the probe. */
@@ -1078,9 +1084,9 @@ export class Home3dRoom {
         return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length, decals: this.decalSampling.size, decalAnisotropy: this.decalSampling.anisotropy };
     }
 
-    /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
-    setDaylight(day: number): void {
-        if (!this.disposed) this.diorama?.setDaylight(day);
+    /** How much daylight comes through the window, 0 (night) to 1, and how far the sun has set: the shaft, its patch and the glass. A yard has none. */
+    setDaylight(day: number, sunset = 0): void {
+        if (!this.disposed) this.diorama?.setDaylight(day, sunset);
     }
 
     /**
@@ -1651,6 +1657,7 @@ export class Home3dRoom {
         this.group.add(wall);
 
         this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor);
+        this.diorama.setShadowMapped(this.shadowMapped);
         this.group.add(this.diorama.group);
     }
 

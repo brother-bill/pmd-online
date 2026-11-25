@@ -80,8 +80,15 @@ const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 /** Empty (`PROBE_PRESETS=`): no captures, for a bench-only run (`PROBE_BENCH`). */
 const PRESETS = (process.env.PROBE_PRESETS ?? 'high,low,auto').split(',').filter(Boolean);
 const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
-/** `PROBE_CAMP_TIMES=day,night` narrows the camp's rows (a before/after run that needs no golden hour). */
-const TIMES = { camp: (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(','), room: ['day', 'night'], yard: ['day', 'night'] };
+/**
+ * `PROBE_CAMP_TIMES=day,night` narrows the camp's rows (a before/after run that needs no golden hour).
+ * `PROBE_ROOM_TIMES=day,dusk,night` widens the room's: `dusk` is the town's 19:00 keyframe, which only the room pins.
+ */
+const TIMES = {
+    camp: (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(','),
+    room: (process.env.PROBE_ROOM_TIMES || 'day,night').split(','),
+    yard: ['day', 'night'],
+};
 /**
  * One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`).
  * `PROBE_PLAN=shipped` takes none: the shipped captures only (a before/after run).
@@ -102,7 +109,16 @@ const LOOK_PLAN = process.env.PROBE_PLAN === 'shipped' ? [] : [
 /** Pieces: id, cell x, cell y, footprint w, h. The leader stands at `walker` (cells), beside the first. */
 /** The yard's pieces on its last row, clear of the doorstep and the camp's fire; the leader west of the barrel, past the door's prompt radius (3.5 cells). */
 const YARD = { pieces: [['barrel', 1, 6, 1, 1], ['crate', 3, 6, 1, 1], ['logs_small', 6, 6, 1, 1]], walker: [-0.2, 6.6] };
-const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1]], walker: [3.0, 4.0] };
+/**
+ * `PROBE_ROOM_EXTRA=barrel:1:2;lamp:6:5` adds room pieces (`id:x:y`, `;` between) after the three. In the
+ * tier-2 house (12×8) the window's sun patch lies on cell column 1, rows 2 to 4, so `barrel:1:2` stands one
+ * on its back half with the patch in front of it in view; `lamp:6:5` is a lamp clear of the chest.
+ */
+const ROOM_EXTRA = (process.env.PROBE_ROOM_EXTRA || '').split(';').filter(Boolean).map(entry => {
+    const [id, x, y] = entry.split(':');
+    return [id, Number(x), Number(y), 1, 1];
+});
+const ROOM = { pieces: [['crate', 2, 3, 1, 1], ['plant_leafy', 5, 3, 1, 1], ['chest_open', 8, 3, 1, 1], ...ROOM_EXTRA], walker: [3.0, 4.0] };
 const CELL = 16;
 /**
  * `PROBE_COMPARE=<raw dir>`: an earlier run's `PROBE_RAW` (the build before a

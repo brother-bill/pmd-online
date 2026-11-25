@@ -47,6 +47,7 @@ import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
+import { home3dWindowLight } from './home-3d-diorama';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
 import { EmoteParticles } from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
@@ -196,11 +197,55 @@ export function home3dGroundShare(fill: THREE.HemisphereLight, out = new THREE.C
     return out.setRGB(share(ground.r, sky.r), share(ground.g, sky.g), share(ground.b, sky.b));
 }
 
+/** The hour on a room's window light (`HOME_3D.lighting.hour`): for the key, the fill and the shaft. */
+export interface Home3dWindowHour {
+    /** 1 - the town's `nightStrength`: 1 by day, 0 by night. */
+    readonly day: number;
+    /** The town's `duskMix` while it is still day: 1 at its 19:00 dusk, 0 at noon and by night. */
+    readonly sunset: number;
+    /** The key's intensity over the row's: 1 by day, `duskShare` at the sunset, `moonShare` by night. */
+    readonly keyShare: number;
+    /** The fill's intensity over the row's: 1 by day, `duskFill` at the sunset, `nightFill` by night. */
+    readonly fillShare: number;
+}
+
+/** A town frame's hour on the room's window light (`HOME_3D.lighting.hour`). */
+export function home3dWindowHour(frame: { readonly nightStrength: number; readonly duskMix: number }): Home3dWindowHour {
+    const { moonShare, duskShare, duskFill, nightFill } = HOME_3D.lighting.hour;
+    const day = 1 - clamp01(Number.isFinite(frame.nightStrength) ? frame.nightStrength : 0);
+    const sunset = clamp01(Number.isFinite(frame.duskMix) ? frame.duskMix : 0) * day;
+    return {
+        day,
+        sunset,
+        keyShare: (moonShare + (1 - moonShare) * day) * (1 - (1 - duskShare) * sunset),
+        fillShare: (nightFill + (1 - nightFill) * day) * (1 - (1 - duskFill) * sunset),
+    };
+}
+
+const hourColour = new THREE.Color();
+
+/** The window key's colour at `hour`, in place on `colour` (the row's sun): leaned to the sunset's, then to the moon's by night. */
+export function home3dWindowKeyColour(colour: THREE.Color, hour: Home3dWindowHour): THREE.Color {
+    const { dusk, duskColourMix, moon } = HOME_3D.lighting.hour;
+    return colour.lerp(hourColour.set(dusk), duskColourMix * hour.sunset).lerp(hourColour.set(moon), 1 - hour.day);
+}
+
+/**
+ * Toward a room's key, unit length: up the window's shaft indoors
+ * (`home3dWindowLight`, the way its light comes), `keyPosition`'s way in
+ * the yard, which has no window.
+ */
+export function home3dKeyFrom(shell: Home3dShell): THREE.Vector3 {
+    if (!shell.outdoors) return home3dWindowLight(shell).toward;
+    const { keyPosition: from } = HOME_3D.lighting;
+    return new THREE.Vector3(from.x, from.y, from.z).normalize();
+}
+
 /** Where the key light stands and the box its shadow map covers, for one room. */
 export interface Home3dKeyShadowFrame {
     /** The point the key aims at: the middle of the room's box. */
     readonly target: { readonly x: number; readonly y: number; readonly z: number };
-    /** The key, along `HOME_3D.lighting.keyPosition`'s direction from the target. */
+    /** The key, along `home3dKeyFrom`'s direction from the target: the window's, or the yard's sun. */
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     /** The shadow camera's half extent, and its depth range from the key. */
     readonly halfExtent: number;
@@ -209,26 +254,28 @@ export interface Home3dKeyShadowFrame {
 }
 
 /**
- * The key light's shadow frame for a room: the key keeps the direction it
- * always had (`keyPosition`, towards the room), now aimed at the middle of
- * the room's box rather than the origin, and stands just outside the
- * sphere round that box, which the shadow camera's square and depth cover
- * whole, `shadow.margin` wider. The yard has no wall: its box is the
- * ground and four cells up.
+ * The key light's shadow frame for a room: the key comes the WINDOW's way
+ * in a room (`home3dKeyFrom`: parallel to the line from the opening to its
+ * patch, so its shadows run the shaft's way across the patch) and the
+ * sun's in the yard, aimed at the middle of the room's box, and stands just
+ * outside the sphere round that box, which the shadow camera's square and
+ * depth cover whole, `shadow.margin` wider. Only the direction lights: the
+ * box stays the room's, as tight as before. The yard has no wall: its box
+ * is the ground and four cells up.
  */
 export function home3dKeyShadowFrame(shell: Home3dShell): Home3dKeyShadowFrame {
-    const { keyPosition, shadow } = HOME_3D.lighting;
+    const { shadow } = HOME_3D.lighting;
+    const toward = home3dKeyFrom(shell);
     const { floor } = shell;
     const wall = HOME_3D.wallThickness;
     const height = Math.max(shell.faceHeight, HOME_3D.cellWorld * 4);
     const target = { x: floor.x, y: height / 2, z: floor.z };
     const radius = Math.hypot(floor.w + 2 * wall, floor.d + 2 * wall, height) / 2 + shadow.margin;
-    const length = Math.hypot(keyPosition.x, keyPosition.y, keyPosition.z);
     const distance = radius + 1;
     const position = {
-        x: target.x + (keyPosition.x / length) * distance,
-        y: target.y + (keyPosition.y / length) * distance,
-        z: target.z + (keyPosition.z / length) * distance,
+        x: target.x + toward.x * distance,
+        y: target.y + toward.y * distance,
+        z: target.z + toward.z * distance,
     };
     return { target, position, halfExtent: radius, near: distance - radius - shadow.margin, far: distance + radius };
 }
@@ -293,7 +340,6 @@ export class Home3dScene {
     /** The room's own light, from what is in it (`resolveRoomEffects`): a set's, a rug's or a swatch's, else none. */
     private roomLight: RoomLight | undefined;
     private readonly mood = new THREE.Color();
-    private readonly rim = new THREE.Color(HOME_3D.lighting.moon.rimColour);
     /** Scratch: the mood at the ground's share of the sky's light, so a lean keeps the fill's split. */
     private readonly moodGround = new THREE.Color();
     /** When the yard last read the clock; -Infinity forces a read. */
@@ -602,11 +648,13 @@ export class Home3dScene {
 
     /**
      * Light the room, on the rig's row for its world (`HOME_3D.lighting`):
-     * the fill, the key and ACES's exposure. In a ROOM: `indoor`'s warm
-     * light leaned toward the room's tint (`roomTint`, by its alpha times
-     * `moodMix`), so a set, a rug or the structure warms or cools the room as
-     * it does in 2D, the window's shaft turning from sun to moon, and the key
-     * (from the window's side) taking a cool moonlit rim at night. In the
+     * the fill, the key and ACES's exposure. In a ROOM: the window's light
+     * at the hour (`home3dWindowHour`: the key from sun through the sunset
+     * to moon, falling to `moonShare` by night, the fill with it), and the
+     * shaft and its patch the same; then `indoor`'s warm light leaned
+     * toward the room's tint (`roomTint`, by its alpha times `moodMix`), so
+     * a set, a rug or the structure warms or cools the room as it does in
+     * 2D. By night the lamps carry the room. In the
      * YARD: the town's light for this instant — `outdoor`'s white sun and
      * sky through the town tint, the sun going out with the night, and the
      * same tint on the unlit sign and house (the 2D plot's grade).
@@ -619,17 +667,22 @@ export class Home3dScene {
      * minutes, not frames.
      */
     private light(nowMs: number): void {
-        const { outdoorSampleMs, moodMix, moon } = HOME_3D.lighting;
+        const { outdoorSampleMs, moodMix } = HOME_3D.lighting;
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
         this.lightSampledAt = nowMs;
         const frame = this.options.outdoorLight?.() ?? NOON;
-        const day = 1 - clamp01(frame.nightStrength);
+        const hour = home3dWindowHour(frame);
+        const { day } = hour;
         this.lamps.setStrength(furnitureLightStrength(day));
         const outdoors = this.room.shell.outdoors;
         this.rig.setBlend(outdoors ? OUTDOOR : INDOOR);
         // The curve was set once (the constructor); only its exposure follows the row.
         this.stage.renderer.toneMappingExposure = this.rig.exposure;
         if (!outdoors) {
+            // The window's light at the hour: the key's colour and strength, and the fill it throws about.
+            home3dWindowKeyColour(this.key.color, hour);
+            this.key.intensity *= hour.keyShare;
+            this.fill.intensity *= hour.fillShare;
             const tint = this.roomTint(frame);
             this.mood.set(tint.colour);
             const lean = clamp01(tint.alpha * moodMix);
@@ -637,11 +690,11 @@ export class Home3dScene {
             home3dGroundShare(this.fill, this.moodGround).multiply(this.mood);
             this.fill.color.lerp(this.mood, lean);
             this.fill.groundColor.lerp(this.moodGround, lean);
-            this.key.color.lerp(this.mood, lean).lerp(this.rim, moon.rimMix * (1 - day));
+            this.key.color.lerp(this.mood, lean);
             // The unlit effects, as the 2D overlay lays the tint over them.
             this.tint.set(0xffffff).lerp(this.mood, clamp01(tint.alpha));
             this.room.setLightTint(0xffffff);
-            this.room.setDaylight(day);
+            this.room.setDaylight(day, hour.sunset);
             return;
         }
         this.mood.set(frame.tint);
