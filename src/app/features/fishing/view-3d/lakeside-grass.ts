@@ -14,6 +14,27 @@ const size = new THREE.Vector3();
 const matrix = new THREE.Matrix4();
 
 /**
+ * A camp tuft in the lake's pipeline (doc 44 §5.3, #4819): its vertex
+ * colors, the blade's darkening from root to tip, are authored linear (0.72
+ * at the root, 1.1 at the tip), and the lake reads every color as the
+ * display value it is. Read raw, the roots stood darker than the ground they
+ * grow from and the tips brighter, so the bank read darker and busier than
+ * its own land under the models on it. Each is turned into the display value
+ * it stands for, as `lakeModelLook` turns a model's color factors.
+ */
+export function lakeTuft(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+    const colors = geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (!colors) return geometry;
+    const c = new THREE.Color();
+    for (let i = 0; i < colors.count; i++) {
+        c.setRGB(colors.getX(i), colors.getY(i), colors.getZ(i)).convertLinearToSRGB();
+        colors.setXYZ(i, c.r, c.g, c.b);
+    }
+    colors.needsUpdate = true;
+    return geometry;
+}
+
+/**
  * The near bank's grass (`FISHING_3D.grass`, `lakeGrass`): the camp's
  * three tuft variants, one instanced draw each, on the camp's grass
  * material (its wind, each variant's sway weight, and its own uniforms:
@@ -42,7 +63,7 @@ export class LakesideGrass {
         this.max = variants.map(() => 0);
         this.meshes = variants.map((shape, v) => {
             const capacity = Math.max(1, tufts.filter(t => t.variant === v).length);
-            const mesh = new THREE.InstancedMesh(grassTuft(9 + v, shape), this.material, capacity);
+            const mesh = new THREE.InstancedMesh(lakeTuft(grassTuft(9 + v, shape)), this.material, capacity);
             mesh.name = `lake-grass:${shape.name}`;
             mesh.count = 0;
             mesh.visible = false;

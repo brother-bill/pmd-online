@@ -22,6 +22,16 @@ import tseslint from 'typescript-eslint';
 import { libraryBoundaryPatterns } from '../../../scripts/eslint/library-boundary.mjs';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// The probe sources below are lint fixtures, not imports. Their specifiers
+// are assembled from parts so the superproject's undeclared-imports scan
+// (scripts/turbo-task-graph.test.mjs, a regex over `from '<specifier>'`)
+// does not read them as this package importing @singularity/contracts or
+// @singularity/auth-contract, which it never does.
+const scoped = name => ['@singularity', name].join('/');
+const CONTRACTS = scoped('contracts');
+const PMD_CONTRACTS = scoped('pmd-contracts');
+const AUTH_CONTRACT = scoped('auth-contract');
 const eslint = new ESLint({ cwd: APP });
 
 async function severity(file, rule) {
@@ -74,16 +84,16 @@ describe('eslint.config.mjs', () => {
                 },
             });
             for (const code of [
-                "import { x } from '@singularity/contracts';",
-                "import type { X } from '@singularity/contracts';",
-                "import { provideApi } from '@singularity/contracts/angular';",
-                "export { y } from '@singularity/contracts/analytics-events';",
+                `import { x } from '${CONTRACTS}';`,
+                `import type { X } from '${CONTRACTS}';`,
+                `import { provideApi } from '${CONTRACTS}/angular';`,
+                `export { y } from '${CONTRACTS}/analytics-events';`,
             ]) {
                 const [result] = await probe.lintText(code, { filePath: join(APP, 'probe.ts') });
                 assert.deepEqual(result.messages.map(m => m.ruleId), ['no-restricted-imports'], code);
             }
             const [allowed] = await probe.lintText(
-                "import { pmdSave } from '@singularity/pmd-contracts'; import { getCurrentUser } from '@singularity/auth-contract';",
+                `import { pmdSave } from '${PMD_CONTRACTS}'; import { getCurrentUser } from '${AUTH_CONTRACT}';`,
                 { filePath: join(APP, 'probe.ts') },
             );
             assert.deepEqual(allowed.messages, []);

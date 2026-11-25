@@ -197,3 +197,4 @@ before the freeze may show another frame of its Idle.
   Medium and up, a sky that meets the haze (after-atmosphere/, with the
   Forest's befores in before-atmosphere/).
 - [falls.md](falls.md): the Spring's falls move, with mist and foam at the foot (before-falls/, after-falls/).
+- [fire-followup.md](fire-followup.md): a cluster of fires held warm at night, and the small flames' rows checked by eye (fire-followup/).

@@ -50,7 +50,7 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { Home3dStrips } from '../home/home-3d-strip';
 import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
-import { CampFire, CampLazyFireVfx, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
+import { CampFire, campFireCrowd, CampLazyFireVfx, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
@@ -1306,6 +1306,8 @@ export class Camp3dProps {
     stepFires(seconds: number, reducedMotion: boolean): void {
         if (this.disposed) return;
         this.flames?.step(this.stands.values(), seconds, reducedMotion);
+        // After the flames moved each fire onto its wood: who stands near whom.
+        campFireCrowd(this.fires);
         for (const fire of this.fires) fire.step(seconds, reducedMotion);
     }
 
