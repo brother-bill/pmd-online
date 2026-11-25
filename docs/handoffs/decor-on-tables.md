@@ -147,3 +147,14 @@ table, not walkable, not yard-only, not a garden bed, and not a host itself.
 - With `perchedPlacement`, `layerAllowed`, the load and the sanitizer forced
   back to today's behavior, 13 of the new specs fail; the controls (an old
   save, a floor doll) pass.
+
+## Verification
+
+From `apps/pmd-online/`, all on 2026-11-25:
+
+- `pnpm run test:dir src/app/shared` and `pnpm run test:dir src/app/features/home`: green after the changes above (the first runs found the equivalence fuzz and three lamp-on-table specs, fixed as described).
+- `pnpm run i18n:state -- --check`: clean. `pnpm run validate:story-keys`: exit 0.
+- `pnpm exec eslint . --no-cache`: 0 errors (142 warnings, none in files touched here).
+- `pnpm run typecheck`: exit 0.
+- `pnpm run test`: exit 0, one worker (the box's memory). Its reporter printed no failure.
+- `pnpm run lint:spelling`: exit 0, run after this note was written.
