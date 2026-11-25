@@ -50,7 +50,7 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { Home3dStrips } from '../home/home-3d-strip';
 import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
-import { CampFire, CampLazyFireVfx, type CampFireVfxChunk } from './camp-3d-fire-host';
+import { CampFire, CampLazyFireVfx, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
@@ -525,6 +525,8 @@ export class Camp3dProps {
     private fireSeed = 0;
     /** The fires' particles, their own chunk: asked for once a setting lights a standing fire (`fireVfxSettled`). */
     private readonly fireVfx: CampLazyFireVfx;
+    /** The yard's small flames (torches, lanterns, a candle), the effects chunk's once it lands. */
+    private flames: CampPieceFlamesLayer | null = null;
     /** The fires' live preset, hour and viewport, for a fire a restage builds (`buildStand`). */
     private fireSettings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private fireTime: CampTimeOfDay | CampTimeBlend | null = null;
@@ -629,8 +631,13 @@ export class Camp3dProps {
     ) {
         this.group.name = 'camp-3d-props';
         // Every fire standing or waiting when the effects land takes its particles then.
+        // …and the yard's small flames start, every placed fire's anchor with them (`camp-3d-piece-flames.ts`).
         this.fireVfx = new CampLazyFireVfx(options.vfx ?? null, chunk => {
-            if (!this.disposed) for (const fire of this.allFires()) fire.addParticles(chunk);
+            if (this.disposed) return;
+            for (const fire of this.allFires()) fire.addParticles(chunk);
+            const flames = (this.flames = chunk.campPieceFlames());
+            if (this.fireSettings) flames.applyGraphics(this.fireSettings);
+            this.group.add(flames.mesh);
         });
         this.decalGround = { relief: campDecalRelief(field) };
         const alive = () => !this.disposed;
@@ -893,6 +900,7 @@ export class Camp3dProps {
         this.standingCache = null;
         this.lamps = this.standingLamps();
         this.layBlobs();
+        this.wantVfx();
         this.options.restood?.({ fires });
     }
 
@@ -1296,7 +1304,9 @@ export class Camp3dProps {
 
     /** Each campfire's flicker and particles, this draw. */
     stepFires(seconds: number, reducedMotion: boolean): void {
-        if (!this.disposed) for (const fire of this.fires) fire.step(seconds, reducedMotion);
+        if (this.disposed) return;
+        this.flames?.step(this.stands.values(), seconds, reducedMotion);
+        for (const fire of this.fires) fire.step(seconds, reducedMotion);
     }
 
     /**
@@ -1329,7 +1339,8 @@ export class Camp3dProps {
         let changed = false;
         for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
         for (const { fire } of this.pending.values()) fire?.applyGraphics(settings);
-        if (this.allFires().length) this.fireVfx.want(settings);
+        this.flames?.applyGraphics(settings);
+        this.wantVfx();
         return changed;
     }
 
@@ -1352,6 +1363,11 @@ export class Camp3dProps {
         for (const fire of this.allFires()) fire.setViewport(heightPx, fovDeg);
     }
 
+    /** The effects chunk, asked for while a fire or a flickering lamp (a flame) stands. */
+    private wantVfx(): void {
+        if (this.fireSettings && (this.allFires().length || this.lamps.some(lamp => lamp.light.flicker))) this.fireVfx.want(this.fireSettings);
+    }
+
     /** The fires standing and those a restage's rebuilds carry. */
     private allFires(): CampFire[] {
         const waiting = [...this.pending.values()].flatMap(stand => (stand.fire ? [stand.fire] : []));
@@ -1360,12 +1376,12 @@ export class Camp3dProps {
 
     /** The fires' points and glow: not surfaces, so GTAO's normal pass must not see them. */
     fireMeshes(): readonly THREE.Object3D[] {
-        return this.fires.flatMap(fire => fire.hiddenFromAo);
+        return [...this.fires.flatMap(fire => fire.hiddenFromAo), ...(this.flames ? [this.flames.mesh] : [])];
     }
 
     /** The draws the fires cost now. */
     fireDrawCalls(): number {
-        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, 0);
+        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, this.flames?.drawCalls ?? 0);
     }
 
     /** The yard's pieces that give light, each where its light sits, a burning one marked (`Camp3dLights`). */
@@ -1569,6 +1585,7 @@ export class Camp3dProps {
         this.modelRest.clear();
         for (const fire of this.allFires()) fire.dispose();
         this.fires.length = 0;
+        this.flames?.dispose();
         this.fireVfx.dispose();
         this.stands.clear();
         this.pending.clear();

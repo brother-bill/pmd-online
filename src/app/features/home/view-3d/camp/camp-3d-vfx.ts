@@ -8,6 +8,7 @@ import { CampSmokeColumn } from './camp-3d-smoke';
 import type { CampTimeBlend } from './camp-time-of-day';
 
 export { FIRE_COLOURS } from './camp-3d-flame';
+export { campPieceFlames } from './camp-3d-piece-flames';
 
 /**
  * The camp's 3D effects chunk: asked for by `Camp3dScene.loadVfx` the first
