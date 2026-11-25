@@ -5,7 +5,8 @@ import { BALANCE } from '../../config/balance.config';
 import { FURNITURE_MATERIAL_GRADES, type FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import type { ModelRow } from '../../config/model-registry';
 import { MATERIAL_GRADE_KEY, materialGradeOf } from './material-grade';
-import { createGltfParser, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { createGltfParser, matteModel, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { STAGE_MODEL_MATERIAL } from './stage-look';
 
 const CDN = 'https://cdn.test/';
 const REGISTRY: Record<string, ModelRow> = {
@@ -185,6 +186,76 @@ describe('PmdModelLibrary', () => {
         expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
         expect(texture.generateMipmaps).toBe(true);
         expect(material.flatShading).toBe(false);
+    });
+
+    describe('the stage material rule (#4819, doc 79 §8)', () => {
+        it("holds every model to the stage's numbers as its file loads: the audit's metalness 0, roughness 0.9 comes out matte", async () => {
+            expect(STAGE_MODEL_MATERIAL).toEqual({ maxMetalness: 0, minRoughness: 1 });
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material, texture } = library(fetch);
+            material.metalness = 0;
+            material.roughness = 0.9;
+            const placed = await lib.load('tree', new THREE.Object3D());
+            expect((placed.children[0].children[0] as THREE.Mesh).material).toBe(material);
+            expect(material.metalness).toBe(0);
+            expect(material.roughness).toBe(1);
+            // The color map is the file's, smooth as ever.
+            expect(material.map).toBe(texture);
+            expect(texture.magFilter).toBe(THREE.LinearFilter);
+        });
+
+        it('leaves a metal row as authored', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material } = library(fetch, { registry: { ...REGISTRY, tree: { ...REGISTRY['tree'], metal: true } } });
+            material.metalness = 1;
+            material.roughness = 0.3;
+            await lib.load('tree', new THREE.Object3D());
+            expect(material.metalness).toBe(1);
+            expect(material.roughness).toBe(0.3);
+        });
+
+        it("drops sudowoodo_stand's packed metal-rough map and frees it, and keeps its normal map", () => {
+            const packed = new THREE.Texture();
+            const normal = new THREE.Texture();
+            const map = new THREE.Texture();
+            const freed = vi.fn();
+            packed.addEventListener('dispose', freed);
+            const material = new THREE.MeshStandardMaterial({ map, normalMap: normal, metalnessMap: packed, roughnessMap: packed, metalness: 1, roughness: 1 });
+            const version = material.version;
+            const root = new THREE.Group();
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+            matteModel(root);
+            expect([material.metalness, material.roughness]).toEqual([0, 1]);
+            expect(material.metalnessMap).toBeNull();
+            expect(material.roughnessMap).toBeNull();
+            expect(material.normalMap).toBe(normal);
+            expect(material.map).toBe(map);
+            expect(material.version).toBeGreaterThan(version);
+            expect(freed).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a dropped map another material of the file still holds, and leaves non-PBR materials alone', () => {
+            const packed = new THREE.Texture();
+            const freed = vi.fn();
+            packed.addEventListener('dispose', freed);
+            const lambert = new THREE.MeshLambertMaterial({ map: packed });
+            const root = new THREE.Group();
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(), [new THREE.MeshStandardMaterial({ roughnessMap: packed, roughness: 0.5 }), lambert]));
+            matteModel(root);
+            expect(freed).not.toHaveBeenCalled();
+            expect(lambert.map).toBe(packed);
+        });
+
+        it('clamps to any rule it is given: a metalness cap keeps its map, a floor of 0 keeps the roughness map', () => {
+            const metal = new THREE.Texture();
+            const rough = new THREE.Texture();
+            const material = new THREE.MeshStandardMaterial({ metalnessMap: metal, roughnessMap: rough, metalness: 0.8, roughness: 0.2 });
+            const root = new THREE.Mesh(new THREE.BoxGeometry(), material);
+            matteModel(root, { maxMetalness: 0.5, minRoughness: 0 });
+            expect([material.metalness, material.roughness]).toEqual([0.5, 0.2]);
+            expect(material.metalnessMap).toBe(metal);
+            expect(material.roughnessMap).toBe(rough);
+        });
     });
 
     describe('color grades (#4820 part 2)', () => {
