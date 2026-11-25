@@ -3,6 +3,7 @@ import PERSPECTIVE_PICKS from '../../../../docs/art/perspective-redraw-2026-10/s
 import { BALANCE } from './balance.config';
 import {
     FURNITURE_REGISTRY,
+    PERCH_ROW_IDS,
     allowedRotations,
     furniturePrice,
     getFurnitureDef,
@@ -28,6 +29,9 @@ import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.js
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home-draw/furniture-draw';
 import { furniture3dKind } from '../lib/home-layout/furniture-3d-kind';
+import { surfaceSlotsOf } from '../lib/home-layout/placement';
+import { isGardenPiece } from '../lib/home-snapshot/placement-pose';
+import { roomModelId } from './model-registry';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../../features/home/lib/projection-audit';
 import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
 import { CRAFTING_V2_PIECES, STARTER_TENT_IDS } from '../../../testing/crafting-v2-art';
@@ -471,6 +475,59 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
                 expect(def.layer, def.id).toBe('object');
             }
             if (def.table) expect(def.layer, def.id).toBe('object');
+        }
+    });
+});
+
+describe('small decor on a top (#4859, perch rows)', () => {
+    const all = Object.values(FURNITURE_REGISTRY);
+
+    it('marks exactly the rows PERCH_ROWS names', () => {
+        expect(all.filter(def => def.perch).map(def => def.id).sort()).toEqual([...PERCH_ROW_IDS].sort());
+        for (const id of PERCH_ROW_IDS) expect(getFurnitureDef(id), id).toBeDefined();
+    });
+
+    it("holds every perch row to the owner's rule (Q5): small 1×1 decor with a model, not a seat, a garden piece or a station", () => {
+        for (const id of PERCH_ROW_IDS) {
+            const def = getFurnitureDef(id)!;
+            expect(def.layer, id).toBe('object');
+            expect(def.footprint, id).toEqual({ w: 1, h: 1 });
+            expect(['decor', 'small'], id).toContain(def.size);
+            expect(roomModelId(id), id).not.toBeNull();
+            expect(def.category, id).not.toBe('seating');
+            expect(def.interact, id).toBeUndefined();
+            expect(def.station, id).toBeUndefined();
+            expect(def.table, id).toBeUndefined();
+            expect(def.walkable, id).toBeUndefined();
+            expect(def.yardOnly, id).toBeUndefined();
+            expect(isGardenPiece(id), id).toBe(false);
+            // A piece that is itself a top does not go on one.
+            expect(surfaceSlotsOf(def), id).toBe(0);
+        }
+    });
+
+    it('takes in the kinds the rule names: dolls, trophies, globes, plush, table lamps and the clay vase', () => {
+        // Every doll and every trophy (the trophy shelf is their host, not one of them).
+        const named = /^(doll|trophy)_(?!shelf$)/;
+        for (const def of all) {
+            if (named.test(def.id)) expect(def.perch, def.id).toBe(true);
+        }
+        for (const id of ['explorer_globe', 'extra_globe_blue', 'toys_plush', 'lamp', 'glass_lamp', 'clay_vase']) {
+            expect(getFurnitureDef(id)!.perch, id).toBe(true);
+        }
+    });
+
+    it('gives a top to every standing table, desk, counter, bookcase and shelf', () => {
+        // The side table's top is its own lamp's (`FURNITURE_3D_HEIGHTS.notTables`).
+        const named = /(^|_)(table|desk|counter|bookcase|bookshelf|shelf)(_|$)/;
+        for (const def of all) {
+            if (def.layer !== 'object' || !named.test(def.id) || def.id === 'extra_side_table_lamp') continue;
+            expect(surfaceSlotsOf(def), def.id).toBeGreaterThan(0);
+        }
+        // A shelf counts its top only: one slot a cell, never the shelves inside its art.
+        for (const id of ['extra_bookcase_tall', 'chart_bookcase_corner', 'gummi_jar_shelf']) {
+            const def = getFurnitureDef(id)!;
+            expect(def.surfaceSlots, id).toBe(def.footprint.w * def.footprint.h);
         }
     });
 });

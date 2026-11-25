@@ -1,11 +1,14 @@
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { AnimatedPropHandle } from '../../dungeon/lib/sheets/animated-prop';
 import { AMBIENT_DEPTH } from '../../../core/scenes/hub-props/hub-ambient-props';
 import {
     CELL_PX,
     propDepth,
+    quarterTurnBox,
     type RoomOrigin,
 } from '../../../shared/lib/home-draw/furniture-draw';
+import { surfaceHostAt } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { drawPlacedItem, type ShadowArt, type SparkleArt } from './placed-props';
 import type { FlowerStripSway } from './flower-strip-sway';
@@ -114,6 +117,29 @@ export function yardPropDepth(def: FurnitureDef, bottomRow: number): number {
 }
 
 /**
+ * Depth for one piece in a yard `room`: `yardPropDepth`, except a piece on a
+ * host's top (`layer: 'surface'`: a surface row, or a perched one, #4859).
+ * That one sorts on its HOST's bottom row, a hair in front of the host, as
+ * the interior sorts it: a vase on the back half of a 2×2 table stands on a
+ * row above the table's bottom row, and its own row would tuck it behind
+ * the table it stands on.
+ */
+export function yardPieceDepth(room: RoomLayout, def: FurnitureDef, item: PlacedItem, bottomRow: number): number {
+    if (item.layer === 'surface') {
+        const host = surfaceHostAt(room, { x: Math.floor(item.x), y: Math.floor(item.y) });
+        const hostDef = host ? getFurnitureDef(host.furnitureId) : undefined;
+        if (host && hostDef) {
+            const drawn = quarterTurnBox(hostDef, host);
+            return propDepth(AMBIENT_DEPTH, drawn.y + drawn.h - 1) + SURFACE_TIE_BREAK;
+        }
+    }
+    return yardPropDepth(def, bottomRow);
+}
+
+/** In front of its host, and still behind a walker level with both (`WALKER_TIE_BREAK`). */
+const SURFACE_TIE_BREAK = 0.001;
+
+/**
  * Depth for the STRUCTURE standing on the yard (doc 33 §3, W5a).
  *
  * A house is a tall yard prop that the player did not place: its feet are on
@@ -165,8 +191,8 @@ export function buildYardSet(options: YardSetOptions): YardSet {
         objects = [];
     };
 
-    const depthFor = (def: FurnitureDef, _item: PlacedItem, bottomRow: number): number =>
-        yardPropDepth(def, bottomRow);
+    const depthFor = (def: FurnitureDef, item: PlacedItem, bottomRow: number): number =>
+        yardPieceDepth(room, def, item, bottomRow);
 
     const draw = () => {
         for (const item of room.placed) {

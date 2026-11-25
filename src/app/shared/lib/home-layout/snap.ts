@@ -1,8 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import type { FurnitureDef } from '../../config/furniture-registry';
+import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import { isGardenPiece, quantizeTile } from '../home-snapshot/placement-pose';
-import { EXTERIOR_ID, boxesOverlap, footprintBox, surfaceSlotsOf, validatePlacement } from './placement';
+import { EXTERIOR_ID, boxesOverlap, footprintBox, perchedPlacement, surfaceSlotsOf, validatePlacement } from './placement';
 import type { FootprintBox, PlacedItem, PlacementContext, Pose, RoomLayout } from './placement';
 
 /**
@@ -23,7 +23,9 @@ import type { FootprintBox, PlacedItem, PlacementContext, Pose, RoomLayout } fro
  *   a piece edge on nearly every grid line, and pulling toward all of them
  *   would turn Free back into Snap;
  * - for a surface piece, the box edges of the host it is over, from inside
- *   (a vase aligned with the table's edge, never hung off it).
+ *   (a vase aligned with the table's edge, never hung off it). A `perch`
+ *   row over a host snaps as a surface piece there (#4859), and the
+ *   snapped pose stands where `perchedPlacement` puts it.
  *
  * The snapped pose is kept only when `validatePlacement` accepts it; any
  * refusal returns the pose as pointed, so a snap never turns a fit into a
@@ -62,13 +64,15 @@ export function snapFreePose<P extends Pose>(
     if (isGardenPiece(def.id)) return pose;
     const box = footprintBox(def, pose);
     const reach = BALANCE.homeFreeSnapTiles;
-    const xLines = targetLines(room, def, box, movingId, 'x', reach);
-    const yLines = targetLines(room, def, box, movingId, 'y', reach);
+    // A perch row over a host is snapping onto its top (#4859).
+    const layer: FurnitureLayer = def.perch && def.layer === 'object' && hostOf(room, box, movingId) ? 'surface' : def.layer;
+    const xLines = targetLines(room, layer, box, movingId, 'x', reach);
+    const yLines = targetLines(room, layer, box, movingId, 'y', reach);
     const dx = nearestPull({ start: box.x, size: box.w }, xLines, reach);
     const dy = nearestPull({ start: box.y, size: box.h }, yLines, reach);
     if (dx === 0 && dy === 0) return pose;
     const snapped: P = { ...pose, x: quantizeTile(pose.x + dx), y: quantizeTile(pose.y + dy) };
-    const candidate: PlacedItem = {
+    const candidate: PlacedItem = perchedPlacement(room, {
         instanceId: movingId ?? `${def.id}-snap`,
         furnitureId: def.id,
         layer: def.layer,
@@ -76,7 +80,7 @@ export function snapFreePose<P extends Pose>(
         y: snapped.y,
         rot: snapped.rot,
         ...(snapped.heading !== undefined ? { heading: snapped.heading } : {}),
-    };
+    }, movingId);
     const verdict = validatePlacement({ ...rules, room, movingInstanceId: movingId }, candidate);
     return verdict.ok ? snapped : pose;
 }
@@ -95,7 +99,7 @@ interface Line {
 /** The lines a box may be pulled onto along `axis`, in a fixed order (ties go to the first). */
 function targetLines(
     room: RoomLayout,
-    def: FurnitureDef,
+    layer: FurnitureLayer,
     box: FootprintBox,
     movingId: string | undefined,
     axis: 'x' | 'y',
@@ -108,11 +112,11 @@ function targetLines(
     } else {
         // Indoors the top row is the wall: a wall piece hangs from its top
         // edge, and everything else stands with its back to the wall line.
-        if (exterior || def.layer === 'wall') lines.push({ at: 0, lead: true, trail: false });
-        if (!exterior && def.layer !== 'wall') lines.push({ at: 1, lead: true, trail: false });
+        if (exterior || layer === 'wall') lines.push({ at: 0, lead: true, trail: false });
+        if (!exterior && layer !== 'wall') lines.push({ at: 1, lead: true, trail: false });
         lines.push({ at: room.h, lead: false, trail: true });
     }
-    if (def.layer === 'surface') {
+    if (layer === 'surface') {
         const host = hostOf(room, box, movingId);
         if (host) {
             const [start, size] = axis === 'x' ? [host.x, host.w] : [host.y, host.h];
@@ -120,7 +124,7 @@ function targetLines(
         }
     }
     for (const item of room.placed) {
-        if (item.layer !== def.layer || item.instanceId === movingId) continue;
+        if (item.layer !== layer || item.instanceId === movingId) continue;
         const other = getFurnitureDef(item.furnitureId);
         if (!other) continue;
         const theirs = footprintBox(other, item);
