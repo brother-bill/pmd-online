@@ -227,3 +227,22 @@ From `apps/pmd-online/`, on this branch:
   passed alone, and the full suite passed on the quiet box after.
 - `pnpm run lint:spelling` passes with this note.
 - No e2e spec was changed or run.
+
+### Verification on today's `main` (job 6978)
+
+From `apps/pmd-online/`, on the merged tree with the chunk work:
+
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 44 files, 1,110
+  tests, green. That includes the chunk spec at 178,969 B under the
+  unchanged 175 KB cap, and the biome, clumps, cover and wild flowers
+  specs.
+- `pnpm run typecheck` passes. `pnpm run lint` passes, and so does
+  `eslint src/app/features/home --no-cache` (exported types changed).
+- `pnpm run test`, the full suite: 1,672 files passed and 1 failed, with
+  31,482 tests passed, 1 failed and 17 skipped. The failure was
+  `src/testing/restaurant-sync.spec.ts`'s host-leaves test, which timed
+  out at 5 s under the full run's load. It passes alone (20 of 20), and
+  nothing here touches it.
+- No captures retaken: the plants, their order and the draws are the same,
+  so the pictures above still show this tree.
+- `pnpm run lint:spelling` passes with this note.
