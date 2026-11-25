@@ -107,16 +107,10 @@ table, not walkable, not yard-only, not a garden bed, and not a host itself.
 
 ## Not done
 
-- **The wire drops the stamp.** `HomePlacementSchema` (pmd-contracts) strips
-  `rules`, so a visitor's snapshot and a friend plot's saved layout carry a
-  perched piece's `layer: 'surface'` but not its `rules: 2`. This build
-  restamps it on read. A build from before perching reads it as an object on
-  the table's cell, drawn overlapping the table. Nothing is evicted, because
-  a visit is read-only and plots never reconcile. Adding `rules` to the
-  contract is a pmd-contracts change outside this repository; proposed as a
-  follow-up ticket.
-- No es or ja line for "Fits here, on top." yet; the translation state
-  records it as missing.
+- ~~The wire drops the stamp.~~ Fixed by #4876
+  (`docs/handoffs/placement-rules-on-the-wire.md`): `HomePlacementSchema`
+  carries `rules`, and the client restamps only a perched row stored without
+  one. "Fits here, on top." has its es and ja lines since then too.
 - No e2e spec: every new behavior is the rules, the store and pure readers,
   covered by unit specs.
 
