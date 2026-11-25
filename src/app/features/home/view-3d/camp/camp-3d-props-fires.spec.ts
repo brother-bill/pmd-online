@@ -270,3 +270,37 @@ describe('every placed fire burns (2026-11-25)', () => {
         props.dispose();
     });
 });
+
+describe('a cluster of placed fires stays warm at night (the fire follow-up, 2026-11-25)', () => {
+    /** Each burning fire's point light, in the yard's order. */
+    const fireLights = (props: Camp3dProps) => {
+        const lights: THREE.PointLight[] = [];
+        props.group.traverse(object => {
+            if (object instanceof THREE.PointLight && object.parent?.name === 'camp-3d-fire') lights.push(object);
+        });
+        return lights;
+    };
+    const night = CAMP_3D_VFX.fire.light.intensity * CAMP_3D_VFX.fire.timeFactor.night * 0.9;
+
+    it('holds four campfires packed by the leader to the cap, and leaves two far apart as they were', async () => {
+        const packed: RoomLayout = { ...EMPTY, placed: [item('campfire', 0, 0), item('campfire', 1, 0), item('campfire', 0, 1), item('campfire', 1, 1)] };
+        const apart: RoomLayout = { ...EMPTY, placed: [item('campfire', 0, 0), item('campfire', 5, 5)] };
+        for (const [yard, crowded] of [[packed, true], [apart, false]] as const) {
+            const props = await litProps(yard);
+            props.setFireTime('night');
+            // Reduced motion: the flicker held at 0.9, so the light is the factor alone.
+            props.stepFires(20, true);
+            const lights = fireLights(props);
+            expect(lights).toHaveLength(yard.placed.length);
+            for (const light of lights) {
+                if (crowded) expect(light.intensity).toBeLessThan(night * 0.75);
+                else expect(light.intensity).toBeCloseTo(night, 9);
+            }
+            // By day the packed four burn as they did.
+            props.setFireTime('day');
+            props.stepFires(21, true);
+            for (const light of fireLights(props)) expect(light.intensity).toBeCloseTo(CAMP_3D_VFX.fire.light.intensity * CAMP_3D_VFX.fire.timeFactor.day * 0.9, 9);
+            props.dispose();
+        }
+    });
+});
