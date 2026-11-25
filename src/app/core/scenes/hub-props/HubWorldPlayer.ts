@@ -185,6 +185,12 @@ export class HubWorldPlayer {
         // position to the sprite after the update phase, so copying during
         // 'update' leaves the shadow a frame behind (visible stutter).
         this.lifetime.listen(this.scene.events, 'postupdate', () => this.syncShadow());
+        // A click walk's last step is held to what one physics step may
+        // cover, step by step (`clampSteerStep`): see `steerSpeed`.
+        // 'worldstep' is `Phaser.Physics.Arcade.Events.WORLD_STEP`, emitted
+        // after every fixed step with its length in seconds.
+        const world = this.scene.physics?.world;
+        if (typeof world?.on === 'function') this.lifetime.listen(world, 'worldstep', (stepSeconds: number) => this.clampSteerStep(stepSeconds));
 
         // Mark as initialized
         this.isInitialized = true;
@@ -289,6 +295,21 @@ export class HubWorldPlayer {
      * is, and by anything that takes input away (a dialog, a cutscene).
      */
     public autoWalk?: WalkerSteer;
+    /**
+     * The pace this frame's click-walk velocity was steered at, or 0 when
+     * the velocity is not a click walk's (a key, the stick, standing).
+     *
+     * A click walk ended up to a frame's walk off its spot, or never ended
+     * and stopped as stuck (the 3D room's two-cells-left click, 7-10 px off
+     * on every e2e run, 2026-11-25): the velocity set in `update` is spent
+     * by the NEXT frame's physics, in however many fixed steps that frame
+     * holds, so a step sized by this frame's `delta` overshot whenever the
+     * next frame ran longer, and swung back past the spot again. So the
+     * steer is sized to ONE physics step, and after every step the world
+     * takes, a step that would carry the walker past the corner it is
+     * walking at is shortened to land on it.
+     */
+    private steerSpeed = 0;
 
     private update(time?: number, delta?: number) {
         if (!this.isInitialized) return;
@@ -301,6 +322,7 @@ export class HubWorldPlayer {
         }
         if (!this.sprite.body) return;
 
+        this.steerSpeed = 0;
         if (this.inputLocked || this.isUiCaptured?.()) {
             this.autoWalk?.cancel();
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -351,11 +373,12 @@ export class HubWorldPlayer {
         if (this.velocity.x !== 0 || this.velocity.y !== 0) {
             this.autoWalk?.cancel();
         } else if (this.autoWalk?.active) {
-            const stepPx = speed * ((delta ?? 1000 / 60) / 1000);
-            const steer = this.autoWalk.steer({ x: this.sprite.x, y: this.sprite.y }, stepPx, time ?? this.scene.time?.now ?? Date.now());
+            const stepPx = speed * (this.physicsStepMs(delta) / 1000);
+            const steer = this.autoWalk.steer(this.livePosition(body), stepPx, time ?? this.scene.time?.now ?? Date.now());
             if (steer) {
                 this.velocity.x = steer.x;
                 this.velocity.y = steer.y;
+                this.steerSpeed = speed;
             }
         }
 
@@ -386,6 +409,54 @@ export class HubWorldPlayer {
         } else if (Date.now() >= this.oneShotAnimUntil) {
             this.setIdle();
         }
+    }
+
+    /**
+     * How long the step that spends this frame's velocity is, ms: one fixed
+     * physics step (Arcade's `fps`, 60 by default), or the frame's own
+     * `delta` for a world that steps by the frame (or none, in a spec).
+     */
+    private physicsStepMs(delta?: number): number {
+        const world = this.scene.physics?.world as { fixedStep?: boolean; fps?: number } | undefined;
+        if (world && world.fixedStep !== false && world.fps && world.fps > 0) return 1000 / world.fps;
+        return delta ?? 1000 / 60;
+    }
+
+    /**
+     * Where the walker stands NOW, sprite px. Arcade steps the body on
+     * 'update', before this player's listener, and only writes the sprite
+     * in 'postupdate', so in between the sprite is a frame's walk behind
+     * the body. The body's travel since the frame began is added back.
+     */
+    private livePosition(body: Phaser.Physics.Arcade.Body): { x: number; y: number } {
+        const moved = body.position && body.prevFrame
+            ? { x: body.position.x - body.prevFrame.x, y: body.position.y - body.prevFrame.y }
+            : { x: 0, y: 0 };
+        return { x: this.sprite.x + moved.x, y: this.sprite.y + moved.y };
+    }
+
+    /**
+     * After each physics step, while a click walk steers: if the next step
+     * at the steered pace would carry the walker past the point it walks at
+     * (`WalkerSteer.aim`), shorten it to land there (`steerSpeed`).
+     */
+    private clampSteerStep(stepSeconds: number): void {
+        if (this.steerSpeed <= 0 || !this.autoWalk?.active || !this.sprite?.body) return;
+        const aim = this.autoWalk.aim;
+        if (!aim) return;
+        const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+        const at = this.livePosition(body);
+        const dx = aim.x - at.x;
+        const dy = aim.y - at.y;
+        const d = Math.hypot(dx, dy);
+        const reach = this.steerSpeed * stepSeconds;
+        if (d >= reach) return;
+        if (d < 1e-6) {
+            body.setVelocity(0, 0);
+            return;
+        }
+        // Speed that covers exactly `d` in one step: d / stepSeconds.
+        body.setVelocity((dx / d) * (d / stepSeconds), (dy / d) * (d / stepSeconds));
     }
 
     /**

@@ -33,14 +33,11 @@ export interface LakePalette {
     readonly discSize: number;
     readonly deep: Rgb;
     readonly shallow: Rgb;
-    readonly foam: Rgb;
     readonly hemiSky: Rgb;
     readonly hemiGround: Rgb;
     /** Multiples of PI: three's Lambert divides irradiance by PI. */
     readonly hemiIntensity: number;
     readonly sunIntensity: number;
-    /** Multiplies the leader billboard (F3D-2). */
-    readonly spriteTint: Rgb;
     readonly fogNear: number;
     readonly fogFar: number;
     readonly specular: number;
@@ -69,12 +66,10 @@ const DAY: LakePalette = {
     discSize: 0.0008,
     deep: [0.04, 0.2, 0.33],
     shallow: [0.14, 0.46, 0.5],
-    foam: [0.95, 0.97, 1],
     hemiSky: [0.8, 0.88, 1],
     hemiGround: [0.45, 0.4, 0.3],
     hemiIntensity: 0.5,
     sunIntensity: 0.75,
-    spriteTint: [1, 1, 1],
     fogNear: 60,
     fogFar: 190,
     specular: 1.4,
@@ -97,12 +92,10 @@ const DUSK: LakePalette = {
     discSize: 0.0013,
     deep: [0.07, 0.1, 0.2],
     shallow: [0.24, 0.24, 0.32],
-    foam: [0.98, 0.8, 0.66],
     hemiSky: [0.86, 0.62, 0.56],
     hemiGround: [0.32, 0.22, 0.2],
     hemiIntensity: 0.42,
     sunIntensity: 0.72,
-    spriteTint: [1, 0.86, 0.76],
     fogNear: 50,
     fogFar: 180,
     specular: 1.7,
@@ -125,12 +118,10 @@ const DAWN: LakePalette = {
     discSize: 0.0011,
     deep: [0.08, 0.17, 0.3],
     shallow: [0.28, 0.38, 0.46],
-    foam: [0.98, 0.93, 0.9],
     hemiSky: [0.84, 0.8, 0.88],
     hemiGround: [0.38, 0.34, 0.3],
     hemiIntensity: 0.46,
     sunIntensity: 0.6,
-    spriteTint: [1, 0.93, 0.9],
     fogNear: 34,
     fogFar: 160,
     specular: 1.3,
@@ -149,12 +140,10 @@ const NIGHT: LakePalette = {
     discSize: 0.0018,
     deep: [0.01, 0.03, 0.07],
     shallow: [0.03, 0.09, 0.13],
-    foam: [0.45, 0.52, 0.65],
     hemiSky: [0.35, 0.42, 0.7],
     hemiGround: [0.1, 0.1, 0.14],
     hemiIntensity: 0.22,
     sunIntensity: 0.3,
-    spriteTint: [0.58, 0.64, 0.86],
     fogNear: 40,
     fogFar: 170,
     specular: 0.9,
@@ -242,6 +231,14 @@ export const FISHING_3D = {
         specularFresnelFloor: 0.12,
         /** …and no glint adds more than this to a channel, so it never clips to a white sheet. */
         specularMax: 0.85,
+        /**
+         * The shore's foam, in the day's light. Every stop's foam is this in
+         * that stop's light (`lakeFoam`: the light on the flat sand there
+         * over the day's), as the sprites take theirs (#4819). Until then
+         * each palette had a foam of its own, and after dark the foam line
+         * stood three to four times as bright as the sand it laps.
+         */
+        foam: [0.95, 0.97, 1] as Rgb,
         /** Plane size and segments (doc 44 §6); the ladder's step 3 is 96. */
         size: 300,
         segments: 150,
@@ -402,6 +399,37 @@ export const FISHING_3D = {
         footprint: 0.32,
         /** A rejected scatter draw is tried again this many times, then left out. */
         scatterTries: 60,
+    },
+    /**
+     * What grounds a thing at the lake, which has no shadow map at any
+     * preset (#4819, doc 79 §9). `LakesideContacts` lays a soft blob under
+     * every piece standing on the deck or the shore and under the leader:
+     * `alpha` at its centre (the room's 0.25 is seen from above; the lake's
+     * lens is low and sees a blob's near rim, so it takes more), each piece's
+     * base times `spread` but never more than `maxReach` past it on a side,
+     * lifted `lift` along the ground's normal, and none under a piece whose
+     * base is under `waterline` (the water is not a floor). `leader`: the
+     * fisher's oval on the deck, world units across and deep.
+     *
+     * `deckShade`: the jetty's own contact, in the water's and the land's
+     * shaders, since the deck stands in the swell where no flat blob could
+     * lie: what is under the deck and within `margin` of its edge darkens by
+     * up to `strength`, easing out over the margin. `deck` is the deck's
+     * footprint (x and z of its middle, its width and length), the
+     * procedural jetty's and the model's alike (`lake_jetty`, 7.5 long).
+     */
+    contact: {
+        alpha: 0.55,
+        spread: 1.8,
+        maxReach: 0.5,
+        lift: 0.012,
+        waterline: 0.05,
+        leader: { w: 0.5, d: 0.3 },
+        deckShade: {
+            deck: { x: 0, z: 0.25, w: 1.6, d: 7.5 },
+            margin: 0.45,
+            strength: 0.5,
+        },
     },
     /** The tackle's lake presentation: positions, cast, and feedback. */
     reel: {

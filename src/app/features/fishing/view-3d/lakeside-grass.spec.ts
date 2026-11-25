@@ -6,7 +6,7 @@ import { grassTuft } from '../../home/view-3d/camp/camp-3d-foliage-geometry';
 import { graphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
 import { lakeFootprint, lakeGrass, lakeLayout, lakeSightClear, lakeSightLines, landHeight } from './lake-layout';
-import { LakesideGrass } from './lakeside-grass';
+import { LakesideGrass, lakeTuft } from './lakeside-grass';
 import { shoreZ } from './lakeside-shaders';
 
 /**
@@ -101,3 +101,23 @@ describe('LakesideGrass', () => {
         expect(grass.group.parent).toBeNull();
     });
 });
+
+describe('lakeTuft', () => {
+    it('turns a camp tuft\'s linear root-to-tip shading into display values, as the lake reads every color', () => {
+        const camp = grassTuft(9);
+        const before = Array.from((camp.getAttribute('color') as THREE.BufferAttribute).array);
+        const lake = lakeTuft(grassTuft(9));
+        const after = (lake.getAttribute('color') as THREE.BufferAttribute).array;
+        const c = new THREE.Color();
+        for (let i = 0; i < before.length; i += 3) {
+            c.setRGB(before[i], before[i + 1], before[i + 2]).convertLinearToSRGB();
+            expect(after[i]).toBeCloseTo(c.r, 5);
+            expect(after[i + 1]).toBeCloseTo(c.g, 5);
+        }
+        // The root lifts toward the ground's own color, and the tip no longer overshoots it as far.
+        const greens = Array.from(after).filter((_, i) => i % 3 === 1);
+        expect(Math.min(...greens)).toBeGreaterThan(0.8);
+        expect(Math.max(...greens)).toBeLessThan(1.05);
+    });
+});
+
