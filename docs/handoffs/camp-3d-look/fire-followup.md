@@ -34,6 +34,13 @@ What does not change:
 The packed four come down from about 2.7 night fires' worth of light on
 each fire's ground to 1.5. The glow sprites are untouched.
 
+**By eye** (the same `--lit --night` capture, High, SwiftShader, after
+the change). Before, the sand round the four fires was a white disc
+reaching to the house's step, and the fires' own flames washed out inside
+it. After, the pool is warm orange, fading out at the sand's edge, and the
+three campfires' flames and the torch read as flames again. The torches by
+the house, the house and the forest are as they were.
+
 The camp chunk grew 90 B gzip, from 176,337 B to 176,427 B,
 against the unchanged 179,200 cap (`CAMP_3D.maxGzipBytes`),
 and `camp-3d-chunk.spec.ts` passes.
@@ -126,9 +133,11 @@ therefore still the first guess from #4865.
 From `apps/pmd-online/`:
 
 - `pnpm run typecheck`: clean.
-- `pnpm run test:dir src/app/features/home/view-3d/camp`: every spec this
-  change touches is green. Two untouched specs, `camp-3d-ground-cover` and
-  `camp-3d-scene`, timed out at 5 s while a SwiftShader capture loaded the
-  box, on a different test in each run.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 46 files, 1126
+  tests, all green on a quiet box. While a SwiftShader capture ran beside
+  it, two untouched specs (`camp-3d-ground-cover`, `camp-3d-scene`) timed
+  out at 5 s, on a different test each run. Both passed on their own and
+  in the quiet full run.
+- The full `pnpm run test` was not run in this job.
 - eslint (`--no-cache`) on the changed files: 0 errors.
 - `pnpm run lint:spelling`: clean.
