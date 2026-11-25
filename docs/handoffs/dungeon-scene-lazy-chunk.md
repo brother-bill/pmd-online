@@ -88,8 +88,24 @@ No input joined the boot closure.
 
 ## Verification
 
-(filled in below)
+- `pnpm run test:dir` over `src/app/core/scenes`, `src/app/core`,
+  `src/app/shell`, `src/app/features/multiplayer/services` and the beach
+  intro: all green.
+- `pnpm run lint`: exit 0 (142 warnings, all `no-fixed-type`, already there).
+  The import-cycle check reports none at run time, with type-only cycles at
+  the ceiling (111).
+- `pnpm exec eslint . --no-cache --quiet`: exit 0. It ran because the barrel's
+  exports changed.
+- `pnpm run typecheck`: exit 0.
+- `pnpm run test`: exit 0. 1685 files, 31,615 passed and 17 skipped.
+- `pnpm run build`: exit 0, boot-js passes (the line is quoted above).
+- E2E: `node ../../scripts/fleet-e2e-bundle.mjs pmd-online`, then
+  `npx playwright test tests/dungeon-run.spec.ts tests/tutorial-rescue.spec.ts tests/move-vfx-and-floor-card.spec.ts`.
+  All 4 tests passed in 2.0 minutes, including the `@smoke` Tiny Woods run and
+  the tutorial's beach → dungeon door.
+- `pnpm run lint:spelling`: clean after this note was written.
 
 ## Handoff
 
-`git status --porcelain` after the commit: (filled in below)
+The work is committed on `fleet/job-7035`, and `git status --porcelain` is
+empty after the commit.
