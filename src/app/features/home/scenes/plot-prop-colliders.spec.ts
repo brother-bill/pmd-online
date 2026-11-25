@@ -186,10 +186,17 @@ describe('the house is the ground its 3D model stands on (owner playtest 2026-11
             // origin set back by half the depth the box is deep.
             expect(houseModelSetbackWorld(houseModelId(def.id)) * 2, def.id).toBeCloseTo(model.depth * worldPerPx, 9);
         }
-        // The plain house: 82 px wide on the door, 94 px deep (its file is 0.428 x 0.487 at 3 world units).
+        // The plain house: its file is 0.428 x 0.487 at 3 world units, with
+        // the door on the file's +X, so it stands a quarter turn round
+        // (`frontYaw`, owner 2026-11-24): 94 px wide on the door, 82 px deep.
         const plain = houseModelFootprintPx('house_house')!;
-        expect(plain.halfW * 2).toBeCloseTo(0.428 * 2 * 3 * 32, 6);
-        expect(plain.depth).toBeCloseTo(0.487 * 2 * 3 * 32, 6);
+        expect(plain.halfW * 2).toBeCloseTo(0.487 * 2 * 3 * 32, 6);
+        expect(plain.depth).toBeCloseTo(0.428 * 2 * 3 * 32, 6);
+        expect(houseModelSetbackWorld('house_house')).toBeCloseTo(0.428 * 3, 9);
+        // An unturned row reads the file's own axes.
+        const dome = houseModelFootprintPx('house_dome')!;
+        expect(dome.halfW * worldPerPx).toBeCloseTo(HOUSE_MODEL_HALF_EXTENTS['house_dome'].x * MODEL_REGISTRY.house_dome.scale, 9);
+        expect(dome.depth * worldPerPx).toBeCloseTo(HOUSE_MODEL_HALF_EXTENTS['house_dome'].z * 2 * MODEL_REGISTRY.house_dome.scale, 9);
         // The dome and the hut stand their art's middle, not the door, on the model's middle.
         expect(houseModelCentreX(door, getHouse('dome')!)).toBe(door.x + 56 - 67);
     });
