@@ -50,7 +50,7 @@ const size = new THREE.Vector3();
 /**
  * Where a piece's flame stands (its base, in the props' space, which is the
  * world's), written to `out`; returns how far towards the lens it stands
- * (view space): 0 on a model, `pictureNear` on a picture.
+ * (view space): 0 on a model, the row's `near` (or `pictureNear`) on a picture.
  */
 export function campFlameAnchor(row: CampPieceFlameRow, stand: CampPieceFlameStand, out: THREE.Vector3): number {
     const model = stand.model?.parent ? stand.model : null;
@@ -63,7 +63,7 @@ export function campFlameAnchor(row: CampPieceFlameRow, stand: CampPieceFlameSta
     }
     const feet = stand.mesh.position;
     out.set(feet.x, feet.y + row.picture * stand.entry.piece.h, feet.z);
-    return CAMP_3D_PIECE_FLAMES.pictureNear;
+    return row.near ?? CAMP_3D_PIECE_FLAMES.pictureNear;
 }
 
 const VERTEX = /* glsl */ `

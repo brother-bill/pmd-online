@@ -133,6 +133,14 @@ export const CAMP_3D_VFX = {
  *   camera about its feet, and the flame a lens-facing card leaning back
  *   with the camera's pitch, so a flame standing IN the picture's plane
  *   would go behind its back logs. On a model the real wood hides the root.
+ *   A row's own `near` stands for it where it is set: a lantern's and the
+ *   candle's are their flame's height (the fire follow-up, 2026-11-25).
+ *   A nearer flame also projects further from the middle of the screen,
+ *   and at the nearest zoom 0.2 put the stone lantern's flame 11 to 17 px
+ *   (of 1080) to the side of its drawn window. Its height is twice what
+ *   the card needs: the flame card leans back by the camera's elevation
+ *   (about 30 degrees, `CAMP_3D.camera.pitch`, 1.04 rad from straight down), so
+ *   its tip stands half its height behind its base.
  * - Not here, so no flame: `spooky_cauldron` and `spooky_ghost_lamp` (no
  *   wick), and the indoor-only `fireplace`. Low and the software row draw no
  *   flame at all (their glow stands in), as for the campfire.
@@ -144,12 +152,12 @@ export const CAMP_3D_PIECE_FLAMES = {
         campfire_set: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
         explorer_campfire_set: { kind: 'campfire', size: 1, lift: 0.15, at: [0, 0], picture: 0.2 },
         beach_tiki_torch: { kind: 'torch', size: 0.2, lift: 0.88, at: [0, 0], picture: 0.82 },
-        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5 },
-        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4 },
-        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3 },
-        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65 },
-        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45 },
-        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75 },
+        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5, near: 0.09 },
+        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4, near: 0.08 },
+        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3, near: 0.08 },
+        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65, near: 0.08 },
+        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45, near: 0.08 },
+        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75, near: 0.06 },
     } satisfies Record<string, CampPieceFlameRow>,
 } as const;
 
@@ -164,6 +172,8 @@ export interface CampPieceFlameRow {
     readonly at: readonly [number, number];
     /** The flame's base on the upright picture: a share of its height. */
     readonly picture: number;
+    /** How far towards the lens it stands on the picture, world units; `pictureNear` when not set. */
+    readonly near?: number;
 }
 
 /** One kind of flame's shape and motion (`CAMP_3D_VFX.flame.kinds`), every length a share of the flame's height. */

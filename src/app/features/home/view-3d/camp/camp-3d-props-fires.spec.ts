@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import { CAMP_3D_LIGHTS } from '../../config/camp-3d-lights.config';
-import { CAMP_3D_PIECE_FLAMES, CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_PIECE_FLAMES, CAMP_3D_VFX, type CampPieceFlameRow } from '../../config/camp-3d-vfx.config';
 import { furnitureLightFlicker } from '../../lib/furniture-light-3d';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
@@ -173,7 +174,7 @@ describe('a fire\'s flame stands on the wood that is drawn (owner finding 2026-1
         const mesh = new THREE.Object3D();
         mesh.position.set(1, 2, 3);
         const out = new THREE.Vector3();
-        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', h: 0.6 } }, mesh, model: null, fire: null }, out)).toBe(CAMP_3D_PIECE_FLAMES.pictureNear);
+        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', h: 0.6 } }, mesh, model: null, fire: null }, out)).toBe(row.near);
         expect(out.toArray()).toEqual([1, 2 + row.picture * 0.6, 3]);
         const parent = new THREE.Group();
         const model = boxModel(0.4, 1, 0.4);
@@ -183,6 +184,19 @@ describe('a fire\'s flame stands on the wood that is drawn (owner finding 2026-1
         expect(out.x).toBeCloseTo(5 + row.at[0] * 0.4, 6);
         expect(out.y).toBeCloseTo(row.lift, 6);
         expect(out.z).toBeCloseTo(7 + row.at[1] * 0.4, 6);
+    });
+});
+
+describe('a small flame on a picture stands only as near the lens as it needs (the fire follow-up, 2026-11-25)', () => {
+    it('gives every lantern and the candle its own flame height, under the campfire\'s, and enough to clear the card at the camera\'s pitch', () => {
+        // The flame card leans back by the camera's elevation: its tip stands height x sin(elevation) behind its base.
+        const elevation = Math.PI / 2 - CAMP_3D.camera.pitch;
+        for (const [id, row] of Object.entries(CAMP_3D_PIECE_FLAMES.rows) as [string, CampPieceFlameRow][]) {
+            if (row.kind !== 'lantern') continue;
+            expect(row.near, id).toBe(row.size);
+            expect(row.near!, id).toBeLessThan(CAMP_3D_PIECE_FLAMES.pictureNear);
+            expect(row.near!, id).toBeGreaterThan(row.size * Math.sin(elevation));
+        }
     });
 });
 
