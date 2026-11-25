@@ -147,7 +147,7 @@ describe('CampFire', () => {
         const fire = new CampFire(new THREE.Vector3());
         fire.dispose();
         const made = vi.fn(Camp3dVfx.campFireParticles);
-        fire.addParticles({ campFireParticles: made, campPieceFlames: Camp3dVfx.campPieceFlames });
+        fire.addParticles({ campFireParticles: made, campPieceFlames: Camp3dVfx.campPieceFlames, campChimneySmoke: Camp3dVfx.campChimneySmoke });
         expect(made).not.toHaveBeenCalled();
         expect(fire.hasParticles).toBe(false);
     });
@@ -319,6 +319,31 @@ describe('CampSmokeColumn', () => {
         smoke.setTimeOfDay({ day: 0.5, golden: 0, night: 0.5 });
         expect(uniform<number>(smoke, 'uAlpha')).toBeCloseTo((day.alpha + night.alpha) / 2, 9);
         smoke.dispose();
+    });
+
+    it('makes a chimney\'s narrower and paler than a campfire\'s, fainter, with no fire under it (the chimney smoke ticket)', () => {
+        const fire = CAMP_3D_VFX.smoke.kinds.campfire;
+        const chimney = CAMP_3D_VFX.smoke.kinds.chimney;
+        const fireHeight = CAMP_3D_VFX.fire.smoke.height * CAMP_3D_VFX.fire.scale;
+        const chimneyHeight = CAMP_3D_VFX.chimney.smoke.height;
+        // Narrower where it is widest, in world units, at the heights each stands at.
+        expect(chimney.top * chimneyHeight).toBeLessThan(fire.top * fireHeight * 0.6);
+        expect(chimney.footGlow).toBe(0);
+        expect(chimney.density).toBeLessThan(fire.density);
+        const campfire = column();
+        const flue = new CampSmokeColumn({ kind: 'chimney', height: chimneyHeight, seed: 3, time: time() });
+        for (const t of ['day', 'golden', 'night'] as const) {
+            campfire.setTimeOfDay(t);
+            flue.setTimeOfDay(t);
+            const a = uniform<THREE.Color>(campfire, 'uColor');
+            const b = uniform<THREE.Color>(flue, 'uColor');
+            // Paler: each channel lifted `pale` of the way to white, so the hue keeps the hour's.
+            for (const channel of ['r', 'g', 'b'] as const) expect(b[channel], `${t} ${channel}`).toBeCloseTo(a[channel] + (1 - a[channel]) * chimney.pale, 6);
+            expect(uniform<number>(flue, 'uAlpha'), t).toBeLessThan(uniform<number>(campfire, 'uAlpha'));
+            expect(uniform<number>(flue, 'uFoot'), t).toBe(0);
+        }
+        campfire.dispose();
+        flue.dispose();
     });
 
     it('drifts with the camp\'s gust where it stands: the foot on the gust of now, the top on the gust its smoke left in', () => {

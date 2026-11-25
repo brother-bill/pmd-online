@@ -82,10 +82,29 @@ export interface CampPieceFlamesLayer {
     dispose(): void;
 }
 
+/**
+ * The camp house's chimney smoke, the effects chunk's
+ * (`camp-3d-chimney-smoke.ts`): one column on the flue of the house the
+ * props stand, read each draw, while its model has one
+ * (`CAMP_HOUSE_CHIMNEYS`).
+ */
+export interface CampChimneySmokeLayer {
+    readonly mesh: THREE.Object3D;
+    /** The column's mesh while one is built: not a surface, so GTAO's normal pass must not see it. */
+    readonly meshes: readonly THREE.Object3D[];
+    readonly drawCalls: number;
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): void;
+    setTimeOfDay(blend: CampTimeBlend): void;
+    /** `house`: the props' house as it stands now (a model's root, `userData.model` its id), or null. */
+    step(house: THREE.Object3D | null, seconds: number, reducedMotion: boolean): void;
+    dispose(): void;
+}
+
 /** What the camp asks of the effects chunk (`camp-3d-vfx.ts`). */
 export interface CampFireVfxChunk {
     campFireParticles(seed: number, clock: CampFireClock): CampFireParticles;
     campPieceFlames(): CampPieceFlamesLayer;
+    campChimneySmoke(): CampChimneySmokeLayer;
 }
 
 /** The glow sprite's picture: a warm radial falloff, drawn once. */
