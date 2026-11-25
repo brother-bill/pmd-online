@@ -823,9 +823,9 @@ export class CombatResolver {
             context.applyStatusToEntity?.(attacker, 'recharging');
         }
 
-        // Truant: "Paused at the end of the turn" is this engine's
+        // Truant: the Paused turn its line promises is this engine's
         // `recharging` — the one-turn skip canAct already consumes. Hit or
-        // miss, because the PMD text says "uses a move", not "lands one".
+        // miss: the line says "after it uses a move", not after it lands one.
         // The regular attack is not a move and never triggers it, so a
         // Truant holder always has something it can do.
         if (!isRegularAttack && abilityPausesAfterMove(attacker)) {
@@ -834,9 +834,9 @@ export class CombatResolver {
 
         // Explosion / Self-Destruct: the user faints, hit or miss (mainline
         // rule) — same body-cleanup path as a recoil self-KO (dead-sweep /
-        // handlePlayerDown pick it up from 0 HP). Damp is the exception, and
-        // it saves the user as well as the room: "explosions cannot occur"
-        // means the move never goes off, not that it goes off harmlessly.
+        // handlePlayerDown pick it up from 0 HP). Damp is the exception: the
+        // user does not faint, which is what Damp's line in
+        // pmd-ability-effects.ts promises. The hits it made still land.
         const damp =
             dexEarly?.selfdestruct === 'always'
                 ? abilitySuppressesExplosions(this.everyoneOnFloor(context))
@@ -1812,8 +1812,8 @@ export class CombatResolver {
 
     /**
      * Who counts as "an ally on the floor" for `entity` — the Plus/Minus
-     * pairing, and nothing else so far. Floor-WIDE (the PMD text says "on the
-     * floor", not "next to you"), so it asks the context for the whole side
+     * pairing, and nothing else so far. Floor-WIDE (the pair's lines say "on
+     * its side of the floor", not "next to it"), so it asks the context for the whole side
      * rather than walking the eight neighbours the way Cheerleader does.
      *
      * A hostile's companions are the other hostiles; a team member's are the
@@ -2209,8 +2209,8 @@ export class CombatResolver {
         }
 
         // Burned attackers deal reduced physical damage (any side) — except
-        // Guts holders: "(The Burn stat drop is ignored.)" per its PMD text,
-        // and pmd-damage already applies their statused x2 boost.
+        // Guts holders: its line says a burn does not weaken their physical
+        // hits, and pmd-damage already applies their statused x2 boost.
         if (
             !flat &&
             move?.category === 'Physical' &&
