@@ -35,11 +35,11 @@ test('a run prints which tree it read, and where that came from', () => {
 test('the script name defaults to the running file, without its extension', () => {
     const lines: string[] = [];
     const argv1 = process.argv[1];
-    process.argv[1] = '/repo/apps/pmd-online/scripts/audit-sprite-coverage.ts';
+    process.argv[1] = '/repo/apps/pmd-online/scripts/sync-sprite-coverage.ts';
     try {
         assetBase({ env: {}, log: line => lines.push(line) });
     } finally {
         process.argv[1] = argv1;
     }
-    assert.match(lines[0], /^\[audit-sprite-coverage\] asset tree: /);
+    assert.match(lines[0], /^\[sync-sprite-coverage\] asset tree: /);
 });

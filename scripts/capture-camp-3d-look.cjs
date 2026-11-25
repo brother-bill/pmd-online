@@ -67,7 +67,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const APP = path.resolve(__dirname, '..');
 const { chromium } = require(path.resolve(APP, '../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(APP, '../../libs/pmd-capture/dist/automation/index.js'));
+const auto = require('@singularity/pmd-capture/automation');
 
 const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring', 'garden'];
 const ALL_TIMES = ['day', 'golden', 'night'];

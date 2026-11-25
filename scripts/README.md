@@ -121,7 +121,6 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
-| [`splitSprites/`](splitSprites/) | — | Legacy character-sheet splitter ([`docs/sprite-asset-authoring.md`](../docs/sprite-asset-authoring.md)); needs Pillow and TexturePacker |
 
 ## Validators
 
@@ -151,12 +150,11 @@ to act on.
 | File | `pnpm run` | Reports |
 |---|---|---|
 | [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
-| [`audit-sprite-coverage.ts`](audit-sprite-coverage.ts) | `audit:sprites` | Dex numbers with no sprite manifest on the CDN |
+| [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) `--dry-run` | `audit:sprites` | Dex numbers with no sprite manifest on the CDN; writes nothing (without the flag it is `sync:sprite-coverage`, above) |
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
 | [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
-| [`audit-rank-badges.ts`](audit-rank-badges.ts) | `audit:rank-badges` | Whether the CDN carries art for every team rank badge |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7) |
 | [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
 | [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |

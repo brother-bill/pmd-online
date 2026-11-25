@@ -26,8 +26,8 @@ import { RANK_TIER_RP } from '@singularity/pmd-contracts';
  * styled from the dump's item sprites, uploaded to `item/`). The other four,
  * `_Super`, `_Ultra`, `_Hyper` and `_Guildmaster`, followed on 2026-11-18
  * (PixelLab, 16x16, styled after those six), so every tier has art. Before that
- * the CDN carried no rank badge art at all (`pnpm run audit:rank-badges`,
- * 2026-09-21), and the shape was an `icon/` strip key + frame for a set
+ * the CDN carried no rank badge art at all (a one-off audit of
+ * 2026-09-21, doc 04 §Badges), and the shape was an `icon/` strip key + frame for a set
  * that never arrived; one image per tier is what was drawn, so that is the
  * shape now. A tier gains art by naming its image below —
  * `rank-badge.spec.ts` holds the key to the tier's name, and
