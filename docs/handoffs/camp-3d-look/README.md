@@ -240,8 +240,8 @@ its 2D picture and the camps' rocks, fences and dead trees were missing.
 `PmdModelLibrary` gives a model 8 s for its HEAD and 30 s for its file
 (`BALANCE.modelHeadTimeoutMs`, `modelFileTimeoutMs`) before it falls
 back, and a SwiftShader frame then took ten seconds or more. Taken one
-camp at a time, every camp's flowers and models landed within a minute of
-its page, so every picture linked above is from a call of its own (one
+camp at a time, every camp's flowers and models landed within two minutes
+of its page (`models` 5 to 7 a camp in `after/counts.json`), so every picture linked above is from a call of its own (one
 camp a call, nothing else capturing). The first pass is not kept.
 
 **The wild flowers drawn are the built game's**, a few under each camp's
@@ -266,13 +266,15 @@ What to look at in the after pictures:
 - **Forest, far:** the clumps at the trees' feet and by the rocks with
   open lawn between them, fewer ferns before the lens, and the ground
   cover's leaf litter in the lawn's foreground.
-- **Cave Stop, day:** the clumps at the ring's top corners and the
-  camera-side wall bare; the moss-dark clover in the hollow's lawn.
+- **Cave Stop, day:** the shade clumps at the ring's top corners beside
+  the cave mouth, and the camera-side wall bare. Its two singles stand
+  outside this frame.
 - **Spring and Canyon:** most of their clumps stand outside the start shot
   (the pool's ledge, the river's banks). The Canyon's straw lies pale over
   the bunchgrass.
-- **Cliff:** a few small, squat clumps on the ridge, heather specks at the
-  ledge's edge.
+- **Cliff, day:** a single windflower on the ledge's lawn and lavender by
+  the few small, squat clumps on the ridge (top of the frame), and nothing
+  between the fences at the lip and the drop.
 - **Snow:** the field bare round the dais; its clumps are on the drifts,
   outside the frame.
 
