@@ -837,5 +837,5 @@ once in the view (writing nothing) and once in the shadow pass. Low stays
 above Auto's 38 fps step-down (doc 67 §9.1). Medium was under it before and
 after under SwiftShader, as in §7 and §10.
 
-**Cost.** The room's chunk measures 174,814 B gzip (the chunk spec's
+**Cost.** The room's chunk measures 174,791 B gzip (the chunk spec's
 bundle), under its 172 KB cap (176,128 B). No cap was raised.
