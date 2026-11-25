@@ -9,8 +9,9 @@ import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } fr
  * A thin column of smoke (the campfire smoke ticket, after the fire's 16
  * soft puffs at a tenth of an alpha barely read). Part of the camp's
  * effects chunk (`camp-3d-vfx.ts`), and reusable: a column takes a KIND
- * (`CAMP_3D_VFX.smoke.kinds`, a campfire's today; a chimney adds a row) and
- * a HEIGHT (world units), so a chimney stands the same smoke on its stack.
+ * (`CAMP_3D_VFX.smoke.kinds`: a campfire's, a chimney's) and a HEIGHT
+ * (world units), so a chimney stands the same smoke on its flue
+ * (`CampChimneySmoke`, `camp-3d-chimney-smoke.ts`).
  *
  * ONE draw: a ribbon of `segments` rows up the column, turned to the lens
  * in the vertex shader. Each row's centre is placed in the column's own
@@ -208,12 +209,14 @@ export class CampSmokeColumn {
         this.setTimeOfDay(CAMP_3D.look.defaultTime);
     }
 
-    /** The smoke's color, opacity and fire-lit foot, mixed by the blend. */
+    /** The smoke's color (lifted by its kind's `pale`), opacity and fire-lit foot, mixed by the blend. */
     setTimeOfDay(time: CampTimeOfDay | CampTimeBlend): void {
         const blend = asCampTimeBlend(time);
         const { colour, alpha, foot } = CAMP_3D_VFX.smoke;
         const uniforms = this.mesh.material.uniforms;
-        (uniforms['uColor'].value as THREE.Color).setRGB(...mixColour(colour, blend));
+        const pale = this.row.pale;
+        const [r, g, b] = mixColour(colour, blend).map(c => c + (1 - c) * pale);
+        (uniforms['uColor'].value as THREE.Color).setRGB(r, g, b);
         uniforms['uAlpha'].value = mixByTime(alpha, blend) * this.row.density;
         uniforms['uFoot'].value = mixByTime(foot.byTime, blend) * this.row.footGlow;
     }

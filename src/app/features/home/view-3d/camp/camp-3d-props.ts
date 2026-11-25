@@ -6,6 +6,7 @@ import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { campHouseChimney } from '../../config/camp-house-chimneys.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
@@ -50,12 +51,12 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { Home3dStrips } from '../home/home-3d-strip';
 import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
-import { CampFire, campFireCrowd, CampLazyFireVfx, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
+import { CampFire, campFireCrowd, CampLazyFireVfx, type CampChimneySmokeLayer, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
-import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
+import { asCampTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
@@ -519,6 +520,10 @@ export class Camp3dProps {
     private readonly fireVfx: CampLazyFireVfx;
     /** The yard's small flames (torches, lanterns, a candle), the effects chunk's once it lands. */
     private flames: CampPieceFlamesLayer | null = null;
+    /** The smoke on the house's chimney, the effects chunk's once it lands (`camp-3d-chimney-smoke.ts`). */
+    private chimney: CampChimneySmokeLayer | null = null;
+    /** Does a model the house may stand as have a flue (`CAMP_HOUSE_CHIMNEYS`)? Then it wants the effects chunk too. */
+    private readonly chimneyHouse: boolean;
     /** The fires' live preset, hour and viewport, for a fire a restage builds (`buildStand`). */
     private fireSettings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private fireTime: CampTimeOfDay | CampTimeBlend | null = null;
@@ -630,6 +635,11 @@ export class Camp3dProps {
             const flames = (this.flames = chunk.campPieceFlames());
             if (this.fireSettings) flames.applyGraphics(this.fireSettings);
             this.group.add(flames.mesh);
+            // …and the house's chimney smokes, wherever the model standing has a flue.
+            const chimney = (this.chimney = chunk.campChimneySmoke());
+            if (this.fireSettings) chimney.applyGraphics(this.fireSettings);
+            if (this.fireTime) chimney.setTimeOfDay(asCampTimeBlend(this.fireTime));
+            this.group.add(chimney.mesh);
         });
         this.decalGround = { relief: campDecalRelief(field) };
         const alive = () => !this.disposed;
@@ -642,6 +652,7 @@ export class Camp3dProps {
         this.gardenDay = options.gardenDay;
         this.yardOrigin = facts.yardOrigin;
         this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
+        this.chimneyHouse = facts.house ? camp3dHouseModelIds(facts.house).some(id => campHouseChimney(id) !== null) : false;
         this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
@@ -1323,10 +1334,11 @@ export class Camp3dProps {
         if (!this.disposed) this.facade?.step(nowMs, reducedMotion);
     }
 
-    /** Each campfire's flicker and particles, this draw. */
+    /** Each campfire's flicker and particles, the small flames and the chimney's smoke, this draw. */
     stepFires(seconds: number, reducedMotion: boolean): void {
         if (this.disposed) return;
         this.flames?.step(this.stands.values(), seconds, reducedMotion);
+        this.chimney?.step(this.houseObject(), seconds, reducedMotion);
         // After the flames moved each fire onto its wood: who stands near whom.
         campFireCrowd(this.fires);
         for (const fire of this.fires) fire.step(seconds, reducedMotion);
@@ -1363,6 +1375,7 @@ export class Camp3dProps {
         for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
         for (const { fire } of this.pending.values()) fire?.applyGraphics(settings);
         this.flames?.applyGraphics(settings);
+        this.chimney?.applyGraphics(settings);
         this.wantVfx();
         return changed;
     }
@@ -1379,6 +1392,7 @@ export class Camp3dProps {
     setFireTime(time: CampTimeOfDay | CampTimeBlend): void {
         this.fireTime = time;
         for (const fire of this.allFires()) fire.setTimeOfDay(time);
+        this.chimney?.setTimeOfDay(asCampTimeBlend(time));
     }
 
     setFireViewport(heightPx: number, fovDeg: number): void {
@@ -1386,9 +1400,9 @@ export class Camp3dProps {
         for (const fire of this.allFires()) fire.setViewport(heightPx, fovDeg);
     }
 
-    /** The effects chunk, asked for while a fire or a flickering lamp (a flame) stands. */
+    /** The effects chunk, asked for while a fire, a flickering lamp (a flame) or a house with a chimney stands. */
     private wantVfx(): void {
-        if (this.fireSettings && (this.allFires().length || this.lamps.some(lamp => lamp.light.flicker))) this.fireVfx.want(this.fireSettings);
+        if (this.fireSettings && (this.chimneyHouse || this.allFires().length || this.lamps.some(lamp => lamp.light.flicker))) this.fireVfx.want(this.fireSettings);
     }
 
     /** The fires standing and those a restage's rebuilds carry. */
@@ -1397,14 +1411,14 @@ export class Camp3dProps {
         return waiting.length ? [...this.fires, ...waiting] : this.fires;
     }
 
-    /** The fires' points and glow: not surfaces, so GTAO's normal pass must not see them. */
+    /** The fires' points and glow, and the chimney's smoke: not surfaces, so GTAO's normal pass must not see them. */
     fireMeshes(): readonly THREE.Object3D[] {
-        return [...this.fires.flatMap(fire => fire.hiddenFromAo), ...(this.flames ? [this.flames.mesh] : [])];
+        return [...this.fires.flatMap(fire => fire.hiddenFromAo), ...(this.flames ? [this.flames.mesh] : []), ...(this.chimney?.meshes ?? [])];
     }
 
-    /** The draws the fires cost now. */
+    /** The draws the fires cost now, the chimney's smoke with them. */
     fireDrawCalls(): number {
-        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, this.flames?.drawCalls ?? 0);
+        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, (this.flames?.drawCalls ?? 0) + (this.chimney?.drawCalls ?? 0));
     }
 
     /** The yard's pieces that give light, each where its light sits, a burning one marked (`Camp3dLights`). */
@@ -1609,6 +1623,7 @@ export class Camp3dProps {
         for (const fire of this.allFires()) fire.dispose();
         this.fires.length = 0;
         this.flames?.dispose();
+        this.chimney?.dispose();
         this.fireVfx.dispose();
         this.stands.clear();
         this.pending.clear();

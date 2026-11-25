@@ -9,6 +9,7 @@ import type { CampTimeBlend } from './camp-time-of-day';
 
 export { FIRE_COLOURS } from './camp-3d-flame';
 export { campPieceFlames } from './camp-3d-piece-flames';
+export { campChimneySmoke } from './camp-3d-chimney-smoke';
 
 /**
  * The camp's 3D effects chunk: asked for by `Camp3dScene.loadVfx` the first
@@ -34,6 +35,10 @@ export { campPieceFlames } from './camp-3d-piece-flames';
  *   day, its foot orange from the fire after dusk. It replaced 16 soft
  *   point puffs at a tenth of an alpha, which barely read, at the same one
  *   draw.
+ *
+ * The same chunk stands the smoke on the camp house's chimney
+ * (`campChimneySmoke`, `camp-3d-chimney-smoke.ts`), the same column of its
+ * own `chimney` kind, wherever the house's model has a flue.
  *
  * All of it animates off the fire's one time uniform (`CampFireClock`),
  * and the smoke's wind off the same seconds (`step`). Reduced motion holds
