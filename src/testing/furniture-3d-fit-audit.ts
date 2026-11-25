@@ -1,4 +1,5 @@
-import { FURNITURE_MODEL_BOUNDS } from '../app/features/home/config/furniture-model-bounds.generated';
+import { CAMP_MODEL_BOUNDS } from '../app/features/home/config/camp-model-bounds.generated';
+import { FURNITURE_MODEL_BOUNDS, type FurnitureModelBounds } from '../app/features/home/config/furniture-model-bounds.generated';
 import { furniture3dFitRow, type Furniture3dFitRow } from '../app/features/home/config/furniture-3d-fit.config';
 import {
     FURNITURE_3D_HEIGHTS,
@@ -7,7 +8,7 @@ import {
     furniture3dPress,
     type Furniture3dHeightBandName,
 } from '../app/features/home/config/furniture-3d-heights.config';
-import { FURNITURE_3D_FIT, furniture3dFit, furniture3dSpotPlan } from '../app/features/home/lib/furniture-3d-fit';
+import { FURNITURE_3D_FIT, furniture3dFit, furniture3dOwnSize, furniture3dSpotPlan } from '../app/features/home/lib/furniture-3d-fit';
 import { home3dPiece } from '../app/features/home/view-3d/home/home-3d-layout';
 import { cropOf } from '../app/shared/config/crops.config';
 import { flatModelAsk } from '../app/shared/config/flat-furniture-3d.config';
@@ -80,7 +81,7 @@ export interface FurnitureFitAuditRow {
 
 export interface FurnitureFitAudit {
     readonly rows: readonly FurnitureFitAuditRow[];
-    /** Furniture rows whose shipped model has no measured box (a flat row's grass clump is a landscape slot). */
+    /** Furniture rows whose shipped model has no measured box in either table. */
     readonly unmeasured: readonly { readonly furnitureId: string; readonly modelId: string }[];
 }
 
@@ -94,6 +95,15 @@ export function furnitureFitModelId(def: FurnitureDef): string | null {
     return flatModelAsk(def) ?? (def.layer === 'object' || def.layer === 'surface' ? roomModelId(def.id) : null);
 }
 
+/**
+ * A furniture model's measured box: its own (`FURNITURE_MODEL_BOUNDS`), or
+ * for a flat row that stands a landscape slot (the weeds' grass clump) the
+ * camp's table (`CAMP_MODEL_BOUNDS`).
+ */
+export function furnitureFitBounds(modelId: string): FurnitureModelBounds | undefined {
+    return FURNITURE_MODEL_BOUNDS[modelId] ?? CAMP_MODEL_BOUNDS[modelId];
+}
+
 /** The placement the audit stands a row at: rot 0, away from the walls. */
 export function furnitureFitPlacement(def: FurnitureDef): PlacedItem {
     return { instanceId: `${def.id}-fit`, furnitureId: def.id, x: AT.x, y: AT.y, rot: 0, layer: def.layer };
@@ -104,18 +114,32 @@ export function furnitureFitRoom(def: FurnitureDef): RoomLayout {
     return { ...ROOM, placed: [furnitureFitPlacement(def)] };
 }
 
+/**
+ * A wall row's model's scale as `home3dHangModel` hangs it: uniform, to the
+ * footprint's width, the picture's height and the wall's depth cap, whichever
+ * binds.
+ */
+function hangScale(size: { readonly x: number; readonly y: number; readonly z: number }, spot: { readonly w: number; readonly d: number; readonly maxH: number }): number {
+    return Math.min(spot.w / size.x, size.y > 0 ? spot.maxH / size.y : Infinity, size.z > 0 ? spot.d / size.z : Infinity);
+}
+
 /** One row's audit, or null when it has no shipped, measured model. */
 export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): FurnitureFitAuditRow | null {
     const modelId = furnitureFitModelId(def);
-    const bounds = modelId ? FURNITURE_MODEL_BOUNDS[modelId] : undefined;
+    const bounds = modelId ? furnitureFitBounds(modelId) : undefined;
     if (!modelId || !bounds || registry[modelId]?.status !== 'shipped') return null;
     const item = furnitureFitPlacement(def);
     const room = furnitureFitRoom(def);
     const piece = home3dPiece(room, item);
     if (!piece) return null;
-    const plan = furniture3dSpotPlan(room, item, def, false);
+    // A wall row's model hangs on the face (`home3dHangModel`): its width the footprint's, its
+    // depth the wall's cap (`HOME_3D.wallPanel.modelDepth`), scaled whole, never stretched or pressed.
+    const hung = piece.kind === 'wall';
+    const plan = hung
+        ? { w: def.footprint.w * HOME_3D.cellWorld, d: HOME_3D.wallPanel.modelDepth, topH: undefined }
+        : furniture3dSpotPlan(room, item, def, false);
     const flat = flatModelAsk(def) !== null;
-    const pictureH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
+    const pictureH = (flat && !hung ? furniture3dFlatModelWorld(def) : undefined) ?? piece.h;
     const row: Furniture3dFitRow = furniture3dFitRow(modelId);
 
     const raw = [0, 1, 2].map(i => bounds.max[i] - bounds.min[i]);
@@ -124,7 +148,13 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const s = Math.abs(Math.sin(yaw));
     const fileSize = { x: c * raw[0] + s * raw[2], y: raw[1], z: s * raw[0] + c * raw[2] };
     const spot = { w: plan.w, d: plan.d, maxH: pictureH, ...(plan.topH !== undefined ? { topH: plan.topH } : {}) };
-    const fit = furniture3dFit(fileSize, spot, row);
+    // A model at its own size (the fence) stands at its registry row's, in the room as in the yard.
+    const own = furniture3dOwnSize(modelId, registry);
+    const fit = own
+        ? { scale: registry[modelId].scale, press: 1, stretchX: 1, stretchZ: 1 }
+        : hung
+          ? { scale: hangScale(fileSize, spot), press: 1, stretchX: 1, stretchZ: 1 }
+          : furniture3dFit(fileSize, spot, row);
     const stood = {
         w: fileSize.x * fit.scale * fit.stretchX,
         d: fileSize.z * fit.scale * fit.stretchZ,
@@ -139,7 +169,7 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const { shrink } = furniture3dPress(fileSize.y * afterPicture, plan.topH);
     const rowScale = row.scale ?? 1;
     const beforeHeight = afterPicture * shrink * rowScale;
-    const held = {
+    const held = own || hung ? { picture: 1, tableShrink: 1, rowScale: 1, rowHeight: 1, total: fit.scale / footprintScale } : {
         picture: afterPicture / footprintScale,
         tableShrink: shrink,
         rowScale,
@@ -156,7 +186,8 @@ export function furnitureFitAuditRow(def: FurnitureDef, registry: Readonly<Recor
     const misses: FurnitureFitAuditMiss[] = [];
     if (def.layer !== 'surface') {
         if (long < FURNITURE_3D_FIT_AUDIT.minLongFill) misses.push('long-fill');
-        const backed = row.anchor === 'back' && longAxis === 'x';
+        // A hung piece's depth is the wall's cap, not a footprint to fill: only its width is held.
+        const backed = (row.anchor === 'back' || hung) && longAxis === 'x';
         if (short < FURNITURE_3D_FIT_AUDIT.minShortFill && !backed) misses.push('short-fill');
     }
     const eps = 1e-9;
@@ -264,7 +295,7 @@ export function renderFurnitureFitReview(audit: FurnitureFitAudit, measured: str
         'A surface piece is held to its band only.',
     );
     if (audit.unmeasured.length) {
-        lines.push('', `Not measured (a landscape slot, not a furniture model): ${audit.unmeasured.map(each => `\`${each.furnitureId}\` (\`${each.modelId}\`)`).join(', ')}.`);
+        lines.push('', `Not measured: ${audit.unmeasured.map(each => `\`${each.furnitureId}\` (\`${each.modelId}\`)`).join(', ')}.`);
     }
     lines.push('', '### Exceptions, by reason', '', '| reason | rows |', '|---|---|');
     for (const [reason, each] of byReason) lines.push(`| ${reason} | ${each.map(row => `\`${row.furnitureId}\``).join(', ')} |`);

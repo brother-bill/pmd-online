@@ -454,7 +454,7 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
         rot: item.rot,
         heading,
         cut: { top: boxTop, bottom: Math.max(boxTop, box.h - box.feet) },
-        shadow: castsShadow(def) ? turnedShadow(centre, w, depth, heading) : null,
+        shadow: castsShadow(def, item) ? turnedShadow(centre, w, depth, heading) : null,
     };
 }
 
@@ -484,9 +484,12 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     const def = defs(item.furnitureId);
     if (!def) return null;
     const grid = homeGrid(room);
-    const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
+    // A piece on a host's top is a surface piece by its placement (`item.layer`), whatever its
+    // row's layer: it stands as a card on that top, never as a box or a turnaround of its own.
+    const surface = item.layer === 'surface';
+    const boxTop = !surface && def.layer === 'object' ? boxTopOf(def) : null;
     if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
-    if (furniture3dKind(def) === 'turnaround' && def.turnaround) {
+    if (!surface && furniture3dKind(def) === 'turnaround' && def.turnaround) {
         // A picture shows the nearest quarter-turn, centred on the true footprint.
         const stand = quarterTurnAnchor(def, item);
         const { sheet, art, feet = 0 } = def.turnaround;
@@ -501,7 +504,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
             h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
             x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
             rot: item.rot, heading, surface: false,
-            shadow: castsShadow(def)
+            shadow: castsShadow(def, item)
                 ? turnedShadow(
                     { x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2 },
                     def.footprint.w * HOME_3D.cellWorld, def.footprint.h * HOME_3D.cellWorld, heading,
@@ -557,7 +560,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     }
 
     const feet = ground(grid, box.x, contactPx);
-    if (def.layer === 'surface') {
+    if (surface) {
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
         const hostDef = host ? defs(host.furnitureId) : undefined;
         const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;
@@ -592,7 +595,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     }
 
     let shadow: Home3dCard['shadow'] = null;
-    if (castsShadow(def)) {
+    if (castsShadow(def, item)) {
         const blob = shadowBox(def, item, ORIGIN);
         const at = ground(grid, blob.x, blob.y);
         const footprint = rotatedFootprint(def, item.rot);

@@ -2,7 +2,7 @@ import * as registry from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
 import { reconcileRooms } from './layout-reconcile';
-import { EXTERIOR_ID, LAYOUT_RULES_VERSION, slotCap } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, slotCap } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 const stubId = (id: string): string => `reconcile-test-${id}`;
@@ -287,6 +287,37 @@ describe('reconcileRooms', () => {
             const result = reconcileRooms([room([left, flush, over])], 1);
             expect(result.rooms[0].placed).toEqual([left, flush]);
             expect(result.evicted).toEqual([over]);
+        });
+    });
+
+    describe('small decor on a top (#4859, perch rows)', () => {
+        const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+        const onTop: PlacedItem = {
+            instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 3, y: 3, rot: 0, layer: 'surface', rules: PERCH_RULES,
+        };
+        const onFloor: PlacedItem = { instanceId: 'doll_eevee-3', furnitureId: 'doll_eevee', x: 5, y: 3, rot: 0, layer: 'object' };
+
+        it('keeps a perched doll where it stands, untouched', () => {
+            const rooms = [room([table, onTop, onFloor])];
+            const snapshot = JSON.stringify(rooms);
+            const result = reconcileRooms(rooms, 1);
+            expect(result.evicted).toEqual([]);
+            expect(result.rooms).toBe(rooms);
+            expect(JSON.stringify(result.rooms)).toBe(snapshot);
+        });
+
+        it('leaves an old save with a doll on the floor exactly as it was', () => {
+            const rooms = [room([table, onFloor])];
+            const result = reconcileRooms(rooms, 1);
+            expect(result.rooms).toBe(rooms);
+            expect(result.rooms[0].placed[1]).toBe(onFloor);
+            expect(result.evicted).toEqual([]);
+        });
+
+        it('returns a perched doll with no top under it to storage, as any surface piece', () => {
+            const result = reconcileRooms([room([onTop, onFloor])], 1);
+            expect(result.evicted).toEqual([onTop]);
+            expect(result.rooms[0].placed).toEqual([onFloor]);
         });
     });
 

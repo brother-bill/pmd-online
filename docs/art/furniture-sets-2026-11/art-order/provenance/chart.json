@@ -1,0 +1,139 @@
+{
+  "_doc": "Provenance of the set's NEW models and 2D sheets, for the credit rows. Models: Tripo3D task ids, the master used, its fix, tier triangle counts and the desktop tier sha256; every master was palette-baked to the set materials before tiers were derived. Sheets: one PixelLab batch.",
+  "models": {
+    "chart_captain_chair": {
+      "redrawTaskId": "f19eb47c-652c-4887-a6b6-d8851790f206",
+      "masterTaskId": "00ab8eb5-467b-4dc7-8619-139b33b8a52a",
+      "faceLimit": 10000,
+      "masterFile": "chart_captain_chair.glb",
+      "masterTriangles": 8860,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1673,
+        "desktop": 4499,
+        "high": 8860
+      },
+      "desktopSha256": "d90a6d53b607cba6f2af034d5d7b1d8ed849fe8273f421432c5a1915e7e90d40",
+      "small": true
+    },
+    "chart_map_table": {
+      "redrawTaskId": "fa66252e-a498-4fea-92cd-1c6e85f694d1",
+      "masterTaskId": "de82e3b2-1ea3-4d96-a69c-c99adea6be2c",
+      "faceLimit": 12000,
+      "masterFile": "chart_map_table.glb",
+      "masterTriangles": 11039,
+      "fix": "none beyond the standard re-base to y=0 and centering (square; map already reads upright from +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 11039,
+        "high": 11039
+      },
+      "desktopSha256": "283ebdec11cf77ce6b9d37477284c0c1cdb53cc65d7c2d833ffd41d6652b786b",
+      "small": false
+    },
+    "chart_map_chest": {
+      "redrawTaskId": "c2a41319-df38-4bb6-9f90-edf98ec7383c",
+      "masterTaskId": "0eae92d0-4200-46df-b4e9-8301af44c876",
+      "faceLimit": 12000,
+      "masterFile": "chart_map_chest.glb",
+      "masterTriangles": 8863,
+      "fix": "yawed -90 (front turned from +X to +Z); height scaled 0.78",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 8863,
+        "high": 8863
+      },
+      "desktopSha256": "fdc21337b23d75eb95dc7a04f32f8fed84ca7ac170c6e0e1dd52c983f45915b6",
+      "small": false
+    },
+    "chart_bookcase_corner": {
+      "redrawTaskId": "cc33622c-0668-4840-9c09-10472d0cde9b",
+      "masterTaskId": "d263de74-38e3-44b0-abf7-676d55ff5836",
+      "faceLimit": 10000,
+      "masterFile": "chart_bookcase_corner-v2.glb",
+      "masterTriangles": 8536,
+      "fix": "scaled 0.876,1.12,1.15 (wedge came out 74.6 degrees wide, stretched to 90), then any-angle yaw -45 so its flat sides lie on -X and -Z (yaw-any.mjs), then re-based/centered",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1217,
+        "desktop": 4500,
+        "high": 8536
+      },
+      "desktopSha256": "7086c0b7f01844bb1d166e1b91ea8b8b6c82bc8459deb730c732c6ccfd34bbea",
+      "small": true
+    },
+    "chart_ship_lantern": {
+      "redrawTaskId": "5ce5db03-7345-490f-b9bc-ce8dc0559f6c",
+      "masterTaskId": "1bbe3437-15e1-49c2-8d90-95a0328f8987",
+      "faceLimit": 10000,
+      "masterFile": "chart_ship_lantern-v2.glb",
+      "masterTriangles": 9038,
+      "fix": "yawed -90 (front turned from +X to +Z); back flattened at z=-0.145 (back half of the 0.24-thick walnut plate cut away)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9038
+      },
+      "desktopSha256": "e1f8729718122308d9174cfc5b3558daa999009d574388c2d2bbf11abcf6783f",
+      "small": true
+    },
+    "chart_spyglass": {
+      "redrawTaskId": "9e770f98-d442-427f-bbf9-b9dbf5d4b2c6",
+      "masterTaskId": "6240aa89-851e-4da1-85c7-fc202cfb6a3d",
+      "faceLimit": 10000,
+      "masterFile": "chart_spyglass.glb",
+      "masterTriangles": 9598,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9598
+      },
+      "desktopSha256": "1017a7c9e5dcaea83ac1354338ef974f8cf7892d5cda8cad7111f044b1d8b2c9",
+      "small": true
+    },
+    "chart_inkstand": {
+      "redrawTaskId": "2eb74f96-061f-477f-8625-3800eb9bec2f",
+      "masterTaskId": "536d38dd-abfc-419d-812f-720c72e985b3",
+      "faceLimit": 10000,
+      "masterFile": "chart_inkstand.glb",
+      "masterTriangles": 9576,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1198,
+        "desktop": 4766,
+        "high": 9576
+      },
+      "desktopSha256": "0ef3ce34629433cd75b5fde7d5a310ae184bc82bf2fd3813a18b44c294d53221",
+      "small": true
+    }
+  },
+  "sheets2d": {
+    "date": "2026-11-24",
+    "tool": "PixelLab create_image_pro (style image: the piece's styleRef sheet; reference image: a render of the approved model, or the set board crop for a flat piece; palette locked to the set materials; outline #3a2115), then palette snap and hand cleanup; some pieces drawn by hand in code where the generator failed",
+    "count": 8,
+    "keys": [
+      "objects/Chart_Captain_Chair.None.png",
+      "objects/Chart_Map_Table.None.png",
+      "objects/Chart_Map_Chest.None.png",
+      "objects/Chart_Bookcase_Corner.None.png",
+      "objects/Chart_Ship_Lantern.None.png",
+      "objects/Chart_Compass_Rug.None.png",
+      "objects/Chart_Spyglass.None.png",
+      "objects/Chart_Inkstand.None.png"
+    ]
+  }
+}

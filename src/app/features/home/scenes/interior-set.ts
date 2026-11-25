@@ -705,8 +705,9 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
      * table it is standing on — the one place where "the row you stand on" is
      * not the row you are seen from.
      */
-    const depthFor = (def: FurnitureDef, item: PlacedItem, bottomRow: number): number => {
-        if (def.layer === 'surface') {
+    const depthFor = (_def: FurnitureDef, item: PlacedItem, bottomRow: number): number => {
+        // The placement's layer, never the row's: a piece on a host's top sorts as a surface piece.
+        if (item.layer === 'surface') {
             const host = surfaceHostAt(room, { x: Math.floor(item.x), y: Math.floor(item.y) });
             const hostDef = host ? getFurnitureDef(host.furnitureId) : undefined;
             if (host && hostDef) {
@@ -716,7 +717,7 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 return propDepth(DEPTH.surface, hostRow);
             }
         }
-        return propDepth(LAYER_DEPTH[def.layer] ?? DEPTH.object, bottomRow);
+        return propDepth(LAYER_DEPTH[item.layer] ?? DEPTH.object, bottomRow);
     };
 
     const drawPiece = (item: PlacedItem) => {

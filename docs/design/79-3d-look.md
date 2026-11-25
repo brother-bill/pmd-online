@@ -294,3 +294,122 @@ Each is a run of the same script, merged into the same `results.json`
 
 A full run is about five hours here. Run it in parts, under `setsid`, so a
 2-hour job slot does not stop it.
+
+## §6 The shared light rig (the contract the fix tickets build on)
+
+Added by automated job 6837 (2026-11-24), the first sibling ticket of
+#4819. **`shared/lib/three/stage-look.ts`** holds the general part of the
+camp's look, so the room, the models and the grade (the §4 fix order) stand
+under one light rig rather than three copies of it. Moving it changed no
+pixel: `camp-3d-look.spec.ts` asserts, bit for bit, every value `CampLook`
+set before the move (every camp, each row wholly, a three-way mid-blend,
+the town clock's dusk, the fog at two draw distances, the sun followed onto
+a pivot). The values were recorded on `main` at 6f97e2d34 into
+`src/testing/fixtures/camp-3d-look-recorded.json`.
+
+**What the rig is.** `StageLightRig<T>` over named rows `Record<T, StageLightRow>`:
+
+| part | what it does |
+|---|---|
+| `fill` | one `HemisphereLight`, sky over ground. Equal colors make a flat ambient, which is the room's today (§2.2). |
+| `key`, `keyDir` | one `DirectionalLight` and its unit direction. `follow(target, distance)` stands it `distance` out along `keyDir` from the point it lights, where its shadow box follows. |
+| shadow | `StageShadowSettings`: PCF radius, darkness, bias and normal bias, set once at build. The box (`halfExtent`, `near`, `far`) is optional, so a room can fit its own to its walls (`home3dKeyShadowFrame`). `setShadowMap(size)` turns the map on, resizes it or turns it off. |
+| fog | optional `StageFogShape`: linear, from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw` (`setDrawDistance`). A rig without fog leaves `scene.fog` alone. |
+| tone | `applyTo(renderer)`: ACES at the blend's exposure. |
+| blend | `setBlend(blend)`: colors mixed in sRGB, numbers linearly, the key's direction as a normalized weighted sum (and the nearest row's own direction where the sum vanishes). It is summed in `order`, and a tie for `time`, the nearest row, goes to the earlier row. `blendRowColour` / `blendRowNumber` / `blendDirection` / `nearestRow` are exported, so an owner can mix its own extras by the same rule. |
+| `meanLight` | the light a round object takes on average: half the fill's sky and ground, a quarter of the key. |
+
+**A row** (`StageLightRow`, colors sRGB hex): `key`, `keyIntensity`,
+`keyFrom` (toward the key, any length), `fillSky`, `fillGround`,
+`fillIntensity`, `exposure`, and `fog` when the rig has fog. Every number
+is an argument. Shared code imports no feature (`pmd/no-feature-import`).
+
+**The shape, from §2 and §4.** The camp's sun is one kind of key, not the
+contract's. The room (fix order 1 and 3) needs:
+
+- **a row with no sun but a window key.** `keyFrom` is a direction, not an
+  elevation and azimuth: `HOME_3D.lighting.keyPosition` as it is, or the
+  window's normal. A row whose key is off says `keyIntensity: 0`;
+- **a sky/ground fill of the same mean** (§4 rank 4), which the hemisphere
+  fill is. Until that ticket the room's ambient maps to equal sky and
+  ground;
+- **ACES at an exposure of its own** (§4 rank 1), which `applyTo` gives
+  any view;
+- **no fog, and its own shadow box**, both optional above.
+
+**Who uses it.**
+
+- `CampLook` (`features/home/view-3d/camp/camp-3d-look.ts`) composes the
+  rig over `campStageRows(look.times)`. Each sun maps to the key, the
+  hemisphere to the fill and the horizon to the fog. It keeps what is the
+  camp's own: the sky dome, the foliage rim, the actors' tint and the moon's
+  softer shadow. Its public API did not change, so `camp-3d-scene.ts` is
+  untouched.
+- The Dev tools model viewer (`model-viewer-stage.ts`) builds its light from
+  the same rig over `CAMP_3D.look.times`, with no fog and no shadow map. Its
+  material audit's neutral stage still sets the rig's two lights by hand and
+  puts them back.
+
+**Cost.** The rig adds 400 B gzip to the camp's lazy chunk: 178,523 B
+against `main`'s 178,123 B on 2026-11-24, under the 175 KB ceiling
+(`CAMP_3D.maxGzipBytes`, whose comment records the measure). The ceiling
+stays at 175 KB, and the payback is #4882.
+
+## §7 The room and the yard on the rig (fix order 1 and 3, the room's side)
+
+Added by automated job 6935 (2026-11-25), a sibling ticket of #4819. The
+room's renderer (`Home3dScene`) now stands on `StageLightRig` through
+`home3dLightRig`, over two rows in `HOME_3D.lighting`:
+
+| row | key | fill sky / ground, intensity | exposure |
+|---|---|---|---|
+| `indoor` | 0xffe4b0 at 2.2, from `keyPosition` | 0xfff1d2 / 0xc2b79f at 3.12 | 0.70 |
+| `outdoor` (the yard shell) | white at 2.0 | white / 0xc2c2c2 at 3.38 | 0.68 |
+
+- **§4 rank 1 (no tone curve): fixed for the room.** ACES is set once, at
+  construction, and each row sets its exposure. The exposure lands a mid
+  floor (albedo 0.214, the house's noon ring in §3) where the old pipeline
+  drew it. Measured: the house's Low floor ring went from L 141.6 to 141.5 at
+  day, and from 125.3 to 124.1 at night.
+- **§4 rank 4 (the flat ambient): fixed.** The fill is a hemisphere of the
+  old ambient's MEAN (half the sky plus half the ground = 2.4 × 0xfff1d2
+  indoors, 2.6 × white in the yard), split 1.3 to 0.7, as the `ambientFill`
+  switch measured. A room's mood leans the ground at its own share of the
+  sky (`home3dGroundShare`), so the split holds under a rug's light.
+- **The grade is laid once.** In the yard the town tint multiplies the fill
+  and the key. The unlit sign and house take it as their only grade, and so
+  do the unlit effects (`tint`: the emote particles, the sparkles and the
+  ambience). The residents stay white and take it from the lights.
+  **§4 rank 8 (sprites graded twice) stays ruled out**: the code had already
+  stopped doing it (§2.5), so this ticket changed nothing there beyond
+  pinning it.
+- **§4 rank 5's metalness half stays ruled out** (`dielectric`: 0 in every
+  capture). The environment map is still fix order 5.
+- **Kept out of the curve** (`toneMapped: false`): the cursor's outline and
+  fill (shared with the camp's editor, so the camp's marks lose the ACES
+  shift too), the dig target (already was) and the room's lamp glow decals
+  (`HOME_3D.lamps.glowToneMapped`; the camp's glow keeps its curve). The
+  hover outline is a shader with no tone mapping chunk, so it never had one.
+- **Lamps**: the room's point lights take `HOME_3D.lamps.lightScale` 1.15
+  over the shared `BALANCE.furnitureLight3d.intensity`. ACES gives a pool the
+  same rise on a mid floor, and less on a light one, which the old pipeline
+  lit until it went white.
+
+**What it did to the numbers** (`docs/review/3d-look/room-rig/`, shipped
+captures only, `PROBE_PLAN=shipped`; `results-before.json` is `main` at
+be8aed79f). The crate's L/ring in the house moved from 0.77–0.82 to
+0.63–0.67, toward the camp's 0.31: the dark models now sit in the curve's toe,
+as they do in the camp. The room's spread WIDENED, from 0.10–0.17 to
+0.23–0.34. The models dropped, while the sprite's L/ring held (0.72 → 0.72
+in the house at Low, day), so sprite/model rose from 0.94 to 1.12. That is
+§4's rank-1 reading in the room: under the toe, a sprite's flat art is not
+crushed the way the models' dark albedo is. The camp's half of fix order 1 (lifting
+the dark pieces out of the toe there) and albedo (#4820) are what close
+it.
+
+**Bench** (`bench.json`, SwiftShader at 640×360, house, before and after
+alternated on a quiet box): Low 52.5 → 50.3 fps, Medium 29.5 → 28.1 fps, with
+draw calls unchanged (22 and 25). The cost is per pixel (the curve and the
+hemisphere term). Low stays above Auto's 38 fps step-down (doc 67 §9.1).
+The chunk crossed its cap: 174,791 B → 175,919 B, and `HOME_3D.maxGzipBytes` is
+172 KB with a history line.

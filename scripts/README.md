@@ -170,9 +170,11 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-placeholder-ledger.cjs`](probe-placeholder-ledger.cjs) | The F3 asset gallery's placeholder tab |
 | [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` ([`docs/review/friend-area-lighting/`](../docs/review/friend-area-lighting/README.md)) |
 | [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
+| [`capture-home-3d-grounding.cjs`](capture-home-3d-grounding.cjs) | The title film's room, every plant and pot, and every surface piece on a table in the 3D editor, with each model's lowest point against its support |
 | [`capture-home-3d-surfaces.cjs`](capture-home-3d-surfaces.cjs) | The empty tier-2 room in the 3D editor wearing each tileset's wall and floor swatch (`--only`, `--section wall\|floor\|both`), resumable, into labeled contact sheets and `capture.json` under `docs/art/home-surfaces/before/` (#4727). `--styles` shoots the dome's and the hut's rooms bare, on their `HOME_STYLES` fallbacks, and `--try` the candidates, under `docs/art/home-surfaces/styles/` |
 | [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
+| [`capture-boss-arenas.cjs`](capture-boss-arenas.cjs) | Every boss arena's scene and fight camera at 16:9, 4:3, 21:9 and a portrait phone ([`docs/review/boss-arena-framing/`](../docs/review/boss-arena-framing/README.md)) |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
 | [`capture-wares-stall.cjs`](capture-wares-stall.cjs) | Sudowoodo's stall on a camp in 3D and 2D at any viewport, the Wares prompt up, and (with `square`) the square where it stood |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |

@@ -82,17 +82,17 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
     const def = defs(item.furnitureId);
     if (!def) return null;
     // A piece on a yard table (a candle) stands as its own model, as it does in a room (`home3dModelSpots`).
-    if (def.layer === 'surface') return roomModelId(def.id);
+    // The placement says it is on a table (`item.layer`), whatever its row's layer.
+    if (item.layer === 'surface') return roomModelId(def.id);
     // A flat row that stands (#4720): its model, or nothing while none stands; never its picture.
     if (def.layer === 'floor' || def.layer === 'rug') return flatModelAsk(def);
     return hasYardModel(def) ? yardModelId(def.id) : null;
 }
 
 /**
- * The model every signpost on the camp stands as: the road sign
- * (`PlotFacts.sign`) and each friend-plot slot's (`PlotFacts.lotSigns`), the
- * crossroads signpost, their one 2D art (`PLOT_SIGN_ART`). One file for
- * every sign; each is a clone of it.
+ * The model the camp's one signpost stands as: the road sign
+ * (`PlotFacts.sign`), the crossroads signpost, its 2D art `PLOT_SIGN_ART`.
+ * The friend-plot slots are rows of its menu (owner 2026-11-24), not signs.
  */
 export const CAMP_3D_LOT_SIGN_MODEL = 'sign_crossroads';
 
@@ -109,12 +109,12 @@ export const WARES_STALL_MODEL = 'sudowoodo_stand';
 /**
  * The slots worth fetching before the camp opens in 3D: the house (the
  * first of `camp3dHouseModelIds` that is shipped), every standing yard piece
- * (a floor or rug row's model too) and crop bed, each once, and the signposts' model when the camp stands a
- * road sign or places a slot sign. A flower bed is left out: the stage it shows needs today's
+ * (a floor or rug row's model too) and crop bed, each once, and the signpost's model when the camp stands a
+ * road sign. A flower bed is left out: the stage it shows needs today's
  * garden day, and the view asks for it itself.
  */
 export function camp3dPrefetchModelIds(
-    facts: Pick<PlotFacts, 'house' | 'yard' | 'lotSigns'> & Partial<Pick<PlotFacts, 'sign'>>,
+    facts: Pick<PlotFacts, 'house' | 'yard'> & Partial<Pick<PlotFacts, 'sign'>>,
     defs: CampFurnitureLookup = getFurnitureDef,
     registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY,
 ): string[] {
@@ -125,6 +125,6 @@ export function camp3dPrefetchModelIds(
         const id = camp3dPieceModelId(item, null, defs);
         if (id) ids.add(id);
     }
-    if (facts.sign || facts.lotSigns?.length) ids.add(CAMP_3D_LOT_SIGN_MODEL);
+    if (facts.sign) ids.add(CAMP_3D_LOT_SIGN_MODEL);
     return [...ids];
 }

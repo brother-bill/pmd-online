@@ -5057,7 +5057,49 @@
                 "bouquet_vase": "Vase Bouquet",
                 "bouquet_wrapped": "Wrapped Bouquet",
                 "wreath_flower": "Flower Wreath",
-                "wreath_ribbon": "Ribbon Wreath"
+                "wreath_ribbon": "Ribbon Wreath",
+                "hearth_chimney_hood": "Chimney Hood",
+                "hearth_sink": "Kitchen Sink",
+                "hearth_counter_drawers": "Drawer Module",
+                "hearth_counter_corner": "Corner Module",
+                "hearth_work_table": "Work Table",
+                "hearth_cupboard": "Kitchen Cupboard",
+                "hearth_wall_cabinet": "Wall Cabinet",
+                "hearth_spice_shelf": "Spice Shelf",
+                "hearth_pot_rack": "Pot Rack",
+                "hearth_chair": "Kitchen Chair",
+                "hearth_hanging_lamp": "Hanging Lamp",
+                "hearth_rag_rug": "Rag Rug",
+                "hearth_cutting_board": "Cutting Board",
+                "hearth_crock_set": "Crock Set",
+                "brook_tub_screen": "Tub Screen",
+                "brook_water_heater": "Water Heater",
+                "brook_stone_stool": "Stone Stool",
+                "brook_linen_cupboard": "Linen Cupboard",
+                "brook_bench": "Bath Bench",
+                "brook_wall_shelf": "Wall Shelf",
+                "brook_frosted_window": "Frosted Window",
+                "brook_sconce": "Globe Sconce",
+                "brook_bath_mat": "Bath Mat",
+                "brook_soap_dish": "Soap Dish",
+                "chart_captain_chair": "Captain's Chair",
+                "chart_map_table": "Map Table",
+                "chart_map_chest": "Map Chest",
+                "chart_bookcase_corner": "Corner Bookcase",
+                "chart_ship_lantern": "Ship's Lantern",
+                "chart_compass_rug": "Compass Rug",
+                "chart_spyglass": "Spyglass",
+                "chart_inkstand": "Inkstand",
+                "burrow_nightstand": "Nightstand",
+                "burrow_bed_bench": "Foot Bench",
+                "burrow_headboard_shelf": "Headboard Shelf",
+                "burrow_peg_rail": "Peg Rail",
+                "burrow_chair": "Bedroom Chair",
+                "burrow_floor_cushion": "Quilted Cushion",
+                "burrow_wall_sconce": "Wall Sconce",
+                "burrow_curtains": "Curtains",
+                "burrow_bedside_clock": "Bedside Clock",
+                "burrow_book_stack": "Book Stack"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5065,7 +5107,11 @@
                 "crystal": "Crystal Grotto",
                 "music": "Music Room",
                 "spooky": "Haunted Parlor",
-                "winter": "Winter Lodge"
+                "winter": "Winter Lodge",
+                "hearth": "Hearthside Kitchen",
+                "brook": "Brookstone Washroom",
+                "chart": "Chartroom Study",
+                "burrow": "Snug Burrow"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5073,7 +5119,11 @@
                 "crystal": "the room sparkles under moonlight now",
                 "music": "music plays here now",
                 "spooky": "a hush falls over the room now",
-                "winter": "snow falls by candlelight here now"
+                "winter": "snow falls by candlelight here now",
+                "hearth": "the room glows like morning, and everyone lingers now",
+                "brook": "soap bubbles drift here, and everyone rests now",
+                "chart": "the room glows by candlelight, and everyone keeps still and quiet now",
+                "burrow": "moonlight fills the room, and everyone dozes off now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5082,6 +5132,7 @@
                 "no-room": "There is no room to decorate yet: a tent is a tent. Ask Persian about a cabin deed; the cabin is the first room furniture goes in.",
                 "how": "Pick a piece from Furniture, move the cursor onto a square, then Place. Lift a placed piece to move it, Put away sends it back to storage, and everything saves as you go.",
                 "fits": "Fits here.",
+                "fits-on-top": "Fits here, on top.",
                 "slots": "{{used}} of {{total}} spaces used",
                 "cursor-at": "Cursor at column {{x}}, row {{y}}",
                 "under-cursor": "Under the cursor: {{item}}",
@@ -5257,7 +5308,11 @@
                     "crystal": "You finished the crystal collection. Every corner catches the light.",
                     "music": "All the music pieces are here. Shall we start a band?",
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
-                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them."
+                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
+                    "hearth": "The kitchen is all here now. Something smells good already.",
+                    "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
+                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition.",
+                    "burrow": "The bedroom is all here now. I could curl up and nap right away."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",
@@ -10569,10 +10624,13 @@
                 "browse_aria": "Browse Friend Areas, from {{price}} Poké"
             },
             "sign": {
-                "prompt": "The sign points two ways. Where to?",
+                "prompt": "The sign points down the road. Where to?",
                 "camps": "Friend Areas",
                 "friends": "Visit a friend's home",
-                "stay": "Stay here"
+                "plots": "Friend plots",
+                "stay": "Stay here",
+                "plots-prompt": "Three plots stand beside this home. Which one?",
+                "back": "Back"
             },
             "resident": {
                 "label": "Talk to {{name}}",
@@ -17098,10 +17156,22 @@
             "show": "Show how every furniture row draws in 3D",
             "hide": "Hide the furniture list",
             "missingOnly": "Missing a model only",
+            "hiddenOnly": "Hidden in 3D only",
             "list": "Furniture rows",
             "count": "{{shown}} listed · {{missing}} of {{rows}} rows missing a model ({{awaiting}} with a slot waiting on its file) · {{modeled}} modeled · {{flat}} draw flat · {{emissive}} glow at night",
             "row": "{{name}} · room: {{room}} · yard: {{yard}}",
             "rowGlows": "{{name}} · room: {{room}} · yard: {{yard}} · glows at night",
+            "verdicts": "{{rows}} floor, rug and wall rows: {{flat}} flat pictures · {{panel}} wall panels · {{model}} models ({{awaiting}} awaiting a file) · {{hidden}} hidden in 3D",
+            "verdict": {
+                "flat": "flat picture",
+                "flatSlanted": "flat picture, stretched to its footprint",
+                "panelThin": "wall panel, thin",
+                "panelFramed": "wall panel, framed",
+                "panelRelief": "wall panel, relief",
+                "modelAwaiting": "model, awaiting its file",
+                "modelAwaitingMeanwhile": "model, awaiting its file ({{id}} stands meanwhile)",
+                "hidden": "hidden in 3D"
+            },
             "kind": {
                 "box": "box",
                 "turnaround": "turnaround",
@@ -17135,6 +17205,9 @@
                 "slot": "{{place}}: models/{{id}}.glb, {{status}}",
                 "stage": "{{place}}, {{stage}}: models/{{id}}.glb, {{status}}",
                 "meanwhile": "Draws as a {{picture}} until the model is in",
+                "meanwhileSlot": "{{place}}, meanwhile: models/{{id}}.glb, {{status}}",
+                "nothingMeanwhile": "Nothing draws until the model is in",
+                "hidden": "{{place}}: hidden in 3D. {{reason}}",
                 "draw": "{{place}}: {{draw}}"
             },
             "viewModel": "View model ({{id}})"

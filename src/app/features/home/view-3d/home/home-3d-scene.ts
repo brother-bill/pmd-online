@@ -40,6 +40,7 @@ import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
+import { StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
 import type { Home3dArt } from './home-3d-art';
 import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
@@ -148,6 +149,22 @@ const WHITE = new THREE.Color(0xffffff);
 /** The clock's answer when there is none: noon, white. */
 const NOON = { tint: 0xffffff, nightStrength: 0, duskMix: 0 } as const;
 
+/** The room's two light rows (`HOME_3D.lighting`): a room is lit from inside, the yard by the town. */
+export type Home3dLightRow = 'indoor' | 'outdoor';
+const LIGHT_ROWS: readonly Home3dLightRow[] = ['indoor', 'outdoor'];
+const INDOOR: StageBlend<Home3dLightRow> = { indoor: 1, outdoor: 0 };
+const OUTDOOR: StageBlend<Home3dLightRow> = { indoor: 0, outdoor: 1 };
+
+/**
+ * The room's light rig (doc 79 §6): the fill, the key and the exposure of
+ * `HOME_3D.lighting`'s rows, the key's shadow softness, no fog (the room's
+ * own box is fitted by `home3dKeyShadowFrame`). Added to `scene`.
+ */
+export function home3dLightRig(scene: THREE.Scene): StageLightRig<Home3dLightRow> {
+    const { indoor, outdoor, shadow } = HOME_3D.lighting;
+    return new StageLightRig(scene, { indoor, outdoor }, { order: LIGHT_ROWS, initial: INDOOR, shadow });
+}
+
 /** The placeholder a model load hands back when there is no model: never drawn. */
 const NO_MODEL = new THREE.Object3D();
 
@@ -159,6 +176,16 @@ const NO_MODEL = new THREE.Object3D();
  */
 export function home3dQualityOf(settings: Pick<GraphicsSettings, 'modelTier'>): Home3dQuality {
     return decalQualityOf(settings);
+}
+
+/**
+ * The fill's ground over its sky, channel by channel (linear), into `out`:
+ * what share of a colour the ground takes when the mood leans both.
+ */
+export function home3dGroundShare(fill: THREE.HemisphereLight, out = new THREE.Color()): THREE.Color {
+    const { color: sky, groundColor: ground } = fill;
+    const share = (g: number, s: number) => (s > 0 ? Math.min(1, g / s) : 0);
+    return out.setRGB(share(ground.r, sky.r), share(ground.g, sky.g), share(ground.b, sky.b));
 }
 
 /** Where the key light stands and the box its shadow map covers, for one room. */
@@ -240,15 +267,27 @@ export class Home3dScene {
     private readonly stage: ThreeStage<Home3dQuality>;
     private readonly camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
     private readonly pivot = new THREE.Vector3();
+    /**
+     * What the room's unlit effects are graded by (the emote particles, the
+     * garden's sparkles, the ambience): the room's mood, or the town's tint in
+     * the yard. The actors and every lit surface take that grade from the
+     * lights alone (`drawActor`'s white tint): one grade, never two.
+     */
     private readonly tint = new THREE.Color(0xffffff);
-    private readonly ambient = new THREE.AmbientLight();
-    private readonly key = new THREE.DirectionalLight();
+    /** The fill, the key and the exposure (`home3dLightRig`), built with the stage. */
+    private readonly rig: StageLightRig<Home3dLightRow>;
+    /** The rig's key: the window's side indoors, the sun in the yard. */
+    private readonly key: THREE.DirectionalLight;
+    /** The rig's fill, sky over ground. */
+    private readonly fill: THREE.HemisphereLight;
     /** The pieces that give light, and the point lights or glow they give it with. */
     private readonly lamps = new Home3dLamps();
     /** The room's own light, from what is in it (`resolveRoomEffects`): a set's, a rug's or a swatch's, else none. */
     private roomLight: RoomLight | undefined;
     private readonly mood = new THREE.Color();
     private readonly rim = new THREE.Color(HOME_3D.lighting.moon.rimColour);
+    /** Scratch: the mood at the ground's share of the sky's light, so a lean keeps the fill's split. */
+    private readonly moodGround = new THREE.Color();
     /** When the yard last read the clock; -Infinity forces a read. */
     private lightSampledAt = Number.NEGATIVE_INFINITY;
     private readonly textures: PmdAssetTextures;
@@ -363,6 +402,11 @@ export class Home3dScene {
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
+        // The fill and the key (no GPU work: lights only), the key's target in
+        // the scene so a room's frame moves it (`aimKey`).
+        this.rig = home3dLightRig(this.stage.scene);
+        this.key = this.rig.key;
+        this.fill = this.rig.fill;
         // The context exists from here: a throw while the room is built
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
@@ -382,13 +426,9 @@ export class Home3dScene {
             }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-            const { shadow } = HOME_3D.lighting;
-            this.key.shadow.radius = shadow.radius;
-            this.key.shadow.intensity = shadow.intensity;
-            this.key.shadow.bias = shadow.bias;
-            this.key.shadow.normalBias = shadow.normalBias;
-            // The key's target is in the scene, so a room's frame moves it (`aimKey`).
-            this.stage.scene.add(this.ambient, this.key, this.key.target, this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
+            // ACES from the first frame: the curve is set once, its exposure by each row (`light`).
+            this.rig.applyTo(this.stage.renderer);
+            this.stage.scene.add(this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
@@ -410,6 +450,7 @@ export class Home3dScene {
         } catch (error) {
             this.disposed = true;
             room?.dispose();
+            this.rig.dispose();
             this.lamps.dispose();
             this.models?.dispose();
             this.sprites.dispose();
@@ -454,6 +495,11 @@ export class Home3dScene {
     /** The instance ids drawn as a 3D model now: the probe's view of the furniture. */
     modelled(): string[] {
         return this.disposed ? [] : this.room.modelled();
+    }
+
+    /** Every standing model's lowest point against its support (`Home3dRoom.modelSupports`): the probe's float check. */
+    modelSupports(): ReturnType<Home3dRoom['modelSupports']> {
+        return this.disposed ? [] : this.room.modelSupports();
     }
 
     start(): void {
@@ -504,22 +550,27 @@ export class Home3dScene {
     }
 
     /**
-     * What the lights are now, for the probe: which world, the colour on the
-     * residents, the room's own light (`LIGHT_TINT`'s name, or null for the
-     * style's), and the lamps.
+     * What the lights are now, for the probe: which world, the fill's sky and
+     * ground, the key, the exposure ACES reads, the colour on the unlit
+     * effects (never on the residents: they are lit), the room's own light
+     * (`LIGHT_TINT`'s name, or null for the style's), and the lamps.
      */
     lighting(): {
         readonly outdoors: boolean;
-        readonly ambient: number;
+        readonly fillSky: number;
+        readonly fillGround: number;
         readonly key: number;
+        readonly exposure: number;
         readonly tint: number;
         readonly roomLight: RoomLight | null;
         readonly lamps: Home3dLampState;
     } {
         return {
             outdoors: this.room.shell.outdoors,
-            ambient: this.ambient.color.getHex(),
+            fillSky: this.fill.color.getHex(),
+            fillGround: this.fill.groundColor.getHex(),
             key: this.key.color.getHex(),
+            exposure: this.stage.renderer.toneMappingExposure,
             tint: this.tint.getHex(),
             roomLight: this.roomLight ?? null,
             lamps: this.lamps.state(),
@@ -537,44 +588,54 @@ export class Home3dScene {
     }
 
     /**
-     * Light the room. In a ROOM: its own light — `indoor`'s warm ambient
-     * and key leaned toward the room's tint (`roomTint`, by its alpha times
+     * Light the room, on the rig's row for its world (`HOME_3D.lighting`):
+     * the fill, the key and ACES's exposure. In a ROOM: `indoor`'s warm
+     * light leaned toward the room's tint (`roomTint`, by its alpha times
      * `moodMix`), so a set, a rug or the structure warms or cools the room as
-     * it does in 2D, the residents graded by that tint as the 2D overlay
-     * grades them, the window's shaft turning from sun to moon, and the key
+     * it does in 2D, the window's shaft turning from sun to moon, and the key
      * (from the window's side) taking a cool moonlit rim at night. In the
-     * YARD: the town's light for this instant — a white sun and sky through
-     * the town tint, the sun going out with the night, and the same tint on
-     * the residents and the unlit sign (the 2D plot's actor grade). Either
-     * way the lamps come up as the day goes. Re-read at most once a
-     * `outdoorSampleMs`: the sky moves over minutes, not frames.
+     * YARD: the town's light for this instant — `outdoor`'s white sun and
+     * sky through the town tint, the sun going out with the night, and the
+     * same tint on the unlit sign and house (the 2D plot's grade).
+     *
+     * The grade is laid ONCE: on the lights, which grade every lit surface
+     * and the residents with them (`drawActor` draws them white), and as
+     * `tint` only on what no light reaches (the emote particles, the
+     * garden's sparkles, the ambience). Either way the lamps come up as the
+     * day goes. Re-read at most once a `outdoorSampleMs`: the sky moves over
+     * minutes, not frames.
      */
     private light(nowMs: number): void {
-        const { indoor, outdoor, outdoorSampleMs, moodMix, moon } = HOME_3D.lighting;
+        const { outdoorSampleMs, moodMix, moon } = HOME_3D.lighting;
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
         this.lightSampledAt = nowMs;
         const frame = this.options.outdoorLight?.() ?? NOON;
         const day = 1 - clamp01(frame.nightStrength);
         this.lamps.setStrength(furnitureLightStrength(day));
-        if (!this.room.shell.outdoors) {
+        const outdoors = this.room.shell.outdoors;
+        this.rig.setBlend(outdoors ? OUTDOOR : INDOOR);
+        // The curve was set once (the constructor); only its exposure follows the row.
+        this.stage.renderer.toneMappingExposure = this.rig.exposure;
+        if (!outdoors) {
             const tint = this.roomTint(frame);
             this.mood.set(tint.colour);
             const lean = clamp01(tint.alpha * moodMix);
-            this.ambient.color.set(indoor.ambient.colour).lerp(this.mood, lean);
-            this.ambient.intensity = indoor.ambient.intensity;
-            this.key.color.set(indoor.key.colour).lerp(this.mood, lean).lerp(this.rim, moon.rimMix * (1 - day));
-            this.key.intensity = indoor.key.intensity;
-            // The residents, as the 2D overlay lays the tint over them.
+            // The ground leans to the mood at its own share of the sky's light, so the split holds.
+            home3dGroundShare(this.fill, this.moodGround).multiply(this.mood);
+            this.fill.color.lerp(this.mood, lean);
+            this.fill.groundColor.lerp(this.moodGround, lean);
+            this.key.color.lerp(this.mood, lean).lerp(this.rim, moon.rimMix * (1 - day));
+            // The unlit effects, as the 2D overlay lays the tint over them.
             this.tint.set(0xffffff).lerp(this.mood, clamp01(tint.alpha));
             this.room.setLightTint(0xffffff);
             this.room.setDaylight(day);
             return;
         }
         this.mood.set(frame.tint);
-        this.ambient.color.set(outdoor.ambient.colour).multiply(this.mood);
-        this.ambient.intensity = outdoor.ambient.intensity;
-        this.key.color.set(outdoor.key.colour).multiply(this.mood);
-        this.key.intensity = outdoor.key.intensity * day;
+        this.fill.color.multiply(this.mood);
+        this.fill.groundColor.multiply(this.mood);
+        this.key.color.multiply(this.mood);
+        this.key.intensity *= day;
         this.tint.set(frame.tint);
         this.room.setLightTint(frame.tint);
         this.room.setDuskMix(frame.duskMix);
@@ -827,13 +888,7 @@ export class Home3dScene {
         const size = this.graphics.shadowMapSize;
         const on = size > 0;
         let changed = this.key.castShadow !== on;
-        this.key.castShadow = on;
-        if (on && this.key.shadow.mapSize.x !== size) {
-            this.key.shadow.mapSize.set(size, size);
-            this.key.shadow.map?.dispose();
-            this.key.shadow.map = null;
-            changed = true;
-        }
+        if (this.rig.setShadowMap(size)) changed = true;
         const shadowMap = this.shadowMap();
         if (shadowMap && shadowMap.enabled !== on) {
             shadowMap.enabled = on;
@@ -929,8 +984,7 @@ export class Home3dScene {
         this.models?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
-        this.key.shadow.map?.dispose();
-        this.key.shadow.dispose();
+        this.rig.dispose();
         this.stage.dispose();
     }
 

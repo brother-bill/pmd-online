@@ -11,7 +11,7 @@ import { paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures
 import { sheetFrameName, sheetTextureKey } from '../../../../shared/lib/rendering/sheet-manifest';
 import { bossArenaRoom } from '../../../dungeon/lib/boss/boss-arena-backdrop';
 import { buildBossArena } from '../../../dungeon/lib/boss/boss-arena-builder';
-import { nativeCoverZoneAmbiencePresentation } from '../../../../shared/lib/zone-ambience/zone-ambience-presentation';
+import { wholePaintingPresentation } from '../../../dungeon/lib/boss/boss-arena-framing';
 import { BiomeRenderer } from '../../../../core/scenes/district-kit/ambience/biome';
 import type { BiomeRendererOptions } from '../../../../core/scenes/district-kit/ambience/biome/biome-renderer';
 import { ZoneAmbienceBudget } from '../../../../core/scenes/district-kit/ambience/water';
@@ -64,7 +64,8 @@ describe('real boss-zone ambience sidecars', () => {
 
     // The effect each boss floor's ambience puts in front of its painting, as the
     // boss-arena e2e found it by name on the live floor. Mounted from the shipped
-    // sidecar with the boss backdrop's own presentation (cover crop, depth -0.5).
+    // sidecar with the boss backdrop's own presentation (the whole painting on
+    // the room, depth -0.5).
     it.each([
         { slug: 'mt-blaze', effect: 'Heat_Wave.1' },
         { slug: 'mt-thunder', effect: 'Clouds_Overhead.1' },
@@ -72,7 +73,7 @@ describe('real boss-zone ambience sidecars', () => {
     ])('$slug shows a visible $effect member above the painting', async ({ slug, effect }) => {
         const metadata = BOSS_ARENA_AMBIENCE[slug]!;
         const spec = parseZoneAmbienceSpec(JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8')), slug, metadata.painting)!;
-        const presentation = nativeCoverZoneAmbiencePresentation(metadata.painting, bossArenaRoom(buildBossArena()), -0.5);
+        const presentation = wholePaintingPresentation(metadata.painting, bossArenaRoom(buildBossArena()), -0.5);
         const sprites: { name: string; depth: number; visible: boolean }[] = [];
         const sprite = () => {
             const item = { name: '', depth: 0, visible: true, setOrigin: () => item, setFrame: () => item,

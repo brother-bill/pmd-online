@@ -9,6 +9,9 @@
  */
 export type Home3dQuality = 'full' | 'light';
 
+/** Toward the key from the room (`HOME_3D.lighting.keyPosition`, any length): up, left and toward the lens. */
+const HOME_3D_KEY_FROM = { x: -3, y: 6, z: 5 } as const;
+
 export const HOME_3D = {
     cellWorld: 0.5,
     /**
@@ -190,25 +193,60 @@ export const HOME_3D = {
      * of its frame's width for a sheet with none, never under `minWidth`;
      * its depth is `depthShare` of that (the 2D game's oval, lying on the
      * ground). `lift`: over the ground the view supplies, as the pieces'.
+     *
+     * `modelShare`: the blob under a furniture model (`home3dModelBlob`),
+     * this share of the model's own width and depth as it stands, on the
+     * middle of its base. The 2D picture's blob takes the same share of its
+     * footprint's width (`shadowBox`), on the picture's contact line; a
+     * model keeps its own, so it never stands a cell behind its shadow
+     * (owner 2026-11-23: "some plants / pot floats in the air it seems").
      */
     contactShadow: {
         core: 0.3,
         textureSize: 32,
         underShadowMap: 0.5,
+        modelShare: 0.75,
         actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
     },
     /**
-     * The two lights. A room is lit warm from inside (the values the view
-     * always had). The YARD is outdoors (owner playtest 2026-10-07): a white
-     * sun and sky multiplied by the town lighting's tint for this instant
-     * (`lightingAtTime`, the clock the 2D plot reads), the sun fading out
-     * with the night. `yardDecalLift` keeps the camp painting and the
-     * margin's veil off the grass under them.
+     * The room's light rows, on the shared rig (`StageLightRig`, doc 79 §6;
+     * parent #4819): a hemisphere FILL, sky over ground, a directional KEY
+     * from `keyPosition`, and ACES at the row's `exposure`. A room is lit
+     * warm from inside. The YARD is outdoors (owner playtest 2026-10-07): a
+     * white sun and sky, multiplied by the town lighting's tint for this
+     * instant (`lightingAtTime`, the clock the 2D plot reads), the sun
+     * fading out with the night. `yardDecalLift` keeps the camp painting
+     * and the margin's veil off the grass under them.
+     *
+     * Until 2026-11-25 each row was a flat `AmbientLight` (indoor 2.4 of
+     * 0xfff1d2, outdoor 2.6 of white) and the key, with no tone curve: doc
+     * 79 §4 ranks 1 and 4. The fill keeps the old ambient's MEAN (what a
+     * round object takes: half the sky plus half the ground), split 1.3 to
+     * 0.7 between them as the look probe's `ambientFill` switch measured
+     * it: the sky is the old colour at 1.3 times the intensity, the ground
+     * that colour at 0.7 / 1.3 in linear light. The exposure lands a mid
+     * floor (albedo 0.214 linear, the house's ring at noon in doc 79 §3)
+     * where it stood without a curve; `home-3d-light-rows.spec.ts` holds
+     * both. Dark models now sit lower against the floor, in the curve's
+     * toe, as the camp's do.
+     *
+     * Each row is a `StageLightRow` (`shared/lib/three/stage-look.ts`),
+     * checked where `home3dLightRig` hands it to the rig: config imports
+     * nothing from the 3D lib, which only lazy chunks may reach
+     * (`lakeside-chunk.spec.ts`).
      */
     lighting: {
-        indoor: { ambient: { colour: 0xfff1d2, intensity: 2.4 }, key: { colour: 0xffe4b0, intensity: 2.2 } },
-        outdoor: { ambient: { colour: 0xffffff, intensity: 2.6 }, key: { colour: 0xffffff, intensity: 2 } },
-        keyPosition: { x: -3, y: 6, z: 5 },
+        indoor: {
+            key: 0xffe4b0, keyIntensity: 2.2, keyFrom: HOME_3D_KEY_FROM,
+            fillSky: 0xfff1d2, fillGround: 0xc2b79f, fillIntensity: 3.12,
+            exposure: 0.7,
+        },
+        outdoor: {
+            key: 0xffffff, keyIntensity: 2, keyFrom: HOME_3D_KEY_FROM,
+            fillSky: 0xffffff, fillGround: 0xc2c2c2, fillIntensity: 3.38,
+            exposure: 0.68,
+        },
+        keyPosition: HOME_3D_KEY_FROM,
         /**
          * The key light's shadow map, on a video preset that has one
          * (`GraphicsSettings.shadowMapSize`, `Home3dScene.setGraphics`): the
@@ -246,8 +284,17 @@ export const HOME_3D = {
      * but a glow decal on the floor under each of the nearest `glowMax`
      * lamps, all one instanced draw: a radial gradient made at runtime,
      * `glowOfReach` of the light's reach across, at `glowAlpha`.
+     *
+     * Under the room's tone curve (2026-11-25): `lightScale` multiplies the
+     * point lights' `BALANCE.furnitureLight3d.intensity`. ACES gives a pool
+     * the same rise as before on a mid floor (albedo 0.21) and less on a
+     * light one (0.77 of it at 0.35, 0.55 at 0.5), where the old pipeline
+     * added it whole until white; 1.15 is the inverse of the mean over
+     * albedos 0.1 to 0.5 at the pool's centre and edge. The glow decal is
+     * a mark of light laid on the picture, so it stays out of the curve
+     * (`glowToneMapped: false`) at the colour it was tuned at.
      */
-    lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005 },
+    lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005, lightScale: 1.15, glowToneMapped: false },
     yardDecalLift: { ground: 0.0005, veil: 0.001 },
     /**
      * A friend-plot slot's sign in its 3D view (doc 22 §6.4): feet in the
@@ -435,6 +482,10 @@ export const HOME_3D = {
      * measured 172,641 B just before, 174,242 B after. The panel builder
      * is handed to the shared piece builder by the room and the ghost, so
      * the camp's chunk, which draws no wall, carries none of it (+232 B there).
+     * 172 KB since the room and the yard stand on the shared light rig
+     * (#4819's room ticket, 2026-11-25: `StageLightRig`, ACES and the
+     * hemisphere fill): main measured 174,791 B just before, 175,919 B
+     * after, 815 B over 171.
      */
-    maxGzipBytes: 171 * 1024,
+    maxGzipBytes: 172 * 1024,
 } as const;

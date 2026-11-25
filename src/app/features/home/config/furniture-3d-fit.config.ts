@@ -73,6 +73,8 @@ const DEEP = 'deeper than it is wide (its body runs along the depth, towards the
 const SQUARE = 'a near-square model on a two-cell footprint, which a stretch over 1.5 would distort: listed for a re-export two cells wide';
 /** A big outdoor piece sized by its own model: a tent, a house, a landmark. */
 const OWN_SHAPE = 'a big outdoor piece (a tent, a house, a landmark) that keeps its own shape: its door and its face would read stretched';
+/** A tuft: the weeds' grass clump, a landscape model in the middle of its cell. */
+const TUFT = 'a tuft of grass in the middle of its cell (the weeds stand the landscape\'s grass clump): its open ground round it is the weed patch\'s look';
 /** Smaller than its cell by the owner's call (2026-11-24: "oversized"). */
 const SMALLER = 'held smaller than its cell (owner 2026-11-24: "oversized"): the height cap shrinks it whole and it keeps its proportions';
 
@@ -90,6 +92,12 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     chair_wood: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     lamp: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     kitchen_fridge: { heightCells: 1.75, stretch: 1, exception: SMALLER },
+    // Hearthside Kitchen's ladder-back chair: the dining table's matching chair, so it stands
+    // at the wooden chair's height (its master's front already faces +Z).
+    hearth_chair: { heightCells: 1.1, stretch: 1, exception: SMALLER },
+    // Snug Burrow's arch-backed chair: `table`'s matching chair, at the same height (its
+    // master's front already faces +Z). Its 1.4-cell picture would stand it over the seat band.
+    burrow_chair: { heightCells: 1.1, stretch: 1, exception: SMALLER },
     bookshelf: { yaw: -Math.PI / 2, anchor: 'back' },
     // One panel: a post at each end and two rails. Its registry size puts
     // its posts one cell apart, so a row's panels share the post between
@@ -113,6 +121,10 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     // Tall pieces held to a fifth over a Pokémon (`bands.piece`).
     arcade_cabinet: { heightCells: 2 },
     loom: { heightCells: 2.1 },
+    // Brookstone Washroom's two tall pieces, at their pictures' 1.9 cells (art-order/brook.json). The
+    // water heater is a narrow boiler on its firebox with a flue up the wall, so it is narrower than its cell.
+    brook_water_heater: { heightCells: 1.9, exception: UPRIGHT },
+    brook_linen_cupboard: { heightCells: 1.9 },
 
     // Plain boxes and tops whose model is a little short of a long
     // footprint: stretched to fill it (1.5 at most on one axis).
@@ -132,6 +144,8 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     pokeball_shelf: { anchor: 'back' },
     extra_grandfather_clock_2: { anchor: 'back', exception: UPRIGHT },
 
+    // The weeds' landscape clump (`flatModelAsk`), measured in the camp's table (`CAMP_MODEL_BOUNDS`).
+    scenery_grass_clump: { exception: TUFT },
     sign: { exception: THIN },
     mission_board: { exception: THIN },
     sign_crossroads: { exception: THIN },
@@ -148,12 +162,22 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     spinning_wheel: { exception: THIN },
     trophy_master: { exception: THIN },
     chimecho_bell_stand: { exception: THIN },
+    // Brookstone Washroom's three-panel slatted screen, the tub's length, standing flush behind it.
+    brook_tub_screen: { exception: THIN },
 
     beach_tiki_torch: { exception: UPRIGHT },
+    // A brass oil lamp on a wall bracket, hung on the face: narrower than its cell, as the lamp is.
+    hearth_hanging_lamp: { exception: UPRIGHT },
+    // A brass arm and a frosted globe, hung on the face: narrower than its cell, as the lamp is.
+    brook_sconce: { exception: UPRIGHT },
+    // Snug Burrow's sconce: a brass arm and a small shade on the face, narrower than its cell.
+    burrow_wall_sconce: { exception: UPRIGHT },
     garden_lantern_post: { exception: UPRIGHT },
     tech_lava_lamp: { exception: UPRIGHT },
     garden_sunflower: { exception: UPRIGHT },
     guild_lantern: { exception: UPRIGHT },
+    // Chartroom Study's brass ship's lantern on a walnut bracket, hung on the face: narrower than its cell.
+    chart_ship_lantern: { exception: UPRIGHT },
     music_guitar: { exception: UPRIGHT },
     beach_surfboard: { exception: UPRIGHT },
 

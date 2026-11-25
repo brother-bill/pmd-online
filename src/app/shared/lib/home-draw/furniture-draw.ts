@@ -286,9 +286,11 @@ export function shadowBox(
  * Rugs, floor decals and hung wall art do not: they ARE the floor (or the
  * wall), and a shadow under a rug is a smudge. Placeholders do not either —
  * a labelled rectangle is a diagram, and diagrams do not cast shadows.
+ * Neither does an object row placed on a host's top (`item`, #4859).
  */
-export function castsShadow(def: FurnitureDef): boolean {
-    return def.layer === 'object' && !def.placeholder;
+export function castsShadow(def: FurnitureDef, item?: Pick<PlacedItem, 'layer'>): boolean {
+    // A piece on a host's top (#4859) stands on the top, not the floor.
+    return def.layer === 'object' && item?.layer !== 'surface' && !def.placeholder;
 }
 
 /**

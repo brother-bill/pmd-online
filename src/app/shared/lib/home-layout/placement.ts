@@ -76,9 +76,11 @@ export interface PlacedItem {
     layer: FurnitureLayer;
     /**
      * The placement rules the row was laid out under (`LAYOUT_RULES_VERSION`).
-     * Absent means 1, today's rules, which is every row written so far: no
-     * build writes this field yet. A row whose rules are newer than this
-     * build's is kept exactly as stored and never judged by this build's
+     * Absent means 1, the rules every row was laid out under before decor on
+     * tables. A perched placement (a `perch` row on a host's top) carries
+     * `PERCH_RULES`, so a build from before perching keeps it as stored
+     * rather than evicting it. A row whose rules are newer than this build's
+     * is kept exactly as stored and never judged by this build's
      * `validatePlacement` (`isNewerLayoutRules`).
      */
     rules?: number;
@@ -102,19 +104,27 @@ export interface PlacedItem {
 /**
  * The placement rules this build judges a layout by (#4859).
  *
- * A later build may loosen them (a vase on a table, a turn that is locked
- * today) and stamp the rows it lays out that way with a higher `rules`. A
- * second device on an older cached build must not undo that: its load would
- * otherwise force the row's layer back, drop the fields it does not know,
- * and its reconcile would send the piece to storage for breaking rules that
- * no longer apply. So a row from newer rules is kept exactly as stored,
- * drawn, left out of the reconcile, and refused by the editor's lift, turn
- * and put away (`story.home.editor.newer-rules`).
+ * A later build may loosen them (a turn that is locked today) and stamp the
+ * rows it lays out that way with a higher `rules`. A second device on an
+ * older cached build must not undo that: its load would otherwise force the
+ * row's layer back, drop the fields it does not know, and its reconcile
+ * would send the piece to storage for breaking rules that no longer apply.
+ * So a row from newer rules is kept exactly as stored, drawn, left out of
+ * the reconcile, and refused by the editor's lift, turn and put away
+ * (`story.home.editor.newer-rules`).
  *
  * Raise this when the rules loosen, together with the code that writes the
- * new number.
+ * new number. 2 is decor on tables (`PERCH_RULES`).
  */
-export const LAYOUT_RULES_VERSION = 1;
+export const LAYOUT_RULES_VERSION = 2;
+
+/**
+ * The rules a perched placement is stamped with (#4859): a `perch` row on a
+ * host's top, `layer: 'surface'`. Fixed at the version that brought perching
+ * in, not `LAYOUT_RULES_VERSION`, so a later raise does not freeze every
+ * perched piece on a build that already understands perching.
+ */
+export const PERCH_RULES = 2;
 
 /**
  * Was this row laid out under rules newer than this build's? Only a number
@@ -123,6 +133,19 @@ export const LAYOUT_RULES_VERSION = 1;
  */
 export function isNewerLayoutRules(item: { readonly rules?: unknown }): boolean {
     return typeof item.rules === 'number' && item.rules > LAYOUT_RULES_VERSION;
+}
+
+/**
+ * May a placement of this row stand on `layer`? Its own layer always; a
+ * `perch` row (an object row) also on a host's top, as `'surface'` (#4859).
+ */
+export function layerAllowed(def: Pick<FurnitureDef, 'layer' | 'perch'>, layer: unknown): layer is FurnitureLayer {
+    return layer === def.layer || (layer === 'surface' && def.perch === true && def.layer === 'object');
+}
+
+/** Is this placement a `perch` row standing on a host's top? */
+export function isPerched(def: Pick<FurnitureDef, 'layer' | 'perch'>, item: Pick<PlacedItem, 'layer'>): boolean {
+    return item.layer === 'surface' && def.layer !== 'surface' && layerAllowed(def, item.layer);
 }
 
 /** A room in the house, or the yard when `id` is EXTERIOR_ID. */
@@ -492,7 +515,8 @@ export function blockedCells(
         if (item.instanceId === ignoreInstanceId) continue;
         const def = getFurnitureDef(item.furnitureId);
         if (!def || def.walkable) continue;
-        if (def.layer === 'surface' || def.layer === 'wall') continue;
+        // A perched piece stands on its host, not the floor (#4859): the placement says so.
+        if (def.layer === 'surface' || item.layer === 'surface' || def.layer === 'wall') continue;
         for (const cell of footprintCells(def, item)) out.add(cellKey(cell.x, cell.y));
     }
     return out;
@@ -598,7 +622,8 @@ export interface PlacementContext {
  * Rules, in the order a player would discover them (doc 22 §5.4):
  *  1. footprint inside the room, cells free on that layer
  *  2. wall pieces on wall cells; non-wall pieces off them
- *  3. surface pieces only over a host with a free slot
+ *  3. surface pieces only over a host with a free slot: a surface row, or
+ *     a `perch` row placed on a top (`layer: 'surface'`, #4859)
  *  4. the yard takes `outdoors` pieces only, and `yardOnly` pieces take
  *     the yard only
  *  5. rotation is one the piece actually has
@@ -612,7 +637,10 @@ export function validatePlacement(
 ): PlacementResult {
     const def = getFurnitureDef(candidate.furnitureId);
     if (!def) return no('unknown-piece');
-    if (candidate.layer !== def.layer) return no('unknown-piece');
+    // The placement's layer: the row's own, or a top for a `perch` row (#4859).
+    // Every rule below reads this, never `def.layer`.
+    const layer = candidate.layer;
+    if (!layerAllowed(def, layer)) return no('unknown-piece');
     if (!Number.isInteger(candidate.rot) || candidate.rot < 0 || candidate.rot >= def.rotations) {
         return no('bad-rotation');
     }
@@ -627,7 +655,7 @@ export function validatePlacement(
     const exterior = room.id === EXTERIOR_ID;
     // The specific reason first: outdoors there is no wall to hang on, which
     // is a better thing to announce than "this piece is indoors-only".
-    if (exterior && def.layer === 'wall') return no('indoors-only');
+    if (exterior && layer === 'wall') return no('indoors-only');
     if (exterior && !def.outdoors) return no('outdoors-only');
     // The mirror of the rule above, for the handful of pieces that are
     // scenery rather than furniture (doc 31 §4 D1): a whole house belongs in
@@ -660,10 +688,10 @@ export function validatePlacement(
     // (2) the wall row belongs to wall pieces, and only to them
     if (!exterior) {
         const touchesWall = cells.some(cell => isWallCell(room, cell));
-        if (def.layer === 'wall' && !cells.every(cell => isWallCell(room, cell))) {
+        if (layer === 'wall' && !cells.every(cell => isWallCell(room, cell))) {
             return no('not-a-wall-cell');
         }
-        if (def.layer !== 'wall' && touchesWall) {
+        if (layer !== 'wall' && touchesWall) {
             return no('wall-only-on-wall');
         }
     }
@@ -672,14 +700,20 @@ export function validatePlacement(
     //     and two that only touch stand flush (doc 73 §5, H1)
     const box = footprintBox(def, candidate);
     for (const item of room.placed) {
-        if (item.layer !== def.layer || item.instanceId === movingInstanceId) continue;
+        if (item.layer !== layer || item.instanceId === movingInstanceId) continue;
         const other = getFurnitureDef(item.furnitureId);
-        if (other && boxesOverlap(box, footprintBox(other, item))) return no('occupied');
+        if (other && boxesOverlap(box, footprintBox(other, item))) {
+            // A perch row aimed at a full top is set on the floor's layer
+            // (`perchedPlacement`), where the host itself is in the way: the
+            // true reason is the top's.
+            if (def.perch && layer === 'object' && topIsFull(room, box, movingInstanceId)) return no('surface-full');
+            return no('occupied');
+        }
     }
 
     // (3) a surface piece needs ONE host under the whole of it, and the host
     //     must have a slot left
-    if (def.layer === 'surface') {
+    if (layer === 'surface') {
         const host = surfaceHostUnder(room, box, movingInstanceId);
         if (!host) return no('needs-surface');
         if (surfaceSlotsFree(room, host, movingInstanceId) <= 0) return no('surface-full');
@@ -691,11 +725,41 @@ export function validatePlacement(
 
     // (7) the door path. The yard has no door to seal, and only pieces that
     //     STAND on the floor can seal one.
-    if (!exterior && !def.walkable && def.layer !== 'surface' && def.layer !== 'wall') {
+    if (!exterior && !def.walkable && layer !== 'surface' && layer !== 'wall') {
         if (!doorPathSurvives(room, candidate, movingInstanceId)) return no('blocks-door');
     }
 
     return OK;
+}
+
+/** Is there a host holding all of `box` with no slot left? */
+function topIsFull(room: RoomLayout, box: FootprintBox, movingInstanceId?: string): boolean {
+    const host = surfaceHostUnder(room, box, movingInstanceId);
+    return !!host && surfaceSlotsFree(room, host, movingInstanceId) <= 0;
+}
+
+/**
+ * Where a placement of a `perch` row stands (#4859): on the top of the host
+ * whose box holds all of the candidate's, when that host has a slot free
+ * (`layer: 'surface'`, stamped `rules: PERCH_RULES`), and on the floor
+ * otherwise (its own `object` layer, with no `rules`, so a floor piece reads
+ * as it always did on every build). Any other row comes back unchanged.
+ * `movingInstanceId` is the piece being moved: it never holds its own slot.
+ *
+ * The editor's one reading of "aimed at a table", so the ghost, the live
+ * verdict and the commit cannot disagree. The rules still judge the result
+ * (`validatePlacement`).
+ */
+export function perchedPlacement<T extends PlacedItem>(room: RoomLayout, candidate: T, movingInstanceId?: string): T {
+    const def = getFurnitureDef(candidate.furnitureId);
+    if (!def?.perch || def.layer !== 'object' || isNewerLayoutRules(candidate)) return candidate;
+    const box = footprintBox(def, candidate);
+    const host = surfaceHostUnder(room, box, movingInstanceId);
+    const { rules: _rules, ...rest } = candidate;
+    if (host && surfaceSlotsFree(room, host, movingInstanceId) > 0) {
+        return { ...rest, layer: 'surface', rules: PERCH_RULES } as T;
+    }
+    return { ...rest, layer: 'object' } as T;
 }
 
 /** Is `heading` a normalised heading whose nearest quarter-turn is `rot`? */

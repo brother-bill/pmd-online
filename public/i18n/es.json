@@ -2822,7 +2822,49 @@
                 "clay_planter": "Maceta de barro",
                 "yarn_cushion": "Cojín de lana",
                 "patchwork_quilt_bed": "Cama de retales",
-                "cloth_banner": "Banderín de tela"
+                "cloth_banner": "Banderín de tela",
+                "hearth_chimney_hood": "Campana de chimenea",
+                "hearth_sink": "Fregadero",
+                "hearth_counter_drawers": "Módulo de cajones",
+                "hearth_counter_corner": "Módulo de esquina",
+                "hearth_work_table": "Mesa de trabajo",
+                "hearth_cupboard": "Alacena",
+                "hearth_wall_cabinet": "Armario de pared",
+                "hearth_spice_shelf": "Especiero",
+                "hearth_pot_rack": "Colgador de ollas",
+                "hearth_chair": "Silla de cocina",
+                "hearth_hanging_lamp": "Lámpara colgante",
+                "hearth_rag_rug": "Alfombra de trapo",
+                "hearth_cutting_board": "Tabla de cortar",
+                "hearth_crock_set": "Juego de tarros",
+                "brook_tub_screen": "Biombo de bañera",
+                "brook_water_heater": "Calentador de agua",
+                "brook_stone_stool": "Taburete de piedra",
+                "brook_linen_cupboard": "Armario de toallas",
+                "brook_bench": "Banco de baño",
+                "brook_wall_shelf": "Repisa de pared",
+                "brook_frosted_window": "Ventana esmerilada",
+                "brook_sconce": "Aplique de globo",
+                "brook_bath_mat": "Alfombrilla de baño",
+                "brook_soap_dish": "Jabonera",
+                "chart_captain_chair": "Silla de capitán",
+                "chart_map_table": "Mesa de mapas",
+                "chart_map_chest": "Cómoda de mapas",
+                "chart_bookcase_corner": "Librería de esquina",
+                "chart_ship_lantern": "Farol de barco",
+                "chart_compass_rug": "Alfombra rosa de los vientos",
+                "chart_spyglass": "Catalejo",
+                "chart_inkstand": "Tintero",
+                "burrow_nightstand": "Mesita de noche",
+                "burrow_bed_bench": "Banco de pie de cama",
+                "burrow_headboard_shelf": "Repisa de cabecero",
+                "burrow_peg_rail": "Perchero de pared",
+                "burrow_chair": "Silla de dormitorio",
+                "burrow_floor_cushion": "Cojín acolchado",
+                "burrow_wall_sconce": "Aplique de pared",
+                "burrow_curtains": "Cortinas",
+                "burrow_bedside_clock": "Despertador",
+                "burrow_book_stack": "Pila de libros"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2830,7 +2872,11 @@
                 "crystal": "Gruta de cristal",
                 "music": "Sala de música",
                 "spooky": "Salón encantado",
-                "winter": "Refugio invernal"
+                "winter": "Refugio invernal",
+                "hearth": "Cocina del hogar",
+                "brook": "Baño de piedra del arroyo",
+                "chart": "Estudio de mapas",
+                "burrow": "Madriguera acogedora"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2838,7 +2884,11 @@
                 "crystal": "ahora la sala brilla a la luz de la luna",
                 "music": "ahora suena música aquí",
                 "spooky": "ahora un silencio cae sobre la sala",
-                "winter": "ahora nieva a la luz de las velas"
+                "winter": "ahora nieva a la luz de las velas",
+                "hearth": "ahora la sala brilla como al alba y todos se quedan",
+                "brook": "ahora flotan pompas de jabón y todos descansan",
+                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
+                "burrow": "ahora la luz de la luna llena la sala y todos dormitan"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -3022,7 +3072,11 @@
                     "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
                     "music": "Están todas las piezas musicales. ¿Formamos una banda?",
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
-                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor."
+                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
+                    "hearth": "La cocina ya está completa. Ya huele a algo rico.",
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
+                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
+                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",
@@ -7786,10 +7840,13 @@
                 "browse_aria": "Ver Zonas Amigas, desde {{price}} Pokés"
             },
             "sign": {
-                "prompt": "El cartel señala dos caminos. ¿Adónde vas?",
+                "prompt": "El cartel señala el camino. ¿Adónde vas?",
                 "camps": "Zonas Amigas",
                 "friends": "Visitar la casa de un amigo",
-                "stay": "Quedarse aquí"
+                "plots": "Parcelas de amigos",
+                "stay": "Quedarse aquí",
+                "plots-prompt": "Junto a esta casa hay tres parcelas. ¿Cuál?",
+                "back": "Volver"
             },
             "resident": {
                 "label": "Hablar con {{name}}",

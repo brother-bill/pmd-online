@@ -14,7 +14,7 @@ import { RANK_TIERS } from '../../config/rank.config';
 import { selectAccessories } from '../../config/accessories.config';
 import { ACCESSORY_SLOTS } from '../sprites/accessory-pose';
 import { sanitizeFlowerState } from '../garden/garden';
-import { EXTERIOR_ID } from '../home-layout/placement';
+import { EXTERIOR_ID, PERCH_RULES, layerAllowed } from '../home-layout/placement';
 import { headingPose, placementCoord } from './placement-pose';
 import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { PlacedItem, RoomLayout } from '../home-layout/placement';
@@ -248,17 +248,22 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
     // guest sees the stage the owner's bed has grown to; a `plantedAt` from
     // the future is pulled back to a few minutes past this device's now.
     const state = sanitizeFlowerState(raw['state'], def.id, Date.now());
+    const perched = def.perch === true && raw['layer'] === 'surface' && layerAllowed(def, 'surface');
     return {
         instanceId: str(raw['instanceId'], 64) || `${def.id}-0`,
         furnitureId: def.id,
         x,
         y,
-        // The LAYER is the registry's, never the sender's: layer decides
-        // depth and walkability, so letting a peer claim `layer: 'rug'` for
-        // a bookshelf would let them draw a floor you can walk through.
         rot: turned ? turned.rot : (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
         ...(turned ? { heading: turned.heading } : {}),
-        layer: def.layer,
+        // The LAYER is the registry's, never the sender's: layer decides
+        // depth and walkability, so letting a peer claim `layer: 'rug'` for
+        // a bookshelf would let them draw a floor you can walk through. The
+        // one choice a sender has is the one the rules give: a `perch` row
+        // on a host's top (#4859). A perched piece blocks nothing of its
+        // own, so a false claim buys a small ornament a walker passes
+        // through, never a wall or a floor.
+        ...(perched ? { layer: 'surface' as const, rules: PERCH_RULES } : { layer: def.layer }),
         ...(state ? { state } : {}),
     };
 }

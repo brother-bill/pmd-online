@@ -23,7 +23,6 @@ describe('PlotScene consumes only this visit mounted supports', () => {
 });
 
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
-import { friendPlotSigns } from '../config/friend-plots';
 
 
 import { signal } from '@angular/core';
@@ -263,8 +262,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             terrain: terrainFor(opts.terrain ?? 'forest'),
             camp3dWalk, home3dWalk,
             isUiCaptured: () => false,
-            // No friend-plot slot signs standing (`drawPlotSigns`).
-            plotSigns: new Map(),
         });
         const attach = () => Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
         return { scene, camp3dWalk, home3dWalk, detach, attach };
@@ -641,9 +638,7 @@ describe('the outdoor plot and the camp 3D view', () => {
                 anchors: new Map([['spawn', { x: 350, y: 304 }]]),
             },
             yardOrigin: { x: 200, y: 120 },
-            // Two friend-plot slots on this map; only slot 0's sign stands yet (doc 76 P4).
-            anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 }, 'plot-0': { x: 120, y: 260 }, 'plot-2': { x: 180, y: 260 } },
-            plotSigns: new Map([[0, { sign: {}, label: { text: 'For sale: plot 1' } }]]),
+            anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 } },
             spawnPoint: { x: 1, y: 1 },
             viewStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
             standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
@@ -671,12 +666,9 @@ describe('the outdoor plot and the camp 3D view', () => {
             house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 }, modelSetbacks: { house_tent: houseModelSetbackWorld('house_tent') } },
             sign: { x: 300, y: 200 },
             exits: [{ dir: 'right', trigger: { x: 383, y: 304, w: 8, h: 16 }, path: { x: 343, y: 304, w: 40, h: 16 } }],
-            lotSigns: [
-                { slot: 0, x: 120, y: 260, label: 'For sale: plot 1' },
-                { slot: 2, x: 180, y: 260, label: null },
-            ],
-            // Every walk-up point but the house, each slot's sign wherever it stands, and the arrival spot.
-            stations: [{ x: 300, y: 200 }, { x: 320, y: 372 }, ...friendPlotSigns('forest').map(({ x, y }) => ({ x, y })), { x: 350, y: 304 }],
+            // Every walk-up point but the house, and the arrival spot: no friend-plot
+            // slot stands a sign of its own (owner 2026-11-24, the road sign's menu).
+            stations: [{ x: 300, y: 200 }, { x: 320, y: 372 }, { x: 350, y: 304 }],
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
@@ -914,7 +906,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             gardenDay: '2026-11-04',
             friendPlots: { lot: () => null },
             cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },
-            plotSigns: new Map([[1, { sign: {}, label: { text: 'Team Ember' } }]]),
         });
         // `chatBubbles` is the district's getter over its chat layer.
         Object.defineProperty(f.scene, 'chatBubbles', { value: { describe: () => [{ speakerId: 'self', text: 'hello', metrics: null }] } });
@@ -930,8 +921,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             stageActors: [],
             camera: { x: 480, y: 300, following: true },
             garden: { yard, day: '2026-11-04' },
-            // The slot signs standing, with the words painted over them now (doc 76 P4).
-            lotSigns: [{ slot: 1, label: 'Team Ember' }],
         });
         // The yard rides by reference: its identity is what the 3D view restages on.
         expect(frame.garden.yard).toBe(yard);
@@ -1129,7 +1118,6 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
             pickupSprites: new Map(),
             pickupBusy: false,
             anchors: { door: { x: 260, y: 180 } },
-            plotSigns: new Map(),
             yardOrigin: { x: 200, y: 120 },
             add: { image, circle: vi.fn() },
             textures: { exists: () => true },

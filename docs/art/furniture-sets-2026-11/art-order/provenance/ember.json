@@ -1,0 +1,157 @@
+{
+  "_doc": "Provenance of the set's NEW models and 2D sheets, for the credit rows. Models: Tripo3D task ids, the master used, its fix, tier triangle counts and the desktop tier sha256; every master was palette-baked to the set materials before tiers were derived. Sheets: one PixelLab batch.",
+  "models": {
+    "ember_chimney_breast": {
+      "redrawTaskId": "1ff8be9d-1652-434e-afda-418661b99aca",
+      "masterTaskId": "cbb3a153-0146-4c58-9aa7-39286816eff2",
+      "faceLimit": 12000,
+      "masterFile": "ember_chimney_breast.glb",
+      "masterTriangles": 11730,
+      "fix": "yawed -90 (front turned from +X to +Z); back flattened at z=-0.125; scaled 1.3,1,0.6 (width 1.3, depth 0.6)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11730,
+        "high": 11730
+      },
+      "desktopSha256": "8af91927ca10b35e3d82a2d7bdf979e75542126dbdefeff7025ddf220f723241",
+      "small": false
+    },
+    "ember_log_hoop": {
+      "redrawTaskId": "8e73b9d9-b0c8-45c3-ab77-d45b6b0135b1",
+      "masterTaskId": "bd7c47b7-82e7-4332-ab2b-26ebed4ea42b",
+      "faceLimit": 10000,
+      "masterFile": "ember_log_hoop.glb",
+      "masterTriangles": 8998,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1218,
+        "desktop": 4498,
+        "high": 8998
+      },
+      "desktopSha256": "f27f3bc0ad72ac2943562c508222e6b46aa0c5934501cd8ad0deb05c3d5cb3a0",
+      "small": true
+    },
+    "ember_side_table": {
+      "redrawTaskId": "28d77ab0-86fc-483c-a039-5042f62184b9",
+      "masterTaskId": "243e7f90-efb1-40fd-ae40-9b598e7306fc",
+      "faceLimit": 10000,
+      "masterFile": "ember_side_table.glb",
+      "masterTriangles": 9452,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4500,
+        "high": 9452
+      },
+      "desktopSha256": "1142017639ea13cc87522595b8bbf8844a34d4d926efb0d4fc4aebbf10869b24",
+      "small": true
+    },
+    "ember_floor_cushion": {
+      "redrawTaskId": "ee333000-bc70-4e9b-966f-585ab446c6e0",
+      "masterTaskId": "9435ed05-e1a6-4789-833e-311913ba7092",
+      "faceLimit": 10000,
+      "masterFile": "ember_floor_cushion.glb",
+      "masterTriangles": 9574,
+      "fix": "yawed -90 (front turned from +X to +Z); height scaled 0.76",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4500,
+        "high": 9574
+      },
+      "desktopSha256": "6cbea3d8f1daba4a4ad28c7927cef12be5a993ec91cb0f5e423275210d45bf19",
+      "small": true
+    },
+    "ember_piano_bench": {
+      "redrawTaskId": "49b5deee-038b-4962-a369-35e2ada3dbc4",
+      "masterTaskId": "1ac37a80-be35-4c4f-a537-35f44beefe3d",
+      "faceLimit": 12000,
+      "masterFile": "ember_piano_bench.glb",
+      "masterTriangles": 11590,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1.12,0.85,1 (width 1.12, height 0.85)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11590,
+        "high": 11590
+      },
+      "desktopSha256": "eed5d3f672adaf52e671f4ac7860b7bbc9308bb361f9e878f73fcd0160802c79",
+      "small": false
+    },
+    "ember_floor_lamp": {
+      "redrawTaskId": "872cb551-dc90-42ee-a764-515171ea6b1c",
+      "masterTaskId": "300e5566-4570-4d3b-9819-ed70eeeea403",
+      "faceLimit": 10000,
+      "masterFile": "ember_floor_lamp.glb",
+      "masterTriangles": 9458,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9458
+      },
+      "desktopSha256": "31c482b3e7cd59e3993a892da1d34a35a2321332223a4c71bd396d2141c4d728",
+      "small": true
+    },
+    "ember_sconce": {
+      "redrawTaskId": "629a4155-5c0f-436d-aa78-040949fb3ed5",
+      "masterTaskId": "ab1b816a-7bff-41e5-bc13-7962d26f0d35",
+      "faceLimit": 10000,
+      "masterFile": "ember_sconce.glb",
+      "masterTriangles": 9712,
+      "fix": "yawed -90 (front turned from +X to +Z); depth scaled 0.6",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9712
+      },
+      "desktopSha256": "7e8cfdc082518ad02f4cc0cd2119b0fc6360be9c1f210d443206058020528cf2",
+      "small": true
+    },
+    "ember_photo_frames": {
+      "redrawTaskId": "ecf9a270-9372-4e5c-ac55-01c614d3029e",
+      "masterTaskId": "f68843eb-2532-4626-884d-2f5215a84eda",
+      "faceLimit": 10000,
+      "masterFile": "ember_photo_frames.glb",
+      "masterTriangles": 9244,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1298,
+        "desktop": 4500,
+        "high": 9244
+      },
+      "desktopSha256": "95a60f4d723cb85db0e7b18ff13f87537a03187086273a5b3be1cfaaa03787af",
+      "small": true
+    }
+  },
+  "sheets2d": {
+    "date": "2026-11-24",
+    "tool": "PixelLab create_image_pro (style image: the piece's styleRef sheet; reference image: a render of the approved model, or the set board crop for a flat piece; palette locked to the set materials; outline #3a2115), then palette snap and hand cleanup; some pieces drawn by hand in code where the generator failed",
+    "count": 9,
+    "keys": [
+      "objects/Ember_Chimney_Breast.None.png",
+      "objects/Ember_Log_Hoop.None.png",
+      "objects/Ember_Side_Table.None.png",
+      "objects/Ember_Floor_Cushion.None.png",
+      "objects/Ember_Piano_Bench.None.png",
+      "objects/Ember_Floor_Lamp.None.png",
+      "objects/Ember_Sconce.None.png",
+      "objects/Ember_Drapes.None.png",
+      "objects/Ember_Photo_Frames.None.png"
+    ]
+  }
+}

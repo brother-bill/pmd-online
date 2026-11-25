@@ -40,7 +40,12 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu] [--at=x,y]
+ *
+ * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
+ * waits for the camera to follow, for a subject the start shot does not
+ * frame (the Canyon's river: `--at=600,365`; the Forest's west pond, off
+ * the camp's west edge: `--at=pond`). Its files carry `-at-x-y` (`-at-pond`).
  *
  * Terrains default to all seven (forest cliff cavestop snow canyon spring
  * garden); a run can be split by terrain to keep each call short. `--night`
@@ -65,7 +70,8 @@ const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '
 const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
 
 const argv = process.argv.slice(2);
-const flags = new Set(argv.filter(a => a.startsWith('--')));
+const AT_FLAG = argv.find(a => a.startsWith('--at='));
+const flags = new Set(argv.filter(a => a.startsWith('--') && a !== AT_FLAG));
 const positional = argv.filter(a => !a.startsWith('--'));
 const BASE = positional[0] || 'http://localhost:4201';
 const OUT = path.resolve(positional[1] || '.');
@@ -75,6 +81,16 @@ const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
 const TIMES = flags.has('--night') ? ['night'] : ALL_TIMES;
+/**
+ * `--at=x,y`: the walker stood on that plot px before the shots
+ * (`placeWalker`), e.g. by the Canyon's river. `--at=pond`: by the west pond,
+ * which lies off the camp's west edge (`CAMP_3D.world.pond`): on that edge,
+ * a little south of the pond's middle, worked out from the painting's size.
+ */
+const AT_ARG = AT_FLAG ? AT_FLAG.slice('--at='.length) : null;
+const AT = AT_ARG === 'pond' ? 'pond' : AT_ARG ? AT_ARG.split(',').map(Number) : null;
+if (Array.isArray(AT) && (AT.length !== 2 || !AT.every(Number.isFinite))) throw new Error(`--at wants x,y in plot px or pond, got ${AT_FLAG}`);
+const AT_NAME = AT === 'pond' ? 'pond' : AT ? AT.join('-') : '';
 for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown flag ${flag} (one of ${FLAGS.join(', ')})`);
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
@@ -208,7 +224,7 @@ async function shoot(page, terrain, time, distance, results) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -258,12 +274,19 @@ async function stageLitYard(page, terrain) {
         for (const id of pieces) await api.addToBag(id, 1);
     }, { terrain, ...LIT_YARD });
     await openPlot(page);
-    // Decorate from the yard walks in and opens the editor on the Yard.
-    await page.keyboard.press('f');
-    await page.waitForFunction(() => {
+    // Decorate from the yard walks in and opens the editor on the Yard. The
+    // plot can take its first keys before it listens under SwiftShader, so
+    // press again until the editor is up.
+    const editorUp = () => {
         const s = window.__pmdTestApi.homeEditor.state();
         return s.open && s.roomId === 'yard';
-    }, undefined, { timeout: 60_000 });
+    };
+    for (let tries = 0; ; tries++) {
+        await page.keyboard.press('f');
+        const up = await page.waitForFunction(editorUp, undefined, { timeout: 15_000 }).then(() => true, () => false);
+        if (up) break;
+        if (tries >= 3) throw new Error(`${terrain}: F did not open the yard editor`);
+    }
     const placed = await page.evaluate(async ({ pieces, cellPx }) => {
         const api = window.__pmdTestApi;
         const { spawn, yard } = api.plotBase();
@@ -315,7 +338,10 @@ async function camp(browser, terrain, results) {
         });
         let pieces = 0;
         if (LIT) {
-            await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) sessionStorage.setItem('camp-look-renderer', '2d'); } catch {}` });
+            // Init scripts run in the order they were added, so `INIT` has
+            // already stored 3D for this first load: store 2D here too, or the
+            // staging visit opens the 3D camp and F never opens the yard editor.
+            await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
             await auto.bootToHub(page);
             pieces = await stageLitYard(page, terrain);
             // Back in 3D on the same save: the page's clock starts again at 0 here.
@@ -356,6 +382,20 @@ async function camp(browser, terrain, results) {
             tag.textContent = css;
             document.head.appendChild(tag);
         }, HIDE_CHROME);
+        if (AT) {
+            const placed = await page.evaluate(at => {
+                const api = window.__pmdTestApi;
+                // The pond's middle is 2 world units (64 px at 1/32) north of the camp's; stand 40 px south of it.
+                const [x, y] = at === 'pond' ? [24, api.camp3d.state().facts.painting.h / 2 - 24] : at;
+                return api.placeWalker(x, y);
+            }, AT);
+            if (!placed) log(`   ${terrain}: no walker body to stand at ${AT_NAME}; shooting from the start`);
+            // The camera eases after the walker: wait until it stands.
+            await settled(page, `${terrain} camera at ${AT_NAME}`, () => page.evaluate(() => {
+                const c = window.__pmdTestApi.camp3d.state().camera;
+                return c ? [c.x.toFixed(2), c.z.toFixed(2)] : null;
+            }), { maxPolls: 120 });
+        }
         for (const time of TIMES) await shoot(page, terrain, time, 'start', results);
         if (FAR) {
             // Wheel away from the middle of the canvas until the distance stops growing (the clamp).

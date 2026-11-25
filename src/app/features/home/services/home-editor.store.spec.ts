@@ -8,7 +8,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { EXTERIOR_ID, LAYOUT_RULES_VERSION, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, exteriorSize, roomDoor } from '../../../shared/lib/home-layout/placement';
 import { home3dPieces } from '../view-3d/home/home-3d-layout';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../shared/config/swatch-registry';
@@ -1473,15 +1473,16 @@ describe('HomeEditorStore — the pointer places, and says why when it cannot', 
     });
 
     it('gives the rules own reason when the cell itself is refused', async () => {
+        // A chest, not a lamp: a lamp is a perch row and would go on the table's top (#4859).
         const { store } = setup(s => {
-            stock(s, 'lamp', 1);
+            stock(s, 'chest', 1);
             stock(s, 'table', 1);
         });
         await store.openEditor();
         store.select('table');
         await store.placeAt({ x: 3, y: 3 });
 
-        store.select('lamp');
+        store.select('chest');
         expect(await store.placeAt({ x: 3, y: 3 })).toBe(false);
         expect(store.announcement()).toMatchObject({
             key: 'story.home.editor.blocked.occupied',
@@ -1660,7 +1661,7 @@ describe('HomeEditorStore — furniture sets (doc 58 §4.2.1)', () => {
     it('lists every set for the active room, with what is placed and what is missing', async () => {
         const { store } = setup(s => COTTAGE.forEach(id => stock(s, id)));
         await store.openEditor();
-        expect(store.sets().map(p => p.set.id)).toEqual(['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter']);
+        expect(store.sets().map(p => p.set.id)).toEqual(['cottage', 'cafe', 'crystal', 'music', 'spooky', 'winter', 'hearth', 'brook', 'chart', 'burrow']);
         await placeEach(store, COTTAGE.slice(0, 2));
         const cottage = store.sets()[0];
         expect(cottage.placed).toEqual(COTTAGE.slice(0, 2));
@@ -2772,10 +2773,111 @@ describe('HomeEditorStore — a layout from newer placement rules (#4859)', () =
     it("forces today's layer back on a row stamped with these rules, as before", async () => {
         const { store } = setup(save => {
             save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
-                { ...lamp(), layer: 'surface', rules: LAYOUT_RULES_VERSION, tilt: 12 },
+                // A wall: the one layer other than its own a lamp could claim is a top (#4859).
+                { ...lamp(), layer: 'wall', rules: LAYOUT_RULES_VERSION, tilt: 12 },
             ] }] };
         });
         await store.loadForView();
         expect(store.rooms()[0].placed).toEqual([lamp()]);
+    });
+});
+
+describe('HomeEditorStore — small decor on a top (#4859, perch rows)', () => {
+    const table = () => ({ instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' });
+    /** A doll on the table's top, in the shape the editor writes it. */
+    const perched = () => ({ instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 4, y: 4, rot: 0, layer: 'surface', rules: PERCH_RULES });
+    /** The same doll on the floor, as every build before perching wrote it. */
+    const floor = () => ({ instanceId: 'doll_eevee-3', furnitureId: 'doll_eevee', x: 1, y: 4, rot: 0, layer: 'object' });
+    const rows = (save: FakeSave) => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+        .find(room => room.id === 'main')!.placed;
+    const seed = (placed: Record<string, unknown>[]) => (save: FakeSave) => {
+        save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed }] };
+    };
+
+    it('puts a doll on a table as a surface piece, stamped with the perch rules, and on the floor as itself', async () => {
+        const { save, store } = setup(s => {
+            stock(s, 'table', 1);
+            stock(s, 'doll_eevee', 2);
+        });
+        await store.openEditor();
+        store.select('table');
+        expect(await store.placeAt({ x: 3, y: 3 })).toBe(true);
+
+        store.select('doll_eevee');
+        store.setCursor({ x: 4, y: 4 });
+        expect(store.heldOnTop()).toBe(true);
+        expect(store.validityKey()).toBe('story.home.editor.fits-on-top');
+        expect(await store.placeAt({ x: 4, y: 4 })).toBe(true);
+        const onTop = store.room()!.placed.find(item => item.furnitureId === 'doll_eevee')!;
+        expect(onTop).toMatchObject({ x: 4, y: 4, layer: 'surface', rules: PERCH_RULES });
+        expect(rows(save).find(row => row['instanceId'] === onTop.instanceId)).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
+
+        store.select('doll_eevee');
+        store.setCursor({ x: 1, y: 4 });
+        expect(store.heldOnTop()).toBe(false);
+        expect(store.validityKey()).toBe('story.home.editor.fits');
+        expect(await store.placeAt({ x: 1, y: 4 })).toBe(true);
+        const onFloor = store.room()!.placed.find(item => item.furnitureId === 'doll_eevee' && item !== onTop)!;
+        expect(onFloor.layer).toBe('object');
+        expect(onFloor).not.toHaveProperty('rules');
+        expect(rows(save).find(row => row['instanceId'] === onFloor.instanceId)).not.toHaveProperty('rules');
+    });
+
+    it('says the top is full, not that the table is in the way', async () => {
+        const { store } = setup(s => {
+            seed([table(), perched(), { ...perched(), instanceId: 'doll_eevee-4', x: 3, y: 3 }])(s);
+            stock(s, 'doll_eevee', 1);
+        });
+        await store.openEditor();
+        store.select('doll_eevee');
+        store.setCursor({ x: 3, y: 4 });
+        expect(store.heldOnTop()).toBe(false);
+        expect(store.validityKey()).toBe('story.home.editor.blocked.surface-full');
+    });
+
+    it('leaves an old save with a doll on the floor exactly as it was', async () => {
+        const { save, store, markDirty } = setup(seed([table(), floor()]));
+        const before = JSON.stringify(save.home);
+        const write = vi.spyOn(save, 'updateHome');
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([table(), floor()]);
+        expect(JSON.stringify(save.home)).toBe(before);
+        expect(write).not.toHaveBeenCalled();
+        expect(take).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled();
+        expect(store.reconciliationNotice()).toBeNull();
+    });
+
+    it('keeps a perched doll through the load and its reconcile, and draws it on the top', async () => {
+        const { save, store, markDirty } = setup(seed([table(), perched()]));
+        const before = JSON.stringify(save.home);
+        const write = vi.spyOn(save, 'updateHome');
+        const take = vi.spyOn(save, 'takeHomeItem');
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([table(), perched()]);
+        expect(JSON.stringify(save.home)).toBe(before);
+        expect(write).not.toHaveBeenCalled();
+        expect(take).not.toHaveBeenCalled();
+        expect(markDirty).not.toHaveBeenCalled();
+        expect(store.reconciliationNotice()).toBeNull();
+        const doll = home3dPieces(store.rooms()[0]).find(piece => piece.instanceId === 'doll_eevee-2')!;
+        expect(doll).toMatchObject({ kind: 'card', surface: true });
+    });
+
+    it('keeps the table under a doll, and lets the doll come off it onto the floor without its stamp', async () => {
+        const { save, store } = setup(seed([table(), perched()]));
+        await store.openEditor();
+        store.setCursor({ x: 3, y: 3 });
+        expect(store.lift()).toBe(false);
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.lift-loaded', tone: 'refusal' });
+
+        store.setCursor({ x: 4, y: 4 });
+        expect(store.lift()).toBe(true);
+        expect(store.heldOnTop()).toBe(true);
+        expect(await store.placeAt({ x: 1, y: 4 })).toBe(true);
+        const moved = rows(save).find(row => row['instanceId'] === 'doll_eevee-2')!;
+        expect(moved).toMatchObject({ x: 1, y: 4, layer: 'object' });
+        expect(moved).not.toHaveProperty('rules');
     });
 });

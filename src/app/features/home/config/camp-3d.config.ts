@@ -439,16 +439,15 @@ export const CAMP_3D = {
         /**
          * The shore, camp-side only (the lake's water is untouched): the bed
          * (the biome's sand, eased to `nightShore` by night) shows through
-         * the water `shoreTint` of the way over `shoreDepth`,
-         * the surface fades in over `softEdge` of depth instead of stopping
-         * at the contour, past `fullDepth` the deep water darkens toward
-         * `deepShade` by twice it, and the foam laps in a broken band out to
-         * `lapDepth`.
+         * the water `shoreTint` of the way over `shoreDepth`, past
+         * `fullDepth` the deep water darkens toward `deepShade` by twice it,
+         * the foam line lies at `foamDepth` and the foam laps in a broken
+         * band out to `lapDepth`. The soft edge, the wet band and the foam
+         * line's width are `CAMP_3D_WATER.shore`'s (`camp-3d-water.config.ts`).
          */
         nightShore: 0x2c3035,
         shoreDepth: 0.12,
         shoreTint: 0.5,
-        softEdge: 0.03,
         deepShade: 0.7,
         lapDepth: 0.14,
         waveAmp: 0.15,
@@ -937,7 +936,12 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 177,818 B (2026-11-24: the fires' flames, embers and smoke
+     * Measured 178,523 B (2026-11-24: the shared stage light rig,
+     * `shared/lib/three/stage-look.ts`, which `CampLook` now composes,
+     * parent #4819. +400 B over `main`'s 178,123 B that day. It was 406 B
+     * over this ceiling on the older base it was written on, and the owner
+     * chose to raise it a step then. On this base it fits, so the step
+     * stays at 175 KB, and the payback is #4882); 177,818 B (2026-11-24: the fires' flames, embers and smoke
      * and their shaders left for the effects chunk, `camp-3d-vfx.ts`, asked
      * for when a setting first lights a standing fire; the fire's light,
      * glow and flicker stay here in `camp-3d-fire-host.ts`. −751 B under
