@@ -479,11 +479,16 @@ function dressGhostModel(model: THREE.Object3D): THREE.Material[] {
     return copies;
 }
 
+/**
+ * The outline's white and black. An editor mark is UI, not a lit surface:
+ * it stays out of the view's tone curve (`toneMapped: false`), so its colours
+ * are the ones written here under the room's ACES and the camp's alike.
+ */
 function cursorMaterial(color: number): THREE.MeshBasicMaterial {
-    return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 }
 
-/** The footprint's fill: over the room like the outline, see-through, striped when `map` is the hatch. */
+/** The footprint's fill: over the room like the outline, see-through, striped when `map` is the hatch; out of the tone curve as the outline is. */
 function fillMaterial(color: number, opacity: number, map: THREE.Texture | null): THREE.MeshBasicMaterial {
     return new THREE.MeshBasicMaterial({
         color,
@@ -493,6 +498,7 @@ function fillMaterial(color: number, opacity: number, map: THREE.Texture | null)
         depthTest: false,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
     });
 }
 

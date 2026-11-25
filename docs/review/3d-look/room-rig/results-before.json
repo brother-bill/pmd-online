@@ -1,0 +1,627 @@
+{
+ "house": {
+  "ids": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "modelled": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "lighting": {
+   "outdoors": false,
+   "ambient": 16377290,
+   "key": 16374704,
+   "tint": 16644858,
+   "roomLight": null,
+   "lamps": {
+    "mode": "glow",
+    "strength": 0.00009208152190565144,
+    "lights": [],
+    "glows": 0,
+    "pool": 0
+   }
+  },
+  "roomId": "main",
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1813,
+      "plant_leafy": 1000,
+      "chest_open": 6933
+     },
+     "sprite": 1056,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 115.7,
+         "S": 0.739,
+         "ringL": 143.4,
+         "ringS": 0.663,
+         "ratio": 0.807,
+         "dS": 0.075,
+         "foot": 0.674,
+         "contact": 1.028
+        },
+        "plant_leafy": {
+         "L": 100.1,
+         "S": 0.844,
+         "ringL": 144.6,
+         "ringS": 0.665,
+         "ratio": 0.692,
+         "dS": 0.18,
+         "foot": 0.712,
+         "contact": 0.957
+        },
+        "chest_open": {
+         "L": 103.1,
+         "S": 0.404,
+         "ringL": 144.1,
+         "ringS": 0.665,
+         "ratio": 0.715,
+         "dS": -0.262,
+         "foot": 0.721,
+         "contact": 0.989
+        }
+       },
+       "sprite": {
+        "L": 112.7,
+        "S": 0.718,
+        "ratio": 0.786,
+        "vsModel": 0.974
+       },
+       "spread": 0.153
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 104.4,
+         "S": 0.673,
+         "ringL": 126.8,
+         "ringS": 0.563,
+         "ratio": 0.823,
+         "dS": 0.11,
+         "foot": 0.67,
+         "contact": 1.05
+        },
+        "plant_leafy": {
+         "L": 90.8,
+         "S": 0.794,
+         "ringL": 130.3,
+         "ringS": 0.575,
+         "ratio": 0.697,
+         "dS": 0.219,
+         "foot": 0.717,
+         "contact": 0.96
+        },
+        "chest_open": {
+         "L": 93.5,
+         "S": 0.268,
+         "ringL": 130,
+         "ringS": 0.575,
+         "ratio": 0.72,
+         "dS": -0.307,
+         "foot": 0.728,
+         "contact": 0.988
+        }
+       },
+       "sprite": {
+        "L": 103.4,
+        "S": 0.698,
+        "ratio": 0.815,
+        "vsModel": 0.99
+       },
+       "spread": 0.167
+      },
+      "switches": {}
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1711,
+      "plant_leafy": 1076,
+      "chest_open": 7121
+     },
+     "sprite": 2037,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 109.4,
+         "S": 0.739,
+         "ringL": 141.6,
+         "ringS": 0.664,
+         "ratio": 0.772,
+         "dS": 0.075,
+         "foot": 0.687,
+         "contact": 1.052
+        },
+        "plant_leafy": {
+         "L": 101.1,
+         "S": 0.84,
+         "ringL": 144.6,
+         "ringS": 0.664,
+         "ratio": 0.7,
+         "dS": 0.176,
+         "foot": 0.723,
+         "contact": 0.98
+        },
+        "chest_open": {
+         "L": 101.3,
+         "S": 0.392,
+         "ringL": 144.1,
+         "ringS": 0.666,
+         "ratio": 0.703,
+         "dS": -0.274,
+         "foot": 0.675,
+         "contact": 0.982
+        }
+       },
+       "sprite": {
+        "L": 102.3,
+        "S": 0.774,
+        "ratio": 0.722,
+        "vsModel": 0.935
+       },
+       "spread": 0.099
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 98.6,
+         "S": 0.673,
+         "ringL": 125.3,
+         "ringS": 0.563,
+         "ratio": 0.787,
+         "dS": 0.11,
+         "foot": 0.686,
+         "contact": 1.073
+        },
+        "plant_leafy": {
+         "L": 91.5,
+         "S": 0.788,
+         "ringL": 130.3,
+         "ringS": 0.576,
+         "ratio": 0.702,
+         "dS": 0.212,
+         "foot": 0.73,
+         "contact": 0.98
+        },
+        "chest_open": {
+         "L": 91.7,
+         "S": 0.247,
+         "ringL": 129.9,
+         "ringS": 0.575,
+         "ratio": 0.706,
+         "dS": -0.329,
+         "foot": 0.68,
+         "contact": 0.98
+        }
+       },
+       "sprite": {
+        "L": 93.7,
+        "S": 0.754,
+        "ratio": 0.747,
+        "vsModel": 0.95
+       },
+       "spread": 0.113
+      },
+      "switches": {}
+     }
+    }
+   }
+  },
+  "bench": {
+   "low": [
+    {
+     "frames": 145,
+     "fps": 48.3,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    },
+    {
+     "frames": 128,
+     "fps": 42.7,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    },
+    {
+     "frames": 163,
+     "fps": 54.3,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    }
+   ],
+   "medium": [
+    {
+     "frames": 99,
+     "fps": 32.7,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    },
+    {
+     "frames": 68,
+     "fps": 22.7,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    },
+    {
+     "frames": 79,
+     "fps": 26.3,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    }
+   ]
+  }
+ },
+ "dome": {
+  "ids": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "modelled": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "lighting": {
+   "outdoors": false,
+   "ambient": 15984342,
+   "key": 15981758,
+   "tint": 16514045,
+   "roomLight": null,
+   "lamps": {
+    "mode": "glow",
+    "strength": 0.000368909546563545,
+    "lights": [],
+    "glows": 0,
+    "pool": 0
+   }
+  },
+  "roomId": "main",
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1828,
+      "plant_leafy": 1000,
+      "chest_open": 6867
+     },
+     "sprite": 1056,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 116.2,
+         "S": 0.686,
+         "ringL": 179.9,
+         "ringS": 0.232,
+         "ratio": 0.646,
+         "dS": 0.454,
+         "foot": 0.554,
+         "contact": 0.988
+        },
+        "plant_leafy": {
+         "L": 99.8,
+         "S": 0.814,
+         "ringL": 180.9,
+         "ringS": 0.224,
+         "ratio": 0.551,
+         "dS": 0.59,
+         "foot": 0.579,
+         "contact": 0.931
+        },
+        "chest_open": {
+         "L": 100.4,
+         "S": 0.308,
+         "ringL": 179.2,
+         "ringS": 0.222,
+         "ratio": 0.56,
+         "dS": 0.086,
+         "foot": 0.577,
+         "contact": 0.99
+        }
+       },
+       "sprite": {
+        "L": 112.6,
+        "S": 0.701,
+        "ratio": 0.626,
+        "vsModel": 0.969
+       },
+       "spread": 0.158
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 105,
+         "S": 0.63,
+         "ringL": 161.2,
+         "ringS": 0.1,
+         "ratio": 0.652,
+         "dS": 0.53,
+         "foot": 0.548,
+         "contact": 1.003
+        },
+        "plant_leafy": {
+         "L": 90.4,
+         "S": 0.774,
+         "ringL": 164.5,
+         "ringS": 0.105,
+         "ratio": 0.55,
+         "dS": 0.669,
+         "foot": 0.578,
+         "contact": 0.934
+        },
+        "chest_open": {
+         "L": 91,
+         "S": 0.239,
+         "ringL": 162.9,
+         "ringS": 0.103,
+         "ratio": 0.559,
+         "dS": 0.136,
+         "foot": 0.577,
+         "contact": 0.99
+        }
+       },
+       "sprite": {
+        "L": 102.3,
+        "S": 0.68,
+        "ratio": 0.635,
+        "vsModel": 0.974
+       },
+       "spread": 0.17
+      },
+      "switches": {}
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1778,
+      "plant_leafy": 1080,
+      "chest_open": 7086
+     },
+     "sprite": 2037,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 114.7,
+         "S": 0.683,
+         "ringL": 177.5,
+         "ringS": 0.232,
+         "ratio": 0.646,
+         "dS": 0.451,
+         "foot": 0.584,
+         "contact": 1.003
+        },
+        "plant_leafy": {
+         "L": 100.6,
+         "S": 0.812,
+         "ringL": 181,
+         "ringS": 0.224,
+         "ratio": 0.556,
+         "dS": 0.587,
+         "foot": 0.607,
+         "contact": 0.951
+        },
+        "chest_open": {
+         "L": 99.1,
+         "S": 0.291,
+         "ringL": 179.4,
+         "ringS": 0.223,
+         "ratio": 0.552,
+         "dS": 0.067,
+         "foot": 0.539,
+         "contact": 0.998
+        }
+       },
+       "sprite": {
+        "L": 102.8,
+        "S": 0.752,
+        "ratio": 0.579,
+        "vsModel": 0.897
+       },
+       "spread": 0.157
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 103.8,
+         "S": 0.627,
+         "ringL": 159,
+         "ringS": 0.1,
+         "ratio": 0.653,
+         "dS": 0.527,
+         "foot": 0.581,
+         "contact": 1.017
+        },
+        "plant_leafy": {
+         "L": 91.1,
+         "S": 0.77,
+         "ringL": 164.5,
+         "ringS": 0.105,
+         "ratio": 0.554,
+         "dS": 0.665,
+         "foot": 0.61,
+         "contact": 0.951
+        },
+        "chest_open": {
+         "L": 89.8,
+         "S": 0.215,
+         "ringL": 163.1,
+         "ringS": 0.104,
+         "ratio": 0.55,
+         "dS": 0.112,
+         "foot": 0.539,
+         "contact": 0.998
+        }
+       },
+       "sprite": {
+        "L": 93.3,
+        "S": 0.73,
+        "ratio": 0.587,
+        "vsModel": 0.899
+       },
+       "spread": 0.17
+      },
+      "switches": {}
+     }
+    }
+   }
+  },
+  "bench": {
+   "low": [
+    {
+     "frames": 156,
+     "fps": 52,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    },
+    {
+     "frames": 117,
+     "fps": 39,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    },
+    {
+     "frames": 148,
+     "fps": 49.3,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     },
+     "drawCalls": 22
+    }
+   ],
+   "medium": [
+    {
+     "frames": 95,
+     "fps": 31.7,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    },
+    {
+     "frames": 85,
+     "fps": 28.3,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    },
+    {
+     "frames": 79,
+     "fps": 26.3,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     },
+     "drawCalls": 25
+    }
+   ]
+  }
+ },
+ "base": "http://127.0.0.1:4211",
+ "date": "2026-11-25T00:02:52.792Z",
+ "viewport": {
+  "width": 640,
+  "height": 360
+ },
+ "plan": []
+}
