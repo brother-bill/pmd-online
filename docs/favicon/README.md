@@ -12,7 +12,7 @@ is also the game's icon and logo mark.
 - Inside it, a rounded rectangle inset 1 px, corner radius 5, `#26545C`
   (teal). The gold shows as a 1 px rim.
 - The face: the 28×28 square at `(10, 10)` of
-  `scripts/assets/favicon-source.png` (the 48px Psyduck artwork the favicon
+  `scripts/assets/favicon-source.png` (the 48px Psyduck image the favicon
   has always been cut from: eyes and bill, no feet), trimmed to its opaque
   bounding box and centered on the tile. That crop is opaque edge to edge, so
   the trim keeps all 28×28 and the face sits at `(2, 2)`, wholly inside the
@@ -20,8 +20,17 @@ is also the game's icon and logo mark.
 - Outside the rounded corners is transparent.
 
 Every edge is aliased (ImageMagick's `+antialias`): a pixel is in or out,
-never blended. Where the art comes from and its license are in
-`THIRD_PARTY_NOTICES.md`, "Third-party material in this repository".
+never blended.
+
+## Where the image comes from
+
+`scripts/assets/favicon-source.png` is an image the owner made with an AI
+image tool, as the owner recalls; the tool and the date are not recorded.
+`scripts/generate-favicons.sh` crops it and sets it on the tile. There is no
+third-party artist. It depicts Psyduck, a Pokémon character whose rights
+belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the
+game. `THIRD_PARTY_NOTICES.md` lists it under "Generated art" and "Third-party
+material in this repository".
 
 ## The shipped sizes
 

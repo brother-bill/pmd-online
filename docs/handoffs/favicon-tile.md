@@ -32,10 +32,10 @@ Enlarged: ![before 16, after 16, after 32](../favicon/comparison-enlarged.png)
 | File | Change |
 |---|---|
 | `scripts/generate-favicons.sh` | Composes the tile (ImageMagick 6, `+antialias`, nearest-neighbor only), then cuts every size from it. |
-| `THIRD_PARTY_NOTICES.md` | The tab icon row ("Third-party material in this repository") rewritten: what it is, where (the tile added), source SpriteCollab, artists "SpriteCollab contributors", CC BY-NC 4.0. "No license is established" is gone, on the owner's identification. |
-| `NOTICE` | The in-repository list names the tab icon's source and license, and `scripts/assets/`. |
+| `THIRD_PARTY_NOTICES.md` | The tab icon row ("Third-party material in this repository") rewritten: what it is, where (the tile added), and its source: an image the owner made with an AI image tool, as the owner recalls (the tool and the date are not recorded), cropped and set on a tile by `scripts/generate-favicons.sh`, no third-party artist, depicting Psyduck, whose rights belong to Nintendo, Creatures and GAME FREAK. A one-line row in the "Generated art" table lists the image beside the operator's other AI output and points to it. "No license is established" is gone. |
+| `NOTICE` | The in-repository list says what the tab icon is (an AI-made image of Psyduck, a Pokémon character) and names `scripts/assets/`. |
 | `src/app/shared/lib/credits/credits.generated.ts` | `pnpm run generate:credits`. |
-| `docs/favicon/README.md`, `docs/README.md` | The tile, the per-size scaling table, how to regenerate (images included). |
+| `docs/favicon/README.md`, `docs/README.md` | The tile, where its image comes from, the per-size scaling table, how to regenerate (images included). |
 
 ## Behavior (decided)
 
@@ -60,21 +60,18 @@ Enlarged: ![before 16, after 16, after 32](../favicon/comparison-enlarged.png)
   teal (corner pixel `(2, 2)` is 4.95 px from the radius-5 arc's center). The
   face art inside the crop is not symmetric (3 teal pixels left, 4 right on
   row 16), which is the crop, not the scaling.
-- **The existing notices row was rewritten rather than a second row added**,
-  since both would describe the same files.
-
-## Questions for the owner
-
-- **Who drew the favicon's Psyduck?** The records do not name an artist, so
-  the row credits "SpriteCollab contributors" for now and names no one.
-  SpriteCollab's credits for Psyduck (0054) list CHUNSOFT for the standard
-  sprite (`sprite/0054`), with ShyStarryRain and one unnamed Discord id for the
-  shiny, and Audino beside CHUNSOFT for form 0001. The favicon's 33×42 figure
-  matches none of the Psyduck sheets the game serves: Idle, Walk, Pose,
-  Shoot and Hurt for 0000, plus Nod, Pain and Wake for 0001, fetched from the
-  CDN on 2026-11-25. The best placement leaves ~58% of pixels different, and
-  the sprite frames are 24×40, smaller than the figure. If you know the
-  source page, the artist's name goes in the notices row.
+- **The full credit stays in "Third-party material in this repository".**
+  The image is the owner's, but it is committed here and sits outside the GPL
+  grant because it depicts a Pokémon, and `notice-packages.spec.ts` pins
+  `public/favicon.ico` to that table. The "Generated art" table, where the
+  notices list the operator's other AI output (PixelLab, the café facade),
+  gets a one-line row worded like the café facade's, pointing to it.
+- **Provenance check.** Before the owner's answer, the favicon's 33×42 figure
+  was compared with the Psyduck sheets the game serves (Idle, Walk, Pose,
+  Shoot and Hurt for form 0000, plus Nod, Pain and Wake for 0001, fetched
+  from the CDN on 2026-11-25). It matches none of them: the best placement
+  leaves ~58% of pixels different, and those frames are 24×40, smaller than
+  the figure. That agrees with the owner's recollection.
 
 ## Verification
 
@@ -87,3 +84,13 @@ Enlarged: ![before 16, after 16, after 32](../favicon/comparison-enlarged.png)
 - `bash scripts/generate-favicons.sh` reruns clean. The 16, 48 and 180 rims
   were checked pixel by pixel, and every size was looked at enlarged.
 - No e2e spec reads the favicon. No e2e run.
+- After the credit correction (the image is the owner's AI-made picture, not
+  SpriteCollab art): `generate:credits` rerun, the notices specs pass again
+  (45), and `pnpm run lint` (spelling included) and `pnpm run typecheck` pass.
+
+## Notes for the next agent
+
+- `docs/asset-attribution.md` still lists the favicon under "Not generated"
+  ("a sprite crop"). The owner now recalls an AI image tool, so that line is
+  out of date. It was left alone because the correction was scoped to the
+  notices, `NOTICE`, the favicon README and this note.

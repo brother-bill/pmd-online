@@ -2281,6 +2281,39 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The tab icon's Psyduck image, which every tab and app icon is cut from"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Made by the project's owner with an AI image tool, as the owner recalls. The tool and the date are not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "scripts/assets/favicon-source.png in this repository, under \"Third-party material in this repository\" below"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -2711,7 +2744,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck artwork the tile's face is cropped from"
+                                    "text": "The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck image the tile's face is cropped from"
                                 }
                             ],
                             "fields": [
@@ -2727,21 +2760,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Source and terms",
                                     "value": [
                                         {
-                                            "text": "A Psyduck sprite's face, cropped and set on a teal tile with a gold rim by scripts/generate-favicons.sh (the tile and rim are drawn by that script). Source: SpriteCollab (PMD Collab), community art, as the owner identified it on 2026-11-25: "
-                                        },
-                                        {
-                                            "text": "https://sprites.pmdcollab.org/",
-                                            "href": "https://sprites.pmdcollab.org/"
-                                        },
-                                        {
-                                            "text": ". Artists: SpriteCollab contributors. The artwork's own artist is not recorded: SpriteCollab's credits for Psyduck (0054) name CHUNSOFT for its standard sprite, and this artwork matches none of the Psyduck sprite sheets the game serves (checked 2026-11-25), so no artist is named here. License: CC BY-NC 4.0 (attribution, non-commercial), SpriteCollab's ("
-                                        },
-                                        {
-                                            "text": "license",
-                                            "href": "https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md"
-                                        },
-                                        {
-                                            "text": "). Psyduck's design is The Pokémon Company's"
+                                            "text": "An image the project's owner made with an AI image tool, as the owner recalls; the tool and the date are not recorded (it is in the \"Generated art\" table above). Cropped and set on a teal tile with a gold rim by scripts/generate-favicons.sh. No third-party artist. It depicts Psyduck, a Pokémon character whose rights belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the game"
                                         }
                                     ]
                                 }
