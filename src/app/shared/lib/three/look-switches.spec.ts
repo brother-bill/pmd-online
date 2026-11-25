@@ -282,6 +282,9 @@ describe('pinned town light (home3d.setTimeOfDay)', () => {
         expect(pinnedTownLight('day')).toEqual(at('day'));
         expect(pinnedTownLight('golden')).toEqual(at('evening'));
         expect(pinnedTownLight('night')).toEqual(at('night'));
+        // The room's dusk: the town's dusk keyframe, the sun gone but not yet night.
+        expect(pinnedTownLight('dusk')).toEqual(at('dusk'));
+        expect(pinnedTownLight('dusk')).toMatchObject({ duskMix: 1, nightStrength: 0 });
         expect(pinnedTownLight('day').nightStrength).toBe(0);
         expect(pinnedTownLight('night').nightStrength).toBe(1);
         // The camp reads those same keyframes as wholly its rows.

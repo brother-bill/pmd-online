@@ -751,3 +751,91 @@ blobs cost about 480 B gzip in each chunk. They are paid for by moving each
 view's test-API probe into its probe chunk (`installCampProbe`,
 `installRoomProbe`, a dynamic import made only where `__pmdTestApi` is on).
 The room's `actorClearance` moved with it. No cap was raised.
+
+## §11 The room's window is its daylight, its lamps its night light
+
+Added by automated job 6998 (2026-11-25), a sibling ticket of #4819. §2.4
+found that the window's light was not light: the shaft and the sun patch
+were additive planes, the key came from a fixed `keyPosition` up, left and
+toward the lens, and §3 measured the room's floor only 11% darker at night
+(the camp's 33%).
+
+**What changed** (`home-3d-diorama.ts`, `home-3d-scene.ts`,
+`HOME_3D.lighting.hour`):
+
+- **One direction for the shaft, the patch and the key.**
+  `home3dWindowLight(shell)` gives the opening on the left wall's face, the
+  way the light comes (`diorama.window.shaft`, reversed) and where each
+  corner of the opening lands on the floor. The diorama builds the shaft and
+  lays the patch from it. `home3dKeyFrom` aims the room's key that way
+  (`home3dKeyShadowFrame` keeps the room's tight box), and
+  `lighting.indoor.keyFrom` is the same direction. The yard keeps
+  `keyPosition`.
+- **The sun comes a little from the lens's side now** (`shaft` z −0.3, was
+  +0.3). From behind the window, a card (lit by `cardPhase` against the lens)
+  and the back wall would have taken none of the key. The patch moved about
+  0.25 units toward the back wall. The key comes in lower than before (0.63
+  of straight up against 0.72), so `keyIntensity` went from 2.2 to 2.5: the
+  same light on the floor (`home-3d-light-rows.spec.ts`).
+- **Under a shadow map, the left wall casts with its window cut out.**
+  `home-3d-window-caster` is the wall up to the beam's top, minus the
+  opening, plus the cross bars, as one geometry. It writes no color and no
+  depth. It shows only while the key casts (`setShadowMapped`), so Low and
+  the software row draw nothing more. A layer of its own would not do: three
+  r185's shadow pass tests a caster's layers against the view's camera. So
+  on Medium and up, the floor beside the left wall lies in the wall's shadow
+  and the key reaches it only through the window: the patch is lit by the
+  key, a piece standing in it is lit on its window side, and the cross bars'
+  shadows fall across it. The painted patch stays at full over that light on
+  every preset.
+- **The hour moves the key, sun to moon** (`home3dWindowHour`,
+  `home3dWindowKeyColour`). Day is 1 − the town's `nightStrength`. The sunset
+  is `duskMix` while it is still day. At the town's 19:00 dusk the key leans
+  0.55 of the way to 0xffa060 at 0.7 of its strength. By night it is the moon,
+  0x8fa8ff at 0.35. The fill, the window's light thrown about the room, goes
+  to 0.88 at dusk and 0.85 by night. The shaft and its patch take the key's
+  color and share. The old night rim (`lighting.moon`) is gone. The lamps
+  were already `1 − day` strong: point lights on `full`, the floor glow on
+  `light`. `Home3dLamps` is untouched, so the camp's lamps are as they were.
+- **The floor's own light does not fight the window.** The ticket's
+  `home3dCellLight` became `home3dFloorLight` (#4727): a smooth field in the
+  floor's `aoMap`, which takes down only indirect light. The key and the
+  patch fall on it whole, so it needed no change.
+
+**Captures** (`docs/review/3d-look/window/`, before on the left, 960×540
+under SwiftShader, `PROBE_PLAN=shipped PROBE_ROOM_TIMES=day,dusk,night
+PROBE_ROOM_EXTRA='barrel:1:2;lamp:6:5'`). The probe gained the town's
+`dusk` as a pinned hour for the room (`pinnedTownLight('dusk')`) and
+`PROBE_ROOM_EXTRA`: a barrel on the patch's back half and a lamp clear of
+the chest. The "before" build is `main` with only that probe change.
+
+| preset · time | floor ring L (crate's) | barrel L | spread |
+|---|---|---|---|
+| High · day | 140.8 → 142.0 | 80.2 → 69.3 | 0.83 → 0.93 |
+| High · dusk | 138.7 → 120.1 | 78.4 → 58.5 | 0.85 → 0.96 |
+| High · night | 123.3 → 99.8 | 68.4 → 48.4 | 0.86 → 1.05 |
+| Low · day | 142.5 → 151.9 | 79.0 → 74.7 | 0.83 → 0.90 |
+| Low · dusk | 140.3 → 127.1 | 77.2 → 61.6 | 0.84 → 0.94 |
+| Low · night | 124.7 → 103.2 | 67.4 → 49.1 | 0.50 → 0.59 |
+
+- **The room follows the hour now.** Its floor ring falls 29% from day to
+  night at High (142 → 100) and 32% at Low (152 → 103), against 12% before.
+  The camp's ground falls 33%.
+- **The spread widened by 0.07 to 0.19.** The lamp is in it now, and it
+  stays bright as the room darkens round it, which is the point. The barrel
+  stands on the patch's back half, with its front in the sunlit patch and its
+  body in the wall's shadow band at High. The crops in the pairs show the
+  patch lit by the key inside the band.
+- Low's floor at day rose 9 L: the key now reaches the floor beside the
+  crate from the window's side, where the old key's direction let the crate
+  shade it.
+
+**Bench** (`bench.json`, house, 640×360, Phaser parked, three 3 s runs a
+preset, before and after alternated twice): Low 41.8 → 41.0 fps with 22
+draws either side. Medium 25.1 → 25.2 fps, with draws 25 → 27: the caster,
+once in the view (writing nothing) and once in the shadow pass. Low stays
+above Auto's 38 fps step-down (doc 67 §9.1). Medium was under it before and
+after under SwiftShader, as in §7 and §10.
+
+**Cost.** The room's chunk measures 174,791 B gzip (the chunk spec's
+bundle), under its 172 KB cap (176,128 B). No cap was raised.

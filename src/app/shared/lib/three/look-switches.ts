@@ -28,10 +28,12 @@ import { MODEL_FILE } from './pmd-model-library';
  * the room's light (`home3d.setTimeOfDay`): the camp's own `timeCurve`
  * reads the town's `day` keyframe as its day row, `evening` as golden and
  * `night` as night, so a pinned room and a pinned camp are lit at one hour.
+ * The room also takes `dusk`, the town's 19:00 keyframe (dusk whole, night
+ * not yet), where its window's sun sets: the camp has no row for it.
  */
-const PINNED_PHASE = { day: 'day', golden: 'evening', night: 'night' } as const;
+const PINNED_PHASE = { day: 'day', golden: 'evening', dusk: 'dusk', night: 'night' } as const;
 
-/** The camp's three rows of light (`CampTimeOfDay`), by name: what a probe pins. */
+/** The camp's three rows of light (`CampTimeOfDay`), and the room's dusk, by name: what a probe pins. */
 export type PinnedTime = keyof typeof PINNED_PHASE;
 
 /** The town's light at a pinned row's keyframe (`lightingAtMinute` at its minute): what the pinned room reads as `outdoorLight`. */
