@@ -60,7 +60,7 @@ describe('MoveDetailsComponent', () => {
         });
         expect(field(el, 'target')).toEqual({ label: 'Targets', value: 'Foes' });
         expect(field(el, 'description').label).toBe('Effect');
-        expect(field(el, 'description').value).toMatch(/^Inflicts damage on the target, even at a distance\./);
+        expect(field(el, 'description').value).toMatch(/^Hits a target from range\./);
     });
 
     it('shows the type as a type chip', () => {

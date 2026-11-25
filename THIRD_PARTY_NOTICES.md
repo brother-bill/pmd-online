@@ -6,9 +6,8 @@ grant covers **only the code and text written for this project**. Everything
 listed under "Art, audio, fonts and game text" keeps its own owners and terms.
 The game loads most of it from its CDN at run time. Some third-party material
 is in this repository too: screenshots of the game under `docs/`, the tab
-icon and the Twitch mark under `public/`, the two fonts, and game text in two
-generated data files. "Third-party material in this repository" below
-lists each of them.
+icon and the Twitch mark under `public/`, and the two fonts. "Third-party
+material in this repository" below lists each of them.
 
 **Pokémon** and every Pokémon character, name, design, sound and piece of
 music are the property of Nintendo, Creatures Inc., GAME FREAK inc. and The
@@ -85,9 +84,7 @@ editor for the JSON maps. None of its code is in the game.
 
 | Source | What the game takes from it | Terms |
 |---|---|---|
-| Explorers of Sky guides on [GameFAQs](https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs): Stargleam (Recruitment Guide), FatRatKnight / Leeland Eric Kirwan (IQ Skills FAQ, Evolution FAQ), jamescom1 (Move List), OgreGunner / Sean Snyder (Dungeon Pokemon FAQ, Dungeon FAQ, SOS Mail FAQ), ZappedAmpharos (Level Up Stats FAQ), sonictrainer (Wondermail S FAQ), and a learnset compilation built on Altissimo's datamined movepools | Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (`*.generated.ts`). One exception is text, not facts: the IQ-skill effect lines (next rows) | The guides are their authors' copyright and are **not** in this repository. `docs/faq/README.md` lists them |
-| IQ-skill effect lines in `src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts` | The `effect` text of the 62 IQ skills, as written in FatRatKnight's IQ Skills FAQ | The guide author's words, so they are **not** covered by this project's GPL grant. Whether they are rewritten in this project's own words is an open question |
-| Explorers of Sky move descriptions in `src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts` | 464 short move descriptions, transcribed from a hand-pasted web reference whose source page was not recorded | The text reads as the original game's own, so it belongs to the game's rights holders (above). It is **not** covered by this project's GPL grant. Whether it is rewritten in this project's own words is an open question |
+| Explorers of Sky guides on [GameFAQs](https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs): Stargleam (Recruitment Guide), FatRatKnight / Leeland Eric Kirwan (IQ Skills FAQ, Evolution FAQ), jamescom1 (Move List), OgreGunner / Sean Snyder (Dungeon Pokemon FAQ, Dungeon FAQ, SOS Mail FAQ), ZappedAmpharos (Level Up Stats FAQ), sonictrainer (Wondermail S FAQ), and a learnset compilation built on Altissimo's datamined movepools | Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (`*.generated.ts`). No wording is taken: the move descriptions (`pmd-move-descriptions.ts`) and IQ-skill effect lines (`pmd-iq-effects.ts`) are written in this project's own words, and moves those do not cover use @pkmn's `shortDesc` (MIT, above) | The guides are their authors' copyright and are **not** in this repository. `docs/faq/README.md` lists them |
 
 ## Art, audio, fonts and game text (not covered by the GPL grant)
 
@@ -189,7 +186,7 @@ PixelLab credit above, and Mudkip's design is The Pokémon Company's.
 
 Everything below is committed in this repository and is **not** covered by the
 GPL grant. The two fonts are in the table above, with their licenses beside
-them; the game text is under "Data and references".
+them.
 
 | Material | Where it is | Source and terms |
 |---|---|---|
