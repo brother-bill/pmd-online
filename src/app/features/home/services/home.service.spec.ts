@@ -678,6 +678,37 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
     });
 
+    describe('a doll on a table (#4876), its layout rules stamp on the wire', () => {
+        const table = { instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' };
+        const doll = { instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 4, y: 4, rot: 0, layer: 'surface', rules: 2 };
+        const mainRoom = (placed: Record<string, unknown>[]) => ({ id: 'main', w: 8, h: 6, placed });
+        const visitOf = async (layout: unknown) => (await answered(service.fetchVisitHome(String(owner.userId)), 'GET', visitUrl('42'), {
+            // api-time's serializer: the visit DTO is the contract's schema.
+            body: VisitHomeResponseSchema.parse(JSON.parse(JSON.stringify({ owner, layout, updatedAt: '' }))),
+        })).result!;
+
+        it('survives the PUT, api-time\'s copy and a visitor\'s view, still on the top', async () => {
+            save.home = { ...save.home, rooms: [mainRoom([table, doll])] };
+            auth.signedIn = true;
+            const put = await answered(service.publishNow(), 'PUT', MINE);
+            expect(put.result).toBe(true);
+            const body = wireBody<{ rooms: { placed: Record<string, unknown>[] }[] }>(put.request);
+            expect(body.rooms[0].placed).toContainEqual(doll);
+            // What api-time accepts and stores keeps the stamp (it stripped it before #4876).
+            const stored = PutHomeRequestSchema.parse(structuredClone(body));
+            expect(JSON.stringify(stored)).toContain('"rules":2');
+            const visit = await visitOf(stored);
+            expect(visit.snapshot!.rooms[0].placed).toEqual([table, doll]);
+        });
+
+        it('still reads a perched doll stored before the stamp rode the wire as on the top', async () => {
+            const { rules: _dropped, ...legacy } = doll;
+            const layout = { ...MODEL_HOMES[0].snapshot, tier: 1, rooms: [mainRoom([table, legacy])] };
+            const visit = await visitOf(layout);
+            expect(visit.snapshot!.rooms[0].placed).toEqual([table, doll]);
+        });
+    });
+
     describe('publishing', () => {
         it('does nothing at all when signed out', async () => {
             expect(await service.publishNow()).toBe(false);
