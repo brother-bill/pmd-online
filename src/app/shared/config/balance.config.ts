@@ -2339,6 +2339,13 @@ export const BALANCE = {
          * hanging over it and its HUD (hub UI audit 2026-11-06).
          */
         cardLiftShare: 1 / 3,
+        /**
+         * The dungeon's chunk is warmed once the first world scene is up
+         * (`SceneCatalog.prefetch`, #4924), when the browser is idle, or
+         * after this long at the latest. It is also the whole wait where a
+         * browser has no `requestIdleCallback` (Safari).
+         */
+        prefetchIdleTimeoutMs: 4_000,
     },
 
     /** Minimum black title hold; asset loading consumes this time, never adds to it. */

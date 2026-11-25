@@ -9,6 +9,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    Injector,
     computed,
     effect,
     inject,
@@ -17,6 +18,8 @@ import {
     viewChild,
 } from '@angular/core';
 import { BootScene } from '../scenes/boot/boot.scene';
+import { SceneCatalog } from '../../core/scenes/scene-catalog';
+import { warmDungeonAtIdle } from './dungeon-warmup';
 import { PreloaderScene } from '../scenes/preloader/preloader.scene';
 import { IntroScene } from '../../features/story/scenes/intro/intro.scene';
 import { IntroSkipComponent } from '../../features/story/ui/intro-skip/intro-skip.component';
@@ -245,6 +248,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
         inject(TradePromptService).start();
+        // The dungeon is a lazy chunk: fetch it at idle once the player is
+        // past the main menu, so the first door into it (the tutorial) never
+        // waits (`warmDungeonAtIdle`).
+        this.cancelDungeonWarmup = warmDungeonAtIdle(
+            () => this.sceneService.currentScene()?.scene.key,
+            inject(SceneCatalog),
+            inject(Injector),
+        );
         // Match the game's internal aspect to the VIEWPORT so FIT fills the
         // window edge-to-edge instead of pillarboxing it (no grey side bars
         // — the camera just shows more world horizontally). The DOM HUD
@@ -351,8 +362,10 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
     private releaseSfxGuard?: () => void;
+    private readonly cancelDungeonWarmup: () => void;
 
     ngOnDestroy() {
+        this.cancelDungeonWarmup();
         window.removeEventListener('resize', this.onViewportResize);
         this.boxObserver?.disconnect();
         this.releaseKeyboardScope?.();

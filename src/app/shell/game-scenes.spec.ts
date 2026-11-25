@@ -34,8 +34,41 @@ describe('the scene catalog (shell/game-scenes.ts)', () => {
         expect(catalog.isLazy(Scenes.HubWorld)).toBe(false);
         expect(catalog.resolve(Scenes.HubWorld)).toBeTypeOf('function');
         expect(catalog.isLazy(Scenes.Club)).toBe(true);
+        // #4924: the dungeon is fetched at its door (and warmed at idle), not shipped at boot.
+        expect(catalog.isLazy(Scenes.Dungeon)).toBe(true);
         TestBed.resetTestingModule();
         expect(() => TestBed.inject(SceneCatalog).resolve(Scenes.Club)).toThrow(/not in the scene catalog/);
+    });
+
+    /**
+     * The dungeon's chunk stays its own (#4924): one static import of
+     * `dungeon.scene.ts` from outside it would put the scene, its TurnEngine
+     * and its builders back on the boot path. A type-only import is erased
+     * and costs nothing; the catalog's `import()` is the one way in.
+     */
+    it('nothing outside the dungeon chunk imports dungeon.scene.ts by value', () => {
+        const offenders = sources(appRoot)
+            .filter(file => !file.endsWith('dungeon.scene.ts'))
+            .filter(file => /^import (?!type\b)[^;]*from '[^']*\/dungeon\.scene';/m.test(readFileSync(file, 'utf8')))
+            .map(file => file.slice(appRoot.length + 1));
+        expect(offenders).toEqual([]);
+        expect(readFileSync(join(appRoot, 'shell/game-scenes.ts'), 'utf8'))
+            .toContain("import('../features/dungeon/scenes/dungeon.scene')");
+    });
+
+    /**
+     * The same for the engine the scene builds. esbuild puts a FILE in a
+     * chunk by static reachability, whatever tree-shaking keeps, and the
+     * dungeon HUD (on the boot path) imports the turn-system barrel, so a
+     * value re-export of `TurnEngine` there kept ~90 KB at boot.
+     */
+    it('the turn-system barrel re-exports TurnEngine as a type only', () => {
+        const barrel = readFileSync(join(appRoot, 'features/dungeon/lib/turn-system/index.ts'), 'utf8')
+            .replace(/\/\/[^\n]*/g, '');
+        const valueExports = [...barrel.matchAll(/^export \{([^}]*)\} from '\.\/turn-engine';/gm)]
+            .flatMap(match => match[1].split(',').map(name => name.trim()))
+            .filter(name => name && !name.startsWith('type '));
+        expect(valueExports).toEqual([]);
     });
 
     /**

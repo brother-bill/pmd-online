@@ -91,7 +91,6 @@ import {
     EntityGrid,
     PlayerEntityAdapter,
     EnemySpawner,
-    TurnEngine,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -108,6 +107,8 @@ import {
     isDamagingWeather,
     hasStatus,
 } from '../lib/turn-system';
+// Directly, not through the barrel: see the note there (#4924).
+import { TurnEngine } from '../lib/turn-system/turn-engine';
 import type {
     EntityStats,
     GridPosition,

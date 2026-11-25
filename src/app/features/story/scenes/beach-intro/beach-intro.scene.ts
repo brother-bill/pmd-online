@@ -348,7 +348,7 @@ export class BeachIntroScene extends BaseScene {
         // instead, where the parent asks them to come back alone.
         if (answer === 'go' && solo()) {
             this.run.startTutorialRun();
-            await this.transitionTo(Scenes.Dungeon);
+            await this.transitionToLazy(Scenes.Dungeon);
             return;
         }
         await this.transitionTo(Scenes.HubWorld, answer ? { pleaUnanswered: true } : {});

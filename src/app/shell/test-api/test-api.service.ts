@@ -2169,7 +2169,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
                 this.run.startTutorialRun(seed);
-                await (scene as BaseScene).transitionTo(Scenes.Dungeon);
+                await (scene as BaseScene).transitionToLazy(Scenes.Dungeon);
                 return true;
             },
             tutorialState: () => {
