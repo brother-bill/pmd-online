@@ -95,4 +95,4 @@ From `apps/pmd-online`: `pnpm run lint` and `pnpm run typecheck` exit 0.
 and `pnpm run test:dir src/public-files.spec.ts` passes 2 of 2.
 `pnpm run validate:content` ends "Owned-art list up to date (1232
 files).", and `pnpm run emit:owned-art` wrote the file. The full
-`pnpm run test` result is in the job's final message.
+`pnpm run test` passed: 1,681 files, 31,587 tests passed and 17 skipped.
