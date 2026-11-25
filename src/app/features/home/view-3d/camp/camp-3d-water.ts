@@ -291,7 +291,8 @@ export class CampPond {
         const u = this.uniforms;
         const night = look.nightShare;
         const sky = look.skyUniforms;
-        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow'] as const) (u[key].value as THREE.Color).copy(sky[key].value);
+        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow', 'uHaze'] as const) (u[key].value as THREE.Color).copy(sky[key].value);
+        u['uHazeBand'].value = sky.uHazeBand.value;
         (u['uSunDir'].value as THREE.Vector3).copy(sky.uSunDir.value);
         (u['uLightColor'].value as THREE.Color).copy(look.sun.color).multiplyScalar(look.sun.intensity / 3);
         mixWaterColour(u['uShallow'].value as THREE.Color, water.shallow, water.nightShallow, night);
