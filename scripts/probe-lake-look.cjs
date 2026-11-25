@@ -35,7 +35,8 @@
  * in `PROBE_PAIRS` (default high). Raw PNGs
  * go to `PROBE_RAW` (default `/tmp/pmd-lake-look-raw`). `PROBE_PRESETS`
  * (default `high,low`), `PROBE_STOPS` (default all four), `PROBE_PLAN=shipped`
- * (shipped captures only), `PROBE_COMPARE=<an earlier PROBE_RAW>` (each
+ * (shipped captures only), `PROBE_SWITCHES=contactShadows,spriteTint` (those
+ * switches only), `PROBE_COMPARE=<an earlier PROBE_RAW>` (each
  * shipped capture paired with its twin there, before on the left:
  * `lake-<preset>-<stop>-before-after.jpg`), `PROBE_BENCH=1` (three
  * `lakeside.bench` runs a preset, the clock let go), `PROBE_WIDTH` /
@@ -79,14 +80,15 @@ const FROZEN_MS = 4_000;
  * hemisphere), so those report `applied: false` and would only cost a
  * frame; `toneCurve=none` is the lake as shipped (no curve, doc 44 §5.3).
  */
-const LOOK_PLAN = process.env.PROBE_PLAN === 'shipped' ? [] : [
+const SWITCHES = process.env.PROBE_SWITCHES ? new Set(process.env.PROBE_SWITCHES.split(',')) : null;
+const LOOK_PLAN = (process.env.PROBE_PLAN === 'shipped' ? [] : [
     ['toneCurve', 'aces'],
     ['modelMaterials', 'lambert'],
     ['contactShadows', 'off'],
     ['fog', 'off'],
     ['spriteTint', 'white'],
     ['unlit', 'lit'],
-];
+]).filter(([name]) => !SWITCHES || SWITCHES.has(name));
 /**
  * What is measured: an id, the dressing slot, and the surface its ring
  * samples (`deck`, `ground` or `water`). The first is the piece beside the

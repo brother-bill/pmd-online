@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BILLBOARD_FRAGMENT } from '../../../shared/lib/three/pmd-billboard-shaders';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
-import { LAKE_SPRITE_LINEAR_LINE, lakeBillboardLook, lakeSpriteLight } from './lakeside-scene';
+import { LAKE_SPRITE_LINEAR_LINE, lakeBillboardLook, lakeFoam, lakeSpriteLight } from './lakeside-scene';
 
 /**
  * The lake's sprites in the lake's light (#4819). The fisher, a catch and
@@ -49,5 +49,16 @@ describe('lake sprites', () => {
         // The lit path (a view with lights) is left as it is.
         expect(shader).toContain('vec3 albedo = sRGBTransferEOTF(vec4(c.rgb * uTint, 1.0)).rgb;');
         expect(lakeBillboardLook(mesh)).toBe(false);
+    });
+
+    it('lights the shore foam as the sand: the day as authored, and each stop held to the sand it laps', () => {
+        expect(lakeFoam(F.palettes.day).toArray()).toEqual([...F.water.foam]);
+        for (const stop of ['dawn', 'dusk', 'night'] as const) {
+            const foam = luminance(lakeFoam(F.palettes[stop])) / luminance(lakeFoam(F.palettes.day));
+            const sand = surfaceLight(stop, 1) / surfaceLight('day', 1);
+            expect(Math.abs(foam / sand - 1), stop).toBeLessThan(0.05);
+        }
+        // After dark the foam is a moonlit white, not the old glow over a dark beach.
+        expect(luminance(lakeFoam(F.palettes.night))).toBeLessThan(0.3);
     });
 });

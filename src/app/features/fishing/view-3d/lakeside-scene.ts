@@ -277,6 +277,20 @@ export function lakeSpriteLight(p: LakePalette): THREE.Color {
     );
 }
 
+/** The light on the flat sand at a stop: the hemisphere's sky and the sun or moon over it. */
+function flatLight(p: LakePalette): [number, number, number] {
+    const up = Math.max(0, p.lightDir[1] / Math.hypot(...p.lightDir));
+    return [0, 1, 2].map(i => p.hemiSky[i] * p.hemiIntensity + p.lightColor[i] * p.sunIntensity * up) as [number, number, number];
+}
+
+/** The shore's foam at a stop (`FISHING_3D.water.foam`): the day's foam in this stop's light, so it laps the sand at one brightness all day. */
+export function lakeFoam(p: LakePalette): THREE.Color {
+    const here = flatLight(p);
+    const day = flatLight(F.palettes.day);
+    const foam = F.water.foam;
+    return new THREE.Color().setRGB(foam[0] * (here[0] / day[0]), foam[1] * (here[1] / day[1]), foam[2] * (here[2] / day[2]));
+}
+
 /** The billboard's unlit line as the shared shader writes it: decoded for a view whose output encodes sRGB. */
 export const LAKE_SPRITE_LINEAR_LINE = 'vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;';
 /** …and the lake's: the sprite's display colours, written out as they are (the lake encodes nothing, doc 44 §5.3). */
@@ -308,7 +322,7 @@ function livePalette(p: LakePalette): LivePalette {
         discSize: p.discSize,
         deep: color(p.deep),
         shallow: color(p.shallow),
-        foam: color(p.foam),
+        foam: lakeFoam(p),
         hemiSky: color(p.hemiSky),
         hemiGround: color(p.hemiGround),
         hemiIntensity: p.hemiIntensity,
