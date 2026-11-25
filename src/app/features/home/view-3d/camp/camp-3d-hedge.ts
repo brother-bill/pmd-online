@@ -1,7 +1,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 
 import type { CampBiomeHedge } from '../../config/camp-biome.config';
-import { HEDGE_BUSH_REACH, type HedgePlant } from './camp-3d-foliage-geometry';
+import { HEDGE_BUSH_REACH, type HedgePlant, type HedgeSpecimen } from './camp-3d-foliage-geometry';
 
 /**
  * The Garden's hedges in 3D (#4818), drawn for the 3D view first: the 2D
@@ -20,7 +20,7 @@ import { HEDGE_BUSH_REACH, type HedgePlant } from './camp-3d-foliage-geometry';
  * lazy chunk (`CAMP_CROWNS.hedges`), beside the builds it lays out; the wild
  * flowers' keep-out (`campFlowerKeepOut`) keeps off the row's whole depth
  * instead (`HEDGE_DEPTH`), which every plant here stands inside. The meadows'
- * specimen shrubs are `hedgeSpecimens` (`camp-3d-foliage.ts`) and the rest
+ * specimen shrubs are `hedgeSpecimens` (below) and the rest
  * of the cover's clumps `camp-3d-clumps.ts`.
  */
 
@@ -122,4 +122,15 @@ function hedgeRow(hedge: CampBiomeHedge, worldPerPx: number): HedgePlant[] {
 /** Every hedge row's plants (`cover.hedges`), row by row, world units. */
 export function hedgePlants(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[] {
     return hedges.flatMap(hedge => hedgeRow(hedge, worldPerPx));
+}
+
+/** Every hedge row's specimen shrubs (`CampBiomeHedge.specimens`), world units, each turned by the golden angle. */
+export function hedgeSpecimens(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgeSpecimen[] {
+    return hedges.flatMap(hedge => hedge.specimens ?? []).map((specimen, i) => ({
+        x: specimen.x * worldPerPx,
+        z: specimen.y * worldPerPx,
+        kind: specimen.kind,
+        s: specimen.scale,
+        turn: (i * 2.399963) % (Math.PI * 2),
+    }));
 }

@@ -1,5 +1,11 @@
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+
 import type { CampBiomeClumps } from '../../config/camp-biome.config';
+import { SHRUB_REACH, type ClumpAnchor, type ClumpLayout, type ClumpsLaid } from './camp-3d-foliage-geometry';
+import { hedgeSpecimens } from './camp-3d-hedge';
 import type { CampWorld } from './camp-world';
+
+export type { ClumpAnchor } from './camp-3d-foliage-geometry';
 
 /**
  * The 3D camps' bushes and shrubs as natural clumps (#4818), laid out for
@@ -9,8 +15,8 @@ import type { CampWorld } from './camp-world';
  * with open ground between clumps. No constant spacing, no rows, nothing of
  * the painting's tile grid.
  *
- * Part of the crowns' lazy chunk (`CAMP_CROWNS.clumps`), beside the builds
- * it lays out. Nothing here builds a mesh: `CampFoliage` stands the plants
+ * Part of the crowns' lazy chunk (`CAMP_CROWNS.clumps`, `layoutClumps`),
+ * beside the builds it lays out. Nothing here builds a mesh: `CampFoliage` stands the plants
  * in its own draws. The Garden's hedges are `camp-3d-hedge.ts`.
  */
 
@@ -34,13 +40,6 @@ export interface ClumpKind {
     readonly shrub: boolean;
 }
 
-/** What a clump stands by: a tree's or a rock's foot and its reach, world units. */
-export interface ClumpAnchor {
-    readonly x: number;
-    readonly z: number;
-    readonly r: number;
-}
-
 /** What `campClumps` reads: the camp, its kinds, its anchors and the rule for ground a plant may cover. */
 export interface ClumpSite {
     readonly world: Pick<CampWorld, 'camp' | 'campDistance' | 'onBank'>;
@@ -49,6 +48,37 @@ export interface ClumpSite {
     readonly rocks: readonly ClumpAnchor[];
     /** May a plant of reach `r` stand with its foot at (x, z)? Its whole footprint on wild ground, out of every keep-out and the lens. */
     readonly fits: (x: number, z: number, r: number) => boolean;
+}
+
+/**
+ * The camp's clumps as `CampFoliage` stands them: `campClumps` from the
+ * camp's own stream, the palette bushes first among its kinds and then the
+ * shrubs, each plant's whole footprint (its foot and four points at its
+ * reach) on `open` ground and out of the row's view lane (`row.viewClear`).
+ * Split for the draws: the palette bushes, and per shrub kind the meadows'
+ * specimens (`hedgeSpecimens`) and then that kind's clump plants.
+ */
+export function layoutClumps(layout: ClumpLayout): ClumpsLaid {
+    const { world, row, bushReaches, shrubKinds } = layout;
+    const plants = campClumps(mulberry32(hashString(`camp-3d-clumps:${layout.seed}`)), {
+        world,
+        kinds: [...bushReaches.map(reach => ({ reach, shrub: false })), ...shrubKinds.map(kind => ({ reach: SHRUB_REACH[kind], shrub: true }))],
+        trees: layout.trees.filter(tree => world.campDistance(tree.x, tree.z) <= row.within),
+        rocks: layout.rocks,
+        fits: (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => {
+            const px = x + dx;
+            const pz = z + dz;
+            return layout.open(px, pz) && !layout.inLane(px, pz, row.viewClear);
+        }),
+    }, row, layout.count);
+    const specimens = hedgeSpecimens(layout.hedges, world.field.worldPerPx);
+    return {
+        bushes: plants.filter(p => p.kind < bushReaches.length).map(p => ({ x: p.x, z: p.z, v: p.kind, s: p.s, sy: p.sy, turn: p.turn })),
+        shrubs: shrubKinds.map((kind, k) => [
+            ...specimens.filter(p => p.kind === kind).map(p => ({ ...p, sy: p.s })),
+            ...plants.filter(p => p.kind === bushReaches.length + k),
+        ]),
+    };
 }
 
 /** A clump's lead plant's size, 0 to 1 (times its kind's scale range), and the others'. */

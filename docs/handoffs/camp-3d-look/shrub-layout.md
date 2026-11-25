@@ -69,8 +69,34 @@ it measured 179,650 B. So `campClumps` and `hedgePlants` go in the crowns'
 lazy chunk (`CAMP_CROWNS.clumps`, `CAMP_CROWNS.hedges`), beside the builds
 they lay out, which the view already loads before it builds the camp. The
 flowers' keep-out uses the hedge's depth band instead of its plants, so the
-camp chunk does not need `hedgePlants`. The chunk spec passes at the
-unchanged 175 KB budget.
+camp chunk does not need `hedgePlants`. The chunk spec passed at the
+unchanged 175 KB budget on that branch.
+
+**Landed on today's `main` (2026-11-25, job 6978).** `main` had grown to
+178,719 B by then, and the merged tree measured 179,448 B, 248 B over the
+179,200 B cap. `camp-3d.config.ts` was left alone (another job holds it,
+and the cap is not raised). Three more pieces left the camp chunk:
+
+- `campFlowerKeepOut` moved to the wild flowers' own chunk
+  (`camp-3d-wild-flowers.ts`). The scene calls it as
+  `chunk.campFlowerKeepOut(...)` once that chunk lands, and that chunk is
+  the only reader of the circles. The hedge's depth band and the specimens'
+  circles came with it.
+- `hedgeSpecimens` moved into `camp-3d-hedge.ts`.
+- The clump site's assembly moved into `layoutClumps` (`camp-3d-clumps.ts`,
+  now `CAMP_CROWNS.clumps`). That covers the stream seed, the kinds, the
+  trees' `within` filter, the footprint test and the bush/shrub split with
+  the specimens first. `CampFoliage` passes it the camp, the reaches, the
+  anchors and two ground rules (`open`, `inLane`), and stands what it
+  returns. The plants, their order and every draw are unchanged, so the
+  cover hash and the captures still hold.
+
+The layout's types (`ClumpAnchor`, `ClumpLayout`, `ClumpsLaid`,
+`CoverStand`, `HedgeSpecimen`) sit beside `CampCrowns` in
+`camp-3d-foliage-geometry.ts`, so no new type cycle forms. The chunk now
+measures 178,969 B, 231 B under the cap and above the 5 KB floor.
+`camp-3d-chunk.spec.ts` asserts that `camp-3d-clumps.ts`, `camp-3d-hedge.ts`
+and `camp-3d-crowns.ts` stay out of the camp chunk.
 
 ## Counts per preset, before and after
 

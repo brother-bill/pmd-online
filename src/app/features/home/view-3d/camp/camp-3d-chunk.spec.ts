@@ -38,6 +38,12 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    So is the Snow's falling snow (`camp-3d-snowfall.ts`), asked for only
  *    by the Snow's biome (2026-11-25, to pay for the camp's haze and height
  *    mist, `camp-3d-atmosphere.config.ts`).
+ *    So is the cover's clump layout and the Garden's hedges
+ *    (`camp-3d-clumps.ts`, `camp-3d-hedge.ts`, #4818): they ride the
+ *    bushes' and shrubs' builds' chunk (`camp-3d-crowns.ts`, loaded beside
+ *    the heightmap and handed to `CampFoliage` as `crowns`), and the wild
+ *    flowers' keep-out (`campFlowerKeepOut`, round the hedges' whole depth)
+ *    lives in the flowers' own chunk; the camp chunk carries neither.
  *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -182,6 +188,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         for (const word of ['fallsNoise', 'fallFlow', 'vPuff']) expect(falls, word).toContain(word);
         // And the Snow's snowfall (`Camp3dScene.loadSnowfall`), asked for by the Snow's biome alone.
         expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
+        // And the cover's clumps and the Garden's hedges (`CampCrowns.clumps` and `.hedges`, #4818), in the crowns' chunk,
+        // with the flowers' keep-out round them in the flowers' chunk (`campFlowerKeepOut`, `camp-3d-wild-flowers.ts`).
+        expect(inputs.filter(input => /camp-3d-clumps\.ts|camp-3d-hedge\.ts|camp-3d-crowns\.ts/.test(input))).toEqual([]);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);

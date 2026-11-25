@@ -17,8 +17,8 @@ import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zo
 import { campSolidBoxes, reachGrid } from '../../../../../testing/station-reach';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
-import { CampFoliage, FULL_FOLIAGE, hedgeSpecimens } from './camp-3d-foliage';
-import { hedgePlants } from './camp-3d-hedge';
+import { CampFoliage, FULL_FOLIAGE } from './camp-3d-foliage';
+import { hedgePlants, hedgeSpecimens } from './camp-3d-hedge';
 import { HEDGE_BUSH_REACH, HEDGE_DEPTH } from './camp-3d-foliage-geometry';
 import { CampBladeGrass } from './camp-3d-blade-grass';
 import { campCoverKeepOut } from './camp-3d-grass';

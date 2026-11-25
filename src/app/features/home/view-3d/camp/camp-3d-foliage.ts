@@ -2,15 +2,14 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campBiome, type CampBiome, type CampBiomeHedge } from '../../config/camp-biome.config';
+import { campBiome, type CampBiome } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { ContactShadows } from '../../../../shared/lib/three/contact-shadows';
 import {
-    BUSH_PALETTES, CONIFER_PALETTES, conifer, fern, leafClusterTexture, type CampCrowns,
+    BUSH_PALETTES, CONIFER_PALETTES, conifer, fern, leafClusterTexture, type CampCrowns, type ClumpAnchor, type CoverStand,
     OAK_PALETTES, oak, palette, rock, SHRUB_PALETTES, SHRUB_REACH, type Palette, type ShrubKind, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
-import type { ClumpAnchor } from './camp-3d-clumps';
 import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
 import type { CampWorld, WorldRect } from './camp-world';
 
@@ -124,26 +123,6 @@ const GOLDEN = 0.6180339887498949;
 export function keptAtShare(i: number, share: number): boolean {
     if (share >= 1) return true;
     return (((i + 1) * GOLDEN) % 1) < share;
-}
-
-/** A specimen shrub in a meadow (`CampBiomeHedge.specimens`): its foot (world), kind, scale and turn. */
-export interface HedgeSpecimen {
-    readonly x: number;
-    readonly z: number;
-    readonly kind: ShrubKind;
-    readonly s: number;
-    readonly turn: number;
-}
-
-/** Every hedge row's specimen shrubs (`CampBiomeHedge.specimens`), world units, each turned by the golden angle. */
-export function hedgeSpecimens(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgeSpecimen[] {
-    return hedges.flatMap(hedge => hedge.specimens ?? []).map((specimen, i) => ({
-        x: specimen.x * worldPerPx,
-        z: specimen.y * worldPerPx,
-        kind: specimen.kind,
-        s: specimen.scale,
-        turn: (i * 2.399963) % (Math.PI * 2),
-    }));
 }
 
 /**
@@ -514,23 +493,22 @@ export class CampFoliage {
         const bushShapes = bushGeometries.map(geometry => shapeOf(geometry));
         // The clumps (`cover.clumps`), from a stream of the camp's own: the palette bushes, then the shrubs.
         const shrubKinds = clumps && cover.shrubs > 0 ? (Object.keys(SHRUB_PALETTES) as ShrubKind[]) : [];
-        const clumpPlants = clumps
-            ? scatterOf.crowns.clumps(mulberry32(hashString(`camp-3d-clumps:${scatterOf.seed ?? 'forest'}`)), {
+        const laid = clumps
+            ? scatterOf.crowns.clumps({
                 world,
-                kinds: [...bushShapes.map(shape => ({ reach: shape.r, shrub: false })), ...shrubKinds.map(kind => ({ reach: SHRUB_REACH[kind], shrub: true }))],
-                trees: this.placed.flatMap((list, v) => list.map(tree => boundAt(this.treeShapes[v][0], tree.matrix)))
-                    .filter(tree => world.campDistance(tree.x, tree.z) <= clumps.within),
+                seed: scatterOf.seed ?? 'forest',
+                row: clumps,
+                count: scaled(clumps.count),
+                bushReaches: bushShapes.map(shape => shape.r),
+                shrubKinds,
+                hedges: cover.hedges ?? [],
+                trees: this.placed.flatMap((list, v) => list.map(tree => boundAt(this.treeShapes[v][0], tree.matrix))),
                 rocks: rockAnchors,
-                fits: (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => {
-                    const px = x + dx;
-                    const pz = z + dz;
-                    return groundOk(px, pz) && wild(px, pz) && !inView(px, pz) && !inLane(px, pz, clumps.viewClear) && clearOfKeepOut(scatterOf.keepOut ?? [], px, pz);
-                }),
-            }, clumps, scaled(clumps.count))
-            : [];
-        const bushesPlaced = clumps
-            ? clumpPlants.filter(p => p.kind < bushPalettes.length).map(p => ({ x: p.x, z: p.z, v: p.kind, s: p.s, sy: p.sy, turn: p.turn }))
-            : scattered.map(p => ({ ...p, sy: p.s }));
+                open: (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z) && clearOfKeepOut(scatterOf.keepOut ?? [], x, z),
+                inLane,
+            })
+            : null;
+        const bushesPlaced = laid ? laid.bushes : scattered.map(p => ({ ...p, sy: p.s }));
         bushGeometries.forEach((geometry, v) => {
             const max = hedgesAt.filter(p => p.v % bushPalettes.length === v).length + bushesPlaced.filter(p => p.v === v).length;
             this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.bush, max, true, false), true));
@@ -561,12 +539,9 @@ export class CampFoliage {
         }
 
         this.bushKinds = this.bushes.length;
-        if (clumps) {
-            const specimens = hedgeSpecimens(cover.hedges ?? [], world.field.worldPerPx);
-            this.addShrubs(scatterOf, shrubKinds, kind => [
-                ...specimens.filter(p => p.kind === kind).map(p => ({ ...p, sy: p.s })),
-                ...clumpPlants.filter(p => shrubKinds[p.kind - bushPalettes.length] === kind),
-            ]);
+        if (laid) {
+            // The meadows' specimen shrubs, then each kind's clump plants (`layoutClumps`).
+            this.addShrubs(scatterOf, shrubKinds, (_, k) => laid.shrubs[k]);
         } else {
             this.placeShrubs(scaled(cover.shrubs), scatterOf, (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
         }
@@ -900,13 +875,13 @@ export class CampFoliage {
     private addShrubs(
         scatterOf: CampFoliageScatter,
         kinds: readonly ShrubKind[],
-        of: (kind: ShrubKind) => readonly { x: number; z: number; s: number; sy: number; turn: number }[],
+        of: (kind: ShrubKind, k: number) => readonly CoverStand[],
     ): void {
         const { world } = this;
         const own = this.biome.forest.palettes?.shrubs;
         kinds.forEach((kind, k) => {
             const geometry = scatterOf.crowns.shrub(kind, 31 + k, own ? palette(own[kind]) : SHRUB_PALETTES[kind]);
-            const mine = of(kind);
+            const mine = of(kind, k);
             const mesh = this.add(`shrub:${kind}`, instanced(geometry, this.materials.bush, mine.length, true, false), true);
             const matrices = mine.map(({ x, z, s, sy, turn }) => compose(x, world.heightAt(x, z) - 0.05, z, turn, s, sy));
             matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));

@@ -17,14 +17,14 @@ import { terrainMapJson } from '../../../../../testing/home-zone-maps';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { BLADE_MAX_HEIGHT, CampBladeGrass } from './camp-3d-blade-grass';
-import { clearOfKeepOut, hedgeSpecimens } from './camp-3d-foliage';
-import { hedgePlants } from './camp-3d-hedge';
+import { clearOfKeepOut } from './camp-3d-foliage';
+import { hedgePlants, hedgeSpecimens } from './camp-3d-hedge';
 import { HEDGE_BUSH_REACH, SHRUB_REACH } from './camp-3d-foliage-geometry';
 import { campCoverKeepOut, grassGround } from './camp-3d-grass';
 import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { foliageUniforms } from './camp-3d-materials';
-import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
-import { CampWildFlowers, scatterWildFlowers, singleKinds, wildFlowerParts } from './camp-3d-wild-flowers';
+import { CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
+import { campFlowerKeepOut, CampWildFlowers, scatterWildFlowers, singleKinds, wildFlowerParts } from './camp-3d-wild-flowers';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
 
