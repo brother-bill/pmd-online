@@ -7,7 +7,7 @@ import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
-import { groundCoverDrawBudget } from '../../config/camp-ground-cover.config';
+import { CAMP_GROUND_COVER_ROWS, groundCoverDrawBudget, type CampGroundCoverRow } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
@@ -920,15 +920,36 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 
     it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
+        // Every camp with a lawn grows it now (the Snow, the one row off, has no lawn), so the Garden's row is turned off for this case.
+        const rows = CAMP_GROUND_COVER_ROWS as Record<string, CampGroundCoverRow>;
+        const garden = rows['garden'];
+        rows['garden'] = { on: false };
+        try {
+            const { scene, three } = build({
+                graphics: graphicsForQuality('full'),
+                source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
+            });
+            await run(scene, 1);
+            await scene.grassSettled();
+            expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+            expect(scene.counts().grass).toBeGreaterThan(0);
+            expect(scene.counts().groundCover).toBeUndefined();
+            scene.dispose();
+        } finally {
+            rows['garden'] = garden;
+        }
+    });
+
+    it('grows the Garden\'s own ground cover beside its lawn: its look\'s clover and specks, no litter or ferns', async () => {
         const { scene, three } = build({
             graphics: graphicsForQuality('full'),
             source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
         });
         await run(scene, 1);
         await scene.grassSettled();
-        expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
-        expect(scene.counts().grass).toBeGreaterThan(0);
-        expect(scene.counts().groundCover).toBeUndefined();
+        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
+        expect(scene.counts().groundCover).toBeGreaterThan(0);
         scene.dispose();
     });
 

@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y]
  *
  * `--at=x,y` stands the walker on that plot px first (`placeWalker`) and
  * waits for the camera to follow, for a subject the start shot does not
@@ -54,8 +54,8 @@
  * hero whose line themes it), so the door's facing can be checked for each
  * structure the 3D camp stands (owner 2026-11-24: the door faced right, off
  * screen). Its name goes into the file name. `--time=<day|golden|night>`
- * shoots that one time only. `--night`
- * shoots the night only. `--gpu` drops the SwiftShader flags for an operator
+ * shoots that one time only. `--night` shoots the night only, `--no-night`
+ * the day and golden hour only. `--gpu` drops the SwiftShader flags for an operator
  * on a real GPU (run headed or with a GPU-backed headless Chromium).
  *
  * Writes `<outDir>/camp-3d-<terrain>[-<structure>][-lit]-<day|golden|night>-<start|far>.jpg`
@@ -73,7 +73,7 @@ const ALL_TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring',
 const ALL_TIMES = ['day', 'golden', 'night'];
 const DISTANCES = ['start', 'far'];
 const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-const FLAGS = ['--gpu', '--far', '--lit', '--night', '--still'];
+const FLAGS = ['--gpu', '--far', '--lit', '--night', '--no-night', '--still'];
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
@@ -108,7 +108,8 @@ const GPU = flags.has('--gpu');
 const FAR = flags.has('--far');
 const LIT = flags.has('--lit');
 const STILL = flags.has('--still');
-const TIMES = ONE_TIME ? [ONE_TIME] : flags.has('--night') ? ['night'] : ALL_TIMES;
+if (flags.has('--night') && flags.has('--no-night')) throw new Error('--night and --no-night are opposites: pick one');
+const TIMES = ONE_TIME ? [ONE_TIME] : flags.has('--night') ? ['night'] : flags.has('--no-night') ? ['day', 'golden'] : ALL_TIMES;
 /**
  * `--at=x,y`: the walker stood on that plot px before the shots
  * (`placeWalker`), e.g. by the Canyon's river. `--at=pond`: by the west pond,
