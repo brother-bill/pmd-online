@@ -81,9 +81,17 @@ abilities "use their Mystery Dungeon descriptions".
 
 ## Verification
 
-- `pnpm run typecheck`: see the job summary for the exit code.
+- `pnpm run typecheck`: clean. All five projects ran, and tsc printed no
+  errors.
+- `pnpm exec eslint --no-cache` over every changed `.ts` file: exit 0.
+  No cache, because exported types in `shared/` changed.
 - `pnpm run test:dir src/app/shared/lib/pokemon-data`: 16 files, 220
-  tests green.
+  tests green. Wiki, credits, status and ability-engine specs: 18 files,
+  345 green.
+- `pnpm run test` (full): 1,680 of 1,680 files, 31,535 passed and 17
+  skipped.
+- `pnpm run i18n:state -- --check`: exit 0. `pnpm run lint:spelling`:
+  exit 0.
 - A negative check: putting an old line back on Static failed the new spec
   on `/wielder/i`.
 
