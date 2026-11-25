@@ -149,11 +149,14 @@ export function installCampProbe(view: CampProbeView): () => void {
         },
         /**
          * Every drawn Pokémon against the house, world units
-         * (`campWalkerClearance`, a dynamic import): the house's box, each body's
-         * feet, reach and depth, and `clear` when no part of it is inside
-         * the house (owner 2026-11-21). Null with no scene.
+         * (`campWalkerClearance`): the house's box, each body's feet, reach
+         * and depth, and `clear` when no part of it is inside the house
+         * (owner 2026-11-21). Null with no scene. Answered at once again
+         * (2026-11-25): it was a promise while it waited on this chunk, which
+         * `walker-wall-clearance.spec.ts` reads synchronously in a
+         * `waitForFunction`, so that wait never ended.
          */
-        walkerClearance: async () => campWalkerClearance(view['scene']),
+        walkerClearance: () => campWalkerClearance(view['scene']),
         /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
         bench: async (ms = 500, phaserParked = false) => {
             if (phaserParked) benchPark.park(view['scenes'].getCurrentScene()?.game);

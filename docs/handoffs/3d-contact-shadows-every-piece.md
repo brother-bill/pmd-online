@@ -37,6 +37,11 @@ design record, the numbers and the captures are in
   Result: room 176,126 → 176,122 B, camp 178,982 → 178,758 B. No cap was
   raised.
 - `scripts/probe-3d-look.cjs`: `PROBE_BENCH` benches the camp too.
+- `camp3d.walkerClearance()` answers at once again. It had been a promise
+  since it moved behind the probe's dynamic import (job 6825), and
+  `walker-wall-clearance.spec.ts` reads it synchronously inside a
+  `waitForFunction` (`walkerClearance()?.house`), so its forest test never
+  got past arrival. Found by running that spec here. It passes now.
 
 ## Behavior (decided)
 
@@ -78,6 +83,11 @@ From `apps/pmd-online/`:
   load (about 14). No change measured beyond run-to-run swing. The room's
   Low stays above Auto's 38 fps (doc 67 §9.1). Medium was below it before
   and after under SwiftShader.
+- e2e, the fleet's named-spec allowance, on
+  `node ../../scripts/fleet-e2e-bundle.mjs pmd-online`:
+  `tests/camp-3d-default.spec.ts` passed. `tests/walker-wall-clearance.spec.ts`
+  failed its forest test on the synchronous `walkerClearance` read above,
+  then passed 4/4 after the fix. Both read the lazy probes.
 - `pnpm run lint:spelling` after this note.
 
 ## Not done / for a follow-up
