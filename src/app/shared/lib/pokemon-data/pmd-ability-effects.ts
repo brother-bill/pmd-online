@@ -5,15 +5,34 @@ import { BALANCE } from '../../config/balance.config';
 const ABILITY_TUNING = BALANCE.abilities;
 
 /**
- * PMD ("Explorers of Sky") ability effects, transcribed from the in-game
- * ability descriptions. This is the PMD-authentic source of truth for BOTH:
+ * What each ability does in a dungeon here, as data AND as words. This table
+ * is the source of truth for both:
  *
- *   1. The description text shown in the hub info boxes (preferred over the
- *      mainline @pkmn `shortDesc`, which describes the console-game effect).
+ *   1. The `description` shown in the info boxes, the status panel and the
+ *      wiki (preferred over the mainline @pkmn `shortDesc`, which describes
+ *      the console-game effect).
  *   2. The structured `mechanic` spec the combat/status engine reads to make
  *      the ability actually fire in the dungeon (doc: authority buckets — an
  *      ability effect is bucket-1 deterministic off the seeded RNG, or
  *      bucket-3 when it inflicts status/damage that must stay host-authoritative).
+ *
+ * ## The descriptions are this project's own words
+ *
+ * Hand-written, and not transcribed from any game, wiki or FAQ (the move
+ * descriptions' rule, pmd-move-descriptions.ts). Each line says what THIS
+ * engine does with the ability, read off the code that applies it
+ * (ability-engine.ts, pmd-damage.ts and the callers they name), including
+ * where that differs from Explorers of Sky: Huge Power doubles Attack, the
+ * weather setters work on solo floors only, Pickup is a teammate's. When a
+ * mechanic changes, its line changes with it. A new line is written fresh:
+ * never paste one from elsewhere. A count or chance the engine reads from
+ * `BALANCE` is interpolated rather than typed, so a retune cannot leave the
+ * line behind; a scalar is put in words ("half", "double"), and the spec
+ * fails when a retune leaves those words behind. A "stage" in a line is the
+ * stage the move descriptions count in (one mainline stage, two steps of
+ * the 0–20 scale), so "one stage" here and in a move's line are the same
+ * size. `pmd-ability-descriptions.spec.ts` holds the lines to the mechanics
+ * and fails on the stock phrases of the text this replaced.
  *
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
@@ -45,10 +64,12 @@ const ABILITY_TUNING = BALANCE.abilities;
  * `kind: 'declined'` WITH a reason, which the wiki prints: seven abilities,
  * for three kinds of reason — no live per-entity typing or ability in the
  * damage path (Color Change, Forecast, Trace), no synchronous spawn path
- * (Illuminate), and the three whose own Explorers of Sky description reads
- * "Effectively useless" (Anticipation, Forewarn, Frisk). A reader can tell
- * "not built yet" from "will not be built, here is why" without leaving the
- * table.
+ * (Illuminate), and the three that only reveal information in the main
+ * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
+ * Frisk). A reader can tell "not built yet" from "will not be built, here is
+ * why" without leaving the table. A declined ability's description says
+ * first that it has no effect here, because the info boxes print the
+ * description without the reason.
  *
  * Run Away and Stench used to make nine, both declined for want of a
  * Terrified condition. G4d built one (doc 30 §1.1), so both now fire — which
@@ -77,8 +98,8 @@ export type PMDAbilityMechanic =
      * the two honest cases only:
      *  - the engine has no system the effect could act on (no live per-entity
      *    typing in the damage path);
-     *  - the effect is meaningless here, including the several whose own
-     *    Explorers of Sky description reads "Effectively useless."
+     *  - the effect is meaningless here, such as the abilities that only
+     *    reveal a foe's moves or item in the main series.
      */
     | { kind: 'declined'; reason: string }
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
@@ -179,8 +200,8 @@ export type PMDAbilityMechanic =
     | { kind: 'floorEntryPickup' }
     /**
      * Run Away: taking a hit that leaves the holder under `hpFraction` of its
-     * maximum makes it Terrified (doc 30 §1.1, G4d). Its own description
-     * exempts the team LEADER, and so does the engine — the one Pokémon the
+     * maximum makes it Terrified (doc 30 §1.1, G4d). The team LEADER is
+     * exempt, and its description says so — the one Pokémon the
      * player is steering must never have its attack taken away by an ability
      * it did not choose to bring.
      *
@@ -193,45 +214,61 @@ export type PMDAbilityMechanic =
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
     name: string;
-    /** Verbatim PMD (Explorers of Sky) description text. */
-    pmdDesc: string;
+    /**
+     * What the ability does here, in this project's own words: one or more
+     * whole sentences, written from the engine's behavior (see the header).
+     */
+    description: string;
     /** Structured effect the engine reads (Phase 2 mechanics). */
     mechanic: PMDAbilityMechanic;
+}
+
+/** A share as a whole percentage, for a line that prints a tuned chance. */
+const pct = (share: number): string => `${Math.round(share * 100)}%`;
+
+/**
+ * Steps on the engine's 0–20 stage scale, in the stages a description counts
+ * (one per mainline stage, as the move descriptions count them).
+ */
+function stagesText(pmdSteps: number): string {
+    const stages = pmdSteps / BALANCE.pmdStagesPerMainlineStage;
+    const word = ['no', 'one', 'two', 'three', 'four'][stages] ?? String(stages);
+    return `${word} stage${stages === 1 ? '' : 's'}`;
 }
 
 /** Keyed by the @pkmn ability name (exact casing from species.abilities). */
 export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Aftermath: {
         name: 'Aftermath',
-        pmdDesc: 'When this Pokémon is defeated a small explosion occurs.',
+        description: "When it faints it explodes: every Pokémon next to it loses HP equal to a quarter of the fainted Pokémon's maximum HP. A Pokémon with Damp anywhere on the floor stops the blast.",
         mechanic: { kind: 'faintExplode' },
     },
     'Air Lock': {
         name: 'Air Lock',
-        pmdDesc: 'When this Pokémon enters the floor and every 36 turns thereafter, the weather becomes Clear.',
+        description: 'In a solo run, when a floor begins with it on the floor, the floor starts with clear skies instead of rolling its weather. On a party floor it does nothing.',
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
     },
     'Anger Point': {
         name: 'Anger Point',
-        pmdDesc: 'When this Pokémon is struck by a critical hit, its Attack and Sp. Atk. are boosted to the maximum stage.',
+        description: 'When a critical hit strikes it and it survives, its Attack and Special Attack jump to the highest stage.',
         mechanic: { kind: 'critMaxOffense' },
     },
     Anticipation: {
         name: 'Anticipation',
-        pmdDesc: 'Effectively useless.',
+        description: "It has no effect in this game. In the main series it warns of a foe's dangerous moves.",
         mechanic: {
             kind: 'declined',
-            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+            reason: "All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either.",
         },
     },
     'Arena Trap': {
         name: 'Arena Trap',
-        pmdDesc: "When another Pokémon deals damage to the wielder, if the attacker isn't immune to Ground moves, they may become immobilized (12% chance).",
+        description: 'When another Pokémon damages it and it survives, that attacker has a 12% chance to be held in place, unable to walk away. A Flying-type attacker is never held.',
         mechanic: { kind: 'immobiliseAttacker', chance: 0.12, onlyType: 'Ground' },
     },
     'Bad Dreams': {
         name: 'Bad Dreams',
-        pmdDesc: "Pokémon in the vicinity of the wielder, when they're asleep, suffer damage every turn.",
+        description: `A sleeping Pokémon within ${ABILITY_TUNING.badDreamsRadius} tiles of it, on either side, falls into a nightmare. A sleeper that cannot have one loses ${ABILITY_TUNING.badDreamsDamage} HP every turn instead.`,
         mechanic: {
             kind: 'sleepAura',
             damage: ABILITY_TUNING.badDreamsDamage,
@@ -240,32 +277,32 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Battle Armor': {
         name: 'Battle Armor',
-        pmdDesc: 'The wielder of this ability will never suffer a critical hit.',
+        description: 'Critical hits never land on it.',
         mechanic: { kind: 'critImmunity' },
     },
     Blaze: {
         name: 'Blaze',
-        pmdDesc: "When this Pokémon falls under 25% HP, the power of the Pokémon's Fire-type moves doubles.",
+        description: 'While its HP is under a quarter of its maximum, its Fire-type moves deal double damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        pmdDesc: 'When it is Sunny, after the wielder of this ability attacks, it will use the same attack a second time. No extra PP is consumed.',
+        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
         name: 'Clear Body',
-        pmdDesc: "This Pokémon's stats cannot be lowered by its opponents.",
+        description: 'Other Pokémon cannot lower its stats. Its own moves still can.',
         mechanic: { kind: 'statDropImmunity' },
     },
     'Cloud Nine': {
         name: 'Cloud Nine',
-        pmdDesc: 'When this Pokémon enters the floor and every 36 turns thereafter, the weather becomes Clear.',
+        description: 'In a solo run, when a floor begins with it on the floor, the floor starts with clear skies instead of rolling its weather. On a party floor it does nothing.',
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
     },
     'Color Change': {
         name: 'Color Change',
-        pmdDesc: 'When this Pokémon is attacked, it will adapt the type of the attack used against it provided the move deals any damage.',
+        description: 'It has no effect in this game. In the main series it takes on the type of a move that hits it.',
         // Retyping an entity cannot reach damage here: pmd-damage.ts builds
         // both sides from the SPECIES name, and type effectiveness is read off
         // the species' own types, not `stats.types`. A Color Change that
@@ -279,12 +316,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Compound Eyes': {
         name: 'Compound Eyes',
-        pmdDesc: 'This Pokémon has a permanent boost of two stages to its Accuracy.',
+        description: 'It aims as if its accuracy were always one stage higher.',
         mechanic: { kind: 'accuracyBoost', stages: 2 },
     },
     'Cute Charm': {
         name: 'Cute Charm',
-        pmdDesc: 'When this Pokémon suffers from a physical attack that deals damage, there is a 12% chance that the attacker will become infatuated.',
+        description: `When a physical hit damages it and it survives, the attacker has a ${pct(ABILITY_TUNING.cuteCharmChance)} chance to become infatuated. Only an attacker of the opposite gender can be.`,
         // The holder is the status SOURCE, so StatusEngine's gender rule
         // applies: a same-gender or genderless attacker shrugs it off.
         mechanic: {
@@ -296,57 +333,57 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Damp: {
         name: 'Damp',
-        pmdDesc: 'Explosions cannot occur while this Pokémon is on the floor.',
+        description: 'While it is anywhere on the floor, a Pokémon using Self-Destruct or Explosion does not faint from it, and Aftermath does not go off.',
         mechanic: { kind: 'suppressExplosions' },
     },
     Download: {
         name: 'Download',
-        pmdDesc: 'When this Pokémon attacks, it will boost its Attack by one stage if the foe has lower Defense than Sp. Def., and boost its Sp. Atk. instead in the opposite case.',
+        description: "Each time it attacks, it checks the target: if the target's Special Defense is no higher than its Defense, its Special Attack counts as one stage higher for that hit, and otherwise its Attack does.",
         mechanic: { kind: 'smogonDamage' },
     },
     Drizzle: {
         name: 'Drizzle',
-        pmdDesc: 'When this Pokémon enters the floor and every 36 turns thereafter, the weather becomes Rain.',
+        description: 'In a solo run, when a floor begins with it on the floor, rain falls for the whole floor. On a party floor it does nothing.',
         mechanic: { kind: 'weatherSetter', weather: 'rain' },
     },
     Drought: {
         name: 'Drought',
-        pmdDesc: 'When this Pokémon enters the floor and every 36 turns thereafter, the weather becomes Sunny.',
+        description: 'In a solo run, when a floor begins with it on the floor, the sun shines for the whole floor. On a party floor it does nothing.',
         mechanic: { kind: 'weatherSetter', weather: 'sun' },
     },
     'Early Bird': {
         name: 'Early Bird',
-        pmdDesc: 'This Pokémon wakes up faster than normal from sleeping statuses.',
+        description: 'Sleep and drowsiness last only half as many turns on it.',
         mechanic: { kind: 'sleepDurationScalar', scalar: ABILITY_TUNING.earlyBirdSleepScalar },
     },
     'Effect Spore': {
         name: 'Effect Spore',
-        pmdDesc: 'When this Pokémon is struck by a physical move and suffers damage, it has a 12% chance to paralyze, poison, or put the attacker to sleep.',
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be paralyzed, poisoned or put to sleep, picked at random.',
         mechanic: { kind: 'contactStatusAny', statuses: ['paralysis', 'poison', 'sleep'], chance: 0.12 },
     },
     Filter: {
         name: 'Filter',
-        pmdDesc: 'This Pokémon takes 3/4 of the normal damage from super-effective moves.',
+        description: 'Super-effective hits deal it only three-quarters of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Flame Body': {
         name: 'Flame Body',
-        pmdDesc: 'When this Pokémon is struck by another and suffers damage, the attacker has a 12% chance to become burned.',
+        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be burned.',
         mechanic: { kind: 'contactStatus', status: 'burn', chance: 0.12 },
     },
     'Flash Fire': {
         name: 'Flash Fire',
-        pmdDesc: 'This Pokémon is immune to all Fire-type moves. When suffering a Fire attack, the wielder will raise one stage (up to two total) in its Sp. Atk. stat.',
+        description: 'A Fire-type attack aimed at it deals no damage and raises its Special Attack by one stage instead.',
         mechanic: { kind: 'typeAbsorb', moveType: 'Fire', boostStat: 'spa', boostStages: 1 },
     },
     'Flower Gift': {
         name: 'Flower Gift',
-        pmdDesc: "When this Pokémon attacks during Sunny weather, it has an Attack stage boost of one. If this Pokémon or an ally is attacked during Sunny weather, their Sp. Def. is boosted by one stage.",
+        description: 'In sunny weather, its Attack and Special Defense are 1.5 times as high.',
         mechanic: { kind: 'smogonDamage' },
     },
     Forecast: {
         name: 'Forecast',
-        pmdDesc: 'This Pokémon changes type depending on the weather on the floor.',
+        description: 'It has no effect in this game. In the main series it changes type with the weather.',
         // Same wall as Color Change: the damage path types both sides from
         // the species. Castform's three forms are also separate species rows,
         // and swapping an entity's species mid-floor is a sprite/atlas change,
@@ -358,48 +395,48 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Forewarn: {
         name: 'Forewarn',
-        pmdDesc: 'Effectively useless.',
+        description: "It has no effect in this game. In the main series it reveals a foe's strongest move.",
         mechanic: {
             kind: 'declined',
-            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+            reason: "All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either.",
         },
     },
     Frisk: {
         name: 'Frisk',
-        pmdDesc: 'Effectively useless.',
+        description: 'It has no effect in this game. In the main series it reveals the item a foe is holding.',
         mechanic: {
             kind: 'declined',
-            reason: 'Its own Explorers of Sky description is "Effectively useless." There is nothing to build.',
+            reason: "All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either.",
         },
     },
     Guts: {
         name: 'Guts',
-        pmdDesc: 'If this Pokémon is burned, paralyzed, or poisoned, then its Attack stat is doubled. (The Burn stat drop is ignored.)',
+        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken them.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Huge Power': {
         name: 'Huge Power',
-        pmdDesc: "When this Pokémon attacks, there's a 33% chance that it will deal 50% extra damage.",
+        description: 'Its Attack is doubled for physical hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     Hustle: {
         name: 'Hustle',
-        pmdDesc: 'This Pokémon has its Attack stat raised by 50% during damage calculation, but physical moves are less accurate.',
+        description: 'Its Attack is 1.5 times as high for physical hits, with no cost to its accuracy.',
         mechanic: { kind: 'smogonDamage' },
     },
     Hydration: {
         name: 'Hydration',
-        pmdDesc: 'This Pokémon cures its status problems when it is Raining.',
+        description: 'In rain, every harmful status on it washes off at the end of each turn.',
         mechanic: { kind: 'weatherCure', weather: 'rain' },
     },
     'Hyper Cutter': {
         name: 'Hyper Cutter',
-        pmdDesc: "This Pokémon will never have its Attack lowered by opponents' move or Ability effects.",
+        description: 'Other Pokémon cannot lower its Attack.',
         mechanic: { kind: 'statDropImmunity', only: 'atk' },
     },
     Illuminate: {
         name: 'Illuminate',
-        pmdDesc: 'When this Pokémon suffers damage, a wild Pokémon appears on the floor off-screen if less than 10 foes are on the floor.',
+        description: 'It has no effect in this game. In Explorers of Sky, taking damage could call a wild Pokémon to the floor.',
         // The only way to put a mob on the board mid-floor is the trap
         // summon, which is async (it loads the sprite atlas before the
         // spawn) and host-only. This fires from inside a synchronous damage
@@ -412,67 +449,67 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Immunity: {
         name: 'Immunity',
-        pmdDesc: 'This Pokémon cannot become poisoned or badly poisoned.',
+        description: 'It cannot be poisoned or badly poisoned.',
         mechanic: { kind: 'statusImmunity', statuses: ['poison', 'badPoison'] },
     },
     'Inner Focus': {
         name: 'Inner Focus',
-        pmdDesc: 'This Pokémon cannot be made to cringe.',
+        description: 'It never cringes.',
         mechanic: { kind: 'statusImmunity', statuses: ['cringe'] },
     },
     Insomnia: {
         name: 'Insomnia',
-        pmdDesc: 'This Pokémon will never fall asleep, nap, yawn, or have a nightmare.',
+        description: 'It cannot be put to sleep or made drowsy. It can still nap with Rest.',
         mechanic: { kind: 'statusImmunity', statuses: ['sleep', 'yawn'] },
     },
     Intimidate: {
         name: 'Intimidate',
-        pmdDesc: 'Physical attackers deal 80% their normal amount of damage against this Pokémon.',
+        description: 'Physical hits deal it only 80% of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Keen Eye': {
         name: 'Keen Eye',
-        pmdDesc: "Opposing Pokémon cannot lower this Pokémon's accuracy.",
+        description: 'Other Pokémon cannot lower its accuracy.',
         mechanic: { kind: 'statDropImmunity', only: 'accuracy' },
     },
     Levitate: {
         name: 'Levitate',
-        pmdDesc: 'This Pokémon becomes immune to Ground type moves.',
+        description: 'It floats, so it can cross water, lava and chasms, and it passes over traps set in the ground. Lava still burns it unless it is a Fire type. Ground-type moves deal it only 1 damage.',
         mechanic: { kind: 'none' }, // handled by terrain-traversal.ts (airborne)
     },
     'Lightning Rod': {
         name: 'Lightning Rod',
-        pmdDesc: 'When an Electric-type move is used in the same room as the wielder, the attack is negated and the wielder gets a one stage boost in Sp. Atk.',
+        description: 'An Electric-type attack aimed at it deals no damage and raises its Special Attack by one stage instead. It does not draw attacks aimed at others.',
         mechanic: { kind: 'typeAbsorb', moveType: 'Electric', boostStat: 'spa', boostStages: 1 },
     },
     Limber: {
         name: 'Limber',
-        pmdDesc: 'This Pokémon is immune to paralysis.',
+        description: 'It cannot be paralyzed.',
         mechanic: { kind: 'statusImmunity', statuses: ['paralysis'] },
     },
     'Liquid Ooze': {
         name: 'Liquid Ooze',
-        pmdDesc: 'If this Pokémon is struck by an HP-draining effect, the draining Pokémon is damaged instead of healed.',
+        description: 'A move that drains HP from it hurts the drainer by the amount it tried to drain.',
         mechanic: { kind: 'reverseDrain' },
     },
     'Magma Armor': {
         name: 'Magma Armor',
-        pmdDesc: 'This Pokémon cannot become frozen.',
+        description: 'It cannot be frozen.',
         mechanic: { kind: 'statusImmunity', statuses: ['freeze'] },
     },
     'Magnet Pull': {
         name: 'Magnet Pull',
-        pmdDesc: 'If a Steel-type Pokémon deals damage to the wielder, then they have a 12% chance to become immobilized.',
+        description: 'When a Steel-type Pokémon damages it and it survives, that attacker has a 12% chance to be held in place, unable to walk away.',
         mechanic: { kind: 'immobiliseAttacker', chance: 0.12, onlyType: 'Steel' },
     },
     'Marvel Scale': {
         name: 'Marvel Scale',
-        pmdDesc: 'When this Pokémon has a status ailment, its Defense stat is 50% higher.',
+        description: 'While it has a harmful status, physical hits deal it only two-thirds of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     Minus: {
         name: 'Minus',
-        pmdDesc: "If this Pokémon has an ally on the floor with the Plus ability, this Pokémon's Sp. Atk. is boosted by 50%.",
+        description: `While a Pokémon with Plus is alive on its side of the floor, its special moves deal ${ABILITY_TUNING.plusMinusSpecialScalar} times their damage.`,
         // Paired with Plus below — the damage path owns the ×1.5 (an explicit
         // PMD modifier, because @smogon/calc's Plus/Minus needs a live ally
         // it has no way to see). ability-engine decides whether the partner
@@ -481,12 +518,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Natural Cure': {
         name: 'Natural Cure',
-        pmdDesc: "This Pokémon's status ailments last less time and recover naturally, lasting at maximum five turns.",
+        description: `No harmful status on it lasts more than ${ABILITY_TUNING.naturalCureMaxTurns} turns, even one that would otherwise last until cured.`,
         mechanic: { kind: 'statusDurationCap', turns: ABILITY_TUNING.naturalCureMaxTurns },
     },
     Oblivious: {
         name: 'Oblivious',
-        pmdDesc: 'This Pokémon is unable to become infatuated.',
+        description: 'It cannot become infatuated.',
         // 'none' until G4b, for the honest reason that there was no
         // infatuation to be immune to. Now there is, and the immunity rides
         // the same statusImmunity chokepoint every other one does.
@@ -494,43 +531,43 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Overgrow: {
         name: 'Overgrow',
-        pmdDesc: 'Whenever this Pokémon falls under 25% HP, its Grass moves will deal double damage.',
+        description: 'While its HP is under a quarter of its maximum, its Grass-type moves deal double damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Own Tempo': {
         name: 'Own Tempo',
-        pmdDesc: 'This Pokémon cannot become confused.',
+        description: 'It cannot become confused.',
         mechanic: { kind: 'statusImmunity', statuses: ['confusion'] },
     },
     Pickup: {
         name: 'Pickup',
-        pmdDesc: 'When this Pokémon enters a floor, provided it is not holding any item, it will pick up an item.',
+        description: "When a floor begins, if it is on a player's team, is not the leader and holds nothing, it picks up the nearest item lying on the floor and holds it.",
         mechanic: { kind: 'floorEntryPickup' },
     },
     Plus: {
         name: 'Plus',
-        pmdDesc: "If this Pokémon has an ally on the floor with the Minus ability, this Pokémon's Sp. Atk. is boosted by 50%.",
+        description: `While a Pokémon with Minus is alive on its side of the floor, its special moves deal ${ABILITY_TUNING.plusMinusSpecialScalar} times their damage.`,
         /** See Minus — the pair is one modifier, applied in pmd-damage.ts. */
         mechanic: { kind: 'smogonDamage' },
     },
     'Poison Point': {
         name: 'Poison Point',
-        pmdDesc: 'When this Pokémon suffers damage from another Pokémon, there is a 12% chance that the attacker will become poisoned.',
+        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be poisoned.',
         mechanic: { kind: 'contactStatus', status: 'poison', chance: 0.12 },
     },
     Pressure: {
         name: 'Pressure',
-        pmdDesc: 'When this Pokémon is attacked, the attacker consumes one more PP than normal.',
+        description: `A move that damages it without knocking it out costs the attacker ${ABILITY_TUNING.pressureExtraPp} extra PP.`,
         mechanic: { kind: 'extraPpCost', extra: ABILITY_TUNING.pressureExtraPp },
     },
     'Pure Power': {
         name: 'Pure Power',
-        pmdDesc: "When this Pokémon attacks, there's a 33% chance that it will deal 50% extra damage.",
+        description: 'Its Attack is doubled for physical hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Rain Dish': {
         name: 'Rain Dish',
-        pmdDesc: 'This Pokémon recovers its HP faster than normal during Rainy weather.',
+        description: 'In rain, its natural HP recovery comes twice as often.',
         mechanic: {
             kind: 'weatherRegen',
             weather: 'rain',
@@ -539,7 +576,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Rivalry: {
         name: 'Rivalry',
-        pmdDesc: 'Deals extra damage to Pokémon of the same gender and less to the opposite gender.',
+        description: 'Its moves hit 1.25 times as hard against a Pokémon of its own gender and 0.75 times as hard against the other gender. Nothing changes when either side is genderless.',
         // @smogon/calc's own Rivalry, made correct rather than replaced. It
         // was already firing — a Pokemon built without a gender inherits its
         // SPECIES' default one, so a holder collected a multiplier off two
@@ -551,33 +588,33 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Rock Head': {
         name: 'Rock Head',
-        pmdDesc: 'This Pokémon suffers no damage from recoil moves like Double-Edge and Flare Blitz.',
+        description: 'Its own recoil moves cost it no HP.',
         mechanic: { kind: 'noRecoil' },
     },
     'Rough Skin': {
         name: 'Rough Skin',
-        pmdDesc: 'When this Pokémon suffers damage from another Pokémon, the attacker will lose HP equal to half the damage dealt.',
+        description: 'When another Pokémon damages it and it survives, the attacker loses HP equal to half the damage it dealt.',
         mechanic: { kind: 'contactRecoil', fraction: 0.5 },
     },
     'Run Away': {
         name: 'Run Away',
-        pmdDesc: 'When this Pokémon has less than 50% HP, provided it is not the team leader, it becomes Terrified.',
+        description: "When a hit leaves it under half its maximum HP, it becomes Terrified and cannot attack. A team's leader is never affected.",
         // Declined until G4d, for want of the state this line needs. Terrified
         // exists now (doc 30 §1.1) and means the half of EoS's condition this
         // engine can express — too frightened to attack. It does not flee:
         // there is still no fleeing AI, and inventing one would be a second
-        // ticket wearing this ability's name. The description above is the
-        // shipped EoS text and is unchanged, because it describes what lands.
+        // ticket wearing this ability's name, which is why the line above
+        // says "cannot attack" and nothing about running.
         mechanic: { kind: 'pinchTerrify', hpFraction: BALANCE.runAwayHpFraction },
     },
     'Sand Stream': {
         name: 'Sand Stream',
-        pmdDesc: 'When this Pokémon enters the floor and every 36 turns thereafter, the weather becomes Sandstorm.',
+        description: `In a solo run, when a floor begins with it on the floor, a sandstorm blows for ${BALANCE.damagingWeatherTurns} turns. On a party floor it does nothing.`,
         mechanic: { kind: 'weatherSetter', weather: 'sandstorm' },
     },
     'Sand Veil': {
         name: 'Sand Veil',
-        pmdDesc: 'During Sandstorm weather, this Pokémon has an automatic boost in Evasion of two stages.',
+        description: `In a sandstorm, it dodges as if its evasion were ${stagesText(ABILITY_TUNING.sandVeilEvasionStages)} higher.`,
         mechanic: {
             kind: 'weatherEvasion',
             weather: 'sandstorm',
@@ -586,7 +623,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Scrappy: {
         name: 'Scrappy',
-        pmdDesc: 'Wielders of this Ability can hit Ghost Pokémon with Normal- and Fighting-type moves.',
+        description: 'Its Normal- and Fighting-type moves can hit Ghost types: the Ghost type counts as neutral to them.',
         // Explicit PMD modifier, not the calc's own: pmd-damage reads the
         // type chart itself to build its 1.4×/0.7× PMD effectiveness, and
         // that read bypasses whatever @smogon/calc did about Scrappy.
@@ -594,67 +631,67 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Serene Grace': {
         name: 'Serene Grace',
-        pmdDesc: 'Moves used by this Pokémon have an extra chance to dole out any of their extra effects.',
+        description: 'The extra effects of its moves are twice as likely to happen.',
         mechanic: { kind: 'secondaryChanceScalar', scalar: ABILITY_TUNING.sereneGraceScalar },
     },
     'Shadow Tag': {
         name: 'Shadow Tag',
-        pmdDesc: 'When another Pokémon damages the wielder, the attacker has a 12% chance to become immobilized.',
+        description: 'When another Pokémon damages it and it survives, that attacker has a 12% chance to be held in place, unable to walk away.',
         mechanic: { kind: 'immobiliseAttacker', chance: 0.12 },
     },
     'Shed Skin': {
         name: 'Shed Skin',
-        pmdDesc: "At the end of this Pokémon's turn, it has a 50% chance to heal all of its status problems.",
+        description: 'At the end of each turn, it has a 50% chance to shed every status it has, good or bad.',
         mechanic: { kind: 'endTurnCure', chance: 0.5 },
     },
     'Shell Armor': {
         name: 'Shell Armor',
-        pmdDesc: 'This Pokémon cannot suffer the effects of a critical hit.',
+        description: 'Critical hits never land on it.',
         mechanic: { kind: 'critImmunity' },
     },
     'Shield Dust': {
         name: 'Shield Dust',
-        pmdDesc: 'The additional effects of damaging moves will not affect this Pokémon.',
+        description: "The extra effects of other Pokémon's moves never land on it.",
         mechanic: { kind: 'secondaryImmunity' },
     },
     Simple: {
         name: 'Simple',
-        pmdDesc: 'Stat change modifications to this Pokémon are doubled in their magnitude.',
+        description: 'Every raise or drop to its Attack, Defense, Special Attack, Special Defense, accuracy or evasion counts double. Changes to its movement speed do not.',
         mechanic: { kind: 'statChangeScalar', scalar: ABILITY_TUNING.simpleStatScalar },
     },
     'Solar Power': {
         name: 'Solar Power',
-        pmdDesc: 'When this Pokémon attacks during Sunny weather, it has an Attack boost of one but also loses some HP on attacking.',
+        description: 'In sunny weather, its Special Attack is 1.5 times as high, with no cost to its HP.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Solid Rock': {
         name: 'Solid Rock',
-        pmdDesc: 'This Pokémon takes 3/4 of the normal damage from super-effective moves.',
+        description: 'Super-effective hits deal it only three-quarters of their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     Soundproof: {
         name: 'Soundproof',
-        pmdDesc: 'Sound based moves do not affect this Pokémon.',
+        description: 'Sound-based moves have no effect on it, so Roar and Whirlwind cannot blow it away.',
         mechanic: { kind: 'moveFlagImmunity', flag: 'sound' },
     },
     'Speed Boost': {
         name: 'Speed Boost',
-        pmdDesc: 'Every 250 turns the wielder spends on the floor, their movement speed is raised by one stage.',
+        description: "On a player's team, it moves one level faster for every 250 turns it spends on a floor, up to the fastest speed.",
         mechanic: { kind: 'speedBoost', everyTurns: 250 },
     },
     Static: {
         name: 'Static',
-        pmdDesc: 'Whenever another Pokémon attacks the wielder, the attacker has a 12% chance to become paralyzed.',
+        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be paralyzed.',
         mechanic: { kind: 'contactStatus', status: 'paralysis', chance: 0.12 },
     },
     Steadfast: {
         name: 'Steadfast',
-        pmdDesc: 'If this Pokémon cringes, it will have its movement speed boosted by one stage.',
+        description: 'When it cringes, it moves one level faster.',
         mechanic: { kind: 'cringeSpeedBoost' },
     },
     Stench: {
         name: 'Stench',
-        pmdDesc: 'When another Pokémon deals damage to this Pokémon, the attacker has a 12% chance to become Terrified.',
+        description: `When another Pokémon damages it and it survives, the attacker has a ${pct(BALANCE.stenchTerrifyChance)} chance to become Terrified and unable to attack.`,
         // Terrified landed with G4d, and this needed no new mechanic at all:
         // "roll a chance to inflict a status on whoever hit me" is exactly
         // Static's and Poison Point's row, with a different status in it.
@@ -666,67 +703,67 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sticky Hold': {
         name: 'Sticky Hold',
-        pmdDesc: 'This Pokémon will not let go of held items, even if a trap or a move like Knock Off tries to remove it.',
+        description: 'A Trip Trap cannot knock its held item loose. A leader still drops something from the bag.',
         mechanic: { kind: 'itemAnchor' },
     },
     'Storm Drain': {
         name: 'Storm Drain',
-        pmdDesc: 'When a Water-type move is used in the same room as the wielder, the attack is negated and the wielder gets a one stage boost in Sp. Atk.',
+        description: 'A Water-type attack aimed at it deals no damage and raises its Special Attack by one stage instead. It does not draw attacks aimed at others.',
         mechanic: { kind: 'typeAbsorb', moveType: 'Water', boostStat: 'spa', boostStages: 1 },
     },
     Sturdy: {
         name: 'Sturdy',
-        pmdDesc: 'This Pokémon will always survive OHKO attacks with 1 HP, provided it has full HP.',
+        description: 'At full HP, it survives any hit that would knock it out, with 1 HP left.',
         mechanic: { kind: 'surviveOHKO' },
     },
     'Suction Cups': {
         name: 'Suction Cups',
-        pmdDesc: 'This Pokémon cannot be thrown wildly (Whirlwind, Roar, Vital Throw) and nullifies warp effects.',
+        description: 'Nothing can move it from its tile: not Roar or Whirlwind, warp traps, warping items or even its own Teleport.',
         mechanic: { kind: 'warpImmunity' },
     },
     'Super Luck': {
         name: 'Super Luck',
-        pmdDesc: 'This Pokémon is more likely to deal critical hits.',
+        description: `Its chance of landing a critical hit is ${Math.round(ABILITY_TUNING.superLuckCritBonus * 100)} percentage points higher.`,
         mechanic: { kind: 'critBoost', bonus: ABILITY_TUNING.superLuckCritBonus },
     },
     Swarm: {
         name: 'Swarm',
-        pmdDesc: "When this Pokémon falls under 25% HP, the power of the Pokémon's Bug-type moves doubles.",
+        description: 'While its HP is under a quarter of its maximum, its Bug-type moves deal double damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        pmdDesc: 'When it is Rainy, after the wielder attacks, it will use the same attack a second time. No extra PP is consumed.',
+        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time at no extra PP.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {
         name: 'Synchronize',
-        pmdDesc: 'Whenever this Pokémon suffers burn, poison, bad poison, or paralysis, all enemies within one tile contract the ailment.',
+        description: 'When it is burned, poisoned, badly poisoned or paralyzed, every foe standing next to it gets the same status.',
         mechanic: { kind: 'synchronize' },
     },
     'Tangled Feet': {
         name: 'Tangled Feet',
-        pmdDesc: 'When this Pokémon is confused, its evasion is boosted two stages.',
+        description: `While confused, it dodges as if its evasion were ${stagesText(ABILITY_TUNING.tangledFeetEvasionStages)} higher.`,
         mechanic: { kind: 'confusedEvasion', stages: ABILITY_TUNING.tangledFeetEvasionStages },
     },
     'Thick Fat': {
         name: 'Thick Fat',
-        pmdDesc: 'This ability will halve the damage the wielder suffers from Fire- and Ice-type moves.',
+        description: 'Fire- and Ice-type moves deal it half damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Tinted Lens': {
         name: 'Tinted Lens',
-        pmdDesc: 'This Pokémon deals 50% extra damage when dealing not-very-effective damage.',
+        description: 'Its not-very-effective hits deal double damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     Torrent: {
         name: 'Torrent',
-        pmdDesc: 'If this Pokémon has less than 25% HP, then its Water moves deal double damage.',
+        description: 'While its HP is under a quarter of its maximum, its Water-type moves deal double damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     Trace: {
         name: 'Trace',
-        pmdDesc: "When the wielder suffers damage, it copies one of the attacker's Abilities and replaces this with it.",
+        description: "It has no effect in this game. In the main series it copies a foe's ability.",
         // Half of what an ability does here is decided when the entity is
         // BUILT and cannot be re-decided: Levitate's traversal flags, the
         // weather a setter already imposed on floor entry, Brick Tough-style
@@ -740,55 +777,55 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Truant: {
         name: 'Truant',
-        pmdDesc: 'When this Pokémon uses a move or an Orb, it will become Paused at the end of the turn.',
+        description: 'After it uses a move, it is Paused for its next turn. Its regular attack does not cause this.',
         mechanic: { kind: 'pauseAfterMove' },
     },
     Unaware: {
         name: 'Unaware',
-        pmdDesc: 'This Pokémon ignores all stat modifiers on itself and the target for all calculations.',
+        description: "When it attacks, the target's raised or lowered Defense and Special Defense are ignored. When it is hit, the attacker's raised or lowered Attack and Special Attack are ignored.",
         mechanic: { kind: 'smogonDamage' },
     },
     Unburden: {
         name: 'Unburden',
-        pmdDesc: 'When this Pokémon loses its hold item its movement speed increases.',
+        description: 'When a Trip Trap knocks its held item loose, it moves one level faster. A leader drops from the bag instead and never gains this.',
         mechanic: { kind: 'unburdenSpeed' },
     },
     'Vital Spirit': {
         name: 'Vital Spirit',
-        pmdDesc: 'This Pokémon cannot fall asleep, nor be yawning, napping, or having a nightmare.',
+        description: 'It cannot be put to sleep or made drowsy. It can still nap with Rest.',
         mechanic: { kind: 'statusImmunity', statuses: ['sleep', 'yawn'] },
     },
     'Volt Absorb': {
         name: 'Volt Absorb',
-        pmdDesc: "If an Electric attack is dealt to this Pokémon, it is healed instead of damaged by the amount it would've taken.",
+        description: 'An Electric-type attack aimed at it deals no damage and heals it by that much instead.',
         mechanic: { kind: 'typeAbsorb', moveType: 'Electric', heal: true },
     },
     'Water Absorb': {
         name: 'Water Absorb',
-        pmdDesc: "If a Water attack is dealt to this Pokémon, it is healed instead of damaged by the amount it would've taken.",
+        description: 'A Water-type attack aimed at it deals no damage and heals it by that much instead.',
         mechanic: { kind: 'typeAbsorb', moveType: 'Water', heal: true },
     },
     'Water Veil': {
         name: 'Water Veil',
-        pmdDesc: 'This Pokémon cannot become burned.',
+        description: 'It cannot be burned.',
         mechanic: { kind: 'statusImmunity', statuses: ['burn'] },
     },
     'White Smoke': {
         name: 'White Smoke',
-        pmdDesc: 'This Pokémon cannot have its stats lowered by its opponents.',
+        description: 'Other Pokémon cannot lower its stats. Its own moves still can.',
         mechanic: { kind: 'statDropImmunity' },
     },
     'Wonder Guard': {
         name: 'Wonder Guard',
-        pmdDesc: 'Only moves which hit this Pokémon super-effectively may be used against it. Typeless moves (and thrown items) also deal damage.',
+        description: 'Only super-effective moves can damage it. Regular attacks and thrown items still hurt it.',
         mechanic: { kind: 'superEffectiveOnly' },
     },
 };
 
-/** PMD-authentic description for an ability, or undefined to fall back to @pkmn. */
+/** This game's description of an ability, or undefined to fall back to @pkmn. */
 export function getPMDAbilityDesc(abilityName: string | undefined | null): string | undefined {
     if (!abilityName) return undefined;
-    return PMD_ABILITY_EFFECTS[abilityName]?.pmdDesc;
+    return PMD_ABILITY_EFFECTS[abilityName]?.description;
 }
 
 /** Structured mechanic for an ability, or undefined if not in the PMD table. */

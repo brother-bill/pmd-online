@@ -1561,9 +1561,9 @@ export class TurnEngine implements TurnEngineContext {
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
-                        // Chlorophyll / Swift Swim: "it will use the same
-                        // attack a second time. No extra PP is consumed." —
-                        // the same free repeat Extra Striker already models,
+                        // Chlorophyll / Swift Swim: a second strike at no
+                        // extra PP, as their lines in pmd-ability-effects.ts
+                        // say — the same free repeat Extra Striker already models,
                         // so it rides the same call. Deterministic (weather,
                         // not a roll) and checked only when the IQ roll did
                         // not already fire, so the two never stack into three
@@ -5085,8 +5085,8 @@ export class TurnEngine implements TurnEngineContext {
     ): number {
         if (getPMDAbilityMechanic(activeAbility(defeated))?.kind !== 'faintExplode') return 0;
         const say = opts.say ?? ((key: string, params?: LogParams) => this.addMessage(key, params));
-        // Damp: "explosions cannot occur while this Pokémon is on the floor",
-        // and Aftermath is an explosion. Same guard the Self-Destruct moves
+        // Damp: its line promises Aftermath does not go off while a holder
+        // is on the floor. Same guard the Self-Destruct moves
         // get in the resolver, asked of the same floor roster.
         const damp = abilitySuppressesExplosions(this.everyoneOnFloor());
         if (damp) {
@@ -5137,8 +5137,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Pickup: "when this Pokémon enters a floor, provided it is not holding
-     * any item, it will pick up an item." It takes one that is already ON the
+     * Pickup: an empty-handed teammate picks up an item when a floor begins
+     * (its line in pmd-ability-effects.ts). It takes one that is already ON the
      * floor — the nearest unlooted tile — rather than conjuring one, which is
      * both closer to what the ability is (a scavenger, not a vending machine)
      * and the only version that cannot inflate a run's loot.
@@ -5207,8 +5207,7 @@ export class TurnEngine implements TurnEngineContext {
      * tick. Run over the WHOLE floor rather than the party, because the
      * holder is as likely to be the Darkrai you are fighting as the one you
      * recruited — and it deliberately hurts anyone asleep, the holder's own
-     * side included, which is what the PMD text says ("Pokémon in the
-     * vicinity", not "foes").
+     * side included, which is what its line says ("on either side").
      *
      * G4d gave it a second half, and the two divide the work cleanly rather
      * than stacking: an ordinary sleeper in range is turned INTO a Nightmare

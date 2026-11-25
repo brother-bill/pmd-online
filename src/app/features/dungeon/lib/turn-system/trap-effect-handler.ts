@@ -96,7 +96,7 @@ export class TrapEffectHandler {
     ): TrapEffectResult {
         const effect = TRAP_EFFECTS[trapType as TrapType];
         const result = effect ? effect(this, entity, context) : {};
-        // Suction Cups: "nullifies warp effects". Stripped from the RESULT
+        // Suction Cups: nothing moves the holder from its tile. Stripped from the RESULT
         // rather than branched per trap, so it covers the Warp and Gust tiles
         // and whatever else later returns a warp — and so the trap still
         // fires, prints and counts as sprung. Only the displacement is
@@ -347,8 +347,8 @@ export class TrapEffectHandler {
      * mob just trips.
      */
     trip(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
-        // Sticky Hold: "will not let go of held items, even if a trap … tries
-        // to remove it." The LEADER's bag is not a held item, so a Sticky
+        // Sticky Hold: a Trip Trap cannot knock the held item loose (its line
+        // in pmd-ability-effects.ts). The LEADER's bag is not a held item, so a Sticky
         // Hold leader still drops from the bag — the ability guards what the
         // Pokémon is carrying in its hands, which is what `heldItem` is.
         if (!entity.isPlayer && entity.heldItem && abilityAnchorsItem(entity)) {

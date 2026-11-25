@@ -319,8 +319,8 @@ export function calculatePMDDamage(
     // (Rivalry is NOT here. It is applied by @smogon/calc, off the real
     // genders threaded into the two Pokemon above — see the note there.)
 
-    // 5b. Plus / Minus: "Sp. Atk. is boosted by 50%" while the pair is
-    // together on the floor. Special moves only — it is a Sp. Atk boost, not
+    // 5b. Plus / Minus: special moves deal `pairSpecialScalar` times their
+    // damage while the pair is together on the floor. Special moves only — it is a Sp. Atk boost, not
     // a damage one — and the caller has already decided whether the partner
     // is really there (the calc cannot see a second Pokémon at all).
     if (move.category === 'Special') {
@@ -424,11 +424,11 @@ const PINCH_ABILITY_TYPES: Record<string, TypeName> = {
 };
 const PINCH_HP_FRACTION = 0.25;
 const PINCH_MULTIPLIER = 2;
-/** Guts (PMD text): statused attacker's Attack is DOUBLED. */
+/** Guts: a statused attacker's physical damage is DOUBLED. */
 const GUTS_MULTIPLIER = 2;
-/** Marvel Scale (PMD text): statused defender's Defense is 50% higher. */
+/** Marvel Scale: a statused defender's Defense is 50% higher. */
 const MARVEL_SCALE_DEF_MULTIPLIER = 1.5;
-/** Intimidate (PMD text): physical attackers deal 80% damage to the holder. */
+/** Intimidate: physical attackers deal 80% damage to the holder. */
 const INTIMIDATE_PHYS_MULTIPLIER = 0.8;
 
 function normalizeAbility(ability?: string): string {
