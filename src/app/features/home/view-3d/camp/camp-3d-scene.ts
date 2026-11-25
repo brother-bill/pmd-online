@@ -20,7 +20,7 @@ import {
 } from '../../../../shared/lib/graphics/graphics-settings';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
-import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -43,10 +43,10 @@ import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { CampOpening, type CampOpeningInput } from '../../lib/camp-opening-shot';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
-import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
-import { EmoteParticles } from '../home/home-3d-emote-particles';
+import type { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
@@ -388,12 +388,15 @@ export class Camp3dScene {
     private readonly projected = new THREE.Vector3();
     /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the props. */
     private readonly rocks = new Map<string, number>();
-    /** The dig-up carry's target, on the ground under the actors. */
-    private readonly digOutline: Camp3dDigOutline;
-    /** A watering's drops and splash, the 2D sheets. */
-    private readonly water: Camp3dWater;
-    /** An emote's `Emote_*` particle over the walker or a ghost, the 2D sheets. */
-    private readonly emoteParticles: EmoteParticles;
+    /**
+     * What the 2D plot plays over the yard (`walkEffectsLayer`), none drawn
+     * until it plays: the dig-up carry's target on the ground under the
+     * actors, a watering's drops and splash and an emote's `Emote_*`
+     * particle over the walker or a ghost, the 2D sheets. Their builders
+     * ride in the editor's chunk, which the camp asks for after its first
+     * drawn frame, so they stand from then on; null until it lands.
+     */
+    private walkEffects: { readonly dig: Camp3dDigOutline; readonly water: Camp3dWater; readonly emotes: EmoteParticles } | null = null;
     /**
      * The yard editor's layer (doc 77 §2.2, A2): the cursor, pick and
      * see-through, built on the editor's first call. Null for the walk,
@@ -419,9 +422,12 @@ export class Camp3dScene {
      * editor's highlighted yard piece while its cursor is up, the walk-up
      * prompt's target (a piece, the house, a sign, a pickup) on the walk,
      * ringed in gold as drawn, a model as its model. Nothing stands while
-     * nothing is ringed.
+     * nothing is ringed. Its hull and ring shaders ride in the editor's
+     * chunk (`camp-3d-chunk.spec.ts`), which the camp asks for after its
+     * first drawn frame, long before a walk reaches a prompt: built from
+     * that chunk the first time something is ringed (`outlineLayer`).
      */
-    private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
+    private outline: ObjectOutline | null = null;
     /** The camera's distance when the editor's cursor came up: where it goes back when it goes. */
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
@@ -548,23 +554,6 @@ export class Camp3dScene {
             // The actors' contact shadows: one draw for the whole party, laid every draw.
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.scene.add(actorShadows);
-            // What the 2D plot plays over the yard: nothing drawn until it plays.
-            this.digOutline = new Camp3dDigOutline(this.field);
-            built.push(this.digOutline);
-            this.water = new Camp3dWater(this.field, {
-                sheet: key => options.particleSheet?.(key) ?? null,
-                texture: sheet => this.textures.image(particleSheetPath(sheet)),
-            });
-            built.push(this.water);
-            this.emoteParticles = new EmoteParticles({
-                name: 'camp-3d-emote',
-                sheet: key => options.particleSheet?.(key) ?? null,
-                texture: sheet => this.textures.image(particleSheetPath(sheet)),
-                place: effect => this.field.toWorld(effect.x, effect.y),
-            });
-            built.push(this.emoteParticles);
-            this.scene.add(this.digOutline.mesh, this.water.group, this.emoteParticles.group);
-
             this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
             built.push(this.lamps);
@@ -751,9 +740,9 @@ export class Camp3dScene {
     effects(): Camp3dEffectsState {
         return {
             rocking: this.disposed ? [] : this.props.rockingPieces(),
-            dig: this.digOutline.mesh.visible,
-            water: this.water.playing(),
-            emotes: this.emoteParticles.playing(),
+            dig: this.walkEffects?.dig.mesh.visible ?? false,
+            water: this.walkEffects?.water.playing() ?? { drops: 0, splashes: 0 },
+            emotes: this.walkEffects?.emotes.playing() ?? 0,
         };
     }
 
@@ -937,7 +926,7 @@ export class Camp3dScene {
 
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
     outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
-        return { objects: this.outline.outlined, meshes: this.outline.meshes() };
+        return { objects: this.outline?.outlined ?? [], meshes: this.outline?.meshes() ?? [] };
     }
 
     /**
@@ -1015,7 +1004,8 @@ export class Camp3dScene {
         }
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
-        this.outline.dispose();
+        this.outline?.dispose();
+        this.outline = null;
         this.editor?.dispose();
         this.editor = null;
         this.actors.dispose();
@@ -1033,9 +1023,10 @@ export class Camp3dScene {
         this.snowfall?.dispose();
         this.clouds?.dispose();
         this.lamps.dispose();
-        this.digOutline.dispose();
-        this.water.dispose();
-        this.emoteParticles.dispose();
+        this.walkEffects?.dig.dispose();
+        this.walkEffects?.water.dispose();
+        this.walkEffects?.emotes.dispose();
+        this.walkEffects = null;
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -1069,16 +1060,14 @@ export class Camp3dScene {
             ...this.props.cardMeshes(),
             ...this.scenery.hiddenFromAo(),
             ...(this.editor?.hiddenFromAo() ?? []),
-            ...this.outline.meshes(),
+            ...(this.outline?.meshes() ?? []),
             this.props.shadowMesh(),
             ...this.props.fireMeshes(),
             ...this.garden.group.children,
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
             ...(this.actors.shadowMesh ? [this.actors.shadowMesh] : []),
             this.lamps.glowMesh,
-            this.digOutline.mesh,
-            ...this.water.meshes(),
-            ...this.emoteParticles.meshes(),
+            ...(this.walkEffects ? [this.walkEffects.dig.mesh, ...this.walkEffects.water.meshes(), ...this.walkEffects.emotes.meshes()] : []),
         ];
     }
 
@@ -1284,6 +1273,45 @@ export class Camp3dScene {
             defs: this.options.defs,
         });
         return this.editor;
+    }
+
+    /**
+     * The hover outline, built from the editor's chunk the first time
+     * something is `wanted` ringed; null until then, and while that chunk
+     * is not here yet (asked for again, so a failed load is retried).
+     */
+    private outlineLayer(wanted: boolean): ObjectOutline | null {
+        if (this.outline || !wanted) return this.outline;
+        const chunk = this.editorChunk;
+        if (!chunk) {
+            this.ensureEditor();
+            return null;
+        }
+        this.outline = new chunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
+        return this.outline;
+    }
+
+    /**
+     * The dig target, the watering and the emote particles, built from the
+     * editor's chunk as soon as it is here; null until then. Something
+     * `wanted` (the frame carries a dig or an effect) asks for the chunk
+     * again, so a failed load is retried.
+     */
+    private walkEffectsLayer(wanted: boolean): Camp3dScene['walkEffects'] {
+        if (this.walkEffects) return this.walkEffects;
+        const chunk = this.editorChunk;
+        if (!chunk) {
+            if (wanted) this.ensureEditor();
+            return null;
+        }
+        const sheet = (key: string) => this.options.particleSheet?.(key) ?? null;
+        const texture = (art: ParticleFlipbookSheet) => this.textures.image(particleSheetPath(art));
+        const dig = new chunk.Camp3dDigOutline(this.field);
+        const water = new chunk.Camp3dWater(this.field, { sheet, texture });
+        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y) });
+        this.scene.add(dig.mesh, water.group, emotes.group);
+        this.walkEffects = { dig, water, emotes };
+        return this.walkEffects;
     }
 
     /** The editor layer's own lazy chunk; a spec hands in its own (`editorChunk`). */
@@ -1575,16 +1603,18 @@ export class Camp3dScene {
         // The editor's cursor and see-through, once the camera and the cards stand for this draw.
         this.editor?.frame(this.lastSize ? this.lastSize[1] / this.lastSize[2] : this.viewport.y, pose.az);
         // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
-        this.outline.set(this.outlineObjects(frame));
+        const ringed = this.outlineObjects(frame);
+        this.outlineLayer(ringed.length > 0)?.set(ringed);
         // The dig-up carry's target, on the ground; a watering's drops and
         // splash, graded by the camp's light as the snow is.
-        this.digOutline.set(frame?.dig);
-        this.water.sync(frame?.effects);
-        this.water.step(nowMs, this.tint);
+        const effects = this.walkEffectsLayer(!!frame?.dig || !!frame?.effects?.length);
+        effects?.dig.set(frame?.dig);
+        effects?.water.sync(frame?.effects);
+        effects?.water.step(nowMs, this.tint);
         // The watered beds' sparkles, graded by the camp's light as the splash is.
         this.garden.step(nowMs, this.tint);
-        this.emoteParticles.sync(frame?.effects);
-        this.emoteParticles.step(nowMs, this.tint);
+        effects?.emotes.sync(frame?.effects);
+        effects?.emotes.step(nowMs, this.tint);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;

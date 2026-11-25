@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { acesFilmic, luminance } from '../../../../shared/lib/three/card-lighting';
-import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import type { StageLightRow } from '../../../../shared/lib/three/stage-look';
 import { Home3dCursor } from './home-3d-cursor';
 import { Home3dDigOutline } from './home-3d-effects';
