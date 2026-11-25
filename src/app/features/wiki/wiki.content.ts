@@ -637,6 +637,10 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     spooky: 'Haunted Parlor',
     winter: 'Winter Lodge',
     hearth: 'Hearthside Kitchen',
+    brook: 'Brookstone Washroom',
+    chart: 'Chartroom Study',
+    burrow: 'Snug Burrow',
+    ember: 'Emberglow Parlor',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     cottage: 'fireflies drift here now',
@@ -646,6 +650,10 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     spooky: 'a hush falls over the room now',
     winter: 'snow falls by candlelight here now',
     hearth: 'the room glows like morning, and everyone lingers now',
+    brook: 'soap bubbles drift here, and everyone rests now',
+    chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
+    burrow: 'moonlight fills the room, and everyone dozes off now',
+    ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
 export const FURNITURE_SET_TABLE: WikiTable = {

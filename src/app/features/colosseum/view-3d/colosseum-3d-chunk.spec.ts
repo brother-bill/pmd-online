@@ -12,7 +12,9 @@ import { COLOSSEUM_3D } from '../config/colosseum-3d.config';
  * 1. **Its size.** Bundled as the app build does it, with everything the
  *    main chunk already carries marked external, so what is measured is
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`
- *    and this folder. Budget: `COLOSSEUM_3D.maxGzipBytes`.
+ *    and this folder. Budget: `COLOSSEUM_3D.maxGzipBytes`. The look probe
+ *    (`colosseum-3d-probe.ts`, doc 79's method) is the e2e probe's dynamic
+ *    import, a chunk of its own as the app build splits it, so never in here.
  * 2. **Its one door.** Only the 3D host imports the view, inside @defer, so
  *    three.js stays out of the main chunk.
  */
@@ -33,12 +35,13 @@ const { APP_ROOT, FEATURE_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
 esbuild.build({
-    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true,
+    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
     format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
     tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
+            if (args.kind === 'dynamic-import' && /\/colosseum-3d-probe$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -48,7 +51,8 @@ esbuild.build({
     }}],
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }));
+    const inputs = Object.keys(result.metafile.inputs);
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
@@ -68,11 +72,12 @@ describe('Colosseum 3D lazy chunk', () => {
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
-        ) as { raw: number; gzip: number };
+        ) as { raw: number; gzip: number; inputs: string[] };
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(measured.raw).toBeGreaterThan(200 * 1024);
         expect(measured.gzip).toBeLessThan(COLOSSEUM_3D.maxGzipBytes);
+        expect(measured.inputs.filter(input => /colosseum-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
     it('is imported only by the 3D host, inside @defer', () => {

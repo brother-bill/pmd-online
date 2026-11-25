@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
+import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
+import { campBiome, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -39,8 +40,9 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import { CampOpening, type CampOpeningInput } from '../../lib/camp-opening-shot';
 import type { Home3dActorReach } from '../home/home-3d-actors';
-import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
+import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
@@ -50,6 +52,7 @@ import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
 import type * as Camp3dWildFlowersChunk from './camp-3d-wild-flowers';
 import type * as Camp3dVfxChunk from './camp-3d-vfx';
+import type * as Camp3dFallsChunk from './camp-3d-falls';
 import { campFlowerKeepOut, CampLazyWildFlowers } from './camp-3d-wild-flower-host';
 import { campCoverKeepOut, CampLazyLawn } from './camp-3d-grass';
 import { buildCampGround, campGroundDetail, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -58,13 +61,13 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
-import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
-import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
+import { Camp3dProps, camp3dHouseUpright, type Camp3dPropsCounts } from './camp-3d-props';
+import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
 import { CampExits } from './camp-3d-exits';
-import { CampSnowfall } from './camp-3d-snowfall';
+import type * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
@@ -253,7 +256,8 @@ function heapBytes(): number | null {
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
  * shadow map (the contact blobs stay under it, fainter),
  * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
- * and impostor distances, AO and bloom through a lazily loaded post chain,
+ * and impostor distances, AO and bloom through a lazily loaded post chain
+ * (which also lays the height mist wherever it runs, Medium and up),
  * and the models' tier, whose files are swapped in place as the new tier's
  * land (`Camp3dProps.reloadModels`). `setLimits` caps the pixel ratio and
  * the frame rate. All of it applies live. Nothing here adds a rule or a
@@ -297,12 +301,18 @@ export class Camp3dScene {
     private groundStepScale: number;
     /** The camp's water: the west pond, and any pool inside the camp (`CampWorld.waters`). */
     private readonly waters: readonly CampPond[];
+    /** The pieces with falls painted on (`CAMP_FALLS_KIND`, the Spring's ledge): none, no falls chunk. */
+    private readonly ledges: readonly SceneryPlacement[];
+    /** Their falls, moving, once the chunk lands (`updateFalls`). */
+    private falls: Camp3dFallsChunk.CampFalls | null = null;
+    private fallsLoading: Promise<void> | null = null;
     /** The biome's shaft of light (the Spring's), or none. */
     private readonly lightColumn: CampLightColumn | null;
     /** The ways off the camp, marked (`PlotFacts.exits`). */
     private readonly exits: CampExits;
-    /** The biome's falling snow (the Snow's), or none. */
-    private readonly snowfall: CampSnowfall | null;
+    /** The biome's falling snow (the Snow's), once its chunk lands (`startSnowfall`), or none. */
+    private snowfall: Camp3dSnowfallChunk.CampSnowfall | null = null;
+    private snowfallLoading: Promise<void> | null = null;
     /** The sea of cloud under the Cliff's drop, or none. */
     private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
@@ -416,6 +426,8 @@ export class Camp3dScene {
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
     private followHeld = false;
+    /** The opening shot on the leader and the home's front (owner 2026-11-24): cut to on the first drawn frame, handed back at the first step. */
+    private readonly opening: CampOpening<Camp3dActor>;
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -454,7 +466,7 @@ export class Camp3dScene {
             // The camp's biome (doc 67 §14): what grows, lies and shines round it.
             const biome = campBiome(this.facts.terrainId);
             this.world = campWorld(this.field, this.facts, biome.world);
-            this.look = new CampLook(this.scene, this.uniforms, biome.look);
+            this.look = new CampLook(this.scene, this.uniforms, biome.look, this.facts.terrainId);
             built.push(this.look);
             this.groundStepScale = this.graphics.groundStepScale;
             this.ground = this.buildGround(this.groundStepScale);
@@ -473,11 +485,7 @@ export class Camp3dScene {
             this.exits = new CampExits(this.world, this.facts.exits ?? []);
             built.push(this.exits);
             this.scene.add(this.exits.group);
-            this.snowfall = biome.snowfall ? new CampSnowfall(biome.snowfall) : null;
-            if (this.snowfall) {
-                built.push(this.snowfall);
-                this.scene.add(this.snowfall.points);
-            }
+            if (biome.snowfall) this.startSnowfall(biome.snowfall);
             const drop = biome.world.drop;
             this.clouds = drop && this.world.lipY !== null
                 ? new CampCloudSea(drop.clouds, new THREE.Vector3(this.world.centre.x, this.world.lipY - drop.clouds.below, this.world.centre.z))
@@ -489,8 +497,13 @@ export class Camp3dScene {
             // The authored landscaping, worked out first: a piece on a painted
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
-            // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there.
-            const keepOut = campCoverKeepOut(this.facts, this.world);
+            this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
+            // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
+            // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
+            const keepOut = [
+                ...campCoverKeepOut(this.facts, this.world),
+                ...this.ledges.map(p => ({ x0: p.x - p.hx * 0.75, z0: p.z, x1: p.x + p.hx * 0.75, z1: p.z + p.hz * 1.3 })),
+            ];
             this.foliage = new CampFoliage(
                 this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
                 { seed: this.facts.terrainId, keepOut, crowns: options.crowns },
@@ -570,6 +583,7 @@ export class Camp3dScene {
                 sceneryPlacements,
                 this.models,
                 () => {
+                    this.updateFalls();
                     this.foliage.setKeepOut(this.scenery.keepOut());
                     this.wildFlowers?.setKeepOut(this.scenery.keepOut());
                     this.refreshLensBounds();
@@ -579,6 +593,7 @@ export class Camp3dScene {
             this.scene.add(this.scenery.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
+            this.opening = new CampOpening(this.stageCamera, { armInterval, insideAnyBound }, () => this.openingInput());
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
         } catch (error) {
@@ -616,8 +631,9 @@ export class Camp3dScene {
     /** The post chain's own lazy chunk; a spec hands in its own. */
     protected async loadPost(): Promise<CampPost> {
         const { createCampPost } = await import('./camp-3d-post');
-        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo());
+        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo(), this.look, this.world.waterY);
     }
+
 
     start(): void {
         if (this.raf || this.disposed) return;
@@ -1010,6 +1026,7 @@ export class Camp3dScene {
         this.foliage.dispose();
         this.grass.dispose();
         this.wildFlowers?.dispose();
+        this.falls?.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
         this.exits.dispose();
@@ -1041,6 +1058,7 @@ export class Camp3dScene {
         return [
             this.look.sky,
             ...this.waters.map(water => water.mesh),
+            ...(this.falls?.meshes ?? []),
             ...(this.lightColumn ? [this.lightColumn.mesh] : []),
             ...this.exits.hiddenFromAo,
             ...(this.snowfall ? [this.snowfall.points] : []),
@@ -1073,6 +1091,7 @@ export class Camp3dScene {
         this.tint.copy(look.actorTint);
         this.snowfall?.setTint(this.tint);
         for (const water of this.waters) water.setLook(look);
+        this.falls?.setLook(look);
         this.lightColumn?.setTime(blend);
         this.exits.setTime(blend);
         this.props.setFireTime(blend);
@@ -1135,6 +1154,7 @@ export class Camp3dScene {
         this.snowfall?.applyGraphics(settings);
         // The water's camp-scale detail: Medium and up (a define; Low and the software row keep today's cost).
         for (const water of this.waters) water.applyGraphics(settings);
+        this.updateFalls();
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
@@ -1291,6 +1311,71 @@ export class Camp3dScene {
         return import('./camp-3d-vfx');
     }
 
+    /**
+     * The falls over each ledge's painted ones (`camp-3d-falls.ts`, their
+     * own chunk): asked for the first time a setting draws them (the water
+     * detail's rule, Medium up; never on Low or the software row), drawn
+     * only while a ledge's model stands. A chunk that fails is asked again.
+     */
+    private updateFalls(): void {
+        const on = this.graphics.foliageDensity >= CAMP_3D_WATER.detail.fromDensity;
+        if (on && this.ledges.length > 0 && !this.fallsLoading) {
+            this.fallsLoading = this.loadFalls().then(
+                chunk => {
+                    if (this.disposed) return;
+                    this.falls = new chunk.CampFalls(this.ledges, this.world, campBiome(this.facts.terrainId).water);
+                    this.falls.setLook(this.look);
+                    this.scene.add(this.falls.group);
+                    this.updateFalls();
+                },
+                () => {
+                    this.fallsLoading = null;
+                },
+            );
+        }
+        if (this.falls) this.falls.group.visible = on && this.scenery.standingPieces().some(p => p.kind === CAMP_FALLS_KIND);
+    }
+
+    /**
+     * The Snow's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
+     * the Snow's biome asks for it, so no other camp downloads it. It
+     * takes the light, the setting and the viewport as they stand when it
+     * lands. A chunk that fails leaves the camp without snow.
+     */
+    private startSnowfall(config: CampBiomeSnowfall): void {
+        this.snowfallLoading = this.loadSnowfall().then(
+            chunk => {
+                if (this.disposed) return;
+                const snow = (this.snowfall = new chunk.CampSnowfall(config));
+                this.scene.add(snow.points);
+                snow.setTint(this.tint);
+                snow.applyGraphics(this.graphics);
+                snow.setViewport(this.viewport.y, this.camera.fov);
+            },
+            () => undefined,
+        );
+    }
+
+    /** The snowfall's chunk; a spec hands in its own. */
+    protected loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
+        return import('./camp-3d-snowfall');
+    }
+
+    /** Settles once the snowfall's chunk landed or failed; at once with none asked for. */
+    snowfallSettled(): Promise<void> {
+        return this.snowfallLoading ?? Promise.resolve();
+    }
+
+    /** The falls' chunk; a spec hands in its own. */
+    protected loadFalls(): Promise<typeof Camp3dFallsChunk> {
+        return import('./camp-3d-falls');
+    }
+
+    /** Settles once the falls' chunk landed or failed; at once with none asked for. */
+    fallsSettled(): Promise<void> {
+        return this.fallsLoading ?? Promise.resolve();
+    }
+
     /** Settles once the fires' particles stand: their chunk landed or failed; at once with none asked for. */
     vfxSettled(): Promise<void> {
         return this.props.fireVfxSettled();
@@ -1330,9 +1415,12 @@ export class Camp3dScene {
         );
     }
 
-    /** Fit the yard (`camp3dEditorDistance`) in the area the dock leaves, as the room's view fits on each new frame. */
+    /**
+     * Fit the yard (`Camp3dEditor.fitDistance`, in the editor's chunk) in
+     * the area the dock leaves, as the room's view fits on each new frame.
+     */
     private fitEditor(): void {
-        this.stageCamera.fitTo(camp3dEditorDistance(this.editor!.yard() ?? { w: 0, h: 0 }, this.camera.aspect * (1 - this.inset)));
+        this.stageCamera.fitTo(this.editor!.fitDistance(this.camera.aspect * (1 - this.inset)));
     }
 
     /** The projection: the canvas's aspect, the lens shifted left by half the dock inset (`Home3dScene`'s). */
@@ -1343,6 +1431,14 @@ export class Camp3dScene {
         this.camera.updateProjectionMatrix();
         // A new frame fits the yard again while the editor is up.
         if (this.editor?.active) this.fitEditor();
+    }
+
+    /** What the opening shot is worked out from (`CampOpening`), or null for none: no home, the editor up. */
+    private openingInput(): CampOpeningInput | null {
+        const house = this.facts.house;
+        return house && !this.editor?.active
+            ? { house, upright: camp3dHouseUpright(house, this.field), aspect: this.camera.aspect * (1 - this.inset), world: this.world, bounds: this.lensBounds }
+            : null;
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
@@ -1440,6 +1536,7 @@ export class Camp3dScene {
         this.uniforms.uTime.value = seconds;
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
         for (const water of this.waters) water.setTime(seconds);
+        this.falls?.setTime(seconds);
         this.lightColumn?.setClock(seconds);
         this.exits.setClock(seconds);
         this.clouds?.setClock(seconds);
@@ -1451,6 +1548,7 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
+        if (leader) this.opening.step(leader);
         // The editor's cursor, while it is up, is what the camera follows,
         // and nothing while a pointer put it there (`setCursor`'s hold).
         const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
@@ -1520,6 +1618,7 @@ export class Camp3dScene {
     private refreshLensBounds(): void {
         const scenery = this.scenery.bounds();
         this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
+        this.opening.reframe();
     }
 
     private keepLensClear(dt: number): void {
@@ -1539,7 +1638,8 @@ export class Camp3dScene {
             this.camera.position.sub(this.pivot).multiplyScalar(this.arm).add(this.pivot);
             this.camera.updateMatrixWorld();
         }
-        this.uniforms.uFocus.value.copy(this.pivot);
+        // The opening shot is of the home: a plant between the lens and its door fades, as one before the leader does.
+        this.uniforms.uFocus.value.copy(this.opening.focus ?? this.pivot);
         this.uniforms.uFadeOn.value = 1;
     }
 
@@ -1562,40 +1662,6 @@ function castShadows(props: Camp3dProps): void {
         object.castShadow = object.userData['pieceKind'] !== 'floor';
         object.receiveShadow = true;
     });
-}
-
-/**
- * The camera's distance while the yard editor is up (`CAMP_3D.editor`): the
- * nearest that holds the yard's four ground corners about its centre, the
- * margin clear, at every camera stop, in a framed area of `aspect` (the
- * canvas less the docked palette), held to the editor's clamps. Where even
- * the farthest cannot hold the yard's width (a phone held upright), the
- * camera follows the cursor along it.
- *
- * Closed form, not a search: with the lens `dist` from the pivot at the
- * stop's azimuth and the camp's pitch, a ground point `along` the view (+
- * towards the lens) and `across` it lies `pivotRise · cos + dist − along ·
- * sin` deep and `pivotRise · sin + along · cos` below the centre, so the
- * distance that puts it on the frame's edge is linear in what it must clear.
- * `camp-3d-scene.spec.ts` checks the answer through the camera itself.
- */
-export function camp3dEditorDistance(yard: { readonly w: number; readonly h: number }, aspect: number): number {
-    const { minDistance, maxDistance } = CAMP_3D.editor;
-    const { pitch, stops } = CAMP_3D.camera;
-    const { cameraFovDeg, pivotRise } = CAMP_3D.view;
-    const reach = Math.tan((cameraFovDeg * Math.PI) / 360) * (1 - HOME_3D.frameMargin);
-    const half = HOME_3D.cellWorld / 2;
-    let fit = 0;
-    for (const az of stops) {
-        for (const x of [yard.w * half, -yard.w * half]) {
-            for (const z of [yard.h * half, -yard.h * half]) {
-                const along = x * Math.sin(az) + z * Math.cos(az);
-                const clear = Math.max(Math.abs(pivotRise * Math.sin(pitch) + along * Math.cos(pitch)), Math.abs(x * Math.cos(az) - z * Math.sin(az)) / aspect);
-                fit = Math.max(fit, clear / reach + (along * Math.sin(pitch) - pivotRise * Math.cos(pitch)));
-            }
-        }
-    }
-    return Math.min(maxDistance, Math.max(minDistance, fit));
 }
 
 /**

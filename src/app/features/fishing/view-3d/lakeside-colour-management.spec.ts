@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../home/config/camp-3d.config';
+import { campAtmosphere } from '../../home/config/camp-3d-atmosphere.config';
 import { CampLook } from '../../home/view-3d/camp/camp-3d-look';
 import { foliageUniforms } from '../../home/view-3d/camp/camp-3d-materials';
 import { LakesideScene } from './lakeside-scene';
@@ -130,9 +131,13 @@ describe('three colour management and the lake (doc 44 §5.3)', () => {
             const c = byte / 255;
             return c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         };
-        const horizon = CAMP_3D.look.times.day.horizon;
+        // The fog is the day's haze (`camp-3d-atmosphere.config.ts`), and the dome's horizon its own row.
+        const haze = campAtmosphere('forest').day.haze;
         const fog = after['day']!['fog']!;
-        [16, 8, 0].forEach((shift, i) => expect(fog[i]).toBeCloseTo(decode((horizon >> shift) & 255), 6));
+        [16, 8, 0].forEach((shift, i) => expect(fog[i]).toBeCloseTo(decode((haze >> shift) & 255), 6));
+        const horizon = CAMP_3D.look.times.day.horizon;
+        const sky = Object.entries(after['day']!).find(([key]) => key.endsWith('.uniforms.uHorizon'))![1];
+        [16, 8, 0].forEach((shift, i) => expect(sky[i]).toBeCloseTo(decode((horizon >> shift) & 255), 6));
     });
 
     it('draws the lake in the same colours whether the switch is on or off', () => {

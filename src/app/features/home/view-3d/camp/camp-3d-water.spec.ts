@@ -104,10 +104,12 @@ describe('CampPond', () => {
         // The sun path is the light's colour: warm at golden hour, the moon's cool blue by night.
         const sun = uniforms['uLightColor'].value as THREE.Color;
         expect(sun.r).toBeGreaterThan(sun.b);
-        // The reflection's sky is the dome's, its glow round the sun too.
-        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow'] as const) {
+        // The reflection's sky is the dome's, its glow round the sun and its haze band too.
+        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow', 'uHaze'] as const) {
             expect((uniforms[key].value as THREE.Color).equals(look.skyUniforms[key].value), key).toBe(true);
         }
+        expect(uniforms['uHazeBand'].value).toBe(look.skyUniforms.uHazeBand.value);
+        expect(uniforms['uHazeBand'].value).toBeGreaterThan(0);
         expect((uniforms['uSunDir'].value as THREE.Vector3).equals(look.sunDir)).toBe(true);
         pond.setTime(4.5);
         expect(uniforms['uTime'].value).toBe(4.5);

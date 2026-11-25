@@ -72,6 +72,46 @@ Some data tables (`*.generated.ts`) were generated from community reference
 guides. The guides are not in the repository. `docs/faq/README.md` says which
 ones they are and how to re-run a generator with your own copy.
 
+## Running your own copy
+
+The production services behind pmd-online.com only work for pmd-online.com.
+Sign-in, the server and the world relay refuse every other origin now, and
+the asset CDN and crash reporting (our Sentry project) will too once their
+own guards land. A copy served from anywhere else cannot use them, even if it
+keeps our addresses. Pick one of these:
+
+- **The community build** (above). It needs no server and uses none of ours.
+- **Your own services.** Replace every value in the table below in
+  `src/environments/environment.prod.ts` (`pnpm run build`), and in
+  `src/environments/environment.ts` too if you sign in under
+  `pnpm run dev`.
+
+| Setting | Ours | Why it does not work elsewhere | Put instead |
+|---|---|---|---|
+| `googleClientId` | Our Google OAuth web clients. `environment.ts` and `environment.e2e.ts` share a dev client; the production build has its own. | Google refuses a client ID on an origin missing from that client's authorized JavaScript origins, and our server refuses an ID token sent from an origin it does not list. | The ID of your own OAuth web client from the Google Cloud Console, with your origin as an authorized JavaScript origin. Your server must check ID tokens against it. Leave it empty and sign-in is off. |
+| `apiBaseUrl` | `/api`, which on pmd-online.com is proxied to our server. That server is not in this repository. | It sets session cookies for our origin only, and its CORS policy does not list yours. | The base URL of your own server, if you have one that serves the same API. Leave it empty and every online feature (sign-in, cloud saves, friends, the market, rescues, parties, Zosma) says it is not available instead of trying. |
+| `sentryDsn`, `sentryTunnel` | Our Sentry project's public DSN, and `/api/pmd/issues`, the tunnel on our server that forwards reports to that project. | Your crashes would land in our issue stream and use up our quota. Sentry's allowed domains and an Origin check on that tunnel are being set to refuse them. | Your own Sentry project's DSN, and a tunnel of your own or `''` to send straight to Sentry. Leave both empty and crash reports stay in the browser console. |
+| `worldUrl` | `wss://world.pmd-online.com`, the Zosma relay. Its world list is `GET /worlds` on the same host over https. | The relay refuses a foreign Origin (403), and it admits a player only with a single-use ticket that our server signs for one of our signed-in players. | The address of your own relay. The relay is `apps/pmd-world` in the monorepo, not in this repository, and it needs a server that issues tickets for it. Leave it empty and Zosma does not appear at all. |
+| `assetBaseUrl` | `https://assets.tahatime.com`, our asset CDN. | It is our bucket and our bandwidth, and it serves third-party art under our name. Requests from pages on other origins are to be blocked. | Your own copy of the asset tree, laid out like the CDN, on a host you control, or `/assets-local` on your own origin as the community build does. If you ship the service worker, update the `cdn-front-door` URLs in `ngsw-config.json` too. |
+| `repositoryUrl` | `''` | Not one of our services. | Your fork's https URL, if you want Settings → Credits to link to it. |
+
+Some other pieces are not set in the environment files:
+
+- **The Content Security Policy is not in this repository.** We serve ours as a
+  response header from the monorepo's deploy config. Write your own, and
+  put your own hosts in its `connect-src`.
+- **TURN credentials come from our server** (`GET /api/pmd/turn-credentials`). Your
+  server has to hand out credentials for a TURN server of yours, or
+  parties form only between players who can reach each other directly.
+- **Party signaling uses public Nostr relays that are not ours**
+  (`PARTY_SIGNALING_RELAYS` in
+  `src/app/features/multiplayer/config/signaling.config.ts`). You may keep
+  them or list your own.
+
+The assets carry their own licenses, and some of them forbid commercial use
+or grant no license at all. Read [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+before hosting a copy of any of them.
+
 ## License
 
 The **code and text written for this project** are licensed under the

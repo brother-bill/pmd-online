@@ -853,6 +853,15 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     apple_display: 'no cut found: the apples heap over the rim, so no line runs across',
     // Hearthside Kitchen (2026-11-24), judged on its box-cut panel.
     hearth_cupboard: 'no cut found: a tall dresser-cupboard drawn front-on, with no top face and no line across it',
+    // Brookstone Washroom (2026-11-24), judged on its box-cut panel.
+    brook_linen_cupboard: 'no cut found: a tall linen cupboard drawn front-on, its cap a thin molding with no top face',
+    // Chartroom Study (2026-11-24), judged on its box-cut panel: each is drawn front-on, so the
+    // measured cut sits 2 px down the rim and would stretch that sliver 8 to 16 times.
+    chart_map_table: 'no cut found: the map is drawn as a shallow band on the front-on table, too thin for a 2-row top',
+    chart_map_chest: 'no cut found: a low chest of drawers drawn front-on, with no top face',
+    chart_bookcase_corner: 'no cut found: a corner case drawn front-on, with no top face and no line across it',
+    // Emberglow Parlor (2026-11-24): the audit proposes no cut for it.
+    ember_side_table: 'no cut found: a small round table whose 14 px picture is less than a cell of top face, the oval top and its rim in one band',
 };
 
 // ─── the report ───

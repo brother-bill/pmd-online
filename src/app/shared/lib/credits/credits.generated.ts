@@ -1988,6 +1988,138 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Furniture for the Brookstone Washroom set (2026-11-24): a tub screen, a water heater, a stone stool, a linen cupboard, a bench, a wall shelf, a frosted window, a sconce, a bath mat and a soap dish"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Brook_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/brook.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Chartroom Study set (2026-11-24): a captain's chair, a map table, a map chest, a corner bookcase, a ship's lantern, a compass rug, a spyglass and an inkstand"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model (the set board's crop for the flat compass rug); some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Chart_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/chart.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Snug Burrow set (2026-11-24): a nightstand, a foot bench, a headboard shelf, a peg rail, a chair, a quilted cushion, a wall sconce, curtains, a bedside clock and a book stack"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Burrow_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/burrow.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Emberglow Parlor set (2026-11-24): a chimney breast, a log hoop, a side table, a tufted cushion, a piano bench, a floor lamp, a candle sconce, drapes and photo frames"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model (the set board's crop for the flat drapes); some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "9"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Ember_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/ember.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Spinda's Café furniture, kitchen stations and stove"
                                 }
                             ],
@@ -2182,6 +2314,39 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The tab icon's Psyduck image, which every tab and app icon is cut from"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Made by the project's owner with an AI image tool, as the owner recalls. The tool and the date are not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "scripts/assets/favicon-source.png in this repository, under \"Third-party material in this repository\" below"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -2330,6 +2495,138 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "models/hearth_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/hearth.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Brookstone Washroom set's furniture (2026-11-24): every new piece but the frosted window and the bath mat"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/brook_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/brook.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Chartroom Study set's furniture (2026-11-24): every new piece but the compass rug"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "7"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/chart_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/chart.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Snug Burrow set's furniture (2026-11-24): every new piece but the curtains"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "9"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/burrow_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/burrow.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Emberglow Parlor set's furniture (2026-11-24): every new piece but the drapes"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/ember_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/ember.json"
                                         }
                                     ]
                                 }
@@ -2513,7 +2810,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "The tab icon: favicons, the Apple touch icon, the Android icons and the source they are cut from"
+                                    "text": "The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck image the tile's face is cropped from"
                                 }
                             ],
                             "fields": [
@@ -2521,7 +2818,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "public/favicon.ico, public/favicon-*.png, public/apple-touch-icon.png, public/android-chrome-*.png, scripts/assets/favicon-source.png, docs/favicon/"
+                                            "text": "public/favicon.ico, public/favicon-*.png, public/apple-touch-icon.png, public/android-chrome-*.png, scripts/assets/favicon-tile.png, scripts/assets/favicon-source.png, docs/favicon/"
                                         }
                                     ]
                                 },
@@ -2529,7 +2826,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Source and terms",
                                     "value": [
                                         {
-                                            "text": "A crop of a Psyduck sprite. Which copy it was taken from is not recorded: SpriteCollab's (CC BY-NC 4.0) or the original game's. No license is established for it"
+                                            "text": "An image the project's owner made with an AI image tool, as the owner recalls; the tool and the date are not recorded (it is in the \"Generated art\" table above). Cropped and set on a teal tile with a gold rim by scripts/generate-favicons.sh. No third-party artist. It depicts Psyduck, a Pokémon character whose rights belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the game"
                                         }
                                     ]
                                 }

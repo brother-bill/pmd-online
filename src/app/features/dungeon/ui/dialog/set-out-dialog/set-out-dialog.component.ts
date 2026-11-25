@@ -1808,10 +1808,20 @@ export class SetOutDialogComponent {
         this.handbook.openJournal(section).catch(this.crashReports.reportRejection('SetOutDialog.openWiki'));
     }
 
+    /**
+     * The last Play Together's lazy load and open, settled either way. The
+     * party dialog is its own chunk, so the open lands whenever that module
+     * graph has loaded, which under a loaded test run is well past any poll's
+     * window; a spec awaits this instead of polling for the open.
+     */
+    protected playTogetherOpened: Promise<void> = Promise.resolve();
+
     /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */
     protected openPlayTogether(): void {
-        import('../../../../multiplayer/ui/dialog/party-dialog/party-dialog.component')
-            .then(m => this.dialogs.open(m.PartyDialogComponent))
+        this.playTogetherOpened = import('../../../../multiplayer/ui/dialog/party-dialog/party-dialog.component')
+            .then(m => {
+                this.dialogs.open(m.PartyDialogComponent);
+            })
             .catch(this.crashReports.reportRejection('SetOutDialog.openPlayTogether'));
     }
 

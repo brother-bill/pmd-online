@@ -137,6 +137,37 @@ export const CAMP_3D = {
         maxDistance: 15,
     },
     /**
+     * The opening shot (owner 2026-11-24, option B of the door ticket): the
+     * camp opens on one picture that holds the leader and the front of the
+     * player's home together, zoomed out as needed up to the camera's
+     * `maxDistance`, and hands back to the usual follow at the leader's
+     * first step (`camp3dOpeningShot`, `StageSetCamera.openOn`). Where the
+     * start framing round the leader already holds both, there is no cut.
+     *
+     * - `leaderHeight`: how tall the leader's billboard is held to be, world
+     *   units, so its head is in the shot as well as its feet.
+     * - `doorstep`: how far in front of the door line the shot holds the
+     *   ground, world units (two yard cells), so the path to the door shows.
+     * - `firstStep`: how far (world units) the leader's feet move before
+     *   the shot hands back: a step, not a settle of the frame.
+     * - `pivotSamples` and `pivotSlack`: the shot's pivot is searched along
+     *   the view's depth, this many places over the points' depth and this
+     *   far past each end (world units), for the one that needs the least
+     *   distance.
+     * - `acrossSamples` and `acrossSlack`: and across it, this many places
+     *   this far either side of the points' middle (world units), for a lens
+     *   with no tree between it and the door (the Canyon, 2026-11-24).
+     */
+    opening: {
+        leaderHeight: 1.2,
+        doorstep: 1,
+        firstStep: 0.05,
+        pivotSamples: 81,
+        pivotSlack: 3,
+        acrossSamples: 9,
+        acrossSlack: 3,
+    },
+    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
@@ -936,7 +967,18 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 178,523 B (2026-11-24: the shared stage light rig,
+     * Measured 179,194 B (2026-11-25: the opening shot on the leader and
+     * the home's front, owner 2026-11-24, option B of the door ticket: the
+     * scene's hookup and `StageSetCamera.openOn`, its math in
+     * `lib/camp-opening-shot.ts`. `main` measured 179,096 B that morning
+     * and the branch 179,818 B; paid for by `camp3dEditorDistance` leaving
+     * for the editor's chunk as `Camp3dEditor.fitDistance`, which only a
+     * standing editor asks for. #1862's small decor then grew the measured
+     * home folders under it, and the yard fit's one call is what kept it
+     * under, 6 B under the ceiling. 178,719 B once #1864's haze and height
+     * mist merged beside it, which paid for themselves and more by moving
+     * the Snow's snowfall into a chunk of its own);
+     * 178,523 B (2026-11-24: the shared stage light rig,
      * `shared/lib/three/stage-look.ts`, which `CampLook` now composes,
      * parent #4819. +400 B over `main`'s 178,123 B that day. It was 406 B
      * over this ceiling on the older base it was written on, and the owner

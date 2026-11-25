@@ -96,6 +96,9 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...
   2026-11-24 a SwiftShader shot took about 13 minutes on the fleet box,
   nearly all of it the screenshot, and every 300 s wait failed, on `main`'s
   build too ([shrub-builds.md](shrub-builds.md#how-these-were-taken)).
+- `--structure=<tent|house|hero|dome|hut>` stands that home first (the
+  save's tier, house pick and hero), and `--time=<day|golden|night>` shoots
+  one time only ([house-door.md](house-door.md), the door's facing).
 - The script prints each shot's counts (grass blades, wild flowers, the
   foliage, pieces and fires) beside its file and writes them to
   `<outDir>/counts.json`, with the shot's mode (`motion`) and film time
@@ -190,3 +193,7 @@ before the freeze may show another frame of its Idle.
 ## Later tickets
 
 - [water.md](water.md): camp water at camp scale (after-water/).
+- [atmosphere.md](atmosphere.md): haze by time of day, height mist on
+  Medium and up, a sky that meets the haze (after-atmosphere/, with the
+  Forest's befores in before-atmosphere/).
+- [falls.md](falls.md): the Spring's falls move, with mist and foam at the foot (before-falls/, after-falls/).

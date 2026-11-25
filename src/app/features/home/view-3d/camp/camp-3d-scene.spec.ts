@@ -5,6 +5,7 @@ import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_GROUND_COVER_ROWS, groundCoverDrawBudget, type CampGroundCoverRow } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
@@ -28,9 +29,12 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
+import { camp3dEditorDistance } from './camp-3d-editor';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
+import * as Camp3dFallsChunk from './camp-3d-falls';
+import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type { CardRimUniforms } from './camp-3d-materials';
-import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
+import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
@@ -105,6 +109,16 @@ class HeadlessCamp3dScene extends Camp3dScene {
     /** The effects chunk, the module itself: no lazy load a spec could leave in flight. A spec awaits `vfxSettled`. */
     protected override loadVfx(): Promise<typeof Camp3dVfxChunk> {
         return Promise.resolve(Camp3dVfxChunk);
+    }
+
+    /** The Spring's falls, the module itself, for the same reason. A spec awaits `fallsSettled`. */
+    protected override loadFalls(): Promise<typeof Camp3dFallsChunk> {
+        return Promise.resolve(Camp3dFallsChunk);
+    }
+
+    /** The Snow's snowfall, the module itself, for the same reason. A spec awaits `snowfallSettled`. */
+    protected override loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
+        return Promise.resolve(Camp3dSnowfallChunk);
     }
 }
 
@@ -424,9 +438,15 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader', async () => {
-        const { scene, options } = build();
+    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
+        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
+        let x = 26;
+        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 1);
+        expect(scene.stageCamera.inOpening).toBe(true);
+        x = 28;
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -439,6 +459,40 @@ describe('Camp3dScene — on the heightfield', () => {
         expect((lens.z - feet.z) / Math.sin(pitch)).toBeCloseTo(up, 6);
         expect(up).toBeGreaterThanOrEqual(CAMP_3D.cameraClear.arm.minLength - 1e-6);
         expect(up).toBeLessThanOrEqual(startDistance + 1e-6);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
+    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
+        const { scene, options } = build();
+        await run(scene, 3);
+        const camera = scene.stageCamera;
+        expect(camera.inOpening).toBe(true);
+        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
+        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+        // Between the leader and the house, not on the leader.
+        const feet = options.field.toWorld(28, 300);
+        const door = options.field.toWorld(144, 136);
+        expect(camera.pivot.x).toBeGreaterThan(feet.x);
+        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        scene.dispose();
+    });
+
+    it('has no cut where there is no home to show', async () => {
+        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        scene.dispose();
+    });
+
+    it('hands back to the follow on a zoom, as on a step', async () => {
+        const { scene } = build();
+        await run(scene, 2);
+        const shot = scene.stageCamera.step(0, null).dist;
+        scene.stageCamera.zoomStep(1);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
         scene.dispose();
     });
 });
@@ -909,6 +963,115 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 });
 
+describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
+    const snow = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'snow' as const }), frame: () => ({ ...plotFrame(), terrainId: 'snow' as const }) },
+    };
+    const loadSnowfall = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadSnowfall(): Promise<unknown> }, 'loadSnowfall');
+
+    it('asks for the snowfall once on the Snow, and it falls under the light, setting and viewport standing when it lands', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build({ ...snow, graphics: graphicsPreset('high') });
+        await scene.snowfallSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        const points = three.getObjectByName('camp-3d-snowfall') as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        expect(points).toBeDefined();
+        await run(scene, 1);
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.setTimeOfDay('night');
+        scene.setGraphics(graphicsPreset('low'));
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
+    it('asks for none on a camp without snow', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build();
+        await scene.snowfallSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+
+    it('leaves the camp without snow, and standing, when the chunk fails', async () => {
+        loadSnowfall().mockRejectedValueOnce(new Error('offline'));
+        const { scene, three } = build(snow);
+        await scene.snowfallSettled();
+        await run(scene, 1);
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the Spring\'s falls', () => {
+    const spring = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'spring' as const }), frame: () => ({ ...plotFrame(), terrainId: 'spring' as const }) },
+    };
+    const loadFalls = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadFalls(): Promise<unknown> }, 'loadFalls');
+
+    it('asks for no falls chunk on Low or the software row; the first setting that draws them asks once', async () => {
+        const load = loadFalls();
+        const { scene, three } = build({ ...spring, graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.fallsSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-falls')).toBeUndefined();
+        scene.setGraphics(graphicsPreset('medium'));
+        scene.setGraphics(graphicsPreset('high'));
+        await scene.fallsSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(three.getObjectByName('camp-3d-falls')).toBeDefined();
+        scene.dispose();
+    });
+
+    it('asks for none on a camp with no ledge, at any setting', async () => {
+        const load = loadFalls();
+        const { scene } = build({ graphics: graphicsPreset('ultra') });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        expect(load).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+
+    it('draws them only while the ledge model stands and the setting allows: two draws, no shadow, none seen by GTAO', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const { scene, three } = build({
+            ...spring,
+            graphics: graphicsPreset('high'),
+            models: { registry: registryWith('scenery_spring_ledge'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        const group = three.getObjectByName('camp-3d-falls')!;
+        await vi.waitFor(() => expect(scene.counts().scenery.models).toBeGreaterThan(0));
+        expect(group.visible).toBe(true);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        const settings = graphicsPreset('high');
+        expect(passes(group as THREE.Scene, hidden, settings)).toEqual({ main: 2, shadow: 0, ao: 0 });
+        // The scene's clock: still under reduced motion (the spec's default).
+        tick!(5000);
+        for (const mesh of group.children as THREE.Mesh[]) expect((mesh.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(0);
+        scene.setReducedMotion(false);
+        tick!(6000);
+        for (const mesh of group.children as THREE.Mesh[]) expect((mesh.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(6);
+        scene.setGraphics(graphicsPreset('low'));
+        expect(group.visible).toBe(false);
+        scene.dispose();
+        expect(group.parent).toBeNull();
+    });
+
+    it('hides them while the ledge has no model: never a fall over bare ground', async () => {
+        const { scene, three } = build({ ...spring, graphics: graphicsPreset('high'), models: { registry: registryWith(), misses: new Set() } });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        expect(three.getObjectByName('camp-3d-falls')!.visible).toBe(false);
+        scene.dispose();
+    });
+});
+
 describe('Camp3dScene — video settings (#3531)', () => {
     it('applies a preset: render scale, fog at the draw distance, the cover\'s share and the trees\' split', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('ultra') });
@@ -918,7 +1081,9 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
         const fog = three.fog as THREE.Fog;
-        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42), 130 * 1.1]);
+        // The biome's fog at the draw distance, drawn in to golden hour's haze (the camp's default time).
+        const { near, far } = campAtmosphere('forest').golden;
+        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42) * near, 130 * 1.1 * far]);
         const ultra = scene.counts();
         expect(ultra.grass).toBeGreaterThan(0);
 
@@ -929,7 +1094,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));
-        expect([fog.near, fog.far]).toEqual([45 * 0.42, 45 * 1.1]);
+        expect([fog.near, fog.far]).toEqual([45 * 0.42 * near, 45 * 1.1 * far]);
         const low = scene.counts();
         expect(low.foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.35));
         expect(low.foliage.nearTrees + low.foliage.farTrees).toBeLessThanOrEqual(ultra.foliage.nearTrees + ultra.foliage.farTrees);
@@ -1131,7 +1296,8 @@ describe('Camp3dScene — the look', () => {
         expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.night.exposure);
         const hemi = three.children.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
         expect(hemi.intensity).toBe(CAMP_3D.look.times.night.hemiIntensity);
-        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.horizon).getHex());
+        // The fog is the night's haze, not its horizon.
+        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(campAtmosphere('forest').night.haze).getHex());
         expect(gpu.bakes.mock.calls.length).toBe(bakes + CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
         const internal = scene as unknown as { tint: THREE.Color };
         expect(internal.tint.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.actorTint).getHex());

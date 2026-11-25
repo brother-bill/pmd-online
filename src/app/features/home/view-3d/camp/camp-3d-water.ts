@@ -173,8 +173,8 @@ export function bakePondHeights(
     return { data, min, range };
 }
 
-/** `out` = the sRGB mix of two hex colours, `t` of the way to `b` (the look's own rule). */
-function mixInto(out: THREE.Color, a: number, b: number, t: number): THREE.Color {
+/** `out` = the sRGB mix of two hex colours, `t` of the way to `b` (the look's own rule); the falls mix theirs the same way. */
+export function mixWaterColour(out: THREE.Color, a: number, b: number, t: number): THREE.Color {
     const ch = (hex: number, shift: number) => ((hex >> shift) & 255) / 255;
     const mix = (shift: number) => ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t;
     return out.setRGB(mix(16), mix(8), mix(0), THREE.SRGBColorSpace);
@@ -291,13 +291,14 @@ export class CampPond {
         const u = this.uniforms;
         const night = look.nightShare;
         const sky = look.skyUniforms;
-        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow'] as const) (u[key].value as THREE.Color).copy(sky[key].value);
+        for (const key of ['uZenith', 'uHorizon', 'uGround', 'uGlow', 'uHaze'] as const) (u[key].value as THREE.Color).copy(sky[key].value);
+        u['uHazeBand'].value = sky.uHazeBand.value;
         (u['uSunDir'].value as THREE.Vector3).copy(sky.uSunDir.value);
         (u['uLightColor'].value as THREE.Color).copy(look.sun.color).multiplyScalar(look.sun.intensity / 3);
-        mixInto(u['uShallow'].value as THREE.Color, water.shallow, water.nightShallow, night);
-        mixInto(u['uDeep'].value as THREE.Color, water.deep, water.nightDeep, night);
-        mixInto(u['uFoam'].value as THREE.Color, water.foam, water.nightFoam, night);
-        mixInto(u['uShore'].value as THREE.Color, this.shore, CAMP_3D.water.nightShore, night);
+        mixWaterColour(u['uShallow'].value as THREE.Color, water.shallow, water.nightShallow, night);
+        mixWaterColour(u['uDeep'].value as THREE.Color, water.deep, water.nightDeep, night);
+        mixWaterColour(u['uFoam'].value as THREE.Color, water.foam, water.nightFoam, night);
+        mixWaterColour(u['uShore'].value as THREE.Color, this.shore, CAMP_3D.water.nightShore, night);
     }
 
     setTime(seconds: number): void {

@@ -454,7 +454,7 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
         rot: item.rot,
         heading,
         cut: { top: boxTop, bottom: Math.max(boxTop, box.h - box.feet) },
-        shadow: castsShadow(def) ? turnedShadow(centre, w, depth, heading) : null,
+        shadow: castsShadow(def, item) ? turnedShadow(centre, w, depth, heading) : null,
     };
 }
 
@@ -504,7 +504,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
             h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
             x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
             rot: item.rot, heading, surface: false,
-            shadow: castsShadow(def)
+            shadow: castsShadow(def, item)
                 ? turnedShadow(
                     { x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2 },
                     def.footprint.w * HOME_3D.cellWorld, def.footprint.h * HOME_3D.cellWorld, heading,
@@ -595,7 +595,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     }
 
     let shadow: Home3dCard['shadow'] = null;
-    if (castsShadow(def)) {
+    if (castsShadow(def, item)) {
         const blob = shadowBox(def, item, ORIGIN);
         const at = ground(grid, blob.x, blob.y);
         const footprint = rotatedFootprint(def, item.rot);

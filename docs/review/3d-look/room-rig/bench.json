@@ -1,0 +1,221 @@
+{
+ "note": "home3d.bench(3000, phaserParked), three runs a preset, house room, SwiftShader 640x360, fleet box 2026-11-25; rounds alternate before/after builds on a quiet box (the benches inside results*.json ran beside other load and are not comparable).",
+ "rounds": {
+  "before-1": {
+   "low": [
+    {
+     "fps": 52.3,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 52,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 52.3,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    }
+   ],
+   "medium": [
+    {
+     "fps": 31.9,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 29,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 28,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    }
+   ]
+  },
+  "after-1": {
+   "low": [
+    {
+     "fps": 50.6,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 51,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 52.3,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    }
+   ],
+   "medium": [
+    {
+     "fps": 29.1,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 27,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 27.7,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    }
+   ]
+  },
+  "before-2": {
+   "low": [
+    {
+     "fps": 51.7,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 53.7,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 53,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    }
+   ],
+   "medium": [
+    {
+     "fps": 32.4,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 28.3,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 27.6,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    }
+   ]
+  },
+  "after-2": {
+   "low": [
+    {
+     "fps": 48.3,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 49,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    },
+    {
+     "fps": 50.7,
+     "drawCalls": 22,
+     "bufferPx": {
+      "width": 480,
+      "height": 270
+     }
+    }
+   ],
+   "medium": [
+    {
+     "fps": 30.5,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 26.7,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    },
+    {
+     "fps": 27.3,
+     "drawCalls": 25,
+     "bufferPx": {
+      "width": 640,
+      "height": 360
+     }
+    }
+   ]
+  }
+ }
+}

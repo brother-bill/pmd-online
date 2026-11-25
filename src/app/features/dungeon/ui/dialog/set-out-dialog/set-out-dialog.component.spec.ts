@@ -760,10 +760,13 @@ describe('SetOutDialogComponent', () => {
         });
 
         it('X is Play Together, and the shoulders cycle the rail', async () => {
-            await openFree();
+            const { ref } = await openFree();
             const opened = vi.spyOn(service, 'open').mockImplementation(() => ({}) as never);
             pad('pmdSetOutPlayTogether', 'down');
-            await vi.waitFor(() => expect(opened).toHaveBeenCalled());
+            // The party dialog is a lazy chunk: wait on its load, not a poll's
+            // clock (a full run took longer than vi.waitFor's second, 2026-11-24).
+            await ref.componentInstance!['playTogetherOpened'];
+            expect(opened).toHaveBeenCalledTimes(1);
             expect((opened.mock.calls[0][0] as { name: string }).name).toContain('PartyDialogComponent');
 
             pad('pmdTabStripNext', 'down');
