@@ -174,6 +174,29 @@
     "preset": "high",
     "motion": true
   },
+  "camp-3d-garden-golden-start.jpg": {
+    "file": "camp-3d-garden-golden-start.jpg",
+    "terrain": "garden",
+    "time": "golden",
+    "distance": "start",
+    "dist": 8.5,
+    "grass": 244800,
+    "groundCover": 9384,
+    "wildFlowers": 0,
+    "foliage": {
+      "nearTrees": 559,
+      "farTrees": 2305,
+      "ferns": 32,
+      "bushes": 119,
+      "shrubs": 41,
+      "rocks": 69,
+      "contacts": 192
+    },
+    "pieces": 0,
+    "fires": 0,
+    "preset": "high",
+    "motion": true
+  },
   "camp-3d-cliff-day-start.jpg": {
     "file": "camp-3d-cliff-day-start.jpg",
     "terrain": "cliff",
