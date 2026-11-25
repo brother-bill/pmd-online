@@ -50,7 +50,7 @@ function ownModel(id: string, meanwhile?: string): FlatFurniture3d {
     return meanwhile ? { kind: 'model', modelId: id, meanwhile } : { kind: 'model', modelId: id };
 }
 
-/** The 62 flat rows, by furniture id, grouped as the parent plan sorts them. */
+/** The 64 flat rows, by furniture id, grouped as the parent plan sorts them. */
 export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     // Floor and rug: truly flat.
     tile_compass: FLAT,
@@ -70,6 +70,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     carpet_tidepool: FLAT,
     hearth_rag_rug: FLAT,
     brook_bath_mat: FLAT,
+    chart_compass_rug: FLAT,
     // Floor and rug: something stands in the art.
     picnic_blanket: ownModel('picnic_blanket'),
     flowerbed: ownModel('flowerbed'),
@@ -96,6 +97,7 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     hearth_hanging_lamp: ownModel('hearth_hanging_lamp'),
     brook_wall_shelf: ownModel('brook_wall_shelf'),
     brook_sconce: ownModel('brook_sconce'),
+    chart_ship_lantern: ownModel('chart_ship_lantern'),
     // Wall panels, thin: paper or cloth hung flat.
     wall_calendar: THIN,
     explorer_poster: THIN,

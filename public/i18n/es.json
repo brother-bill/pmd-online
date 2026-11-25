@@ -2846,7 +2846,15 @@
                 "brook_frosted_window": "Ventana esmerilada",
                 "brook_sconce": "Aplique de globo",
                 "brook_bath_mat": "Alfombrilla de baño",
-                "brook_soap_dish": "Jabonera"
+                "brook_soap_dish": "Jabonera",
+                "chart_captain_chair": "Silla de capitán",
+                "chart_map_table": "Mesa de mapas",
+                "chart_map_chest": "Cómoda de mapas",
+                "chart_bookcase_corner": "Librería de esquina",
+                "chart_ship_lantern": "Farol de barco",
+                "chart_compass_rug": "Alfombra rosa de los vientos",
+                "chart_spyglass": "Catalejo",
+                "chart_inkstand": "Tintero"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2856,7 +2864,8 @@
                 "spooky": "Salón encantado",
                 "winter": "Refugio invernal",
                 "hearth": "Cocina del hogar",
-                "brook": "Baño de piedra del arroyo"
+                "brook": "Baño de piedra del arroyo",
+                "chart": "Estudio de mapas"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2866,7 +2875,8 @@
                 "spooky": "ahora un silencio cae sobre la sala",
                 "winter": "ahora nieva a la luz de las velas",
                 "hearth": "ahora la sala brilla como al alba y todos se quedan",
-                "brook": "ahora flotan pompas de jabón y todos descansan"
+                "brook": "ahora flotan pompas de jabón y todos descansan",
+                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -3052,7 +3062,8 @@
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
                     "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
                     "hearth": "La cocina ya está completa. Ya huele a algo rico.",
-                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera."
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
+                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",

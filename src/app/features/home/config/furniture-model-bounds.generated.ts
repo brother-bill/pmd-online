@@ -288,4 +288,11 @@ export const FURNITURE_MODEL_BOUNDS: Readonly<Record<string, FurnitureModelBound
     brook_soap_dish: { min: [-0.5, 0, -0.364], max: [0.5, 0.349, 0.364] },
     brook_wall_shelf: { min: [-0.5, 0, -0.115], max: [0.5, 0.413, 0.115] },
     brook_sconce: { min: [-0.291, 0, -0.197], max: [0.291, 1, 0.197] },
+    chart_captain_chair: { min: [-0.472, 0, -0.378], max: [0.472, 1, 0.378] },
+    chart_map_table: { min: [-0.5, 0, -0.5], max: [0.5, 0.45, 0.5] },
+    chart_map_chest: { min: [-0.5, 0, -0.257], max: [0.5, 0.566, 0.257] },
+    chart_bookcase_corner: { min: [-0.357, 0, -0.355], max: [0.357, 1.121, 0.355] },
+    chart_spyglass: { min: [-0.5, 0, -0.184], max: [0.5, 0.535, 0.184] },
+    chart_inkstand: { min: [-0.5, 0, -0.423], max: [0.5, 0.599, 0.423] },
+    chart_ship_lantern: { min: [-0.308, 0, -0.203], max: [0.308, 1, 0.203] },
 };

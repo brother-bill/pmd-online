@@ -32,7 +32,8 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook';
+export type FurnitureSetId =
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -199,6 +200,37 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         ],
         minPieces: 14,
         effects: { ambience: 'sparkles', mood: 'restful' },
+    },
+    {
+        // Chartroom Study (art-order/chart.json): 20 pieces, 12 existing and 8 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'chart',
+        nameKey: 'story.home.sets.chart',
+        effectKey: 'story.home.set-effects.chart',
+        members: [
+            'extra_desk_writing',
+            'chart_captain_chair',
+            'chart_map_table',
+            'chart_map_chest',
+            'bookcase_wide',
+            'chart_bookcase_corner',
+            'explorer_scrolls',
+            'explorer_globe',
+            'explorer_compass',
+            'extra_grandfather_clock_2',
+            'extra_fireplace_small',
+            'glass_lamp',
+            'chart_ship_lantern',
+            'chart_compass_rug',
+            'explorer_map',
+            'explorer_poster',
+            'wall_star_chart',
+            'chart_spyglass',
+            'chart_inkstand',
+            'extra_succulent',
+        ],
+        minPieces: 14,
+        effects: { mood: 'solemn', light: 'candle' },
     },
 ];
 

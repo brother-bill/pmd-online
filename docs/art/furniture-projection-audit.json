@@ -10,23 +10,23 @@
     "f": "aspect"
   },
   "summary": {
-    "rows": 375,
-    "ok": 354,
+    "rows": 383,
+    "ok": 360,
     "fixAnchor": 0,
-    "newArt": 21,
+    "newArt": 23,
     "byRule": {
       "width": 0,
       "shallow": 3,
       "feet-gap": 3,
       "angled": 7,
-      "one-box": 13,
+      "one-box": 15,
       "aspect": 5
     }
   },
   "kinds3d": {
-    "floor-decal": 76,
-    "wall-decal": 38,
-    "card": 205,
+    "floor-decal": 77,
+    "wall-decal": 39,
+    "card": 211,
     "box": 32,
     "turnaround": 24
   },
@@ -406,6 +406,14 @@
     {"id":"brook_frosted_window","label":"Frosted Window","sheet":"Brook_Frosted_Window.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"brook_sconce","label":"Globe Sconce","sheet":"Brook_Sconce.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"brook_bath_mat","label":"Bath Mat","sheet":"Brook_Bath_Mat.None","layer":"rug","footprint":{"w":2,"h":1},"rotations":2,"art":{"w":32,"h":16},"frame":{"w":48,"h":24},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×16 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×16 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"floor-decal"},
-    {"id":"brook_soap_dish","label":"Soap Dish","sheet":"Brook_Soap_Dish.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":8},"frame":{"w":24,"h":12},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"}
+    {"id":"brook_soap_dish","label":"Soap Dish","sheet":"Brook_Soap_Dish.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":8},"frame":{"w":24,"h":12},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"chart_captain_chair","label":"Captain's Chair","sheet":"Chart_Captain_Chair.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":20},"frame":{"w":24,"h":30},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"chart_map_table","label":"Map Table","sheet":"Chart_Map_Table.None","layer":"object","footprint":{"w":2,"h":2},"rotations":4,"art":{"w":32,"h":22},"frame":{"w":48,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","floorTop":{"crop":{"x":2,"y":13,"w":44,"h":1},"sourceSha256":"72a386499b504283b7c70f95f0b06570fce208eca912d665fad946a0d002cec7","opaquePixels":44,"draw":{"x":0,"y":0,"w":32,"h":32}},"boxTopProposed":2},
+    {"id":"chart_map_chest","label":"Map Chest","sheet":"Chart_Map_Chest.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":18},"frame":{"w":48,"h":27},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×18 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 1×2 cells but draws the rot-0 picture at 32×18 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"card","boxTopProposed":2},
+    {"id":"chart_bookcase_corner","label":"Corner Bookcase","sheet":"Chart_Bookcase_Corner.None","layer":"object","footprint":{"w":1,"h":1},"rotations":4,"art":{"w":16,"h":26},"frame":{"w":24,"h":39},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":2},
+    {"id":"chart_ship_lantern","label":"Ship's Lantern","sheet":"Chart_Ship_Lantern.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
+    {"id":"chart_compass_rug","label":"Compass Rug","sheet":"Chart_Compass_Rug.None","layer":"rug","footprint":{"w":3,"h":2},"rotations":2,"art":{"w":48,"h":32},"frame":{"w":72,"h":48},"findings":[{"rule":"one-box","rot":1,"detail":"rot 1 stands on 2×3 cells but draws the rot-0 picture at 48×32 (sticks out sideways) — needs its own rot-1 view"}],"fix":null,"verdict":{"kind":"new-art","reason":"(e) one art box for every rotation: rot 1 stands on 2×3 cells but draws the rot-0 picture at 48×32 (sticks out sideways) — needs its own rot-1 view"},"kind3d":"floor-decal"},
+    {"id":"chart_spyglass","label":"Spyglass","sheet":"Chart_Spyglass.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"chart_inkstand","label":"Inkstand","sheet":"Chart_Inkstand.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":10},"frame":{"w":24,"h":15},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"}
   ]
 }

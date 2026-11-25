@@ -5081,7 +5081,15 @@
                 "brook_frosted_window": "Frosted Window",
                 "brook_sconce": "Globe Sconce",
                 "brook_bath_mat": "Bath Mat",
-                "brook_soap_dish": "Soap Dish"
+                "brook_soap_dish": "Soap Dish",
+                "chart_captain_chair": "Captain's Chair",
+                "chart_map_table": "Map Table",
+                "chart_map_chest": "Map Chest",
+                "chart_bookcase_corner": "Corner Bookcase",
+                "chart_ship_lantern": "Ship's Lantern",
+                "chart_compass_rug": "Compass Rug",
+                "chart_spyglass": "Spyglass",
+                "chart_inkstand": "Inkstand"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5091,7 +5099,8 @@
                 "spooky": "Haunted Parlor",
                 "winter": "Winter Lodge",
                 "hearth": "Hearthside Kitchen",
-                "brook": "Brookstone Washroom"
+                "brook": "Brookstone Washroom",
+                "chart": "Chartroom Study"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5101,7 +5110,8 @@
                 "spooky": "a hush falls over the room now",
                 "winter": "snow falls by candlelight here now",
                 "hearth": "the room glows like morning, and everyone lingers now",
-                "brook": "soap bubbles drift here, and everyone rests now"
+                "brook": "soap bubbles drift here, and everyone rests now",
+                "chart": "the room glows by candlelight, and everyone keeps still and quiet now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5287,7 +5297,8 @@
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
                     "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
                     "hearth": "The kitchen is all here now. Something smells good already.",
-                    "brook": "The washroom is all here now. I could soak in that tub all afternoon."
+                    "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
+                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",
