@@ -48,13 +48,22 @@ the next job needs.
 
 The chunk went from 106,696 B to 108,594 B gzip, under the 120,000 B cap.
 
-## Checks (on the final tree)
+## Merge with main
+
+`origin/main` (a37ed0880) was merged in: the shared light rig
+(`shared/lib/three/stage-look.ts`, #4819) and the room and yard on it
+(#1859, ACES). Nothing the Colosseum view imports changed. The probe was
+re-run on the merged build: the fighters' masks match the committed `after`
+set pixel for pixel, and its numbers agree within 0.004. Doc 80 §5 now says
+why this view stays off the rig's ACES.
+
+## Checks (on the merged tree)
 
 - `pnpm run test:dir src/app/features/colosseum`: 43 files, 480 tests passed,
   including `colosseum-3d-chunk.spec.ts`'s cap.
 - `pnpm run lint`: exit 0 (no warnings in the touched files).
 - `pnpm run typecheck`: exit 0, all five projects.
-- `pnpm run test`: exit 0, 1664 files passed.
+- `pnpm run test`: exit 1: 1669 of 1671 files and 31,358 tests passed; 3 tests in 2 files failed, both outside this change and failing on origin/main a37ed0880 too (the diff touches only `features/colosseum`, docs and the probe script, so every input those specs read is main's): `furniture-sets.config.spec.ts` (the Wares set slots' pool vs `WARES_CATALOG`) and `shop.config.spec.ts` (two scroll-rotation tests; `hearth_work_table` has no scroll source).
 - The fleet e2e guard ran `e2e/tests/colosseum-solo.spec.ts` and
   `e2e/tests/colosseum-reload.spec.ts`: 2 passed (1.1 min).
 - `pnpm run lint:spelling`: clean.
