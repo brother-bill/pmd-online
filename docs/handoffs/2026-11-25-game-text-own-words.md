@@ -80,7 +80,9 @@ as in a community IQ FAQ. Neither text was covered by the GPL grant.
 - `pnpm run lint`: exit 0. A `--no-cache` eslint over the touched files
   found nothing new.
 - After the accuracy pass: `pnpm run test:dir` on `shared/lib/pokemon-data`
-  is 214 green, with the new engine-accuracy spec.
+  is 214 green, with the new engine-accuracy spec. Typecheck and lint exit 0,
+  and the full `pnpm run test` is green: 1,678 of 1,678 files, 31,522 passed
+  and 17 skipped.
 - First pass: `pnpm run test:dir` on `shared/lib/pokemon-data` (211), `move-details`
   (24), `features/wiki` (208), `features/multiplayer/lib` (1,111) and
   `i18n-keys.spec.ts` (28): all green.
