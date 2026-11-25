@@ -6,11 +6,14 @@ exposed through the custom domain `assets.tahatime.com`. **Both dev and prod loa
 (`assetBaseUrl` in `src/environments/environment*.ts`), so dev always
 exercises the exact serving path prod uses.
 
-There is no local asset folder anymore. The old
+There is no local asset folder in the dev setup anymore. The old
 `apps/pmd-online/local-assets/` setup is retired (its dev-nginx location and
-docker bind mount are vestigial). Raw asset *sources* for regeneration live
-outside the repo at `~/pokemon-assets` (SpriteCollab, PMDODump, generator
-scripts).
+docker bind mount are vestigial). The asset tree is produced outside this app
+by the asset tools, **pmd-asset-tools** (a separate repository, not public
+yet), from the public SpriteCollab and PMDODump repositories:
+[asset-pipeline.md](asset-pipeline.md). The one build that reads a local
+folder is the community build, from `/assets-local` on its own origin
+([community-build.md](community-build.md)).
 
 Attribution sidecars ship with the client under `/asset-attribution/` and are
 linked from `/wiki#credits`. The [inventory and publishing procedure](asset-attribution.md)
@@ -58,9 +61,10 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
 
 - **Replacing an existing key needs a purge** of the replaced URLs: the
   tahatime.com zone → Caching → Purge → Custom Purge by URL. Without one the
-  edge serves the old bytes for up to 30 days. `cdn.upload` names each
-  replaced object that still serves the old copy, and step 5 of
-  [the asset pipeline](asset-pipeline.md) says the same. After a purge a
+  edge serves the old bytes for up to 30 days. The operator's publishing
+  step names each replaced object that still serves the old copy, and
+  [the asset pipeline](asset-pipeline.md#an-upstream-update-step-by-step-operator)
+  says the same. After a purge a
   browser keeps the old copy for up to an hour, then shows it once more
   while it revalidates.
 - **A new key needs no purge**, because a miss is never cached.
@@ -73,35 +77,55 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
 
 ## Pointing the game somewhere else (`?assets=`)
 
-Assets are generated outside the repo and uploaded by hand, so there is a
-window where a sheet exists only on the generator's machine. The override
-closes it — the game can be pointed at a staging server and judged before
-anything is published:
+The asset tools build the tree outside this app, so there is a window where
+a sheet exists only on the machine that built it. The override closes it:
+the game can be pointed at a local server and judged before anything is
+published. The server is the asset tools' `serve-staging.sh`, on port 8788.
+From a pmd-asset-tools checkout:
 
 ```bash
-cd ~/pokemon-assets
-pipeline/bin/ingest.sh icon objects beam   # staging/ gets PNG + JSON + manifest
-pipeline/bin/serve-staging.sh              # http://localhost:8788, CORS *
-# then, in the game:
-#   http://localhost:4201/?assets=http://localhost:8788
+# Operator: the staged tree
+pipeline/bin/ingest.sh icon objects beam    # pipeline/staging/ gets PNG + JSON + manifest
+pipeline/bin/serve-staging.sh               # http://localhost:8788, CORS *
+
+# Anyone: a community pack (community-build.md)
+uv run --locked pipeline/bin/community-pack
+PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://localhost:8788
+```
+
+Then, with the dev server running here (`pnpm run dev`), open:
+
+```text
+http://localhost:4201/?assets=http://localhost:8788
 ```
 
 - `?assets=<base>` persists to **localStorage `pmd-asset-base`** and is read
-  once at boot by `AssetService` — the one URL joiner, so nothing escapes it.
+  once at boot by `AssetService`
+  ([`asset.service.ts`](../src/app/core/services/asset.service.ts),
+  `resolveAssetBase`), the one URL joiner, so nothing escapes it.
   Persisting is the point: a reload, and the scene transitions that follow
-  one, keep pointing at the staging server.
-- `?assets=` (empty value) clears it. So does the "clear & reload" link the
-  F3 debug menu shows in its header whenever an override is in force — it is
-  stated there precisely *because* it survives the URL, and judging the wrong
-  assets for an afternoon is the failure mode.
-- **Dev builds and `?debug` only.** A production build without `?debug`
-  ignores the parameter *and* any stored value, checked before the storage
-  read: the key can outlive the session that set it, on an origin a real
-  player later visits, and a stale `localhost:8788` would mean a game with no
-  art at all. `asset.service.spec.ts` pins that.
+  one, keep pointing at the local server.
+- `?assets=` (empty value) clears it. So does the "Clear and reload" button the
+  Dev tools hub (F3) shows in its header whenever an override is in force.
+  It is stated there precisely *because* it survives the URL, and judging
+  the wrong assets for an afternoon is the failure mode.
+- **The dev server, or the developer flag, only.** Any other build (the
+  production, e2e and community builds alike) honors the override only when
+  the page is opened with `?dev` (or its alias `?debug`):
+  `http://localhost:4201/?dev&assets=http://localhost:8788`. Without the
+  flag it ignores the parameter *and* any stored value, checked before the
+  storage read: the key can outlive the session that set it, on an origin a
+  real player later visits, and a stale `localhost:8788` would mean a game
+  with no art at all. `asset.service.spec.ts` pins that.
+- The override changes the whole asset base, with no per-file fallback to
+  the CDN, so the served folder must hold everything the scenes you visit
+  load, not only the files you are judging.
 - `serve-staging.sh` sends `Access-Control-Allow-Origin: *`, the same
   wildcard the bucket policy uses and for the same reason (below), so no
-  per-origin setup is needed for the staging server either.
+  per-origin setup is needed for the local server either.
+- The scripts in this app that read the asset tree (audits, generators)
+  take the same server through `ASSET_BASE_URL`, not through `?assets=`:
+  [scripts/README.md](../scripts/README.md#pointing-scripts-at-a-local-asset-folder).
 
 ## CORS — how it works
 
