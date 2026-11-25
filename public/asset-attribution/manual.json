@@ -13178,6 +13178,86 @@
       ],
       "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Snug Burrow furniture set, docs/art/furniture-sets-2026-11/art-order/burrow.json; task ids in art-order/provenance/burrow.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task a1e7e269-ceb9-4f4f-bd1d-b34ca3d144d0, 5 credits), then image_to_3d v3.1 (master task 8aae1f17-9e8b-4260-b2a9-24e57d858d54; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,195 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/burrow.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive burrow_book_stack.glb burrow_book_stack --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,423/4,497/8,195 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
       "sha256": "2d122a28e206ea5dde67b7351a7eb55ab2b1beb70965ef9b298976833306e6d4"
+    },
+    {
+      "path": "models/ember_chimney_breast.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 1ff8be9d-1652-434e-afda-418661b99aca, 5 credits), then image_to_3d v3.1 (master task cbb3a153-0146-4c58-9aa7-39286816eff2; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,730 triangles). Yawed -90 (front turned from +X to +Z); back flattened at z=-0.125; scaled 1.3,1,0.6 (width 1.3, depth 0.6). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_chimney_breast.glb ember_chimney_breast --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,730/11,730 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8af91927ca10b35e3d82a2d7bdf979e75542126dbdefeff7025ddf220f723241"
+    },
+    {
+      "path": "models/ember_log_hoop.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 8e73b9d9-b0c8-45c3-ab77-d45b6b0135b1, 5 credits), then image_to_3d v3.1 (master task bd7c47b7-82e7-4332-ab2b-26ebed4ea42b; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 8,998 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_log_hoop.glb ember_log_hoop --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,218/4,498/8,998 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "f27f3bc0ad72ac2943562c508222e6b46aa0c5934501cd8ad0deb05c3d5cb3a0"
+    },
+    {
+      "path": "models/ember_side_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 28d77ab0-86fc-483c-a039-5042f62184b9, 5 credits), then image_to_3d v3.1 (master task 243e7f90-efb1-40fd-ae40-9b598e7306fc; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,452 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_side_table.glb ember_side_table --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,500/9,452 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "1142017639ea13cc87522595b8bbf8844a34d4d926efb0d4fc4aebbf10869b24"
+    },
+    {
+      "path": "models/ember_floor_cushion.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ee333000-bc70-4e9b-966f-585ab446c6e0, 5 credits), then image_to_3d v3.1 (master task 9435ed05-e1a6-4789-833e-311913ba7092; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,574 triangles). Yawed -90 (front turned from +X to +Z); height scaled 0.76. The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_floor_cushion.glb ember_floor_cushion --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,199/4,500/9,574 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6cbea3d8f1daba4a4ad28c7927cef12be5a993ec91cb0f5e423275210d45bf19"
+    },
+    {
+      "path": "models/ember_piano_bench.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 49b5deee-038b-4962-a369-35e2ada3dbc4, 5 credits), then image_to_3d v3.1 (master task 1ac37a80-be35-4c4f-a537-35f44beefe3d; face_limit 12000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 11,590 triangles). Yawed -90 (front turned from +X to +Z); scaled 1.12,0.85,1 (width 1.12, height 0.85). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_piano_bench.glb ember_piano_bench --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4,000/11,590/11,590 triangles (the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eed5d3f672adaf52e671f4ac7860b7bbc9308bb361f9e878f73fcd0160802c79"
+    },
+    {
+      "path": "models/ember_floor_lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 872cb551-dc90-42ee-a764-515171ea6b1c, 5 credits), then image_to_3d v3.1 (master task 300e5566-4570-4d3b-9819-ed70eeeea403; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,458 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_floor_lamp.glb ember_floor_lamp --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,458 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "31c482b3e7cd59e3993a892da1d34a35a2321332223a4c71bd396d2141c4d728"
+    },
+    {
+      "path": "models/ember_sconce.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 629a4155-5c0f-436d-aa78-040949fb3ed5, 5 credits), then image_to_3d v3.1 (master task ab1b816a-7bff-41e5-bc13-7962d26f0d35; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,712 triangles). Yawed -90 (front turned from +X to +Z); depth scaled 0.6. The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_sconce.glb ember_sconce --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,200/4,500/9,712 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7e8cfdc082518ad02f4cc0cd2119b0fc6360be9c1f210d443206058020528cf2"
+    },
+    {
+      "path": "models/ember_photo_frames.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeler"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-24 with Tripo3D (the Emberglow Parlor furniture set, docs/art/furniture-sets-2026-11/art-order/ember.json; task ids in art-order/provenance/ember.json): the piece's art-order prompt drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ecf9a270-9372-4e5c-ac55-01c614d3029e, 5 credits), then image_to_3d v3.1 (master task f68843eb-2532-4626-884d-2f5215a84eda; face_limit 10000, geometry standard, texture v3.5 standard, delight on, PBR off; 30 credits; master 9,244 triangles). Yawed -90 (front turned from +X to +Z). The master's colors were then palette-baked to the set's materials (art-order/ember.json, the palette in furniture-palette.config.ts) before the tiers were derived. Tiers derived with `pnpm run models:tiers derive ember_photo_frames.glb ember_photo_frames --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1,298/4,500/9,244 triangles (the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "95a60f4d723cb85db0e7b18ff13f87537a03187086273a5b3be1cfaaa03787af"
     }
   ]
 }

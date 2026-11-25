@@ -640,6 +640,7 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     brook: 'Brookstone Washroom',
     chart: 'Chartroom Study',
     burrow: 'Snug Burrow',
+    ember: 'Emberglow Parlor',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     cottage: 'fireflies drift here now',
@@ -652,6 +653,7 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     brook: 'soap bubbles drift here, and everyone rests now',
     chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
     burrow: 'moonlight fills the room, and everyone dozes off now',
+    ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
 export const FURNITURE_SET_TABLE: WikiTable = {

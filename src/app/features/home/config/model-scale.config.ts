@@ -169,6 +169,9 @@ export const MODEL_SCALE_EXCEPTIONS: Readonly<Partial<Record<string, string>>> =
     tent: 'the footprint (3 × 2 cells) holds the square tent file only at 0.87 L; a tent the leader walks into wants a 3 × 3 footprint, or a re-export wider than deep',
     // A 2 x 1 stall (1 x 0.5 world units) whose file is nearly as deep as wide: its depth holds it at 0.64 L.
     market_stall: 'the footprint (2 × 1 cells) holds the deep stall file only at 0.64 L; a stall a keeper stands behind wants a 2 × 2 footprint, or a re-export a third as deep as wide',
+    // Emberglow Parlor's chimney breast hangs on the wall at its picture's 2.5 cells, from the fireplace's
+    // mantel to the ceiling (art-order/ember.json); the room hangs a wall model at its picture's height.
+    ember_chimney_breast: 'a wall piece that rises from the fireplace to the ceiling: it hangs at its picture\'s 2.5 cells (1.33 L), over the leader\'s head by design, never standing on the floor',
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`scenery:canyon/dead-tree-${n}`, DEAD_TREE])),
 };
 

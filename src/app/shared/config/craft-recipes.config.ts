@@ -781,6 +781,14 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     piece('burrow_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
     piece('burrow_curtains', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['scissors']),
     piece('burrow_book_stack', 'table', [{ itemId: 'paper', qty: 1 }], []),
+
+    // ─── Emberglow Parlor (2026-11-24) ───
+    // The set's four crafted NEW pieces (docs/art/furniture-sets-2026-11,
+    // art-order/ember.json), each on the station the approved set names.
+    piece('ember_log_hoop', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'wood', qty: 2 }], ['tongs']),
+    piece('ember_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'dye', qty: 1 }], ['needle']),
+    piece('ember_drapes', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
+    piece('ember_photo_frames', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
 ];
 
 /**

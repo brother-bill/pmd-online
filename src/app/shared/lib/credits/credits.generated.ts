@@ -2087,6 +2087,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Furniture for the Emberglow Parlor set (2026-11-24): a chimney breast, a log hoop, a side table, a tufted cushion, a piano bench, a floor lamp, a candle sconce, drapes and photo frames"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model (the set board's crop for the flat drapes); some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "9"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Ember_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/ember.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Spinda's Café furniture, kitchen stations and stove"
                                 }
                             ],
@@ -2561,6 +2594,39 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "models/burrow_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/burrow.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Emberglow Parlor set's furniture (2026-11-24): every new piece but the drapes"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/ember_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/ember.json"
                                         }
                                     ]
                                 }

@@ -66,6 +66,8 @@ export const FURNITURE_3D_HEIGHTS = {
         pokeball_cushion: 0.25,
         yarn_cushion: 0.25,
         burrow_floor_cushion: 0.25,
+        // Emberglow Parlor's tufted floor cushion (art-order/ember.json), held as `cushion` is.
+        ember_floor_cushion: 0.25,
         weeds: 0.5,
         weeds_clover: 0.5,
     } as Readonly<Partial<Record<string, number>>>,
