@@ -110,7 +110,7 @@ const CELL = 16;
  * written as a pair, the earlier on the left and this run's on the right:
  * `<view>-<preset>-<time>-before-after.jpg`.
  */
-/** `PROBE_BENCH=low,medium`: the room's presets to bench after its captures, three runs of `PROBE_BENCH_MS` each. */
+/** `PROBE_BENCH=low,medium`: the presets to bench the camp and the room at after each one's captures, three runs of `PROBE_BENCH_MS` each. */
 const BENCH = (process.env.PROBE_BENCH || '').split(',').filter(Boolean);
 const BENCH_MS = Number(process.env.PROBE_BENCH_MS || 3000);
 const COMPARE = process.env.PROBE_COMPARE ? path.resolve(process.env.PROBE_COMPARE) : null;
@@ -700,6 +700,17 @@ if (process.argv[2] === '--table') {
         results.camp = camp;
         for (const preset of PRESETS) {
             camp.presets[preset] = await runPreset(page, 'camp', 'camp3d', preset, TIMES.camp, YARD, yardIds, await campClient(page, origin));
+            await saveResults(results);
+        }
+        // `PROBE_BENCH=low,medium`: the camp's frame rate at each preset too (`camp3d.bench`), Phaser parked, on this box.
+        for (const preset of BENCH) {
+            await pinPreset(page, 'camp3d', preset);
+            await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay('day'));
+            await drawn(page, 'camp3d', SETTLE);
+            const runs = [];
+            for (let i = 0; i < 3; i++) runs.push(await page.evaluate(ms => window.__pmdTestApi.camp3d.bench(ms, true), BENCH_MS));
+            (camp.bench ??= {})[preset] = runs;
+            console.log('camp bench', preset, JSON.stringify(runs));
             await saveResults(results);
         }
         await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay(null));

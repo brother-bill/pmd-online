@@ -1271,7 +1271,8 @@ export class Camp3dViewComponent implements OnInit {
         let gone = false;
         void import('./camp-3d-probe').then(
             chunk => {
-                if (!gone) uninstall = chunk.installCampProbe(this);
+                // Its members, private here, are read there by name (`CampProbeView`).
+                if (!gone) uninstall = chunk.installCampProbe(this as unknown as Parameters<typeof chunk.installCampProbe>[0]);
             },
             () => undefined,
         );

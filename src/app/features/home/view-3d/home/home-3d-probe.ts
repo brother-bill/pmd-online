@@ -1,9 +1,14 @@
+import type { Signal } from '@angular/core';
+
+import type { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import type { SceneService } from '../../../../core/services/scene/scene.service';
 import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { LookSwitches, pinnedTownLight, type LookTarget } from '../../../../shared/lib/three/look-switches';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import type { Home3dActorClearance, Home3dScene } from './home-3d-scene';
-import type { Home3dViewComponent } from './home-3d-view.component';
 
 export { pinnedTownLight };
 
@@ -17,8 +22,25 @@ export { pinnedTownLight };
  * accessor for it: the members it reads are read here by name.
  */
 
+/**
+ * What the probe reads off `Home3dViewComponent`, by name, as the view
+ * declares it (most of it private there). Declared here rather than taken
+ * from the view's type, so the probe imports nothing of the view, which
+ * reaches it by its dynamic import (`check-import-cycles.mjs` counts type
+ * imports); the view hands itself over as this (`installProbe`).
+ */
+export interface RoomProbeView {
+    readonly room: Signal<RoomLayout | null>;
+    readonly scene: Home3dScene | null;
+    readonly interrupted: Signal<boolean>;
+    canvasRect(): DOMRect | null;
+    readonly graphics: Pick<GraphicsSettingsService, 'setMode'>;
+    pinnedLight: LightingFrame | null;
+    readonly scenes: Pick<SceneService, 'getCurrentScene'>;
+}
+
 /** Install `__pmdTestApi.home3d` over `view`: what the live renderer drew, and where a cell is on screen, for the e2e seam. Returns the call that takes it down. */
-export function installRoomProbe(view: Home3dViewComponent): () => void {
+export function installRoomProbe(view: RoomProbeView): () => void {
     const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
     if (!api) return () => undefined;
     const benchPark = new PhaserLoopPark();

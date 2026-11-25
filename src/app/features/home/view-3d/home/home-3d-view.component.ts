@@ -1322,7 +1322,8 @@ export class Home3dViewComponent {
         let gone = false;
         void import('./home-3d-probe').then(
             chunk => {
-                if (!gone) uninstall = chunk.installRoomProbe(this);
+                // Its members, private here, are read there by name (`RoomProbeView`).
+                if (!gone) uninstall = chunk.installRoomProbe(this as unknown as Parameters<typeof chunk.installRoomProbe>[0]);
             },
             () => undefined,
         );

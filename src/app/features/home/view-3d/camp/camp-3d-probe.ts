@@ -1,12 +1,18 @@
+import type { ElementRef, Signal } from '@angular/core';
 import * as THREE from 'three';
 
+import type { GraphicsAutoRun } from '../../../../core/services/graphics/graphics-auto-run';
+import type { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import type { SceneService } from '../../../../core/services/scene/scene.service';
+import type { Camp3dWalkService, PlotFacts } from '../../services/camp-3d-walk.service';
+import type { HomeEditorStore } from '../../services/home-editor.store';
+import type { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { LookSwitches, type LookTarget } from '../../../../shared/lib/three/look-switches';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import type { Camp3dScene, Camp3dWalkerClearance } from './camp-3d-scene';
-import type { Camp3dViewComponent } from './camp-3d-view.component';
-import type { CampTimeOfDay } from './camp-time-of-day';
+import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
 
 /**
  * The camp's probe, `__pmdTestApi.camp3d`, whole (`installCampProbe`; until
@@ -20,6 +26,34 @@ import type { CampTimeOfDay } from './camp-time-of-day';
  */
 
 /**
+ * What the probe reads off `Camp3dViewComponent`, by name, as the view
+ * declares it (most of it private there). Declared here rather than taken
+ * from the view's type, so the probe imports nothing of the view, which
+ * reaches it by its dynamic import (`check-import-cycles.mjs` counts type
+ * imports); the view hands itself over as this (`installProbe`), and the
+ * view's own specs drive every member through the probe.
+ */
+export interface CampProbeView {
+    readonly scene: Camp3dScene | null;
+    readonly graphics: GraphicsSettingsService;
+    readonly walk: Pick<Camp3dWalkService, 'inputYaw'>;
+    readonly promptChip: Signal<{ text: string } | null>;
+    readonly facts: PlotFacts | null;
+    readonly editing: Signal<boolean>;
+    readonly editor: Pick<HomeEditorStore, 'cursor'>;
+    readonly pointedPiece: Signal<string | null>;
+    readonly nameChip: Signal<{ text: string } | null>;
+    readonly toolbar: Pick<HomePieceToolbarService, 'anchor'>;
+    readonly interrupted: boolean;
+    readonly autoRun: Pick<GraphicsAutoRun, 'stop' | 'begin'>;
+    readonly canvas: Signal<ElementRef<HTMLCanvasElement>>;
+    canvasRect(): DOMRect;
+    readonly scenes: Pick<SceneService, 'getCurrentScene'>;
+    pinnedTime: CampTimeOfDay | null;
+    timeOfDay(): CampTimeBlend;
+}
+
+/**
  * Install `__pmdTestApi.camp3d` over `view`: what the live renderer drew,
  * the camera's stop, and a bench, for the e2e seam and the PR's numbers. The
  * bench is doc 58 §1.7's: fps, buffer px, draw calls, live textures and the
@@ -29,7 +63,7 @@ import type { CampTimeOfDay } from './camp-time-of-day';
  * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile. Returns
  * the call that takes it down.
  */
-export function installCampProbe(view: Camp3dViewComponent): () => void {
+export function installCampProbe(view: CampProbeView): () => void {
     const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
     if (!api) return () => undefined;
     const benchPark = new PhaserLoopPark();
@@ -170,7 +204,7 @@ export function installCampProbe(view: Camp3dViewComponent): () => void {
 }
 
 /** The road sign's foot, lifted half a cell, in CSS px on the view's canvas; null off screen, with no sign or no scene. */
-function signOnCanvas(view: Camp3dViewComponent): { x: number; y: number } | null {
+function signOnCanvas(view: CampProbeView): { x: number; y: number } | null {
     const sign = view['facts']?.sign;
     const canvas = view['canvas']().nativeElement;
     const scene = view['scene'];
