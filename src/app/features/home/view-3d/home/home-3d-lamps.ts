@@ -25,11 +25,19 @@ export interface Home3dLampSource {
     readonly ground?: number;
 }
 
-/** How a lamp's glow decal lies: `glowOfReach` of its light's reach across, at `glowAlpha`, `glowLift` over its ground. */
+/**
+ * How a lamp's glow decal lies: `glowOfReach` of its light's reach across, at
+ * `glowAlpha`, `glowLift` over its ground. A view on its own tone curve may
+ * scale its point lights (`lightScale`, absent 1) and keep the decal out of
+ * the curve (`glowToneMapped: false`; absent, the decal is tone-mapped as
+ * the camp's is).
+ */
 export interface Home3dLampGlow {
     readonly glowOfReach: number;
     readonly glowAlpha: number;
     readonly glowLift: number;
+    readonly lightScale?: number;
+    readonly glowToneMapped?: boolean;
 }
 
 /**
@@ -98,6 +106,8 @@ export interface Home3dLampState {
 export class Home3dLamps {
     readonly group = new THREE.Group();
     private readonly pool: THREE.PointLight[] = [];
+    /** The point lights' intensity over `BALANCE.furnitureLight3d.intensity` (`Home3dLampGlow.lightScale`). */
+    private readonly lightScale: number;
     private readonly glow: THREE.InstancedMesh;
     private readonly glowMap: THREE.DataTexture;
     private sources: readonly Home3dLampSource[] = [];
@@ -123,6 +133,7 @@ export class Home3dLamps {
         private readonly glowLook: Home3dLampGlow = HOME_3D.lamps,
     ) {
         this.active = poolSize;
+        this.lightScale = glowLook.lightScale ?? 1;
         this.group.name = 'home-3d-lamps';
         for (let i = 0; i < poolSize; i++) {
             const light = new THREE.PointLight(0xffffff, 0);
@@ -139,6 +150,7 @@ export class Home3dLamps {
             transparent: true,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
+            toneMapped: glowLook.glowToneMapped ?? true,
         });
         this.glow = new THREE.InstancedMesh(geometry, material, Math.max(1, glowMax));
         this.glow.name = 'home-3d-lamp-glow';
@@ -235,7 +247,7 @@ export class Home3dLamps {
             light.color.set(def.color);
             light.distance = def.distance;
             light.decay = def.decay;
-            light.intensity = def.intensity * this.strength * furnitureLightFlicker(def, lamp.id, nowMs, reducedMotion);
+            light.intensity = def.intensity * this.lightScale * this.strength * furnitureLightFlicker(def, lamp.id, nowMs, reducedMotion);
         }
         this.glowCount = lights ? 0 : this.picked.length;
         this.glowLevels.length = this.glowCount;

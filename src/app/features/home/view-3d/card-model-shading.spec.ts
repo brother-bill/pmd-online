@@ -16,6 +16,7 @@ import { placeOrbitCamera } from '../../../shared/lib/three/orbit-placement';
 import { PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
 import { CampLook } from './camp/camp-3d-look';
+import { home3dLightRig } from './home/home-3d-scene';
 import { foliageUniforms } from './camp/camp-3d-materials';
 import { CAMP_TIMES } from './camp/camp-time-of-day';
 
@@ -28,7 +29,9 @@ import { CAMP_TIMES } from './camp/camp-time-of-day';
  *
  * - the camp's `CampLook` at each of its rows (day, golden hour, night),
  *   seen from the stage set's camera at each of its azimuth stops;
- * - the home room's warm indoor pair and the yard's outdoor pair.
+ * - the home room's warm indoor row and the yard's outdoor row
+ *   (`home3dLightRig`): a hemisphere fill and the key, tone-mapped by ACES
+ *   at each row's exposure since 2026-11-25, as the camp is.
  *
  * The CARD is the camp's standing card (a plane, its normals leaned by
  * `liftCardNormals`, turned to the view plane as `faceView` turns it). The
@@ -40,7 +43,8 @@ import { CAMP_TIMES } from './camp/camp-time-of-day';
  * where the view tone-maps, then sRGB-encoded) within `BOUND` of the
  * model's, both of one mid-grey albedo, at every row and stop. Measured
  * 2026-11-19 at 0.90-1.17 in the camp (day 1.17, golden 1.15, night
- * 0.90-1.03 across the stops) and 1.00-1.01 in the home. Before the card
+ * 0.90-1.03 across the stops) and 1.00-1.01 in the home (a flat ambient
+ * and no curve then; the home rig tone-mapped holds the same bound). Before the card
  * took a direct light by `cardPhase` (one leaned normal, `max(n·l, 0)`) the
  * same rows read 0.90-1.66: the camp's sun stands behind the set, and a
  * single normal took it whole where a round model takes a sliver.
@@ -53,7 +57,7 @@ const ALBEDO = new THREE.Color().setRGB(0.5, 0.5, 0.5, THREE.SRGBColorSpace);
 interface Rig {
     readonly name: string;
     readonly lights: readonly THREE.Light[];
-    /** The renderer's tone map; null where it has none (the home), linear then. */
+    /** The renderer's ACES exposure; null for a view with no tone curve, linear then (none left since 2026-11-25). */
     readonly exposure: number | null;
     readonly camera: THREE.PerspectiveCamera;
 }
@@ -148,16 +152,25 @@ function campRigs(): { rig: Rig; az: number }[] {
     return out;
 }
 
-/** The home's two rigs (`Home3dScene.light`): the room's warm pair and the yard's white one, the key from `keyPosition`. */
+/**
+ * The home's two rigs (`home3dLightRig`, `Home3dScene.light`): the room's warm
+ * row and the yard's white one, each a hemisphere fill and the key, tone-mapped
+ * by ACES at the row's exposure since 2026-11-25.
+ */
 function homeRigs(): { rig: Rig; az: number }[] {
-    const { indoor, outdoor, keyPosition } = HOME_3D.lighting;
-    return [['room', indoor], ['yard', outdoor]].flatMap(([name, row]) => {
-        const pair = row as typeof indoor;
-        const ambient = new THREE.AmbientLight(pair.ambient.colour, pair.ambient.intensity);
-        const key = new THREE.DirectionalLight(pair.key.colour, pair.key.intensity);
-        key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-        return STAGE_SET_CAMERA.stops.map(az => ({ rig: { name: `home ${String(name)} az ${az.toFixed(2)}`, lights: [ambient, key], exposure: null, camera: stageCamera(undefined, az) }, az }));
+    const scene = new THREE.Scene();
+    const rig = home3dLightRig(scene);
+    const out = (['indoor', 'outdoor'] as const).flatMap(row => {
+        rig.setBlend({ indoor: row === 'indoor' ? 1 : 0, outdoor: row === 'outdoor' ? 1 : 0 });
+        rig.follow(new THREE.Vector3(0, 0.4, 0), 10);
+        const key = rig.key.clone();
+        key.target = rig.key.target.clone();
+        const lights = [rig.fill.clone(), key];
+        const name = row === 'indoor' ? 'room' : 'yard';
+        return STAGE_SET_CAMERA.stops.map(az => ({ rig: { name: `home ${name} az ${az.toFixed(2)}`, lights, exposure: rig.exposure, camera: stageCamera(undefined, az) }, az }));
     });
+    rig.dispose();
+    return out;
 }
 
 describe('A card and a model under one light (2026-11-19)', () => {
