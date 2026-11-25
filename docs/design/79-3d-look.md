@@ -482,6 +482,31 @@ value. It runs after the library, on the matte material, and touches neither
 factor, so both hold together. The spec loads a jetty through a real library
 with a packed metal-rough map and checks both.
 
+**Captures** (`docs/review/3d-look/model-rule/`, before on the left; the
+before build is this branch with the `matteModel` call taken out). Taken with
+`probe-3d-look.cjs` (`PROBE_PLAN=shipped`, `PROBE_CAMP_TIMES=day,night`) and
+`capture-lake-scenery.cjs`, under SwiftShader, High and Low. They show the
+room with three models (crate, leafy plant, open chest), the Forest camp with
+three yard models and its scenery models at day and night, and the lake's
+jetty (the lake follows the real clock, so both of its shots are at night).
+`results.json` and `results-before.json` hold the measured numbers.
+
+- **Room**: each piece's L moved by 0.1 or less, its L/ring by 0.001 or
+  less, and the spread not at all (0.227–0.340 either side). The rule
+  touched 1.4–1.8% of the frame (the model pixels), by at most 3–4 levels.
+- **Camp**: each piece's L moved by 0.5 or less, and the spread by 0.010 or
+  less (0.728–0.970). The camp's High frames differ by 12–14% of their
+  pixels, and the lake's by 36–39%. That is the water, the sway and the
+  wildlife caught at another moment, not the rule. The masked piece numbers
+  above are the reading.
+- **Lake**: the jetty reads the same. The pixels-in, pixels-out pipeline
+  holds over the rule.
+
+As predicted, the rule is not where the "one space" gap is. It closes rank
+5 by making the models' response match the surfaces', and the spread stays
+with ranks 1 and 4 and the albedo (#4820).
+
 **Cost** (gzip, the chunk specs' own esbuild bundle): room 175,955 B →
 176,112 B (cap 176,128 B, 16 B to spare), camp 178,691 B → 178,943 B (cap 179,200 B), lake
-127,280 B → 127,465 B. No cap was crossed, so none was re-recorded.
+127,280 B → 127,465 B. No cap was crossed, so none was re-recorded. The
+camp has 257 B left under its cap.
