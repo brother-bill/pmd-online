@@ -499,13 +499,15 @@ const CANYON_CLUMPS: CampBiomeClumps = {
 };
 
 /**
- * The Spring's (#4818): lush clumps of three to six round the ledge and the
- * pool's edge (`anchors.shore`), and under the side banks' trees, never in
- * the water; its ferns thinned in the lens's lane and a little elsewhere.
+ * The Spring's (#4818): lush clumps round the ledge and the pool's edge
+ * (`anchors.shore`), and under the side banks' trees, never in the water.
+ * Two plants make a clump, so a pair fits the pool's narrow banks by its
+ * boulders; up to six elsewhere. Its ferns thinned in the lens's lane and a
+ * little elsewhere.
  */
 const SPRING_CLUMPS: CampBiomeClumps = {
-    count: 32,
-    plants: { min: 3, max: 6 },
+    count: 38,
+    plants: { min: 2, max: 6 },
     radius: 1.6,
     gap: 3.4,
     shrubShare: 0.45,
