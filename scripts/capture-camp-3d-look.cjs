@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut>] [--time=<day|golden|night>] [--at=x,y]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut|phanpy-tent>] [--time=<day|golden|night>] [--at=x,y]
  *
  * `--near` shoots the nearest zoom instead of the start distance (wheel
  * steps in until the distance stops shrinking), and `--turn=<n>` turns the
@@ -94,17 +94,22 @@ const FLAGS = ['--gpu', '--far', '--near', '--pictures', '--lit', '--night', '--
 
 /**
  * `--structure=<name>`: the home the camp stands, each at a tier that stands
- * it (`houseForTier`). A save the test API stamps has no story cast, so
- * `heroStarterTheme` is undefined and the plot stands the PLAIN tent and the
- * plain house whatever the starter (`homeStructureFor`): a hero house or a
- * starter tent cannot be staged this way. Eevee, on no starter line, keeps
- * the plain house the plain house if the boot ever records a cast.
+ * it (`houseForTier`). A save the test API stamps has no story cast (a hero
+ * and no Partner), so `heroStarterTheme` is undefined and the plot stands
+ * the PLAIN tent and the plain house whatever the starter
+ * (`homeStructureFor`). Eevee, on no starter line, keeps the plain house the
+ * plain house if the boot ever records a cast. A row with a `partner`
+ * recruits one after the boot (`recruitPartner`), so the cast resolves and
+ * the starter's line themes the home: `phanpy-tent` is Phanpy's starter
+ * tent, the one camp house whose model has a chimney (`CAMP_HOUSE_CHIMNEYS`,
+ * the chimney smoke ticket).
  */
 const STRUCTURES = {
     tent: { tier: 0, house: 'house', starter: null },
     house: { tier: 4, house: 'house', starter: { nature: 'Docile', species: 'Eevee' } },
     dome: { tier: 4, house: 'dome', starter: null },
     hut: { tier: 4, house: 'hut', starter: null },
+    'phanpy-tent': { tier: 0, house: 'house', starter: { nature: 'Docile', species: 'Phanpy' }, partner: 'Pikachu' },
 };
 
 const argv = process.argv.slice(2);
@@ -153,7 +158,7 @@ for (const flag of flags) if (!FLAGS.includes(flag)) throw new Error(`unknown fl
 for (const t of TERRAINS) if (!ALL_TERRAINS.includes(t)) throw new Error(`unknown terrain ${t} (one of ${ALL_TERRAINS.join(', ')})`);
 
 /**
- * The lit yard: a house tier with a chimney, and every fire and lamp piece
+ * The lit yard: the plain house's tier, and every fire and lamp piece
  * placed in this order (the two-cell sets first, while the cells nearest the
  * leader are still free).
  */
@@ -330,6 +335,11 @@ async function openPlot(page) {
  * `--lit`'s yard, in the 2D editor: the tier, the pieces in the bag, each
  * placed on the free cell nearest the leader's start. Returns the cells.
  */
+/** The structure's Partner, so the story cast resolves and the hero's line themes the home (`STRUCTURES`). */
+async function recruitPartner(page) {
+    if (STRUCTURE?.partner) await page.evaluate(species => window.__pmdTestApi.recruitPartner(species), STRUCTURE.partner);
+}
+
 async function stageLitYard(page, terrain, pieces = LIT_YARD.pieces) {
     await page.evaluate(async ({ terrain: t, tier, pieces, house }) => {
         const api = window.__pmdTestApi;
@@ -411,6 +421,7 @@ async function camp(browser, terrain, results, piece = null) {
             // staging visit opens the 3D camp and F never opens the yard editor.
             await context.addInitScript({ content: `try { if (!sessionStorage.getItem('camp-look-renderer')) { sessionStorage.setItem('camp-look-renderer', '2d'); localStorage.setItem('pmd:camp-renderer-v2', '2d'); } } catch {}` });
             await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
+            await recruitPartner(page);
             const placed = await stageLitYard(page, terrain, staging);
             pieces = placed.filter(p => p.at).length;
             const subject = piece ? placed[placed.length - 1] : null;
@@ -423,6 +434,7 @@ async function camp(browser, terrain, results, piece = null) {
             await auto.playFromMenu(page, { starter: null });
         } else {
             await auto.bootToHub(page, STRUCTURE?.starter ? { starter: STRUCTURE.starter } : {});
+            await recruitPartner(page);
             await page.evaluate(async ({ t, structure }) => {
                 const api = window.__pmdTestApi;
                 api.pickTerrain(t);

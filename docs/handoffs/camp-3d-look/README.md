@@ -38,11 +38,13 @@ camera at its start distance and stop:
 | Each time, farthest zoom (`--far`) | `camp-3d-<terrain>-<time>-far.jpg` |
 | Each time, a lit yard (`--lit`) | `camp-3d-<terrain>-lit-<time>-start.jpg` |
 
-The lit yard (`--lit`, for the fire, smoke, lamp and chimney tickets of
-#4858) is the same camp with the house at tier 1 and seven pieces placed on
+The lit yard (`--lit`, for the fire, smoke and lamp tickets of #4858) is
+the same camp with the house at tier 1 and seven pieces placed on
 the free yard cells nearest the leader's start: a campfire, a campfire set,
 an explorer's campfire set, a beach tiki torch, a stone lantern, a paper
-lantern and an iron lantern.
+lantern and an iron lantern. The plain house it stands has no chimney (no
+house from tier 1 up does: [chimneys.md](chimneys.md)), so the chimney's
+smoke is shot on Phanpy's tent instead (`--structure=phanpy-tent`, no `--lit`).
 
 The far shots are taken for the Garden and the Forest. Every picture is
 1920×1080 JPEG at quality 90, with the HUD, chat, toasts and the camp's own
@@ -198,3 +200,4 @@ before the freeze may show another frame of its Idle.
   Forest's befores in before-atmosphere/).
 - [falls.md](falls.md): the Spring's falls move, with mist and foam at the foot (before-falls/, after-falls/).
 - [fire-followup.md](fire-followup.md): a cluster of fires held warm at night, and the small flames' rows checked by eye (fire-followup/).
+- [chimneys.md](chimneys.md): chimney smoke on a camp house whose model has a flue. Only Phanpy's starter tent has one; no house from tier 1 up does (chimneys/, after-chimneys/).
