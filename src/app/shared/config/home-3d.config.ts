@@ -7,8 +7,6 @@
  * 2D world pixel is `cellWorld / CELL_PX` of it, so `propDrawBox`'s art
  * sizes and feet carry straight over.
  */
-import type { StageLightRow } from '../lib/three/stage-look';
-
 export type Home3dQuality = 'full' | 'light';
 
 /** Toward the key from the room (`HOME_3D.lighting.keyPosition`, any length): up, left and toward the lens. */
@@ -231,18 +229,23 @@ export const HOME_3D = {
      * where it stood without a curve; `home-3d-light-rows.spec.ts` holds
      * both. Dark models now sit lower against the floor, in the curve's
      * toe, as the camp's do.
+     *
+     * Each row is a `StageLightRow` (`shared/lib/three/stage-look.ts`),
+     * checked where `home3dLightRig` hands it to the rig: config imports
+     * nothing from the 3D lib, which only lazy chunks may reach
+     * (`lakeside-chunk.spec.ts`).
      */
     lighting: {
         indoor: {
             key: 0xffe4b0, keyIntensity: 2.2, keyFrom: HOME_3D_KEY_FROM,
             fillSky: 0xfff1d2, fillGround: 0xc2b79f, fillIntensity: 3.12,
             exposure: 0.7,
-        } satisfies StageLightRow,
+        },
         outdoor: {
             key: 0xffffff, keyIntensity: 2, keyFrom: HOME_3D_KEY_FROM,
             fillSky: 0xffffff, fillGround: 0xc2c2c2, fillIntensity: 3.38,
             exposure: 0.68,
-        } satisfies StageLightRow,
+        },
         keyPosition: HOME_3D_KEY_FROM,
         /**
          * The key light's shadow map, on a video preset that has one
