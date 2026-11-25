@@ -5057,7 +5057,39 @@
                 "bouquet_vase": "Vase Bouquet",
                 "bouquet_wrapped": "Wrapped Bouquet",
                 "wreath_flower": "Flower Wreath",
-                "wreath_ribbon": "Ribbon Wreath"
+                "wreath_ribbon": "Ribbon Wreath",
+                "hearth_chimney_hood": "Chimney Hood",
+                "hearth_sink": "Kitchen Sink",
+                "hearth_counter_drawers": "Drawer Module",
+                "hearth_counter_corner": "Corner Module",
+                "hearth_work_table": "Work Table",
+                "hearth_cupboard": "Kitchen Cupboard",
+                "hearth_wall_cabinet": "Wall Cabinet",
+                "hearth_spice_shelf": "Spice Shelf",
+                "hearth_pot_rack": "Pot Rack",
+                "hearth_chair": "Kitchen Chair",
+                "hearth_hanging_lamp": "Hanging Lamp",
+                "hearth_rag_rug": "Rag Rug",
+                "hearth_cutting_board": "Cutting Board",
+                "hearth_crock_set": "Crock Set",
+                "brook_tub_screen": "Tub Screen",
+                "brook_water_heater": "Water Heater",
+                "brook_stone_stool": "Stone Stool",
+                "brook_linen_cupboard": "Linen Cupboard",
+                "brook_bench": "Bath Bench",
+                "brook_wall_shelf": "Wall Shelf",
+                "brook_frosted_window": "Frosted Window",
+                "brook_sconce": "Globe Sconce",
+                "brook_bath_mat": "Bath Mat",
+                "brook_soap_dish": "Soap Dish",
+                "chart_captain_chair": "Captain's Chair",
+                "chart_map_table": "Map Table",
+                "chart_map_chest": "Map Chest",
+                "chart_bookcase_corner": "Corner Bookcase",
+                "chart_ship_lantern": "Ship's Lantern",
+                "chart_compass_rug": "Compass Rug",
+                "chart_spyglass": "Spyglass",
+                "chart_inkstand": "Inkstand"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5065,7 +5097,10 @@
                 "crystal": "Crystal Grotto",
                 "music": "Music Room",
                 "spooky": "Haunted Parlor",
-                "winter": "Winter Lodge"
+                "winter": "Winter Lodge",
+                "hearth": "Hearthside Kitchen",
+                "brook": "Brookstone Washroom",
+                "chart": "Chartroom Study"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5073,7 +5108,10 @@
                 "crystal": "the room sparkles under moonlight now",
                 "music": "music plays here now",
                 "spooky": "a hush falls over the room now",
-                "winter": "snow falls by candlelight here now"
+                "winter": "snow falls by candlelight here now",
+                "hearth": "the room glows like morning, and everyone lingers now",
+                "brook": "soap bubbles drift here, and everyone rests now",
+                "chart": "the room glows by candlelight, and everyone keeps still and quiet now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5257,7 +5295,10 @@
                     "crystal": "You finished the crystal collection. Every corner catches the light.",
                     "music": "All the music pieces are here. Shall we start a band?",
                     "spooky": "The spooky collection is complete. I am only a little afraid of the furniture.",
-                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them."
+                    "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
+                    "hearth": "The kitchen is all here now. Something smells good already.",
+                    "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
+                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",

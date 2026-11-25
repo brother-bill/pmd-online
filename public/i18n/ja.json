@@ -2822,7 +2822,39 @@
                 "clay_planter": "ねんどのうえきばち",
                 "yarn_cushion": "毛糸のクッション",
                 "patchwork_quilt_bed": "パッチワークのベッド",
-                "cloth_banner": "布のたれまく"
+                "cloth_banner": "布のたれまく",
+                "hearth_chimney_hood": "かまどの フード",
+                "hearth_sink": "キッチン シンク",
+                "hearth_counter_drawers": "ひきだし ユニット",
+                "hearth_counter_corner": "コーナー ユニット",
+                "hearth_work_table": "ワーク テーブル",
+                "hearth_cupboard": "しょっきだな",
+                "hearth_wall_cabinet": "ウォール キャビネット",
+                "hearth_spice_shelf": "スパイス ラック",
+                "hearth_pot_rack": "ポット ラック",
+                "hearth_chair": "キッチン チェア",
+                "hearth_hanging_lamp": "ハンギング ランプ",
+                "hearth_rag_rug": "あみこみ ラグ",
+                "hearth_cutting_board": "まないた",
+                "hearth_crock_set": "つぼ セット",
+                "brook_tub_screen": "バスの ついたて",
+                "brook_water_heater": "湯わかし器",
+                "brook_stone_stool": "石の スツール",
+                "brook_linen_cupboard": "リネンの 戸だな",
+                "brook_bench": "お風呂の ベンチ",
+                "brook_wall_shelf": "かべの たな",
+                "brook_frosted_window": "くもりガラスの 窓",
+                "brook_sconce": "まるい ウォールランプ",
+                "brook_bath_mat": "バスマット",
+                "brook_soap_dish": "せっけん皿",
+                "chart_captain_chair": "キャプテン チェア",
+                "chart_map_table": "ちずの テーブル",
+                "chart_map_chest": "ちずの たんす",
+                "chart_bookcase_corner": "コーナー ほんだな",
+                "chart_ship_lantern": "ふねの ランタン",
+                "chart_compass_rug": "コンパスの ラグ",
+                "chart_spyglass": "ぼうえんきょう",
+                "chart_inkstand": "インクつぼ"
             },
             "sets": {
                 "cottage": "森のコテージ",
@@ -2830,7 +2862,10 @@
                 "crystal": "クリスタルの洞窟",
                 "music": "音楽室",
                 "spooky": "おばけ屋敷",
-                "winter": "冬のロッジ"
+                "winter": "冬のロッジ",
+                "hearth": "かまどの キッチン",
+                "brook": "せせらぎの 洗面所",
+                "chart": "ちずの しょさい"
             },
             "set-effects": {
                 "cottage": "ホタルが舞うようになった",
@@ -2838,7 +2873,10 @@
                 "crystal": "月明かりに部屋がきらめくようになった",
                 "music": "音楽が流れるようになった",
                 "spooky": "部屋が静まりかえった",
-                "winter": "ろうそくの灯りに雪が舞うようになった"
+                "winter": "ろうそくの灯りに雪が舞うようになった",
+                "hearth": "朝の光がさして、みんなが くつろぐようになった",
+                "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった",
+                "chart": "ろうそくの灯りがともり、みんなが しずかに すごすようになった"
             },
             "editor": {
                 "title": "模様替え",
@@ -3022,7 +3060,10 @@
                     "crystal": "クリスタルの家具がそろったね。部屋のすみまで光ってる。",
                     "music": "音楽の家具が全部そろったね。バンドを組んでみる？",
                     "spooky": "不気味な家具がそろったね。ちょっとだけ怖いかな。",
-                    "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。"
+                    "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
+                    "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
+                    "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。",
+                    "chart": "しょさいが そろったね。ちずを ひろげて つぎの たんけんを けいかくしよう。"
                 },
                 "room-mood": {
                     "cosy": "居心地のいい部屋だね。もう少しここにいようかな。",

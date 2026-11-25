@@ -4,6 +4,7 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { MODEL_REGISTRY } from '../../../shared/config/model-registry';
 import { EXTERIOR_ID, footprintSize, type PlacedItem, type RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { decorOnHost } from '../../../../testing/decor-on-host';
 import { FURNITURE_3D_FIT_ROWS, furniture3dFitRow } from '../config/furniture-3d-fit.config';
 import { FURNITURE_3D_FIT, furniture3dAnchorShift, furniture3dFit, furniture3dSpotPlan, furniture3dWalls } from './furniture-3d-fit';
 
@@ -163,6 +164,20 @@ describe('furniture3dSpotPlan: walls', () => {
         expect(plan.col).toBe(fp.w / 2);
         expect(plan.row).toBe(1 + fp.h / 2);
         expect(plan.w).toBe(fp.w * HOME_3D.cellWorld);
+    });
+});
+
+describe('furniture3dSpotPlan: a piece on a host (#4859)', () => {
+    it("asks the placement, not the row: an object-layer row on a table's top stands small on its own cell", () => {
+        const { room: layout, host, decor, floor } = decorOnHost();
+        const def = getFurnitureDef(decor.furnitureId)!;
+        expect(def.layer).toBe('object');
+        const side = HOME_3D.cellWorld * (FURNITURE_3D_FIT.surfaceFill / FURNITURE_3D_FIT.footprintFill);
+        expect(furniture3dSpotPlan(layout, decor, def, false)).toEqual({ col: decor.x + 0.5, row: decor.y + 0.5, w: side, d: side, on: host.instanceId });
+        // The same row on the floor fills its footprint, on no host.
+        const own = furniture3dSpotPlan(layout, floor, def, false);
+        expect(own.on).toBeUndefined();
+        expect(own.w).toBe(HOME_3D.cellWorld);
     });
 });
 

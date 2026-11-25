@@ -131,7 +131,8 @@ export function home3dModelSpot(room: RoomLayout, item: PlacedItem, defs: Home3d
     const def = defs(item.furnitureId);
     if (!def) return null;
     const flower = home3dFlowerSpot(item, gardenDay, defs);
-    const surface = def.layer === 'surface';
+    // The placement's layer, never the row's: a piece on a host's top stands as a surface piece.
+    const surface = item.layer === 'surface';
     // A flat row that stands (a basket on its blanket, a cushion): its model, as an object row's.
     const flat = !flower ? flatModelAsk(def) : null;
     const modelId = flower

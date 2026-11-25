@@ -188,3 +188,8 @@ before the freeze may show another frame of its Idle.
 | Canyon | [day](before/camp-3d-canyon-day-start.jpg) | [golden](before/camp-3d-canyon-golden-start.jpg) | — | 85,952 | 41 | 434, 2288, 8, 47, 41, 68 |
 | Spring | [day](before/camp-3d-spring-day-start.jpg) | [golden](before/camp-3d-spring-golden-start.jpg) | — | 208,080 | 137 | 568, 2304, 351, 121, 75, 89 |
 | Garden | not taken | | | | | |
+
+## Later tickets
+
+- [water.md](water.md): camp water at camp scale (after-water/).
+- [falls.md](falls.md): the Spring's falls move, with mist and foam at the foot (before-falls/, after-falls/).

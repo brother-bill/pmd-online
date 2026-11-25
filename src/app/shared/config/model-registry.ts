@@ -546,6 +546,43 @@ export const MODEL_REGISTRY = {
     'wall_plant_shelf': placeholder('wall_plant_shelf'),
     'explorer_bag': placeholder('explorer_bag'),
     'festival_wind_chime': placeholder('festival_wind_chime'),
+    // Hearthside Kitchen (2026-11-24, docs/art/furniture-sets-2026-11/art-order/hearth.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall pieces with a model
+    // of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all thirteen published as tiers.
+    'hearth_sink': roomShipped('hearth_sink'),
+    'hearth_counter_drawers': roomShipped('hearth_counter_drawers'),
+    'hearth_counter_corner': roomShipped('hearth_counter_corner'),
+    'hearth_work_table': roomShipped('hearth_work_table'),
+    'hearth_cupboard': roomShipped('hearth_cupboard'),
+    'hearth_chair': roomShipped('hearth_chair'),
+    'hearth_cutting_board': roomShipped('hearth_cutting_board'),
+    'hearth_crock_set': roomShipped('hearth_crock_set'),
+    'hearth_chimney_hood': roomShipped('hearth_chimney_hood'),
+    'hearth_wall_cabinet': roomShipped('hearth_wall_cabinet'),
+    'hearth_spice_shelf': roomShipped('hearth_spice_shelf'),
+    'hearth_pot_rack': roomShipped('hearth_pot_rack'),
+    'hearth_hanging_lamp': roomShipped('hearth_hanging_lamp'),
+    // Brookstone Washroom (2026-11-24, docs/art/furniture-sets-2026-11/art-order/brook.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its two wall pieces with a model
+    // of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight published as tiers.
+    'brook_tub_screen': roomShipped('brook_tub_screen'),
+    'brook_water_heater': roomShipped('brook_water_heater'),
+    'brook_stone_stool': roomShipped('brook_stone_stool'),
+    'brook_linen_cupboard': roomShipped('brook_linen_cupboard'),
+    'brook_bench': roomShipped('brook_bench'),
+    'brook_soap_dish': roomShipped('brook_soap_dish'),
+    'brook_wall_shelf': roomShipped('brook_wall_shelf'),
+    'brook_sconce': roomShipped('brook_sconce'),
+    // Chartroom Study (2026-11-24, docs/art/furniture-sets-2026-11/art-order/chart.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall piece with a model
+    // of its own (`FLAT_FURNITURE_3D`'s `ownModel`), all seven published as tiers.
+    'chart_captain_chair': roomShipped('chart_captain_chair'),
+    'chart_map_table': roomShipped('chart_map_table'),
+    'chart_map_chest': roomShipped('chart_map_chest'),
+    'chart_bookcase_corner': roomShipped('chart_bookcase_corner'),
+    'chart_spyglass': roomShipped('chart_spyglass'),
+    'chart_inkstand': roomShipped('chart_inkstand'),
+    'chart_ship_lantern': roomShipped('chart_ship_lantern'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -629,6 +666,14 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // own id wherever it may go, so the candle, which goes in the yard too, keeps this one there.
     'candle', 'vase', 'teaset', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack', 'crystal_geode',
     'crystal_lamp', 'crystal_vase', 'extra_teapot', 'tech_console', 'tech_radio', 'bouquet_vase', 'bouquet_wrapped',
+    // Hearthside Kitchen's standing and surface pieces.
+    'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table', 'hearth_cupboard',
+    'hearth_chair', 'hearth_cutting_board', 'hearth_crock_set',
+    // Brookstone Washroom's standing and surface pieces.
+    'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
+    'brook_soap_dish',
+    // Chartroom Study's standing and surface pieces.
+    'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

@@ -21,6 +21,7 @@ import { HudDockComponent } from '../../../../shared/components/overlays/hud-doc
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { FURNITURE_SETS } from '../../config/furniture-sets.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import type { PlotFacts, PlotSceneSource } from '../../services/camp-3d-walk.service';
@@ -2429,7 +2430,7 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         // drew; the set size is the whole table either way.
         expect(rows.length).toBeGreaterThan(0);
         expect(rows[0].getAttribute('aria-posinset')).toBe('1');
-        expect(rows[0].getAttribute('aria-setsize')).toBe('6');
+        expect(rows[0].getAttribute('aria-setsize')).toBe(String(FURNITURE_SETS.length));
 
         const cottage = rows[0];
         expect(text(cottage)).toContain('Woodland Cottage');
