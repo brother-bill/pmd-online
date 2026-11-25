@@ -860,6 +860,8 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     chart_map_table: 'no cut found: the map is drawn as a shallow band on the front-on table, too thin for a 2-row top',
     chart_map_chest: 'no cut found: a low chest of drawers drawn front-on, with no top face',
     chart_bookcase_corner: 'no cut found: a corner case drawn front-on, with no top face and no line across it',
+    // Emberglow Parlor (2026-11-24): the audit proposes no cut for it.
+    ember_side_table: 'no cut found: a small round table whose 14 px picture is less than a cell of top face, the oval top and its rim in one band',
 };
 
 // ─── the report ───

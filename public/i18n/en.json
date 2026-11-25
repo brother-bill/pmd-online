@@ -4894,7 +4894,7 @@
                 "explorer_map": "Treasure Map",
                 "explorer_poster": "Wanted Poster",
                 "explorer_scrolls": "Scroll Basket",
-                "extra_armchair_leather": "Leather Armchair",
+                "extra_armchair_leather": "Upholstered Armchair",
                 "extra_bookcase_tall": "Tall Bookcase",
                 "extra_crates": "Stacked Crates",
                 "extra_desk_writing": "Writing Desk",
@@ -5099,7 +5099,16 @@
                 "burrow_wall_sconce": "Wall Sconce",
                 "burrow_curtains": "Curtains",
                 "burrow_bedside_clock": "Bedside Clock",
-                "burrow_book_stack": "Book Stack"
+                "burrow_book_stack": "Book Stack",
+                "ember_chimney_breast": "Chimney Breast",
+                "ember_log_hoop": "Log Hoop",
+                "ember_side_table": "Side Table",
+                "ember_floor_cushion": "Tufted Cushion",
+                "ember_piano_bench": "Piano Bench",
+                "ember_floor_lamp": "Floor Lamp",
+                "ember_sconce": "Candle Sconce",
+                "ember_drapes": "Drapes",
+                "ember_photo_frames": "Photo Frames"
             },
             "sets": {
                 "cottage": "Woodland Cottage",
@@ -5111,7 +5120,8 @@
                 "hearth": "Hearthside Kitchen",
                 "brook": "Brookstone Washroom",
                 "chart": "Chartroom Study",
-                "burrow": "Snug Burrow"
+                "burrow": "Snug Burrow",
+                "ember": "Emberglow Parlor"
             },
             "set-effects": {
                 "cottage": "fireflies drift here now",
@@ -5123,7 +5133,8 @@
                 "hearth": "the room glows like morning, and everyone lingers now",
                 "brook": "soap bubbles drift here, and everyone rests now",
                 "chart": "the room glows by candlelight, and everyone keeps still and quiet now",
-                "burrow": "moonlight fills the room, and everyone dozes off now"
+                "burrow": "moonlight fills the room, and everyone dozes off now",
+                "ember": "the room glows by candlelight, and everyone lingers by the fire now"
             },
             "editor": {
                 "title": "Home Editor",
@@ -5312,7 +5323,8 @@
                     "hearth": "The kitchen is all here now. Something smells good already.",
                     "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
                     "chart": "The study is all here now. Let's spread out a map and plan our next expedition.",
-                    "burrow": "The bedroom is all here now. I could curl up and nap right away."
+                    "burrow": "The bedroom is all here now. I could curl up and nap right away.",
+                    "ember": "The parlor is all here now. Let's sit by the fire and warm up."
                 },
                 "room-mood": {
                     "cosy": "This room is cozy. I think I will stay a little longer.",

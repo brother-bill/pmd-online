@@ -30,6 +30,10 @@ const ROOM_SET_NEW_ROWS: Partial<Record<FurnitureFamily, readonly string[]>> = {
         'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner',
         'chart_ship_lantern', 'chart_compass_rug', 'chart_spyglass', 'chart_inkstand',
     ],
+    ember: [
+        'ember_chimney_breast', 'ember_log_hoop', 'ember_side_table', 'ember_floor_cushion', 'ember_piano_bench',
+        'ember_floor_lamp', 'ember_sconce', 'ember_drapes', 'ember_photo_frames',
+    ],
 };
 
 describe('furnitureFamily', () => {
