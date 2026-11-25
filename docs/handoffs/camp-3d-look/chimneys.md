@@ -105,9 +105,14 @@ By eye:
 - **Night (Spring).** A faint bluish gray, the moon's color, still visible
   against the dark pond but well under the day's opacity. No orange foot:
   there is no fire in the pot.
-- The Forest's three shots are taken the same way. The first run's Forest
-  screenshot timed out while the unit suite shared the box's CPUs, and the
-  Forest was then shot alone.
+- **Forest, all three.** The camp's own campfire burns in front of the
+  tent, so the two kinds stand side by side. The campfire's column is wider
+  and grayer, with an orange foot after dusk. The chimney's is narrower and
+  paler and leaves the pot cleanly, warm at golden hour and bluish at night.
+- The Forest's day shot takes longer than the script's default 300 s
+  screenshot limit under SwiftShader on this box. Two runs timed out (the
+  first while the unit suite shared the CPUs). The third,
+  `CAMP_LOOK_WAIT_MS=1500000`, took the day shot in about 7 minutes.
 
 ## Behavior (decided)
 
