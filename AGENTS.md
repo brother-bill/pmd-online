@@ -340,7 +340,7 @@ to commits made by fleet agents too; the runner appends it as a system prompt.
 ## Secret scanning: gitleaks
 
 **gitleaks is the standard secret check** (owner, 2026-11-19) in singularity,
-every submodule we own and singularity-infra, with its **default rules**: none
+every submodule we own and the infrastructure repository, with its **default rules**: none
 disabled or loosened, generic-api-key included. Everything calls one wrapper,
 `bash scripts/gitleaks/scan.sh <staged|range <rev-range>|history|baseline>`,
 pinned to one version (`scripts/gitleaks/pin.env`;
@@ -419,34 +419,8 @@ concurrently with another.** Enforced:
 These run **inside the `dev-api-time` container**, not on the host:
 `.env.development` is not shell-sourceable, and the container's `DB_*` point
 at the dev stack's own Postgres (`dev-postgres`); `/workspace` there is a bind mount of the
-checkout the dev stack runs from, the fleet clone `~/fleet/singularity` on
-`temple-of-taha-wsl`, and the migration capabilities refuse any other. They call `node_modules/.bin/mikro-orm`, not `pnpm exec` (which
+checkout the dev stack runs from, the operator's clone on the dev machine, and the migration capabilities refuse any other. They call `node_modules/.bin/mikro-orm`, not `pnpm exec` (which
 triggers an install).
-
-### Migrations under fleet automation
-
-- **Dev migrations need no owner approval** (owner, 2026-11-12). The chain
-  (`migration.create`, `migration.up`, `migration.commit`) runs against the
-  dev database `tahatime_dev` on `temple-of-taha-wsl` only, and an operator
-  session may file and approve it without asking the owner. Production's
-  schema changes only when the owner deploys the backend (migrations run at
-  API start), so the deploy approval is the production gate.
-- **The other migration rules are about correctness, not approval**, and
-  stand: the snapshot is the baseline every later migration diffs against, so
-  agents never create a migration file, nobody hand-writes one, every `up()`
-  is read before it is applied, `up` runs before commit, one migration is
-  pending at a time (the lease), and the runner refuses to publish a diff
-  touching `src/migrations/**`.
-- **Agents change entities; they never generate or apply migrations** (the
-  runner's system prompt says so). And **run `migration:create` in the fleet
-  clone (`migration.create`), not an agent worktree**: a squashed branch would
-  leave `main` with a stale baseline.
-- `migration.create` prints the `up()` into the job log for review before
-  `migration.up` is approved.
-- A chain blocked on a migration stays blocked: dependents wait for
-  `succeeded`, and are cascade-cancelled only if the migration ends in any
-  other terminal state. The board's "Waiting on you" shows what is stuck
-  behind each unapproved job.
 
 ## Fleet system
 
@@ -742,9 +716,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     Trystero's `rtcConfig` with that one ICE server and
     `iceTransportPolicy: 'relay'`), and the spec asserts with
     `selectedPairs` that ICE chose `relay` on both ends. Any other pairing
-    depends on the host's network: the brobot-mc1 runner's egress table
-    rejects every private address, and mDNS, LAN and loopback host pairs
-    all failed there (deploy runs 39845957888, 39867864014, 39875566606).
+    depends on the host's network.
     A new two-browser spec imports `test` from `turn-relay.ts`, calls
     `useTurnRelay(page, turnRelay)` before the party forms and asserts the
     pair the same way; no browser flags, no permission grants. The
@@ -824,42 +796,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     header maps them);
     `boss-arena-ambience` enters two boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
-  - **The budget: the whole suite runs in 20 minutes or less on hub-eu-1
-    with one worker.** build-sites-site.yml's e2e job has a 60-minute
-    `timeout-minutes`, and run 38877084250 hit it: the job was killed with
-    the suite still running. The budget is a third of that limit, and the
-    same job also builds the app (`e2e:build`, a step before Playwright) and
-    installs the browser. hub-eu-1 grants 2 CPUs and
-    `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
-    two, so one worker is what CI runs. The whole suite no longer fits that
-    budget in one job. Run 39254168907 (2026-10-19, after #1071 and #1072)
-    stopped at the 45-minute CI stop with 82 passed, 1 failed and 10 not
-    run: ~33s a test on hub-eu-1, boots included, so ~51 minutes for all 93.
-    The budget is therefore per PART now (next bullet), and a part of a
-    third is ~17 minutes.
-  - **…and the deploy runs it in three parts** (staged 2026-10-19 in the
-    superproject's `deploy/github/README.md`, "pmd-online's suite in
-    parts", which also carries the timing table). Live since 2026-10-21
-    (singularity #1171). The first run in parts, 39570418331, took 17m10s,
-    22m46s and 21m59s a job, setup included, and the parts of three later
-    red runs (39651760110, 39670517283, 39694484234) took 16.7-26.1 minutes
-    a job, 15.7-24.7 of it Playwright (the superproject's CI audit, §1).
-    Every part so far is under 35 minutes, but no full three-part run has
-    passed yet: none of the last 30 Build Site Images runs had all three
-    parts green by 2026-11-06, since deploys run the smoke tier. Runs 39088928612, 39111310747 and 39254168907 each stopped at
-    the 45-minute CI stop, with 20, 16 and 10 tests unrun, on a runner
-    about twice as slow as the operator's box. So `deploy/registry.yaml`
-    gives pmd-online `e2e_shards: 3`, and build-sites runs one job per
-    Playwright `--shard` part (`e2e (pmd-online, k/3)`), each with its own
-    45 minutes. Not two
-    workers in one job: one worker already fills the runner's two CPUs.
-    Reproduce one part locally with `--shard=2/3`. A part splits by test,
-    and a `serial` file stays together. Before adding tests, check the
-    slowest part's step-summary total. A part past 25 minutes is the
-    point to trim or to raise `e2e_shards`.
-  - **Two tiers: `@smoke` at deploy, the whole suite nightly** (owner,
-    2026-10-22; the superproject's CI audit
-    `ci-audit-2026-10-22.md` §5). A deploy runs the smoke tier, twelve tests
+  - **Two tiers: `@smoke` at deploy, the whole suite nightly**. A deploy runs the smoke tier, twelve tests
     tagged `{ tag: '@smoke' }` that walk the journeys a broken build would
     break for every player: the quiz on a fresh save (`quiz`), the beach
     cold open into the plea (`story-act1`), Tiny Woods floor 1 by the menus
@@ -872,11 +809,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
-    2560×1440) and the public reader (`wiki-navigation`'s first test). The
-    whole suite runs nightly, on a `ci`-labeled PR, and at a deploy whose
-    last nightly is red or more than 36 hours old (`build-sites.yml`'s
-    `e2e_tier: auto`), in the three parts above; unit tests, lint,
-    typecheck and the content validators still gate every deploy.
+    2560×1440) and the public reader (`wiki-navigation`'s first test).
     - Run a tier from `e2e/`: `CI=1 PMD_E2E_WORKERS=1 npx playwright test
       --grep @smoke` (or `pnpm run test:e2e:smoke` from the app root), and
       the whole suite without `--grep`. `PMD_E2E_BUDGET_MIN=5` gives the
@@ -903,29 +836,9 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     run before the job limit cancels it. Run 39024848147 was canceled
     there and uploaded nothing, since the upload is gated on `!cancelled()`.
     A run stopped this way fails the step, and its summary says so and lists
-    the tests that did not run. Locally there is no whole-run limit. Locally, and **outside fleet jobs only**:
+    the tests that did not run. Locally there is no whole-run limit. Locally:
     `cd e2e && CI=1 PMD_E2E_WORKERS=1 npx playwright test`. The variable is
     `PMD_E2E_WORKERS`, not `CI_WORKERS` (that is the config's constant).
-    A fleet job cannot run the suite: the superproject's
-    `config/fleet-e2e-guard.mjs` refuses a bare run at config load, so a
-    budget question there is answered from a CI run's table.
-  - **A fleet job MAY run the specs it wrote or touched: 1 to 3 named spec
-    files** (superproject `config/README.md`, "E2E Testing"; owner
-    2026-11-22). Build first with
-    `node ../../scripts/fleet-e2e-bundle.mjs pmd-online` (it reuses the
-    machine's cached bundle when the inputs have not changed), then
-    `cd e2e && npx playwright test tests/foo.spec.ts`. The guard pins one
-    worker, no retries and an 8-minute budget, allows one run per machine
-    at a time, and refuses a directory, a pattern, a fourth file, `--ui`,
-    `--debug` and `--repeat-each`. A run it skips prints "NOT RUN" and one
-    it stops prints "TIMED OUT": say so in the handoff instead of calling
-    the spec proven. On a runner that predates the allowance every run is
-    refused; say that too.
-  - **Do this whenever you add or change an e2e spec.** On 2026-11-22 every
-    spec an agent wrote without running it failed when the operator ran it
-    (stale positions, a window size it never saw, a tint the renderer no
-    longer sets), and three of those failures were real product bugs that
-    the unit suite had passed.
 - **The e2e suite runs against a BUILT app, not `ng serve`.**
   `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
@@ -940,8 +853,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     which is itself: one POST held ~8,000 loopback connections open for ~7s
     before a 431. Since #1249 every boot POSTs a presence heartbeat and its
     install id, so at four workers the host's ~28,000 ephemeral ports ran
-    out. That is build-sites run 41575993168's `net::ERR_ADDRESS_INVALID` on
-    `page.goto`, and api-time's lost port-0 binds on mc1 beside it. A spec
+    out. A spec
     that wants an API answer routes it (`page.route('**/api/**')`); never
     serve the build with the bare CLI again.
   - **The build is its own step, before Playwright; the webServer never
@@ -957,10 +869,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     has printed its output location (or that the bundle failed) it has 60s
     to exit, then its process group is killed and the build is judged by
     what it printed ("Application bundle generation complete." and an
-    `index.html` pass). Every workflow that runs pmd-online's e2e has a
-    "Build pmd-online for e2e" step before Playwright (staged in the
-    superproject's `deploy/github/`, README row "e2e build as its own
-    step"). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
+    `index.html` pass). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
     test`.
   - That build is optimized, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimization is on and
@@ -1107,8 +1016,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   reads the tightest cgroup v1/v2 CPU quota and keeps vitest's own `- 1` over
   the CPUs actually granted — with no quota it is exactly vitest's default.
   The helper started here and was moved there on 2026-09-27 so every vitest
-  config in the workspace uses it (see the superproject's
-  `guidelines/workflow/self-hosted-runner.md`). Every run prints one line:
+  config in the workspace uses it. Every run prints one line:
   `[vitest.config] 1 worker(s): 24 cores visible, cgroup CPU quota 4, 7.2 GiB memory (4.8 GiB free + 2.4 GiB this run's) (cgroup limit 8 GiB) → limited by memory`
   (on that box the quota would allow 3; the memory bullet below caps it).
   - **…and to the memory left on the box** (2026-10-05). Fleet jobs #2098
@@ -1121,8 +1029,7 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     to what fits in the tighter of the host's free memory and the cgroup's
     (`memory.max` / `memory.limit_in_bytes`) plus what `ng test` already
     holds when it reads the config, keeping 1 GiB spare. An 8 GiB container
-    gets 1, brobot-mc1's 12 GiB slice 2 (beside its runner's own ~1.4 GiB),
-    an idle 32 GB box ~22. **Exit 134 or a "Fatal process out of
+    gets 1, an idle 32 GB box ~22. **Exit 134 or a "Fatal process out of
     memory" → read the line's memory figure first**, and re-measure
     `SUITE_MEMORY` (that script) after an Angular or esbuild bump or if the
     suite has grown. `VITEST_MAX_WORKERS=N` overrides
@@ -1132,11 +1039,10 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
     LIMIT is below `SUITE_MEMORY`'s main plus one worker (~7.75 GiB), no
     worker count fits, so `vitestWorkers` exits `MEMORY_LIMIT_EXIT` (10)
     before vitest starts rather than swap for a quarter of an hour and die as
-    a "test failure". hub-eu-1's 5 GiB runner unit is that case; run the
+    a "test failure". Run the
     suite where the limit is larger. `VITEST_IGNORE_MEMORY_LIMIT=1` starts it
     anyway; `VITEST_MAX_WORKERS` does not lift it (one worker is already the
-    smallest run). The superproject's bump gate refuses the same box up front,
-    with the same status, through `scripts/unit-memory-fit.mjs`.
+    smallest run).
   - **Specs "fast alone, slow in the full run" → read that line first.**
     Workers above the quota is the regression (look for test durations in
     whole multiples of the 100ms CFS period); NO line at all means the config
@@ -1753,24 +1659,12 @@ bug, because it hand-rolled its buttons and focus CSS. So:
 
 - **Human sessions:** the user commits and pushes themselves — do not commit
   unless asked.
-- **Fleet agent jobs: you MUST commit.** The runner publishes *commits*; it
-  does not commit for you, so an uncommitted worktree publishes nothing and
-  the job reports success with the work stranded. This happened to seven jobs
-  on 2026-09-08 (#344, #345, #347, #348, #349, #351, #352), every one of them
-  green, every one of them lost until retried, because they read the line
-  above and obeyed it. `git add -A` (not `-a`, which stages only tracked
-  files) and commit before you finish, and report `git status --porcelain` in
-  the handoff.
 - **The handoff note is linted like shipped text.** `pnpm run lint` ends
   with the American-spelling guard (`scripts/american-spelling/check.mjs`),
   and it reads every hand-written Markdown file, `docs/handoffs/*.md`
   included: the owner wants American English everywhere, and docs are not
-  excluded. Three jobs in a row (#6558, #6564, #6567, 2026-11-21) were
-  publish-blocked by it and each needed a repair job, the first two for
-  nothing but the handoff note, written after lint had passed on the code.
-  So:
-  - Write "Behavior (decided)", "centered", "color". The runner's handoff
-    template says `Behaviour (decided)`; that heading is the commonest hit.
+  excluded. So:
+  - Write "Behavior (decided)", "centered", "color".
   - After writing or editing the handoff, run `pnpm run lint:spelling`
     (a second or two, no cache), or write the note before the final
     `pnpm run lint`.
@@ -1799,3 +1693,4 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   only hides committed history, it is regenerated with `bash
   scripts/gitleaks/scan.sh baseline`, and never edited by hand.
   `pnpm run secrets:scan <staged|range <revs>|history|baseline>`.
+

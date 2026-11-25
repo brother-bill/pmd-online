@@ -26,9 +26,6 @@ pnpm run e2e:serve     # scripts/e2e-serve.mjs: http-server on 4201 with the SPA
 - While iterating, `pnpm run dev` (`ng serve`, port 4201) works too.
 - The app loads game assets from the R2 CDN (assets.tahatime.com). Google
   Sign-In logs an origin error on localhost; expected, ignore.
-- A fleet job cannot run Playwright at all (the superproject's
-  `config/fleet-e2e-guard.mjs`); verify with lint, typecheck and unit specs
-  there.
 
 ## Drive headlessly
 
