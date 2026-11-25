@@ -141,3 +141,10 @@ From `apps/pmd-online/`:
 - The full `pnpm run test` was not run in this job.
 - eslint (`--no-cache`) on the changed files: 0 errors.
 - `pnpm run lint:spelling`: clean.
+
+## 3. The lantern and candle rows by eye (in progress)
+
+The stone lantern's MODEL stands in the capture now (`models` 8), and its
+flame does not show: the row puts it at the model's middle, inside the
+solid stone
+([before](fire-followup/before/camp-3d-forest-piece-lantern_stone-model-day-near.jpg)).
