@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
-import { campBiome, type CampBiomeLightColumn } from '../../config/camp-biome.config';
+import { campBiome, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -66,7 +66,7 @@ import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
 import { CampExits } from './camp-3d-exits';
-import { CampSnowfall } from './camp-3d-snowfall';
+import type * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
@@ -255,7 +255,8 @@ function heapBytes(): number | null {
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
  * shadow map (the contact blobs stay under it, fainter),
  * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
- * and impostor distances, AO and bloom through a lazily loaded post chain,
+ * and impostor distances, AO and bloom through a lazily loaded post chain
+ * (which also lays the height mist wherever it runs, Medium and up),
  * and the models' tier, whose files are swapped in place as the new tier's
  * land (`Camp3dProps.reloadModels`). `setLimits` caps the pixel ratio and
  * the frame rate. All of it applies live. Nothing here adds a rule or a
@@ -308,8 +309,9 @@ export class Camp3dScene {
     private readonly lightColumn: CampLightColumn | null;
     /** The ways off the camp, marked (`PlotFacts.exits`). */
     private readonly exits: CampExits;
-    /** The biome's falling snow (the Snow's), or none. */
-    private readonly snowfall: CampSnowfall | null;
+    /** The biome's falling snow (the Snow's), once its chunk lands (`startSnowfall`), or none. */
+    private snowfall: Camp3dSnowfallChunk.CampSnowfall | null = null;
+    private snowfallLoading: Promise<void> | null = null;
     /** The sea of cloud under the Cliff's drop, or none. */
     private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
@@ -461,7 +463,7 @@ export class Camp3dScene {
             // The camp's biome (doc 67 §14): what grows, lies and shines round it.
             const biome = campBiome(this.facts.terrainId);
             this.world = campWorld(this.field, this.facts, biome.world);
-            this.look = new CampLook(this.scene, this.uniforms, biome.look);
+            this.look = new CampLook(this.scene, this.uniforms, biome.look, this.facts.terrainId);
             built.push(this.look);
             this.groundStepScale = this.graphics.groundStepScale;
             this.ground = this.buildGround(this.groundStepScale);
@@ -480,11 +482,7 @@ export class Camp3dScene {
             this.exits = new CampExits(this.world, this.facts.exits ?? []);
             built.push(this.exits);
             this.scene.add(this.exits.group);
-            this.snowfall = biome.snowfall ? new CampSnowfall(biome.snowfall) : null;
-            if (this.snowfall) {
-                built.push(this.snowfall);
-                this.scene.add(this.snowfall.points);
-            }
+            if (biome.snowfall) this.startSnowfall(biome.snowfall);
             const drop = biome.world.drop;
             this.clouds = drop && this.world.lipY !== null
                 ? new CampCloudSea(drop.clouds, new THREE.Vector3(this.world.centre.x, this.world.lipY - drop.clouds.below, this.world.centre.z))
@@ -629,8 +627,9 @@ export class Camp3dScene {
     /** The post chain's own lazy chunk; a spec hands in its own. */
     protected async loadPost(): Promise<CampPost> {
         const { createCampPost } = await import('./camp-3d-post');
-        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo());
+        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo(), this.look, this.world.waterY);
     }
+
 
     start(): void {
         if (this.raf || this.disposed) return;
@@ -1331,6 +1330,36 @@ export class Camp3dScene {
             );
         }
         if (this.falls) this.falls.group.visible = on && this.scenery.standingPieces().some(p => p.kind === CAMP_FALLS_KIND);
+    }
+
+    /**
+     * The Snow's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
+     * the Snow's biome asks for it, so no other camp downloads it. It
+     * takes the light, the setting and the viewport as they stand when it
+     * lands. A chunk that fails leaves the camp without snow.
+     */
+    private startSnowfall(config: CampBiomeSnowfall): void {
+        this.snowfallLoading = this.loadSnowfall().then(
+            chunk => {
+                if (this.disposed) return;
+                const snow = (this.snowfall = new chunk.CampSnowfall(config));
+                this.scene.add(snow.points);
+                snow.setTint(this.tint);
+                snow.applyGraphics(this.graphics);
+                snow.setViewport(this.viewport.y, this.camera.fov);
+            },
+            () => undefined,
+        );
+    }
+
+    /** The snowfall's chunk; a spec hands in its own. */
+    protected loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
+        return import('./camp-3d-snowfall');
+    }
+
+    /** Settles once the snowfall's chunk landed or failed; at once with none asked for. */
+    snowfallSettled(): Promise<void> {
+        return this.snowfallLoading ?? Promise.resolve();
     }
 
     /** The falls' chunk; a spec hands in its own. */

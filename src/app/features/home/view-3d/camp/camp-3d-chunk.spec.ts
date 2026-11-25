@@ -35,6 +35,9 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    falls (`camp-3d-falls.ts`: their sheets, mist and foam), asked for only
  *    where a ledge with painted falls stands and a setting draws them; the
  *    camp chunk carries their loader, never their geometry or shaders.
+ *    So is the Snow's falling snow (`camp-3d-snowfall.ts`), asked for only
+ *    by the Snow's biome (2026-11-25, to pay for the camp's haze and height
+ *    mist, `camp-3d-atmosphere.config.ts`).
  *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
@@ -177,6 +180,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.filter(input => /camp-3d-falls\.ts/.test(input))).toEqual([]);
         const falls = readFileSync(join(FEATURE_DIR, 'camp-3d-falls.ts'), 'utf-8');
         for (const word of ['fallsNoise', 'fallFlow', 'vPuff']) expect(falls, word).toContain(word);
+        // And the Snow's snowfall (`Camp3dScene.loadSnowfall`), asked for by the Snow's biome alone.
+        expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
