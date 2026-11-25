@@ -13,19 +13,19 @@
                 "../../../libs/pmd-shared/pmd-contracts/src/index.ts"
             ],
             "@singularity/auth-contract": [
-                "../../../libs/auth-contract/src/index.ts"
+                "../../../libs/kit/auth-contract/src/index.ts"
             ],
             "@singularity/ngx-auth": [
-                "../../../libs/ngx-auth/src/index.ts"
+                "../../../libs/kit/ngx-auth/src/index.ts"
             ],
             "@singularity/ngx-ui": [
-                "../../../libs/ngx-ui/src/index.ts"
+                "../../../libs/kit/ngx-ui/src/index.ts"
             ],
             "@singularity/ngx-ui/styles": [
-                "../../../libs/ngx-ui/src/lib/styles/index.scss"
+                "../../../libs/kit/ngx-ui/src/lib/styles/index.scss"
             ],
             "@singularity/ngx-utils": [
-                "../../../libs/ngx-utils/src/index.ts"
+                "../../../libs/kit/ngx-utils/src/index.ts"
             ],
             "@pmd-app/*": [
                 "../src/app/*"

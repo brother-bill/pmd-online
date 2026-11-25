@@ -694,7 +694,7 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
 }
 
 // The ONE selection indicator, for the WHOLE app: ngx-ui's game focus ring
-// (`game-focus-ring()`, libs/ngx-ui/src/lib/styles/components/_game-focus.scss,
+// (`game-focus-ring()`, libs/kit/ngx-ui/src/lib/styles/components/_game-focus.scss,
 // which says why it is `:focus` rather than `:focus-visible`, inset, and
 // `!important`). Every control a keyboard, a pad or a pointer can focus gets
 // it, in gold (`--lib-game-ring-color` above), and nothing re-inlines, hides
