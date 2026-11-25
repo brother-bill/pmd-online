@@ -4,10 +4,8 @@ import type { PlotFacts } from '../../services/plot-scene-source';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import type { CampBiomeHedge } from '../../config/camp-biome.config';
-import { hedgeBushes, type FoliageKeepOut } from './camp-3d-foliage';
-
-/** A palette bush's reach at scale 1 (`bush()`'s widest leaf card off its axis; the spec measures it). */
-export const HEDGE_BUSH_REACH = 0.61;
+import { hedgeSpecimens, type FoliageKeepOut } from './camp-3d-foliage';
+import { HEDGE_DEPTH, SHRUB_REACH } from './camp-3d-foliage-geometry';
 
 /**
  * The camp's wild flowers as the scene holds them (`CAMP_3D.wildFlowers`):
@@ -29,8 +27,10 @@ export function campWildFlowersShown(settings: Pick<GraphicsSettings, 'foliageDe
  * and arrival point of the map (`PlotFacts.stations`), the road sign and
  * Sudowoodo's stand, and round each way off's
  * trigger that far past its corners; and `hedgeClear` past the reach of
- * each bush of the biome's hedge rows (`cover.hedges`, the Garden's), so a
- * bed's singles stand beside a hedge, never in it. World units; `worldPerPx`
+ * a hedge row's whole depth (`cover.hedges`, the Garden's: `HEDGE_DEPTH`
+ * off its line, which every plant of `hedgePlants` stands inside) and each
+ * specimen shrub's reach in the meadows behind them, so a
+ * bed's singles stand beside a hedge or a shrub, never in it. World units; `worldPerPx`
  * the field's.
  */
 export function campFlowerKeepOut(
@@ -45,8 +45,20 @@ export function campFlowerKeepOut(
         const half = Math.hypot(trigger.w, trigger.h) / 2;
         out.push({ x: (trigger.x + trigger.w / 2) * worldPerPx, z: (trigger.y + trigger.h / 2) * worldPerPx, r: half * worldPerPx + r });
     }
-    for (const [x, z, scale] of hedgeBushes(hedges, worldPerPx)) {
-        out.push({ x, z, r: HEDGE_BUSH_REACH * scale + CAMP_3D.wildFlowers.hedgeClear });
+    // Each row's whole depth (`HEDGE_DEPTH`), as circles along its line half that depth apart.
+    for (const { points, scale } of hedges) {
+        const depth = HEDGE_DEPTH * scale;
+        for (let i = 1; i < points.length; i++) {
+            const [ax, az] = points[i - 1];
+            const [bx, bz] = points[i];
+            const n = Math.max(1, Math.ceil((Math.hypot(bx - ax, bz - az) * worldPerPx) / (depth / 2)));
+            for (let k = 0; k <= n; k++) {
+                out.push({ x: (ax + ((bx - ax) * k) / n) * worldPerPx, z: (az + ((bz - az) * k) / n) * worldPerPx, r: depth * 1.1 + CAMP_3D.wildFlowers.hedgeClear });
+            }
+        }
+    }
+    for (const { x, z, s, kind } of hedgeSpecimens(hedges, worldPerPx)) {
+        out.push({ x, z, r: SHRUB_REACH[kind] * s + CAMP_3D.wildFlowers.hedgeClear });
     }
     return out;
 }

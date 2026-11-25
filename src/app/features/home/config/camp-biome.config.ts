@@ -222,11 +222,67 @@ export interface CampBiomeWildFlowers {
     readonly scatter?: CampBiomeWildFlowerScatter;
 }
 
-/** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
+/**
+ * One hedge row (#4818): a map wall's line, as a painting-px polyline, and
+ * the meadow it walls off. `hedgePlants` (`camp-3d-clumps.ts`) grows it as a
+ * natural hedge: overlapping palette bushes of varied kind, width and
+ * height, unbroken from its first point to its last, none of them nearer the
+ * path than a bush of `scale` standing on the line, the bigger ones set
+ * back into the meadow.
+ */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
-    readonly spacing: number;
+    /** The front plants' scale: no plant reaches nearer the path than one of this scale centred on the line. */
     readonly scale: number;
+    /** Which side of the line the meadow lies on, walking from its first point: the plants grow back into it. */
+    readonly meadow: 'left' | 'right';
+    /**
+     * Specimen shrubs in the meadow behind it, painting px, each a kind of
+     * `cover.shrubs` (shown with them, from `shrubsFrom` up): a few single
+     * plants, never a row. Absent, none.
+     */
+    readonly specimens?: readonly { readonly x: number; readonly y: number; readonly kind: 'upright' | 'spreading' | 'flowering'; readonly scale: number }[];
+}
+
+/**
+ * The bushes and shrubs as natural clumps (#4818, owner on the Garden: "the
+ * bush placement is so odd ... straight lined ... cluttered"): a seed point,
+ * then `plants` plants of mixed kind and size round it, the seeds gathered
+ * at tree feet, rocks, the bank's edge and the camp's rim, with open ground
+ * between them. From a stream of the camp's own (`camp-3d-clumps.ts`), so
+ * the cover stream's ferns and rocks stand where they did; those are only
+ * thinned (`thin`). A camp with this row draws its `cover.bushes` and
+ * `cover.shrubs` as clumps and no longer scatters them (the bushes' draws
+ * are still spent from the cover stream).
+ */
+export interface CampBiomeClumps {
+    /** Clumps seeded, at most (times the scene's `FoliageDetail.cover`). */
+    readonly count: number;
+    /** Plants a clump: from `min` to `max`. */
+    readonly plants: { readonly min: number; readonly max: number };
+    /** How far round its seed a clump's plants stand, world units. */
+    readonly radius: number;
+    /** No two clumps' seeds nearer than this, world units: the open ground between them. */
+    readonly gap: number;
+    /** A clump plant's chance of being one of the shrubs (when the camp grows any); the rest are the palette bushes. */
+    readonly shrubShare: number;
+    /** How often a seed is sought at each: a tree's foot, a rock, the bank's inner edge, the camp's rim. */
+    readonly anchors: { readonly trees: number; readonly rocks: number; readonly bank: number; readonly rim: number };
+    /** Clumps keep within this far off the camp's edge, world units: none deep in the woods. */
+    readonly within: number;
+    /** Off the camp's edge on the camera's side (`forest.view.toward`), no clump's plant within this, world units. */
+    readonly viewClear: number;
+    /**
+     * The ferns and scattered rocks thinned where they crowd the view: on
+     * the camera's side within `within` off the edge, `lane` of each kept;
+     * elsewhere `rest`. Picked evenly by place order (`keptAtShare`), never
+     * by a draw, so nothing else moves.
+     */
+    readonly thin: {
+        readonly within: number;
+        readonly lane: { readonly ferns: number; readonly rocks: number };
+        readonly rest: { readonly ferns: number; readonly rocks: number };
+    };
 }
 
 export interface CampBiome {
@@ -305,12 +361,14 @@ export interface CampBiome {
          */
         readonly viewClear: number;
         /**
-         * Hedge rows (the Garden's): bushes along painting-px polylines, one
-         * every `spacing` world units at `scale`. They stand on a map wall
+         * Hedge rows (the Garden's): a natural hedge along each painting-px
+         * polyline (`CampBiomeHedge`). They stand on a map wall
          * (the hedge's own boxes), so, like the stand-in rocks, they draw on
          * every setting, the software row included: a wall is never invisible.
          */
         readonly hedges?: readonly CampBiomeHedge[];
+        /** The bushes and shrubs as natural clumps (`CampBiomeClumps`); absent, scattered as they were. */
+        readonly clumps?: CampBiomeClumps;
         /**
          * Painting-px rectangles the retired flower patches were seeded in
          * (the Garden's beds). No head is drawn any more; the patches' draws
@@ -341,12 +399,49 @@ export interface CampBiome {
     };
 }
 
+/**
+ * The Forest's clumps (#4818): about thirty-five, of two to six plants each,
+ * at the trees' feet, by the rocks, along the bank's inner edge and round
+ * the camp's rim, none in the lens's lane; its ferns and rocks thinned there
+ * to a third and a half, and a little everywhere else.
+ */
+const FOREST_CLUMPS: CampBiomeClumps = {
+    count: 36,
+    plants: { min: 2, max: 6 },
+    radius: 1.5,
+    gap: 3.6,
+    shrubShare: 0.35,
+    anchors: { trees: 3, rocks: 1, bank: 2, rim: 3 },
+    within: 14,
+    viewClear: 5,
+    thin: { within: 10, lane: { ferns: 0.3, rocks: 0.5 }, rest: { ferns: 0.75, rocks: 0.85 } },
+};
+
+/**
+ * The Garden's (#4818): fewer than the Forest's, the wood's edge and the
+ * plateau's bank, a tended look with more shrubs in them; its few ferns and
+ * rocks kept, thinned only in the lens's lane.
+ */
+const GARDEN_CLUMPS: CampBiomeClumps = {
+    count: 22,
+    plants: { min: 2, max: 5 },
+    radius: 1.3,
+    gap: 3.8,
+    shrubShare: 0.45,
+    anchors: { trees: 3, rocks: 1, bank: 2, rim: 3 },
+    within: 12,
+    viewClear: 6,
+    thin: { within: 10, lane: { ferns: 0.4, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: {
         ...CAMP_3D.cover, shrubs: 120, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
+        // Its bushes and shrubs in clumps, fewer of them, and its ferns and rocks thinned off the lens (#4818).
+        clumps: FOREST_CLUMPS,
         // A woodland meadow's (owner 2026-11-23), as six singles (owner, the same day: "sparse"):
         // daisies, a poppy and a bellflower on the open lawn, and one lotus in the pond's shallows.
         wildFlowers: {
@@ -769,15 +864,24 @@ const GARDEN: CampBiome = {
         },
         // The hedges on the path's walls (the map's own boxes), stepping in
         // as the path narrows, and the plateau's front either side of its steps.
-        // Each row stands on the meadow side of its wall boxes, every bush half a
-        // walker's sprite plus its own radius off the ground the walker reaches
-        // (doc 67 §14.6), so a walker hugging the wall never sinks into it.
+        // Each line runs on the meadow side of its wall boxes, half a walker's
+        // sprite plus a front bush's reach off the ground the walker reaches
+        // (doc 67 §14.6), so a walker hugging the wall never sinks into it; the
+        // hedge's bigger plants stand back from it into the meadow (#4818).
         hedges: [
-            { points: [[122, 212], [122, 264], [136, 284], [138, 410], [146, 426], [146, 552], [154, 568], [154, 672]], spacing: 0.26, scale: 0.52 },
-            { points: [[286, 212], [286, 264], [272, 284], [270, 410], [262, 426], [262, 552], [254, 568], [254, 672]], spacing: 0.26, scale: 0.52 },
-            { points: [[96, 194], [126, 194], [138, 182], [144, 174]], spacing: 0.26, scale: 0.52 },
-            { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
+            {
+                points: [[122, 212], [122, 264], [136, 284], [138, 410], [146, 426], [146, 552], [154, 568], [154, 672]], scale: 0.52, meadow: 'right',
+                specimens: [{ x: 84, y: 322, kind: 'flowering', scale: 1 }, { x: 72, y: 488, kind: 'upright', scale: 1.15 }, { x: 98, y: 618, kind: 'spreading', scale: 0.85 }],
+            },
+            {
+                points: [[286, 212], [286, 264], [272, 284], [270, 410], [262, 426], [262, 552], [254, 568], [254, 672]], scale: 0.52, meadow: 'left',
+                specimens: [{ x: 326, y: 386, kind: 'spreading', scale: 0.95 }, { x: 334, y: 566, kind: 'flowering', scale: 0.9 }],
+            },
+            { points: [[96, 194], [126, 194], [138, 182], [144, 174]], scale: 0.52, meadow: 'left' },
+            { points: [[312, 194], [282, 194], [270, 182], [264, 174]], scale: 0.52, meadow: 'right' },
         ],
+        // The bushes and shrubs in clumps round the wood's edge and on the plateau's bank (#4818).
+        clumps: GARDEN_CLUMPS,
     },
     // A full tended lawn, in blades (2026-11-23): even and a little short, bright green, clover-like broad leaves, few gone to seed.
     grass: {

@@ -2,6 +2,8 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import type { CampBiomeHedge } from '../../config/camp-biome.config';
+import type { campClumps } from './camp-3d-clumps';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -312,9 +314,33 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
 
 /**
  * The palette bushes' reach from their axis at scale 1: under the flowers'
- * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-wild-flower-host.ts`).
+ * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-hedge.ts`).
  */
 export const BUSH_REACH = 0.6;
+
+/**
+ * A palette bush's reach at scale 1, as a Garden hedge (`camp-3d-hedge.ts`)
+ * and the flowers' keep-out measure it: `BUSH_REACH` and a margin.
+ */
+export const HEDGE_BUSH_REACH = 0.61;
+
+/**
+ * How far a hedge row's plants reach off its line at most, in the row's
+ * scales (`hedgePlants`: the biggest, set farthest back, out to its own
+ * reach). The flowers keep off that whole band (`campFlowerKeepOut`).
+ */
+export const HEDGE_DEPTH = 1.53;
+
+/** One plant of a hedge: its foot (world), scale and height scale, palette bush and turn. */
+export interface HedgePlant {
+    readonly x: number;
+    readonly z: number;
+    readonly s: number;
+    readonly sy: number;
+    /** Which palette bush (`bush:<v>`), 0 to 2. */
+    readonly v: number;
+    readonly turn: number;
+}
 
 /** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
 export type ShrubKind = 'upright' | 'spreading' | 'flowering';
@@ -349,6 +375,10 @@ export interface CampCrowns {
     shrub(kind: ShrubKind, seed: number, pal?: Palette): THREE.BufferGeometry;
     solidBush(seed: number, pal: Palette): THREE.BufferGeometry;
     sprigTexture(size: number): THREE.DataTexture;
+    /** The bushes and shrubs laid out as clumps (`campClumps`, `camp-3d-clumps.ts`), for a camp whose row has them. */
+    clumps: typeof campClumps;
+    /** A Garden's hedge rows as natural hedges (`hedgePlants`, `camp-3d-hedge.ts`). */
+    hedges(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[];
 }
 
 /**

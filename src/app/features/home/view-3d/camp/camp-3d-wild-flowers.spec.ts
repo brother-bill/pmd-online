@@ -17,11 +17,13 @@ import { terrainMapJson } from '../../../../../testing/home-zone-maps';
 import { yardOrigin } from '../../scenes/base-ground';
 import { campGround, campPlotFacts } from '../../scenes/yard-camp-view';
 import { BLADE_MAX_HEIGHT, CampBladeGrass } from './camp-3d-blade-grass';
-import { clearOfKeepOut, hedgeBushes } from './camp-3d-foliage';
+import { clearOfKeepOut, hedgeSpecimens } from './camp-3d-foliage';
+import { hedgePlants } from './camp-3d-hedge';
+import { HEDGE_BUSH_REACH, SHRUB_REACH } from './camp-3d-foliage-geometry';
 import { campCoverKeepOut, grassGround } from './camp-3d-grass';
 import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { foliageUniforms } from './camp-3d-materials';
-import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, HEDGE_BUSH_REACH, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
+import { campFlowerKeepOut, CampLazyWildFlowers, campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
 import { CampWildFlowers, scatterWildFlowers, singleKinds, wildFlowerParts } from './camp-3d-wild-flowers';
 import { decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -488,9 +490,12 @@ describe.each(CAMP_3D_TERRAINS.filter(id => campBiome(id).cover.wildFlowers))('t
             expect(world.riverCutAt(plant.x, plant.z), at).toBe(0);
             expect(plant.size, at).toBeGreaterThanOrEqual(lawnTopAt(world.centre, plant.x, plant.z, camp.biome.grass.blades) + CAMP_3D.wildFlowers.clearance - 1e-9);
         }
-        // No bloom in a hedge row's bush: past its reach and a margin.
-        for (const [x, z, scale] of hedgeBushes(camp.biome.cover.hedges ?? [], k)) {
-            for (const plant of plants) expect(Math.hypot(plant.x - x, plant.z - z)).toBeGreaterThan(HEDGE_BUSH_REACH * scale);
+        // No bloom in a hedge row's plant or a meadow's specimen shrub: past its reach and a margin.
+        for (const { x, z, s } of hedgePlants(camp.biome.cover.hedges ?? [], k)) {
+            for (const plant of plants) expect(Math.hypot(plant.x - x, plant.z - z)).toBeGreaterThan(HEDGE_BUSH_REACH * s);
+        }
+        for (const { x, z, s, kind } of hedgeSpecimens(camp.biome.cover.hedges ?? [], k)) {
+            for (const plant of plants) expect(Math.hypot(plant.x - x, plant.z - z)).toBeGreaterThan(SHRUB_REACH[kind] * s);
         }
     });
 
