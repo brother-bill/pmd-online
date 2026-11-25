@@ -77,7 +77,8 @@ const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 640), height: Number
 const SETTLE = Number(process.env.PROBE_SETTLE || 2);
 const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
 /** Auto under SwiftShader is the software row; Ultra is left out (it never drew in time there, doc 79 §2). */
-const PRESETS = (process.env.PROBE_PRESETS || 'high,low,auto').split(',');
+/** Empty (`PROBE_PRESETS=`): no captures, for a bench-only run (`PROBE_BENCH`). */
+const PRESETS = (process.env.PROBE_PRESETS ?? 'high,low,auto').split(',').filter(Boolean);
 const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
 const TIMES = { camp: ['day', 'golden', 'night'], room: ['day', 'night'], yard: ['day', 'night'] };
 /**

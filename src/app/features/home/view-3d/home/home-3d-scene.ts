@@ -402,6 +402,11 @@ export class Home3dScene {
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
+        // The fill and the key (no GPU work: lights only), the key's target in
+        // the scene so a room's frame moves it (`aimKey`).
+        this.rig = home3dLightRig(this.stage.scene);
+        this.key = this.rig.key;
+        this.fill = this.rig.fill;
         // The context exists from here: a throw while the room is built
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
@@ -421,10 +426,6 @@ export class Home3dScene {
             }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-            // The fill and the key, the key's target in the scene so a room's frame moves it (`aimKey`).
-            this.rig = home3dLightRig(this.stage.scene);
-            this.key = this.rig.key;
-            this.fill = this.rig.fill;
             // ACES from the first frame: the curve is set once, its exposure by each row (`light`).
             this.rig.applyTo(this.stage.renderer);
             this.stage.scene.add(this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
@@ -449,8 +450,7 @@ export class Home3dScene {
         } catch (error) {
             this.disposed = true;
             room?.dispose();
-            // Assigned before anything that can throw after the stage, but not before the stage's own throws.
-            (this.rig as StageLightRig<Home3dLightRow> | undefined)?.dispose();
+            this.rig.dispose();
             this.lamps.dispose();
             this.models?.dispose();
             this.sprites.dispose();

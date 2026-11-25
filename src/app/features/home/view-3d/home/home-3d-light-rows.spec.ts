@@ -86,7 +86,7 @@ describe('the room\'s light rows (doc 79 §6, the rig)', () => {
 
 describe('the editor\'s marks stay out of the tone curve', () => {
     it('draws the cursor\'s outline and fill, and the dig target, untone-mapped', () => {
-        const cursor = new Home3dCursor({ id: 'main', w: 6, h: 5, placed: [] }, { load: () => Promise.resolve(new THREE.Texture()) });
+        const cursor = new Home3dCursor({ id: 'main', w: 6, h: 5 }, { load: () => Promise.resolve(new THREE.Texture()) });
         const marks = new Set<THREE.MeshBasicMaterial>();
         cursor.group.traverse(node => {
             const mesh = node as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;

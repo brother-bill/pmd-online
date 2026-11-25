@@ -479,6 +479,10 @@ export const HOME_3D = {
      * measured 172,641 B just before, 174,242 B after. The panel builder
      * is handed to the shared piece builder by the room and the ghost, so
      * the camp's chunk, which draws no wall, carries none of it (+232 B there).
+     * 172 KB since the room and the yard stand on the shared light rig
+     * (#4819's room ticket, 2026-11-25: `StageLightRig`, ACES and the
+     * hemisphere fill): main measured 174,791 B just before, 175,919 B
+     * after, 815 B over 171.
      */
-    maxGzipBytes: 171 * 1024,
+    maxGzipBytes: 172 * 1024,
 } as const;
