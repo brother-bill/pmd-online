@@ -19,6 +19,8 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    (`look-switches.ts`, doc 79) and the probe's half that reaches them
  *    (`home-3d-probe.ts`) are the e2e probe's dynamic import, a chunk of
  *    their own that no player fetches, so they are left out and held out.
+ *    So is the hover outline (`object-outline-rings.ts`, 2026-11-25), the
+ *    view's `loadOutline`, asked for at the room's first draw.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -65,8 +67,9 @@ esbuild.build({
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
             // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
-            // (material-grade.ts, fetched with the first model file) are dynamic imports: chunks of their own, as the app build splits them.
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$/.test(args.path)) return { path: args.path, external: true };
+            // (material-grade.ts, fetched with the first model file) and the hover outline (object-outline-rings.ts, asked for at
+            // the room's first draw) are dynamic imports: chunks of their own, as the app build splits them.
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -105,6 +108,9 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
         // The probe's own half (`home-3d-probe.ts`, doc 79's look switches) is its dynamic import, never in here.
         expect(measured.inputs.filter(input => /look-switches\.ts|home-3d-probe\.ts/.test(input))).toEqual([]);
+        // The hover outline's hull and ring (`object-outline-rings.ts`) is its own chunk, asked for at the room's first draw
+        // (`Home3dSceneOptions.loadOutline`); the room's marks read `object-outline.ts`, which holds no ring.
+        expect(measured.inputs.filter(input => /object-outline-rings\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {
