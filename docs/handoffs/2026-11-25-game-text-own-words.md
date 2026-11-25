@@ -65,7 +65,10 @@ as in a community IQ FAQ. Neither text was covered by the GPL grant.
 - `pnpm run test:dir` on `shared/lib/pokemon-data` (211), `move-details`
   (24), `features/wiki` (208), `features/multiplayer/lib` (1,111) and
   `i18n-keys.spec.ts` (28): all green.
-- Full `pnpm run test`: see the job's final report.
+- Full `pnpm run test`: 1,673 of 1,674 files green on the first run. The
+  one failure was `notice-credits.spec.ts`, because `credits.generated.ts`
+  is built from `THIRD_PARTY_NOTICES.md`. After `pnpm run generate:credits`
+  it passes (credits 38/38, wiki 208/208).
 
 ## Follow-ups (not done here)
 
