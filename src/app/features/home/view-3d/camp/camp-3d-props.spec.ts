@@ -1622,3 +1622,84 @@ describe('Camp3dProps: a yard model\'s contact shadow (owner 2026-11-23: "some p
         props.dispose();
     });
 });
+
+/**
+ * Every standing thing in the camp stands on a blob at every tier (#4819,
+ * doc 79 §4 rank 3): the yard's pieces, and the house, the road sign,
+ * Sudowoodo's stand and a ground pickup, each over what of it is drawn
+ * (`contactFootprintOf`), the model once it stands, all in the one draw.
+ */
+describe('Camp3dProps: every standing thing on its contact shadow (#4819)', () => {
+    const WARES = { x: 220, y: 241 };
+    const { reach } = HOME_3D.contactShadow.footprint;
+
+    /** The blob whose middle is nearest (x, z). */
+    const nearest = (blobs: ReturnType<Camp3dProps['blobs']>, at: THREE.Vector3) =>
+        blobs.reduce((best, blob) => (Math.hypot(blob.x - at.x, blob.z - at.z) < Math.hypot(best.x - at.x, best.z - at.z) ? blob : best));
+
+    it('lays the house\'s, the sign\'s, the stand\'s and a pickup\'s over their models\' visible bounds, in the one instanced draw', async () => {
+        const models = modelSource({
+            house_house: () => fakeModel(1),
+            [CAMP_3D_LOT_SIGN_MODEL]: () => fakeModel(1),
+            [WARES_STALL_MODEL]: () => fakeModel(1),
+            pickup_wood: () => fakeModel(1),
+        });
+        const props = new Camp3dProps(facts({ yard: null, wares: WARES }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        props.syncPickups([PICKUPS[0]]);
+        await props.settled();
+        await settle();
+        const stood = props.modelObjects();
+        expect(stood.map(model => model.userData['model']).sort()).toEqual(['house_house', 'pickup_wood', CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL].sort());
+        const blobs = props.blobs();
+        expect(blobs).toHaveLength(4);
+        expect(props.group.getObjectsByProperty('name', 'camp-3d-shadows')).toHaveLength(1);
+        for (const model of stood) {
+            const box = new THREE.Box3().setFromObject(model);
+            const middle = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const blob = nearest(blobs, middle);
+            const id = String(model.userData['model']);
+            expect(blob.x, id).toBeCloseTo(middle.x, 6);
+            expect(blob.z, id).toBeCloseTo(middle.z, 6);
+            expect(blob.w, id).toBeCloseTo(size.x * reach, 6);
+            expect(blob.d, id).toBeCloseTo(Math.max(size.z, size.x * HOME_3D.contactShadow.flatDepthShare) * reach, 6);
+            // Where it meets the ground.
+            expect(blob.y, id).toBeCloseTo(box.min.y + CAMP_3D.view.shadowLift, 6);
+        }
+        props.dispose();
+    });
+
+    it('lays the house\'s facade line with the house behind it, and the sign\'s card, while no model stands for them', async () => {
+        const field = campTestField();
+        const f = facts({ yard: null });
+        const props = new Camp3dProps(f, field, textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        const blobs = props.blobs();
+        expect(blobs).toHaveLength(2);
+        const share = HOME_3D.contactShadow.flatDepthShare;
+        const house = camp3dHouseUpright(f.house!, field);
+        const sign = camp3dSignCard(f.sign!, field);
+        // In `footprints` order: the house, then the sign.
+        expect(blobs[0]).toMatchObject({ x: expect.closeTo(house.x, 6), w: expect.closeTo(house.w * reach, 6), d: expect.closeTo(house.w * share * reach, 6) });
+        expect(blobs[0].z).toBeCloseTo(house.z - (house.w * share) / 2, 6);
+        expect(blobs[1]).toMatchObject({ x: expect.closeTo(sign.x, 6), z: expect.closeTo(sign.z, 6), w: expect.closeTo(sign.w * reach, 6) });
+        props.dispose();
+    });
+
+    it('lays a piece on a yard table\'s top on the top, under its model, beside the table\'s on the ground', async () => {
+        const drift: PlacedItem = { instanceId: 'drift-yard', furnitureId: 'driftwood_table', x: 1, y: 1, rot: 0, layer: 'object' };
+        const candle: PlacedItem = { instanceId: 'candle-yard', furnitureId: 'candle', x: 2, y: 2, rot: 0, layer: 'surface' };
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 6, placed: [drift, candle] };
+        const models = modelSource({ driftwood_table: () => fakeModel(1), candle: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard, house: null, sign: null }), campTestField(), textures(), { sheets, gardenDay: DAY, models });
+        await props.settled();
+        await settle();
+        const onTop = props.modelObjects().find(model => model.userData['model'] === 'candle')!;
+        const table = props.modelObjects().find(model => model.userData['model'] === 'driftwood_table')!;
+        const top = new THREE.Box3().setFromObject(table).max.y;
+        expect(props.blobs()).toHaveLength(2);
+        const blob = nearest(props.blobs().filter(each => each.y > top - 1e-3), new THREE.Box3().setFromObject(onTop).getCenter(new THREE.Vector3()));
+        expect(blob.y).toBeCloseTo(top + CAMP_3D.view.shadowLift, 4);
+        props.dispose();
+    });
+});

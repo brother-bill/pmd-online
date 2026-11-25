@@ -361,3 +361,44 @@ describe('Home3dScene — the editor\'s cursor reads behind the yard house', () 
         }
     });
 });
+
+describe('Home3dRoom — the yard house on its contact shadow (#4819)', () => {
+    const { reach } = HOME_3D.contactShadow.footprint;
+    const share = HOME_3D.contactShadow.flatDepthShare;
+    const door = () => home3dYardShell(YARD, null, { w: HOUSE.art.w, h: HOUSE.art.h, door: DOOR }).house!;
+
+    it('stands its facade on the facade\'s line with the house behind it, none while held, and its model on its visible bounds', async () => {
+        const room = yardWith(['house_house']);
+        const at = door();
+        // The card stands: its line, reaching back.
+        expect(room.shadowBlobs()).toHaveLength(1);
+        const [card] = room.shadowBlobs();
+        expect(card.x).toBeCloseTo(at.x, 6);
+        expect(card.z).toBeCloseTo(at.z - (at.w * share) / 2, 6);
+        expect(card.w).toBeCloseTo(at.w * reach, 6);
+        expect(card.d).toBeCloseTo(at.w * share * reach, 6);
+        expect(card.y).toBeCloseTo(HOME_3D.floorLift.shadow, 6);
+        const model = modelOf('house_house.glb');
+        room.standHouse(sourceOf({ house_house: model }));
+        // Held while asked: nothing stands, so nothing lies under it.
+        expect(room.shadowBlobs()).toEqual([]);
+        await settle();
+        const box = new THREE.Box3().setFromObject(model);
+        const [blob] = room.shadowBlobs();
+        expect(room.shadowBlobs()).toHaveLength(1);
+        expect(blob.x).toBeCloseTo(box.getCenter(new THREE.Vector3()).x, 6);
+        expect(blob.z).toBeCloseTo(box.getCenter(new THREE.Vector3()).z, 6);
+        expect(blob.w).toBeCloseTo((box.max.x - box.min.x) * reach, 6);
+        expect(blob.d).toBeCloseTo((box.max.z - box.min.z) * reach, 6);
+        room.dispose();
+    });
+
+    it('stands the facade back on its blob when no model comes', async () => {
+        const room = yardWith(['house_house']);
+        const before = room.shadowBlobs();
+        room.standHouse(sourceOf({}));
+        await settle();
+        expect(room.shadowBlobs()).toEqual(before);
+        room.dispose();
+    });
+});

@@ -858,6 +858,12 @@ export const CAMP_3D = {
      * none. 2026-11-23 (#4720 fault 1): −2 shadow at Full, the fullest
      * yard's two floor pieces (rugs, mats, flower rows) no longer cast the
      * sun's shadow: they lie on the ground and take its shadow instead.
+     * 2026-11-25 (#4819): every standing thing lies on a blob over its drawn
+     * footprint, the house, the road sign, Sudowoodo's stand and the pickups'
+     * models among them, and the yard's blob draw is still ONE instanced
+     * draw however many stand (the case lays 17 in it: the yard's object
+     * pieces, the house, the sign and the three pickups, a floor piece none);
+     * the spec counts both. No pass changed.
      */
     drawBudget: {
         full: { main: 77, shadow: 42, ao: 18 },

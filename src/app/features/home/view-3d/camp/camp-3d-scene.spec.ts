@@ -679,6 +679,13 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await scene.grassSettled();
         const counts = scene.counts();
         expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
+        // Every standing thing's contact shadow is ONE instanced draw (#4819): the yard's twelve
+        // pieces less its floor pieces, the house, the road sign and the three pickups.
+        const blobDraws = three.getObjectsByProperty('name', 'camp-3d-shadows');
+        expect(blobDraws).toHaveLength(1);
+        expect(blobDraws[0]).toBeInstanceOf(THREE.InstancedMesh);
+        expect(counts.shadows).toBe((blobDraws[0] as THREE.InstancedMesh).count);
+        expect(counts.shadows).toBe(fullest.placed.filter(piece => piece.layer === 'object').length + 1 + 1 + 3);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const quality of ['full', 'light'] as const) {
             scene.setGraphics(graphicsForQuality(quality));
