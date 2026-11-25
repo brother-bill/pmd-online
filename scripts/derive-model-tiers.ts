@@ -26,7 +26,10 @@
  * - `--small` takes `GRAPHICS.smallPropScale` of the triangle budget (a
  *   torch, a barrel).
  * - `--out` is the staging folder; absent, the asset pipeline's
- *   `$PMD_ASSETS_HOME/staging/models` (`~/pokemon-assets`, docs/asset-pipeline.md).
+ *   `$PMD_ASSETS_HOME/staging/models`. `PMD_ASSETS_HOME` is the pipeline
+ *   directory, the folder holding `staging/` and `reports/` (pmd-asset-tools);
+ *   unset, it is the asset checkout's `~/pokemon-assets/pipeline`
+ *   (docs/asset-pipeline.md), never the checkout's root.
  * - Publishing the staged tiers is the operator's step, in the private
  *   asset-publishing runbook. Nothing here writes the CDN.
  *
@@ -78,8 +81,19 @@ export const SIMPLIFY_SLACK = 1.15;
 /** The slice's unsharp mask, past its sigma: `sharp.sharpen({ sigma, m1, m2 })`. */
 export const UNSHARP = { m1: 0.6, m2: 1.4 } as const;
 
-const ASSETS_HOME = process.env['PMD_ASSETS_HOME'] ?? join(homedir(), 'pokemon-assets');
-export const DEFAULT_OUT = join(ASSETS_HOME, 'staging', 'models');
+/**
+ * The asset pipeline's directory, the folder holding `staging/` and
+ * `reports/`: `PMD_ASSETS_HOME` when set (pmd-asset-tools reads it the same
+ * way), otherwise the asset checkout's `pipeline/` folder. Not the checkout's
+ * root: the pipeline stages under `pipeline/staging`, so staging written
+ * beside it was staging the pipeline never saw.
+ */
+export function assetsHome(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+    const fromEnv = env['PMD_ASSETS_HOME'];
+    return fromEnv ? fromEnv : join(home, 'pokemon-assets', 'pipeline');
+}
+
+export const DEFAULT_OUT = join(assetsHome(), 'staging', 'models');
 const TOOLS = process.env['PMD_MODEL_TOOLS'] ?? join(homedir(), '.cache', 'pmd-model-tools');
 /**
  * The asset tree's manifest (`ASSET_BASE_URL`, default the live CDN), the
@@ -89,7 +103,11 @@ const TOOLS = process.env['PMD_MODEL_TOOLS'] ?? join(homedir(), '.cache', 'pmd-m
  */
 const treeManifestUrl = (): string => `${assetBase({ script: 'derive-model-tiers' })}/models/manifest.json`;
 
-const USAGE = 'usage: derive-model-tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only phone|desktop|high] [--out <dir>]';
+const USAGE = [
+    'usage: derive-model-tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only phone|desktop|high] [--out <dir>]',
+    '  --out defaults to $PMD_ASSETS_HOME/staging/models, the asset pipeline\'s staging',
+    '  (PMD_ASSETS_HOME unset: ~/pokemon-assets/pipeline/staging/models)',
+].join('\n');
 
 function isTier(value: string | undefined): value is ModelTier {
     return (MODEL_TIER_ORDER as readonly string[]).includes(value ?? '');

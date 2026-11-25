@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import {
-    DEFAULT_OUT, SIMPLIFY_ERRORS, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, withinTarget,
+    DEFAULT_OUT, SIMPLIFY_ERRORS, assetsHome, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, withinTarget,
 } from './derive-model-tiers.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { parseModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
@@ -41,6 +41,13 @@ test('the manifest keeps every other model, adds this one\'s sizes, and reads ba
     assert.deepEqual(merged, { version: 1, models: { house: { phone: 1, high: 30, desktop: 2 }, well: { phone: 10 } } });
     assert.deepEqual(parseModelManifest(JSON.parse(JSON.stringify(merged))), { models: merged.models });
     assert.deepEqual(mergeManifest(null, 'barrel', { phone: 5 }), { version: 1, models: { barrel: { phone: 5 } } });
+});
+
+test('staging defaults to the asset pipeline folder, and PMD_ASSETS_HOME wins', () => {
+    assert.equal(assetsHome({}, '/home/someone'), join('/home/someone', 'pokemon-assets', 'pipeline'));
+    assert.equal(assetsHome({ PMD_ASSETS_HOME: '' }, '/home/someone'), join('/home/someone', 'pokemon-assets', 'pipeline'));
+    assert.equal(assetsHome({ PMD_ASSETS_HOME: '/srv/pipeline' }, '/home/someone'), '/srv/pipeline');
+    assert.equal(DEFAULT_OUT, join(assetsHome(), 'staging', 'models'));
 });
 
 test('the command line: derive, KTX2 by default, anything else refused', () => {
