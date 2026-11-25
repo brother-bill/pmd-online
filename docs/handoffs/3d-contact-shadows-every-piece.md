@@ -71,7 +71,13 @@ From `apps/pmd-online/`:
 - Captures: `scripts/probe-3d-look.cjs` (`PROBE_PLAN=shipped`, camp and
   room, High and Low), before (`main` at fc3c7e09f) and after builds on this
   box. See doc 79 §9.
-- Bench: see doc 79 §9.
+- Bench, Low and Medium, camp and room, before and after alternated twice
+  on this box (`docs/review/3d-look/contact/bench.json`): room Low 44.5 →
+  43.4 fps, Medium 26.9 → 26.3, draw calls unchanged (22, 25). The camp
+  measured 5.7 → 6.8 at Low and 1.7 → 1.7 at Medium, lost in the host's
+  load (about 14). No change measured beyond run-to-run swing. The room's
+  Low stays above Auto's 38 fps (doc 67 §9.1). Medium was below it before
+  and after under SwiftShader.
 - `pnpm run lint:spelling` after this note.
 
 ## Not done / for a follow-up

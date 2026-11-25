@@ -597,6 +597,26 @@ box. The blobs run one code path at every preset (there is no tier gate to
 measure), and the presets differ only in whether the key light casts a map
 (`underShadowMap`), which High and Low above cover from both sides.
 
+**Bench** (`bench.json`, SwiftShader at 640×360, Phaser parked, three 3 s
+runs a preset, before and after alternated twice on one box):
+
+| view · preset | before (fps, mean of 6) | after (fps, mean of 6) | draw calls |
+|---|---|---|---|
+| room · Low | 44.5 | 43.4 | 22 → 22 |
+| room · Medium | 26.9 | 26.3 | 25 → 25 |
+| camp · Low | 5.7 | 6.8 | 58–60 → 58 |
+| camp · Medium | 1.7 | 1.7 | – |
+
+The box carried a load average of about 14 from other jobs on a 4-CPU
+quota, and runs of one build swung by more than the change (room Low 38.2
+to 49.3 before). No change measured: the room moves 2–2.5%, inside that
+swing, and the camp is lost in the load. Draw calls are unchanged, because
+the blobs were already one instanced draw a view and stay one. The room's
+Low stays above Auto's 38 fps step-down (doc 67 §9.1). Its Medium was under
+it before and after under SwiftShader, as in §7. The camp's absolute
+numbers here say nothing about a device; doc 67 §9.2 holds its software-row
+measure.
+
 **Cost.** Gzip, the chunk specs' own esbuild bundle: room 176,126 B →
 176,122 B (cap 176,128 B), camp 178,982 B → 178,758 B (cap 179,200 B). The
 blobs cost about 480 B gzip in each chunk. They are paid for by moving each
