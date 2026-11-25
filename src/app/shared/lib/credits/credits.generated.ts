@@ -864,7 +864,7 @@ export const CREDITS: CreditsData = {
                                     "label": "What the game takes from it",
                                     "value": [
                                         {
-                                            "text": "Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (*.generated.ts). No wording is taken: the move descriptions (pmd-move-descriptions.ts) and IQ-skill effect lines (pmd-iq-effects.ts) are written in this project's own words, and moves those do not cover use @pkmn's shortDesc (MIT, above)"
+                                            "text": "Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (*.generated.ts). No wording is taken: the move descriptions (pmd-move-descriptions.ts), IQ-skill effect lines (pmd-iq-effects.ts) and ability descriptions (pmd-ability-effects.ts) are written in this project's own words, and moves and abilities those do not cover use @pkmn's shortDesc (MIT, above)"
                                         }
                                     ]
                                 },
