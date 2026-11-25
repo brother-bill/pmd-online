@@ -168,7 +168,7 @@ ids = inventory['identifier_proposal']
 assert ids['zone_codes'] == {z: f'{i:02d}' for i, z in enumerate(zones, 1)}
 assert ids['hero_codes'] == {s['theme']: f'{i:02d}' for i, s in enumerate(inventory['starters'], 1)}
 assert max(len(f'h1z{z}h{h}') for z in ids['zone_codes'].values() for h in ['00', *ids['hero_codes'].values()]) == ids['max_length'] <= 32
-assert 'HomeStructureSchema = z.string().min(1).max(32)' in text('../../libs/pmd-contracts/src/home.ts')
+assert 'HomeStructureSchema = z.string().min(1).max(32)' in text('../../libs/pmd-shared/pmd-contracts/src/home.ts')
 
 manifest = {s['key']: s for s in json.loads(text('src/testing/fixtures/objects-manifest.json'))['sheets']}
 for s in inventory['starters']:

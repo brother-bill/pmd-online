@@ -83,4 +83,4 @@
 
 ## Follow-ups
 
-- `libs/pmd-contracts/src/wares.ts` (superproject) still names `BALANCE.wareStockSize`, `BALANCE.wardrobeShelf`, `BALANCE.crafting.workshopScrolls` and shop.config's `rotation()` in its comments as "today's client numbers". Those are deleted now, so the comments should say they were the client's numbers until #4598.
+- `libs/pmd-shared/pmd-contracts/src/wares.ts` (superproject) still names `BALANCE.wareStockSize`, `BALANCE.wardrobeShelf`, `BALANCE.crafting.workshopScrolls` and shop.config's `rotation()` in its comments as "today's client numbers". Those are deleted now, so the comments should say they were the client's numbers until #4598.

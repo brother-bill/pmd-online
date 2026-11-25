@@ -34,7 +34,7 @@ npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent --proxy 
 node scripts/capture-dungeon-hud.cjs http://localhost:4374 docs/review/3114-dungeon-hud current   # or a / b
 ```
 
-Build `libs/pmd-capture` once in a fresh checkout. For B, `git apply
+Build `libs/pmd-shared/pmd-capture` once in a fresh checkout. For B, `git apply
 b.patch` first and build. A's patch is gone; its shots were taken the same
 way, from the same script.
 

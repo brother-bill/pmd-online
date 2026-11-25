@@ -5,14 +5,14 @@ with pmd-contracts' `waresStockForDayKey` and checks every purchase against it. 
 rebuilt on this pmd-contracts and deployed, the server keeps offering the old roll (no set slots),
 and the client shows whatever the server answers. Nothing breaks in between, because the client
 never rolls a stock. **The operator warns the owner before that api-time deploy.** The
-pmd-contracts change is in the superproject commit on this branch (`libs/pmd-contracts`), and the
+pmd-contracts change is in the superproject commit on this branch (`libs/pmd-shared/pmd-contracts`), and the
 pmd-online commit only touches the generator that writes into it and specs/docs. Neither changes
 a wire shape, so no consumer has to land first. api-time picks the new roll up from the library
 with no code change of its own.
 
 ## What landed
 
-- `libs/pmd-contracts/src/wares.ts` (superproject):
+- `libs/pmd-shared/pmd-contracts/src/wares.ts` (superproject):
   - `WARES_CONFIG.setSlots: 2`.
   - In `waresStockForDayKey`, after the everyday furniture draw (6 to 12 rows, unchanged), up to
     `setSlots` more furniture rows are drawn uniformly without replacement from the set pool,
@@ -20,14 +20,14 @@ with no code change of its own.
   - The set pool is the everyday furniture rows of `WARES_CATALOG` flagged `set: true`, less the
     rows the day's draw already holds.
   - The header doc lists the set slots as the fourth part of a day's stock.
-- `libs/pmd-contracts/src/market-items.generated.ts`: regenerated. 32 furniture rows carry
+- `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`: regenerated. 32 furniture rows carry
   `set: true` (cottage, cafe, crystal, music, spooky, winter members sold at the counter).
   `WaresCatalogRow` gains `set?: true`.
 - `scripts/generate-market-items.ts` (pmd-online): emits `set: true` on a Wares furniture row when
   any `FURNITURE_SETS` row lists its id. `validate:market-items` therefore fails when a set is
   added or edited without regenerating.
 - Specs:
-  - `libs/pmd-contracts/test/wares.spec.ts`:
+  - `libs/pmd-shared/pmd-contracts/test/wares.spec.ts`:
     - the furniture count is now `stockSize` + `setSlots`, with at least two set rows a day;
     - a golden of three days' everyday draws, recorded from the roll before this change, proves
       those rows did not move and exactly two set rows were added;
@@ -36,7 +36,7 @@ with no code change of its own.
     - **for every game day of 2027, every row `waresStockResponseFor` (the GET) answers passes
       `waresPurchaseVerdict` (the check) at its price and quantity, and one more is
       `over-stock`.**
-  - `libs/pmd-contracts/test/wares-catalog.spec.ts`: `set` appears only as `true`, only on
+  - `libs/pmd-shared/pmd-contracts/test/wares-catalog.spec.ts`: `set` appears only as `true`, only on
     furniture.
   - `src/app/shared/config/shops/shop.config.spec.ts`: for a year of days, every row the client
     shelves, checked the way `KecleonShopDialogComponent.serverAllows` checks it (qty 1, list
@@ -66,7 +66,7 @@ with no code change of its own.
 
 ## Verification
 
-- `libs/pmd-contracts`: `pnpm run test` (all pass), `pnpm run typecheck`, `pnpm run lint`.
+- `libs/pmd-shared/pmd-contracts`: `pnpm run test` (all pass), `pnpm run typecheck`, `pnpm run lint`.
 - `libs/contracts`: `pnpm run test` (all pass).
 - `apps/pmd-online`: `pnpm run lint` (exit 0), `pnpm run typecheck` (exit 0), `pnpm run test`
   (1660 files passed), `pnpm run validate:market-items` (in sync, 405 Wares rows).

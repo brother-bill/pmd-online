@@ -257,7 +257,7 @@ things.
 | Rescue difficulty | `rescue.service.ts` — `min(5, max(1, ceil(job.dungeonIndex / 21)))` |
 | Rescue board filter | `bulletin-board-dialog.component.ts:456` — `j.dungeonIndex <= progress.highestUnlockedIndex` |
 | **Server-side sanity check** | api-time `claimRescue` / `completeBoardMission` — `job.dungeonIndex > highestUnlocked` → `Forbidden` |
-| Shared contracts | `DEFAULT_BOARD_DUNGEONS` (`libs/pmd-contracts/src/mission.ts`); `libs/pmd-contracts/src/board-gen.ts` `difficultyFor(index)` |
+| Shared contracts | `DEFAULT_BOARD_DUNGEONS` (`libs/pmd-shared/pmd-contracts/src/mission.ts`); `libs/pmd-shared/pmd-contracts/src/board-gen.ts` `difficultyFor(index)` |
 | Pit | `pit-config.ts` — **positional**, `DUNGEON_REGISTRY[segment % length]`, not index-keyed |
 | Array identity | `getDungeonByIndex` → `DUNGEON_REGISTRY[index - 1]` — position ≡ index − 1 is an invariant |
 | Goldens | `dungeon-registry.spec.ts`, `validate-dungeon-registry.ts` (contiguous 1..104) |
@@ -288,7 +288,7 @@ Any region-motivated rename must set `id` explicitly and keep the old string.
 `index` stays. It remains contiguous 1..104 in National Dex order, the array
 invariant holds, `validate-dungeon-registry.ts` keeps passing unchanged, and it
 keeps feeding rescue difficulty, `board-gen.difficultyFor`, and the pit. Those
-are cross-repo contracts (`libs/pmd-contracts` is consumed by api-time, which is
+are cross-repo contracts (`libs/pmd-shared/pmd-contracts` is consumed by api-time, which is
 a separate submodule) and changing them costs a coordinated three-repo release
 for zero gameplay benefit.
 
@@ -343,7 +343,7 @@ server keep agreeing.
 
 ### 3.6 The blocking prerequisite
 
-`PmdProfileSchema` in `libs/pmd-contracts/src/save-schema.ts` declares no
+`PmdProfileSchema` in `libs/pmd-shared/pmd-contracts/src/save-schema.ts` declares no
 `story`, `heroRosterId`, `partnerRosterId` or `bankMoney`, and `z.object` strips
 unknown keys. `SyncService.buildSaveBlob()` ends with
 `PmdSaveBlobSchema.parse(blob)` — so **the entire structured story record is
@@ -357,7 +357,7 @@ precisely when a player signs in on a second device — which is the moment the
 game promises their story is safe.
 
 Fix = extend `PmdProfileSchema`, bump `SAVE_SCHEMA_VERSION` 1 → 2, teach the
-server to accept both. Three repos (`libs/pmd-contracts` + its checked-in
+server to accept both. Three repos (`libs/pmd-shared/pmd-contracts` + its checked-in
 `dist/`, the api-time submodule, pmd-online). It is milestone **M-A** and it
 blocks every persistent mechanism in both documents.
 
@@ -370,7 +370,7 @@ it lives on, and what happens with no network.
 |---|---|---|---|---|
 | **Munchlax's rock-paper-scissors** | Opens the Play Yard branch; a 5-day win streak yields a key | 1 scoring play per day key; unlimited unscored practice | **Client.** Day key server-preferred (§6). The *outcome* is never seeded — it is a game of choice. Munchlax's daily **bias** is seeded from the day key, so his tell (his chatter that morning) is honest and the same for everyone. | Plays normally on the local day key |
 | **The well's coin flip** | Nothing hard. Pity counter guarantees the good prize on the 7th flip | 1 per day key | **Client outcome, server-preferred day.** Eligibility is `dayKey !== profile.lastFlipDay`. Verifying a coin flip server-side would protect nothing in an economy that is already client-authoritative (doc 09), so no route is proposed for it. | Flips normally |
-| **The daily hub visitor** | Some carry a token or key — never as the only path | 1 per day key, ~30 rotation | **Server-preferred.** Shipped as `GET pmd/daily` → `{ dayKey, … }`; the visitor comes from `hubVisitorForDayKey` in `libs/pmd-contracts/src/daily-gen.ts` (the proposal's `visitorId` / `rotationIndex` names were not used) | **Same visitor appears**, from the identical pure function on the device clock |
+| **The daily hub visitor** | Some carry a token or key — never as the only path | 1 per day key, ~30 rotation | **Server-preferred.** Shipped as `GET pmd/daily` → `{ dayKey, … }`; the visitor comes from `hubVisitorForDayKey` in `libs/pmd-shared/pmd-contracts/src/daily-gen.ts` (the proposal's `visitorId` / `rotationIndex` names were not used) | **Same visitor appears**, from the identical pure function on the device clock |
 | **Weekday regulars** | Flavor + one weekly token | Weekly | Client, off the same day key | Identical |
 | **Gang favors** (spend tokens) | Region travel | Per token | Client, local state | Identical |
 | **Lantern wall** | A festival beat + cosmetic | Festival windows | Server (`POST/GET pmd/lanterns`), closed vocabulary | Yours renders + an authored set; **the beat completes** (doc 20 §6) |
@@ -399,7 +399,7 @@ alternative.
 > proposal's name for it, not a route that exists.
 
 Follows the `board`/`raid` template exactly: one Zod schema in
-`libs/pmd-contracts`, one `createZodDto`, one `PmdService` method, one
+`libs/pmd-shared/pmd-contracts`, one `createZodDto`, one `PmdService` method, one
 `PmdController` handler. ~15 lines, no entity, no migration, no module wiring
 (`PmdModule` is already registered).
 
@@ -569,12 +569,12 @@ one ticket.
 
 | # | Milestone | Size | What lands | Gate to ship |
 |---|---|---|---|---|
-| **M-A** | **Save-contract repair** ✅ (#27) | S | `story`, `heroRosterId`, `partnerRosterId`, `bankMoney` added to `PmdProfileSchema`; `SAVE_SCHEMA_VERSION` 1 → 2; server accepts both. Three repos + `libs/pmd-contracts` `dist/` rebuild. | **Blocking.** Round-trip test: save with beats/choices → push → restore → beats/choices intact |
+| **M-A** | **Save-contract repair** ✅ (#27) | S | `story`, `heroRosterId`, `partnerRosterId`, `bankMoney` added to `PmdProfileSchema`; `SAVE_SCHEMA_VERSION` 1 → 2; server accepts both. Three repos + `libs/pmd-shared/pmd-contracts` `dist/` rebuild. | **Blocking.** Round-trip test: save with beats/choices → push → restore → beats/choices intact |
 | **M-B** | **Unlock decoupling** ✅ 2026-09-21 | M | `Gate` type; `unlock` on every entry; `isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` + lazy backfill; rescue filter switched to id; `highestUnlockedIndex` maintained as `max(index)` | Existing goldens green. Explicit test: a v1 save keeps every door it had |
 | **M-C** | **Difficulty decoupling** ◐ (authored floors 2026-10-26; `dungeonLevel` still takes `index`, no `tier`) | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
 | **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
-| **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily-cycle/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
+| **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily-cycle/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-shared/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
 | **M-G** | **Daily visitor** ◐ (24 personas, drawn in the square; no visitor kinds) | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
 | **M-H** | **Minigames** | M | RPS + coin flip + their a11y + pity counter | WCAG audit per §4.3 |
 | **M-I** | **Ambient chatter** ✅ (`hub-chatter.ts`; `story.standing` is read but never written) | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |
@@ -647,7 +647,7 @@ itself is `shared/config/regions/regions.config.ts`; the evaluator is
       throttle), after the raid 401 was seen in production
 - [x] ~~`todayUtcKey()`~~ **`utcDayKey()` / `localDayKey()`** in
       `pmd-contracts` — shipped, and as TWO functions rather than one, which
-      is the part the ticket got wrong: `libs/pmd-contracts/src/day-key.ts`
+      is the part the ticket got wrong: `libs/pmd-shared/pmd-contracts/src/day-key.ts`
       documents the split (UTC for shared content, local for per-player
       pacing caps) because stamping one clock everywhere let a player west of
       UTC collect a second full ticket allowance early, every day. Six

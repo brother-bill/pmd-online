@@ -104,7 +104,7 @@ does.
 | `emote-registry.ts` | 47 (`starter` 6 · `shop` 25 · `fishing` 4 · `dojo` 7 · `ledger` 5) | kind, glyph, animation chain | `EmoteSource`, a discriminated union; ownership is *derived* from facts on disk (`deriveOwnedEmotes`) | nothing |
 | `item-registry.ts` | 526 ids (313 of them `furniture` category = 97 furniture + 216 swatches folded in at runtime) | effects, category, icon | `buyPrice`/`sellPrice`/`shopWeight` | nothing |
 | `shop.config.ts` | — | — | `dailyShopStock()`: a seeded weighted roll per UTC day and counter; megas, swatches, emotes and the garden shelf are whole-catalog shelves | the roll's day key only |
-| `libs/pmd-contracts/src/market-items.generated.ts` | one `TradeRule` per registry id | — | `vaultEligible`, `band`, `refBuy`/`refSell` | nothing |
+| `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` | one `TradeRule` per registry id | — | `vaultEligible`, `band`, `refBuy`/`refSell` | nothing |
 
 No row anywhere carries a release version, a season, a window or a retired
 flag. The Kecleon Wares daily roll (`shop.config.ts`, capped by
@@ -466,7 +466,7 @@ the two agree on the day." The raid week works the same way. The calendar
 should be a third instance of that pattern, not a new kind of thing:
 
 ```ts
-// libs/pmd-contracts/src/calendar.ts (proposed)
+// libs/pmd-shared/pmd-contracts/src/calendar.ts (proposed)
 export interface OccasionDef {
     id: string;                          // 'lantern-festival'
     kind: 'season' | 'event';
@@ -612,7 +612,7 @@ calendar must only ever touch one of them:
 The event itself is a single row:
 
 ```ts
-// libs/pmd-contracts/src/calendar.ts
+// libs/pmd-shared/pmd-contracts/src/calendar.ts
 { id: 'lantern-festival', kind: 'event',
   recurring: { from: '<MM-DD>', to: '<MM-DD>' },  // C-6
   nameKey: 'story.event.lantern-festival.name' }

@@ -54,7 +54,7 @@ unchanged here.
   name it.
 - **Set table**: `ember` at the end of `FURNITURE_SETS`, with the board's 22
   members in its order, `minPieces: 15`, `{ light: 'candle', mood: 'cosy' }`.
-- **Wares catalog** (singularity, `libs/pmd-contracts/src/market-items.generated.ts`,
+- **Wares catalog** (singularity, `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`,
   by `pnpm run generate:market-items`): the 5 new Wares rows, the 4 new
   scrolls, and `set: true` on every Wares member of the set. That is the 5
   new rows plus `fireplace`, `sofa_cozy`, `extra_armchair_leather`, `kotatsu`,

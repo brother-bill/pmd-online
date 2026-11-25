@@ -22,7 +22,7 @@ both on 2026-10-04 and reversed Q2 on 2026-10-05; §13 records it.) The ticket b
 signed in there), so §10's art list is built from the brief's own nouns plus
 what §1–§4 add. The art child reconciles it against #1438 before it generates
 anything. `apps/api-time` is an empty submodule in this worktree, so what this
-doc says about the server comes from `libs/pmd-contracts`, which both sides
+doc says about the server comes from `libs/pmd-shared/pmd-contracts`, which both sides
 build from._
 
 > **Owner request (2026-10-04, via #1438):** a crafting table in the style of
@@ -68,7 +68,7 @@ build from._
 - **Save** (§5): `pmdTownRecords.crafting = { v: 1, known: string[] }`, with a
   v6→v7 identity migration. There is no api-time change and no save-contract
   change, because town records travel as `z.unknown()`
-  (`libs/pmd-contracts/src/save-schema.ts:233`).
+  (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:233`).
 - **Multiplayer** (§6): crafting is personal and works offline. Nothing is
   synced over P2P. **Decided:** a visitor may use the `craft` verb on the
   host's stations, because it writes only the crafter's own save. `play`
@@ -191,17 +191,17 @@ These do **not** branch on item category, even though they match a `case
 
 ### 1.4 The market table: why new rows would move contract values, and the filter that stops it
 
-`libs/pmd-contracts/src/market-items.generated.ts` is generated from
+`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` is generated from
 `ITEM_REGISTRY` by `scripts/generate-market-items.ts`. It includes every row.
 A row is `vaultEligible` when it is not a mega stone, not an evolution item,
 not Poké, and has `sellPrice > 0` (`generate-market-items.ts:55-63`). Two
 contract values are then drawn **by index over sorted id lists**:
 
 - the Kecleon Import stall: `importStockForDayKey` splices from
-  `[...VAULT_ELIGIBLE_ITEM_IDS]` (`libs/pmd-contracts/src/market.ts:222-245`,
+  `[...VAULT_ELIGIBLE_ITEM_IDS]` (`libs/pmd-shared/pmd-contracts/src/market.ts:222-245`,
   pool at `:231`);
 - the daily board's item pools: `BOARD_REWARD_POOLS`
-  (`libs/pmd-contracts/src/board-rewards.ts:104-120`).
+  (`libs/pmd-shared/pmd-contracts/src/board-rewards.ts:104-120`).
 
 A material with a sell price would therefore be vault-eligible on day one. The
 Import stall would start selling wood, every future day's stall would
@@ -642,7 +642,7 @@ clutter this avoids.
 The dojo has no prize wall yet (`dojo-tickets.ts:12`), and the casino has no
 prize exchange. Neither is a v1 source. The unlock ledger's `prizeSource` is
 **not** involved: it is a two-value enum for Pokémon recruits
-(`libs/pmd-contracts/src/unlock-ledger.ts:144-158`).
+(`libs/pmd-shared/pmd-contracts/src/unlock-ledger.ts:144-158`).
 
 ### 3.4 The craft transaction
 
@@ -777,7 +777,7 @@ Animal Crossing works the same way: you see only the DIY recipes you own.
   `getSyncExtra('townRecords')` (`core/services/sync/sync.service.ts:191`)
   and PUTs it to `/pmd/save` (`:210`, `:271`).
 - The contract types town records as **`z.unknown().optional()`**
-  (`libs/pmd-contracts/src/save-schema.ts:233`), and the comment at
+  (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:233`), and the comment at
   `:226-232` gives the reason: "Typing the shape HERE would strip the next
   facility's keys until api-time redeployed … so the client owns it and the
   wire carries it." So a new town-records field needs **no contract change
@@ -1057,7 +1057,7 @@ literal (`story.crafting.station.${station}`) is registered in
 
 ## §9 Board rewards stay byte-identical
 
-`BOARD_REWARD_POOLS` (`libs/pmd-contracts/src/board-rewards.ts:104-120`) is
+`BOARD_REWARD_POOLS` (`libs/pmd-shared/pmd-contracts/src/board-rewards.ts:104-120`) is
 built from `TRADE_RULES`. It skips ineligible rows and
 `EXCLUDED_REWARD_CATEGORIES` (`:89`, today `['furniture']`), and sorts each
 band, because "their ORDER is part of the determinism contract between this
@@ -1212,7 +1212,7 @@ authoring grid with 16 px placement cells, using the half-cell overhang rule.
 
 | # | Ticket | Touches | Depends on |
 |---|---|---|---|
-| CR-1 | **Categories.** `material` and `tool`. The §1.3 sites. The Watering Can → `tool`. The generator filter (§1.4). `EXCLUDED_REWARD_CATEGORIES` (§9). The green counter's 0-Poké sell fix. The wiki table. | `item-registry.ts`, `dungeon-item-types.ts`, `storage-dialog`, `kecleon-shop*`, `wiki.content.ts`, `scripts/generate-market-items.ts`, superproject `libs/pmd-contracts/src/board-rewards.ts` | — |
+| CR-1 | **Categories.** `material` and `tool`. The §1.3 sites. The Watering Can → `tool`. The generator filter (§1.4). `EXCLUDED_REWARD_CATEGORIES` (§9). The green counter's 0-Poké sell fix. The wiki table. | `item-registry.ts`, `dungeon-item-types.ts`, `storage-dialog`, `kecleon-shop*`, `wiki.content.ts`, `scripts/generate-market-items.ts`, superproject `libs/pmd-shared/pmd-contracts/src/board-rewards.ts` | — |
 | CR-2 | **Save + service.** `pmdTownRecords` v7, `crafting`, `craftingRecordOf`, `CraftingService` (`known`, `learn`, `learnStarterSet`, `craft`). Storage-first base items (§1.5, built as pool order, not `GrantRequest.prefer`). | `database.schema.ts`, `database.service.ts`, fixture, `features/town/services/`, `item-grant.service.ts` | CR-1 |
 | CR-3 | **Recipes + stations.** `craft-recipes.config.ts`, the material, tool and crafted-furniture rows (placeholders), `FurnitureDef.station`, the `craft` verb + `HOME_INTERACT` row, the `PlotScene` dispatch, `BALANCE.crafting`, the economy spec. | `shared/config/craft-recipes.config.ts`, `furniture-registry.ts`, `home-interact.ts`, `plot.scene.ts`, `balance.config.ts` | CR-1, CR-2 |
 | CR-4 | **Crafting dialog** (§8) + `story.crafting.*` in en/es/ja | `features/town/ui/dialog/crafting-dialog/`, `public/i18n/*.json` | CR-3 |

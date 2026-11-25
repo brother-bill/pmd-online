@@ -73,7 +73,7 @@ script against a BUILT e2e app, not a Playwright spec.
 **Run it in the authorized validation environment, twice:**
 
 ```bash
-# from libs/pmd-capture once in a fresh checkout: pnpm run build
+# from libs/pmd-shared/pmd-capture once in a fresh checkout: pnpm run build
 # BEFORE: the reference build, the tree just before #978 (legacy painting)
 # pmd-online is a submodule: build it inside a SECOND monorepo checkout/worktree
 # (it needs the workspace's node_modules and libs), with the submodule detached there

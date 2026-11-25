@@ -5,7 +5,7 @@ stock). api-time has no item, accessory or recipe registry, so it needs the
 Wares counter's candidates generated from pmd-online's registries. They now
 come from the existing generator, `scripts/generate-market-items.ts`, appended
 to the file it already writes,
-`libs/pmd-contracts/src/market-items.generated.ts`. No new regeneration path,
+`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`. No new regeneration path,
 no change to the bump script, no new compat gate.
 
 ## What changed
@@ -29,10 +29,10 @@ pmd-online (this PR):
 
 Superproject half (the same bytes the bump bot regenerates):
 
-- `libs/pmd-contracts/src/market-items.generated.ts` (regenerated).
-- `libs/pmd-contracts/src/index.ts` exports `WARES_CATALOG` and
+- `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` (regenerated).
+- `libs/pmd-shared/pmd-contracts/src/index.ts` exports `WARES_CATALOG` and
   `WaresCatalogRow` beside the TRADE_RULES block.
-- `libs/pmd-contracts/test/wares-catalog.spec.ts`: ids unique and sorted,
+- `libs/pmd-shared/pmd-contracts/test/wares-catalog.spec.ts`: ids unique and sorted,
   prices non-negative integers with buyPrice > 0, a slot on wardrobe rows and
   only those, all three kinds present (plus each kind's id prefix and shelf,
   and the freeze).
@@ -64,7 +64,7 @@ From `apps/pmd-online`: `generate:market-items`, then `validate:market-items`
 (exit 0, "712 rules, 636 vault-eligible, 405 Wares rows"), `lint`,
 `typecheck`, `test:dir src/app/shared/config/shops` (38 passed), eslint
 `--no-cache` over the changed files, and the full `pnpm run test` (1568 files,
-28,645 tests passed, 17 skipped, exit 0). From `libs/pmd-contracts`: `build`, `typecheck`, `test`
+28,645 tests passed, 17 skipped, exit 0). From `libs/pmd-shared/pmd-contracts`: `build`, `typecheck`, `test`
 (348 passed, 0 failed in the main run). `validate:market-items` first needs
 `pnpm exec turbo run build --filter=@singularity/contracts` from the root,
 because the freshness check sees the regenerated source as newer than the

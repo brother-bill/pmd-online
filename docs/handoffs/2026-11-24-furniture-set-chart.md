@@ -54,7 +54,7 @@ with a cache-busting query: the 8 sheets (`objects/Chart_*.None.png` and
   name the set.
 - **Set table**: `chart` at the end of `FURNITURE_SETS`, with the board's 20
   members in its order, `minPieces: 14` and `{ mood: 'solemn', light: 'candle' }`.
-- **Wares catalog** (singularity, `libs/pmd-contracts/src/market-items.generated.ts`,
+- **Wares catalog** (singularity, `libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`,
   by `pnpm run generate:market-items`): the 5 new Wares rows, the 3 new
   scrolls, and `set: true` on every Wares member of the set. That is the 5 new
   rows plus `extra_desk_writing`, `bookcase_wide`, `explorer_scrolls`,
@@ -121,7 +121,7 @@ method over main's catalog gives back main's golden exactly.
   `origin/main`, so they run after this merges: `pnpm run
   generate:rescue-gift-items --source ../../apps/pmd-online` and `pnpm run
   generate:gift-catalog --source ../../apps/pmd-online` from
-  `libs/pmd-contracts`. Until then the 8 new pieces cannot be sent as a
+  `libs/pmd-shared/pmd-contracts`. Until then the 8 new pieces cannot be sent as a
   rescue gift or a player gift.
 - **The corner bookcase tops out below the wide one in 3D**: 0.777 world
   units against `bookcase_wide`'s 0.899. On one cell, its master's

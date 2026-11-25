@@ -94,11 +94,11 @@ is a relay with nothing at rest that fans payloads it does not read to up to
    **Invite** (`world-roster-dialog.component.ts:86-93`), then trade inside
    the party.
 2. **Shape.** A world payload must be a flat record of strings and numbers,
-   at most 64 keys and 4,096 bytes per frame (`libs/pmd-contracts/src/world.ts:52,
+   at most 64 keys and 4,096 bytes per frame (`libs/pmd-shared/pmd-contracts/src/world.ts:52,
    189-222`). An offer is a list of rows, so it would need its own string
    encoding for one transport only.
 3. **Cost.** A world action is a superproject change: a `WORLD_ACTIONS` row in
-   `libs/pmd-contracts/src/world.ts:159-167`, a rate bucket in
+   `libs/pmd-shared/pmd-contracts/src/world.ts:159-167`, a rate bucket in
    `apps/pmd-world/src/limits.ts`, and a deploy of the relay. Staying on the
    party room keeps this feature inside the `pmd-online` submodule.
 

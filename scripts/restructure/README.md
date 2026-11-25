@@ -206,7 +206,7 @@ not part of `pnpm run test`, so a stale path in a validator script passes
 every other check.
 
 One patch goes the other way: `generate-evolution-edges.ts` writes its
-header comment into `libs/pmd-contracts`, and that file is committed in the
+header comment into `libs/pmd-shared/pmd-contracts`, and that file is committed in the
 superproject. The patch keeps the header's old wording so the `--check`
 still matches; reword it the next time the contracts file is regenerated.
 

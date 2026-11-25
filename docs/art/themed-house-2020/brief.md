@@ -229,7 +229,7 @@ Proposed compact allow-listed identifiers (not activated):
   registry allow-list; no arbitrary path interpolation. Existing `tent_*`, `house`,
   `dome` and `hut` remain valid. Maximum proposed length 8 is within **≤32**.
 
-Canonical `libs/pmd-contracts/src/home.ts` at the inspected checkout defines
+Canonical `libs/pmd-shared/pmd-contracts/src/home.ts` at the inspected checkout defines
 `HomeStructureSchema = z.string().min(1).max(32)` and optional `PmdHomeSchema.house`.
 That shape can carry this proposal without a wire field. The existing
 [HomeService.buildMine](../../../src/app/features/home/services/home.service.ts) is the
