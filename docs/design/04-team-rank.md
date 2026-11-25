@@ -62,8 +62,9 @@ trophy or insignia; the one match, `objects/Trap_Seal.None`, is the
 move-sealing trap. `item/` and `ui/` have no manifest to read (R2 does not
 enumerate), so plausible names were probed by HEAD and all 404. The dumps
 this CDN is cut from (PMDODump `RawAsset/Icon`, `RawAsset/Object`) do not
-carry Explorers' rank badges. Re-run the audit rather than re-reading this
-paragraph: `pnpm run audit:rank-badges`.
+carry Explorers' rank badges. That one-off audit script was retired on
+2026-11-25, once every tier had commissioned art; `pnpm run audit:items`
+HEAD-checks the images `rank.config.ts` names.
 
 So the metadata half shipped and the art half did not. `RankTier.badge` is
 `{ glyph, sheet, frame }`, every tier is `sheet: null`, and **every** surface

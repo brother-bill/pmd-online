@@ -20,7 +20,7 @@
  * `--sha` also GETs each file and compares its sha256 (slower, and the one
  * check that catches a same-size re-upload of different art).
  *
- * A GATE, unlike `audit:rank-badges`: exit 1 on any miss or mismatch, exit 2
+ * A GATE, not a report: exit 1 on any miss or mismatch, exit 2
  * when the allowlist cannot be read.
  *
  * Run: pnpm run audit:story-backdrops [-- --sha]

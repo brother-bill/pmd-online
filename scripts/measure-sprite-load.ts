@@ -1,5 +1,5 @@
 /**
- * Sprite-load measurement (doc 02 §7 companion to audit-sprite-coverage).
+ * Sprite-load measurement (doc 02 §7 companion to sync-sprite-coverage).
  *
  * Replays exactly what `PokemonSpriteManager.queueAnimationFiles` would ask
  * the CDN for — manifest.json, the variant's AnimData.xml, and per animation
