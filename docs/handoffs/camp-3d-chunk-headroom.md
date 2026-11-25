@@ -87,5 +87,7 @@ camp that has beds or lamps draws them on its first frame.
 - `pnpm run typecheck`: passed.
 - `pnpm run test:dir src/app/features/home/view-3d src/app/shared/lib/three`:
   112 files, 2,320 tests, all green after the room spec fix.
-- `pnpm run test` (full suite): see the job's final report.
+- `pnpm run test` (full suite, once): 1,672 files passed, exit 0.
+- `pnpm exec eslint --no-cache` over `shared/lib/three`, `features/home/view-3d`
+  and both config files (exported types in `shared/` changed): clean.
 - No e2e spec was added or changed.
