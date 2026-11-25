@@ -902,8 +902,10 @@ describe('HomeEditorComponent — the pad, and the bindings the player chose', (
     });
 
     it('backs out one step at a time with B: to the palette, then out', async () => {
+        // The stove's set (Hearthside Kitchen) comes before the table's (Snug Burrow), so the
+        // table is the second row of the palette, which sorts by set.
         const ui = await setup([
-            { itemId: 'bed', qty: 1 },
+            { itemId: 'stove', qty: 1 },
             { itemId: 'table', qty: 1 },
         ]);
         const pane = () => paneOf(ui.fixture);
@@ -3165,7 +3167,8 @@ describe('HomeEditorComponent — the docked palette leaves out what 3D cannot d
         const ui = await setup(STOCK);
         const root: HTMLElement = ui.fixture.nativeElement;
         expect(ui.fixture.componentInstance['paletteRows']().map(row => row.furnitureId))
-            .toEqual(['carpet_blossom', 'rug_round']);
+            // The round rug is a Snug Burrow piece, so it sorts before the carpet, in no set.
+            .toEqual(['rug_round', 'carpet_blossom']);
         expect(root.querySelectorAll('.rows li.row')).toHaveLength(2);
 
         const copy = dockedCopy();

@@ -567,6 +567,19 @@ export const MODEL_REGISTRY = {
     'chart_spyglass': roomShipped('chart_spyglass'),
     'chart_inkstand': roomShipped('chart_inkstand'),
     'chart_ship_lantern': roomShipped('chart_ship_lantern'),
+    // Snug Burrow (2026-11-24, docs/art/furniture-sets-2026-11/art-order/burrow.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its rug cushion and wall
+    // pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all nine published
+    // as tiers. Its curtains are a thin wall panel and have no model.
+    'burrow_nightstand': roomShipped('burrow_nightstand'),
+    'burrow_bed_bench': roomShipped('burrow_bed_bench'),
+    'burrow_chair': roomShipped('burrow_chair'),
+    'burrow_bedside_clock': roomShipped('burrow_bedside_clock'),
+    'burrow_book_stack': roomShipped('burrow_book_stack'),
+    'burrow_floor_cushion': roomShipped('burrow_floor_cushion'),
+    'burrow_headboard_shelf': roomShipped('burrow_headboard_shelf'),
+    'burrow_peg_rail': roomShipped('burrow_peg_rail'),
+    'burrow_wall_sconce': roomShipped('burrow_wall_sconce'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -658,6 +671,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     'brook_soap_dish',
     // Chartroom Study's standing and surface pieces.
     'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
+    // Snug Burrow's standing and surface pieces.
+    'burrow_nightstand', 'burrow_bed_bench', 'burrow_chair', 'burrow_bedside_clock', 'burrow_book_stack',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

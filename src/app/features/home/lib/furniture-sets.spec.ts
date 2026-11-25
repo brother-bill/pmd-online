@@ -67,7 +67,7 @@ describe('furnitureSetsIn (doc 58 §4.2.1)', () => {
     });
 
     it('ignores pieces in no set', () => {
-        for (const p of furnitureSetsIn(room(['chest', 'table', 'bed', 'lamp']))) expect(p.placed).toEqual([]);
+        for (const p of furnitureSetsIn(room(['chest', 'crate', 'bed', 'barrel']))) expect(p.placed).toEqual([]);
     });
 });
 
