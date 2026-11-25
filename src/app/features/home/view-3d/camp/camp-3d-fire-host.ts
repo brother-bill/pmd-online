@@ -62,7 +62,7 @@ export interface CampFireParticles {
 /** What a placed piece's flame reads off its stand (the props' own): its row, its picture, the model standing for it, its fire. */
 export interface CampPieceFlameStand {
     readonly id: string;
-    readonly entry: { readonly piece: { readonly furnitureId: string; readonly h: number } };
+    readonly entry: { readonly piece: { readonly furnitureId: string; readonly w: number; readonly h: number } };
     /** Its upright picture, pivoted on its feet. */
     readonly mesh: THREE.Object3D;
     readonly model: THREE.Object3D | null;
