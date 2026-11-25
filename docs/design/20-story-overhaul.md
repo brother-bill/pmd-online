@@ -417,7 +417,7 @@ investment. Chansey is still waiting on a 4-B."). Kids should never have to
 infer the system.
 
 **The blocking gap.** `PmdProfileSchema` in
-`libs/pmd-contracts/src/save-schema.ts` has no `story` field, and `z.object`
+`libs/pmd-shared/pmd-contracts/src/save-schema.ts` has no `story` field, and `z.object`
 strips unknown keys — so `buildSaveBlob()` silently drops the entire structured
 story record before the PUT, and a cloud restore overwrites the local profile
 with the stripped blob. **Beats, choices, standings and cast anchors do not
@@ -429,13 +429,13 @@ milestone **M-A** in doc 21 §7, which blocks this whole section.
 > **Closed (checked 2026-11-03).** M-A shipped as #27 ("the story record and
 > banked Poké survive a cloud restore"): `PmdProfileSchema` carries `story`,
 > `heroRosterId`, `partnerRosterId` and `bankMoney`, and
-> `SAVE_SCHEMA_VERSION` is 2 (`libs/pmd-contracts/src/save-schema.ts`). This
+> `SAVE_SCHEMA_VERSION` is 2 (`libs/pmd-shared/pmd-contracts/src/save-schema.ts`). This
 > section is no longer blocked; standing is simply unbuilt.
 
 ## §8 The daily visitor, as fiction
 
 > **State on 2026-11-03.** Built: one visitor a day from `HUB_VISITOR_POOL`
-> (`libs/pmd-contracts/src/daily-gen.ts`, 24 species), each with a greeting,
+> (`libs/pmd-shared/pmd-contracts/src/daily-gen.ts`, 24 species), each with a greeting,
 > a want and an opinion (`shared/config/town/daily-visitor.ts`), drawn in the
 > square as a station. Not built: the four kinds below, and tokens or keys.
 > The pool holds an Alakazam, a Charizard and a Tyranitar unrelated to Team

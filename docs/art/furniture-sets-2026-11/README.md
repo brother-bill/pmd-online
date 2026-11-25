@@ -6,7 +6,7 @@ Everything below is read off that audit (`audit.json`, its 247 renders) and
 the registries as they stand on `main` (`shared/config/furniture-registry.ts`,
 `shared/config/model-registry.ts`, `shared/config/furniture-family.ts`,
 `features/home/config/furniture-sets.config.ts`,
-`shared/config/room-effects.config.ts`, `libs/pmd-contracts/src/wares.ts`).
+`shared/config/room-effects.config.ts`, `libs/pmd-shared/pmd-contracts/src/wares.ts`).
 
 **Status (2026-11-24):** **approved to build.** The palette, all five sets,
 their completion counts and the two daily Wares set slots are approved. The
@@ -702,7 +702,7 @@ change that does that, approved by the owner the same day:
   set turns up a little more often than a small one. That is the simplest
   rule. (Drawing a set first and then a row would make every set show up
   equally; it was not chosen.)
-- **Where it goes:** `libs/pmd-contracts/src/wares.ts`
+- **Where it goes:** `libs/pmd-shared/pmd-contracts/src/wares.ts`
   (`WARES_CONFIG.setSlots: 2`, and the slot draw in `waresStockForDayKey`),
   plus a set flag on the generated `WARES_CATALOG` rows, since the sets table
   lives in the app today. The server and the client run the same roll, so the

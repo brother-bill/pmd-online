@@ -98,7 +98,7 @@ One thing worth recording because it cost ten minutes and will cost the next
 person the same: on a **fresh worktree `pnpm run test` fails** with four
 `TS2339` errors in `shared/lib/missions/pmd-contracts.spec.ts`
 (`profile.story`, `home`, `townRecords` "does not exist"). That is a stale
-`libs/pmd-contracts/dist` — the worktree's `node_modules/@singularity/pmd-contracts`
+`libs/pmd-shared/pmd-contracts/dist` — the worktree's `node_modules/@singularity/pmd-contracts`
 symlinks to the worktree's `libs/`, whose `dist/` was built before #27 added
 those fields. `pnpm --filter @singularity/pmd-contracts run build` first,
 then the suite is green. Nothing in the source is broken. Not my dimension

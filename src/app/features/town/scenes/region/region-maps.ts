@@ -20,7 +20,7 @@ import type { DistrictPoi } from '../district/district-poi';
  * `region:<id>`, so ghosts never cross into a friend area (or another
  * region), and `placeKey` names the region for party cards. Not a Zosma world
  * room yet: that needs the region in `WORLD_PUBLIC_ROOMS`
- * (`libs/pmd-contracts/src/world.ts`) and the relay, a contracts change.
+ * (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay, a contracts change.
  *
  * Phaser-free, so specs read it directly.
  */

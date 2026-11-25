@@ -34,7 +34,7 @@ Other apps: `libs/ngx-auth/src/lib/auth.service.ts`, `auth.interceptor.ts`,
 url.utils.ts`, `feature/budget/billing/billing.component.ts`, `feature/landing/
 landing.component.ts`; `libs/ngx-utils/src/lib/services/posthog/attribution.ts`;
 `apps/pmd-world/src/server.ts`, `relay.ts`, `limits.ts`, `tickets.ts`, `env.schema.ts`;
-`libs/pmd-contracts/src/world.ts`.
+`libs/pmd-shared/pmd-contracts/src/world.ts`.
 
 Greps over `apps/pmd-online/{src,public,e2e,scripts}` and `apps/tt-budget/src`
 (spec files excluded): `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`,

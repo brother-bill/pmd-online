@@ -93,7 +93,7 @@ and Wreath need either fixed colors or an "any bloom" input in the resolver.
 
 ## Market items
 
-`libs/pmd-contracts/src/market-items.generated.ts` would change: +36 rows,
+`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` would change: +36 rows,
 the new beds (furniture, 50 / 12). Materials and tools are not in it. Eight
 more rows (crafting v2's meal box, drinks, berry snack, throwables) were
 already pending from #1514. Not edited here; the pointer bump regenerates it.

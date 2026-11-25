@@ -398,7 +398,7 @@ room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
 within the room. A full home serializes under 12 KB, which is what makes §6's
 snapshot channel a plain JSON send.
 
-**Save blob.** `PmdSaveBlobSchema` (`libs/pmd-contracts/src/save-schema.ts:89`)
+**Save blob.** `PmdSaveBlobSchema` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:89`)
 gains `home?: PmdHomeSchema` as an optional field **after doc 21's M-A**
 lands — M-A is the contract repair that stops `z.object` stripping unknown
 keys from the profile, and this field rides the same
@@ -713,7 +713,7 @@ server validates and never mutates):
 | `pmd_home_snapshot` | |
 |---|---|
 | `user` (unique) | owner |
-| `layout` jsonb | `PmdHomeSchema` from `libs/pmd-contracts` (the same Zod object the client validates with) |
+| `layout` jsonb | `PmdHomeSchema` from `libs/pmd-shared/pmd-contracts` (the same Zod object the client validates with) |
 | `visibility` | `'friends' \| 'public'` — `'private'` homes are simply not uploaded |
 | `teamName`, `leaderSpecies` | denormalized from the player card at write time, so the directory needs no join |
 | `updatedAt` | |
@@ -1068,7 +1068,7 @@ advantage.
 - [x] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth — shipped; the `Exits` read is now the shared `exitRectsFrom()` (`district-map.ts:452`), and doc 33 replaced the west map entirely
 - [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it — never built (corrected 2026-10-12): T2a shipped in-repo `public/maps/plot.json` (#17), W5a deleted it for the camp maps (#119, §3.1's note), and `validate:content` checks no map
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
-- [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
+- [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-shared/pmd-contracts/src/home.ts:183`)
 - [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
 - [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`features/home/services/home-editor.store.ts`, `features/home/ui/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
@@ -1152,7 +1152,7 @@ Done through the sync throttle; offline face (model homes + "the road is
 quiet"); sign-in gate on the friends filter.
 **Lands (api-time, separate ticket, migration operator-run):** `pmd_home_snapshot`
 entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
-`libs/pmd-contracts` (built `dist/` committed); the four routes with
+`libs/pmd-shared/pmd-contracts` (built `dist/` committed); the four routes with
 `@Public()` on the reads and a named throttler on the PUT; 404-not-403.
 **Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
 **Touches (client):** `src/app/features/home/scenes/**`,
@@ -1160,7 +1160,7 @@ entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
 `src/app/features/home/services/**`,
 `src/app/shared/components/dialog/home-directory/**`.
 **Touches (server):** `apps/api-time/src/app-modules/pmd/**`,
-`apps/api-time/src/entities/pmd/**`, `libs/pmd-contracts/**`.
+`apps/api-time/src/entities/pmd/**`, `libs/pmd-shared/pmd-contracts/**`.
 **Acceptance:** two-peer sim proves the snapshot is targeted and a visitor
 cannot mutate; route specs for visibility and 404; a visitor who never signed
 in can live-visit; airplane-mode directory shows the model homes; the server

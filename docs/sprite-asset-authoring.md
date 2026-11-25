@@ -302,7 +302,7 @@ The existing label, `story.home.furniture.chair_wood` translations, price
 band, footprint and `sit` verb already exist. No new i18n key or market item
 is needed for this art-only replacement. For a genuinely new catalog row,
 add the label and en/es/ja keys, then run `pnpm run generate:market-items`;
-it writes `../../libs/pmd-contracts/src/market-items.generated.ts` in the
+it writes `../../libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` in the
 superproject, so coordinate that change with its maintainer.
 
 [plot.scene.ts](../src/app/features/home/scenes/plot.scene.ts) loads still furniture

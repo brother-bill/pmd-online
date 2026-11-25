@@ -23,7 +23,7 @@
  */
 const path = require('node:path');
 const { chromium } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const { bootToHub } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation/index.js'));
+const { bootToHub } = require(path.resolve(__dirname, '../../../libs/pmd-shared/pmd-capture/dist/automation/index.js'));
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = path.resolve(process.argv[3] || 'room.png');
