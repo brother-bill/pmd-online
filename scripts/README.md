@@ -18,12 +18,15 @@ this folder with.
 Every script that reads the asset tree (sprites, manifests, atlases,
 paintings, models) reads it from ONE variable, `ASSET_BASE_URL`, through
 [`assets/asset-base.ts`](assets/asset-base.ts). Unset or empty, it is our
-CDN, `https://assets.tahatime.com`. A community builder with their own
-asset folder can serve it and point the game-side generators and audits
-there instead:
+CDN, `https://assets.tahatime.com`. A community builder with a pack of
+their own (built by the asset tools, [below](#asset-tools-that-live-in-pmd-asset-tools))
+can serve it and point the game-side generators and audits there instead:
 
 ```bash
-pmd-assets serve ~/my-assets                 # http://localhost:8788
+# In the pmd-asset-tools checkout
+PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://localhost:8788
+
+# Here, in apps/pmd-online/
 ASSET_BASE_URL=http://localhost:8788 pnpm run audit:items
 ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
 ```
@@ -50,6 +53,31 @@ ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
   the CDN through the game in a browser, not through this variable. Point
   the game itself at the folder with `?assets=http://localhost:8788` (with
   `?dev` outside the dev server; [`docs/asset-cdn.md`](../docs/asset-cdn.md)).
+
+## Asset tools that live in pmd-asset-tools
+
+The asset pipeline is not in this app. It is the separate repository
+**pmd-asset-tools** (not public yet), and every command below is run from a
+checkout of it. [`docs/asset-pipeline.md`](../docs/asset-pipeline.md) has
+the setup, the environment variables and the runbook;
+[`docs/community-build.md`](../docs/community-build.md) takes a pack into a
+build of the game.
+
+| Command (in pmd-asset-tools) | Job |
+|---|---|
+| `python3 pipeline/bin/upstream.py fetch` | Brings the SpriteCollab and PMDODump checkouts to the commits the version lock pins |
+| `python3 pipeline/bin/upstream.py status` | Shows each upstream checkout against its pin |
+| `python3 pipeline/bin/upstream.py bump <name> <commit>` | Moves one pin (an upstream sync); run `fetch` after it |
+| `uv run --locked pipeline/bin/community-pack [categories...]` | Fetches the pinned upstreams, runs the ingest and writes a pack in the served layout to `out/community-pack/`. Never touches the project's CDN |
+| `pipeline/bin/ingest.sh [categories...]` | The operator's ingest into `pipeline/staging/`: sprites, portraits, tilesets, particles, items and the sheet categories (icon, bg, objects, beam) |
+| `pipeline/bin/serve-staging.sh` | Serves staging (or `PMD_STAGING_DIR`) on port 8788 with CORS `*`, for the game's `?assets=` and this folder's `ASSET_BASE_URL` |
+| `pipeline/bin/diff-cdn.sh [categories...]` | Reports what staging changes on the live CDN; needs `PMD_ASSETS_CDN_BASE` |
+| The pipeline's usage audit | Compares what this app's registries reference with what the tree holds; reads this app's folder from `PMD_ONLINE_DIR` |
+
+Publishing to the CDN is the operator's private step and is in neither
+repository. In this folder, `derive-model-tiers.ts` (`pnpm run
+models:tiers`) writes its model tiers into the pipeline's staging,
+`$PMD_ASSETS_HOME/staging/models`, by default.
 
 ## Generators
 
