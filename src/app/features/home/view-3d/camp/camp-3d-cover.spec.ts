@@ -98,9 +98,9 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
     spring: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [102000, 44880], shrubs: 53 },
-        high: { grass: [144500, 63580], shrubs: 75 },
-        ultra: { grass: [170000, 74800], shrubs: 90 },
+        medium: { grass: [102000, 44880], shrubs: 31 },
+        high: { grass: [144500, 63580], shrubs: 43 },
+        ultra: { grass: [170000, 74800], shrubs: 53 },
     },
     snow: {
         software: { grass: [], shrubs: 0 },

@@ -498,6 +498,23 @@ const CANYON_CLUMPS: CampBiomeClumps = {
     thin: { within: 10, lane: { ferns: 0.5, rocks: 0.6 }, rest: { ferns: 1, rocks: 1 } },
 };
 
+/**
+ * The Spring's (#4818): lush clumps of three to six round the ledge and the
+ * pool's edge (`anchors.shore`), and under the side banks' trees, never in
+ * the water; its ferns thinned in the lens's lane and a little elsewhere.
+ */
+const SPRING_CLUMPS: CampBiomeClumps = {
+    count: 32,
+    plants: { min: 3, max: 6 },
+    radius: 1.6,
+    gap: 3.4,
+    shrubShare: 0.45,
+    anchors: { trees: 1, rocks: 1, bank: 4, rim: 1, shore: 5 },
+    within: 10,
+    viewClear: 5,
+    thin: { within: 10, lane: { ferns: 0.35, rocks: 0.6 }, rest: { ferns: 0.8, rocks: 1 } },
+};
+
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
@@ -689,6 +706,8 @@ const SPRING: CampBiome = {
         moss: true,
         bankFootprint: 2.2,
         viewClear: 0,
+        // Its bushes and shrubs in lush clumps round the ledge and the pool, never in the water (#4818).
+        clumps: SPRING_CLUMPS,
         // A spring's (owner 2026-11-23), as four singles and a lotus: two lilies on the pool's shore,
         // two hyacinths on the banks and one lotus afloat, in the painting's cool white, blue and lilac.
         wildFlowers: {
