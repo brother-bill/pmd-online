@@ -6,8 +6,9 @@ import { awaitStoryLine, lineState } from '../helpers/story-line-state';
 /**
  * A tap or click anywhere on the page reads a story line on, not only one on
  * the box (owner, 2026-10-22): the page margin around the canvas on a
- * desktop, the canvas itself, and on a phone the screen outside the canvas
- * strip, where the thumb rests.
+ * desktop, the canvas itself, and on a phone the screen outside the canvas,
+ * where the thumb rests: held upright in town that is the touch deck under
+ * the canvas, which fills the screen above it since #1728.
  *
  * What only a browser shows is the seam. A real click or a real touch goes
  * through the CDK's backdrop, a browser that turns one touch into touch,
@@ -47,38 +48,48 @@ interface TapPoint { x: number; y: number; hit: string }
 /**
  * In the page: a point to tap that is off the story box and on no control,
  * either on the page OUTSIDE the canvas (`margin`: the widest band beside it,
- * above the box) or ON the canvas, above the box. A string is the reason
- * there is none. Serialised into the page, so it closes over nothing.
+ * clear of the box) or ON the canvas, clear of the box. A string is the
+ * reason there is none. Serialised into the page, so it closes over nothing.
+ *
+ * Clear of the box, not above it: on a phone held upright the town's canvas
+ * fills the screen down to the touch deck (`PORTRAIT_FILL_SCENES`, #1728),
+ * the box sits at the canvas's foot, and the page outside the canvas is the
+ * deck UNDER the box, where the thumb rests.
  */
 function tapPoint(where: 'margin' | 'canvas'): TapPoint | string {
     const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
     const box = document.querySelector('app-story-text-dialog');
     if (!canvas || !box) return 'no canvas or no story box';
-    // The box's top, its floating portrait included. Only what draws a box
+    // The box's rows, its floating portrait included. Only what draws a box
     // counts: an element with none (the frame's empty header, `display:
-    // none`) reports a rect of 0,0 and would put the box's top at the top
-    // of the page.
+    // none`) reports a rect of 0,0 and would stretch the box to the top of
+    // the page.
     const rects = [box, ...box.querySelectorAll('*')].map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
     const boxTop = Math.min(...rects.map(r => r.top));
-    const [w, h] = [innerWidth, Math.min(innerHeight, boxTop)];
+    const boxBottom = Math.max(...rects.map(r => r.bottom));
+    // The stretches of rows lo..hi the box leaves free: one, two or none.
+    const clear = (lo: number, hi: number) =>
+        [[lo, Math.min(hi, boxTop)], [Math.max(lo, boxBottom), hi]].filter(([a, b]) => b > a);
+    const band = (x: number, width: number) => ([lo, hi]: number[]) => ({ x, y: (lo + hi) / 2, size: Math.min(width, hi - lo) });
+    const [w, h] = [innerWidth, innerHeight];
     const bands = where === 'canvas'
-        ? [{ x: canvas.left + canvas.width / 2, y: (canvas.top + Math.min(canvas.bottom, h)) / 2, size: Math.min(canvas.bottom, h) - canvas.top }]
+        ? clear(canvas.top, canvas.bottom).map(band(canvas.left + canvas.width / 2, canvas.width))
         : [
-            { x: w / 2, y: canvas.top / 2, size: canvas.top },
-            { x: w / 2, y: (canvas.bottom + h) / 2, size: h - canvas.bottom },
-            { x: canvas.left / 2, y: h / 2, size: canvas.left },
-            { x: (canvas.right + w) / 2, y: h / 2, size: w - canvas.right },
+            ...clear(0, canvas.top).map(band(w / 2, w)),
+            ...clear(canvas.bottom, h).map(band(w / 2, w)),
+            ...clear(0, h).map(band(canvas.left / 2, canvas.left)),
+            ...clear(0, h).map(band((canvas.right + w) / 2, w - canvas.right)),
         ];
-    const band = bands.sort((a, b) => b.size - a.size)[0];
-    if (band.size < 16) return `no room to tap (${where}): ${JSON.stringify(bands)}`;
-    const hit = document.elementFromPoint(band.x, band.y);
-    if (!hit) return `nothing under ${band.x},${band.y}`;
-    const onCanvas = band.x >= canvas.left && band.x <= canvas.right && band.y >= canvas.top && band.y <= canvas.bottom;
-    if ((where === 'margin') === onCanvas) return `${where} point ${band.x},${band.y} is ${onCanvas ? 'on' : 'off'} the canvas`;
+    const best = bands.sort((a, b) => b.size - a.size)[0];
+    if (!best || best.size < 16) return `no room to tap (${where}): canvas ${JSON.stringify(canvas)}, box rows ${boxTop}..${boxBottom}, ${JSON.stringify(bands)}`;
+    const hit = document.elementFromPoint(best.x, best.y);
+    if (!hit) return `nothing under ${best.x},${best.y}`;
+    const onCanvas = best.x >= canvas.left && best.x <= canvas.right && best.y >= canvas.top && best.y <= canvas.bottom;
+    if ((where === 'margin') === onCanvas) return `${where} point ${best.x},${best.y} is ${onCanvas ? 'on' : 'off'} the canvas`;
     if (box.contains(hit) || hit.closest('button, a, input, select, textarea, [role="button"]')) {
         return `the point is on the box or a control: ${hit.outerHTML.slice(0, 120)}`;
     }
-    return { x: band.x, y: band.y, hit: `${hit.tagName.toLowerCase()}.${hit.className}` };
+    return { x: best.x, y: best.y, hit: `${hit.tagName.toLowerCase()}.${hit.className}` };
 }
 
 async function findTapPoint(page: Page, where: 'margin' | 'canvas'): Promise<TapPoint> {
@@ -138,17 +149,28 @@ test.describe('a tap anywhere on the page reads a story line on', () => {
         await readByTaps(page, () => page.mouse.click(canvas.x, canvas.y), null);
     });
 
-    test('phone: a tap outside the canvas strip', async ({ game }) => {
+    test('phone: a tap outside the canvas, on the deck under the box', async ({ game }) => {
         await game.skipWithoutAssets();
         const { page } = game;
         await page.setViewportSize({ width: 390, height: 844 });
         const cdp: CDPSession = await page.context().newCDPSession(page);
         try {
             await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-            await nextFrame(page);
+            // The square is a portrait fill scene: once the page hears the
+            // touch screen, the canvas grows down to the deck. Wait for that
+            // in the page, so the box opens over the layout a player holds
+            // and not the 16:9 strip it replaces.
+            await page.waitForFunction(() => {
+                const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
+                const deck = document.querySelector('app-touch-controls')?.getBoundingClientRect();
+                return !!canvas && !!deck && Math.abs(deck.top - canvas.bottom) <= 1;
+            }, undefined, { timeout: LINE_ANSWER_MS });
             await sayStory(page);
 
+            // Off the canvas is the touch deck, under the box: its controls
+            // are behind the dialog's backdrop, which takes the tap.
             const outside = await findTapPoint(page, 'margin');
+            expect(outside.hit, 'the tap lands on the backdrop over the deck').toContain('cdk-overlay-backdrop');
             // A real touch: the browser makes the pointer, touch and compat
             // mouse events and the one click itself, as `Touchscreen.tap` does.
             const tap = async () => {
