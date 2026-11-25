@@ -5,9 +5,8 @@ import type { SceneService } from '../../../../core/services/scene/scene.service
 import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
-import { LookSwitches, pinnedTownLight, type LookTarget } from '../../../../shared/lib/three/look-switches';
+import { LookSwitches, pinnedTownLight, type LookTarget, type PinnedTime } from '../../../../shared/lib/three/look-switches';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import type { CampTimeOfDay } from '../camp/camp-time-of-day';
 import type { Home3dActorClearance, Home3dScene } from './home-3d-scene';
 
 export { pinnedTownLight };
@@ -89,11 +88,11 @@ export function installRoomProbe(view: RoomProbeView): () => void {
         /**
          * Pin the room's `outdoorLight` to one of the camp's rows ('day',
          * 'golden', 'night': the town's day, evening and night keyframes,
-         * `pinnedTownLight`, in the look probe's own module),
-         * or null to follow the town's clock again, as
+         * `pinnedTownLight`, in the look probe's own module) or to the
+         * town's 'dusk', or null to follow the town's clock again, as
          * `camp3d.setTimeOfDay` pins the camp's.
          */
-        setTimeOfDay: (time: CampTimeOfDay | null) => {
+        setTimeOfDay: (time: PinnedTime | null) => {
             view['pinnedLight'] = time && pinnedTownLight(time);
             view['scene']?.relight();
         },

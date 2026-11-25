@@ -8,7 +8,8 @@ import { MODEL_FILE, PmdModelLibrary } from '../../../../shared/lib/three/pmd-mo
 import { home3dModelSpots } from './home-3d-models';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
-import { Home3dScene, home3dKeyShadowFrame, home3dQualityOf, type Home3dSceneOptions } from './home-3d-scene';
+import { home3dWindowLight } from './home-3d-diorama';
+import { Home3dScene, home3dKeyFrom, home3dKeyShadowFrame, home3dQualityOf, type Home3dSceneOptions } from './home-3d-scene';
 
 /**
  * The home room on Settings → Video's presets (the camp's,
@@ -124,7 +125,10 @@ describe('home3dKeyShadowFrame', () => {
             const frame = home3dKeyShadowFrame(shell);
             const { keyPosition } = HOME_3D.lighting;
             const toKey = new THREE.Vector3(frame.position.x - frame.target.x, frame.position.y - frame.target.y, frame.position.z - frame.target.z);
-            expect(toKey.normalize().dot(new THREE.Vector3(keyPosition.x, keyPosition.y, keyPosition.z).normalize())).toBeCloseTo(1, 9);
+            // A room's key comes the window's way; the yard, with no window, keeps the sun's.
+            const along = shell.outdoors ? new THREE.Vector3(keyPosition.x, keyPosition.y, keyPosition.z).normalize() : home3dWindowLight(shell).toward;
+            expect(home3dKeyFrom(shell).dot(along)).toBeCloseTo(1, 9);
+            expect(toKey.normalize().dot(along)).toBeCloseTo(1, 9);
             expect(frame.near).toBeGreaterThan(0);
             // Every corner of the floor, at the floor and at the wall's top, lands inside the shadow camera.
             const camera = new THREE.OrthographicCamera(-frame.halfExtent, frame.halfExtent, frame.halfExtent, -frame.halfExtent, frame.near, frame.far);
