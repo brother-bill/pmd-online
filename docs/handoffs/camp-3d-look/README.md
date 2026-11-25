@@ -189,3 +189,6 @@ before the freeze may show another frame of its Idle.
 ## Later tickets
 
 - [water.md](water.md): camp water at camp scale (after-water/).
+- [atmosphere.md](atmosphere.md): haze by time of day, height mist on
+  Medium and up, a sky that meets the haze (after-atmosphere/, with the
+  Forest's befores in before-atmosphere/).

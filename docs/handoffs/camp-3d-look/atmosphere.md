@@ -148,4 +148,23 @@ soft gradients, so judge the haze's edges on a GPU set:
 
 ## Verification
 
-VERIFICATION
+From `apps/pmd-online/`, on the committed tree:
+
+- `pnpm run test`: 1,669 files, 31,244 tests passed, 17 skipped, on a quiet
+  box (one worker, limited by memory). An earlier full run beside a
+  SwiftShader capture had 10 failures. Nine were 5 s timeouts in specs far
+  from this change (colosseum sim, terrain and district reach, zone
+  ambience), which pass alone. One was real:
+  `lakeside-colour-management.spec.ts` asserted that the camp's fog was the
+  day's horizon. It now asserts the day's haze, and the dome's horizon
+  separately.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 42 files, 1,045
+  tests passed, `camp-3d-chunk.spec.ts` included (179,108 B gzip).
+- `pnpm run lint`: passes, with no warnings in the changed files.
+  `pnpm run typecheck`: passes on all five projects.
+  `pnpm run lint:spelling`: passes after this note.
+- The pictures: 24 High shots from this branch's bundle, and the Forest's six
+  from `main`'s, all SwiftShader, with no shader or page errors logged.
+  Every shot froze at its own film time.
+- Not run: the e2e suite (no e2e spec changed), and a `--gpu` set (no GPU on
+  the fleet box).
