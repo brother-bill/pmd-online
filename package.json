@@ -127,6 +127,7 @@
         "@pkmn/data": "^0.10.6",
         "@pkmn/dex": "^0.10.6",
         "@sentry/browser": "^10.76.0",
+        "@singularity/auth-contract": "workspace:*",
         "@singularity/ngx-auth": "workspace:*",
         "@singularity/ngx-ui": "workspace:*",
         "@singularity/ngx-utils": "workspace:*",
