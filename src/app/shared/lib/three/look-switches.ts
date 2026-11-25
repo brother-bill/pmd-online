@@ -14,10 +14,11 @@ import { MODEL_FILE } from './pmd-model-library';
  * thing does to the picture. `scripts/probe-3d-look.cjs` drives them.
  *
  * Nothing in the game imports this module. It is loaded only by the e2e
- * probes (`__pmdTestApi.camp3d.look()` / `home3d.look()`, debugHooks or the
- * dev server), through `camp-3d-probe.ts` / `home-3d-probe.ts`, a dynamic
- * import, so it ships in neither view's chunk
- * (`camp-3d-chunk.spec.ts`, `home-3d-chunk.spec.ts`). Every switch starts at
+ * probes (`__pmdTestApi.camp3d.look()` / `home3d.look()` /
+ * `lakeside.look()`, debugHooks or the dev server), through
+ * `camp-3d-probe.ts` / `home-3d-probe.ts` / `lakeside-probe.ts`, a dynamic
+ * import, so it ships in no view's chunk (`camp-3d-chunk.spec.ts`,
+ * `home-3d-chunk.spec.ts`, `lakeside-chunk.spec.ts`). Every switch starts at
  * `shipped`, which is the view as a player sees it, and `restore()` puts back
  * every object, material, light and hook a switch touched.
  */
