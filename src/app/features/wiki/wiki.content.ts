@@ -638,6 +638,7 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     winter: 'Winter Lodge',
     hearth: 'Hearthside Kitchen',
     brook: 'Brookstone Washroom',
+    chart: 'Chartroom Study',
     burrow: 'Snug Burrow',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
@@ -649,6 +650,7 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     winter: 'snow falls by candlelight here now',
     hearth: 'the room glows like morning, and everyone lingers now',
     brook: 'soap bubbles drift here, and everyone rests now',
+    chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
     burrow: 'moonlight fills the room, and everyone dozes off now',
 };
 

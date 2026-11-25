@@ -2847,6 +2847,14 @@
                 "brook_sconce": "まるい ウォールランプ",
                 "brook_bath_mat": "バスマット",
                 "brook_soap_dish": "せっけん皿",
+                "chart_captain_chair": "キャプテン チェア",
+                "chart_map_table": "ちずの テーブル",
+                "chart_map_chest": "ちずの たんす",
+                "chart_bookcase_corner": "コーナー ほんだな",
+                "chart_ship_lantern": "ふねの ランタン",
+                "chart_compass_rug": "コンパスの ラグ",
+                "chart_spyglass": "ぼうえんきょう",
+                "chart_inkstand": "インクつぼ",
                 "burrow_nightstand": "ナイトテーブル",
                 "burrow_bed_bench": "ベッド ベンチ",
                 "burrow_headboard_shelf": "まくらもとの たな",
@@ -2867,6 +2875,7 @@
                 "winter": "冬のロッジ",
                 "hearth": "かまどの キッチン",
                 "brook": "せせらぎの 洗面所",
+                "chart": "ちずの しょさい",
                 "burrow": "ぬくぬく すあな"
             },
             "set-effects": {
@@ -2878,6 +2887,7 @@
                 "winter": "ろうそくの灯りに雪が舞うようになった",
                 "hearth": "朝の光がさして、みんなが くつろぐようになった",
                 "brook": "シャボン玉が ただよい、みんなが ひと休みするようになった",
+                "chart": "ろうそくの灯りがともり、みんなが しずかに すごすようになった",
                 "burrow": "つきあかりが さして、みんなが うとうと するようになった"
             },
             "editor": {
@@ -3065,6 +3075,7 @@
                     "winter": "冬の家具がきれいにそろったね。見ているだけで暖かくなるよ。",
                     "hearth": "キッチンが そろったね。もう いいにおいが してきた。",
                     "brook": "洗面所が そろったね。あの お風呂に ずっと つかっていたいな。",
+                    "chart": "しょさいが そろったね。ちずを ひろげて つぎの たんけんを けいかくしよう。",
                     "burrow": "しんしつが そろったね。すぐにでも まるくなって ひるねが できそう。"
                 },
                 "room-mood": {

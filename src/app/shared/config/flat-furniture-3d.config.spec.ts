@@ -87,11 +87,12 @@ function idsOf(kind: FlatFurniture3dKind, depth?: string): string[] {
 
 /**
  * The whole-room sets' rug and wall pieces with a model of their own, shipped with their set
- * (art-order/hearth.json, art-order/brook.json, art-order/burrow.json).
+ * (art-order/hearth.json, art-order/brook.json, art-order/chart.json, art-order/burrow.json).
  */
 const ROOM_SET_FLAT_MODELS: readonly string[] = [
     'hearth_chimney_hood', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_hanging_lamp',
     'brook_wall_shelf', 'brook_sconce',
+    'chart_ship_lantern',
     'burrow_floor_cushion', 'burrow_headboard_shelf', 'burrow_peg_rail', 'burrow_wall_sconce',
 ];
 
@@ -100,15 +101,15 @@ describe('FLAT_FURNITURE_3D', () => {
         expect(flatFurnitureProblems(FLAT_FURNITURE_3D, FURNITURE_REGISTRY, MODEL_REGISTRY)).toEqual([]);
     });
 
-    it('is the 67 rows, sorted as the parent plan sorts them', () => {
+    it('is the 69 rows, sorted as the parent plan sorts them', () => {
         const flatRows = Object.values(FURNITURE_REGISTRY).filter(def => FLAT_LAYERS.has(def.layer) && !isGardenRow(def.id));
-        expect(flatRows).toHaveLength(67);
+        expect(flatRows).toHaveLength(69);
         expect(Object.keys(FLAT_FURNITURE_3D).sort()).toEqual(flatRows.map(def => def.id).sort());
         const sorted = (ids: readonly string[]) => [...ids].sort();
         expect(sorted(idsOf('flat'))).toEqual(sorted([
             'tile_compass', 'tile_rescue', 'tile_reset', 'tile_shop', 'tile_switch', 'tile_wonder', 'tile_signal',
             'floor_tiles', 'rug_round', 'rug_long', 'fiber_mat', 'carpet_gust', 'carpet_tidepool', 'hearth_rag_rug',
-            'brook_bath_mat',
+            'brook_bath_mat', 'chart_compass_rug',
         ]));
         expect(sorted(idsOf('model'))).toEqual(sorted([
             'picnic_blanket', 'flowerbed', 'fairy_ring', 'cushion', 'pokeball_cushion', 'yarn_cushion', 'weeds', 'weeds_clover',
@@ -134,7 +135,7 @@ describe('FLAT_FURNITURE_3D', () => {
         expect(FLAT_FURNITURE_3D['weeds']).toEqual({ kind: 'model', modelId: 'scenery_grass_clump' });
         expect(FLAT_FURNITURE_3D['weeds_clover']).toEqual({ kind: 'model', modelId: 'weeds_clover', meanwhile: 'scenery_grass_clump' });
         const own = Object.entries(FLAT_FURNITURE_3D).filter(([id, entry]) => entry.kind === 'model' && id !== 'weeds');
-        expect(own).toHaveLength(21);
+        expect(own).toHaveLength(22);
         for (const [id, entry] of own) expect(entry, id).toMatchObject({ kind: 'model', modelId: id });
         // Only the clover patch has a meanwhile: the rest hide until their model ships.
         expect(own.filter(([, entry]) => entry.kind === 'model' && entry.meanwhile !== undefined).map(([id]) => id)).toEqual(['weeds_clover']);
@@ -145,7 +146,7 @@ describe('FLAT_FURNITURE_3D', () => {
             const entry = FLAT_FURNITURE_3D[id];
             return entry.kind === 'model' && entry.modelId === id ? [id] : [];
         });
-        expect(slots).toHaveLength(21);
+        expect(slots).toHaveLength(22);
         for (const id of slots) {
             const row: ModelRow = MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY];
             // #4720's slots wait as placeholders; a whole-room set's rug and wall pieces shipped with their set.

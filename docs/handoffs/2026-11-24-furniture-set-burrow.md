@@ -2,8 +2,9 @@
 
 Set 1 in the approved list of `docs/art/furniture-sets-2026-11/README.md`,
 built from `art-order/burrow.json` and its `provenance/burrow.json`.
-Hearthside Kitchen (set 2) and Brookstone Washroom (set 4) landed first, so
-`burrow` goes after `hearth` and `brook` at the END of `FURNITURE_SETS`.
+Hearthside Kitchen (set 2), Brookstone Washroom (set 4) and Chartroom Study
+(set 3) landed first, so `burrow` goes after `hearth`, `brook` and `chart` at
+the END of `FURNITURE_SETS`.
 
 ## Precondition
 
@@ -59,8 +60,8 @@ matches `provenance/burrow.json`.
   re-recorded the way it was made (the roll with `setSlots` at 0, over
   today's catalog). The same method over the previous catalog gave back the
   previous golden exactly.
-- **Specs**: the counts and lists the new rows move (registry 385 rows with
-  Brookstone Washroom's, 67 flat rows, 29 wall panels, 42 wall rows,
+- **Specs**: the counts and lists the new rows move (registry 393 rows with
+  the other three sets', 69 flat rows, 29 wall panels, 43 wall rows,
   the box candidates, the steady lights, the set prefix rows). Two editor
   specs read the palette's order, which groups set pieces first: `table` and
   `rug_round` now sort with Snug Burrow, so one spec takes a `stove` as the
@@ -70,12 +71,12 @@ matches `provenance/burrow.json`.
 
 ## Merged with main (2026-11-25)
 
-origin/main gained Brookstone Washroom (#1856) and the camp falls (#1858)
-after this branch was cut; Chartroom Study had not landed. The merge keeps
-every other set's rows, names, recipes, credits and Wares entries and puts
-Snug Burrow after them (`brook` then `burrow` in `FURNITURE_SETS`, the
-registry, `MODEL_REGISTRY`, `ROOM_MODEL_FURNITURE`, `FLAT_FURNITURE_3D`, the
-packs, `manual.json`).
+origin/main gained Brookstone Washroom (#1856), the camp falls (#1858) and
+then Chartroom Study (#1855) after this branch was cut; it is merged twice,
+once for each. The merges keep every other set's rows, names, recipes,
+credits and Wares entries and put Snug Burrow after them (`brook`, `chart`,
+then `burrow` in `FURNITURE_SETS`, the registry, `MODEL_REGISTRY`,
+`ROOM_MODEL_FURNITURE`, `FLAT_FURNITURE_3D`, the packs, `manual.json`).
 
 - **Regenerated, not hand-merged**: `credits.generated.ts`
   (`generate:credits`, `validate:credits` clean), `i18n/translation-state.json`
@@ -88,8 +89,18 @@ packs, `manual.json`).
   four approved sets' 37 sheets, Snug Burrow's ten among them, byte for byte
   the same as this branch's, so the fixture and its 564 count are main's.
 - **Counts both sides had bumped identically** merged in silence as one
-  bump and were corrected by hand: registry rows 375 to 385, and wall panels
-  28 to 29 (in two specs).
+  bump and were corrected by hand: registry rows 375 to 385 (393 after
+  Chartroom Study), and wall panels 28 to 29 (in two specs).
+- **The Wares golden** (`BEFORE_SET_SLOTS`) is re-recorded by running the
+  roll with `WARES_CONFIG.setSlots` set to 0 over the merged catalog. The
+  same run over main's catalog gives back main's golden exactly.
+- **The gift catalogs** (`gift-catalog`, `gift-learnsets`,
+  `rescue-gift-items`) are regenerated with `--content-only --candidate`
+  at this branch's merge commit, the way the pointer bump's gate runs them
+  (`scripts/pmd-contracts-catalogues.sh`), so they list the ten new pieces.
+  Their recorded source commit is this branch's merge commit, which the
+  squash merge replaces; the gate compares content only, so the next pointer
+  bump passes them or refreshes the header.
 
 ## Behavior (decided)
 
@@ -112,7 +123,8 @@ packs, `manual.json`).
 - **"Curtains" is plural**, so its row declares `some` in `ARTICLES` (the
   log says "some Curtains", as it does "some Floor Tiles").
 - **The README**: "Shipped" is marked for Snug Burrow and, since they had
-  landed unmarked, for Hearthside Kitchen and Brookstone Washroom too.
+  landed unmarked, for Hearthside Kitchen, Brookstone Washroom and Chartroom
+  Study too.
 
 ## Worth a look
 
@@ -132,13 +144,6 @@ packs, `manual.json`).
   players only after api-time is redeployed on a singularity build that
   carries the regenerated `market-items.generated.ts`. Until then the client
   and server rolls disagree on the new rows.
-- `rescue-gift-items.generated.ts` and `gift-catalog.generated.ts` (singularity)
-  are not regenerated, as with Hearthside: their generators read only the
-  canonical pmd-online `origin/main`, so they run after this merges
-  (`pnpm run generate:rescue-gift-items --source ../../apps/pmd-online` and
-  `pnpm run generate:gift-catalog --source ../../apps/pmd-online` from
-  `libs/pmd-contracts`). Until then the 10 new pieces cannot be sent as a
-  rescue gift or a player gift.
 - The run-time remaps of the seven existing members (`bed_double`, `dresser`,
   `bookshelf`, `chair_soft`, `table`, `lamp`, `plant_tall`) are the remap
   ticket's, and `wardrobe_closet`'s re-texture is the operator's.

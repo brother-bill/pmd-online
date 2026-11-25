@@ -557,6 +557,16 @@ export const MODEL_REGISTRY = {
     'brook_soap_dish': roomShipped('brook_soap_dish'),
     'brook_wall_shelf': roomShipped('brook_wall_shelf'),
     'brook_sconce': roomShipped('brook_sconce'),
+    // Chartroom Study (2026-11-24, docs/art/furniture-sets-2026-11/art-order/chart.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall piece with a model
+    // of its own (`FLAT_FURNITURE_3D`'s `ownModel`), all seven published as tiers.
+    'chart_captain_chair': roomShipped('chart_captain_chair'),
+    'chart_map_table': roomShipped('chart_map_table'),
+    'chart_map_chest': roomShipped('chart_map_chest'),
+    'chart_bookcase_corner': roomShipped('chart_bookcase_corner'),
+    'chart_spyglass': roomShipped('chart_spyglass'),
+    'chart_inkstand': roomShipped('chart_inkstand'),
+    'chart_ship_lantern': roomShipped('chart_ship_lantern'),
     // Snug Burrow (2026-11-24, docs/art/furniture-sets-2026-11/art-order/burrow.json): its
     // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its rug cushion and wall
     // pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all nine published
@@ -659,6 +669,8 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // Brookstone Washroom's standing and surface pieces.
     'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
     'brook_soap_dish',
+    // Chartroom Study's standing and surface pieces.
+    'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
     // Snug Burrow's standing and surface pieces.
     'burrow_nightstand', 'burrow_bed_bench', 'burrow_chair', 'burrow_bedside_clock', 'burrow_book_stack',
 ];

@@ -14,9 +14,10 @@ owner may still add pieces to the sets (see [Owner may add
 pieces](#owner-may-add-pieces)); that does not hold up the build. Every
 decision is recorded in [Approved](#approved) at the end.
 
-**Shipped:** Hearthside Kitchen (#4838), Brookstone Washroom (#1856) and Snug
-Burrow (2026-11-24), each with its NEW rows, models, names, set row and Wares
-catalog flags. Chartroom Study and Emberglow Parlor are still to build.
+**Shipped:** Hearthside Kitchen (#4838), Brookstone Washroom (#1856),
+Chartroom Study (#1855) and Snug Burrow (2026-11-24), each with its NEW rows,
+models, names, set row and Wares catalog flags. Emberglow Parlor is still to
+build.
 
 ## The images
 

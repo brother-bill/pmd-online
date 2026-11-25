@@ -5082,6 +5082,14 @@
                 "brook_sconce": "Globe Sconce",
                 "brook_bath_mat": "Bath Mat",
                 "brook_soap_dish": "Soap Dish",
+                "chart_captain_chair": "Captain's Chair",
+                "chart_map_table": "Map Table",
+                "chart_map_chest": "Map Chest",
+                "chart_bookcase_corner": "Corner Bookcase",
+                "chart_ship_lantern": "Ship's Lantern",
+                "chart_compass_rug": "Compass Rug",
+                "chart_spyglass": "Spyglass",
+                "chart_inkstand": "Inkstand",
                 "burrow_nightstand": "Nightstand",
                 "burrow_bed_bench": "Foot Bench",
                 "burrow_headboard_shelf": "Headboard Shelf",
@@ -5102,6 +5110,7 @@
                 "winter": "Winter Lodge",
                 "hearth": "Hearthside Kitchen",
                 "brook": "Brookstone Washroom",
+                "chart": "Chartroom Study",
                 "burrow": "Snug Burrow"
             },
             "set-effects": {
@@ -5113,6 +5122,7 @@
                 "winter": "snow falls by candlelight here now",
                 "hearth": "the room glows like morning, and everyone lingers now",
                 "brook": "soap bubbles drift here, and everyone rests now",
+                "chart": "the room glows by candlelight, and everyone keeps still and quiet now",
                 "burrow": "moonlight fills the room, and everyone dozes off now"
             },
             "editor": {
@@ -5300,6 +5310,7 @@
                     "winter": "The winter pieces look lovely together. I feel warmer just looking at them.",
                     "hearth": "The kitchen is all here now. Something smells good already.",
                     "brook": "The washroom is all here now. I could soak in that tub all afternoon.",
+                    "chart": "The study is all here now. Let's spread out a map and plan our next expedition.",
                     "burrow": "The bedroom is all here now. I could curl up and nap right away."
                 },
                 "room-mood": {

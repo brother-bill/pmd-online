@@ -219,7 +219,7 @@ describe('furniture3dCoverage', () => {
 
     it('names every wall row in a room as a panel of its depth class or a model hung on the face, and none in a yard', () => {
         const walls = COVERAGE.filter(entry => getFurnitureDef(entry.id)!.layer === 'wall');
-        expect(walls).toHaveLength(42);
+        expect(walls).toHaveLength(43);
         for (const entry of walls) expect(entry.yard, entry.id).toEqual({ kind: 'not-placed' });
         const panels = walls.filter(entry => entry.room.kind === 'wall-decal');
         expect(panels).toHaveLength(29);
@@ -248,6 +248,8 @@ describe('furniture3dCoverage', () => {
         for (const id of ['brook_wall_shelf', 'brook_sconce']) {
             expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: id, pictureless: true });
         }
+        // Chartroom Study's ship's lantern shipped with its model: it hangs on the face.
+        expect(row('chart_ship_lantern').room).toMatchObject({ kind: 'model', modelId: 'chart_ship_lantern', pictureless: true });
     });
 
     it('reports a flower bed in a room as its stages, as in the yard', () => {

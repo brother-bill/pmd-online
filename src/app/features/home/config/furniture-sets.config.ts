@@ -32,7 +32,8 @@ import type { RoomEffects } from '../../../shared/config/room-effects.config';
  * crafted, so finishing one may need a recipe.
  */
 
-export type FurnitureSetId = 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'burrow';
+export type FurnitureSetId =
+    | 'cottage' | 'cafe' | 'crystal' | 'music' | 'spooky' | 'winter' | 'hearth' | 'brook' | 'chart' | 'burrow';
 
 export interface FurnitureSetDef {
     id: FurnitureSetId;
@@ -201,10 +202,41 @@ export const FURNITURE_SETS: readonly FurnitureSetDef[] = [
         effects: { ambience: 'sparkles', mood: 'restful' },
     },
     {
+        // Chartroom Study (art-order/chart.json): 20 pieces, 12 existing and 8 NEW, in the
+        // approved board's order. Its existing rows alone cannot complete it.
+        id: 'chart',
+        nameKey: 'story.home.sets.chart',
+        effectKey: 'story.home.set-effects.chart',
+        members: [
+            'extra_desk_writing',
+            'chart_captain_chair',
+            'chart_map_table',
+            'chart_map_chest',
+            'bookcase_wide',
+            'chart_bookcase_corner',
+            'explorer_scrolls',
+            'explorer_globe',
+            'explorer_compass',
+            'extra_grandfather_clock_2',
+            'extra_fireplace_small',
+            'glass_lamp',
+            'chart_ship_lantern',
+            'chart_compass_rug',
+            'explorer_map',
+            'explorer_poster',
+            'wall_star_chart',
+            'chart_spyglass',
+            'chart_inkstand',
+            'extra_succulent',
+        ],
+        minPieces: 14,
+        effects: { mood: 'solemn', light: 'candle' },
+    },
+    {
         // Snug Burrow (art-order/burrow.json): 22 pieces, 12 existing and 10 NEW, in the
-        // approved board's order. It is set 1 of the approved list and shipped third, so
-        // it follows Hearthside Kitchen and Brookstone Washroom. Its existing rows alone
-        // cannot complete it.
+        // approved board's order. It is set 1 of the approved list and shipped last of
+        // the four, so it follows Hearthside Kitchen, Brookstone Washroom and Chartroom Study.
+        // Its existing rows alone cannot complete it.
         id: 'burrow',
         nameKey: 'story.home.sets.burrow',
         effectKey: 'story.home.set-effects.burrow',
