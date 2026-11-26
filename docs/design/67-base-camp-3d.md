@@ -2125,7 +2125,9 @@ The sibling of §14.11 for each biome's own rows (`camp-biome.config.ts`,
 `look.times`): the light tuned so a camp's models, ground and sprites read
 as one place at day, golden hour and night. Judged by numbers, not
 pictures (owner, 2026-11-26). `camp-3d-look-rows.spec.ts` computes them
-and holds them; the handoff is `docs/handoffs/camp-3d-look/look-rows.md`.
+and holds them. Two High day frames were taken after, the Canyon's and the
+Garden's (the two camps whose rows changed most), into
+`records/captures/camp-3d-look-rows/`; no before set.
 
 **How it is measured.** Nothing renders. As the night's floor does
 (§14 above, `camp-3d-look.spec.ts`), each surface is three's Lambert from

@@ -26,7 +26,7 @@ import { CAMP_TIMES, type CampTimeOfDay } from './camp-time-of-day';
  *   mixed), an upward normal, the whole key;
  * - **a model**: the mean albedo of the camp's own scenery models
  *   (`CAMP_SCENERY`, the material audit's sRGB luminance in
- *   `docs/review/3d-look/model-materials.json`, read as a grey), lit as a
+ *   `docs/implementation/3d-look/model-materials.json`, read as a grey), lit as a
  *   round model seen from the camera at its start: the fill by its visible
  *   face's mean normal (a third of the view's lift over a half), the key by
  *   the Lambert sphere's phase (`cardPhase`);
@@ -46,7 +46,7 @@ interface AuditTexture { readonly coverage: number; readonly meanLuma: number }
 interface AuditRow { readonly id: string; readonly tiers: { readonly desktop: { readonly materials: readonly { readonly texture?: AuditTexture }[] } } }
 
 const AUDIT = new Map(
-    (JSON.parse(readFileSync('docs/review/3d-look/model-materials.json', 'utf8')) as { models: AuditRow[] }).models.map(row => [row.id, row]),
+    (JSON.parse(readFileSync('docs/implementation/3d-look/model-materials.json', 'utf8')) as { models: AuditRow[] }).models.map(row => [row.id, row]),
 );
 
 /** A camp's scenery models' mean sRGB luminance, piece by piece (a kind counts once a piece), each a coverage-weighted mean of its textures. */
