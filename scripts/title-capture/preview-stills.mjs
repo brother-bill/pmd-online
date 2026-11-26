@@ -8,9 +8,10 @@
  *       by day and at golden hour, from the stage camera's home stop and one
  *       turn to the right: <dir>/terrain-<name>-<time>-<angle>.png
  *   node scripts/title-capture/preview-stills.mjs room --out <dir> [--tag a]
- *   node scripts/title-capture/preview-stills.mjs camp --out <dir> [--tag a] [--time golden]
+ *   node scripts/title-capture/preview-stills.mjs camp --out <dir> [--tag a] [--times golden,day] [--angles home,pond]
  *       the `home` / `camp3d` shot of edit.json staged exactly as the beat
- *       stages it, and one still of it: <dir>/room-<tag>.png, camp-<tag>.png
+ *       stages it: <dir>/room-<tag>.png, camp-<tag>[-<angle>]-<time>.png
+ *       (an angle other than `home` is one of camp3d.stillAngles)
  *
  * One browser at a time, closed between terrains (a capture box is short of
  * memory). Stills are plain screenshots: nothing here is stepped film.
@@ -62,6 +63,67 @@ export async function pressViewButton(page, name) {
     if (!ok) throw new Error(`no button named "${name}"`);
 }
 
+/**
+ * The leader mid-stride for a still: stop the page's clock, step it a dozen
+ * frames, THEN hold `key`, so the walk is stepped by `redraw` alone (4 px a
+ * 34 ms frame) and every screenshot until `releaseStride` shows a Walk frame
+ * a few px from where the leader was placed. The dozen frames first are for
+ * Phaser's loop, which smooths its delta over the last ten frames: straight
+ * after a freeze those are the software rasterizer's real ones (0.2–0.3 s),
+ * and a key held through them walked the leader 20–37 px a frame, out of the
+ * yard. (Holding the key on a running clock is worse: 120 px/s of real time
+ * until the call that stops the clock lands.) A standing leader plays its
+ * species' Idle, and Pikachu's Idle hops (6 frames, 13 of every 53 ticks off
+ * the ground and leaning), which a still catches one time in four.
+ */
+export async function holdStride(page, key = 'ArrowDown') {
+    // A stopped clock draws nothing by itself, so the pace that spares the screenshot is not needed while it is stopped.
+    await page.evaluate(() => { window.__tcClock.freeze(); window.__pmdTestApi.camp3d?.pace(30); });
+    for (let i = 0; i < 12; i++) {
+        await page.evaluate(() => window.__tcClock.advance(34));
+        await sleep(300);
+    }
+    await page.keyboard.down(key);
+    return key;
+}
+
+/** A few drawn frames on the stopped clock, and time for the last to land. */
+export async function redraw(page, frames = 3) {
+    for (let i = 0; i < frames; i++) {
+        await page.evaluate(() => window.__tcClock.advance(34));
+        await sleep(900);
+    }
+    await sleep(1500);
+}
+
+export async function releaseStride(page, key) {
+    await page.keyboard.up(key);
+    await page.evaluate(() => { window.__pmdTestApi.camp3d?.pace(3); window.__tcClock.thaw(); });
+    await sleep(600);
+}
+
+/**
+ * Open ground for the leader to walk on, as [x, y] plot px: the first of
+ * `spots` where no walk-up prompt shows (so no door, stand, sign or placed
+ * piece is in reach and nothing is outlined) and a short walk towards the
+ * camera is not stopped by a collider. Null when none is.
+ */
+export async function openGround(page, spots, log) {
+    for (const [x, y] of spots) {
+        await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [x, y]);
+        await sleep(1500);
+        await page.keyboard.down('ArrowDown');
+        await sleep(350);
+        await page.keyboard.up('ArrowDown');
+        await sleep(700);
+        const at = await page.evaluate(() => ({ me: window.__pmdTestApi.playerPos(), prompt: window.__pmdTestApi.camp3d.state().prompt }));
+        const walked = at.me.y - y;
+        log?.(`   spot ${x},${y}: walked ${walked} px, prompt ${JSON.stringify(at.prompt)}`);
+        if (walked >= 20 && Math.abs(at.me.x - x) <= 4 && at.prompt === null) return [x, y];
+    }
+    return null;
+}
+
 /** Clean plate for the 3D room: camera tools, prompts and the HUD dock hidden. */
 export async function hideRoomChrome(page) {
     await page.evaluate(() => {
@@ -100,11 +162,16 @@ async function terrains(url, chromium) {
             log(`── ${terrain}`);
             const page = await openCamp3d(browser, url, { terrain });
             await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay('day'));
-            // In front of the house, where a player stands to look at their camp (the camera follows the leader).
-            await page.evaluate(() => {
-                const door = window.__pmdTestApi.plotBase().door;
-                window.__pmdTestApi.placeWalker(door.x + 24, door.y + 64);
-            });
+            // Open dirt in front of the house, clear of the door's prompt: the dirt reaches some 45 px below the door
+            // (less than the yard grid). The old spot (right of the door) is where the Forest and Cavestop camps
+            // keep their fire and the Canyon a dead tree, and the Garden's stand is left of it.
+            const { door, yard } = await page.evaluate(() => window.__pmdTestApi.plotBase());
+            const spots = [[-40, 34], [40, 34], [-60, 30], [60, 30], [-30, 64], [30, 64], [0, 84]].map(([dx, dy]) => [door.x + dx, door.y + dy]);
+            log(`   door ${door.x},${door.y} yard ${JSON.stringify(yard)}`);
+            const start = await openGround(page, spots, log);
+            if (!start) throw new Error('no open ground in front of the house');
+            const place = () => page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), start);
+            await place();
             await sleep(20_000);
             await setHudHidden(page, true);
             await hide3dChrome(page);
@@ -115,18 +182,27 @@ async function terrains(url, chromium) {
                 return { counts: s.counts, stop: s.stop, dist: s.dist, base: window.__pmdTestApi.plotBase?.(), me: window.__pmdTestApi.playerPos() };
             });
             log(`   ${JSON.stringify(st).slice(0, 700)}`);
+            // Each still starts its stride from the same spot (the leader steps 12 px before the picture).
             const shoot = async (time, angle) => {
                 await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
-                await sleep(4000);
+                await place();
+                await redraw(page);
                 await page.screenshot({ path: join(OUT, `terrain-${terrain}-${time}-${angle}.png`), timeout: 240_000 });
+                log(`   ${time} ${angle}: leader at ${JSON.stringify(await page.evaluate(() => window.__pmdTestApi.playerPos()))}, facing ${await page.evaluate(() => window.__pmdTestApi.playerFacing?.())}`);
             };
+            let key = await holdStride(page);
             await shoot('golden', 'near');
+            await releaseStride(page, key);
             await pressViewButton(page, 'Zoom out');
             await sleep(1500);
             await pressViewButton(page, 'Zoom out');
             await sleep(2500);
+            await place();
+            await sleep(3000);
+            key = await holdStride(page);
             await shoot('golden', 'wide');
             await shoot('day', 'wide');
+            await releaseStride(page, key);
         } catch (e) {
             log(`   FAILED: ${e.stack ?? e}`);
         } finally {
@@ -226,12 +302,36 @@ async function still(url, chromium, mode) {
             await sleep(1500);
             await page.screenshot({ path: join(OUT, `room-${tag}.png`), timeout: 240_000 });
         } else {
+            // `--times golden,day` shoots the staged camp at each; `--angles home,pond` adds the view turned one
+            // stop and stepped to the pond's side of the yard: camp-<tag>[-pond]-<time>.png.
+            const times = opt('times', opt('time', '') || EDIT.shots.camp3d.timeOfDay || 'golden').split(',');
+            const angles = opt('angles', 'home').split(',');
             const { v6Beats } = await import('./beats-v6.mjs');
-            const beats = v6Beats({ EDIT: { ...EDIT, shots: { ...EDIT.shots, camp3d: { ...EDIT.shots.camp3d, stillOnly: true, ...(opt('time', '') ? { timeOfDay: opt('time', '') } : {}) } } }, FPS: EDIT.fps, log });
+            const beats = v6Beats({ EDIT: { ...EDIT, shots: { ...EDIT.shots, camp3d: { ...EDIT.shots.camp3d, stillOnly: true, timeOfDay: times[0] } } }, FPS: EDIT.fps, log });
             const { page } = await beats.camp3d({ browser, url });
+            const shot = EDIT.shots.camp3d;
             await page.evaluate(() => window.__pmdTestApi.camp3d.pace(3));
-            await sleep(3000);
-            await page.screenshot({ path: join(OUT, `camp-${tag}.png`), timeout: 240_000 });
+            for (const angle of angles) {
+                const alt = angle !== 'home' ? shot.stillAngles?.[angle] : null;
+                if (angle !== 'home' && !alt) throw new Error(`edit.json camp3d.stillAngles has no "${angle}"`);
+                for (const name of alt?.buttons ?? []) {
+                    await pressViewButton(page, name);
+                    await sleep(2500);
+                }
+                const from = alt?.walker ?? shot.stillWalker ?? shot.walker;
+                if (from) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), from);
+                await sleep(3000);
+                const key = await holdStride(page, alt?.strideKey ?? shot.stillStrideKey ?? 'ArrowDown');
+                for (const time of times) {
+                    await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
+                    if (from) await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), from);
+                    await redraw(page);
+                    await page.screenshot({ path: join(OUT, `camp-${tag}${angle === 'home' ? '' : `-${angle}`}-${time}.png`), timeout: 240_000 });
+                    log(`   camp ${angle} ${time}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
+                }
+                await releaseStride(page, key);
+                log(`   camp ${angle}: ${JSON.stringify(await page.evaluate(() => ({ prompt: window.__pmdTestApi.camp3d.state().prompt, me: window.__pmdTestApi.playerPos(), stop: window.__pmdTestApi.camp3d.state().stop, dist: window.__pmdTestApi.camp3d.state().dist })))}`);
+            }
         }
     } finally {
         await browser.close().catch(() => {});

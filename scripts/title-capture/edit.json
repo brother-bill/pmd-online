@@ -512,6 +512,22 @@
                 318,
                 542
             ],
+            "stillWalker": [
+                318,
+                516
+            ],
+            "stillAngles": {
+                "$comment": "preview-stills.mjs camp --angles: the view turned one stop so the pond and its falls stand clear of the house, the walker stepped to that side of the yard.",
+                "pond": {
+                    "buttons": [
+                        "Turn camera right"
+                    ],
+                    "walker": [
+                        396,
+                        466
+                    ]
+                }
+            },
             "leadSeconds": 0.5,
             "walk": [
                 {
