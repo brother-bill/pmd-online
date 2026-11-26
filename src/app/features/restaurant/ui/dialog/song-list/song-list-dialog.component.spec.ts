@@ -103,7 +103,7 @@ describe('SongListDialogComponent', () => {
         expect(rows()[0].getAttribute('aria-selected')).not.toBe('true');
     });
 
-    it('only the rows scroll: the head chef line and the notice sit outside the list\'s scroller', () => {
+    it('only the rows scroll: the head chef line and the notice sit outside the list\'s scroller, pinned', () => {
         // jsdom has no layout, so this holds the structure the browser lays
         // out (cafe-song-party.spec.ts asserts both lines on screen): the
         // frame hands scrolling to one child, the rows are in it, and the two
@@ -121,11 +121,14 @@ describe('SongListDialogComponent', () => {
         const notice = root.querySelector('.notice')!;
         expect(region.contains(chef)).toBe(false);
         expect(region.contains(notice)).toBe(false);
-        // In reading order around the list, and outside the frame's footer.
+        // In reading order around the list: the chef line in the body above
+        // it, the notice in the frame's pinned footer, beside Close.
         const shell = region.parentElement!;
         expect(chef.compareDocumentPosition(shell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(shell.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(notice.closest('.frame-foot')).toBeNull();
+        expect(chef.closest('.frame-body')).not.toBeNull();
+        expect(notice.closest('.frame-foot')).not.toBeNull();
+        expect(notice.parentElement!.querySelector('button.close')).not.toBeNull();
     });
 
     it('Close leaves', () => {
