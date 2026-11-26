@@ -64,6 +64,7 @@ describe('the camp\'s time-of-day grade', () => {
     it('hands the grade to every unlit program the camp draws: the snow, the fire, the embers, the smoke and the light column', () => {
         const time = { value: 0 };
         const fire = campFireParticles(7, { time, px: { value: 500 } });
+        const layer = (name: string) => fire.layers.find(node => node.name === name) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
         const pieces = new CampPieceFlames();
         const column = new CampLightColumn(campBiome('spring').lightColumn!, new THREE.Vector3());
         const smoke = new CampSmokeColumn({ kind: 'campfire', height: 2, seed: 1, time });
@@ -71,8 +72,8 @@ describe('the camp\'s time-of-day grade', () => {
         const snow = new CampSnowfall(campBiome('snow').snowfall!);
         const cases: [string, THREE.ShaderMaterial, Record<string, string>][] = [
             ['flame', flame.mesh.material, { [STAGE_GRADE_NO_CURVE]: '' }],
-            ['fire flame', fire.flame.mesh.material, { [STAGE_GRADE_NO_CURVE]: '' }],
-            ['embers', fire.embers.material, { [STAGE_GRADE_NO_CURVE]: '', [STAGE_GRADE_ADDITIVE]: '' }],
+            ['fire flame', layer('camp-3d-fire-flames').material, { [STAGE_GRADE_NO_CURVE]: '' }],
+            ['embers', layer('camp-3d-fire-embers').material, { [STAGE_GRADE_NO_CURVE]: '', [STAGE_GRADE_ADDITIVE]: '' }],
             ['piece flames', pieces.mesh.material, { [STAGE_GRADE_NO_CURVE]: '' }],
             ['light column', column.mesh.material, { [STAGE_GRADE_NO_CURVE]: '', [STAGE_GRADE_ADDITIVE]: '' }],
             ['snow', snow.points.material, { [STAGE_GRADE_NO_CURVE]: '' }],
@@ -85,6 +86,6 @@ describe('the camp\'s time-of-day grade', () => {
             expect(material.toneMapped, name).toBe(true);
             expect(material.defines ?? {}, name).toEqual(defines);
         }
-        for (const thing of [pieces, column, smoke, flame, snow]) thing.dispose();
+        for (const thing of [fire, pieces, column, smoke, flame, snow]) thing.dispose();
     });
 });

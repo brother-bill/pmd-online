@@ -1456,7 +1456,7 @@ export class Home3dScene {
         this.emoteParticles.sync(roomFrame?.effects);
         this.emoteParticles.step(nowMs);
         this.room.garden.step(nowMs);
-        this.ambience?.flipbook.step(nowMs);
+        this.ambience?.flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;

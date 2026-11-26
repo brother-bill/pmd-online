@@ -9,6 +9,7 @@ import {
     StageLightRig,
     stageFogRange,
     type StageLightRow,
+    type StageRowNumberKey,
 } from '../../../../shared/lib/three/stage-look';
 import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 import type { FoliageUniforms } from './camp-3d-materials';
@@ -225,7 +226,7 @@ export class CampLook {
         const blend = asCampTimeBlend(time);
         this.rig.setBlend(blend);
         const rows = this.look.times;
-        const colour = (key: keyof CampBiomeTime, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
+        const colour = (key: StageRowNumberKey<CampBiomeTime>, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
         const air = (key: keyof CampHaze) => blendRowNumber(CAMP_TIMES, this.air, blend, key);
         // The haze IS the fog's colour, which the rig has just mixed from the same blend.
         colour('horizon', this.horizon);
