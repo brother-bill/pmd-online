@@ -217,8 +217,9 @@ export class RestaurantSessionService {
         this._stats.set(null);
     }
 
-    move(d: KitchenDir, face: KitchenDir = d): void {
-        this.session?.move(d, face);
+    /** The held walk and its facing; `sprint` while Sprint is held (`mv.r`, when the room allows one). */
+    move(d: KitchenDir, face: KitchenDir = d, sprint = false): void {
+        this.session?.move(d, face, sprint);
     }
 
     interact(c: number): void {
@@ -257,6 +258,11 @@ export class RestaurantSessionService {
     /** Own chef's drawn position, predicted and reconciled (§3.5). */
     ownChef(): { x: number; y: number } | null {
         return this.session?.ownChef() ?? null;
+    }
+
+    /** Where our chef will stand once its sent moves land, unsmoothed (`KitchenSession.predictedOwnChef`). */
+    predictedOwnChef(): { x: number; y: number } | null {
+        return this.session?.predictedOwnChef() ?? null;
     }
 
     private transport(solo: boolean): KitchenTransport {
