@@ -63,21 +63,39 @@ Base: `a264f9034`.
 
 ## Checks
 
-From `apps/pmd-online`: `test:dir src/app/shared/lib/three` and
-`test:dir src/app/features/home` green; `pnpm run lint`, `pnpm exec eslint
-. --no-cache`, `pnpm run typecheck`, `pnpm run test` and
-`pnpm run lint:spelling` (results in the PR body). e2e:
-`camp-3d-default.spec.ts` (6, the sign's day/night luminance included) and
-`home-3d.spec.ts` (17) pass on the e2e build. The arrival test failed once
-on a cold asset cache (the curtain lifted on the 2D camp, no WebGL or
-shader error in the console) and passed on the re-run.
+From `apps/pmd-online`, on the final commit's source:
+
+- `pnpm run test:dir src/app/shared/lib/three`: 29 files, 333 tests, green.
+- `pnpm run test:dir src/app/features/home/view-3d`: 91 files, 2,120 tests, green.
+- `pnpm run lint` and `pnpm exec eslint . --no-cache` (the latter needs
+  `NODE_OPTIONS=--max-old-space-size=6144`, or it dies of Node's default
+  2 GiB heap): 0 errors, 142 warnings, none in a file this ticket touched.
+- `pnpm run typecheck`: clean.
+- `pnpm run test` (once): 1,688 of 1,689 files green; the one red file was
+  `model-viewer-stage.spec.ts`, two assertions still expecting plain ACES
+  where the viewer now sets the graded curve. Fixed, and that folder re-run
+  green (3 files, 50 tests). An earlier full run beside the look probe also
+  failed `colosseum-sim.spec.ts` and `zone-ambience-budget.spec.ts` on time
+  under load; neither recurred on the quiet run.
+- e2e on the branch's e2e build: `camp-3d-default.spec.ts` (6) and
+  `home-3d.spec.ts` (17), 23 passed, the sign's day/night luminance
+  included. (In an earlier session the arrival test failed once on a cold
+  asset cache, the curtain lifting on the 2D camp with no WebGL or shader
+  error in the console, and passed on the re-run.)
+- Bench: `docs/review/3d-look/grade/bench.json`, the room at Low and Medium,
+  before and after alternated twice: within this box's noise, Low above
+  Auto's 38 fps step-down.
+- `pnpm run lint:spelling`: clean.
 
 ## Notes for the next ticket
 
-- The camp's framing in the look probe changed between runs at 02:00 and
-  03:00 on the same build (cellPx 31.9 against 34.5, the camera turned):
-  something in the camp's arrival reads the wall clock. Both builds were
-  captured back to back for the committed pairs. Worth a look before the
-  next long probe run.
+- The camp's framing in the look probe changed between runs on the same
+  build (cellPx 31.9 at 02:00, 34.5 at 03:00 and 05:00, the camera
+  turned): something in the camp's arrival reads the wall clock. Both
+  builds were captured back to back for the committed camp pairs. Worth a
+  look before the next long probe run.
+- The look probe's camp at High is about 4 minutes a capture under
+  SwiftShader, and a CPU-heavy job beside it (a cold typecheck) pushes a
+  screenshot past its 280 s timeout. Run it alone.
 - The camp's Medium bench under SwiftShader draws one call at 0–3 fps on
   `main` too.
