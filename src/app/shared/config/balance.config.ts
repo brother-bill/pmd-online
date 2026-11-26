@@ -5446,6 +5446,33 @@ export const BALANCE = {
          * diagonal, and a thumb on an arc's edge does not flicker.
          */
         stickHysteresisDeg: 12,
+        /**
+         * The café lit by its service day (owner 2026-11-26,
+         * `scenes/room/cafe-daylight.ts`). `minutes` maps the day's progress
+         * (0 at the doors opening, 1 at the clock's end) onto the town's
+         * lighting minutes (`BALANCE.lighting.keyframes`): morning (420), full
+         * day (600), the evening's start (960), dusk (1140), night (1260),
+         * linear between. `indoorShare` is how far the town's night ambient is
+         * taken back to white indoors (the darkest frame's luma ≈ 0.72, which
+         * `cafe-daylight.spec.ts` holds against the station tags' contrast).
+         * The sconces light like a hung lantern (`lightMap.lanternColour` /
+         * `lanternStrength`) and come on by `LampSchedule`; each stove glows.
+         * A jump in the hour of more than `jumpMinutes` eases over `returnMs`.
+         */
+        cafeLight: {
+            minutes: [
+                { at: 0, minute: 420 },
+                { at: 0.2, minute: 600 },
+                { at: 0.55, minute: 960 },
+                { at: 0.8, minute: 1140 },
+                { at: 1, minute: 1260 },
+            ] as readonly { at: number; minute: number }[],
+            indoorShare: 0.6,
+            sconce: { radius: 80, colour: 0xffc070, strength: 0.92 },
+            stove: { radius: 28, colour: 0xff9a48, strength: 0.55 },
+            jumpMinutes: 30,
+            returnMs: 1500,
+        },
 
         // ── customers (§2.6) ──
         /**

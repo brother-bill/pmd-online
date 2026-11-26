@@ -144,7 +144,9 @@ import {
     standOnCell,
     WALL_ROWS_ABOVE,
 } from './restaurant-map';
-import { recordsPlaque, roomArt, thresholdRules } from './room/room-art';
+import { backWallDecor, recordsPlaque, roomArt, thresholdRules } from './room/room-art';
+import { CafeDaylight, cafeDayProgress } from './room/cafe-daylight';
+import type { CafeLightReport } from './room/cafe-daylight';
 import type { RoomBand, RoomPiece } from './room/room-art';
 import { CafeCamera } from './room/cafe-camera';
 import { playCafeLoop } from './room/cafe-anim';
@@ -452,6 +454,8 @@ export class RestaurantScene extends DistrictScene {
     private autopilotTally = { states: 0, pressed: 0 };
     /** The crew bot riding this service, if any — its jobs are the probe's diagnosis of a stall. */
     private pilot?: KitchenAutopilot;
+    /** The room's light, following the service day (`room/cafe-daylight.ts`). */
+    private daylight?: CafeDaylight;
     /** The move and facing last handed to the kitchen: only a change is sent. */
     private lastMove: { d: KitchenDir; face: KitchenDir } = { d: 0, face: 0 };
     /** The move filter's facing latch (`steerFacing`) and the stick's octant (`stickDirFor`). */
@@ -696,6 +700,7 @@ export class RestaurantScene extends DistrictScene {
             this.notePadActivity();
             this.ambience?.update(delta, this.roomMode());
             this.cafeCamera?.update();
+            this.daylight?.update(this.time.now);
         };
         this.onFrame('update', tick);
         const pending = this.pendingStart;
@@ -827,6 +832,7 @@ export class RestaurantScene extends DistrictScene {
         // The dark round the room, past any view's edge (a phone's close
         // camera can look beyond a wall), so the Grounds never show through.
         const top = -WALL_ROWS_ABOVE * px;
+        this.mountDaylight(top);
         this.roomObjects.push(
             this.add
                 .rectangle((w * px) / 2, (top + h * px) / 2, w * px * 4, (h * px - top) * 4, VOID_COLOUR)
@@ -864,6 +870,48 @@ export class RestaurantScene extends DistrictScene {
                 this.roomObjects.push(g);
             });
         }
+    }
+
+    /**
+     * The room's light for this layout: the back wall's sconces and the
+     * stoves are its lamps. Rebuilt with the room; the hour it shows follows
+     * the running service (`cafeDayProgress`), or stays the day without one.
+     */
+    private mountDaylight(top: number): void {
+        const { w, h } = this.layout;
+        const px = ROOM_CELL_PX;
+        const pinned = this.daylightPin;
+        this.daylight?.destroy();
+        this.daylight = new CafeDaylight(this, {
+            width: w * px,
+            top,
+            height: h * px - top,
+            sconces: backWallDecor(w)
+                .filter(piece => piece.frame === 'sconce')
+                .map(piece => ({ x: piece.x, y: piece.y + piece.h / 2 })),
+            stoves: (this.roomKinds ?? this.layout.kinds).flatMap((kind, c) => (kind === 'stove' ? [cellCentre(w, c)] : [])),
+            progress: () => (this.kitchen ? cafeDayProgress(this.kitchen.state) : null),
+            alwaysDaytime: () => this.townClock.profile({}).alwaysDaytime === true,
+            reducedMotion: () => prefersReducedMotion(),
+        });
+        if (pinned !== undefined) this.daylight.pin(pinned);
+    }
+
+    /** A probe's pinned day progress (`debugCafeLight`), kept across a room rebuild. */
+    private daylightPin: number | null | undefined;
+
+    /**
+     * `__pmdTestApi.restaurantLight`: the room's light now. A number pins the
+     * day's progress (0 morning … 1 night) for a still, `null` pins the plain
+     * day, `'follow'` lets the service drive it again; no argument only reads.
+     */
+    debugCafeLight(progress?: number | null | 'follow'): CafeLightReport | null {
+        if (progress !== undefined) {
+            this.daylightPin = progress === 'follow' ? undefined : progress === null ? null : Math.min(1, Math.max(0, progress));
+            this.daylight?.pin(this.daylightPin);
+            this.daylight?.update(this.time.now);
+        }
+        return this.daylight?.report() ?? null;
     }
 
     /** One piece of the room, from the café atlas, at its band (or y-sorted, for a prop). */

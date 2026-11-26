@@ -10,6 +10,13 @@ export interface LightMapLayerOptions {
     /** The world the map covers, in world px (the map's own size). */
     readonly width: number;
     readonly height: number;
+    /**
+     * The map's top-left corner in world px (0, 0 when absent): a room whose
+     * art stands above y = 0 (the café's back wall) covers it too. Lights
+     * and `sample` stay in world px.
+     */
+    readonly x?: number;
+    readonly y?: number;
     /** Over everything lit, under the world's UI (signposts, prompts, names). */
     readonly depth: number;
     /**
@@ -169,6 +176,14 @@ export class LightMapLayer {
     private dead = false;
     readonly mode: LightMapMode;
 
+    /** The map's world origin (`LightMapLayerOptions.x`, `y`). */
+    private get ox(): number {
+        return this.opts.x ?? 0;
+    }
+    private get oy(): number {
+        return this.opts.y ?? 0;
+    }
+
     constructor(private readonly scene: Phaser.Scene, private readonly opts: LightMapLayerOptions) {
         this.mode = this.build();
         sceneMaps.set(scene, this);
@@ -179,7 +194,7 @@ export class LightMapLayer {
     private build(): LightMapMode {
         const { width, height, depth } = this.opts;
         try {
-            const rt = this.scene.add?.renderTexture?.(0, 0, Math.ceil(width), Math.ceil(height));
+            const rt = this.scene.add?.renderTexture?.(this.ox, this.oy, Math.ceil(width), Math.ceil(height));
             if (rt) {
                 rt.setOrigin(0, 0).setDepth(depth).setName('light-map').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
                 // NEAREST, on the art's own pixel grid. The smooth stamps step
@@ -196,7 +211,7 @@ export class LightMapLayer {
             this.rt = undefined;
         }
         try {
-            const flat = this.scene.add?.rectangle?.(0, 0, width, height, 0xffffff, 1);
+            const flat = this.scene.add?.rectangle?.(this.ox, this.oy, width, height, 0xffffff, 1);
             if (flat) {
                 flat.setOrigin(0, 0).setDepth(depth).setName('light-map:flat').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
                 this.flat = flat;
@@ -238,7 +253,7 @@ export class LightMapLayer {
             const base = light.baseRadius ?? light.radius;
             const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength);
             const scale = light.radius / Math.max(1, Math.round(base));
-            rt.stamp(stamp, undefined, Math.round(light.x), Math.round(light.y), {
+            rt.stamp(stamp, undefined, Math.round(light.x - this.ox), Math.round(light.y - this.oy), {
                 alpha: Math.min(1, level),
                 blendMode: Phaser.BlendModes.NORMAL,
                 originX: 0.5,
@@ -248,7 +263,8 @@ export class LightMapLayer {
         }
         // Last, so no light's colour is laid over it: what gives light is
         // never in the dark, and never tinted by its own pool either.
-        if (this.bright) rt.draw(this.bright);
+        if (this.bright && (this.ox !== 0 || this.oy !== 0)) rt.draw(this.bright, -this.ox, -this.oy);
+        else if (this.bright) rt.draw(this.bright);
         rt.render();
     }
 
