@@ -40,6 +40,8 @@ import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import type { StagePost } from '../../../../shared/lib/three/stage-post';
+import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
 import { StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
 import type { Home3dArt } from './home-3d-art';
@@ -138,6 +140,15 @@ export interface Home3dSceneOptions {
      * (`home-3d-chunk.spec.ts`). Absent: the room rings nothing.
      */
     readonly loadOutline?: () => Promise<typeof ObjectOutlineChunk>;
+    /**
+     * The post chain's chunk (`stage-post.ts`, the camp's GTAO and bloom,
+     * #4819): asked for only when a setting wants AO (`home3dPostWanted`),
+     * so Low, Medium and the software row never fetch it, and
+     * built at the room's numbers (`HOME_3D.post`). Asked for at the first
+     * draw, and again by a new setting that wants it. Absent: the room draws
+     * straight to the canvas at every preset.
+     */
+    readonly loadPost?: () => Promise<typeof StagePostChunk>;
 }
 
 /** What the room's effects draw now: for a spec and the probe. */
@@ -176,6 +187,19 @@ export function home3dLightRig(scene: THREE.Scene): StageLightRig<Home3dLightRow
 
 /** The placeholder a model load hands back when there is no model: never drawn. */
 const NO_MODEL = new THREE.Object3D();
+
+/**
+ * Does this setting draw the room through the post chain (`stage-post.ts`)?
+ * Wherever it wants AO: High and Ultra, or a Custom row with AO on, where
+ * bloom then follows its own switch. Medium wants bloom alone, and the room
+ * at Medium stays drawn straight, as Low and the software row are: on the
+ * phone model tier its lamps glow rather than cast, so nothing in it clears
+ * the bloom's threshold, and a 4x MSAA half-float target would be paid for
+ * nothing. None of them downloads the chain.
+ */
+export function home3dPostWanted(settings: Pick<GraphicsSettings, 'ambientOcclusion' | 'bloom'>): boolean {
+    return settings.ambientOcclusion;
+}
 
 /**
  * The room's tier for a video preset: `light` on the phone model tier (Low,
@@ -440,6 +464,11 @@ export class Home3dScene {
     private maxAnisotropy = 1;
     /** Settings → Video's row (`setGraphics`). */
     private graphics: GraphicsSettings = graphicsPreset('high');
+    /** The post chain (`stage-post.ts`), once a setting has asked for it and its chunk landed (`ensurePost`). */
+    private post: StagePost | null = null;
+    private postLoading = false;
+    /** Has the first draw asked for the post chain (`applyPost`)? A new setting asks again on its own. */
+    private postAsked = false;
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
 
@@ -458,6 +487,7 @@ export class Home3dScene {
         this.stage = new ThreeStage<Home3dQuality>(canvas, {
             camera: this.camera,
             draw: (dt, nowMs) => this.draw(dt, nowMs),
+            render: dt => this.render(dt),
             onFrameError: error => options.onFrameError(error),
             onContextLost: () => options.onContextLost(),
             // The camp's rule: the preset's render scale over the device's
@@ -853,6 +883,7 @@ export class Home3dScene {
     resize(width: number, height: number, dpr: number): void {
         const size = this.disposed ? null : this.stage.resize(width, height, dpr);
         if (!size) return;
+        this.sizePost();
         this.cssHeight = size.cssHeight;
         this.camera.aspect = width / Math.max(1, height);
         this.project(width, height);
@@ -886,7 +917,11 @@ export class Home3dScene {
      *   the files nothing stands as are freed;
      * - the room's tier (`home3dQualityOf`): on the phone model tier the
      *   lamps glow rather than cast, and the floor and walls are sampled
-     *   with less anisotropy (`HOME_3D.surfaces.anisotropy`).
+     *   with less anisotropy (`HOME_3D.surfaces.anisotropy`);
+     * - AO and bloom: the post chain (`stage-post.ts` at `HOME_3D.post`)
+     *   wherever the setting wants AO (`home3dPostWanted`), its chunk asked
+     *   for the first time one does; elsewhere the room draws straight to
+     *   the canvas.
      * The room itself is the same at every preset, its contact shadows
      * included: one draw.
      */
@@ -903,6 +938,8 @@ export class Home3dScene {
         }
         this.applyShadows();
         this.stage.refit();
+        this.sizePost();
+        this.applyPost();
         const models = this.models;
         if (tierChanged && models) {
             models.setTier(settings.modelTier);
@@ -925,6 +962,7 @@ export class Home3dScene {
         if (this.disposed) return;
         this.limits = limits;
         this.stage.refit();
+        this.sizePost();
     }
 
     get currentGraphics(): GraphicsSettings {
@@ -1057,7 +1095,99 @@ export class Home3dScene {
         this.sprites.dispose();
         this.textures.dispose();
         this.rig.dispose();
+        this.post?.dispose();
+        this.post = null;
         this.stage.dispose();
+    }
+
+    /** Is this frame drawn through the post chain? Only once it is here, and while the setting wants it (`home3dPostWanted`). */
+    private get postActive(): boolean {
+        return this.post !== null && home3dPostWanted(this.graphics);
+    }
+
+    /** The frame's render (`ThreeStage`'s `render`): through the post chain while it is active, else straight to the canvas. */
+    private render(dt: number): void {
+        // At the first draw, as the outline's chunk is: a room never drawn fetches neither.
+        if (!this.postAsked) {
+            this.postAsked = true;
+            this.applyPost();
+        }
+        if (this.post && this.postActive) this.post.render(dt);
+        else this.stage.renderer.render(this.stage.scene, this.camera);
+    }
+
+    /** Ask for the post chain if the setting wants it, and set its passes to the setting's. */
+    private applyPost(): void {
+        if (home3dPostWanted(this.graphics)) this.ensurePost();
+        this.post?.setEffects(this.graphics);
+    }
+
+    /**
+     * Load the post chain once (`options.loadPost`), the first time a setting
+     * asks for it, and build it at the room's numbers. Until it lands, or if
+     * it never does, the room draws straight.
+     */
+    private ensurePost(): void {
+        const load = this.options.loadPost;
+        if (!load || this.post || this.postLoading || this.disposed) return;
+        this.postLoading = true;
+        load().then(chunk => chunk.createStagePost(this.stage.renderer, this.stage.scene, this.camera, {
+            numbers: HOME_3D.post,
+            hiddenFromAo: () => this.hiddenFromAo(),
+            afterOutput: () => this.afterOutput(),
+        })).then(
+            post => {
+                this.postLoading = false;
+                if (this.disposed) {
+                    post.dispose();
+                    return;
+                }
+                this.post = post;
+                post.setEffects(this.graphics);
+                this.sizePost();
+            },
+            () => {
+                this.postLoading = false;
+            },
+        );
+    }
+
+    /** The post chain's targets at the stage's size and pixel ratio, after every resize and refit. */
+    private sizePost(): void {
+        const size = this.stage.size;
+        if (!this.post || !size) return;
+        this.post.setSize(size.cssWidth, size.cssHeight, this.stage.renderer.getPixelRatio());
+    }
+
+    /**
+     * What the AO pass must not see, the camp's rule (`Camp3dScene.hiddenFromAo`):
+     * the room's cut-out cards and decals (`Home3dRoom.hiddenFromAo`) and
+     * the residents' billboards.
+     */
+    private hiddenFromAo(): THREE.Object3D[] {
+        return [...this.room.hiddenFromAo(), ...this.actors.billboards().map(entry => entry.billboard.mesh)];
+    }
+
+    /**
+     * What sits the post chain out, drawn after its output as a straight
+     * render draws it (`StagePostOptions.afterOutput`): what the room blends
+     * over the picture (`Home3dRoom.afterOutput`), the residents' contact
+     * shadows, the lamps' glow, the effects (the dig outline, the emotes,
+     * the ambience), and the editor's marks, whose colors are UI (the
+     * cursor, the hover rings). None of it takes AO or bloom.
+     */
+    private afterOutput(): THREE.Object3D[] {
+        const actorShadows = this.actors.shadowGroup;
+        return [
+            ...this.room.afterOutput(),
+            ...(actorShadows ? [actorShadows] : []),
+            this.lamps.glowMesh,
+            this.digOutline.mesh,
+            this.emoteParticles.group,
+            ...(this.ambience?.flipbook ? [this.ambience.flipbook.mesh] : []),
+            this.cursor.group,
+            ...(this.outline?.meshes() ?? []),
+        ];
     }
 
     /** The projection: the camera's aspect, shifted left by half the inset. */

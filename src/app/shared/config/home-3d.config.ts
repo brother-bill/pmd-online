@@ -526,6 +526,32 @@ export const HOME_3D = {
         },
     },
     /**
+     * The room's post chain (`shared/lib/three/stage-post.ts`, the camp's
+     * chain shared, #4819): drawn only where the video setting wants AO
+     * (`home3dPostWanted`), its addons a lazy chunk the room's own never
+     * carries (`home-3d-chunk.spec.ts`). What the room blends over the
+     * picture (blobs, the window's light, the editor's marks) sits the chain
+     * out and is drawn after it, as at Low (`Home3dScene.afterOutput`).
+     * - `ambientOcclusion`: the room's own GTAO, world units. A placement
+     *   cell is `cellWorld` (0.5), so the radius reaches under two thirds of
+     *   a cell, under a piece and into the walls' foot, where the camp's
+     *   0.55 reaches over a whole one. The floor and the walls already
+     *   carry a baked occlusion map (`home-3d-surfaces.ts`), so `blend`
+     *   lays less of it than the camp's 0.85.
+     * - `msaaSamples` 0: the room's canvas never multisampled (`antialias:
+     *   false`), so its edges stay as Low draws them. Measured too: with
+     *   the camp's 4 the depth written back for the layers drawn after the
+     *   output came out of the multisample resolve nearer than the scene's,
+     *   and the window's shaft no longer fell on the crate under it (doc 79
+     *   §12).
+     * - `bloom`: the camp's (`CAMP_3D.post`).
+     */
+    post: {
+        msaaSamples: 0,
+        ambientOcclusion: { radius: 0.35, distanceExponent: 1.5, thickness: 0.6, scale: 1.0, samples: 16, blend: 0.7 },
+        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
+    },
+    /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since
      * the parity pass for gaps 5, 7, 12 and 14 (2026-11-19): 157,896 B gzip
      * before it, 160,124 B after (the strip player, the emote particles,

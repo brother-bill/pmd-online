@@ -1,0 +1,34 @@
+{
+  "note": "fps, 640x360 under SwiftShader (fleet box, 4 CPUs), Phaser parked, three 3 s runs each; the house before (main 5bd105d6f) and after (msaaSamples 0) alternated: before, after, before, after. drawCalls is the last render's count: under the post chain that is the after-output draw, not the frame's.",
+  "houseHigh": {
+    "before": [
+      [
+        21.7,
+        17.0,
+        15.3
+      ],
+      [
+        16.7,
+        14.7,
+        12.7
+      ]
+    ],
+    "after": [
+      [
+        6.3,
+        2.3,
+        2.7
+      ],
+      [
+        8.7,
+        2.3,
+        3.0
+      ]
+    ]
+  },
+  "campHighAfterForReference": [
+    1.0,
+    0.7,
+    0.7
+  ]
+}

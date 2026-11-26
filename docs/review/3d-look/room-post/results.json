@@ -1,0 +1,260 @@
+{
+ "house": {
+  "ids": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "modelled": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "lighting": {
+   "outdoors": false,
+   "fillSky": 16771268,
+   "fillGround": 12759188,
+   "key": 16768680,
+   "exposure": 0.7,
+   "tint": 16776184,
+   "roomLight": null,
+   "lamps": {
+    "mode": "glow",
+    "strength": 0,
+    "lights": [],
+    "glows": 0,
+    "pool": 0
+   }
+  },
+  "roomId": "main",
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1813,
+      "plant_leafy": 1000,
+      "chest_open": 6922
+     },
+     "sprite": 1056,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 89,
+         "S": 0.818,
+         "ringL": 143.4,
+         "ringS": 0.678,
+         "ratio": 0.621,
+         "dS": 0.14,
+         "foot": 0.467,
+         "contact": 0.958
+        },
+        "plant_leafy": {
+         "L": 74,
+         "S": 0.945,
+         "ringL": 142,
+         "ringS": 0.678,
+         "ratio": 0.521,
+         "dS": 0.267,
+         "foot": 0.625,
+         "contact": 0.79
+        },
+        "chest_open": {
+         "L": 86.4,
+         "S": 0.518,
+         "ringL": 145,
+         "ringS": 0.673,
+         "ratio": 0.596,
+         "dS": -0.155,
+         "foot": 0.698,
+         "contact": 0.77
+        }
+       },
+       "sprite": {
+        "L": 103.9,
+        "S": 0.688,
+        "ratio": 0.725,
+        "vsModel": 1.167
+       },
+       "spread": 0.329
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 62.3,
+         "S": 0.83,
+         "ringL": 101.2,
+         "ringS": 0.664,
+         "ratio": 0.616,
+         "dS": 0.166,
+         "foot": 0.43,
+         "contact": 0.999
+        },
+        "plant_leafy": {
+         "L": 49,
+         "S": 0.959,
+         "ringL": 101.8,
+         "ringS": 0.69,
+         "ratio": 0.481,
+         "dS": 0.269,
+         "foot": 0.59,
+         "contact": 0.774
+        },
+        "chest_open": {
+         "L": 56.5,
+         "S": 0.43,
+         "ringL": 102.4,
+         "ringS": 0.685,
+         "ratio": 0.552,
+         "dS": -0.255,
+         "foot": 0.662,
+         "contact": 0.75
+        }
+       },
+       "sprite": {
+        "L": 79.9,
+        "S": 0.719,
+        "ratio": 0.789,
+        "vsModel": 1.282
+       },
+       "spread": 0.494
+      },
+      "switches": {}
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1707,
+      "plant_leafy": 1083,
+      "chest_open": 7100
+     },
+     "sprite": 2028,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 84.8,
+         "S": 0.824,
+         "ringL": 149.9,
+         "ringS": 0.663,
+         "ratio": 0.565,
+         "dS": 0.161,
+         "foot": 0.536,
+         "contact": 0.986
+        },
+        "plant_leafy": {
+         "L": 80.5,
+         "S": 0.933,
+         "ringL": 145.6,
+         "ringS": 0.671,
+         "ratio": 0.553,
+         "dS": 0.261,
+         "foot": 0.755,
+         "contact": 0.696
+        },
+        "chest_open": {
+         "L": 87,
+         "S": 0.498,
+         "ringL": 144.8,
+         "ringS": 0.672,
+         "ratio": 0.601,
+         "dS": -0.174,
+         "foot": 0.754,
+         "contact": 0.656
+        }
+       },
+       "sprite": {
+        "L": 97.8,
+        "S": 0.727,
+        "ratio": 0.652,
+        "vsModel": 1.154
+       },
+       "spread": 0.165
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 58.4,
+         "S": 0.833,
+         "ringL": 102.3,
+         "ringS": 0.653,
+         "ratio": 0.571,
+         "dS": 0.18,
+         "foot": 0.5,
+         "contact": 1.032
+        },
+        "plant_leafy": {
+         "L": 53.4,
+         "S": 0.95,
+         "ringL": 102.9,
+         "ringS": 0.684,
+         "ratio": 0.519,
+         "dS": 0.266,
+         "foot": 0.733,
+         "contact": 0.692
+        },
+        "chest_open": {
+         "L": 55.2,
+         "S": 0.397,
+         "ringL": 102.2,
+         "ringS": 0.685,
+         "ratio": 0.54,
+         "dS": -0.288,
+         "foot": 0.697,
+         "contact": 0.651
+        }
+       },
+       "sprite": {
+        "L": 73.3,
+        "S": 0.761,
+        "ratio": 0.717,
+        "vsModel": 1.255
+       },
+       "spread": 0.324
+      },
+      "switches": {}
+     }
+    }
+   }
+  }
+ },
+ "base": "http://127.0.0.1:4302",
+ "date": "2026-11-25T15:30:21.162Z",
+ "viewport": {
+  "width": 640,
+  "height": 360
+ },
+ "plan": []
+}

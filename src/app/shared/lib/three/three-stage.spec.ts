@@ -173,6 +173,23 @@ describe('ThreeStage — the frame loop', () => {
         }
     });
 
+    it("hands the frame's render to the owner's own after draw (a post chain), and renders nothing itself", () => {
+        const order: string[] = [];
+        const draw = vi.fn(() => order.push('draw'));
+        const render = vi.fn((_dt: number) => order.push('render'));
+        const subject = stage({ draw, render });
+        try {
+            subject.start();
+            callbacks[0]!(1016);
+            expect(order).toEqual(['draw', 'render']);
+            expect(render).toHaveBeenCalledExactlyOnceWith(0.016);
+            expect(subject.gpu.render).not.toHaveBeenCalled();
+            expect(subject.frameCount()).toBe(1);
+        } finally {
+            subject.dispose();
+        }
+    });
+
     it('hands a throw from frameDue to onFrameError like one from draw', () => {
         const failure = new Error('gate threw');
         const onFrameError = vi.fn();

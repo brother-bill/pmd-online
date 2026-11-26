@@ -43,6 +43,19 @@ import { home3dDoorway, type Home3dShell } from './home-3d-layout';
 export interface Home3dDiorama {
     readonly group: THREE.Group;
     /**
+     * What the post chain's AO pass must not see (`stage-post.ts`): the
+     * window's glass, flush on the wall, and the window's shadow caster,
+     * which the eye never sees.
+     */
+    readonly hiddenFromAo: readonly THREE.Object3D[];
+    /**
+     * The light laid over the room, tuned drawn straight: the shaft, its
+     * patch and the door's spill, each blended additively over the finished
+     * picture. Under the post chain they are drawn after its output
+     * (`StagePostOptions.afterOutput`), so they read as they always have.
+     */
+    readonly afterOutput: readonly THREE.Object3D[];
+    /**
      * How much daylight falls through the window now, 0 (night) to 1 (noon),
      * and how far the sun has set (`sunset`, 0 to 1: `home3dWindowHour`); the
      * glass follows it, the shaft and its patch turn from sunlight through
@@ -624,6 +637,8 @@ export function buildHome3dDiorama(
 
     return {
         group,
+        hiddenFromAo: [glass, caster],
+        afterOutput: [shaft, patch, spillMesh],
         setDaylight,
         setShadowMapped: mapped => {
             caster.visible = mapped;

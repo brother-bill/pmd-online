@@ -1,25 +1,27 @@
 import * as THREE from 'three';
 
+import { createStagePost, type StagePost, type StagePostEffects, type StagePostExtraPass } from '../../../../shared/lib/three/stage-post';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
 
 /**
- * The camp's post chain (ticket #3338), the slice's: a 4× MSAA half-float
- * target, GTAO, bloom (only the HDR highlights clear its threshold) and
- * `OutputPass` for ACES and sRGB. Its passes are three's addons, loaded only
- * when a setting first asks for AO or bloom (`Camp3dScene.ensurePost`), so
- * Low never downloads them; with both off the scene renders straight to
- * the canvas instead.
+ * The camp's post chain (ticket #3338): the stage sets' shared chain
+ * (`shared/lib/three/stage-post.ts`, #4819: a 4x MSAA half-float target,
+ * GTAO, bloom and `OutputPass` for ACES and sRGB) at the camp's numbers
+ * (`CAMP_3D.post`), with the camp's height mist as its pass after the
+ * scene's. This file is its own lazy chunk (`Camp3dScene.loadPost`), asked
+ * for only when a setting first wants AO or bloom, so Low never downloads
+ * it; with both off the scene renders straight to the canvas instead.
  *
- * The AO pass's normal pass must not see cut-out cards, billboards, the sky
- * or the water: a card would read as a solid quad and leave a dark halo. It
- * hides them for that pass and shows them again after.
+ * What the AO pass's normal pass must not see is the camp's list
+ * (`Camp3dScene.hiddenFromAo`): cut-out cards, billboards, the sky and the
+ * water.
  *
  * The height mist (2026-11-24, `camp-3d-atmosphere.config.ts`) is the
  * first pass after the scene's, while the scene's depth is still the target
  * it reads: the exponential height fog integrated along each pixel's ray,
  * `density × e^(-falloff × h)` with `h` the height over the camp's water,
- * in the haze's colour, at most `CAMP_3D_MIST.maxOpacity` of the pixel. So
+ * in the haze's color, at most `CAMP_3D_MIST.maxOpacity` of the pixel. So
  * it lies thick in hollows and over water and thin on high ground. The
  * first `CAMP_3D_MIST.start` units of each ray are clear, so the yard the
  * camera frames stays crisp. The sky
@@ -76,23 +78,9 @@ void main() {
 }
 `;
 
-export interface CampPostEffects {
-    readonly ambientOcclusion: boolean;
-    readonly bloom: boolean;
-}
+export type CampPostEffects = StagePostEffects;
 
-export interface CampPost {
-    setSize(width: number, height: number, pixelRatio: number): void;
-    setEffects(effects: CampPostEffects): void;
-    render(deltaSeconds: number): void;
-    dispose(): void;
-}
-
-/** GTAOPass's two visibility hooks, private in its typings. */
-interface GtaoVisibility {
-    _overrideVisibility(): void;
-    _restoreVisibility(): void;
-}
+export type CampPost = StagePost;
 
 export async function createCampPost(
     renderer: THREE.WebGLRenderer,
@@ -103,24 +91,16 @@ export async function createCampPost(
     /** The camp's water level: the mist's floor. */
     floorY: number,
 ): Promise<CampPost> {
-    const [{ EffectComposer }, { RenderPass }, { ShaderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
-        import('three/addons/postprocessing/EffectComposer.js'),
-        import('three/addons/postprocessing/RenderPass.js'),
-        import('three/addons/postprocessing/ShaderPass.js'),
-        import('three/addons/postprocessing/GTAOPass.js'),
-        import('three/addons/postprocessing/UnrealBloomPass.js'),
-        import('three/addons/postprocessing/OutputPass.js'),
-    ]);
-    const { post } = CAMP_3D;
-    // The scene's depth as a texture, for the mist; the composer's second buffer clones it.
-    const target = new THREE.WebGLRenderTarget(1, 1, {
-        type: THREE.HalfFloatType,
-        samples: post.msaaSamples,
-        depthTexture: new THREE.DepthTexture(1, 1),
+    return createStagePost(renderer, scene, camera, {
+        numbers: CAMP_3D.post,
+        hiddenFromAo,
+        afterScene: () => campMistPass(camera, mist, floorY),
     });
-    const composer = new EffectComposer(renderer, target);
-    composer.addPass(new RenderPass(scene, camera));
+}
 
+/** The height mist's pass, loaded beside the shared chain's addons. */
+async function campMistPass(camera: THREE.Camera, mist: CampMist, floorY: number): Promise<StagePostExtraPass> {
+    const { ShaderPass } = await import('three/addons/postprocessing/ShaderPass.js');
     const mistPass = new ShaderPass({
         uniforms: {
             tDiffuse: { value: null },
@@ -149,59 +129,15 @@ export async function createCampPost(
         u['uCam'].value.setFromMatrixPosition(camera.matrixWorld);
         renderMist(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     };
-    composer.addPass(mistPass);
-
-    const ao = post.ambientOcclusion;
-    const gtao = new GTAOPass(scene, camera, 1, 1);
-    gtao.updateGtaoMaterial({ radius: ao.radius, distanceExponent: ao.distanceExponent, thickness: ao.thickness, scale: ao.scale, samples: ao.samples });
-    gtao.blendIntensity = ao.blend;
-    const hooks = gtao as unknown as GtaoVisibility;
-    const override = hooks._overrideVisibility.bind(gtao);
-    const restore = hooks._restoreVisibility.bind(gtao);
-    const hidden: THREE.Object3D[] = [];
-    hooks._overrideVisibility = () => {
-        override();
-        for (const object of hiddenFromAo()) {
-            if (!object.visible) continue;
-            object.visible = false;
-            hidden.push(object);
-        }
-    };
-    hooks._restoreVisibility = () => {
-        restore();
-        for (const object of hidden.splice(0)) object.visible = true;
-    };
-    composer.addPass(gtao);
-
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), post.bloom.strength, post.bloom.radius, post.bloom.threshold);
-    composer.addPass(bloom);
-    const output = new OutputPass();
-    composer.addPass(output);
-
     return {
-        setSize: (width, height, pixelRatio) => {
-            composer.setPixelRatio(pixelRatio);
-            composer.setSize(width, height);
-        },
-        setEffects: ({ ambientOcclusion, bloom: glow }) => {
-            gtao.enabled = ambientOcclusion;
-            bloom.enabled = glow;
-        },
-        render: deltaSeconds => {
+        pass: mistPass,
+        beforeRender: () => {
             const u = mistPass.uniforms;
             mistPass.enabled = mist.mistDensity > 0;
             u['uDensity'].value = mist.mistDensity;
             u['uFloor'].value = floorY;
             u['uColour'].value.copy(mist.haze);
-            composer.render(deltaSeconds);
         },
-        dispose: () => {
-            mistPass.dispose();
-            gtao.dispose();
-            bloom.dispose();
-            output.dispose();
-            composer.dispose();
-            target.dispose();
-        },
+        dispose: () => mistPass.dispose(),
     };
 }

@@ -46,7 +46,7 @@ export function pinnedTownLight(time: PinnedTime): LightingFrame {
 export interface LookTarget {
     readonly renderer: THREE.WebGLRenderer;
     readonly scene: THREE.Scene;
-    /** The post chain's AO pass, where the view has one loaded (the camp from Medium up); null otherwise. */
+    /** The post chain's AO pass, where the view has one loaded (the camp and the room, wherever a setting wants AO or bloom); null otherwise. */
     post(): {
         readonly ambientOcclusion: boolean;
         setAmbientOcclusion(on: boolean): void;
@@ -72,7 +72,7 @@ export const LOOK_SWITCHES = {
     shadowMap: ['shipped', 'off'],
     /** (d) The contact shadow blobs under pieces, actors and cover. */
     contactShadows: ['shipped', 'off'],
-    /** (e) The post chain's AO pass (the camp's GTAO). */
+    /** (e) The post chain's AO pass (`stage-post.ts`'s GTAO, the camp's and the room's). */
     ambientOcclusion: ['shipped', 'off'],
     /** (f) A flat ambient light replaced by a sky/ground hemisphere fill of the same mean. */
     ambientFill: ['shipped', 'hemisphere'],

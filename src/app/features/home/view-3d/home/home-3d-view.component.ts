@@ -713,6 +713,8 @@ export class Home3dViewComponent {
                     gardenDay: this.facts?.gardenDay,
                     // The hover outline, its own chunk: asked for at the first draw, here before the first hover.
                     loadOutline: () => import('../../../../shared/lib/three/object-outline-rings'),
+                    // The post chain (GTAO and bloom), its own chunk: asked for only where the video setting wants AO (`home3dPostWanted`).
+                    loadPost: () => import('../../../../shared/lib/three/stage-post'),
                 },
                 this.surfaceKey(room),
             );

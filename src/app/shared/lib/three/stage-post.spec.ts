@@ -1,0 +1,216 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createStagePost, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type StagePostOptions } from './stage-post';
+
+/**
+ * The stage sets' post chain (#4819: the camp's, shared with the room):
+ * the view's own numbers, an AO normal pass that never sees what the view
+ * names, a pass of the view's own after the scene's, and the layers a view
+ * keeps out of the chain, drawn after its output as a straight render
+ * draws them. Built on a renderer with no GPU: the passes' set-up needs
+ * none, and the composer's draw is held.
+ */
+
+const NUMBERS: StagePostNumbers = {
+    msaaSamples: 2,
+    ambientOcclusion: { radius: 0.3, distanceExponent: 1.25, thickness: 0.5, scale: 1, samples: 8, blend: 0.6 },
+    bloom: { strength: 0.3, radius: 0.4, threshold: 0.9 },
+};
+
+/** What the chain asks of a renderer, recorded: its targets, clears, draws and the switches it holds for the after-output draw. */
+function renderer() {
+    const draws: { root: THREE.Object3D; layers: number; background: unknown; autoClear: boolean; shadows: boolean }[] = [];
+    const gl = {
+        autoClear: true,
+        shadowMap: { autoUpdate: true },
+        getPixelRatio: () => 1,
+        getSize: (target: THREE.Vector2) => target.set(640, 360),
+        setRenderTarget: vi.fn(),
+        clearDepth: vi.fn(),
+        draws,
+        render: vi.fn((root: THREE.Object3D, camera: THREE.Camera) => {
+            draws.push({ root, layers: camera.layers.mask, background: (root as THREE.Scene).background, autoClear: gl.autoClear, shadows: gl.shadowMap.autoUpdate });
+        }),
+    };
+    return gl;
+}
+
+type FakeRenderer = ReturnType<typeof renderer>;
+
+interface ComposerLike {
+    passes: Pass[];
+}
+
+/** Build the chain, catching its composer and its GTAO pass as they set themselves up. */
+async function build(options: Partial<StagePostOptions> = {}, gl: FakeRenderer = renderer()) {
+    const gtao = vi.spyOn(GTAOPass.prototype, 'updateGtaoMaterial');
+    const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const post = await createStagePost(gl as unknown as THREE.WebGLRenderer, scene, camera, { numbers: NUMBERS, hiddenFromAo: () => [], ...options });
+    const pass = gtao.mock.contexts[0] as unknown as GTAOPass & { _overrideVisibility(): void; _restoreVisibility(): void };
+    const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
+    gtao.mockRestore();
+    addPass.mockRestore();
+    return { post, scene, camera, gl, composer, gtao: pass };
+}
+
+describe('createStagePost', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('runs the scene, GTAO, bloom and the output at the numbers it is given', async () => {
+        const { post, composer, gtao } = await build();
+        const [scene, ao, bloom, output, ...rest] = composer.passes;
+        expect(scene).toBeInstanceOf(RenderPass);
+        expect(ao).toBe(gtao);
+        expect(bloom).toBeInstanceOf(UnrealBloomPass);
+        expect(output).toBeInstanceOf(OutputPass);
+        expect(rest).toEqual([]);
+        expect(gtao.blendIntensity).toBe(NUMBERS.ambientOcclusion.blend);
+        const glow = bloom as UnrealBloomPass;
+        expect([glow.strength, glow.radius, glow.threshold]).toEqual([0.3, 0.4, 0.9]);
+        post.setEffects({ ambientOcclusion: false, bloom: true });
+        expect([gtao.enabled, glow.enabled]).toEqual([false, true]);
+        post.dispose();
+    });
+
+    it('hides what the view names from the AO normal pass only, and leaves what the scene hid hidden', async () => {
+        const card = new THREE.Mesh();
+        const box = new THREE.Mesh();
+        const hiddenAlready = new THREE.Mesh();
+        hiddenAlready.visible = false;
+        const { post, scene, gtao } = await build({ hiddenFromAo: () => [card, hiddenAlready] });
+        scene.add(card, box, hiddenAlready);
+        gtao._overrideVisibility();
+        expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([false, true, false]);
+        gtao._restoreVisibility();
+        expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([true, true, false]);
+        post.dispose();
+    });
+
+    it('runs the view\'s own pass first after the scene\'s, set up before each frame and freed with the chain', async () => {
+        const pass = new Pass();
+        const beforeRender = vi.fn();
+        const dispose = vi.fn();
+        const { post, composer } = await build({ afterScene: () => Promise.resolve({ pass, beforeRender, dispose }) });
+        expect(composer.passes[1]).toBe(pass);
+        const draw = vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => undefined);
+        post.render(0.016);
+        post.render(0.016);
+        expect(beforeRender).toHaveBeenCalledTimes(2);
+        expect(draw).toHaveBeenCalledTimes(2);
+        post.dispose();
+        expect(dispose).toHaveBeenCalledOnce();
+    });
+
+    it('with nothing kept out, draws the composer alone: no second draw, no depth written back', async () => {
+        const { post, gl } = await build();
+        vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => undefined);
+        post.render(0.016);
+        expect(gl.render).not.toHaveBeenCalled();
+        expect(gl.clearDepth).not.toHaveBeenCalled();
+        post.dispose();
+    });
+
+    it('keeps the layers it is given out of the chain, then draws them over its output as a straight render does', async () => {
+        const blob = new THREE.Mesh();
+        const ring = new THREE.Mesh();
+        const piece = new THREE.Mesh();
+        // A hover ring hangs under the piece it rings.
+        piece.add(ring);
+        const off = new THREE.Mesh();
+        off.visible = false;
+        const light = new THREE.DirectionalLight();
+        const { post, scene, camera, gl } = await build({ afterOutput: () => [blob, ring, off] });
+        scene.add(blob, piece, off, light);
+        scene.background = new THREE.Color(0x0a0c14);
+        camera.layers.set(0);
+        const seenByChain: boolean[][] = [];
+        vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => {
+            seenByChain.push([blob.visible, ring.visible, piece.visible, off.visible]);
+        });
+        const quad = vi.spyOn(FullScreenQuad.prototype, 'render');
+        post.render(0.016);
+
+        // The chain drew the piece without its ring or the blob; the hidden one stays hidden.
+        expect(seenByChain).toEqual([[false, false, true, false]]);
+        expect([blob.visible, ring.visible, piece.visible, off.visible]).toEqual([true, true, true, false]);
+        // The depth and backdrop written back first, onto the canvas, then one draw of the scene.
+        expect(gl.setRenderTarget).toHaveBeenLastCalledWith(null);
+        expect(gl.clearDepth).toHaveBeenCalledOnce();
+        expect(quad).toHaveBeenCalledOnce();
+        const restore = (quad.mock.contexts[0] as unknown as { material: THREE.ShaderMaterial }).material;
+        expect(restore.uniforms['uPaint'].value).toBe(1);
+        // The backdrop is painted as a straight render clears it: its own sRGB, never through the curve.
+        expect((restore.uniforms['uBackdrop'].value as THREE.Color).getHex(THREE.LinearSRGBColorSpace)).toBe(0x0a0c14);
+        const scenes = gl.draws.filter(draw => draw.root === scene);
+        expect(scenes).toHaveLength(1);
+        // Through a camera that sees only the after layer, with no clear, no shadow map and no background (it would clear).
+        expect(scenes[0]).toMatchObject({ layers: (1 << STAGE_POST_AFTER_LAYER) >>> 0, background: null, autoClear: false, shadows: false });
+        // Everything put back.
+        expect(camera.layers.mask).toBe(1);
+        expect(scene.background).toBeInstanceOf(THREE.Color);
+        expect([gl.autoClear, gl.shadowMap.autoUpdate]).toEqual([true, true]);
+        for (const node of [blob, ring, piece, off, light]) expect(node.layers.isEnabled(STAGE_POST_AFTER_LAYER)).toBe(false);
+        post.dispose();
+    });
+
+    it('puts the layers, their children and the lights on the after layer for that draw alone', async () => {
+        const blob = new THREE.Mesh();
+        const child = new THREE.Mesh();
+        blob.add(child);
+        const piece = new THREE.Mesh();
+        const light = new THREE.PointLight();
+        const { post, scene, gl } = await build({ afterOutput: () => [blob] });
+        scene.add(blob, piece, light);
+        vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => undefined);
+        const onLayer: boolean[] = [];
+        gl.render.mockImplementation((root: THREE.Object3D) => {
+            if (root === scene) onLayer.push(...[blob, child, light, piece].map(node => node.layers.isEnabled(STAGE_POST_AFTER_LAYER)));
+        });
+        post.render(0.016);
+        expect(onLayer).toEqual([true, true, true, false]);
+        post.dispose();
+    });
+
+    it('reads the depth of the buffer the scene drew into, whichever of the two the composer handed it', async () => {
+        // Held before the chain is built: the chain wraps the pass's own draw.
+        const held = vi.spyOn(RenderPass.prototype, 'render').mockImplementation(() => undefined);
+        const { post, composer, scene } = await build({ afterOutput: () => [] });
+        scene.background = new THREE.Color(0x000000);
+        const quad = vi.spyOn(FullScreenQuad.prototype, 'render');
+        const scenePass = composer.passes[0] as RenderPass;
+        const second = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) });
+        vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => {
+            scenePass.render(null as unknown as THREE.WebGLRenderer, null as unknown as THREE.WebGLRenderTarget, second, 0.016, false);
+        });
+        post.render(0.016);
+        const restore = (quad.mock.contexts[0] as unknown as { material: THREE.ShaderMaterial }).material;
+        expect(restore.uniforms['tDepth'].value).toBe(second.depthTexture);
+        expect(held).toHaveBeenCalledOnce();
+        second.dispose();
+        post.dispose();
+    });
+
+    it('paints no backdrop over a scene without a color background, and frees its passes and targets', async () => {
+        const { post, scene } = await build({ afterOutput: () => [] });
+        scene.background = null;
+        vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => undefined);
+        const quad = vi.spyOn(FullScreenQuad.prototype, 'render');
+        post.render(0.016);
+        // No layer and no background: nothing to draw after the output.
+        expect(quad).not.toHaveBeenCalled();
+        const targets = vi.spyOn(THREE.WebGLRenderTarget.prototype, 'dispose');
+        const materials = vi.spyOn(THREE.ShaderMaterial.prototype, 'dispose');
+        post.dispose();
+        expect(targets.mock.calls.length).toBeGreaterThanOrEqual(3);
+        expect(materials).toHaveBeenCalled();
+    });
+});
