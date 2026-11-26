@@ -773,9 +773,11 @@ export class Home3dViewComponent {
             const none = { art: null, repeatY: 1 };
             return { floor: none, wall: none, trim: homeStyleTrim(this.style.id), furniture, yard: this.yardArt(room) };
         }
+        // A style's own surfaces stand at its albedo; a player's swatch as it is.
+        const albedo = HOME_3D.surfaces.styleAlbedo[this.style.id];
         return {
-            floor: home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup),
-            wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
+            floor: { ...home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup), albedo: room.floor ? 1 : albedo.floor },
+            wall: { ...home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup), albedo: surfaces.wallIsFace ? albedo.wall : 1 },
             trim: homeStyleTrim(this.style.id),
             furniture,
             backDoor: this.backDoor(room),

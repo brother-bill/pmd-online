@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { patchProgram } from '../../../../shared/lib/three/card-lighting';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
@@ -217,6 +218,8 @@ interface BatchFinish {
     readonly trim?: boolean;
     /** The share of the window's light a face takes, from its normal and position (world). */
     readonly windowLight?: (normal: THREE.Vector3, position: THREE.Vector3) => number;
+    /** Keep its own colour, out of the style's tone (`home3dDressingColour`): a door's leaf, its knob, the mat. */
+    readonly own?: boolean;
 }
 
 /**
@@ -229,6 +232,25 @@ export function home3dTrimShade(normalY: number): number {
     if (normalY > 0.5) return top;
     if (normalY < -0.5) return under;
     return 1;
+}
+
+/**
+ * A dressing colour in the room's own material: the wood's lightness kept,
+ * its hue and saturation moved as far as the style's trim stands from the
+ * house's (`BALANCE.homeInterior.styles`, the trim the 2D room's strips and
+ * the 3D walls' tops already wear). The house is the wood the dressing was
+ * tuned on, so it is unchanged; the tree hut's beams lean to its own bark;
+ * the stone dome's go gray, stone round stone rather than warm wood
+ * (#4819's room fidelity pass).
+ */
+export function home3dDressingColour(colour: number, trim: number): number {
+    const wood = BALANCE.homeInterior.styles.house.trim;
+    if (trim === wood) return colour;
+    const from = new THREE.Color(wood).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const to = new THREE.Color(trim).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const out = new THREE.Color(colour);
+    const { h, s, l } = out.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    return out.setHSL((h + to.h - from.h + 1) % 1, Math.min(1, s * (to.s / from.s)), l, THREE.SRGBColorSpace).getHex();
 }
 
 /**
@@ -247,7 +269,11 @@ class Batch {
     private readonly normal = new THREE.Vector3();
     private readonly position = new THREE.Vector3();
 
+    /** `trim`: the style's, which every piece's colour is toned to (`home3dDressingColour`) unless it keeps its `own`. */
+    constructor(private readonly trim: number) {}
+
     add(geometry: THREE.BufferGeometry, at: THREE.Matrix4, colour: number, finish: BatchFinish = {}): void {
+        const toned = finish.own ? colour : home3dDressingColour(colour, this.trim);
         const flat = geometry.index ? geometry.toNonIndexed() : geometry;
         flat.applyMatrix4(at);
         const position = flat.getAttribute('position');
@@ -257,7 +283,7 @@ class Batch {
             this.position.fromBufferAttribute(position, i);
             this.normal.fromBufferAttribute(normal, i);
             const shade = finish.trim ? home3dTrimShade(this.normal.y) : 1;
-            this.colour.set(colour).multiplyScalar(shade);
+            this.colour.set(toned).multiplyScalar(shade);
             this.positions.push(this.position.x, this.position.y, this.position.z);
             this.normals.push(this.normal.x, this.normal.y, this.normal.z);
             this.colours.push(this.colour.r, this.colour.g, this.colour.b);
@@ -304,8 +330,11 @@ function windowLitWood(colour: THREE.Color): THREE.MeshLambertMaterial {
     return material;
 }
 
-/** How far the window's frame stands out of the left wall's face. */
+/** How far the window's cross bars stand out of the left wall's face; the frame round them stands `window.reveal` out. */
 const FRAME_DEPTH = 0.05;
+
+/** A piece that keeps its own colour (`BatchFinish.own`). */
+const OWN: BatchFinish = { own: true };
 
 /** A matrix placing a piece at (x, y, z), turned by the Euler angles given. */
 function place(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Matrix4 {
@@ -332,17 +361,17 @@ function addBackDoor(wood: Batch, shell: Home3dShell, cellX: number, back: numbe
     }
     wood.add(new THREE.BoxGeometry(door.w + door.jamb * 2, door.lintel, door.depth),
         place(x, door.h + door.lintel / 2, back + door.depth / 2), config.beamColour, trim);
-    wood.add(new THREE.BoxGeometry(door.w, door.h, door.leafDepth), place(x, door.h / 2, back + door.leafDepth / 2), door.leafColour);
+    wood.add(new THREE.BoxGeometry(door.w, door.h, door.leafDepth), place(x, door.h / 2, back + door.leafDepth / 2), door.leafColour, OWN);
     const inset = door.panelInset;
     const panelW = door.w - inset * 2;
     const panelH = (door.h - inset * 3) / 2;
     const panelZ = back + door.leafDepth + 0.004;
     for (const y of [inset + panelH / 2, inset * 2 + panelH * 1.5]) {
-        wood.add(new THREE.BoxGeometry(panelW, panelH, 0.008), place(x, y, panelZ), door.panelColour);
+        wood.add(new THREE.BoxGeometry(panelW, panelH, 0.008), place(x, y, panelZ), door.panelColour, OWN);
     }
     const knob = door.knob;
     wood.add(new THREE.BoxGeometry(knob.size, knob.size, knob.size),
-        place(x + door.w / 2 - inset - knob.size / 2, door.h * 0.48, back + door.leafDepth + knob.size / 2), knob.colour);
+        place(x + door.w / 2 - inset - knob.size / 2, door.h * 0.48, back + door.leafDepth + knob.size / 2), knob.colour, OWN);
     wood.add(new THREE.BoxGeometry(door.w + door.jamb * 2, door.sill.h, door.sill.d),
         place(x, door.sill.h / 2, back + door.sill.d / 2), door.sill.colour, trim);
 }
@@ -425,6 +454,8 @@ export function buildHome3dDiorama(
     wallTop: number,
     /** The back wall cell the back room's door stands on, or absent for none. */
     backDoor?: { readonly x: number } | null,
+    /** The style's trim (`homeStyleTrim`), which the dressing is toned to; absent, the house's wood. */
+    styleTrim: number = BALANCE.homeInterior.styles.house.trim,
 ): Home3dDiorama {
     const config = HOME_3D.diorama;
     const group = new THREE.Group();
@@ -437,7 +468,7 @@ export function buildHome3dDiorama(
     const front = floor.z + floor.d / 2;
     const back = wallZ;
     const thick = HOME_3D.wallThickness;
-    const wood = new Batch();
+    const wood = new Batch(styleTrim);
 
     // The slab: under the floor and the walls, its edge the room's base.
     const slabW = floor.w + thick + config.lipThickness;
@@ -505,9 +536,9 @@ export function buildHome3dDiorama(
     const stepH = config.slabDepth - step.drop;
     wood.add(new THREE.BoxGeometry(cell + jamb.w * 2, stepH, step.depth),
         place(doorway.x, -step.drop - stepH / 2, stepZ), step.colour, trim);
-    wood.add(new THREE.BoxGeometry(mat.w, mat.h, mat.d), place(doorway.x, -step.drop + mat.h / 2, stepZ), mat.borderColour);
+    wood.add(new THREE.BoxGeometry(mat.w, mat.h, mat.d), place(doorway.x, -step.drop + mat.h / 2, stepZ), mat.borderColour, OWN);
     wood.add(new THREE.BoxGeometry(mat.w - mat.border * 2, mat.h, mat.d - mat.border * 2),
-        place(doorway.x, -step.drop + mat.h / 2 + 0.002, stepZ), mat.colour);
+        place(doorway.x, -step.drop + mat.h / 2 + 0.002, stepZ), mat.colour, OWN);
     // The lantern on the right jamb: a plate and a roof in the wood, glass between.
     const { lantern } = door;
     const lanternX = doorway.right + jamb.w / 2;
@@ -544,7 +575,10 @@ export function buildHome3dDiorama(
         return toOpening.subVectors(openingCentre, position).dot(normal) > 0 ? 1 : 0;
     };
     for (const [w, h, dz, dy, cross] of bars) {
-        wood.add(new THREE.BoxGeometry(frameDepth, h, w), place(wallX + frameDepth / 2, winY + dy, winZ + dz), config.beamColour, {
+        // The frame stands the reveal's depth out of the face, so the window reads as cut through a wall that thick; the cross
+        // bars stay by the glass.
+        const depth = cross ? frameDepth : win.reveal;
+        wood.add(new THREE.BoxGeometry(depth, h, w), place(wallX + depth / 2, winY + dy, winZ + dz), config.beamColour, {
             trim: true,
             windowLight: frameShare(cross),
         });

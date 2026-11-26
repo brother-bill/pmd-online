@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { isCrispSurface } from '../../../../shared/lib/three/crisp-surface';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dArt } from './home-3d-art';
-import { buildHome3dDiorama, home3dTrimShade } from './home-3d-diorama';
+import { buildHome3dDiorama, home3dDressingColour, home3dTrimShade } from './home-3d-diorama';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
 import { Home3dScene } from './home-3d-scene';
@@ -408,7 +409,8 @@ describe('buildHome3dDiorama — trim and the window\'s light', () => {
                 if (value === 1) {
                     // Only the frame takes the window's whole light, and only inside its bounds.
                     expect(Math.abs(at.z - winZ)).toBeLessThanOrEqual(win.w / 2 + win.frame * 2 + 1e-6);
-                    expect(at.x).toBeLessThanOrEqual(wallX + 0.05 + 1e-6);
+                    // …and no further out of the wall than its reveal.
+                    expect(at.x).toBeLessThanOrEqual(wallX + win.reveal + 1e-6);
                     reveal++;
                 } else if (Math.abs(value - win.frameLight.lip) < 1e-6) {
                     expect(at.y).toBeLessThanOrEqual(HOME_3D.diorama.lipHeight + 1e-6);
@@ -436,6 +438,104 @@ describe('buildHome3dDiorama — trim and the window\'s light', () => {
             expect(shader.fragmentShader).toContain('#include <lights_fragment_begin>');
         } finally {
             built.dispose();
+        }
+    });
+});
+
+describe('the room fidelity pass (#4819): the style\'s own material, the window\'s depth, the surfaces\' albedo', () => {
+    const { styles } = BALANCE.homeInterior;
+    const hsl = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const wallX = SHELL.floor.x - SHELL.floor.w / 2;
+    /** Every distinct vertex colour of the dressing's wood, as hex. */
+    const woodColours = (trim?: number) => {
+        const built = buildHome3dDiorama(SHELL, wallX, SHELL.faceHeight, { x: 4 }, trim);
+        try {
+            const mesh = built.group.getObjectByName('home-3d-diorama-wood') as THREE.Mesh;
+            const colour = mesh.geometry.getAttribute('color');
+            const out = new Set<number>();
+            const c = new THREE.Color();
+            for (let i = 0; i < colour.count; i++) out.add(c.fromBufferAttribute(colour as THREE.BufferAttribute, i).getHex());
+            return out;
+        } finally {
+            built.dispose();
+        }
+    };
+
+    it('tones the dressing to the style\'s trim: the house\'s wood untouched, the dome\'s gone to stone at the same lightness', () => {
+        const beam = HOME_3D.diorama.beamColour;
+        expect(home3dDressingColour(beam, styles.house.trim)).toBe(beam);
+        const stone = hsl(home3dDressingColour(beam, styles.dome.trim));
+        expect(stone.s).toBeLessThan(0.06);
+        expect(stone.l).toBeCloseTo(hsl(beam).l, 2);
+        // The hut leans to its own bark: still wood, a little less saturated than the house's, as its trim is.
+        const bark = hsl(home3dDressingColour(beam, styles.hut.trim));
+        expect(bark.s).toBeLessThan(hsl(beam).s);
+        expect(bark.s).toBeGreaterThan(0.3);
+        expect(bark.l).toBeCloseTo(hsl(beam).l, 2);
+    });
+
+    it('builds the house\'s dressing exactly as before, and the dome\'s with no warm wood left but the door, its knob and the mat', () => {
+        expect(woodColours()).toEqual(woodColours(styles.house.trim));
+        const own = HOME_3D.diorama;
+        const keeps = new Set([own.backDoor.leafColour, own.backDoor.panelColour, own.backDoor.knob.colour, own.door.mat.colour, own.door.mat.borderColour]);
+        const warm = [...woodColours(styles.dome.trim)].filter(hex => hsl(hex).s > 0.1);
+        expect(warm.length).toBeGreaterThan(0);
+        expect(warm.every(hex => keeps.has(hex))).toBe(true);
+    });
+
+    it('stands the window\'s frame out of the wall by its reveal, inside the wall\'s own thickness, with the cross bars by the glass', () => {
+        const win = HOME_3D.diorama.window;
+        expect(win.reveal).toBeGreaterThan(win.frame);
+        expect(win.reveal).toBeLessThanOrEqual(HOME_3D.wallThickness);
+        const built = buildHome3dDiorama(SHELL, wallX, SHELL.faceHeight);
+        try {
+            const mesh = built.group.getObjectByName('home-3d-diorama-wood') as THREE.Mesh;
+            const position = mesh.geometry.getAttribute('position');
+            const front = SHELL.floor.z + SHELL.floor.d / 2;
+            const winZ = SHELL.wallZ + (front - SHELL.wallZ) * win.along;
+            const at = new THREE.Vector3();
+            let outmost = -Infinity;
+            let crossOut = -Infinity;
+            for (let i = 0; i < position.count; i++) {
+                at.fromBufferAttribute(position, i);
+                if (Math.abs(at.z - winZ) > win.w / 2 + win.frame * 2 || at.y < win.sill - win.frame * 2 || at.y > win.sill + win.h + win.frame) continue;
+                outmost = Math.max(outmost, at.x);
+                // The upright cross bar: the only corners in the opening's middle.
+                if (Math.abs(at.z - winZ) < win.frame * 0.31) crossOut = Math.max(crossOut, at.x);
+            }
+            expect(outmost).toBeCloseTo(wallX + win.reveal, 6);
+            expect(crossOut).toBeCloseTo(wallX + 0.05, 6);
+        } finally {
+            built.dispose();
+        }
+    });
+
+    it('draws a surface\'s picture at its albedo, and at 1 when none is given', async () => {
+        const plain = buildRoom();
+        const toned = new Home3dRoom(SHELL, home3dPieces(ROOM), {
+            floor: { art: FLOOR, repeatY: 1, albedo: 0.66 }, wall: { art: WALL, repeatY: 1, albedo: 0.7 }, trim: 0x6b5a48, furniture: () => null,
+        }, textures());
+        try {
+            await settle();
+            for (const material of Object.values(faces(plain))) expect(material.color.toArray()).toEqual([1, 1, 1]);
+            const { floor, back, left } = faces(toned);
+            expect(floor.color.toArray()).toEqual([0.66, 0.66, 0.66]);
+            expect(back.color.toArray()).toEqual([0.7, 0.7, 0.7]);
+            expect(left.color.toArray()).toEqual([0.7, 0.7, 0.7]);
+        } finally {
+            plain.dispose();
+            toned.dispose();
+        }
+    });
+
+    it('darkens only a style lighter than the house\'s, never past half, and leaves the house\'s surfaces as they are', () => {
+        const { styleAlbedo } = HOME_3D.surfaces;
+        expect(styleAlbedo.house).toEqual({ floor: 1, wall: 1 });
+        for (const row of Object.values(styleAlbedo)) {
+            for (const value of [row.floor, row.wall]) {
+                expect(value).toBeGreaterThanOrEqual(0.5);
+                expect(value).toBeLessThanOrEqual(1);
+            }
         }
     });
 });
