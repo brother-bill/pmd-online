@@ -404,6 +404,32 @@ describe('HubWorldPlayer sprint', () => {
         );
     });
 
+    it('scales both paces by paceScale, keeping the ratio and the legs (the Stadium draws it ×3)', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.player.paceScale = 3;
+        f.key.isDown = true;
+
+        f.events.emit('update');
+        const walk = lastSpeed(f);
+        expect(walk).toBeCloseTo(BALANCE.walkerWalkPxPerSecond * 3, 6);
+        expect(f.player.pacePxPerSecond).toBeCloseTo(walk, 6);
+
+        shift('keydown');
+        f.events.emit('update');
+        const sprint = lastSpeed(f);
+        expect(sprint).toBeCloseTo(BALANCE.walkerRunPxPerSecond * 3, 6);
+        expect(f.player.pacePxPerSecond).toBeCloseTo(sprint, 6);
+        // The same sprint: the same ratio, and the same leg speed.
+        expect(sprint / walk).toBeCloseTo(BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', BALANCE.walkerRunLegsTimeScale);
+
+        f.key.isDown = false;
+        f.events.emit('update');
+        expect(f.player.pacePxPerSecond).toBe(0);
+    });
+
     it('follows a remap, and does not move at all while UI owns input', async () => {
         const f = mount();
         await initialized(f);

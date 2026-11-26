@@ -272,6 +272,29 @@ export class HubWorldPlayer {
     public inputLocked = false;
 
     /**
+     * How many world px this walker's body is drawn per texture px: both
+     * paces are multiplied by it, so a walker covers the same ground in
+     * BODY LENGTHS a second wherever it walks. 1 on every outdoor map (a
+     * scale-1 sprite under a zoom-3 camera). The Stadium draws its walker
+     * at `CLUB_WALK.scale` under a zoom-1 camera, and without this it
+     * walked and sprinted at a third of the square's pace (owner
+     * 2026-11-26: "Can't sprint the same"). The sprint/walk ratio and the
+     * sprint's leg speed are the same at any value.
+     */
+    public paceScale = 1;
+
+    /**
+     * The pace this frame's velocity was set at, world px a second: the
+     * walk or sprint pace (times `paceScale`) times how far the keys, the
+     * stick or a click walk asked for. 0 standing or locked. Read by
+     * `__pmdTestApi.walkerPace()`, which compares paces between scenes.
+     */
+    public get pacePxPerSecond(): number {
+        return this.lastPace;
+    }
+    private lastPace = 0;
+
+    /**
      * The azimuth (radians, `orbitPosition`'s) of a 3D camera drawing this
      * walker, which each update turns the keys and the stick by
      * (`turnWalkInput`), so up walks away from the camera as the screen
@@ -323,6 +346,7 @@ export class HubWorldPlayer {
         if (!this.sprite.body) return;
 
         this.steerSpeed = 0;
+        this.lastPace = 0;
         if (this.inputLocked || this.isUiCaptured?.()) {
             this.autoWalk?.cancel();
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -339,7 +363,7 @@ export class HubWorldPlayer {
 
         // Sprint: the player's binding (Shift / B / pad Ⓑ by default), held
         this.isRunning = this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, gamepad);
-        const speed = this.isRunning ? this.RUN_SPEED : this.WALK_SPEED;
+        const speed = (this.isRunning ? this.RUN_SPEED : this.WALK_SPEED) * this.paceScale;
 
         // Calculate velocity based on input
         this.velocity.x = 0;
@@ -396,6 +420,7 @@ export class HubWorldPlayer {
 
         // Apply velocity
         body.setVelocity(this.velocity.x * speed, this.velocity.y * speed);
+        this.lastPace = Math.hypot(this.velocity.x, this.velocity.y) * speed;
 
         // Update shadow position
         this.shadow.setPosition(this.sprite.x, this.sprite.y);

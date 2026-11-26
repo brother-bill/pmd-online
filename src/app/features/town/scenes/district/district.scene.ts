@@ -178,8 +178,7 @@ import {
     suppressCanvasContextMenu,
 } from '../../../../core/scenes/district-kit/click-walk';
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
-import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
-import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
+import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 
 /** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
 const PEER_PROMPT_PREFIX = 'peer:';
@@ -2371,34 +2370,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** A small ring on the ground where a click walk ends; it pulses unless motion is reduced. */
     private showClickMarker(at: MapPoint): void {
         this.hideClickMarker();
-        const { markerWidthPx: width, markerPulseMs } = BALANCE.clickWalk;
-        const gold = Number.parseInt(PMD_GOLD.slice(1), 16);
-        const marker = this.add.graphics().setDepth(DISTRICT_DEPTHS.exitMarker);
-        marker.fillStyle(gold, 0.3);
-        marker.fillEllipse(0, 0, width, width / 2);
-        marker.lineStyle(1, gold, 0.95);
-        marker.strokeEllipse(0, 0, width, width / 2);
-        // On the feet: the walker's feet box is centred WALKER_BODY_DY below its position.
-        marker.setPosition(at.x, at.y + WALKER_BODY_DY);
-        this.clickMarker = marker;
-        if (this.effectiveReducedMotion()) return;
-        this.tweens.add({
-            targets: marker,
-            scale: { from: 1, to: 1.35 },
-            alpha: { from: 1, to: 0.55 },
-            duration: markerPulseMs,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut',
+        this.clickMarker = showClickWalkMarker(this, at, {
+            depth: DISTRICT_DEPTHS.exitMarker,
+            reducedMotion: this.effectiveReducedMotion(),
         });
     }
 
     private hideClickMarker(): void {
         const marker = this.clickMarker;
-        if (!marker) return;
         this.clickMarker = undefined;
-        this.tweens?.killTweensOf(marker);
-        marker.destroy();
+        hideClickWalkMarker(this, marker);
     }
 
     // ─── the ways out, as the player sees them (district-exit-signs.ts) ───

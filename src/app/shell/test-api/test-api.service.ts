@@ -5,6 +5,7 @@ import { StoryDevService } from '../../features/dev-tools/services/story-dev/sto
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import { readDungeonTileClientPoint, type DungeonPointerScene } from './dungeon-pointer-hooks';
+import { readWalkerPace, readWorldClientPoint, type PacedWalker } from './walker-pace-hooks';
 import { isPeerCardScene, readPeerScreenPoint, readPlayerCard } from './player-card-hooks';
 import { PlayerCardService } from '../../features/town/services/player-card/player-card.service';
 import type { Direction8 } from '../../shared/types/grid';
@@ -1250,6 +1251,31 @@ export class TestApiService implements TestApiHookSink {
                 if (!body?.reset) return false;
                 body.reset(x, y);
                 return true;
+            },
+
+            /**
+             * How fast the live scene's walker is going this frame, in body
+             * widths a second as well as world px (`walker-pace-hooks.ts`),
+             * so the square's pace and the Stadium's compare (owner
+             * 2026-11-26, movement parity). Null with no walker body.
+             */
+            walkerPace: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: PacedWalker;
+                    cameras?: { main?: { zoom: number } };
+                };
+                return readWalkerPace(scene?.player, scene?.cameras?.main?.zoom ?? 1);
+            },
+
+            /**
+             * Where on the page a world point of the live scene is, through
+             * its main camera (`readWorldClientPoint`): what a real
+             * `page.mouse` click or touch on that spot takes. `onCanvas` says
+             * the canvas is on top there. Null off the camera's viewport.
+             */
+            worldClientPoint: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene();
+                return scene ? readWorldClientPoint(scene as unknown as DungeonPointerScene, { x, y }) : null;
             },
 
             /**
