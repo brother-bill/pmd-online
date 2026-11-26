@@ -13,14 +13,10 @@
  *
  * Writes `<prefix>-square-<hour>.jpg`, `<prefix>-north-<hour>.jpg` and
  * close-ups of the Stadium. No assertions: run it before and after a lighting
- * change and look. Playwright is a root workspace dep, required by absolute
- * path per the `verify` skill; the boot is `@singularity/pmd-capture`'s (run
- * `pnpm exec turbo run build --filter=@singularity/pmd-capture` once in a fresh checkout).
+ * change and look. Playwright is pmd-online's own devDependency; the boot is `@singularity/pmd-capture`'s (run
+ * `pnpm --filter @singularity/pmd-capture run build` once in a fresh checkout).
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const { bootToHub, enterNorth } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';

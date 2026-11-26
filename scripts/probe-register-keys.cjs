@@ -22,13 +22,7 @@
  * the footer, absolute row numbers, paging off the edge); porting the walk
  * to the box is a follow-up, not something to run as-is.
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(
-        __dirname,
-        '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright',
-    ),
-);
+const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4373';
 

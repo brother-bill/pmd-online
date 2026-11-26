@@ -43,16 +43,14 @@
  *           the source's own shift, so a lighter or darker tone of the part
  *           taking the source's old place is the grade working.
  * A remap that passes both is fixed; any other goes on the re-texture list. Boots through `@singularity/pmd-capture`'s automation
- * (run `pnpm exec turbo run build --filter=@singularity/pmd-capture` once). Not a spec: nothing is
+ * (run `pnpm --filter @singularity/pmd-capture run build` once). Not a spec: nothing is
  * asserted.
  */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execSync } = require('node:child_process');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 
 const BASE = process.argv[2];
 const OUT = path.resolve(process.argv[3] || path.join(__dirname, '../docs/art/furniture-material-audit-2026-11'));

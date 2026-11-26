@@ -63,17 +63,15 @@
  * Writes `<prefix>-*.png` and `<prefix>-provenance.json` (inputs, build,
  * viewport, hour pins, tier, every PNG's sha256, the CDN's V2 bytes against
  * the accepted hashes, frame traces). Playwright and pngjs are root
- * workspace deps, required by absolute path per the `verify` skill; the boot
- * is `@singularity/pmd-capture`'s (`pnpm exec turbo run build --filter=@singularity/pmd-capture`).
+ * pmd-online's own devDependencies; the boot
+ * is `@singularity/pmd-capture`'s (`pnpm --filter @singularity/pmd-capture run build`).
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { PNG } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/pngjs@7.0.0/node_modules/pngjs'));
+const { chromium } = require('playwright');
+const { PNG } = require('pngjs');
 const { bootToHub, DEFAULT_STARTER } = require('@singularity/pmd-capture/automation');
 
 const ACCEPTED = path.resolve(__dirname, '../docs/art/house-redraw-2015/accepted');

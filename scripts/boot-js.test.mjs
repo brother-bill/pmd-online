@@ -347,7 +347,7 @@ test('the deploy build writes stats.json and runs the guard after ng build', () 
     assert.equal(build.defaultConfiguration, 'production');
     assert.equal(build.configurations.production.statsJson, true);
     // The production output the guard reads by default.
-    assert.equal(build.options.outputPath, '../../dist/apps/pmd-online');
+    assert.equal(build.options.outputPath, 'dist/apps/pmd-online');
 });
 
 test('ngsw-config.json lists every script in the lazy group and none in the shell', () => {

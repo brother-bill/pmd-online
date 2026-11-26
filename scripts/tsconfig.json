@@ -18,7 +18,7 @@
         "useUnknownInCatchVariables": false,
         "skipLibCheck": true,
         "esModuleInterop": true,
-        "baseUrl": "../../..",
+        "baseUrl": "..",
         "paths": {
             "@singularity/pmd-contracts": [
                 "libs/pmd-shared/pmd-contracts/src/index.ts"

@@ -1,0 +1,6 @@
+[submodule "libs/kit"]
+	path = libs/kit
+	url = git@github.com:brother-bill/kit.git
+[submodule "libs/pmd-shared"]
+	path = libs/pmd-shared
+	url = git@github.com:brother-bill/pmd-shared.git

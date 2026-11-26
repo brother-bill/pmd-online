@@ -12,8 +12,8 @@ repository. It is not public yet.
 
 ## What you need
 
-- This app's checkout, inside the monorepo it is developed in (below), with
-  Node and pnpm.
+- This app's checkout (`git clone --recurse-submodules`), with Node 22 and
+  Corepack (below).
 - A checkout of pmd-asset-tools, with Python 3 and [uv](https://docs.astral.sh/uv/)
   for the pack command.
 - Disk space for the two upstream checkouts the asset tools fetch,
@@ -45,25 +45,24 @@ yours, on your disk.
 
 ## 2. Build the game (in this app)
 
-The app is developed as `apps/pmd-online` inside a pnpm/Turbo monorepo, and
-it is not yet buildable from a clone of this repository on its own: its
-`package.json` scripts call the monorepo's `scripts/` folder, and it compiles
-the monorepo's `@singularity/*` workspace libraries
-([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), "Libraries the game is
-built with"). With the monorepo checked out and `pnpm install` run at its
-root, from `apps/pmd-online/`:
+The app is its own pnpm workspace: a clone of this repository with its
+submodules (`libs/kit` and `libs/pmd-shared`, the `@singularity/*` libraries
+it compiles from source; [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md),
+"Libraries the game is built with") builds on its own. From the clone:
 
 ```bash
+corepack pnpm install
+
 # Put the pack where the community build serves it from (the folder is gitignored)
 mkdir -p assets-local
 cp -R <pmd-asset-tools>/out/community-pack/. assets-local/
 
-pnpm run build:community      # into dist/apps/pmd-online-community
+corepack pnpm run build:community      # into dist/apps/pmd-online-community
 ```
 
-If the build stops before compiling and names a library to build, run the
-command it prints (a `pnpm exec turbo run build --filter=...` from the
-monorepo root) and build again.
+The same commands work in `apps/pmd-online` inside the monorepo it is
+developed in. A clone made without `--recurse-submodules` needs
+`git submodule update --init` before the install.
 
 ## 3. Play
 

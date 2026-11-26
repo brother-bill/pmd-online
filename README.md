@@ -31,18 +31,40 @@ affiliation with any of them and no endorsement from them.
   `public/asset-attribution/`, and the in-game wiki shows them under
   *Credits & asset sources*.
 
-## Building and running
-
-This app is developed as `apps/pmd-online` inside a larger pnpm/Turbo
-monorepo and depends on that monorepo's `@singularity/*` packages. From the
-monorepo, in `apps/pmd-online/`:
+## Run it
 
 ```bash
-pnpm run dev          # ng serve on port 4201
+git clone --recurse-submodules https://github.com/brother-bill/pmd-online.git
+cd pmd-online
+corepack pnpm install
+corepack pnpm dev     # ng serve on http://localhost:4201
+```
+
+That is the whole setup: Node 22 (`.nvmrc`) with Corepack, which brings the
+pnpm version `package.json` names. This directory is its own pnpm workspace
+with its own lockfile. The shared libraries it compiles (`libs/kit`, the
+Angular UI kit and auth client, and `libs/pmd-shared`, the API contracts and
+capture helpers) are git submodules inside it, read from source; clone
+without `--recurse-submodules` and `git submodule update --init` fetches them.
+The same commands work where it is developed, as `apps/pmd-online` inside a
+larger monorepo.
+
+With no server behind `/api`, the dev build plays as a guest. The quiz, the
+town, dungeons and the save in the browser all work. Sign-in and the online
+features (cloud saves, friends, the market, rescues) say they cannot reach
+the server, and nothing stops the game. The `/api` calls fail quietly in the
+browser's network tab. Zosma does not appear at all, because the dev build
+sets no `worldUrl`. Parties between two tabs still form, peer to peer, through
+public relays.
+
+The checks, from this directory:
+
+```bash
 pnpm run lint
 pnpm run typecheck
 pnpm run test         # every unit spec
-cd e2e && npx playwright test
+pnpm run build        # the production build, into dist/apps/pmd-online
+pnpm run e2e:build && (cd e2e && npx playwright test)
 ```
 
 ### The community build (fully offline)
@@ -56,7 +78,7 @@ It has no server, sign-in, crash reporting or online play: those features say
 they are not available in this build, and the game is saved in the browser.
 Sprites, maps and sounds load from `/assets-local` on the same origin, so put
 a copy of the asset tree (the CDN's folder layout) in
-`apps/pmd-online/assets-local/` before building (that folder is gitignored).
+`assets-local/` before building (that folder is gitignored).
 `e2e/tests/community-build.spec.ts` plays it with every host but localhost
 blocked.
 

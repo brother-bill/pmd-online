@@ -14,7 +14,7 @@
         }
     ],
     "compilerOptions": {
-        "rootDir": "../..",
+        "rootDir": ".",
         "sourceMap": true,
         "declaration": true,
         "declarationMap": true,
@@ -23,7 +23,7 @@
         "importHelpers": true,
         "target": "es2022",
         "module": "esnext",
-        "lib": ["es2020", "dom", "DOM.Iterable"],
+        "lib": ["es2022", "dom", "DOM.Iterable"],
         "skipLibCheck": true,
         "skipDefaultLibCheck": true,
         "isolatedModules": true,
@@ -34,7 +34,7 @@
         "noFallthroughCasesInSwitch": true,
         "forceConsistentCasingInFileNames": true,
         "esModuleInterop": true,
-        "baseUrl": "../../",
+        "baseUrl": ".",
         "paths": {
             "@singularity/pmd-contracts": [
                 "libs/pmd-shared/pmd-contracts/src/index.ts"

@@ -45,7 +45,7 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath, URL } from 'node:url';
 
 /** The production build's output (angular.json's `outputPath`). */
-export const DIST = fileURLToPath(new URL('../../../dist/apps/pmd-online/', import.meta.url));
+export const DIST = fileURLToPath(new URL('../dist/apps/pmd-online/', import.meta.url));
 
 const MIB = 1024 * 1024;
 

@@ -48,8 +48,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const APP = path.resolve(__dirname, '..');
-const { chromium } = require(path.resolve(APP, '../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const { PNG } = require(path.resolve(APP, '../../node_modules/.pnpm/pngjs@7.0.0/node_modules/pngjs'));
+const { chromium } = require('playwright');
+const { PNG } = require('pngjs');
 
 const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 960), height: Number(process.env.PROBE_HEIGHT || 540) };
 const SETTLE = Number(process.env.PROBE_SETTLE || 3);

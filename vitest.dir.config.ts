@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constructorParametersDownlevelTransform } from '@angular/compiler-cli/private/tooling';
 import ts from 'typescript';
-import { defineConfig, type Plugin } from 'vitest/config';
+import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
 import { vitestWorkers } from './config/test-workers.mjs';
 import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
@@ -266,6 +266,9 @@ export default defineConfig({
     },
     test: {
         include: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
+        // The nested library submodules carry their own specs, which their
+        // own repositories run; never this app's runner.
+        exclude: [...configDefaults.exclude, 'libs/**'],
         environment: 'jsdom',
         globals: true,
         isolate: false,

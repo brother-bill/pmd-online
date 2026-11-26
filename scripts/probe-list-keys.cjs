@@ -32,13 +32,7 @@
  *   list — a widget that clamps AND eats all four arrows is a 2.1.1 trap
  *   (§3.2, §7a)
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(
-        __dirname,
-        '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright',
-    ),
-);
+const { chromium } = require('playwright');
 const { writeSync } = require('node:fs');
 
 const ARGS = process.argv.slice(2);
