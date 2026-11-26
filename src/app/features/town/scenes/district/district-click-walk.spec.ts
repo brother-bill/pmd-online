@@ -312,4 +312,20 @@ describe('what a click never does', () => {
         // During a service the chef walks to a press (`kitchen-click.ts`), not the hidden walker.
         expect(allowed.call({ kitchen: {} })).toBe(false);
     });
+
+    it("on shift a press meets the keys' gate: the lobby's dialogBusy flag does not refuse it, a dialog holding input does", () => {
+        const refusal = Reflect.get(RestaurantScene.prototype, 'clickRefusal') as (this: object) => string | null;
+        const scene = (patch: object = {}) => ({
+            kitchen: { watching: null, ended: false, state: { phase: 'service' } },
+            departing: false,
+            dialogBusy: true,
+            isUiCaptured: () => false,
+            planning: { draft: () => null },
+            ...patch,
+        });
+        expect(refusal.call(scene())).toBeNull();
+        expect(refusal.call(scene({ isUiCaptured: () => true }))).toBe('a dialog or menu holds input');
+        expect(refusal.call(scene({ kitchen: { watching: null, ended: false, state: { phase: 'countdown' } } }))).toBe('the countdown');
+        expect(refusal.call(scene({ planning: { draft: () => ({}) } }))).toBe('the layout editor');
+    });
 });

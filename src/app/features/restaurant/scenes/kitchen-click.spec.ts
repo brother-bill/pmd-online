@@ -3,6 +3,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { gridOf, initKitchen, stepKitchen } from '../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { KitchenIntent } from '../lib/kitchen/kitchen-protocol';
+import { getBlueprint } from '../config/restaurant/blueprints';
 import { KitchenClickControl } from './kitchen-click';
 import type { KitchenLink } from './kitchen-link';
 
@@ -206,6 +207,47 @@ describe('KitchenClickControl', () => {
         steerOut(control, service);
         expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
         expect(Math.floor(service.state.chefs[0].y / U)).toBe(2);
+    });
+
+    it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
+        // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
+        let s = initKitchen({
+            seed: 9,
+            blueprintId: 'open',
+            menu: getBlueprint('open')!.defaultMenu,
+            chefs: [{ peer: 'me', species: '0004' }],
+            countdownSeconds: 0,
+            run: {},
+        });
+        s.schedule = [];
+        s.chefs[0].x = 744;
+        s.chefs[0].y = 948;
+        s.chefs[0].face = 7;
+        const grid = gridOf(s);
+        const crate = grid.stations.find(station => station.kind === 'crate' && station.crate === 'steak')!;
+        const { control, fire, service } = mount(s);
+        fire('pointerdown', { x: (crate.c % grid.w) * 16 + 8, y: Math.floor(crate.c / grid.w) * 16 + 8 });
+        fire('pointerup', {});
+        expect(control.walking).toBe(true);
+        expect(steerOut(control, service)).toEqual({ kind: 'stop', face: 1 });
+        const clicked = control.pointer.take();
+        expect(clicked).toMatchObject({ interact: true, aimAt: crate.c });
+        service.apply([{ kind: 'ia', c: clicked.aimAt }]);
+        expect(service.state.items[service.state.chefs[0].held]).toMatchObject({ kind: 'ing', itemId: 'steak' });
+        expect(control.trace.some(line => line.startsWith('use station'))).toBe(true);
+    });
+
+    it('a refused press says why in the trace', () => {
+        const { scene, fire, handlers } = fakeScene();
+        const control = new KitchenClickControl(scene as unknown as Phaser.Scene, {
+            clickableKitchen: () => null,
+            refusal: () => 'a dialog or menu holds input',
+            reducedMotion: () => true,
+        });
+        control.install();
+        expect(handlers.get('pointerdown')).toHaveLength(1);
+        fire('pointerdown', px(4, 3));
+        expect(control.trace.at(-1)).toContain('refused, a dialog or menu holds input');
     });
 
     it('a second press retargets; a cancel (a key, the stick) drops the walk and its ring', () => {

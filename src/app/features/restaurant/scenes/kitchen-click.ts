@@ -46,6 +46,8 @@ const RETRIES = 2;
 export interface KitchenClickHost {
     /** The service on screen when a press may walk its chef now, else null (watching, the countdown, a dialog, the layout editor). */
     clickableKitchen(): KitchenLink | null;
+    /** Why `clickableKitchen` is null now, for the trace (`__pmdTestApi.restaurantGrid().clickTrace`). */
+    refusal?(): string | null;
     reducedMotion(): boolean;
 }
 
@@ -147,7 +149,7 @@ export class KitchenClickControl {
      */
     press(x: number, y: number): boolean {
         const kitchen = this.host.clickableKitchen();
-        if (!kitchen) return this.note(`press (${Math.round(x)},${Math.round(y)}): no service takes a press`, false);
+        if (!kitchen) return this.note(`press (${Math.round(x)},${Math.round(y)}): refused, ${this.host.refusal?.() ?? 'no service takes a press'}`, false);
         const grid = gridOf(kitchen.state);
         const cell = kitchenCellAt(grid, x, y, ROOM_CELL_PX);
         if (cell < 0) return this.note(`press (${Math.round(x)},${Math.round(y)}): off the grid`, false);
@@ -185,7 +187,7 @@ export class KitchenClickControl {
         if (this.settling) return this.settle(kitchen, nowMs);
         if (!this.walk.active) return null;
         if (this.host.clickableKitchen() !== kitchen) {
-            this.note('walk dropped: the service stopped taking presses');
+            this.note(`walk dropped: ${this.host.refusal?.() ?? 'the service stopped taking presses'}`);
             this.cancel();
             return null;
         }

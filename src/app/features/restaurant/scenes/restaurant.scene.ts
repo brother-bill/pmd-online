@@ -425,6 +425,7 @@ export class RestaurantScene extends DistrictScene {
      */
     private readonly clickControl = new KitchenClickControl(this, {
         clickableKitchen: () => this.clickableKitchen(),
+        refusal: () => this.clickRefusal(),
         reducedMotion: () => prefersReducedMotion(),
     });
     private readonly lobby = inject(RestaurantLobbyService);
@@ -1536,11 +1537,27 @@ export class RestaurantScene extends DistrictScene {
      * reads presses on the room (`planning/`).
      */
     private clickableKitchen(): KitchenLink | null {
+        return this.clickRefusal() === null ? this.kitchen! : null;
+    }
+
+    /**
+     * Why a press may not walk the chef now, or null when it may. The SAME
+     * gate the keys meet (`readMove`: a dialog or menu holding input), plus
+     * what only a press has to ask. Not `dialogBusy`: that is the lobby's
+     * walk-up flag, held across a dialog's async open and close, and the
+     * keys never read it on shift, so a press refused by it found the chef
+     * walking to the keys and deaf to the mouse (e2e, 2026-11-26).
+     */
+    private clickRefusal(): string | null {
         const kitchen = this.kitchen;
-        if (!kitchen || kitchen.watching || kitchen.ended || this.departing) return null;
-        if (kitchen.state.phase === 'countdown') return null;
-        if (this.dialogBusy || this.isUiCaptured() || this.planning.draft() !== null) return null;
-        return kitchen;
+        if (!kitchen) return 'no service';
+        if (kitchen.watching) return `watching (${kitchen.watching})`;
+        if (kitchen.ended) return 'the day is closed';
+        if (this.departing) return 'leaving';
+        if (kitchen.state.phase === 'countdown') return 'the countdown';
+        if (this.isUiCaptured()) return 'a dialog or menu holds input';
+        if (this.planning.draft() !== null) return 'the layout editor';
+        return null;
     }
 
     /**
