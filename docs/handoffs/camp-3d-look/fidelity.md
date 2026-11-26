@@ -112,7 +112,8 @@ before on the left, after on the right, in [`fidelity/`](fidelity/).
 | preset | day | night |
 |---|---|---|
 | High | ![High, day](fidelity/camp-3d-forest-day-start-before-after.jpg) | ![High, night](fidelity/camp-3d-forest-night-start-before-after.jpg) |
-LOW_ROWS
+| Low | ![Low, day](fidelity/camp-3d-forest-low-day-start-before-after.jpg) | LOW_NIGHT |
+SOFTWARE_ROW
 
 What to look at:
 
@@ -120,6 +121,8 @@ What to look at:
   where it was a smooth wash. The pebbles lift the dirt a little; their
   share (`groundDetail.grit.pebbles`, 0.18) is the lever if a GPU set reads
   them as too bright.
+- **On Low** (and the software row), which grow no lawn, the grass
+  ground itself now carries the grit, where it was one flat green.
 - **The lawn** is greener and less washed at the tips.
 - **The trees**: the procedural conifer at the top left sits darker,
   beside the dark model conifers, where it read lime.
