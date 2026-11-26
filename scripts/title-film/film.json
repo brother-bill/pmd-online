@@ -19,6 +19,12 @@
     "fps": 60,
     "width": 1920,
     "height": 1080,
+    "cast": {
+        "$comment": "cast-matte.mjs: the Pokémon cut out of each boss clip, so boss.js draws its weather behind them. at = roughly where each stands on the capture (0..1); rows = PMD direction rows to try (0 down, 4 up); zoom = the capture's px per texel.",
+        "boss-sky-tower": { "zoom": 4, "actors": [{ "sprite": "Rayquaza", "at": [0.5, 0.35], "rows": [0] }, { "sprite": "Pikachu", "at": [0.5, 0.8], "rows": [4, 3, 5], "reach": 200 }] },
+        "boss-magma-cavern": { "zoom": 4, "actors": [{ "sprite": "Groudon", "at": [0.5, 0.32], "rows": [0] }, { "sprite": "Pikachu", "at": [0.5, 0.8], "rows": [4, 3, 5], "reach": 200 }] },
+        "boss-stormy-sea": { "zoom": 4, "actors": [{ "sprite": "Kyogre", "at": [0.5, 0.27], "rows": [0] }, { "sprite": "Pikachu", "at": [0.5, 0.8], "rows": [4, 3, 5], "reach": 200 }] }
+    },
     "cuts": {
         "intro": {
             "output": "title-intro",

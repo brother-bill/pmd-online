@@ -218,7 +218,10 @@ async function clips() {
             writeFileSync(stamp, sig);
         }
         const frames = readdirSync(dir).filter(x => x.endsWith('.jpg')).length;
-        out[name] = { dir: `/cache/clips/${name}`, frames, fps: 30 };
+        // `cast-matte.mjs`'s cut-outs of this clip's Pokémon, while they are of this very capture.
+        const castStamp = join(CACHE_DIR, 'clips', `${name}-cast`, '.source');
+        const cast = existsSync(castStamp) && readFileSync(castStamp, 'utf-8') === sig;
+        out[name] = { dir: `/cache/clips/${name}`, frames, fps: 30, ...(cast ? { cast: true } : {}) };
         console.log(`  clip ${name}: ${frames} frames`);
     }
     return out;
