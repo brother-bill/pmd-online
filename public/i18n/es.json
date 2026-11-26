@@ -6401,6 +6401,35 @@
                     "friendAreaDeepSeaCurrentDx": "Zona Amiga: Corriente Abisal (Equipo de Rescate DX)",
                     "friendAreaStratosLookoutDx": "Zona Amiga: Mirador Estratos (Equipo de Rescate DX)",
                     "friendAreaEnclosedIslandDx": "Zona Amiga: Isla Cercada (Equipo de Rescate DX)",
+                    "beachCave": "Cueva Playa",
+                    "tinyWoodsRt": "Bosque Diminuto (Equipo de Rescate)",
+                    "appleWoods": "Bosque Manzana",
+                    "drenchedBluff": "Risco Empapado",
+                    "treeshroudForest": "Bosque Velado",
+                    "crystalCave": "Cueva Cristal",
+                    "crystalCrossing": "Cruce Cristal",
+                    "miracleSea": "Mar Milagro",
+                    "northernDesert": "Desierto Norte",
+                    "craggyCoast": "Costa Escarpada",
+                    "mtHorn": "Monte Cuerno",
+                    "greatCanyonRt": "Gran Cañón (Equipo de Rescate)",
+                    "frostyForestRt": "Bosque Helado (Equipo de Rescate)",
+                    "mtThunderRt": "Monte Trueno (Equipo de Rescate)",
+                    "mtBlazeRt": "Monte Llama (Equipo de Rescate)",
+                    "buriedRelicRt": "Reliquia Enterrada (Equipo de Rescate)",
+                    "oddityCaveMedley": "Cueva Rareza (popurrí de Portales al Infinito)",
+                    "hiddenLand": "Tierra Oculta",
+                    "timeGear": "Engranaje del Tiempo",
+                    "seaOfTime": "A través del mar del tiempo",
+                    "temporalTower": "Torre del Tiempo",
+                    "skyTowerRt": "Torre Celeste (Equipo de Rescate)",
+                    "rayquazasDomain": "Dominio de Rayquaza",
+                    "bossBattleEos": "¡Combate contra el jefe! (Exploradores del Cielo)",
+                    "defyTheLegendsRt": "Desafía a las leyendas (Equipo de Rescate)",
+                    "dialgasFight": "¡La batalla final contra Dialga!",
+                    "dontEverForget": "No lo olvides nunca...",
+                    "timeOfReunion": "El momento del reencuentro",
+                    "endingThemeEos": "Tema final (Exploradores del Cielo)",
                     "unknown": "una canción"
                 }
             },
@@ -6465,7 +6494,8 @@
                 "menu": "Menú (pausa)",
                 "glance": "Ver toda la sala",
                 "showOrder": "Pedido de la mesa {{table}}",
-                "ordersShort": "Pedidos"
+                "ordersShort": "Pedidos",
+                "headChef": "Jefe de cocina"
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
@@ -6823,7 +6853,7 @@
                     }
                 },
                 "radio": {
-                    "how": "Elige la canción de mañana. Cualquier cocinero puede girar el dial.",
+                    "how": "Elige la canción que oye todo el café. Solo el jefe de cocina puede cambiarla.",
                     "today": "La canción del día"
                 },
                 "piece": {
@@ -6933,6 +6963,17 @@
                 "burnt": "Quemado",
                 "batter": "Masa",
                 "burntCakes": "Quemadas"
+            },
+            "songs": {
+                "title": "Lista de canciones",
+                "open": "Lista de canciones",
+                "list": "Canciones",
+                "cafeOwn": "Café de Spinda (la canción del café)",
+                "headChef": "Jefe de cocina: {{name}}",
+                "headChefYou": "Eres el jefe de cocina: elige la canción que oye todo el café.",
+                "onlyHeadChef": "Solo el jefe de cocina puede cambiar la canción.",
+                "nowPlaying": "Suena para todos: {{title}}",
+                "close": "Cerrar"
             }
         },
         "rescue_code": {

@@ -2602,6 +2602,9 @@ const PRESENCE_OPTIONAL: {
     // Doc 62 §10.2a: the seal capability has exactly one version so far.
     dsv: v => int(v, 1, 1),
     fs: v => int(v, 0, 2),
+    // The café song (`PeerPresence.cs`): a type and a length here; whether it
+    // is a track this build's radio plays is the café's own check (`isRadioTrack`).
+    cs: v => text(v, MAX_PRESENCE_TEXT),
     // The sender's world peer id (doc 50 §7.2): '' outside a world.
     wid: v => (v === '' || WorldPeerIdSchema.safeParse(v).success ? (v as string) : null),
     // The party tag (§7a.3), which only WORLD presence carries.

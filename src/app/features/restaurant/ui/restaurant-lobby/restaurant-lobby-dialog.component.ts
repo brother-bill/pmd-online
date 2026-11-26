@@ -35,6 +35,8 @@ export interface RestaurantLobbyDialogData {
     palette: string;
     /** Our café's run facts (doc 45 §13): a start dealt here is a run. */
     run?: KitchenRunSetup;
+    /** The head chef's song list (owner 2026-11-26), opened over this dialog. */
+    openSongs?: () => void;
 }
 
 type LobbyTab = 'blueprint' | 'menu' | 'chefs' | 'continue';
@@ -393,6 +395,11 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                         {{ t('story.restaurant.lobby.leave') }}
                     </button>
                 }
+                @if (data.openSongs) {
+                    <button type="button" libGameBtn variant="secondary" class="songs" (click)="data.openSongs()">
+                        {{ t('story.restaurant.songs.open') }}
+                    </button>
+                }
                 <button type="button" libGameBtn variant="secondary" (click)="close()">
                     {{ t('story.restaurant.lobby.close') }}
                 </button>
@@ -522,7 +529,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
 export class RestaurantLobbyDialogComponent {
     private readonly dialogRef = inject<DialogRef<RestaurantStart | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
-    private readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
+    protected readonly data = inject<RestaurantLobbyDialogData>(DIALOG_DATA);
     protected readonly lobby = inject(RestaurantLobbyService);
     protected readonly records = inject(RestaurantRecordsService);
     protected readonly signFailed = signal(false);

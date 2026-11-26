@@ -15,12 +15,13 @@ import { DISTRICT_DEPTHS, districtActorDepth } from '../../../../core/scenes/dis
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX } from '../restaurant-map';
 import { CAFE_ATLAS } from '../../config/restaurant/cafe-furniture';
-import { RESTAURANT_LOST_STING, RESTAURANT_LOST_STING_SECONDS, radioTitleKey, radioTrack } from './radio-track';
+import { RESTAURANT_LOST_STING, RESTAURANT_LOST_STING_SECONDS, isRadioTrack, radioTitleKey, radioTrack } from './radio-track';
 
 export {
     RESTAURANT_LOST_STING,
     dayTrack,
     isRadioTrack,
+    lobbyTrack,
     radioTitleKey,
     radioTrack,
     runPlaylist,
@@ -50,6 +51,21 @@ export interface RadioMusic {
     current(): string | null;
 }
 
+/**
+ * The head chef's song as the radio needs it (`CafeSongDirector`): what the
+ * room goes back to after a service, and the pick a service with no dial
+ * plays. The defaults are the café's own theme and no pick.
+ */
+export interface RadioSongs {
+    lobbyTrack(): string;
+    servicePick(): string;
+}
+
+const NO_SONGS: RadioSongs = {
+    lobbyTrack: () => RESTAURANT_LOBBY_BGM,
+    servicePick: () => '',
+};
+
 /** The results stings, and how long each runs before the room's music may come back. */
 const STING_SECONDS: Readonly<Record<string, number>> = {
     [RESTAURANT_RESULTS_STING]: RESTAURANT_RESULTS_STING_SECONDS,
@@ -67,8 +83,8 @@ const NOTE_BOB_MS = 900;
 /** How far up the café art's radio set (on its counter) stands over the drawn box's place. */
 const RADIO_SET_LIFT = 7;
 
-export function createRadioLayer(context: KitchenLayerContext, music: RadioMusic): KitchenLayer {
-    return new RadioLayer(context, music);
+export function createRadioLayer(context: KitchenLayerContext, music: RadioMusic, songs: RadioSongs = NO_SONGS): KitchenLayer {
+    return new RadioLayer(context, music, songs);
 }
 
 class RadioLayer implements KitchenLayer {
@@ -89,6 +105,7 @@ class RadioLayer implements KitchenLayer {
     constructor(
         private readonly context: KitchenLayerContext,
         private readonly music: RadioMusic,
+        private readonly songs: RadioSongs,
     ) {
         this.scene = context.scene;
         this.box = this.scene.add.graphics();
@@ -105,7 +122,7 @@ class RadioLayer implements KitchenLayer {
     render(state: KitchenState, _prev: KitchenState, _alpha: number): void {
         if (this.destroyed) return;
         this.lastPhase = state.phase;
-        this.playTrack(radioTrack(state));
+        this.playTrack(radioTrack(state, this.songs.servicePick()));
 
         const grid = gridOf(state);
         if (grid !== this.grid) {
@@ -147,10 +164,11 @@ class RadioLayer implements KitchenLayer {
         if (track === RESTAURANT_LOST_STING) this.afterSting(track);
     }
 
-    /** The café's lobby theme, unless it is already on. */
+    /** The room's song between services (the head chef's pick, or the café's theme), unless it is already on. */
     private lobby(): void {
-        if (this.music.current() !== RESTAURANT_LOBBY_BGM) {
-            void this.music.play(RESTAURANT_LOBBY_BGM, {
+        const track = this.songs.lobbyTrack();
+        if (this.music.current() !== track) {
+            void this.music.play(track, {
                 crossfadeMs: RESTAURANT_RADIO_CROSSFADE_MS,
                 fadeInMs: RESTAURANT_RADIO_CROSSFADE_MS,
             });
@@ -279,7 +297,8 @@ class RadioLayer implements KitchenLayer {
         const chef = state.chefs[this.context.self];
         const near =
             !!chef && cellChebyshev(grid, chefCell(grid, chef), this.cell) <= BALANCE.restaurant.reachCells;
-        const today = !state.radio || state.radio.at === 0;
+        const pick = this.songs.servicePick();
+        const today = state.radio ? state.radio.at === 0 : pick === '' || !isRadioTrack(pick);
         // What the room is actually playing: past the lost sting that is the
         // lobby theme, while `playing` still names the sting the state asked for.
         const playing = this.music.current() ?? this.playing;

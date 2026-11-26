@@ -84,26 +84,38 @@ import type { DayCardText } from './restaurant-day-card.model';
                 line-height: 1.2;
                 text-shadow: inherit;
             }
-            /* The glyph is drawn at 20 design px times the font scale (3 in
-               design space, so 60px) in a 36px box, so its line box is taller
-               than the box. At line-height 1.2 the game font's short content
-               area (0.625 em) then sat 10px below the middle: the day-2
-               question mark, measured in Chromium. 0.625 is the game font's
-               own box (UI_FONT_LINE_HEIGHT), and it centres a Pokemon-MD glyph
-               to within 1px at every font size measured (20 to 60px). The
-               other glyphs are drawn by a fallback face that changes with the
-               platform, so no one number centres those exactly. */
+            /* The day's icon in its gold square. Owner 2026-11-26: the sun
+               overflowed it. The glyph is drawn at 20 design px times the
+               font scale, which the player's text size and a phone's
+               magnification both raise (to 60 and past), while the square
+               was a fixed 36 px, so the glyph outgrew it. Now the square is
+               sized in em of the glyph's own font: 1.8em across, the 36/20
+               it was drawn at a font scale of 1, so it grows with the glyph
+               at every UI scale and keeps the badge's proportions. The glyph
+               sits centered in it (grid, place-items), and overflow is
+               clipped, so a fallback face that draws a glyph larger than its
+               em box (the sun and the umbrella on some platforms) still stays
+               inside the border. Text, so it is crisp at any size.
+
+               line-height 0.625 is the game font's own box
+               (UI_FONT_LINE_HEIGHT), which centers a Pokemon-MD glyph to
+               within 1px at every size measured (20 to 60px); the fallback
+               glyphs change with the platform, so no one number centers
+               those exactly. */
             .glyph {
                 display: inline-grid;
                 place-items: center;
                 flex: none;
-                width: 36px;
-                height: 36px;
+                box-sizing: border-box;
+                width: 1.8em;
+                height: 1.8em;
+                overflow: hidden;
                 border: 2px solid var(--pmd-gold, #f8d030);
                 border-radius: 4px;
                 color: var(--pmd-gold, #f8d030);
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 line-height: 0.625;
+                text-align: center;
             }
             .rule {
                 position: absolute;
