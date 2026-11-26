@@ -440,12 +440,12 @@ async function lobbyStationPoint(
  */
 async function sprintAndClickOnShift(page: Page): Promise<void> {
   const pace: Record<string, ChefPace> = {};
-  pace['keys walk'] = await chefPace(page, { keys: 'ArrowRight' }, false);
-  pace['keys sprint'] = await chefPace(page, { keys: 'ArrowLeft' }, true);
+  pace['keys walk'] = await chefPace(page, 'keys', false);
+  pace['keys sprint'] = await chefPace(page, 'keys', true);
   await installVirtualPad(page);
   try {
-    pace['pad walk'] = await chefPace(page, { stick: 1 }, false);
-    pace['pad sprint'] = await chefPace(page, { stick: -1 }, true);
+    pace['pad walk'] = await chefPace(page, 'stick', false);
+    pace['pad sprint'] = await chefPace(page, 'stick', true);
   } finally {
     await restoreVirtualPad(page);
   }

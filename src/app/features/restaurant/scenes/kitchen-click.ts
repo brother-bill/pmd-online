@@ -75,7 +75,8 @@ export class KitchenClickControl {
     private tries = 0;
 
     private readonly onDown = (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) => {
-        if (over.length > 0 || !isWalkPress(pointer, this.scene.game?.canvas)) return;
+        if (over.length > 0) return this.note(`down: over ${over.length} interactive`);
+        if (!isWalkPress(pointer, this.scene.game?.canvas)) return this.note('down: not the canvas');
         const at = this.worldOf(pointer);
         this.press(at.x, at.y);
     };
@@ -114,6 +115,21 @@ export class KitchenClickControl {
         this.scene.input?.off('pointerupoutside', this.onUp);
     }
 
+    /**
+     * What the last few presses and walk ends did, newest last, for
+     * `__pmdTestApi.restaurantGrid()` (a spec's failure names why a press
+     * walked nowhere). Eight lines at most.
+     */
+    readonly trace: string[] = [];
+
+    private note(line: string): void;
+    private note(line: string, result: boolean): boolean;
+    private note(line: string, result?: boolean): boolean | void {
+        this.trace.push(line);
+        if (this.trace.length > 8) this.trace.shift();
+        return result;
+    }
+
     /** A walk is under way. */
     get walking(): boolean {
         return this.walk.active;
@@ -131,10 +147,10 @@ export class KitchenClickControl {
      */
     press(x: number, y: number): boolean {
         const kitchen = this.host.clickableKitchen();
-        if (!kitchen) return false;
+        if (!kitchen) return this.note(`press (${Math.round(x)},${Math.round(y)}): no service takes a press`, false);
         const grid = gridOf(kitchen.state);
         const cell = kitchenCellAt(grid, x, y, ROOM_CELL_PX);
-        if (cell < 0) return false;
+        if (cell < 0) return this.note(`press (${Math.round(x)},${Math.round(y)}): off the grid`, false);
         // A gripped knife: a press on its board is a stroke, and the knife stays in hand.
         if (this.pointer.gripCell >= 0 && cell === this.pointer.gripCell) {
             this.cancel();
@@ -144,11 +160,12 @@ export class KitchenClickControl {
         }
         const target = kitchenClickTarget(grid, cell);
         const at = kitchen.ownChef();
-        if (!target || !at) return false;
+        if (!target || !at) return this.note(`press cell ${cell}: no target or no chef`, false);
         this.settling = null;
         this.tries = 0;
         const plan = this.walk.start(grid, at, target);
         this.downOn = target.kind === 'station' ? target.cell : -1;
+        this.note(`press cell ${cell}: ${target.kind} ${target.cell} from (${at.x},${at.y}) → ${plan ? `goal ${plan.goal}, ${plan.cells.length} cells` : 'unreachable'}`);
         if (!plan) {
             this.hideMarker();
             return false;
@@ -168,6 +185,7 @@ export class KitchenClickControl {
         if (this.settling) return this.settle(kitchen, nowMs);
         if (!this.walk.active) return null;
         if (this.host.clickableKitchen() !== kitchen) {
+            this.note('walk dropped: the service stopped taking presses');
             this.cancel();
             return null;
         }
@@ -180,6 +198,7 @@ export class KitchenClickControl {
         if (result.kind === 'walk') return result;
         this.hideMarker();
         const target = result.target;
+        this.note(`walk ${result.kind} at (${at.x},${at.y})`);
         // Arrived, or held short (a station in reach anyway is still used, as
         // the square's walk-ups are): either way the use waits for the machine.
         if (target.kind === 'station') this.settling = { target, until: nowMs + SETTLE_MS, tries: this.tries };
@@ -197,6 +216,7 @@ export class KitchenClickControl {
         const state = kitchen.state;
         const chef = state.chefs[kitchen.self];
         if (!chef || this.host.clickableKitchen() !== kitchen || nowMs > settling.until) {
+            this.note('use dropped: the machine never stood the chef still in time');
             this.settling = null;
             return null;
         }
@@ -204,15 +224,20 @@ export class KitchenClickControl {
         this.settling = null;
         const grid = gridOf(state);
         if (cellChebyshev(grid, chefCell(grid, chef), settling.target.cell) <= BALANCE.restaurant.reachCells) {
+            this.note(`use station ${settling.target.cell} from (${chef.x},${chef.y})`);
             this.use(kitchen, settling.target);
         } else if (settling.tries < RETRIES && this.walk.start(grid, chef, settling.target)) {
+            this.note(`short at (${chef.x},${chef.y}): walking the rest`);
             this.tries = settling.tries + 1;
+        } else {
+            this.note(`short at (${chef.x},${chef.y}): given up`);
         }
         return null;
     }
 
     /** Drop the walk (a key, the stick, a dialog): the chef stands where the next move read leaves it. */
     cancel(): void {
+        if (this.walk.active || this.settling) this.note('walk canceled');
         this.walk.cancel();
         this.settling = null;
         this.hideMarker();

@@ -118,6 +118,7 @@ import {
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { KitchenLayer, KitchenLayerContext } from './kitchen-layers';
 import type { KitchenGrid } from '../lib/kitchen/kitchen-grid';
+import { isChefWay } from '../lib/kitchen/kitchen-grid';
 import { drawStationArt } from './stations/station-art';
 import { createStationsLayer } from './stations';
 import { createCustomersLayer } from './customers';
@@ -2468,8 +2469,9 @@ export class RestaurantScene extends DistrictScene {
      * sees it (`kitchen-click.ts`), so a spec can put a real press on a
      * station: the grid's width and height in cells, the room's cell size in
      * world px, every station with its cell, kind, crate and what it holds,
-     * and where the click walk under way ends (-1 for none). Null with no
-     * service on screen.
+     * where the click walk under way ends (-1 for none), the floor a chef
+     * may stand on (`way`, one character a cell) and the click walk's last
+     * few presses and ends (`clickTrace`). Null with no service on screen.
      */
     debugRestaurantGrid(): {
         w: number;
@@ -2477,6 +2479,8 @@ export class RestaurantScene extends DistrictScene {
         cellPx: number;
         stations: { c: number; kind: string; crate: string; holds: number[] }[];
         walkGoal: number;
+        way: string;
+        clickTrace: string[];
     } | null {
         const state = this.kitchen?.state;
         if (!state) return null;
@@ -2492,6 +2496,9 @@ export class RestaurantScene extends DistrictScene {
                 holds: [...(state.cells[at]?.holds ?? [])],
             })),
             walkGoal: this.clickControl.goal,
+            // One character a cell, row by row: '.' a chef may stand there, '#' not (`isChefWay`).
+            way: grid.kinds.map(kind => (isChefWay(kind) ? '.' : '#')).join(''),
+            clickTrace: [...this.clickControl.trace],
         };
     }
 
