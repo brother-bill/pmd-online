@@ -102,4 +102,35 @@ They are SwiftShader pictures from the fleet box, not a GPU.
 
 ## Pictures
 
-PICTURES_PLACEHOLDER
+The Forest, a new player's yard, the camera's start distance, 1280×720
+under SwiftShader on the fleet box (4 CPUs, heavily loaded: 8 to 20
+minutes a shot). Before is `main` at d376e5d58, after is this branch, each
+an e2e build served apart (`--preset`, `--size`, the frozen film clock, so
+the wind and the fire stand at the same instant in both). Each pair is
+before on the left, after on the right, in [`fidelity/`](fidelity/).
+
+| preset | day | night |
+|---|---|---|
+| High | ![High, day](fidelity/camp-3d-forest-day-start-before-after.jpg) | ![High, night](fidelity/camp-3d-forest-night-start-before-after.jpg) |
+LOW_ROWS
+
+What to look at:
+
+- **The yard's dirt** carries grit and a varied color under the models,
+  where it was a smooth wash. The pebbles lift the dirt a little; their
+  share (`groundDetail.grit.pebbles`, 0.18) is the lever if a GPU set reads
+  them as too bright.
+- **The lawn** is greener and less washed at the tips.
+- **The trees**: the procedural conifer at the top left sits darker,
+  beside the dark model conifers, where it read lime.
+- **At night** the moonlit conifers no longer glow at every edge (the
+  rim), and the dirt round the fire reads grayer under the moon.
+
+Retake on a GPU:
+
+```bash
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> forest --gpu --time=day
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> forest --gpu --time=night
+node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> forest --gpu --preset=low --time=day
+```
+
