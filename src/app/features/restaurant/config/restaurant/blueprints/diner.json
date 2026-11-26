@@ -51,7 +51,7 @@
     "service": {
         "seconds": 210,
         "stars": [255, 600, 1030],
-        "starDishes": [5, 10, 15]
+        "starDishes": [5, 10, 16]
     },
     "unlockLevel": 0,
     "defaultMenu": ["apple_slices", "oran_stew", "sitrus_sizzle"]
