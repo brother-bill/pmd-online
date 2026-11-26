@@ -190,7 +190,10 @@ export class HubWorldPlayer {
         // 'worldstep' is `Phaser.Physics.Arcade.Events.WORLD_STEP`, emitted
         // after every fixed step with its length in seconds.
         const world = this.scene.physics?.world;
-        if (typeof world?.on === 'function') this.lifetime.listen(world, 'worldstep', (stepSeconds: number) => this.clampSteerStep(stepSeconds));
+        if (typeof world?.on === 'function') this.lifetime.listen(world, 'worldstep', (stepSeconds: number) => {
+            this.restoreWalledVelocity();
+            this.clampSteerStep(stepSeconds);
+        });
 
         // Mark as initialized
         this.isInitialized = true;
@@ -334,6 +337,13 @@ export class HubWorldPlayer {
      */
     private steerSpeed = 0;
 
+    /**
+     * The velocity this frame's input asked for, world px a second: what
+     * `update` gave the body, kept so `restoreWalledVelocity` can give an
+     * axis back after a wall stopped it mid-frame. Zero standing or locked.
+     */
+    private readonly intended = { x: 0, y: 0 };
+
     private update(time?: number, delta?: number) {
         if (!this.isInitialized) return;
         // Texture eviction can precede GameObject destruction during a handoff.
@@ -352,6 +362,8 @@ export class HubWorldPlayer {
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
             this.velocity.x = 0;
             this.velocity.y = 0;
+            this.intended.x = 0;
+            this.intended.y = 0;
             this.shadow.setPosition(this.sprite.x, this.sprite.y);
             if (Date.now() >= this.oneShotAnimUntil) this.setIdle();
             return;
@@ -420,6 +432,8 @@ export class HubWorldPlayer {
 
         // Apply velocity
         body.setVelocity(this.velocity.x * speed, this.velocity.y * speed);
+        this.intended.x = this.velocity.x * speed;
+        this.intended.y = this.velocity.y * speed;
         this.lastPace = Math.hypot(this.velocity.x, this.velocity.y) * speed;
 
         // Update shadow position
@@ -458,6 +472,44 @@ export class HubWorldPlayer {
             ? { x: body.position.x - body.prevFrame.x, y: body.position.y - body.prevFrame.y }
             : { x: 0, y: 0 };
         return { x: this.sprite.x + moved.x, y: this.sprite.y + moved.y };
+    }
+
+    /**
+     * After each physics step: give back an axis a wall stopped, so the next
+     * step of the same frame walks the way the player is still asking.
+     *
+     * Arcade zeroes a body's velocity on the axis it separates it from a wall
+     * (bounce 0), and this walker only sets its velocity once a frame, in
+     * `update`, after the world has stepped. At 60fps that is one step a
+     * frame and nobody can tell. On a slow frame it is many: at 4fps (a CI
+     * runner, a struggling phone) ~15 steps, and the first one that touched
+     * the wall left the rest of the frame walking along it with the other
+     * axis dead. Holding up-left along the square's fences, the walker slid
+     * 55px a frame past the Kecleon stall's 24px mouth instead of turning
+     * into it once clear of the fence, and on along the fences out to the
+     * map's corner (e2e nightly run 45897384232, kecleon-brothers parked at
+     * (8,0)). Restored here, every step pushes the way a 60fps step does: a
+     * wall still stops the axis (it is separated again next step), and an
+     * opening is taken the step it appears.
+     *
+     * Only an axis Arcade says was blocked or touched, and only back to what
+     * input asked for: a velocity something else stopped (`Body.reset`, a
+     * cutscene) is left alone, and so is a step nothing touched.
+     */
+    private restoreWalledVelocity(): void {
+        if (!this.isInitialized) return;
+        const body = this.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
+        const v = body?.velocity;
+        if (!body || !v) return;
+        const hit = (a: boolean | undefined, b: boolean | undefined) => a === true || b === true;
+        const blocked = body.blocked;
+        const touching = body.touching;
+        const walledX = this.intended.x !== 0 && v.x === 0 &&
+            hit(blocked?.left || blocked?.right, touching?.left || touching?.right);
+        const walledY = this.intended.y !== 0 && v.y === 0 &&
+            hit(blocked?.up || blocked?.down, touching?.up || touching?.down);
+        if (!walledX && !walledY) return;
+        body.setVelocity(walledX ? this.intended.x : v.x, walledY ? this.intended.y : v.y);
     }
 
     /**
