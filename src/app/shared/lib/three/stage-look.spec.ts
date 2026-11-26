@@ -78,7 +78,7 @@ describe('StageLightRig', () => {
         rig.dispose();
     });
 
-    it('lights a room-shaped row: no sun, a window key, a flat fill, no fog, ACES on the renderer', () => {
+    it('lights a room-shaped row: no sun, a window key, a flat fill, no fog, the graded ACES on the renderer', () => {
         const window: StageLightRow = {
             key: 0xffe4b0, keyIntensity: 2.2, keyFrom: { x: -3, y: 6, z: 5 },
             fillSky: 0xfff1d2, fillGround: 0xfff1d2, fillIntensity: 2.4, exposure: 0.9,
@@ -94,7 +94,7 @@ describe('StageLightRig', () => {
         expect(rig.fill.color.equals(rig.fill.groundColor)).toBe(true);
         const renderer = { toneMapping: THREE.NoToneMapping as THREE.ToneMapping, toneMappingExposure: 1 };
         rig.applyTo(renderer);
-        expect(renderer).toEqual({ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.9 });
+        expect(renderer).toEqual({ toneMapping: THREE.CustomToneMapping, toneMappingExposure: 0.9 });
         rig.follow({ x: 1, y: 0, z: 2 }, 10);
         expect(rig.key.target.position.toArray()).toEqual([1, 0, 2]);
         expect(rig.key.position.distanceTo(rig.key.target.position)).toBeCloseTo(10, 9);

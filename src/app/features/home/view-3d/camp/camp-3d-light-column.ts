@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { CampBiomeLightColumn } from '../../config/camp-biome.config';
+import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 import { mixByTime, type CampTimeBlend } from './camp-time-of-day';
 
 /**
@@ -47,6 +48,7 @@ void main() {
     float shimmer = 0.9 + 0.1 * sin(h * 40.0 - uTime * 1.7);
     float a = core * rise * shimmer * uStrength;
     gl_FragColor = vec4(uColor * a, a);
+    #include <tonemapping_fragment>
 }
 `;
 
@@ -63,14 +65,16 @@ export class CampLightColumn {
                 uColor: { value: new THREE.Color(config.colour) },
                 uStrength: { value: config.strength.golden },
                 uTime: { value: 0 },
+                ...stageGradeUniforms(),
             },
+            // Off the curve as it always was, but graded by the time of day as an additive glow is (stage-grade.ts).
+            defines: stageGradeDefines({ noCurve: true, additive: true }),
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,
             transparent: true,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
             side: THREE.DoubleSide,
-            toneMapped: false,
             fog: false,
         });
         this.mesh = new THREE.Mesh(geometry, material);

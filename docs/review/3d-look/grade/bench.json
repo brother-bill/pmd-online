@@ -1,0 +1,125 @@
+{
+    "note": "house room bench, SwiftShader on the fleet box (4 CPUs), Phaser parked, three 3 s runs a preset (probe-3d-look.cjs PROBE_PRESETS= PROBE_BENCH=low,medium PROBE_VIEWS=house). before = main at a264f9034, after = this branch. Alternated before, after, before, after on a quiet box (2026-11-26). The camp's Medium bench drew 1 call at 0-3 fps on BOTH builds (a SwiftShader stall of the harness, not this change), so it is left out; the camp's Low bench is in results.json beside the captures.",
+    "runs": [
+        {
+            "build": "before",
+            "pass": 1,
+            "preset": "low",
+            "fps": [
+                40,
+                43.3,
+                43.3
+            ],
+            "drawCalls": 22,
+            "bufferPx": {
+                "width": 480,
+                "height": 270
+            }
+        },
+        {
+            "build": "before",
+            "pass": 1,
+            "preset": "medium",
+            "fps": [
+                23.3,
+                23.7,
+                22
+            ],
+            "drawCalls": 27,
+            "bufferPx": {
+                "width": 640,
+                "height": 360
+            }
+        },
+        {
+            "build": "after",
+            "pass": 1,
+            "preset": "low",
+            "fps": [
+                42.3,
+                43,
+                43.3
+            ],
+            "drawCalls": 22,
+            "bufferPx": {
+                "width": 480,
+                "height": 270
+            }
+        },
+        {
+            "build": "after",
+            "pass": 1,
+            "preset": "medium",
+            "fps": [
+                25.4,
+                24.3,
+                23.7
+            ],
+            "drawCalls": 27,
+            "bufferPx": {
+                "width": 640,
+                "height": 360
+            }
+        },
+        {
+            "build": "before",
+            "pass": 2,
+            "preset": "low",
+            "fps": [
+                40,
+                44,
+                44.7
+            ],
+            "drawCalls": 22,
+            "bufferPx": {
+                "width": 480,
+                "height": 270
+            }
+        },
+        {
+            "build": "before",
+            "pass": 2,
+            "preset": "medium",
+            "fps": [
+                26.7,
+                23,
+                23
+            ],
+            "drawCalls": 27,
+            "bufferPx": {
+                "width": 640,
+                "height": 360
+            }
+        },
+        {
+            "build": "after",
+            "pass": 2,
+            "preset": "low",
+            "fps": [
+                39.3,
+                41,
+                42.3
+            ],
+            "drawCalls": 22,
+            "bufferPx": {
+                "width": 480,
+                "height": 270
+            }
+        },
+        {
+            "build": "after",
+            "pass": 2,
+            "preset": "medium",
+            "fps": [
+                25.3,
+                22.5,
+                21.7
+            ],
+            "drawCalls": 27,
+            "bufferPx": {
+                "width": 640,
+                "height": 360
+            }
+        }
+    ]
+}

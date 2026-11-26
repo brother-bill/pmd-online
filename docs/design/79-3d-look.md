@@ -929,3 +929,134 @@ the same box).
 
 **Cost.** The room's chunk measures 175,314 B gzip (174,791 B before,
 +523 B), under its 176,128 B cap. No cap was raised.
+
+## §13 One time-of-day grade, in the tone curve
+
+Added by automated job 7052 (2026-11-26), a sibling ticket of #4819 (§2.8:
+"unlit materials miss the time-of-day grade"). Before it, the time of day
+reached a surface three different ways: the lights (lit surfaces), a
+per-view sprite tint (the camp's `actorTint` on the snow and the
+particles, the room's `tint` on its effects and ambience) and nothing at
+all (the sky, the water, the fire, the light column, the glows). The post
+chain's `OutputPass` drew everything at High through one curve, Low drew
+each program through its own or none, so the two presets disagreed too.
+
+**What changed.**
+
+- **`shared/lib/three/stage-grade.ts`**: the grade is three's
+  `CustomToneMapping`. `installStageGrade` replaces the stub in
+  `ShaderChunk.tonemapping_pars_fragment` with the rig's ACES followed by a
+  TINT, a SATURATION and a LIFT. Every program that includes
+  `tonemapping_fragment` takes it, and so does the post chain's
+  `OutputPass` (`CUSTOM_TONE_MAPPING`), where the curve runs at High and
+  Ultra. Low has no chain, and each program grades itself by the same
+  function. The lake and the Colosseum keep plain ACES and never call it.
+- **One uniform, `pmdGrade`** (a struct: `tintOffset`, `saturationOffset`,
+  `lift`). Built-in materials get it through `THREE.ShaderLib` (three
+  clones those uniforms per program, and a plain-object value is cloned
+  by reference, so every program reads the one `STAGE_GRADE`). A
+  `ShaderMaterial` spreads `stageGradeUniforms()`; the chain puts it on
+  its `OutputPass`. Each member is its offset from no grade, so a program
+  that never received it draws plain ACES, never black.
+- **Two defines** for what is not lit through the curve:
+  `PMD_GRADE_NO_CURVE` (an unlit layer authored in display values, which
+  took no curve on Low before: the snow, the flames, the embers, the light
+  column, the window's shaft, the room's lamp glow) takes the grade
+  without ACES; `PMD_GRADE_ADDITIVE` (the embers, the light column, the
+  shaft, the sun patch, the door spill, the lamp glows) drops the lift's
+  offset, which would add the lift once per layer. The grade is linear
+  after the curve, so it commutes with a normal blend, and with an
+  additive one without the offset (`stage-grade.spec.ts`).
+- **A tint is a hue.** It is held to a luminance of 1 before it
+  multiplies, so a grade moves the color and never the brightness the
+  rows' exposure sets. That kept the night's floor (§2, 2026-11-20) a
+  property of the lights.
+- **The rig carries it.** `StageLightRow.grade` (absent: neutral), blended
+  with the rows (tint and lift in sRGB, saturation linearly:
+  `blendStageGrade`). `applyTo` sets the graded curve; `applyGrade`, before
+  every draw, writes the exposure and the grade (the uniform is one per
+  page, and the view that draws is the one it speaks for) and leaves the
+  curve alone, so a look probe's `toneCurve` switch holds (`aces` is now
+  the grade switched off).
+- **The camp**: each biome row in `camp-biome.config.ts` (and the slice's
+  rows in `CAMP_3D.look.times`, the Forest's and the Garden's) gained its
+  `grade`. Day near neutral, golden hour warm and richer with warm blacks,
+  the night grayer and a little cool with blue blacks. `actorTint` is gone,
+  and with it the snow's `setTint` and the tint handed to the splash, the
+  sparkles and the emotes. The lamp glow's local tint on an actor
+  (`Camp3dLights.actorTint`) stays.
+- **The room**: `HOME_3D.lighting.grade` (`day`, `dusk`, `night`), blended
+  by the hour (`home3dGradeBlend`: the night as it comes in, the sunset
+  while it is still day), the same rows indoors and in the yard, milder
+  than the camp's night because the lamps carry a room by night. The
+  room's `tint` on the emote particles, the sparkles and the ambience is
+  gone. The yard's town tint on the unlit sign and house stays: it is
+  their light, not a grade.
+- **The CPU twin**: `acesFilmic(colour, exposure, grade)` ends in
+  `gradeColour`. `card-model-shading.spec.ts` passes each rig's grade (the
+  room at each hour row) and holds the same 0.8–1.25 bound;
+  `camp-3d-look.spec.ts`'s night floor reads the graded curve.
+- **Kept out**: the hover outline, the editor's cursor, the dig target
+  and the exit wash (UI and wayfinding marks), and the post chain's
+  restore pass (the backdrop).
+
+**Tuning against the night's floor.** The first night grades (a cooler
+tint and a lift near sRGB 0x070b18) lifted the house at deep night by
+about 5 levels of 255, and the Snow's dusk, only 3.03 levels over its
+night, fell under it. Two causes, both measured with the spec's own
+model: a lift adds most where the picture is darkest, and a cool tint on
+moonlit (already blue) light adds luminance even when it is neutral on
+gray. The shipped night grades are milder: a light cool tint, the
+saturation down to 0.76–0.86, and a lift whose luminance is no higher
+than golden hour's, so the fall from golden hour to night has no rise.
+The Snow's night takes no lift and the faintest tint, its blue the
+moon's own.
+
+**Captures** (`docs/review/3d-look/grade/`, 640×360 under SwiftShader,
+`PROBE_VIEWS=camp,house PROBE_PRESETS=high,low PROBE_PLAN=shipped
+PROBE_COMPARE=<before raw>`; before is `main` at a264f9034). The pairs are
+`camp-{high,low}-{day,golden,night}-before-after.jpg` and
+`house-{high,low}-{day,night}-before-after.jpg`. The camp's framing in the
+probe follows the wall clock (the same build framed it at cellPx 31.9 at
+02:00 and 34.5 at 03:00 and 05:00), so the committed camp pairs were taken
+for both builds back to back.
+
+| view · preset · time | ring L | ring S | crate L | sprite L | spread |
+|---|---|---|---|---|---|
+| camp · High · day | 188.7 → 188.8 | 0.41 → 0.41 | 88.1 → 88.1 | 103.1 → 103.1 | 0.398 → 0.398 |
+| camp · High · golden | 151.5 → 152.0 | 0.57 → 0.64 | 71.1 → 73.1 | 76.8 → 79.8 | 0.452 → 0.440 |
+| camp · High · night | 184.8 → 184.5 | 0.35 → 0.24 | 112.7 → 113.9 | 79.3 → 82.2 | 0.286 → 0.275 |
+| camp · Low · golden | 159.0 → 158.6 | 0.64 → 0.71 | 59.8 → 61.8 | 79.8 → 82.7 | 0.677 → 0.647 |
+| camp · Low · night | 144.4 → 144.5 | 0.29 → 0.17 | 39.0 → 40.5 | 55.9 → 58.7 | 0.810 → 0.776 |
+| house · High · night | 101.2 → 101.8 | 0.66 → 0.51 | 62.3 → 64.5 | 79.9 → 84.1 | 0.495 → 0.456 |
+| house · Low · night | 102.3 → 102.9 | 0.65 → 0.50 | 58.4 → 60.6 | 73.3 → 78.1 | 0.324 → 0.307 |
+
+- **Day is unchanged** in both views at both presets (the Forest's and the
+  room's day grades are neutral). The house at day matches too.
+- **Brightness held**: the floor and ground rings move by under one
+  level of 255 at every row, which is the tint holding its luminance.
+- **What moves is the saturation.** The golden ground richens (+0.07 of
+  HSV saturation), the night grays (−0.11 in the camp, −0.15 on the
+  room's floor). The night's fall comes mostly from the lift and the cool
+  tint on near-gray moonlit ground, where HSV saturation is touchy; the
+  saturation setting itself is 0.88 (camp) and 0.92 (room). A first set of
+  grades (golden 1.08 with a deeper warm tint, night 0.82) moved the golden
+  ground twice as far (+0.14); the shipped rows are the milder ones.
+- **The spread narrows** a little at golden hour and at night, at both
+  presets (0.01–0.04), because the lift and the gray night pull the dark
+  models and the sprites up toward the ground they stand on. That is the
+  direction #4819 wants, and small.
+
+**Bench** (`docs/review/3d-look/grade/bench.json`, the house room under
+SwiftShader at 640×360, Phaser parked, three 3 s runs a preset, before
+and after alternated twice): Low 42.2 and 42.9 fps before, 42.9 and 40.9
+after; Medium 23.0 and 24.2 before, 24.5 and 23.2 after. The ranges
+overlap on this box. Low stays above Auto's 38 fps step-down (doc 67
+§9.1). Draw calls are unchanged (22 and 27). The camp's Medium bench drew
+one call at 0–3 fps on both builds, a stall of the harness under
+SwiftShader rather than this change, so it is not a reading.
+
+**Cost.** The room's chunk measures 176,087 B gzip (175,314 B before,
++773 B), under its 176,128 B cap: the GLSL is written tight and the
+grade's blend reuses the rig's `blendRowColour` / `blendRowNumber`. The
+camp's chunk stays under its cap. No cap was raised.

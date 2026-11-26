@@ -92,7 +92,7 @@ function campColours(): Record<string, Record<string, number[]>> {
     const times = { day: 'day', golden: 'golden', night: 'night', dusk: { day: 0, golden: 0.5, night: 0.5 } } as const;
     for (const [name, time] of Object.entries(times)) {
         look.setTime(time);
-        out[name] = colours(scene, { actorTint: look.actorTint, uRim: uniforms.uRim.value });
+        out[name] = colours(scene, { gradeTint: look.rig.grade.tintOffset, gradeLift: look.rig.grade.lift, uRim: uniforms.uRim.value });
     }
     look.dispose();
     return out;

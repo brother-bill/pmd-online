@@ -4,6 +4,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { patchProgram } from '../../../../shared/lib/three/card-lighting';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { home3dDoorway, type Home3dShell } from './home-3d-layout';
+import { gradeMaterial, stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * The room's cutaway dressing (owner 2026-11-04, the "indoor base building
@@ -185,7 +186,9 @@ function shaftGeometry(window: readonly THREE.Vector3[], floor: readonly THREE.V
 
 function shaftMaterial(colour: number): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
-        uniforms: { colour: { value: new THREE.Color(colour) }, strength: { value: 1 } },
+        uniforms: { colour: { value: new THREE.Color(colour) }, strength: { value: 1 }, ...stageGradeUniforms() },
+        // The time of day's grade, as an additive glow off the curve takes it (`stage-grade.ts`).
+        defines: stageGradeDefines({ noCurve: true, additive: true }),
         vertexShader: `
             attribute float alpha;
             varying float vAlpha;
@@ -199,6 +202,7 @@ function shaftMaterial(colour: number): THREE.ShaderMaterial {
             varying float vAlpha;
             void main() {
                 gl_FragColor = vec4(colour * strength * vAlpha * vAlpha, 1.0);
+                #include <tonemapping_fragment>
             }`,
         transparent: true,
         depthWrite: false,
@@ -571,10 +575,11 @@ export function buildHome3dDiorama(
     group.add(caster);
     const patchMap = home3dSoftPatchTexture();
     textures.push(patchMap);
-    const patchMaterial = new THREE.MeshBasicMaterial({
+    // Additive: the grade's tint and saturation, never its lift offset once more over the floor (`stage-grade.ts`).
+    const patchMaterial = gradeMaterial(new THREE.MeshBasicMaterial({
         color: win.shaftColour, transparent: true, opacity: win.patchAlpha, alphaMap: patchMap,
         depthWrite: false, blending: THREE.AdditiveBlending,
-    });
+    }), { additive: true });
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), patchMaterial);
     patch.name = 'home-3d-sun-patch';
     patch.rotation.x = -Math.PI / 2;
@@ -592,9 +597,9 @@ export function buildHome3dDiorama(
     glow.position.set(lanternX, jamb.h + plate + lantern.h / 2, lipZ);
     group.add(glow);
     const { spill } = door;
-    const spillMaterial = new THREE.MeshBasicMaterial({
+    const spillMaterial = gradeMaterial(new THREE.MeshBasicMaterial({
         transparent: true, alphaMap: patchMap, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
+    }), { additive: true });
     const spillGeometry = new THREE.PlaneGeometry(cell * spill.w, cell * spill.d);
     const spillUv = spillGeometry.getAttribute('uv');
     for (let i = 0; i < spillUv.count; i++) spillUv.setY(i, 0.5 + spillUv.getY(i) / 2);

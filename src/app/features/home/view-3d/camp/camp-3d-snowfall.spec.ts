@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { campBiome } from '../../config/camp-biome.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
+import { STAGE_GRADE, STAGE_GRADE_NO_CURVE, STAGE_GRADE_UNIFORM } from '../../../../shared/lib/three/stage-grade';
 import { CampSnowfall, snowfallShare } from './camp-3d-snowfall';
 
 /** The Snow's falling snow (doc 67 §14.5): one draw, thinned by the setting, stilled by reduced motion. */
@@ -33,7 +34,7 @@ describe('CampSnowfall', () => {
         snow.dispose();
     });
 
-    it('follows the pivot on the clock it is given (reduced motion gives 0), dims with the night tint and sizes to the viewport', () => {
+    it('follows the pivot on the clock it is given (reduced motion gives 0), takes the grade in the curve and sizes to the viewport', () => {
         const snow = new CampSnowfall(config);
         const u = snow.points.material.uniforms;
         snow.step(new THREE.Vector3(3, 1, 4), 12.5);
@@ -41,9 +42,11 @@ describe('CampSnowfall', () => {
         expect(u['uTime'].value).toBe(12.5);
         snow.step(new THREE.Vector3(3, 1, 4), 0);
         expect(u['uTime'].value).toBe(0);
-        snow.setTint(new THREE.Color(0.5, 0.5, 0.5));
-        const lit = new THREE.Color(config.colour);
-        expect((u['uColor'].value as THREE.Color).r).toBeCloseTo(lit.r * 0.5, 6);
+        // Its own colour: the time of day grades it in the curve, never a tint of its own.
+        expect((u['uColor'].value as THREE.Color).getHex()).toBe(new THREE.Color(config.colour).getHex());
+        expect(u[STAGE_GRADE_UNIFORM]!.value).toBe(STAGE_GRADE);
+        expect(snow.points.material.defines).toHaveProperty(STAGE_GRADE_NO_CURVE);
+        expect(snow.points.material.fragmentShader).toContain('#include <tonemapping_fragment>');
         snow.setViewport(540, 35);
         expect(u['uPxPerWorld'].value).toBeCloseTo(540 / (2 * Math.tan((35 * Math.PI) / 360)), 6);
         snow.dispose();

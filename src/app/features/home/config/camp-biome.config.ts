@@ -22,7 +22,8 @@ import type { CampId } from '../../../shared/config/terrain-registry';
  *   scattered rocks' size and colour (`rockScale`, `rockColour`, `moss`).
  * - `grass`: the share of `CAMP_3D.blades.count` the camp grows, and how
  *   its blades look (`CampBiomeGrass`), absent no lawn at all.
- * - `look`: the light, sky and fog per time of day (`camp-3d-look.ts`).
+ * - `look`: the light, sky, fog and grade per time of day
+ *   (`camp-3d-look.ts`; the grade is `stage-grade.ts`'s, in the tone curve).
  *
  * Deliberately free of three.js, like `camp-3d.config.ts`.
  */
@@ -89,7 +90,7 @@ export interface CampBiomeLightColumn {
  * `lowShare` of them on Low and none on the software row; in a box `half`
  * units each way round the camera's pivot and `height` tall; each flake
  * `size` world units across, falling `speed` units a second; `colour` is
- * sRGB hex, dimmed at night with the sprites.
+ * sRGB hex, graded by the time of day in the curve as everything else is.
  */
 export interface CampBiomeSnowfall {
     readonly count: number;
@@ -650,10 +651,18 @@ const CAVESTOP: CampBiome = {
     look: {
         // A cooler, deeper sky over the hollow and a darker bounce off the
         // rock; golden hour warm, but grayer than the Forest's over the slate.
+        // Graded the same way: a cool, slightly gray day, a muted golden hour
+        // and a gray night with deep blue blacks in the hollow.
         times: {
-            day: { ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf },
-            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x8a7050, horizon: 0xd4c6b8 },
-            night: CAMP_3D.look.times.night,
+            day: {
+                ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf,
+                grade: { tint: 0xf8fbff, saturation: 0.96, lift: 0x020304 },
+            },
+            golden: {
+                ...CAMP_3D.look.times.golden, hemiGround: 0x8a7050, horizon: 0xd4c6b8,
+                grade: { tint: 0xfff2e4, saturation: 1.0, lift: 0x0a0807 },
+            },
+            night: { ...CAMP_3D.look.times.night, grade: { tint: 0xe4eaf8, saturation: 0.84, lift: 0x020307 } },
         },
         fog: CAMP_3D.look.fog,
     },
@@ -763,10 +772,21 @@ const SPRING: CampBiome = {
     look: {
         // Cool and misty: a blue-green bounce off the teal, a paler horizon,
         // the fog closer; golden hour a pale warm mist, still green underfoot.
+        // The grade keeps the mist: a faint teal over the day with soft
+        // blacks, a pale golden hour, a teal-blue night.
         times: {
-            day: { ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8 },
-            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4 },
-            night: { ...CAMP_3D.look.times.night, hemiGround: 0x3e6470, horizon: 0x16283c },
+            day: {
+                ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8,
+                grade: { tint: 0xf2fff8, saturation: 0.97, lift: 0x030806 },
+            },
+            golden: {
+                ...CAMP_3D.look.times.golden, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4,
+                grade: { tint: 0xfff4e6, saturation: 1.02, lift: 0x0a0a07 },
+            },
+            night: {
+                ...CAMP_3D.look.times.night, hemiGround: 0x3e6470, horizon: 0x16283c,
+                grade: { tint: 0xdaeeff, saturation: 0.86, lift: 0x010408 },
+            },
         },
         fog: { nearCap: 16, nearOfDraw: 0.3, farOfDraw: 0.95 },
     },
@@ -858,25 +878,31 @@ const SNOW: CampBiome = {
         // Cold and bright: a white sun, a strong blue bounce off the snow,
         // the exposure held down so the field keeps its shading; at night a
         // bluer moon and fill, the snow the night's brightest ground. Golden
-        // hour is a rose alpenglow.
+        // hour is a rose alpenglow. The grade: a cold day, a rose golden
+        // hour, and a gray night with no lift, whose blue is the moon's own
+        // (the snow's dusk sits closest to its night: a bluer grade or a
+        // lift would lift the night past it, `camp-3d-look.spec.ts`).
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
                 sun: 0xf6f8ff, sunIntensity: 2.6, elevationDeg: 42,
                 hemiSky: 0xd4e4fa, hemiGround: 0xa8b8cc, horizon: 0xdce6f0, zenith: 0x6f9edc, sunGlow: 0x5a6070,
                 exposure: 0.82, rim: 0xe6f0ff, rimStrength: 0.3,
+                grade: { tint: 0xf6f8ff, saturation: 0.98, lift: 0x000000 },
             },
             golden: {
                 ...CAMP_3D.look.times.golden,
                 sun: 0xffba84, sunIntensity: 2.9,
                 hemiSky: 0xc4cce6, hemiGround: 0xaa96a0, horizon: 0xecc8bc, zenith: 0x7f9ed0, exposure: 0.92,
+                grade: { tint: 0xffece6, saturation: 1.03, lift: 0x0c0608 },
             },
             night: {
                 ...CAMP_3D.look.times.night,
                 sun: 0x9cb6ff, sunIntensity: 2.0,
                 hemiSky: 0x6e8ccc, hemiGround: 0x546684, hemiIntensity: 1.6,
                 horizon: 0x1c2a4c, zenith: 0x0a1634, sunGlow: 0x3a4c80, exposure: 1.2,
-                rim: 0x88a4ff, actorTint: 0x9aaad8,
+                rim: 0x88a4ff,
+                grade: { tint: 0xf4f6ff, saturation: 0.85, lift: 0x000000 },
             },
         },
         fog: { nearCap: 20, nearOfDraw: 0.35, farOfDraw: 1.0 },
@@ -1119,14 +1145,17 @@ const CLIFF: CampBiome = {
     water: CAMP_3D.water,
     lightColumn: null,
     look: {
-        // High and open: a clear blue sky, the haze pushed far out.
+        // High and open: a clear blue sky, the haze pushed far out. The
+        // grade is the clearest: a richer day, the Forest's golden hour, a
+        // crisp night that keeps more of its colour.
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
                 horizon: 0xcfe4f6, zenith: 0x4f8ee0,
+                grade: { tint: 0xffffff, saturation: 1.04, lift: 0x000000 },
             },
-            golden: CAMP_3D.look.times.golden,
-            night: CAMP_3D.look.times.night,
+            golden: { ...CAMP_3D.look.times.golden, grade: { tint: 0xfff0e0, saturation: 1.05, lift: 0x0a0605 } },
+            night: { ...CAMP_3D.look.times.night, grade: { tint: 0xe0e8ff, saturation: 0.9, lift: 0x020308 } },
         },
         fog: { nearCap: 40, nearOfDraw: 0.6, farOfDraw: 1.3 },
     },
@@ -1246,11 +1275,18 @@ const CANYON: CampBiome = {
     lightColumn: null,
     look: {
         // A warm dry light, a pale hot sky; golden hour the reddest of the
-        // camps, its bounce off the sandstone.
+        // camps, its bounce off the sandstone. The grade: a warm day, the
+        // warmest and richest golden hour, a night still warm in its blacks.
         times: {
-            day: { ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8 },
-            golden: { ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a },
-            night: CAMP_3D.look.times.night,
+            day: {
+                ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8,
+                grade: { tint: 0xfffaf2, saturation: 1.03, lift: 0x040200 },
+            },
+            golden: {
+                ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a,
+                grade: { tint: 0xffe8d0, saturation: 1.06, lift: 0x100804 },
+            },
+            night: { ...CAMP_3D.look.times.night, grade: { tint: 0xe4e8ff, saturation: 0.88, lift: 0x030307 } },
         },
         fog: CAMP_3D.look.fog,
     },

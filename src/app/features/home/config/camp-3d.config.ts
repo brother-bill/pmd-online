@@ -205,11 +205,19 @@ export const CAMP_3D = {
      * and tone, value for value (`docs/art/camp-3d-tripo-pilot/README.md`
      * on the pilot branch, "Vertical slice: technique + settings").
      * Colours are sRGB hex; azimuth is degrees from +x toward +z.
-     * `actorTint` is the camp's own (the slice has no sprites): it grades
-     * the unlit snowfall. The actors' billboards were drawn unlit under it
-     * until 2026-11-19; they are lit by the rows' own sun and sky now, as
-     * a standing card is (`card-lighting.ts`), so the night that dims a
-     * model dims a Pokémon beside it by the same amount.
+     * `grade` is the row's time-of-day grade after the tone curve
+     * (`shared/lib/three/stage-grade.ts`, doc 79 §13): a tint (a hue held
+     * to luminance 1, so it never moves the brightness the exposure sets),
+     * a saturation and a lift (the sRGB colour black is drawn as). It is in
+     * the curve, so it reaches every program the camp draws: the lit
+     * ground and models, the unlit sky, water, fire and snow, the actors'
+     * billboards, the particles and the glows, on every preset. It took
+     * the place of `actorTint` (2026-11-26), which graded only the unlit
+     * snow and the particles; the actors are lit by the rows' own sun and
+     * sky, as a standing card is (`card-lighting.ts`), so the night that
+     * dims a model dims a Pokémon beside it by the same amount. Day is
+     * left ungraded; golden hour warms and richens, with warm blacks; the
+     * night cools and grays, with blue blacks.
      *
      * The rows are blended on the town's clock (`timeCurve`): colours mix in
      * sRGB, so a half-way dusk is as deep as it looks half way, and the
@@ -252,13 +260,15 @@ export const CAMP_3D = {
                 sun: 0xfff1dc, sunIntensity: 3.0, elevationDeg: 52, azimuthDeg: 200,
                 hemiSky: 0xc8daf6, hemiGround: 0x9a8560, hemiIntensity: 1.6,
                 horizon: 0xc6d8ea, zenith: 0x6f9fd8, sunGlow: 0x6a5a40, exposure: 1.0,
-                rim: 0xfff2d8, rimStrength: 0.25, actorTint: 0xffffff,
+                rim: 0xfff2d8, rimStrength: 0.25,
+                grade: { tint: 0xffffff, saturation: 1, lift: 0x000000 },
             },
             golden: {
                 sun: 0xffad62, sunIntensity: 3.4, elevationDeg: 24, azimuthDeg: 195,
                 hemiSky: 0xc8c4dc, hemiGround: 0xa87a4a, hemiIntensity: 1.7,
                 horizon: 0xe2c6a8, zenith: 0x7ea2d0, sunGlow: 0xffa050, exposure: 1.12,
-                rim: 0xffa860, rimStrength: 0.7, actorTint: 0xffe8d4,
+                rim: 0xffa860, rimStrength: 0.7,
+                grade: { tint: 0xfff0e0, saturation: 1.04, lift: 0x0c0705 },
             },
             // The directional light is the moon here: cool and high. It and
             // the fill hold the night's floor (the look's doc above).
@@ -266,7 +276,8 @@ export const CAMP_3D = {
                 sun: 0x9db4ff, sunIntensity: 2.0, elevationDeg: 56, azimuthDeg: 150,
                 hemiSky: 0x6c88c8, hemiGround: 0x4c5674, hemiIntensity: 1.6,
                 horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
-                rim: 0x7890ff, rimStrength: 0.5, actorTint: 0x8c9ad0,
+                rim: 0x7890ff, rimStrength: 0.5,
+                grade: { tint: 0xe0e8ff, saturation: 0.88, lift: 0x020308 },
             },
         },
         /**

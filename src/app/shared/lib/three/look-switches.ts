@@ -61,7 +61,10 @@ export interface LookTarget {
 
 /** Each switch and the states it can take; `shipped` is always the first, and the default. */
 export const LOOK_SWITCHES = {
-    /** (a) The renderer's tone curve: none, or ACES at the view's own exposure. */
+    /**
+     * (a) The renderer's tone curve: none, or plain ACES at the view's own exposure. Shipped is the graded
+     * curve (`stage-grade.ts`: ACES and the time of day's grade), so `aces` is the grade switched off.
+     */
     toneCurve: ['shipped', 'none', 'aces'],
     /**
      * (b) The glTF models' materials: as loaded (PBR, already matte under the load rule, doc 79 §8), a Lambert copy

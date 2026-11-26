@@ -4,6 +4,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_VFX, type CampSmokeKind } from '../../config/camp-3d-vfx.config';
 import { campWindGust } from '../../lib/flower-sway';
 import { asCampTimeBlend, mixByTime, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
+import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * A thin column of smoke (the campfire smoke ticket, after the fire's 16
@@ -189,6 +190,7 @@ export class CampSmokeColumn {
                 uColor: { value: new THREE.Color() },
                 uAlpha: { value: 0 },
                 uFoot: { value: 0 },
+                ...stageGradeUniforms(),
             },
             vertexShader: SMOKE_VERTEX,
             fragmentShader: SMOKE_FRAGMENT,
