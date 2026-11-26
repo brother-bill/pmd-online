@@ -32,7 +32,7 @@ true on 2026-11-05:
 - A plot stands on a zone only through the developer map preview
   (`HomeTerrainService.def()` reads `MapPreviewStateService.terrain()`).
 - The parity audit's row "about 51 home-zone grounds have none"
-  (`docs/handoffs/2026-11-18-3d-parity-audit.md`, gap 1) counted the zones
+  (`records/handoffs/2026-11-18-3d-parity-audit.md`, gap 1) counted the zones
   that have maps. No player reaches them.
 
 So **every base a player can build on already has 3D.** What is left of the

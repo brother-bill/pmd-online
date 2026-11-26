@@ -31,7 +31,7 @@ import type { FakePresence } from '../../../../testing/floor-sync-net.harness';
 import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 /**
- * F2 and F3 (see docs/audit/2026-09-11-p2p-plumbing.md).
+ * F2 and F3 (see records/audit/2026-09-11-p2p-plumbing.md).
  *
  * Both findings are about the same mistake in two directions: the floor used
  * to believe what a payload SAID about where it came from. F2 is peer → host

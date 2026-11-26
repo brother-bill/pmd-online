@@ -42,7 +42,7 @@ import { furnitureFitAudit, type FurnitureFitAuditRow } from './furniture-3d-fit
  * `model-scale.spec.ts` fails a row outside its class's band without an
  * entry in `MODEL_SCALE_EXCEPTIONS`, and an exception on a row inside it;
  * `pnpm run audit:model-scale -- --write` writes the review
- * (`docs/review/3d-look/scale/README.md`) and the sheet's input.
+ * (`docs/implementation/3d-look/model-scale.md`) and the sheet's input.
  */
 
 /** Which view a row's numbers are drawn in. */
@@ -285,7 +285,7 @@ export function modelScaleOutlierOrder(a: ModelScaleRow, b: ModelScaleRow): numb
 }
 
 // ---------------------------------------------------------------------------
-// The review file's generated section (`docs/review/3d-look/scale/README.md`)
+// The review file's generated section (`docs/implementation/3d-look/model-scale.md`)
 // ---------------------------------------------------------------------------
 
 export const MODEL_SCALE_REVIEW_BEGIN = '<!-- audit:model-scale:begin -->';

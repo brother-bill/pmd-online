@@ -8,7 +8,7 @@ import type { MapFile } from './map-kinds';
 
 /**
  * One kind per map (owner playtest 2026-11-21, audit
- * `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`): seven base camps a
+ * `records/audit/2026-11-21-base-camps-vs-friend-areas.md`): seven base camps a
  * player lives on, 57 Friend Areas their recruits live in, and the rest. The
  * table is written out by hand; these checks hold it to everything else
  * that knows a map, so the two words cannot drift apart again.

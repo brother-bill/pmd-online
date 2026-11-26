@@ -1,7 +1,7 @@
 /**
  * The scale standard's review sheet (part of #4859; the standard is
  * `docs/design/80-3d-scale-standard.md`, the numbers
- * `docs/review/3d-look/scale/README.md`): every 3D model the camp and the
+ * `docs/implementation/3d-look/model-scale.md`): every 3D model the camp and the
  * room draw, at the size its view stands it, between a Pikachu (the leader,
  * the ruler) and a Dragonite (the tall Pokémon), outliers first. Evidence
  * only: nothing is asserted.
@@ -26,16 +26,17 @@
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online && pnpm run e2e:serve &
  *   node scripts/capture-model-scale-sheet.cjs http://localhost:4201 /tmp/model-scale-sheet.json [outDir]
  *
- * Writes `<outDir>/sheet-NN.jpg` (default `docs/review/3d-look/scale`), 24
+ * Writes `<outDir>/sheet-NN.jpg` (default `records/review/3d-look/scale`), 24
  * cells each, 6 × 4, in the sheet file's order (outliers first).
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const SHEET = JSON.parse(fs.readFileSync(path.resolve(process.argv[3] || '/tmp/model-scale-sheet.json'), 'utf8'));
-const OUT = path.resolve(process.argv[4] || path.join(__dirname, '../docs/review/3d-look/scale'));
+const OUT = path.resolve(process.argv[4] || recordsDir('review', '3d-look', 'scale'));
 const CDN = 'https://assets.tahatime.com';
 const THREE_DIR = path.resolve(__dirname, '../node_modules/three');
 const BODIES = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/testing/fixtures/sprite-pose-bodies.json'), 'utf8')).sprites;

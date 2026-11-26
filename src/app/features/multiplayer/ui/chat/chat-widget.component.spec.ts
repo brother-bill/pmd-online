@@ -2278,7 +2278,7 @@ describe('ChatWidgetComponent — the town on a phone held upright', () => {
  * The same report's other half: a 390px window drew the resting field 20px
  * wide ("En" of its placeholder). jsdom lays nothing out, so this pins the
  * rules that hold the field open; the captures in
- * docs/review/portrait-town/ show them laid out.
+ * records/review/portrait-town/ show them laid out.
  */
 describe('ChatWidgetComponent — the field never collapses (polish pass 2026-11-22)', () => {
     const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';

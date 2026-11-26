@@ -677,7 +677,7 @@ keyed line until M-A has landed (`bankMoney` must survive sync).
 
 _Rewritten 2026-11-22 (#4601) to describe what shipped. The redesign's audit,
 its findings and the before/after screenshots are
-[`docs/review/trade-post-redesign/README.md`](../review/trade-post-redesign/README.md);
+`records/review/trade-post-redesign/README.md`;
 the keyboard journey is `e2e/tests/trade-post.spec.ts`._
 
 `TradePostDialogComponent` (`features/town/ui/dialog/trade-post-dialog/`) is

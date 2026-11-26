@@ -24,7 +24,7 @@ Read these first:
 - [Decoration objects, §§1 and 3](design/31-decoration-objects.md): inventory,
   palette, prompt workflow and intended art specification.
 - [Town districts, §2](design/32-town-districts.md): painted maps and collision.
-- [September 15 handoff, §4](archive/handoffs/2026-09-15-districts-and-west.md):
+- September 15 handoff, §4 (`records/archive/handoffs/2026-09-15-districts-and-west.md`):
   the custom-art helpers as they were then.
 
 Producing assets means these commands, run from a pmd-asset-tools checkout

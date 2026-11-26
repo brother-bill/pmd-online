@@ -83,7 +83,7 @@ export const ANIMATION_FALLBACKS: Readonly<Record<string, readonly string[]>> = 
  * the dungeon `Sleep`, then a cutscene's `EventSleep`, then `Laying`. A
  * sprite with none of them rests in its ordinary Idle — the documented last
  * resort. Which species that is, and why, is
- * `docs/audit/2026-10-07-sleep-animations.md` (`pnpm run audit:sleep-anims`).
+ * `records/audit/2026-10-07-sleep-animations.md` (`pnpm run audit:sleep-anims`).
  */
 export const SLEEP_POSE_ANIMATIONS: readonly string[] = ['Sleep', ...ANIMATION_FALLBACKS['Sleep']];
 

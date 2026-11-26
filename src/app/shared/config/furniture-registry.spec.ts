@@ -353,7 +353,7 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
     });
 
     it('lands the flower crafts on their art: two bouquets on a table, two wreaths on a wall, clover weeds', () => {
-        // docs/handoffs/2026-11-18-flower-craft-art.md. Every sheet is a 32²
+        // docs/art/orders/2026-11-18-flower-craft-art.md. Every sheet is a 32²
         // frame on the CDN, drawn at half size on one cell.
         const pieces: Record<string, { sheet: string; layer: string; icon: string }> = {
             bouquet_vase: { sheet: 'Bouquet_Vase.None', layer: 'surface', icon: 'Bouquet.None' },

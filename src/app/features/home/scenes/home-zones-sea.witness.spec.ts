@@ -11,7 +11,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  * base to stand on; since 2026-11-05 Friend Areas only (doc 65), walked by
  * the zone scene. What each painting SHOWS is pinned here. These are those
  * facts, one painting at a time, read off the reviewed collision
- * (`docs/handoffs/home-zones-sea.md`): each `solid` point is coral, a rock,
+ * (`records/handoffs/home-zones-sea.md`): each `solid` point is coral, a rock,
  * a ruin, a wreck or a crystal that no roster body may stand on, and each
  * `ground` point is painted seabed beside them that stays walkable — on
  * Serene Sea, a pebble the hue seed made solid and the review gave back.

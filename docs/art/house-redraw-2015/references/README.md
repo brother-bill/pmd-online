@@ -22,14 +22,14 @@ Repository baseline inspected: `00be0bec595529fbe754fafbf450ea826de14a42`.
 | [current-house-manifest.json](current-house-manifest.json) | House entry extracted from read-only GET `https://assets.tahatime.com/objects/manifest.json` on 2026-10-15, with manifest version and source URL retained. Geometry agrees with repository fixture. |
 | `luminous-spring-frame0.png` (removed) | Exact copy of the CDN's `feature/zone/eos/p14p01a-png-878/frame0.png`; accepted Explorers Luminous Spring, 600×600. Fixture `zone-manifest.json` identifies source `P14P01A`, Project Pokémon album 878. Palette and native ground reference. |
 | `home-ground-spring.png` (removed) | Read-only GET `https://assets.tahatime.com/feature/district/spring.png` on 2026-10-15; current spring camp painting selected by `terrain-registry.ts`. Native home ground, distinct from the original background. |
-| `yard-2d-noon.png` (removed) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-2d-yard-noon.png`. Accepted yard ground/contact context, not a proposed redraw. |
-| `yard-2d-night.png` (removed) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-2d-yard-night.png`. Existing lighting context, not approval of the future baked night palette. |
-| `yard-3d.png` (removed) | Exact copy of `docs/handoffs/2026-10-07-home-yard-after-3d-yard.png`. Outdoor facade context; predates the current Stage camera. |
+| `yard-2d-noon.png` (removed) | Exact copy of `records/handoffs/2026-10-07-home-yard-after-2d-yard-noon.png`. Accepted yard ground/contact context, not a proposed redraw. |
+| `yard-2d-night.png` (removed) | Exact copy of `records/handoffs/2026-10-07-home-yard-after-2d-yard-night.png`. Existing lighting context, not approval of the future baked night palette. |
+| `yard-3d.png` (removed) | Exact copy of `records/handoffs/2026-10-07-home-yard-after-3d-yard.png`. Outdoor facade context; predates the current Stage camera. |
 | `pixellab-openapi-20261015.json` (removed) | Verbatim unauthenticated GET `https://api.pixellab.ai/v2/openapi.json` on 2026-10-15. Public contract evidence only. SHA-256 `11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a`. |
 | [proposed-sheets.json](proposed-sheets.json) | Locally authored documentation: exact proposed two manifest entries and two Phaser atlas examples, all 24 rectangles. No generated art, PNG sheet or live manifest update. |
 
 The brief links [doc 56 §1](../../../design/56-home-look.md#1-projection) and
-the [2026-10-07 handoff](../../../archive/handoffs/2026-10-07-home-yard-outdoors.md).
+the 2026-10-07 handoff (`records/archive/handoffs/2026-10-07-home-yard-outdoors.md`).
 The worker originally lacked the local script, README and operator schema bytes.
 The operator has since read the script and README and compared both retained
 schemas: their parsed JSON is identical despite differing byte hashes. See

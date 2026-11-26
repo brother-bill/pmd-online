@@ -208,7 +208,7 @@ third-party work, and the records below are the project's own.
 | Second batch (dolls, bath, kitchen, Snorlax beanbag, pool table, canopy bed) and the `Crafted_*` pieces | 18 + 13 | PixelLab **by inference**: `docs/art/new-furniture-2026-10-04-b.json` says only "same rules as" the first batch's JSON | that JSON; doc 53 §10 |
 | Thirty former placeholders (aquarium … window, weeds) | 30 | PixelLab `create-1-direction-object`, our PMDO/custom objects as style references | commit d09bc0a2 |
 | Starter tents | 16 | PixelLab, 120² drawn at 80² | doc 56 (the starter-tent section); commit d855fa99 |
-| 3D turnaround sheets (`Turn2_`/`Turn4_`/`Turn8_`) | 22 | PixelLab, the row's 2D sheet as `reference_image` | doc 58 (the turnaround batches); `docs/art/driftwood-renderer-comparison.md` |
+| 3D turnaround sheets (`Turn2_`/`Turn4_`/`Turn8_`) | 22 | PixelLab, the row's 2D sheet as `reference_image` | doc 58 (the turnaround batches); `records/captures/art/driftwood-renderer-comparison.md` |
 | Wardrobe accessories | 48 | PixelLab, batch `icons_wardrobe_tools` | `docs/art/wardrobe-src/README.md`; `wardrobe-sources.ts` |
 | Materials and tools (`item/Mat_*`, `item/Tool_*`) | 19 + 16 | PixelLab | `item-registry.ts` (the crafting-materials header) |
 | Mega stones, evolution items, TM discs, café dishes | 47 + 27 + 16 + 11 | PixelLab | commit 0f37de37 ("Wire the PixelLab item icons") |

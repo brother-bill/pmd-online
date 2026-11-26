@@ -61,7 +61,7 @@ export interface ModelRow {
      * really is metal. Absent, `PmdModelLibrary` holds the model to the
      * stage rule at load (`STAGE_MODEL_MATERIAL`: metalness 0, roughness 1,
      * matte as the surfaces around it). No row sets it. The material audit
-     * (`docs/review/3d-look/model-materials.md`) found every metal-looking
+     * (`docs/implementation/3d-look/model-materials.md`) found every metal-looking
      * piece's metal painted into its albedo, and no view has the
      * environment a metal surface reflects, so a metal row draws dark.
      */

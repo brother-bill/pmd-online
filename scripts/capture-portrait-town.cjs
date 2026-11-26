@@ -6,7 +6,7 @@
  * (Quick Chat, the field, the buttons) so the field's width shows:
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
- *   node scripts/capture-portrait-town.cjs http://localhost:4201 docs/review/<dir>/<prefix>
+ *   node scripts/capture-portrait-town.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review)/<dir>/<prefix>"
  *
  * Writes `<prefix>-390x844-touch.png`, `<prefix>-844x390-touch.png` (the
  * phone, `isMobile` + `hasTouch`, which is what the touch layout's media

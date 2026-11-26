@@ -17,7 +17,7 @@
  * camp house can stand as, the plain tent, the 16 starter tents, the plain
  * house, the dome, the hut and the 16 hero houses, each rendered from five
  * sides off its desktop tier on 2026-11-25 (`scripts/survey-house-chimneys.cjs`;
- * `docs/handoffs/camp-3d-look/chimneys.md` has the table and the sheets).
+ * `records/handoffs/camp-3d-look/chimneys.md` has the table and the sheets).
  * Its `--top=<id>` reads a flue's top off the vertices. One has a flue:
  *
  * - `house_tent_phanpy`, Phanpy's starter tent (tier 0 for a Phanpy hero):

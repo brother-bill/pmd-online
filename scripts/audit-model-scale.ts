@@ -4,7 +4,7 @@
  * room draw, stood as each view stands it, against its class's band
  * (`src/testing/model-scale-audit.ts`, which `model-scale.spec.ts` also
  * reads), written into the generated section of
- * `docs/review/3d-look/scale/README.md`. Offline: the boxes come from
+ * `docs/implementation/3d-look/model-scale.md`. Offline: the boxes come from
  * `furniture-model-bounds.generated.ts` (`measure:furniture-models`) and
  * `camp-model-bounds.generated.ts` (`measure:camp-models`).
  *
@@ -30,7 +30,7 @@ import { MODEL_REGISTRY, modelFilePath, type ModelRow } from '../src/app/shared/
 import { modelScaleAudit, renderModelScaleReview, spliceModelScaleReview } from '../src/testing/model-scale-audit.ts';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const MODEL_SCALE_REVIEW_FILE = join(APP_ROOT, 'docs/review/3d-look/scale/README.md');
+export const MODEL_SCALE_REVIEW_FILE = join(APP_ROOT, 'docs/implementation/3d-look/model-scale.md');
 
 function main(): void {
     const args = process.argv.slice(2);

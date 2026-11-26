@@ -541,7 +541,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * looping, at whichever of its directions is drawn (Sleep sheets are
      * `down`-only). False when it has none of them loaded — the caller
      * stands it in Idle, which is the documented last resort for the
-     * species with no sleep art (docs/audit/2026-10-07-sleep-animations.md).
+     * species with no sleep art (records/audit/2026-10-07-sleep-animations.md).
      */
     private playSleepPose(manager: PokemonSpriteManager, direction: Direction8): boolean {
         const animName = SLEEP_POSE_ANIMATIONS.find(name =>

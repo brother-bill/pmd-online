@@ -1,6 +1,6 @@
 /**
  * Crafting v2's delivered furniture (doc 53 §15), as the "Art delivered"
- * table of `docs/handoffs/2026-11-18-crafting-art-order.md` records it: the
+ * table of `docs/art/orders/2026-11-18-crafting-art-order.md` records it: the
  * registry id, its `objects/` sheet and the real source size, which replaced
  * the size the order proposed. Rows 1 to 32 of the order plus the extra
  * Eevee statue.
