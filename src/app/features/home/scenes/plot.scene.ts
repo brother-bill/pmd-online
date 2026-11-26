@@ -6634,7 +6634,7 @@ export class PlotScene extends DistrictScene {
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
-        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
+        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn(), HOME_3D_WALK.campDoorHoldMs);
     }
 
     /**
@@ -6658,7 +6658,7 @@ export class PlotScene extends DistrictScene {
             shade: () => cameraShade(this.cameras.main),
         };
         this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
-        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
+        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn(), HOME_3D_WALK.campDoorHoldMs);
         return true;
     }
 
@@ -6805,11 +6805,13 @@ export class PlotScene extends DistrictScene {
 
     /**
      * Keep the arrival's curtain down until a 3D view has drawn its first
-     * frame (`FullViewHost.whenDrawn`), within `HOME_3D_WALK.doorHoldMs`. A
-     * lost context, a toggle or a leave closes the view, which releases it.
+     * frame (`FullViewHost.whenDrawn`), within `maxMs`: the room's
+     * `HOME_3D_WALK.doorHoldMs`, or the camp's `campDoorHoldMs` (its first
+     * frame waits for its house). A lost context, a toggle or a leave closes
+     * the view, which releases it.
      */
-    private hold3dReveal(drawn: Promise<void>): void {
-        this.sceneLoading?.holdReveal(this.scene.key, drawn, HOME_3D_WALK.doorHoldMs);
+    private hold3dReveal(drawn: Promise<void>, maxMs: number = HOME_3D_WALK.doorHoldMs): void {
+        this.sceneLoading?.holdReveal(this.scene.key, drawn, maxMs);
     }
 
     /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */

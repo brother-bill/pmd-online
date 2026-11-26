@@ -1,3 +1,5 @@
+import { BALANCE } from '../../../shared/config/balance.config';
+
 /**
  * Walk camera (doc 58 §1.4): the follow along x. Its yaw is 0 and its pitch
  * the stage camera's (`HOME_3D_STAGE.pitch`).
@@ -13,9 +15,25 @@ export const HOME_3D_WALK = {
      */
     doorHoldMs: 6000,
     /**
+     * The camp's door waits this long (ms) for the camp's first 3D frame,
+     * which is held until its house stands (`Camp3dWalkService.holdFirstFrame`,
+     * owner: no pop-in at arrival). The room's `doorHoldMs` lifted the
+     * curtain onto a camp whose house was still out waiting for its model
+     * whenever the chunk, the build and the model together took more than
+     * six seconds, as they did under load in Build Site Images run
+     * 45897801567. It is the curtain's own time limit
+     * (`BALANCE.sceneLoading.timeLimitMs`), which lifts it at the latest
+     * anyway; the card says the wait is slow from `slowAfterMs`, and a view
+     * that never gets ready is failed by `mountDeadlineMs`, which closes it
+     * and so lifts the curtain onto the 2D camp.
+     */
+    campDoorHoldMs: BALANCE.sceneLoading.timeLimitMs,
+    /**
      * How long the walk view waits for the room's pictures and models before
      * it calls its first frame drawn anyway (`reportFirstFrame`): a model on
-     * a slow line lands after the cover lifts rather than holding it.
+     * a slow line lands after the cover lifts rather than holding it. The
+     * camp waits this long for its yard's models, and for its house's with
+     * no limit of its own (`campDoorHoldMs`).
      */
     firstFrameSettleMs: 2500,
     /**

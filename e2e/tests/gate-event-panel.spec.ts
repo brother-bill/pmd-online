@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { openGateMap } from '../helpers/boot';
+import { settledLayout } from '../helpers/settled-layout';
+import { setOutLayoutFor, setOutShortFor } from '@pmd-app/features/dungeon/ui/dialog/set-out-dialog/set-out-layout';
 
 /**
  * Set Out Exploring's event panel (owner playtest 2026-11-21): the weekly
@@ -49,6 +51,43 @@ async function expectInWindow(page: Page, target: Locator): Promise<void> {
     expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
 }
 
+/**
+ * After a resize, wait for the gate to be laid out for the new window before
+ * anything is measured: the page has published the magnification model for
+ * its new container (the pane's zoom), and the gate's own breakpoints
+ * (`data-layout`, `data-short`, from ResizeObservers on its frame) agree with
+ * the frame it has now. Build Site Images run 45897801567 measured Enter at
+ * y 862.66 in a 720-high window: exactly the 2560x1440 layout (its zoom, its
+ * footer not yet folded) read before either had followed the resize, on a
+ * runner at four workers.
+ */
+async function resizeSettled(page: Page, gate: Locator, viewport: { width: number; height: number }): Promise<void> {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await settledLayout(page, viewport);
+    await expect
+        .poll(
+            async () => {
+                const seen = await gate.evaluate(host => {
+                    const frame = host.querySelector('app-pmd-dialog-frame');
+                    return {
+                        width: frame?.clientWidth ?? 0,
+                        height: frame?.clientHeight ?? 0,
+                        layout: host.getAttribute('data-layout'),
+                        short: host.hasAttribute('data-short'),
+                    };
+                });
+                if (seen.width === 0 || seen.height === 0) return 'no frame yet';
+                const layout = setOutLayoutFor(seen.width);
+                const short = setOutShortFor(seen.height);
+                return seen.layout === layout && seen.short === short
+                    ? 'settled'
+                    : `frame ${seen.width}x${seen.height} wants ${layout}${short ? ', short' : ''}; shows ${seen.layout}${seen.short ? ', short' : ''}`;
+            },
+            { message: 'the gate never laid itself out for the new window', timeout: 15_000 },
+        )
+        .toBe('settled');
+}
+
 /** Opens the gate on its list, on the Events tab. */
 async function openEvents(page: Page): Promise<Locator> {
     await openGateMap(page);
@@ -92,9 +131,9 @@ test.describe('the gate explains its events', () => {
             await expect(panel.locator('.event-countdown')).toHaveText(/\d+(d|h|m)/);
 
             for (const viewport of VIEWPORTS) {
-                await page.setViewportSize({ width: viewport.width, height: viewport.height });
                 // The layout follows the pane's own size (a ResizeObserver): wait for the
                 // phone's detail page, or the wide layout's detail, to be the one showing.
+                await resizeSettled(page, gate, viewport);
                 const narrow = viewport.width < 600;
                 await expect(gate).toHaveAttribute('data-layout', narrow ? 'narrow' : 'wide');
                 await expect(panel).toBeVisible();
@@ -130,7 +169,7 @@ test.describe('the gate explains its events', () => {
             await expect(panel).toContainText('Wish Cave');
 
             for (const viewport of VIEWPORTS) {
-                await page.setViewportSize({ width: viewport.width, height: viewport.height });
+                await resizeSettled(page, gate, viewport);
                 await expect(gate).toHaveAttribute('data-layout', viewport.width < 600 ? 'narrow' : 'wide');
                 if (viewport.width < 600) {
                     // On a phone the detail is its own page, reached by choosing the row.
