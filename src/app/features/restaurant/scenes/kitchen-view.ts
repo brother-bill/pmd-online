@@ -110,6 +110,11 @@ export class KitchenView {
         return body ? { x: body.sprite.x, y: body.sprite.y } : null;
     }
 
+    /** A chef's sprite — what a chat bubble hangs over during a service. Null while loading. */
+    spriteOf(index: number): Phaser.GameObjects.Sprite | null {
+        return this.bodies.get(index)?.sprite ?? null;
+    }
+
     /** A chef's animation driver — what the cosmetics layer dresses (doc 45 §16.7). Null while loading. */
     driverOf(index: number): PMDAnimationDriver | null {
         return this.bodies.get(index)?.driver ?? null;

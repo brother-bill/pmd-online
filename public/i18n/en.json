@@ -9051,6 +9051,35 @@
                     "friendAreaDeepSeaCurrentDx": "Friend Area: Deep-Sea Current (Rescue Team DX)",
                     "friendAreaStratosLookoutDx": "Friend Area: Stratos Lookout (Rescue Team DX)",
                     "friendAreaEnclosedIslandDx": "Friend Area: Enclosed Island (Rescue Team DX)",
+                    "beachCave": "Beach Cave",
+                    "tinyWoodsRt": "Tiny Woods (Rescue Team)",
+                    "appleWoods": "Apple Woods",
+                    "drenchedBluff": "Drenched Bluff",
+                    "treeshroudForest": "Treeshroud Forest",
+                    "crystalCave": "Crystal Cave",
+                    "crystalCrossing": "Crystal Crossing",
+                    "miracleSea": "Miracle Sea",
+                    "northernDesert": "Northern Desert",
+                    "craggyCoast": "Craggy Coast",
+                    "mtHorn": "Mt. Horn",
+                    "greatCanyonRt": "Great Canyon (Rescue Team)",
+                    "frostyForestRt": "Frosty Forest (Rescue Team)",
+                    "mtThunderRt": "Mt. Thunder (Rescue Team)",
+                    "mtBlazeRt": "Mt. Blaze (Rescue Team)",
+                    "buriedRelicRt": "Buried Relic (Rescue Team)",
+                    "oddityCaveMedley": "Oddity Cave (Gates to Infinity Medley)",
+                    "hiddenLand": "Hidden Land",
+                    "timeGear": "Time Gear",
+                    "seaOfTime": "Through the Sea of Time",
+                    "temporalTower": "Temporal Tower",
+                    "skyTowerRt": "Sky Tower (Rescue Team)",
+                    "rayquazasDomain": "Rayquaza's Domain",
+                    "bossBattleEos": "Boss Battle! (Explorers of Sky)",
+                    "defyTheLegendsRt": "Defy the Legends (Rescue Team)",
+                    "dialgasFight": "Dialga's Fight to the Finish!",
+                    "dontEverForget": "Don't Ever Forget...",
+                    "timeOfReunion": "Time of Reunion",
+                    "endingThemeEos": "Ending Theme (Explorers of Sky)",
                     "unknown": "a song"
                 }
             },
@@ -9115,7 +9144,8 @@
                 "menu": "Menu (pause)",
                 "glance": "See the whole room",
                 "showOrder": "Table {{table}}'s order",
-                "ordersShort": "Orders"
+                "ordersShort": "Orders",
+                "headChef": "Head chef"
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -9473,7 +9503,7 @@
                     }
                 },
                 "radio": {
-                    "how": "Pick tomorrow's song. Any chef can still turn the dial.",
+                    "how": "Pick the song everyone in the café hears. Only the head chef can change it.",
                     "today": "The day's own song"
                 },
                 "piece": {
@@ -9583,6 +9613,17 @@
                 "burnt": "Burnt",
                 "batter": "Batter",
                 "burntCakes": "Burnt"
+            },
+            "songs": {
+                "title": "Song list",
+                "open": "Song list",
+                "list": "Songs",
+                "cafeOwn": "Spinda's Café (the café's own song)",
+                "headChef": "Head chef: {{name}}",
+                "headChefYou": "You're the head chef: pick the song everyone in the café hears.",
+                "onlyHeadChef": "Only the head chef can change the song.",
+                "nowPlaying": "Playing for everyone: {{title}}",
+                "close": "Close"
             }
         },
         "rescue_code": {

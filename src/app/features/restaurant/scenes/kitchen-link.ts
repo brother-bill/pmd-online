@@ -111,9 +111,14 @@ export class KitchenLink {
         return this.live ? this.service.isHost : (this.finalStats?.isHost ?? false);
     }
 
+    /** The host's peer id — the café's head chef while this service runs ('' while a watcher waits). */
+    get hostId(): string {
+        return this.live ? this.service.hostId : (this.finalStats?.hostId ?? '');
+    }
+
     /** The host's chef index, or -1 when the host is not seated (the HUD's tag). */
     get hostIndex(): number {
-        const host = this.live ? this.service.hostId : (this.finalStats?.hostId ?? '');
+        const host = this.hostId;
         return this.state.chefs.findIndex(chef => chef.peer === host);
     }
 

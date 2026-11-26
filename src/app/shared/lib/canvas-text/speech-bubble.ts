@@ -224,6 +224,8 @@ export interface SpeechBubbleOptions {
  */
 export interface SpeechBubbleMetrics {
     zoom: number;
+    /** The bubble's draw depth (the café keeps it under its kitchen marks). */
+    depth: number;
     /** Device px per game px — the canvas's backing store (R22). */
     renderScale: RenderScale;
     resolution: number;
@@ -639,6 +641,7 @@ export function createSpeechBubble(
         metrics(): SpeechBubbleMetrics {
             return {
                 zoom,
+                depth: container.depth,
                 renderScale,
                 resolution: raster.resolution,
                 textWorldPx: raster.sizeWorldPx,

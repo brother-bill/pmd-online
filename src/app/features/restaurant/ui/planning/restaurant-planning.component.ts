@@ -18,6 +18,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { RestaurantPlanningService } from '../../services/restaurant-planning.service';
+import { HeadChefMarkComponent } from '../head-chef/head-chef-mark.component';
 import type { MenuRefusal, PlanningTab, ShopRow } from '../../services/restaurant-planning';
 import {
     MENU_REFUSAL_KEYS,
@@ -106,7 +107,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
         '(keydown)': 'onKeydown($event)',
         '[class.compact]': 'compact()',
     },
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
+    imports: [HeadChefMarkComponent, LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.restaurant.planning.title')"
@@ -457,6 +458,11 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                         }
                         @case ('radio') {
                             <p class="note">{{ t('story.restaurant.planning.radio.how') }}</p>
+                            <p class="note head-chef">
+                                <app-head-chef-mark />
+                                <span>{{ t(planning.isHost() ? 'story.restaurant.songs.headChefYou' : 'story.restaurant.songs.onlyHeadChef') }}</span>
+                            </p>
+                            <p class="note refusal" role="status" aria-live="polite">{{ radioRefusal() }}</p>
                             <ul class="rows" role="list">
                                 @for (row of planning.radio(); track row.at) {
                                     <li>
@@ -521,6 +527,12 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
 
             .tab-panel {
                 min-height: 260px;
+            }
+
+            .note.head-chef {
+                display: flex;
+                align-items: center;
+                gap: 6px;
             }
 
             .status,
@@ -950,8 +962,16 @@ export class RestaurantPlanningComponent {
         this.planning.act({ kind: 'menu', add, drop });
     }
 
+    /** Said when a chef who is not the head chef presses a song (owner 2026-11-26). */
+    protected readonly radioRefusal = signal('');
+
     protected tune(at: number): void {
-        if (this.planning.isHost()) this.planning.act({ kind: 'radio', at });
+        if (this.planning.isHost()) {
+            this.radioRefusal.set('');
+            this.planning.act({ kind: 'radio', at });
+            return;
+        }
+        this.radioRefusal.set(this.t('story.restaurant.songs.onlyHeadChef'));
     }
 
     /**

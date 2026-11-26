@@ -58,6 +58,11 @@ export interface SceneChatLayerDeps {
     particles?: SceneEmoteStageDeps['particles'];
     /** Told of each emote particle played (`SceneEmoteStageDeps.onParticle`). */
     onParticle?: SceneEmoteStageDeps['onParticle'];
+    /**
+     * How long one line's bubble stays up, ms; `undefined` (or no function)
+     * keeps `chatBubbleLifetimeMs`'s reading time. Emotes keep their own.
+     */
+    lifetimeMs?: (text: string) => number | undefined;
     /** Bubble factory — a spec stub; `createSpeechBubble` in the game. */
     createBubble?: (text: string, iconKey?: string) => BubbleLike;
 }
@@ -133,8 +138,12 @@ export class SceneChatLayer {
     receive({ speakerId, text, emoteId }: SceneChatLine): boolean {
         if (!text || !this.anchor(speakerId)) return false;
         const def = emoteId ? getEmoteDef(emoteId) : undefined;
-        if (def) this.emotes.perform(speakerId, def, text);
-        else this.bubbles.show(speakerId, text);
+        if (def) {
+            this.emotes.perform(speakerId, def, text);
+        } else {
+            const lifetimeMs = this.deps.lifetimeMs?.(text);
+            this.bubbles.show(speakerId, text, lifetimeMs !== undefined ? { lifetimeMs } : undefined);
+        }
         this.follow();
         return true;
     }
