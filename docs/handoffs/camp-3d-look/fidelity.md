@@ -112,8 +112,19 @@ before on the left, after on the right, in [`fidelity/`](fidelity/).
 | preset | day | night |
 |---|---|---|
 | High | ![High, day](fidelity/camp-3d-forest-day-start-before-after.jpg) | ![High, night](fidelity/camp-3d-forest-night-start-before-after.jpg) |
-| Low | ![Low, day](fidelity/camp-3d-forest-low-day-start-before-after.jpg) | LOW_NIGHT |
-SOFTWARE_ROW
+| Low | ![Low, day](fidelity/camp-3d-forest-low-day-start-before-after.jpg) | not taken |
+| software row | not taken | not taken |
+
+**Not taken, by the owner's direction (2026-11-26: stop capturing; a
+software-rendered pair costs about 30 minutes and the look is not to be
+judged by screenshot sweeps):** the Low night pair, the software row at
+day and night, and every golden-hour and far shot. A "before" software-row
+day shot was taken but has no "after" to pair with, so it is not
+committed. The Low and Medium benches were not run either: the box was
+shared by two capture runs and the unit suite throughout, so a frame rate
+taken there would not be a reading. No draw, program or pass was added
+(Cost, above), so the benches owe nothing new beyond the ground's one
+noise tap; a GPU bench is still owed.
 
 What to look at:
 
