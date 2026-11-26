@@ -656,7 +656,7 @@ const CAVESTOP: CampBiome = {
         times: {
             day: {
                 ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf,
-                grade: { tint: 0xf6faff, saturation: 0.96, lift: 0x020304 },
+                grade: { tint: 0xf8fbff, saturation: 0.96, lift: 0x020304 },
             },
             golden: {
                 ...CAMP_3D.look.times.golden, hemiGround: 0x8a7050, horizon: 0xd4c6b8,
@@ -1280,7 +1280,7 @@ const CANYON: CampBiome = {
         times: {
             day: {
                 ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8,
-                grade: { tint: 0xfff8ec, saturation: 1.03, lift: 0x040200 },
+                grade: { tint: 0xfffaf2, saturation: 1.03, lift: 0x040200 },
             },
             golden: {
                 ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a,

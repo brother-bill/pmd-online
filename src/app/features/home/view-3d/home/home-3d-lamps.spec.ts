@@ -14,7 +14,8 @@ import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layou
 import { CARD_NORMAL_LIFT } from '../../../../shared/lib/three/card-lighting';
 import { Home3dRoom } from './home-3d-room';
 import { Home3dScene, home3dGradeBlend, type Home3dSceneOptions } from './home-3d-scene';
-import { blendStageGrade, STAGE_GRADE_ADDITIVE, STAGE_GRADE_NO_CURVE, stageGradeValue } from '../../../../shared/lib/three/stage-grade';
+import { STAGE_GRADE, STAGE_GRADE_ADDITIVE, STAGE_GRADE_NO_CURVE, STAGE_GRADE_UNIFORM, stageGradeValue } from '../../../../shared/lib/three/stage-grade';
+import { blendStageGrade } from '../../../../shared/lib/three/stage-look';
 
 /**
  * The home room's 3D light (the home room 3D light ticket): lit pieces, the
@@ -328,6 +329,32 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
     function leaned(base: number, tint: { colour: number; alpha: number }): number {
         return new THREE.Color(base).lerp(new THREE.Color(tint.colour), Math.min(1, tint.alpha * HOME_3D.lighting.moodMix)).getHex();
     }
+
+    it('grades every program the room and the yard draw by the hour: each ShaderMaterial includes the tone curve and reads the one grade', () => {
+        const room = make({ id: 'main', w: 8, h: 6, placed: [{ instanceId: 'lamp-1', furnitureId: lantern.id, x: 2, y: 3, rot: 0, layer: 'object' }] });
+        const yard = make({ id: 'yard', w: 12, h: 8, placed: [] });
+        try {
+            const names: string[] = [];
+            for (const scene of [room, yard]) {
+                (scene as unknown as { stage: { scene: THREE.Scene } }).stage.scene.traverse(node => {
+                    for (const material of ([] as THREE.Material[]).concat((node as THREE.Mesh).material ?? [])) {
+                        const shader = material as THREE.ShaderMaterial;
+                        // The hover outline is a UI mark, out of the picture's light and grade (doc 79 §7).
+                        if (!shader.isShaderMaterial || node.name.startsWith('object-outline')) continue;
+                        names.push(node.name);
+                        expect(shader.fragmentShader, node.name).toContain('#include <tonemapping_fragment>');
+                        expect(shader.uniforms[STAGE_GRADE_UNIFORM]?.value, node.name).toBe(STAGE_GRADE);
+                        expect(shader.toneMapped, node.name).toBe(true);
+                    }
+                });
+            }
+            // The window's shaft at the least (an additive glow off the curve: the grade alone).
+            expect(names).toContain('home-3d-shaft');
+        } finally {
+            room.dispose();
+            yard.dispose();
+        }
+    });
 
     it("lights a plain room by its structure's ambient, and a dome cooler than a house", () => {
         const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };

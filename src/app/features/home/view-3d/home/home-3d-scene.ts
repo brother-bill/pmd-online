@@ -43,8 +43,8 @@ import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from 
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
-import { StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
-import { blendStageGrade, type StageGradeValue } from '../../../../shared/lib/three/stage-grade';
+import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
+import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
 import type { Home3dArt } from './home-3d-art';
 import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';

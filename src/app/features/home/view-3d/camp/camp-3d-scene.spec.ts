@@ -40,7 +40,7 @@ import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import { CAMP_CROWNS } from './camp-3d-crowns';
-import { STAGE_GRADE } from '../../../../shared/lib/three/stage-grade';
+import { STAGE_GRADE, STAGE_GRADE_UNIFORM } from '../../../../shared/lib/three/stage-grade';
 
 /** A post chain with no GPU: what the scene asked of it. */
 function fakePost() {
@@ -1250,6 +1250,29 @@ describe('Camp3dScene — video settings (#3531)', () => {
             expect(billboard.mesh.receiveShadow).toBe(true);
         }
         expect(three.children).toContain(billboards[0].billboard.mesh);
+        scene.dispose();
+    });
+
+    it('grades every program it draws by the time of day: each ShaderMaterial includes the tone curve and reads the one grade', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('high'), yard: fullestYard(), frame: fullestFrame });
+        await run(scene, 3);
+        const programs: string[] = [];
+        three.traverse(node => {
+            const materials = ([] as THREE.Material[]).concat((node as THREE.Mesh).material ?? []);
+            for (const material of materials) {
+                const shader = material as THREE.ShaderMaterial;
+                if (!shader.isShaderMaterial) continue;
+                // The hover outline is a UI mark, kept out of the picture's light and its grade (doc 79 §7).
+                if (node.name.startsWith('object-outline')) continue;
+                programs.push(node.name);
+                expect(shader.fragmentShader, node.name).toContain('#include <tonemapping_fragment>');
+                expect(shader.uniforms[STAGE_GRADE_UNIFORM]?.value, node.name).toBe(STAGE_GRADE);
+                expect(shader.toneMapped, node.name).toBe(true);
+            }
+        });
+        // The sky, the pond, the billboards and the fire at the least.
+        expect(programs).toEqual(expect.arrayContaining(['camp-3d-sky', 'camp-3d-pond']));
+        expect(programs.length).toBeGreaterThan(3);
         scene.dispose();
     });
 

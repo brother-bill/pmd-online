@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { acesFilmic, luminance } from './card-lighting';
 import {
-    blendStageGrade,
     CUSTOM_TONE_MAPPING_STUB,
     gradeColour,
     gradeMaterial,
@@ -14,12 +13,11 @@ import {
     STAGE_GRADE_ADDITIVE,
     STAGE_GRADE_NO_CURVE,
     STAGE_GRADE_UNIFORM,
-    stageGradeOf,
     stageGradeUniforms,
     stageGradeValue,
     type StageGradeRow,
 } from './stage-grade';
-import { StageLightRig, type StageLightRow } from './stage-look';
+import { blendStageGrade, StageLightRig, stageGradeOf, type StageLightRow } from './stage-look';
 
 /** The colour an sRGB hex decodes to, linear. */
 const linearOf = (hex: number) => new THREE.Color(hex);
@@ -31,11 +29,12 @@ describe('the time-of-day grade in the tone curve (stage-grade.ts)', () => {
         const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
         expect(chunk).not.toContain(CUSTOM_TONE_MAPPING_STUB);
         expect(chunk.match(/vec3 CustomToneMapping\(/g)).toHaveLength(1);
+        expect(chunk).toContain('vec3 CustomToneMapping(vec3 c){');
         expect(chunk.match(/uniform PmdGrade pmdGrade;/g)).toHaveLength(1);
         // After three's own operators, so the curve it calls is defined above it.
         expect(chunk.indexOf('vec3 ACESFilmicToneMapping(')).toBeLessThan(chunk.indexOf('vec3 CustomToneMapping('));
-        expect(chunk).toContain(`#ifndef ${STAGE_GRADE_NO_CURVE}\n\tcolor = ACESFilmicToneMapping( color );`);
-        expect(chunk).toContain(`#ifndef ${STAGE_GRADE_ADDITIVE}\n\tcolor += pmdGrade.lift;`);
+        expect(chunk).toContain(`#ifndef ${STAGE_GRADE_NO_CURVE}\nc=ACESFilmicToneMapping(c);`);
+        expect(chunk).toContain(`#ifndef ${STAGE_GRADE_ADDITIVE}\nc+=pmdGrade.lift;`);
     });
 
     it('hands every built-in material the ONE grade, by reference through three\'s per-program clone', () => {

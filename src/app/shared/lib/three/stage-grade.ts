@@ -87,32 +87,28 @@ export const CUSTOM_TONE_MAPPING_STUB = 'vec3 CustomToneMapping( vec3 color ) { 
 
 /**
  * The graded curve, in `tonemapping_pars_fragment` after three's own
- * operators (so `ACESFilmicToneMapping` is defined above it).
+ * operators (so `ACESFilmicToneMapping` is defined above it). Written
+ * tight: it ships in both views' chunks. In order: the tint, the
+ * saturation about the Rec. 709 luminance (never below 0), the lift's
+ * scale, and its offset unless the layer is additive.
  */
 export const STAGE_GRADE_GLSL = /* glsl */ `
-struct PmdGrade {
-	vec3 tintOffset;
-	float saturationOffset;
-	vec3 lift;
-};
+struct PmdGrade{vec3 tintOffset;float saturationOffset;vec3 lift;};
 uniform PmdGrade ${STAGE_GRADE_UNIFORM};
-
-vec3 pmdStageGrade( vec3 color ) {
-	color *= vec3( 1.0 ) + ${STAGE_GRADE_UNIFORM}.tintOffset;
-	float pmdGradeLuma = dot( color, vec3( ${LUMA.join(', ')} ) );
-	color = max( mix( vec3( pmdGradeLuma ), color, 1.0 + ${STAGE_GRADE_UNIFORM}.saturationOffset ), vec3( 0.0 ) );
-	color *= vec3( 1.0 ) - ${STAGE_GRADE_UNIFORM}.lift;
+vec3 pmdStageGrade(vec3 c){
+c*=1.0+${STAGE_GRADE_UNIFORM}.tintOffset;
+c=max(mix(vec3(dot(c,vec3(${LUMA.join(',')}))),c,1.0+${STAGE_GRADE_UNIFORM}.saturationOffset),0.0);
+c*=1.0-${STAGE_GRADE_UNIFORM}.lift;
 #ifndef ${STAGE_GRADE_ADDITIVE}
-	color += ${STAGE_GRADE_UNIFORM}.lift;
+c+=${STAGE_GRADE_UNIFORM}.lift;
 #endif
-	return color;
+return c;
 }
-
-vec3 CustomToneMapping( vec3 color ) {
+vec3 CustomToneMapping(vec3 c){
 #ifndef ${STAGE_GRADE_NO_CURVE}
-	color = ACESFilmicToneMapping( color );
+c=ACESFilmicToneMapping(c);
 #endif
-	return saturate( pmdStageGrade( color ) );
+return saturate(pmdStageGrade(c));
 }
 `;
 
@@ -132,7 +128,7 @@ const GRADE_UNIFORM: THREE.IUniform<StageGradeValue> = { value: STAGE_GRADE };
 export function installStageGrade(): void {
     const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
     if (!chunk.includes('pmdStageGrade')) {
-        if (!chunk.includes(CUSTOM_TONE_MAPPING_STUB)) throw new Error('stage-grade: three\'s CustomToneMapping stub moved; re-check tonemapping_pars_fragment');
+        if (!chunk.includes(CUSTOM_TONE_MAPPING_STUB)) throw new Error('stage-grade: no CustomToneMapping stub');
         THREE.ShaderChunk.tonemapping_pars_fragment = chunk.replace(CUSTOM_TONE_MAPPING_STUB, STAGE_GRADE_GLSL);
     }
     for (const shader of Object.values(THREE.ShaderLib)) {
@@ -174,47 +170,6 @@ export function gradeMaterial<M extends THREE.Material>(material: M, how: StageG
     material.defines = { ...(material.defines ?? {}), ...stageGradeDefines(how) };
     material.needsUpdate = true;
     return material;
-}
-
-/**
- * A row's grade, mixed by a blend: tint and lift in sRGB (as the rig's
- * colours), saturation linearly. The mixed tint is then held to a luminance
- * of 1 (a hue, `StageGradeRow.tint`).
- */
-export function blendStageGrade<T extends string>(
-    order: readonly T[],
-    grades: Readonly<Record<T, StageGradeRow>>,
-    blend: Readonly<Record<T, number>>,
-    out: StageGradeValue,
-): StageGradeValue {
-    let tr = 0, tg = 0, tb = 0, lr = 0, lg = 0, lb = 0, saturation = 0;
-    for (const t of order) {
-        const w = blend[t];
-        const { tint, lift } = grades[t];
-        tr += (((tint >> 16) & 255) / 255) * w;
-        tg += (((tint >> 8) & 255) / 255) * w;
-        tb += ((tint & 255) / 255) * w;
-        lr += (((lift >> 16) & 255) / 255) * w;
-        lg += (((lift >> 8) & 255) / 255) * w;
-        lb += ((lift & 255) / 255) * w;
-        saturation += grades[t].saturation * w;
-    }
-    // A hue, never a brightness: the tint is held to a luminance of 1 (the rows' exposure is the brightness).
-    const tint = out.tintOffset.setRGB(tr, tg, tb, THREE.SRGBColorSpace);
-    const luma = LUMA[0] * tint.r + LUMA[1] * tint.g + LUMA[2] * tint.b;
-    if (luma > 1e-4) tint.multiplyScalar(1 / luma);
-    else tint.setRGB(1, 1, 1);
-    tint.r -= 1;
-    tint.g -= 1;
-    tint.b -= 1;
-    out.lift.setRGB(lr, lg, lb, THREE.SRGBColorSpace);
-    out.saturationOffset = saturation - 1;
-    return out;
-}
-
-/** One row's grade as the shader reads it. */
-export function stageGradeOf(row: StageGradeRow, out = stageGradeValue()): StageGradeValue {
-    return blendStageGrade(['row'], { row }, { row: 1 }, out);
 }
 
 /** Copy a grade into the shared uniform (`STAGE_GRADE`): every frame, so it never installs (the rig did). */

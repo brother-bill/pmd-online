@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { blendStageGrade, installStageGrade, NEUTRAL_GRADE, setStageGrade, stageGradeValue, type StageGradeRow, type StageGradeValue } from './stage-grade';
+import { installStageGrade, NEUTRAL_GRADE, setStageGrade, stageGradeValue, type StageGradeRow, type StageGradeValue } from './stage-grade';
 
 /**
  * The light rig a 3D stage is lit by (parent #4819, doc 79 §6): the general
@@ -152,6 +152,31 @@ export function blendRowColour<T extends string, R>(
         b += cb * blend[t];
     }
     return out.setRGB(r, g, b, THREE.SRGBColorSpace);
+}
+
+/**
+ * The rows' grades (`stage-grade.ts`) mixed by a blend, into `out` as the
+ * shader reads them: tint and lift in sRGB (`blendRowColour`, as every
+ * colour of the rig), saturation linearly. The mixed tint is then held to
+ * a luminance of 1: a hue, never a brightness (`StageGradeRow.tint`).
+ */
+export function blendStageGrade<T extends string>(
+    order: readonly T[],
+    grades: Readonly<Record<T, StageGradeRow>>,
+    blend: StageBlend<T>,
+    out: StageGradeValue,
+): StageGradeValue {
+    const tint = blendRowColour(order, grades, blend, 'tint', out.tintOffset);
+    const luma = 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b;
+    (luma > 1e-4 ? tint.multiplyScalar(1 / luma) : tint.setRGB(1, 1, 1)).addScalar(-1);
+    blendRowColour(order, grades, blend, 'lift', out.lift);
+    out.saturationOffset = blendRowNumber(order, grades, blend, 'saturation') - 1;
+    return out;
+}
+
+/** One row's grade as the shader reads it. */
+export function stageGradeOf(row: StageGradeRow, out = stageGradeValue()): StageGradeValue {
+    return blendStageGrade(['row'], { row }, { row: 1 }, out);
 }
 
 /** The row with the most of the blend; a tie goes to the earlier row in `order`. */
