@@ -218,7 +218,10 @@ export function parseKitchenIntent(raw: unknown): KitchenIntent | null {
             const d = dir(raw['d']);
             const x = int(raw['x'], 0, MAX_X);
             const y = int(raw['y'], 0, MAX_Y);
-            return d === null || x === null || y === null ? null : { kind: 'mv', d, x, y };
+            if (d === null || x === null || y === null) return null;
+            if (raw['f'] === undefined) return { kind: 'mv', d, x, y };
+            const f = dir(raw['f']);
+            return f === null || f === 0 ? null : { kind: 'mv', d, x, y, f };
         }
         case 'ia': {
             const c = cell(raw['c']);

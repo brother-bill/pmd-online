@@ -217,8 +217,8 @@ export class RestaurantSessionService {
         this._stats.set(null);
     }
 
-    move(d: KitchenDir): void {
-        this.session?.move(d);
+    move(d: KitchenDir, face: KitchenDir = d): void {
+        this.session?.move(d, face);
     }
 
     interact(c: number): void {

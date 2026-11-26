@@ -5373,8 +5373,8 @@ export const BALANCE = {
         guestsMax: 32,
         /** The 3-2-1 before the lights come up. */
         countdownSeconds: 3,
-        /** A service when the blueprint does not say (§1.3). */
-        serviceSeconds: 240,
+        /** A service when the blueprint does not say (§1.3); every blueprint says 210 (owner 2026-11-26: 30 s off). */
+        serviceSeconds: 210,
         /** The per-layout bounds on `service.seconds` (§1.3: 3:00–5:00). */
         serviceSecondsMin: 180,
         serviceSecondsMax: 300,
@@ -5426,16 +5426,26 @@ export const BALANCE = {
         /** Chebyshev reach of an interact, in cells (§3.3). */
         reachCells: 1,
         /**
-         * How long a diagonal that drops to one of its own two cardinals is
-         * still sent, ms (#4264 item 5). Letting go of ↑→ never lifts both
-         * keys (or centres a stick) on the same frame, so without this the
-         * last frame's cardinal turned the chef away from the corner station
-         * they faced (`facingTarget` reaches the Diner's sink only on the
-         * diagonal). Back at rest inside the window, the diagonal facing
-         * stays (a stop never turns a chef); a cardinal held past it is sent.
-         * Client-only: the move filter, never the machine.
+         * How long a diagonal's FACING outlives one of its two keys, ms (owner
+         * 2026-11-26; it replaced #4264 item 5's 120 ms grace, which held the
+         * MOVE diagonal too, so every turn out of a diagonal walked on for
+         * 120 ms). Letting go of ↑→ never lifts both keys (or centres a stick)
+         * on the same instant, and `facingTarget` reaches a corner station
+         * (the Diner's sink) only on the diagonal: two keyups inside this
+         * window leave the chef facing the corner, a key held past it turns
+         * them to that key. The move follows the keys at once either way.
+         * Timed on the key events' own stamps (`steerFacing`): 30 and 60 ms
+         * apart keep the diagonal, 120 ms does not. Client-only: the move
+         * filter, never the machine.
          */
-        diagonalReleaseGraceMs: 120,
+        diagonalFacingWindowMs: 70,
+        /**
+         * The stick's octant hysteresis, degrees (`stickDirFor`): the octant
+         * the stick is in holds it this far past its own 22.5° half-arc, so a
+         * stick springing back to centre through a cardinal keeps the
+         * diagonal, and a thumb on an arc's edge does not flicker.
+         */
+        stickHysteresisDeg: 12,
 
         // ── customers (§2.6) ──
         /**
