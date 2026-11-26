@@ -3287,6 +3287,21 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * The café's light (`room/cafe-daylight.ts`, owner 2026-11-26): the
+             * service day's progress, the town minute and phase it shows, the
+             * ambient, each sconce's level and the light map's report. A
+             * number pins the progress (0 morning … 1 night) for a still,
+             * `null` pins the plain day, `'follow'` hands it back to the
+             * service; no argument only reads. Null outside the café.
+             */
+            restaurantLight: (progress?: number | null | 'follow') => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeLight?: (progress?: number | null | 'follow') => unknown;
+                };
+                return scene?.debugCafeLight?.(progress) ?? null;
+            },
+
+            /**
              * The café's camera (`room/cafe-camera.ts`): `room` (the whole
              * room between the HUD's bars) or `close` (a phone: following the
              * chef), its zoom and how many CSS px an art pixel draws at. Null

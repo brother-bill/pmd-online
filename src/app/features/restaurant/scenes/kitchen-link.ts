@@ -137,9 +137,9 @@ export class KitchenLink {
         return this.live ? this.service.stats() : this.finalStats;
     }
 
-    /** The held direction when it changes (`mv` is superseded, §3.3). */
-    move(d: KitchenDir): void {
-        if (this.live) this.service.move(d);
+    /** The held direction, and the facing beside it, when either changes (`mv` is superseded, §3.3). */
+    move(d: KitchenDir, face: KitchenDir = d): void {
+        if (this.live) this.service.move(d, face);
     }
 
     /** One of the local chef's intents, as a press would. */

@@ -50,9 +50,9 @@
     "queue": [[11, 12], [10, 12], [12, 12]],
     "chefSpawns": [[8, 7], [10, 7], [13, 7], [15, 7]],
     "service": {
-        "seconds": 240,
-        "stars": [375, 875, 1385],
-        "starDishes": [8, 14, 20]
+        "seconds": 210,
+        "stars": [320, 750, 1185],
+        "starDishes": [7, 12, 17]
     },
     "unlockLevel": 5,
     "defaultMenu": ["oran_stew", "dream_juice", "apple_slices"]

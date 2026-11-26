@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { KitchenDir } from '../lib/kitchen/kitchen-protocol';
-import { DIAGONAL_RELEASE_IDLE, facingFor, keyVector, moveDirFor, releaseDiagonal } from './kitchen-move-input';
-import type { DiagonalRelease } from './kitchen-move-input';
+import { FACING_IDLE, facingFor, keyVector, moveDirFor, steerFacing, stickDirFor } from './kitchen-move-input';
+import type { FacingLatch } from './kitchen-move-input';
 
 describe('kitchen move input (doc 45 §3.3, §6.1)', () => {
     it('maps the eight keyboard directions onto the wire order', () => {
@@ -43,65 +43,114 @@ describe('kitchen move input (doc 45 §3.3, §6.1)', () => {
         expect(facingFor(0, 'left')).toBe('left');
     });
 
-    describe('the diagonal release grace (#4264 item 5)', () => {
-        const GRACE = BALANCE.restaurant.diagonalReleaseGraceMs;
-
-        /** Feed `frames` ([ms, keys held]) through the latch; what was sent each frame. */
-        function sent(frames: [number, Parameters<typeof keyVector>[0]][]): KitchenDir[] {
-            let state: DiagonalRelease = DIAGONAL_RELEASE_IDLE;
-            return frames.map(([ms, keys]) => {
-                const v = keyVector(keys);
-                const out = releaseDiagonal(state, moveDirFor(v.x, v.y), ms, GRACE);
-                state = out.state;
-                return out.dir;
-            });
-        }
+    describe('the facing window on a released diagonal (owner 2026-11-26)', () => {
+        const WINDOW = BALANCE.restaurant.diagonalFacingWindowMs;
         const none = { up: false, down: false, left: false, right: false };
         const upRight = { ...none, up: true, right: true };
         const up = { ...none, up: true };
         const right = { ...none, right: true };
+        type Keys = Parameters<typeof keyVector>[0];
 
-        it('is a short window, set in balance', () => {
-            expect(GRACE).toBeGreaterThan(0);
-            expect(GRACE).toBeLessThanOrEqual(200);
+        /**
+         * Feed frames through the latch: `[frame ms, keys held, ms the keys took that state]`
+         * (the last defaults to the frame's own time). Each frame's move and facing.
+         */
+        function play(frames: [number, Keys, number?][]): { d: KitchenDir; face: KitchenDir }[] {
+            let state: FacingLatch = FACING_IDLE;
+            return frames.map(([ms, keys, at]) => {
+                const v = keyVector(keys);
+                const d = moveDirFor(v.x, v.y);
+                const out = steerFacing(state, d, at ?? ms, ms, WINDOW);
+                state = out.state;
+                return { d, face: out.face };
+            });
+        }
+
+        /**
+         * Hold ↑→, let go of ↑ at 1000 ms and of → `gap` ms later, read at a
+         * frame every `frameMs` (each keyup is read on the first frame after it,
+         * stamped with its own time). The facing left at rest.
+         */
+        function releaseWithGap(gap: number, frameMs: number): KitchenDir {
+            const frames: [number, Keys, number?][] = [[0, upRight, 0]];
+            const firstUp = 1000;
+            const secondUp = firstUp + gap;
+            for (let t = frameMs; t < secondUp + 4 * frameMs; t += frameMs) {
+                if (t < firstUp) frames.push([t, upRight, 0]);
+                else if (t < secondUp) frames.push([t, right, firstUp]);
+                else frames.push([t, none, secondUp]);
+            }
+            const out = play(frames);
+            expect(out.at(-1)!.d).toBe(0);
+            return out.at(-1)!.face;
+        }
+
+        it('is set in balance, between 50 and 100 ms', () => {
+            expect(WINDOW).toBeGreaterThanOrEqual(50);
+            expect(WINDOW).toBeLessThanOrEqual(100);
         });
 
-        it('a staggered release inside the window keeps the diagonal: ↑→, then →, then nothing', () => {
-            // The last direction sent before the stop is still up-right, and a
-            // stop never turns the chef, so the sink stays faced.
-            const out = sent([
+        it('keyups 30 and 60 ms apart keep the diagonal facing; 120 ms apart face the key held last', () => {
+            for (const frameMs of [1000 / 60, 1000 / 30, 1000 / 144]) {
+                expect(releaseWithGap(30, frameMs), `30 ms at ${frameMs.toFixed(1)} ms frames`).toBe(2);
+                expect(releaseWithGap(60, frameMs), `60 ms at ${frameMs.toFixed(1)} ms frames`).toBe(2);
+                expect(releaseWithGap(120, frameMs), `120 ms at ${frameMs.toFixed(1)} ms frames`).toBe(3);
+            }
+            // Both at once.
+            expect(releaseWithGap(0, 1000 / 60)).toBe(2);
+        });
+
+        it('never holds the MOVE: the frame a key goes up, the chef walks what is still held', () => {
+            const out = play([
                 [0, upRight],
                 [16, upRight],
                 [32, right],
-                [32 + GRACE - 1, right],
-                [32 + GRACE, none],
+                [48, right],
+                [48 + WINDOW, right],
+                [64 + WINDOW, none],
             ]);
-            expect(out).toEqual([2, 2, 2, 2, 0]);
-            expect(out.filter(d => d !== 0).at(-1)).toBe(2);
+            expect(out.map(f => f.d)).toEqual([2, 2, 3, 3, 3, 0]);
+            // The facing waits out the window, then follows the key held.
+            expect(out.map(f => f.face)).toEqual([2, 2, 2, 2, 3, 3]);
         });
 
-        it('one frame past the window, the cardinal is sent', () => {
-            const out = sent([
-                [0, upRight],
-                [32, up],
-                [32 + GRACE - 1, up],
-                [32 + GRACE, up],
-                [48 + GRACE, up],
+        it('a press moves and faces at once: from rest, between cardinals, into a diagonal', () => {
+            const out = play([
+                [0, none],
+                [16, up],
+                [32, upRight],
+                [48, { ...none, left: true }],
+                [64, { ...none, down: true, right: true }],
             ]);
-            expect(out).toEqual([2, 2, 2, 1, 1]);
+            expect(out).toEqual([
+                { d: 0, face: 0 },
+                { d: 1, face: 1 },
+                { d: 2, face: 2 },
+                { d: 7, face: 7 },
+                { d: 4, face: 4 },
+            ]);
         });
 
-        it('times the window from the first cardinal frame, not the last diagonal one', () => {
-            expect(sent([[0, upRight], [500, right], [500 + GRACE, right]])).toEqual([2, 2, 3]);
+        it('a stop never turns the chef', () => {
+            const out = play([[0, right], [16, none], [32, none]]);
+            expect(out.map(f => f.face)).toEqual([3, 3, 3]);
         });
 
-        it('passes through at once what is not a half of the diagonal: the other cardinals, a new diagonal, a cardinal from rest', () => {
-            expect(sent([[0, upRight], [16, { ...none, left: true }]])).toEqual([2, 7]);
-            expect(sent([[0, upRight], [16, { ...none, down: true }]])).toEqual([2, 5]);
-            expect(sent([[0, upRight], [16, { ...none, down: true, right: true }]])).toEqual([2, 4]);
-            expect(sent([[0, none], [16, up], [32, up]])).toEqual([0, 1, 1]);
-            // A rest ends the latch: the next cardinal is not held.
-            expect(sent([[0, upRight], [16, none], [32, right]])).toEqual([2, 0, 3]);
+        it('times the window from the keyup, not from the frame that read it', () => {
+            // The second keyup at 1080 ms (80 ms after the first) is read on a
+            // late frame at 1100 that never saw the window end at 1070: still late.
+            const late = play([[0, upRight, 0], [1050, right, 1000], [1100, none, 1080]]);
+            expect(late.at(-1)!.face).toBe(3);
+            // A keyup at 1060 read on the same late frame is inside it.
+            const inside = play([[0, upRight, 0], [1050, right, 1000], [1100, none, 1060]]);
+            expect(inside.at(-1)!.face).toBe(2);
+        });
+
+        it('passes through at once what is not a half of the diagonal', () => {
+            expect(play([[0, upRight], [16, { ...none, left: true }]]).at(-1)).toEqual({ d: 7, face: 7 });
+            expect(play([[0, upRight], [16, { ...none, down: true }]]).at(-1)).toEqual({ d: 5, face: 5 });
+            // A rest ends the latch: the next cardinal faces itself.
+            expect(play([[0, upRight], [16, none], [32, right]]).map(f => f.face)).toEqual([2, 2, 3]);
         });
 
         it('holds every diagonal through either of its halves, up-left wrapping to up', () => {
@@ -113,10 +162,62 @@ describe('kitchen move input (doc 45 §3.3, §6.1)', () => {
             ];
             for (const [diagonal, a, b] of halves) {
                 for (const half of [a, b]) {
-                    const first = releaseDiagonal(DIAGONAL_RELEASE_IDLE, diagonal, 0, GRACE);
-                    expect(releaseDiagonal(first.state, half, 10, GRACE).dir, `${diagonal} → ${half}`).toBe(diagonal);
+                    const first = steerFacing(FACING_IDLE, diagonal, 0, 0, WINDOW);
+                    const held = steerFacing(first.state, half, 10, 10, WINDOW);
+                    expect(held.face, `${diagonal} → ${half}`).toBe(diagonal);
+                    expect(steerFacing(held.state, half, 10, 10 + WINDOW, WINDOW).face, `${diagonal} → ${half}, late`).toBe(half);
                 }
             }
+        });
+    });
+
+    describe('the stick\'s octant hysteresis', () => {
+        const H = BALANCE.restaurant.stickHysteresisDeg;
+        /** The stick at `deg` clockwise from up, magnitude `r`. */
+        const at = (deg: number, r = 0.8): [number, number] => [r * Math.sin((deg * Math.PI) / 180), -r * Math.cos((deg * Math.PI) / 180)];
+
+        it('is a few degrees, set in balance', () => {
+            expect(H).toBeGreaterThan(0);
+            expect(H).toBeLessThan(22.5);
+        });
+
+        it('enters an octant inside its own 45° arc, as from rest', () => {
+            expect(stickDirFor(...at(110), 0, H)).toBe(3);
+            expect(stickDirFor(...at(115), 0, H)).toBe(4);
+            expect(stickDirFor(...at(110), 1, H)).toBe(3);
+        });
+
+        it('stays in the current octant out to the hysteresis past its arc, and leaves beyond it', () => {
+            // Down-right is 135°: its arc is 112.5–157.5°.
+            expect(stickDirFor(...at(112.5 - H + 0.5), 4, H)).toBe(4);
+            expect(stickDirFor(...at(157.5 + H - 0.5), 4, H)).toBe(4);
+            expect(stickDirFor(...at(112.5 - H - 0.5), 4, H)).toBe(3);
+            expect(stickDirFor(...at(157.5 + H + 0.5), 4, H)).toBe(5);
+            // Up-left wraps through 0°.
+            expect(stickDirFor(...at(-22.5 - H + 0.5), 1, H)).toBe(1);
+            expect(stickDirFor(...at(337.5 - H + 0.5), 8, H)).toBe(8);
+        });
+
+        it('rests below the deadzone, which forgets the octant', () => {
+            expect(stickDirFor(0.05, 0.1, 4, H)).toBe(0);
+            expect(stickDirFor(...at(110), 0, H)).toBe(3);
+        });
+
+        it('a stick springing back to centre from a diagonal keeps facing it', () => {
+            // The pad's spring: one axis leads the other home.
+            const path: [number, number][] = [[0.7, 0.7], [0.55, 0.35], [0.45, 0.15], [0.25, 0.05], [0, 0]];
+            let dir: KitchenDir = 0;
+            let latch: FacingLatch = FACING_IDLE;
+            path.forEach(([x, y], i) => {
+                dir = stickDirFor(x, y, dir, H);
+                latch = steerFacing(latch, dir, i * 16, i * 16, BALANCE.restaurant.diagonalFacingWindowMs).state;
+            });
+            expect(dir).toBe(0);
+            expect(latch.face).toBe(4);
+            // Held at 108° for half a second: hysteresis alone keeps it.
+            let held: KitchenDir = 4;
+            for (let i = 0; i < 30; i++) held = stickDirFor(0.45, 0.15, held, H);
+            expect(held).toBe(4);
         });
     });
 });

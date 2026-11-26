@@ -48,6 +48,7 @@ describe('kitchen-parse — intents and frames', () => {
         for (const intent of [
             { kind: 'mv', d: 0, x: 0, y: 0 },
             { kind: 'mv', d: 8, x: 6000, y: 3000 },
+            { kind: 'mv', d: 3, x: 0, y: 0, f: 4 },
             { kind: 'ia', c: 25 },
             { kind: 'wk', on: 1, c: 37 },
             { kind: 'wk', on: 0, c: 37 },
@@ -65,6 +66,9 @@ describe('kitchen-parse — intents and frames', () => {
             { kind: 'mv', d: 1, x: -1, y: 0 },
             { kind: 'mv', d: 1, x: 1e9, y: 0 },
             { kind: 'mv', d: 1, x: 0 },
+            { kind: 'mv', d: 3, x: 0, y: 0, f: 0 },
+            { kind: 'mv', d: 3, x: 0, y: 0, f: 9 },
+            { kind: 'mv', d: 3, x: 0, y: 0, f: '4' },
             { kind: 'ia', c: -1 },
             { kind: 'ia', c: 24 * 14 },
             { kind: 'ia', c: '25' },

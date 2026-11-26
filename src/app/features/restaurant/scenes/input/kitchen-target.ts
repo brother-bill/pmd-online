@@ -28,8 +28,8 @@ import type { ChefState } from '../../lib/kitchen/kitchen-machine';
  * - A chef facing a DIAGONAL whose diagonal cell is a station gets that
  *   station, even though the two cardinal neighbours are nearer the body:
  *   that is the only way to reach a corner station such as the Diner's sink.
- *   `diagonalReleaseGraceMs` (the move filter) is what lets a player keep
- *   that facing while letting go of a diagonal.
+ *   `diagonalFacingWindowMs` (the move filter's `steerFacing`) is what lets
+ *   a player keep that facing while letting go of a diagonal.
  *
  * Nothing in reach: the cell straight ahead, which the machine refuses
  * (a whiff) — a press is never silently dropped client-side.

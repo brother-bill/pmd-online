@@ -29,7 +29,7 @@ describe('days.config — the ten days (doc 45 §14)', () => {
         // Every kind appears once in days 2–9, and each is implemented (the finale has them all).
         expect([...added].sort()).toEqual([...DAY_MODIFIER_KINDS].sort());
         expect(DAYS[9].mods.map(m => m.kind).sort()).toEqual([...DAY_MODIFIER_KINDS].sort());
-        expect(DAYS[9].serviceSeconds).toBe(270);
+        expect(DAYS[9].serviceSeconds).toBe(240);
         expect(DAYS[9].serviceSeconds!).toBeLessThanOrEqual(BALANCE.restaurant.serviceSecondsMax);
     });
 
@@ -46,8 +46,19 @@ describe('days.config — the ten days (doc 45 §14)', () => {
         expect(patience.slice(4).every(p => p === 1)).toBe(true);
         const capped = DAYS.map(d => d.orders?.dishes ?? Infinity);
         for (let i = 1; i < capped.length; i++) expect(capped[i]).toBeGreaterThanOrEqual(capped[i - 1]);
-        // Nothing past the blueprint's own four minutes until the finale.
-        for (const d of DAYS.slice(0, 9)) expect(d.serviceSeconds ?? 240, `day ${d.day}`).toBeLessThanOrEqual(240);
+        // Nothing past the blueprint's own three and a half minutes until the finale.
+        for (const d of DAYS.slice(0, 9)) expect(d.serviceSeconds ?? 210, `day ${d.day}`).toBeLessThanOrEqual(210);
+    });
+
+    it('plays each day 30 s shorter than before the owner\'s 2026-11-26 report, on every layout', () => {
+        // Day → seconds, before: 210, 210, 240 × 7 (the blueprints'), 270.
+        const before = [210, 210, 240, 240, 240, 240, 240, 240, 240, 270];
+        for (const blueprint of BLUEPRINTS) {
+            expect(blueprint.service.seconds, blueprint.id).toBe(210);
+            const seconds = DAYS.map(d => d.serviceSeconds ?? blueprint.service.seconds);
+            expect(seconds, blueprint.id).toEqual([180, 180, 210, 210, 210, 210, 210, 210, 210, 240]);
+            seconds.forEach((s, i) => expect(before[i] - s, `day ${i + 1}`).toBe(30));
+        }
     });
 
     it('suggests only upgrades the till sells', () => {
