@@ -129,4 +129,63 @@ are left as they are:
 
 ## Verified
 
-VERIFIED-PLACEHOLDER
+On the fleet box (4 CPUs, an 8 GiB cgroup), 2026-11-26.
+
+In singularity, at the root:
+
+- `pnpm install --frozen-lockfile`: pass, with the root lockfile regenerated
+  without pmd-online. The regeneration ran over every member's manifest:
+  api-time and the brobot apps are placeholders in a fleet worktree, so a
+  plain `pnpm install` there would have pruned them too. Its diff against
+  the old lockfile is pmd-online's importer and the 80 packages only it used,
+  and nothing else. Every other importer, the overrides and the catalog are
+  byte-identical.
+- `node scripts/pmd-online-layout.mjs mode`: `own-root`. `... install`: pass.
+- `node scripts/lib-pin-parity.mjs`: pass. Both pins are equal, and the
+  catalog has 15 shared entries, all 15 in agreement.
+- `pnpm run test:bump-gate` (103 tests), `test:fast-lane` (179),
+  `test:staged-workflows` (12), `test:config-copies`, `check:staged-workflows`,
+  `registry:check` ("6 sites, 4 APIs, 6 releases", with
+  `build.own_root.output` unchanged) and `check:docs`: all pass.
+- `node scripts/config-copies/check-copies.mjs --strict`: ok for
+  apps/pmd-online, with the three new copies.
+
+In apps/pmd-online:
+
+- `pnpm install --frozen-lockfile`: pass.
+- `pnpm run lint` from a cold cache (eslint, the spelling guard, import
+  cycles and 172 rule and script tests): pass.
+- `pnpm run typecheck`, all five projects, cold: pass.
+- `pnpm run build`: pass, with boot-js (262 files, 11,246 KB of the 11,776 KB
+  cap), no-eval and notice-packages, into `dist/apps/pmd-online/browser`.
+- `pnpm run e2e:build`: pass, into `dist/apps/pmd-online-e2e`.
+- `cd e2e && npx playwright test tests/dungeon-run.spec.ts
+  tests/persistence.spec.ts tests/chat-own-name.spec.ts`: 3 passed (54s),
+  through the fleet guard. The e2e project reads pmd-capture from source.
+- `pnpm --filter './libs/**' run --if-present build`, the site e2e job's
+  library step: all eight built.
+- `node --test scripts/library-resolution.test.mjs`: 28 pass.
+- The guest check: `pnpm dev` with nothing behind `/api`, booted to the
+  square with Playwright. It reached `HubWorldScene` with no error on screen.
+  `GET /api/auth/current-user`, `/api/pmd/population` and `/api/pmd/daily`
+  got the dev server's `index.html` (200), and `POST /api/pmd/installs` and
+  `/api/pmd/presence/heartbeat` got 404. The console logged one 404 line.
+  The README says that.
+- `pnpm run test`: pass. 1687 files, 31,640 tests passed and 17 skipped, in
+  759s on one worker (the memory cap's figure), with the library-resolution,
+  e2e-config, ng-test, boot-js and no-eval script tests first. That is the
+  command singularity's `test:pmd` runs in the own root
+  (`pnpm -C apps/pmd-online run test`, which the layout's dry run printed), so
+  it stands for that check. It was not run a second time from the root.
+- `pnpm run build:pmd-online` from singularity's root: pass, through
+  `pmd-online-layout.mjs task build`, with all three post-build guards.
+- In an empty directory outside singularity (`/fleet-e2e/…`, with no
+  `node_modules` above it): `git clone --recurse-submodules` of this branch,
+  `corepack pnpm install --frozen-lockfile` and `corepack pnpm run build`
+  passed, and the guards gave the same figures. That directory has been
+  removed.
+- `pnpm run lint:spelling` after this note: pass.
+
+One box incident, for the record. The first standalone clone went into
+`/tmp`, a 2 GB tmpfs here, and filled it while a unit run was going. That run
+was thrown away. The figures above come from a clean rerun.
