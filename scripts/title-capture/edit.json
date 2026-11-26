@@ -519,12 +519,13 @@
                 }
             ],
             "preButtons": [
-                "Zoom out"
+                "Zoom out",
+                "Turn camera right"
             ],
             "filmButtons": [],
             "walker": [
-                318,
-                542
+                396,
+                466
             ],
             "stillWalker": [
                 318,
