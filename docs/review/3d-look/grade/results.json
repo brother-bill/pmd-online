@@ -9,10 +9,22 @@
    "tier": "phone",
    "files": [
     {
+     "id": "house_house",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/house_house.phone.glb",
+     "bytes": 165652
+    },
+    {
      "id": "barrel",
      "tier": "phone",
      "url": "https://assets.tahatime.com/models/barrel.phone.glb",
      "bytes": 112164
+    },
+    {
+     "id": "crate",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/crate.phone.glb",
+     "bytes": 101840
     },
     {
      "id": "sign_crossroads",
@@ -25,18 +37,6 @@
      "tier": "phone",
      "url": "https://assets.tahatime.com/models/campfire.phone.glb",
      "bytes": 190892
-    },
-    {
-     "id": "crate",
-     "tier": "phone",
-     "url": "https://assets.tahatime.com/models/crate.phone.glb",
-     "bytes": 101840
-    },
-    {
-     "id": "house_house",
-     "tier": "phone",
-     "url": "https://assets.tahatime.com/models/house_house.phone.glb",
-     "bytes": 165652
     },
     {
      "id": "logs_small",
@@ -149,21 +149,21 @@
         "barrel": {
          "L": 69.2,
          "S": 0.681,
-         "ringL": 178.9,
+         "ringL": 179,
          "ringS": 0.448,
          "ratio": 0.387,
          "dS": 0.233,
-         "foot": 0.327,
+         "foot": 0.326,
          "contact": 0.784
         },
         "crate": {
          "L": 88.1,
          "S": 0.605,
          "ringL": 188.8,
-         "ringS": 0.411,
+         "ringS": 0.41,
          "ratio": 0.467,
          "dS": 0.195,
-         "foot": 0.404,
+         "foot": 0.405,
          "contact": 0.893
         },
         "logs_small": {
@@ -183,7 +183,7 @@
         "ratio": 0.576,
         "vsModel": 1.49
        },
-       "spread": 0.399
+       "spread": 0.398
       },
       "switches": {}
      },
@@ -193,27 +193,27 @@
         "barrel": {
          "L": 51.4,
          "S": 0.808,
-         "ringL": 123,
-         "ringS": 0.694,
-         "ratio": 0.418,
+         "ringL": 123.1,
+         "ringS": 0.693,
+         "ratio": 0.417,
          "dS": 0.114,
-         "foot": 0.398,
+         "foot": 0.397,
          "contact": 0.828
         },
         "crate": {
          "L": 73.1,
          "S": 0.714,
-         "ringL": 151.9,
+         "ringL": 152,
          "ringS": 0.636,
          "ratio": 0.481,
          "dS": 0.078,
-         "foot": 0.434,
+         "foot": 0.435,
          "contact": 0.988
         },
         "logs_small": {
          "L": null,
          "S": null,
-         "ringL": 91.9,
+         "ringL": 91.8,
          "ringS": 0.561,
          "ratio": null,
          "dS": null,
@@ -227,7 +227,7 @@
         "ratio": 0.649,
         "vsModel": 1.553
        },
-       "spread": 0.441
+       "spread": 0.44
       },
       "switches": {}
      },
@@ -235,24 +235,24 @@
       "shipped": {
        "pieces": {
         "barrel": {
-         "L": 66.8,
+         "L": 67,
          "S": 0.53,
-         "ringL": 142.6,
-         "ringS": 0.279,
+         "ringL": 142.8,
+         "ringS": 0.278,
          "ratio": 0.469,
          "dS": 0.251,
          "foot": 0.498,
          "contact": 0.828
         },
         "crate": {
-         "L": 113.8,
+         "L": 113.9,
          "S": 0.511,
-         "ringL": 184.4,
-         "ringS": 0.246,
+         "ringL": 184.5,
+         "ringS": 0.245,
          "ratio": 0.617,
-         "dS": 0.265,
-         "foot": 0.619,
-         "contact": 1
+         "dS": 0.266,
+         "foot": 0.62,
+         "contact": 0.999
         },
         "logs_small": {
          "L": null,
@@ -267,9 +267,9 @@
        },
        "sprite": {
         "L": 82.2,
-        "S": 0.586,
+        "S": 0.585,
         "ratio": 0.576,
-        "vsModel": 1.23
+        "vsModel": 1.227
        },
        "spread": 0.275
       },
@@ -710,7 +710,7 @@
   }
  },
  "base": "http://127.0.0.1:4204",
- "date": "2026-11-26T03:05:52.523Z",
+ "date": "2026-11-26T06:21:42.237Z",
  "viewport": {
   "width": 640,
   "height": 360

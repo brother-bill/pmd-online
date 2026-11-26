@@ -1016,21 +1016,35 @@ moon's own.
 `PROBE_VIEWS=camp,house PROBE_PRESETS=high,low PROBE_PLAN=shipped
 PROBE_COMPARE=<before raw>`; before is `main` at a264f9034). The pairs are
 `camp-{high,low}-{day,golden,night}-before-after.jpg` and
-`house-{high,low}-{day,night}-before-after.jpg`.
+`house-{high,low}-{day,night}-before-after.jpg`. The camp's framing in the
+probe follows the wall clock (the same build framed it at cellPx 31.9 at
+02:00 and 34.5 at 03:00 and 05:00), so the committed camp pairs were taken
+for both builds back to back.
 
-- **Day is unchanged** in both views at both presets (pixel for pixel
-  within a level; the Forest's day grade is neutral).
-- **The first grades moved the saturation too far**: with golden hour at
-  saturation 1.08 and a deeper warm tint, the golden ground's HSV
-  saturation rose 0.61 → 0.75; with the night at 0.82, it fell 0.38 →
-  0.24 and the room's floor 0.66 → 0.49. Luminance held at every row (the
-  ring L moved by under one level), which is the tint holding its
-  luminance. The shipped rows are the milder ones above, and the
-  committed captures are theirs.
-- **The spread narrows** a little at golden hour and at night (the first
-  run: golden 0.956 → 0.903, night 0.972 → 0.930 in the camp at High, the
-  room's night 0.495 → 0.454), because the lift and the gray night pull
-  the dark models and the bright ground toward each other. That is the
+| view · preset · time | ring L | ring S | crate L | sprite L | spread |
+|---|---|---|---|---|---|
+| camp · High · day | 188.7 → 188.8 | 0.41 → 0.41 | 88.1 → 88.1 | 103.1 → 103.1 | 0.398 → 0.398 |
+| camp · High · golden | 151.5 → 152.0 | 0.57 → 0.64 | 71.1 → 73.1 | 76.8 → 79.8 | 0.452 → 0.440 |
+| camp · High · night | 184.8 → 184.5 | 0.35 → 0.24 | 112.7 → 113.9 | 79.3 → 82.2 | 0.286 → 0.275 |
+| camp · Low · golden | 159.0 → 158.6 | 0.64 → 0.71 | 59.8 → 61.8 | 79.8 → 82.7 | 0.677 → 0.647 |
+| camp · Low · night | 144.4 → 144.5 | 0.29 → 0.17 | 39.0 → 40.5 | 55.9 → 58.7 | 0.810 → 0.776 |
+| house · High · night | 101.2 → 101.8 | 0.66 → 0.51 | 62.3 → 64.5 | 79.9 → 84.1 | 0.495 → 0.456 |
+| house · Low · night | 102.3 → 102.9 | 0.65 → 0.50 | 58.4 → 60.6 | 73.3 → 78.1 | 0.324 → 0.307 |
+
+- **Day is unchanged** in both views at both presets (the Forest's and the
+  room's day grades are neutral). The house at day matches too.
+- **Brightness held**: the floor and ground rings move by under one
+  level of 255 at every row, which is the tint holding its luminance.
+- **What moves is the saturation.** The golden ground richens (+0.07 of
+  HSV saturation), the night grays (−0.11 in the camp, −0.15 on the
+  room's floor). The night's fall comes mostly from the lift and the cool
+  tint on near-gray moonlit ground, where HSV saturation is touchy; the
+  saturation setting itself is 0.88 (camp) and 0.92 (room). A first set of
+  grades (golden 1.08 with a deeper warm tint, night 0.82) moved the golden
+  ground twice as far (+0.14); the shipped rows are the milder ones.
+- **The spread narrows** a little at golden hour and at night, at both
+  presets (0.01–0.04), because the lift and the gray night pull the dark
+  models and the sprites up toward the ground they stand on. That is the
   direction #4819 wants, and small.
 
 **Bench** (`docs/review/3d-look/grade/bench.json`, the house room under
