@@ -65,20 +65,14 @@ export async function enterStallAlcove(page: Page): Promise<Point> {
         start.y >= FUNNEL.yMin &&
         start.y <= FUNNEL.yMax;
     if (!onFunnel) await walkTo(page, ALCOVE_APPROACH, 'the road below the Kecleon stall', 24);
-    // The lean is only as good as the walls it leans on. A walker whose
-    // collider is not joined to it and the square's obstacles yet walks
-    // straight through them to the world's top-left corner: the nightly of
-    // 2026-11-26 (run 45897384232) parked it at (8,0), and so did 1 run in 10
-    // here under `PMD_E2E_CPU_THROTTLE=4`. So wait for the walker's real
-    // collision state, not for time.
-    await page.waitForFunction(
-        () => (window as any).__pmdTestApi.walkerCollision()?.ready === true,
-        undefined,
-        { timeout: 15_000 },
-    );
     const at = await leanInto(page, ['ArrowUp', 'ArrowLeft'], 'up into the Kecleon stall alcove');
     const inside =
         at.x >= ALCOVE_X.min && at.x <= ALCOVE_X.max && at.y < ALCOVE_MOUTH_Y;
+    // Said in the failure, because it rules a cause in or out: the nightly
+    // of 2026-11-26 (run 45897384232) and 1 run in 10 here under
+    // `PMD_E2E_CPU_THROTTLE=4` parked the walker at (8,0), the world's
+    // corner, from (308,312), with the collider joined to the live sprite
+    // and 120 walls loaded. So it is not a missing collider; still open.
     const collision = inside
         ? null
         : await page.evaluate(() => (window as any).__pmdTestApi.walkerCollision());

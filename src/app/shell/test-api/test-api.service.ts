@@ -1247,9 +1247,8 @@ export class TestApiService implements TestApiHookSink {
              * Whether the live walker meets the map's walls: the scene's
              * player collider still belongs to a physics world, joins THIS
              * visit's walker sprite and an obstacles group with bodies in
-             * it. A walk aimed at walls (`helpers/stall-alcove.ts`) waits on
-             * it before leaning, because a walker with no collider walks
-             * through every wall to the world's corner. Null with no walker.
+             * it. A walk aimed at walls (`helpers/stall-alcove.ts`) reports it
+             * when the walls did not stop the walker. Null with no walker.
              */
             walkerCollision: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
