@@ -18,10 +18,13 @@
         "useUnknownInCatchVariables": false,
         "skipLibCheck": true,
         "esModuleInterop": true,
-        "baseUrl": "../../..",
+        "baseUrl": "..",
         "paths": {
             "@singularity/pmd-contracts": [
                 "libs/pmd-shared/pmd-contracts/src/index.ts"
+            ],
+            "@singularity/http-contract": [
+                "libs/kit/http-contract/src/index.ts"
             ],
             "@singularity/auth-contract": [
                 "libs/kit/auth-contract/src/index.ts"

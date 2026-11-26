@@ -7,28 +7,37 @@
             "node",
             "@playwright/test"
         ],
-        "baseUrl": ".",
+        "baseUrl": "..",
         "paths": {
             "@singularity/pmd-contracts": [
-                "../../../libs/pmd-shared/pmd-contracts/src/index.ts"
+                "libs/pmd-shared/pmd-contracts/src/index.ts"
+            ],
+            "@singularity/http-contract": [
+                "libs/kit/http-contract/src/index.ts"
             ],
             "@singularity/auth-contract": [
-                "../../../libs/kit/auth-contract/src/index.ts"
+                "libs/kit/auth-contract/src/index.ts"
             ],
             "@singularity/ngx-auth": [
-                "../../../libs/kit/ngx-auth/src/index.ts"
+                "libs/kit/ngx-auth/src/index.ts"
             ],
             "@singularity/ngx-ui": [
-                "../../../libs/kit/ngx-ui/src/index.ts"
+                "libs/kit/ngx-ui/src/index.ts"
             ],
             "@singularity/ngx-ui/styles": [
-                "../../../libs/kit/ngx-ui/src/lib/styles/index.scss"
+                "libs/kit/ngx-ui/src/lib/styles/index.scss"
             ],
             "@singularity/ngx-utils": [
-                "../../../libs/kit/ngx-utils/src/index.ts"
+                "libs/kit/ngx-utils/src/index.ts"
+            ],
+            "@singularity/pmd-capture": [
+                "libs/pmd-shared/pmd-capture/src/index.ts"
+            ],
+            "@singularity/pmd-capture/automation": [
+                "libs/pmd-shared/pmd-capture/src/automation/index.ts"
             ],
             "@pmd-app/*": [
-                "../src/app/*"
+                "src/app/*"
             ]
         }
     },

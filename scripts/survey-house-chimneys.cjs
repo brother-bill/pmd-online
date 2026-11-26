@@ -140,7 +140,7 @@ window.ready = true;
 </script></body></html>`;
 
 async function shoot(outDir, ids, tier) {
-    const { chromium } = require(path.resolve(APP, '../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
+    const { chromium } = require('playwright');
     const files = new Map();
     const server = http.createServer((req, res) => {
         const url = decodeURIComponent(req.url.split('?')[0]);

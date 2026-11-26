@@ -46,6 +46,12 @@ const APP_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** Directories never walked: dependencies, build output, caches. */
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.angular', '.git', 'test-results', 'playwright-report', '.cache']);
 
+/**
+ * Root directories never walked: the nested library submodules (libs/kit,
+ * libs/pmd-shared), whose text their own repositories own.
+ */
+const SKIP_ROOT_DIRS = new Set(['libs']);
+
 /** Attributes whose value a person reads or hears. */
 const READ_ATTRIBUTES = [
     'alt',
@@ -320,7 +326,9 @@ export function applyFixes(text, hits) {
 function* walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-            if (!SKIP_DIRS.has(entry.name)) yield* walk(join(dir, entry.name));
+            if (SKIP_DIRS.has(entry.name)) continue;
+            if (dir === APP_ROOT && SKIP_ROOT_DIRS.has(entry.name)) continue;
+            yield* walk(join(dir, entry.name));
         } else if (entry.isFile()) {
             yield join(dir, entry.name);
         }

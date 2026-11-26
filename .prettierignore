@@ -3,3 +3,4 @@
 /coverage
 .angular
 .gitleaks-baseline.json
+/libs

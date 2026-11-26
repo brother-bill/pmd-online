@@ -1,0 +1,42 @@
+{
+    // What the kit's Angular libraries expect of the root they are mounted
+    // under. libs/kit/tsconfig.angular.json extends `../../tsconfig.base.json`
+    // for where each `@singularity/*` library's source is: singularity's
+    // tsconfig.base.json there, this file here, where pmd-online is the root
+    // (epic 74). Only their builds read it (`pnpm --filter './libs/**' run
+    // build`); the app's own projects take their paths from tsconfig.json.
+    //
+    // The same options as singularity's, and the paths of the libraries that
+    // are mounted here (no contracts, no ngx-sky). Goes when the kit carries
+    // its own baseUrl and paths (the comment in its tsconfig.angular.json).
+    "compileOnSave": false,
+    "compilerOptions": {
+        "rootDir": ".",
+        "sourceMap": true,
+        "declaration": true,
+        "declarationMap": true,
+        "moduleResolution": "bundler",
+        "experimentalDecorators": true,
+        "importHelpers": true,
+        "target": "es2015",
+        "module": "esnext",
+        "lib": ["es2020", "dom", "DOM.Iterable"],
+        "skipLibCheck": true,
+        "skipDefaultLibCheck": true,
+        "baseUrl": ".",
+        "paths": {
+            "@singularity/pmd-contracts": ["libs/pmd-shared/pmd-contracts/src/index.ts"],
+            "@singularity/pmd-capture": ["libs/pmd-shared/pmd-capture/src/index.ts"],
+            "@singularity/pmd-capture/automation": ["libs/pmd-shared/pmd-capture/src/automation/index.ts"],
+            "@singularity/http-contract": ["libs/kit/http-contract/src/index.ts"],
+            "@singularity/auth-contract": ["libs/kit/auth-contract/src/index.ts"],
+            "@singularity/ngx-auth": ["libs/kit/ngx-auth/src/index.ts"],
+            "@singularity/ngx-ui": ["libs/kit/ngx-ui/src/index.ts"],
+            "@singularity/ngx-ui/testing": ["libs/kit/ngx-ui/src/testing/index.ts"],
+            "@singularity/ngx-ui/styles": ["libs/kit/ngx-ui/src/lib/styles/index.scss"],
+            "@singularity/ngx-ui/*": ["libs/kit/ngx-ui/src/lib/*"],
+            "@singularity/ngx-utils": ["libs/kit/ngx-utils/src/index.ts"]
+        }
+    },
+    "exclude": ["node_modules", "tmp"]
+}

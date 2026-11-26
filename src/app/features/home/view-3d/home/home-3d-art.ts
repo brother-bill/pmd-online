@@ -86,6 +86,8 @@ export interface Home3dSurfaceArt {
     readonly art: Home3dArt | null;
     readonly repeatY: number;
     readonly weave?: Home3dSurfaceWeave | null;
+    /** The picture's albedo, times this (`HOME_3D.surfaces.styleAlbedo`): a style's own surface only. Absent, 1. */
+    readonly albedo?: number;
 }
 
 export type Home3dSheetLookup = (key: string) =>

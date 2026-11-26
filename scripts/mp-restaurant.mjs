@@ -64,7 +64,7 @@
  *   MP_ERR_LEN=3000 node scripts/mp-restaurant.mjs …   # whole page-error stacks (default: 200 chars)
  *
  * For a readable stack, serve an unminified e2e build: `ng build --configuration
- * e2e --optimization=false --output-path ../../dist/apps/pmd-online-e2e-debug`.
+ * e2e --optimization=false --output-path dist/apps/pmd-online-e2e-debug`.
  *
  * Built on `mp-two-clients.mjs`'s findings: WebRTC takes ~6 s to connect;
  * never `bringToFront` (it is what throttles the OTHER tab); and Chromium
@@ -77,36 +77,10 @@
  * in: there is no hook that skips it.
  */
 
-import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 
-/** Playwright lives in the superproject's pnpm store — `mp-two-clients.mjs`'s lookup. */
-const { chromium } = await (async () => {
-    const require = createRequire(import.meta.url);
-    const { existsSync, readdirSync } = await import('node:fs');
-    const { join, dirname } = await import('node:path');
-    const { fileURLToPath } = await import('node:url');
-    const candidates = ['playwright', '@playwright/test'];
-    let dir = dirname(fileURLToPath(import.meta.url));
-    for (let up = 0; up < 6; up++) {
-        const store = join(dir, 'node_modules', '.pnpm');
-        if (existsSync(store)) {
-            for (const entry of readdirSync(store)) {
-                if (/^playwright@/.test(entry)) candidates.push(join(store, entry, 'node_modules', 'playwright'));
-            }
-        }
-        dir = dirname(dir);
-    }
-    for (const id of candidates) {
-        try {
-            const mod = require(id);
-            if (mod?.chromium) return mod;
-        } catch {
-            /* next */
-        }
-    }
-    throw new Error('playwright not found — install it, or run this from inside the monorepo checkout');
-})();
+/** Playwright is pmd-online's own devDependency. */
+const { chromium } = await import('playwright');
 
 const argv = process.argv.slice(2);
 const flag = n => argv.includes(`--${n}`);

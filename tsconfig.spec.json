@@ -1,8 +1,7 @@
 {
     "extends": "./tsconfig.json",
     "compilerOptions": {
-        "outDir": "../../dist/out-tsc",
-        "baseUrl": "../../",
+        "outDir": "dist/out-tsc",
         "moduleResolution": "bundler",
         "types": ["vitest/globals", "node"]
     },

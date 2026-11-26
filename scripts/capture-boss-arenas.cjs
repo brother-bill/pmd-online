@@ -20,16 +20,12 @@
  * rect, padding, tiles still drawn). No assertions: the unit tables
  * (`boss-arena-framing.spec.ts`) are the check; this is for looking.
  *
- * Playwright is a root workspace dep, required by absolute path per the
- * `verify` skill; the boot is `@singularity/pmd-capture`'s (run `pnpm exec
- * turbo run build --filter=@singularity/pmd-capture` once in a fresh
+ * Playwright is pmd-online's own devDependency; the boot is `@singularity/pmd-capture`'s (run `pnpm --filter @singularity/pmd-capture run build` once in a fresh
  * checkout). Fleet jobs may run this; they may not run `playwright test`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const { bootToHub, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';

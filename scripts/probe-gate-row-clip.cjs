@@ -20,13 +20,7 @@
  *
  * Exits non-zero on a violation, so it can be run as a gate.
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(
-        __dirname,
-        '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright',
-    ),
-);
+const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4373';
 const GATE_HASH = 'eaa2bded32cc585d3f37c5319abe8890ad28a697ed66d5823f10536cc9c0fdb9';

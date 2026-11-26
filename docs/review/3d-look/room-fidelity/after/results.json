@@ -1,0 +1,1422 @@
+{
+ "house": {
+  "ids": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "placed": [
+   "crate@2,3 → placed",
+   "plant_leafy@5,3 → placed",
+   "chest_open@8,3 → placed",
+   "barrel@1,2 → placed",
+   "lamp@6,5 → placed"
+  ],
+  "modelled": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "size": {
+   "w": 12,
+   "h": 8
+  },
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 136.6,
+       "S": 0.693,
+       "sdL": 18.2,
+       "n": 567
+      },
+      "back": {
+       "L": 181.4,
+       "S": 0.304,
+       "sdL": 1,
+       "n": 392
+      },
+      "left": {
+       "L": 70.5,
+       "S": 0.793,
+       "sdL": 35.1,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 88.1,
+        "S": 0.816,
+        "n": 2817
+       },
+       "plant_leafy": {
+        "L": 78.5,
+        "S": 0.916,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 86.9,
+        "S": 0.513,
+        "n": 14302
+       },
+       "barrel": {
+        "L": 65.5,
+        "S": 0.79,
+        "n": 1285
+       },
+       "lamp": {
+        "L": 173,
+        "S": 0.481,
+        "n": 1975
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 96.7,
+       "S": 0.547,
+       "sdL": 14.1,
+       "n": 567
+      },
+      "back": {
+       "L": 150.8,
+       "S": 0.128,
+       "sdL": 1.1,
+       "n": 392
+      },
+      "left": {
+       "L": 57.2,
+       "S": 0.56,
+       "sdL": 30.5,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 64.6,
+        "S": 0.649,
+        "n": 2817
+       },
+       "plant_leafy": {
+        "L": 65.2,
+        "S": 0.659,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 60.3,
+        "S": 0.29,
+        "n": 14302
+       },
+       "barrel": {
+        "L": 48.6,
+        "S": 0.561,
+        "n": 1285
+       },
+       "lamp": {
+        "L": 185.8,
+        "S": 0.271,
+        "n": 1975
+       }
+      }
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 138.3,
+       "S": 0.69,
+       "sdL": 8.3,
+       "n": 567
+      },
+      "back": {
+       "L": 181.4,
+       "S": 0.304,
+       "sdL": 0.7,
+       "n": 392
+      },
+      "left": {
+       "L": 71,
+       "S": 0.788,
+       "sdL": 34.1,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 88.3,
+        "S": 0.813,
+        "n": 2928
+       },
+       "plant_leafy": {
+        "L": 81.3,
+        "S": 0.93,
+        "n": 1743
+       },
+       "chest_open": {
+        "L": 86,
+        "S": 0.504,
+        "n": 14592
+       },
+       "barrel": {
+        "L": 73.7,
+        "S": 0.785,
+        "n": 1350
+       },
+       "lamp": {
+        "L": 161.7,
+        "S": 0.532,
+        "n": 1595
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 95.1,
+       "S": 0.548,
+       "sdL": 7.7,
+       "n": 567
+      },
+      "back": {
+       "L": 150.7,
+       "S": 0.131,
+       "sdL": 0.9,
+       "n": 392
+      },
+      "left": {
+       "L": 57.6,
+       "S": 0.558,
+       "sdL": 29.6,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 63.7,
+        "S": 0.65,
+        "n": 2928
+       },
+       "plant_leafy": {
+        "L": 58.3,
+        "S": 0.702,
+        "n": 1743
+       },
+       "chest_open": {
+        "L": 57.1,
+        "S": 0.305,
+        "n": 14592
+       },
+       "barrel": {
+        "L": 50.9,
+        "S": 0.569,
+        "n": 1350
+       },
+       "lamp": {
+        "L": 130.2,
+        "S": 0.397,
+        "n": 1595
+       }
+      }
+     }
+    }
+   }
+  },
+  "audit": [
+   {
+    "mesh": "home-3d-floor",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x24",
+    "worldArea": 21,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.527,
+     "L": 145
+    }
+   },
+   {
+    "mesh": "home-3d-back-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x48",
+    "worldArea": 6,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.359,
+     "L": 169.2
+    }
+   },
+   {
+    "mesh": "home-3d-left-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x48",
+    "worldArea": 3.62,
+    "texelsPerUnit": 47.2,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.359,
+     "L": 169.2
+    }
+   },
+   {
+    "mesh": "home-3d-box:crate-1",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "50x24",
+    "worldArea": 0.9063,
+    "texelsPerUnit": 32.5,
+    "magFilter": 1003,
+    "image": null
+   },
+   {
+    "mesh": "home-3d-card:plant_leafy-2",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.432,
+     "L": 94.3
+    }
+   },
+   {
+    "mesh": "home-3d-card:chest_open-3",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "72x72",
+    "worldArea": 4,
+    "texelsPerUnit": 36,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.253,
+     "L": 64.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:barrel-4",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x24",
+    "worldArea": 0.25,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.433,
+     "L": 96.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:lamp-5",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.4,
+     "L": 146
+    }
+   },
+   {
+    "mesh": "tripo_node_cb813e39-b4ac-4ffe-885d-a9544b075a41",
+    "parent": "model:crate",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.586,
+    "texelsPerUnit": 599.8,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.695,
+     "L": 75.4
+    }
+   },
+   {
+    "mesh": "tripo_node_e9166b1f-209d-41f9-8a73-977ae50cf1cc",
+    "parent": "model:barrel",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.1163,
+    "texelsPerUnit": 736,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.681,
+     "L": 84.4
+    }
+   },
+   {
+    "mesh": "tripo_node_ad8743bd-d9ba-4fb8-8a5c-fa40ec82c3fd",
+    "parent": "model:plant_leafy",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.027,
+    "texelsPerUnit": 793.4,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.808,
+     "L": 98.4
+    }
+   },
+   {
+    "mesh": "tripo_node_c44e7994-caec-43fd-acfb-b0eabac29a86",
+    "parent": "model:lamp",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 0.8079,
+    "texelsPerUnit": 864.5,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.586,
+     "L": 169.2
+    }
+   },
+   {
+    "mesh": "tripo_node_c5893a00-2577-4834-89b4-1ca47db660ed",
+    "parent": "model:chest_open",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 14.7671,
+    "texelsPerUnit": 200.7,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.265,
+     "L": 71.3
+    }
+   }
+  ],
+  "bench": {
+   "low": [
+    {
+     "frames": 86,
+     "fps": 28.7,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 66,
+     "fps": 22,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 62,
+     "fps": 20.6,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    }
+   ],
+   "medium": [
+    {
+     "frames": 40,
+     "fps": 13.3,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 36,
+     "fps": 12,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 33,
+     "fps": 11,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    }
+   ]
+  }
+ },
+ "dome": {
+  "ids": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "placed": [
+   "crate@2,3 → placed",
+   "plant_leafy@5,3 → placed",
+   "chest_open@8,3 → placed",
+   "barrel@1,2 → placed",
+   "lamp@6,5 → placed"
+  ],
+  "modelled": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "size": {
+   "w": 12,
+   "h": 8
+  },
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 147.3,
+       "S": 0.231,
+       "sdL": 27.3,
+       "n": 567
+      },
+      "back": {
+       "L": 162.7,
+       "S": 0.326,
+       "sdL": 9.2,
+       "n": 392
+      },
+      "left": {
+       "L": 106.8,
+       "S": 0.44,
+       "sdL": 34,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 92.6,
+        "S": 0.765,
+        "n": 3276
+       },
+       "plant_leafy": {
+        "L": 77.3,
+        "S": 0.893,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 82.4,
+        "S": 0.44,
+        "n": 11586
+       },
+       "barrel": {
+        "L": 71,
+        "S": 0.735,
+        "n": 1702
+       },
+       "lamp": {
+        "L": 165.6,
+        "S": 0.434,
+        "n": 2135
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 108,
+       "S": 0.136,
+       "sdL": 23.7,
+       "n": 567
+      },
+      "back": {
+       "L": 131,
+       "S": 0.14,
+       "sdL": 9.4,
+       "n": 392
+      },
+      "left": {
+       "L": 87,
+       "S": 0.323,
+       "sdL": 31.5,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 67.8,
+        "S": 0.605,
+        "n": 3276
+       },
+       "plant_leafy": {
+        "L": 64.8,
+        "S": 0.645,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 57.4,
+        "S": 0.366,
+        "n": 11586
+       },
+       "barrel": {
+        "L": 52.1,
+        "S": 0.534,
+        "n": 1702
+       },
+       "lamp": {
+        "L": 187,
+        "S": 0.237,
+        "n": 2135
+       }
+      }
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 148.9,
+       "S": 0.224,
+       "sdL": 20.6,
+       "n": 572
+      },
+      "back": {
+       "L": 162.9,
+       "S": 0.324,
+       "sdL": 7.8,
+       "n": 392
+      },
+      "left": {
+       "L": 107.2,
+       "S": 0.44,
+       "sdL": 32.7,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 93.8,
+        "S": 0.759,
+        "n": 3423
+       },
+       "plant_leafy": {
+        "L": 80.1,
+        "S": 0.91,
+        "n": 1717
+       },
+       "chest_open": {
+        "L": 80.1,
+        "S": 0.426,
+        "n": 11711
+       },
+       "barrel": {
+        "L": 79.3,
+        "S": 0.725,
+        "n": 1750
+       },
+       "lamp": {
+        "L": 157.6,
+        "S": 0.503,
+        "n": 1928
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 106.4,
+       "S": 0.146,
+       "sdL": 19.1,
+       "n": 572
+      },
+      "back": {
+       "L": 130.3,
+       "S": 0.136,
+       "sdL": 8,
+       "n": 392
+      },
+      "left": {
+       "L": 87.2,
+       "S": 0.318,
+       "sdL": 30.2,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 67.2,
+        "S": 0.603,
+        "n": 3423
+       },
+       "plant_leafy": {
+        "L": 57.5,
+        "S": 0.698,
+        "n": 1717
+       },
+       "chest_open": {
+        "L": 53.2,
+        "S": 0.394,
+        "n": 11711
+       },
+       "barrel": {
+        "L": 54.4,
+        "S": 0.531,
+        "n": 1750
+       },
+       "lamp": {
+        "L": 126.6,
+        "S": 0.383,
+        "n": 1928
+       }
+      }
+     }
+    }
+   }
+  },
+  "audit": [
+   {
+    "mesh": "home-3d-floor",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "288x168",
+    "worldArea": 21,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.132,
+     "L": 181.9
+    }
+   },
+   {
+    "mesh": "home-3d-back-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "288x48",
+    "worldArea": 6,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.34,
+     "L": 205.6
+    }
+   },
+   {
+    "mesh": "home-3d-left-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "168x48",
+    "worldArea": 3.62,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.341,
+     "L": 205.7
+    }
+   },
+   {
+    "mesh": "home-3d-box:crate-1",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "50x24",
+    "worldArea": 0.9063,
+    "texelsPerUnit": 32.5,
+    "magFilter": 1003,
+    "image": null
+   },
+   {
+    "mesh": "home-3d-card:plant_leafy-2",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.432,
+     "L": 94.3
+    }
+   },
+   {
+    "mesh": "home-3d-card:chest_open-3",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "72x72",
+    "worldArea": 4,
+    "texelsPerUnit": 36,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.253,
+     "L": 64.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:barrel-4",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x24",
+    "worldArea": 0.25,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.433,
+     "L": 96.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:lamp-5",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.4,
+     "L": 146
+    }
+   },
+   {
+    "mesh": "tripo_node_c44e7994-caec-43fd-acfb-b0eabac29a86",
+    "parent": "model:lamp",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 0.8079,
+    "texelsPerUnit": 864.5,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.586,
+     "L": 169.2
+    }
+   },
+   {
+    "mesh": "tripo_node_ad8743bd-d9ba-4fb8-8a5c-fa40ec82c3fd",
+    "parent": "model:plant_leafy",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.027,
+    "texelsPerUnit": 793.4,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.808,
+     "L": 98.4
+    }
+   },
+   {
+    "mesh": "tripo_node_c5893a00-2577-4834-89b4-1ca47db660ed",
+    "parent": "model:chest_open",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 14.7671,
+    "texelsPerUnit": 200.7,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.265,
+     "L": 71.3
+    }
+   },
+   {
+    "mesh": "tripo_node_cb813e39-b4ac-4ffe-885d-a9544b075a41",
+    "parent": "model:crate",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.586,
+    "texelsPerUnit": 599.8,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.695,
+     "L": 75.4
+    }
+   },
+   {
+    "mesh": "tripo_node_e9166b1f-209d-41f9-8a73-977ae50cf1cc",
+    "parent": "model:barrel",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.1163,
+    "texelsPerUnit": 736,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.681,
+     "L": 84.4
+    }
+   }
+  ],
+  "bench": {
+   "low": [
+    {
+     "frames": 78,
+     "fps": 26,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 64,
+     "fps": 21.3,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 64,
+     "fps": 21.3,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    }
+   ],
+   "medium": [
+    {
+     "frames": 42,
+     "fps": 14,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 32,
+     "fps": 10.5,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 37,
+     "fps": 12.3,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    }
+   ]
+  }
+ },
+ "hut": {
+  "ids": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "placed": [
+   "crate@2,3 → placed",
+   "plant_leafy@5,3 → placed",
+   "chest_open@8,3 → placed",
+   "barrel@1,2 → placed",
+   "lamp@6,5 → placed"
+  ],
+  "modelled": [
+   "crate-1",
+   "plant_leafy-2",
+   "chest_open-3",
+   "barrel-4",
+   "lamp-5"
+  ],
+  "size": {
+   "w": 12,
+   "h": 8
+  },
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 146.1,
+       "S": 0.699,
+       "sdL": 18.1,
+       "n": 567
+      },
+      "back": {
+       "L": 147.9,
+       "S": 0.525,
+       "sdL": 57.3,
+       "n": 392
+      },
+      "left": {
+       "L": 103.2,
+       "S": 0.679,
+       "sdL": 56.9,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 90.8,
+        "S": 0.799,
+        "n": 3004
+       },
+       "plant_leafy": {
+        "L": 80.1,
+        "S": 0.91,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 89.9,
+        "S": 0.473,
+        "n": 14502
+       },
+       "barrel": {
+        "L": 69.9,
+        "S": 0.77,
+        "n": 1460
+       },
+       "lamp": {
+        "L": 174.2,
+        "S": 0.467,
+        "n": 2173
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 104.9,
+       "S": 0.564,
+       "sdL": 14.3,
+       "n": 567
+      },
+      "back": {
+       "L": 121.4,
+       "S": 0.357,
+       "sdL": 49,
+       "n": 392
+      },
+      "left": {
+       "L": 86.8,
+       "S": 0.443,
+       "sdL": 49.8,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 66.4,
+        "S": 0.63,
+        "n": 3004
+       },
+       "plant_leafy": {
+        "L": 66.1,
+        "S": 0.658,
+        "n": 1617
+       },
+       "chest_open": {
+        "L": 62.2,
+        "S": 0.291,
+        "n": 14502
+       },
+       "barrel": {
+        "L": 51.3,
+        "S": 0.542,
+        "n": 1460
+       },
+       "lamp": {
+        "L": 184.1,
+        "S": 0.273,
+        "n": 2173
+       }
+      }
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "times": {
+     "day": {
+      "floor": {
+       "L": 147.4,
+       "S": 0.699,
+       "sdL": 8.8,
+       "n": 567
+      },
+      "back": {
+       "L": 147.8,
+       "S": 0.528,
+       "sdL": 57.4,
+       "n": 392
+      },
+      "left": {
+       "L": 103.9,
+       "S": 0.672,
+       "sdL": 55.2,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 89.4,
+        "S": 0.8,
+        "n": 3070
+       },
+       "plant_leafy": {
+        "L": 82.7,
+        "S": 0.927,
+        "n": 1750
+       },
+       "chest_open": {
+        "L": 88.6,
+        "S": 0.465,
+        "n": 14773
+       },
+       "barrel": {
+        "L": 78.6,
+        "S": 0.762,
+        "n": 1519
+       },
+       "lamp": {
+        "L": 163.9,
+        "S": 0.499,
+        "n": 1544
+       }
+      }
+     },
+     "night": {
+      "floor": {
+       "L": 103,
+       "S": 0.567,
+       "sdL": 8.6,
+       "n": 567
+      },
+      "back": {
+       "L": 120.5,
+       "S": 0.358,
+       "sdL": 49.6,
+       "n": 392
+      },
+      "left": {
+       "L": 87.3,
+       "S": 0.442,
+       "sdL": 48.3,
+       "n": 196
+      },
+      "pieces": {
+       "crate": {
+        "L": 64,
+        "S": 0.631,
+        "n": 3070
+       },
+       "plant_leafy": {
+        "L": 59.2,
+        "S": 0.705,
+        "n": 1750
+       },
+       "chest_open": {
+        "L": 59.1,
+        "S": 0.311,
+        "n": 14773
+       },
+       "barrel": {
+        "L": 53.9,
+        "S": 0.546,
+        "n": 1519
+       },
+       "lamp": {
+        "L": 132.5,
+        "S": 0.359,
+        "n": 1544
+       }
+      }
+     }
+    }
+   }
+  },
+  "audit": [
+   {
+    "mesh": "home-3d-floor",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "288x168",
+    "worldArea": 21,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.58,
+     "L": 173.7
+    }
+   },
+   {
+    "mesh": "home-3d-back-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "288x48",
+    "worldArea": 6,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.491,
+     "L": 166.5
+    }
+   },
+   {
+    "mesh": "home-3d-left-wall",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "168x48",
+    "worldArea": 3.62,
+    "texelsPerUnit": 48,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.496,
+     "L": 165.6
+    }
+   },
+   {
+    "mesh": "home-3d-box:crate-1",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "50x24",
+    "worldArea": 0.9063,
+    "texelsPerUnit": 32.5,
+    "magFilter": 1003,
+    "image": null
+   },
+   {
+    "mesh": "home-3d-card:plant_leafy-2",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.432,
+     "L": 94.3
+    }
+   },
+   {
+    "mesh": "home-3d-card:chest_open-3",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "72x72",
+    "worldArea": 4,
+    "texelsPerUnit": 36,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.253,
+     "L": 64.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:barrel-4",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x24",
+    "worldArea": 0.25,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.433,
+     "L": 96.7
+    }
+   },
+   {
+    "mesh": "home-3d-card:lamp-5",
+    "parent": "home-3d-room",
+    "material": "MeshLambertMaterial",
+    "texture": "24x30",
+    "worldArea": 0.3125,
+    "texelsPerUnit": 48,
+    "magFilter": 1003,
+    "image": {
+     "S": 0.4,
+     "L": 146
+    }
+   },
+   {
+    "mesh": "tripo_node_ad8743bd-d9ba-4fb8-8a5c-fa40ec82c3fd",
+    "parent": "model:plant_leafy",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.027,
+    "texelsPerUnit": 793.4,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.808,
+     "L": 98.4
+    }
+   },
+   {
+    "mesh": "tripo_node_cb813e39-b4ac-4ffe-885d-a9544b075a41",
+    "parent": "model:crate",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.586,
+    "texelsPerUnit": 599.8,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.695,
+     "L": 75.4
+    }
+   },
+   {
+    "mesh": "tripo_node_c44e7994-caec-43fd-acfb-b0eabac29a86",
+    "parent": "model:lamp",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 0.8079,
+    "texelsPerUnit": 864.5,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.586,
+     "L": 169.2
+    }
+   },
+   {
+    "mesh": "tripo_node_c5893a00-2577-4834-89b4-1ca47db660ed",
+    "parent": "model:chest_open",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 14.7671,
+    "texelsPerUnit": 200.7,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.265,
+     "L": 71.3
+    }
+   },
+   {
+    "mesh": "tripo_node_e9166b1f-209d-41f9-8a73-977ae50cf1cc",
+    "parent": "model:barrel",
+    "material": "MeshStandardMaterial",
+    "texture": "1024x1024",
+    "worldArea": 1.1163,
+    "texelsPerUnit": 736,
+    "magFilter": 1006,
+    "image": {
+     "S": 0.681,
+     "L": 84.4
+    }
+   }
+  ],
+  "bench": {
+   "low": [
+    {
+     "frames": 83,
+     "fps": 27.7,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 70,
+     "fps": 23.3,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    },
+    {
+     "frames": 72,
+     "fps": 24,
+     "bufferPx": {
+      "width": 720,
+      "height": 405
+     },
+     "drawCalls": 24
+    }
+   ],
+   "medium": [
+    {
+     "frames": 41,
+     "fps": 13.7,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 37,
+     "fps": 12.3,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    },
+    {
+     "frames": 36,
+     "fps": 12,
+     "bufferPx": {
+      "width": 960,
+      "height": 540
+     },
+     "drawCalls": 31
+    }
+   ]
+  }
+ },
+ "base": "http://127.0.0.1:4375",
+ "label": "after",
+ "date": "2026-11-26T07:54:06.241Z",
+ "viewport": {
+  "width": 960,
+  "height": 540
+ }
+}

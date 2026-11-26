@@ -31,7 +31,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
+const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const SHEET = JSON.parse(fs.readFileSync(path.resolve(process.argv[3] || '/tmp/model-scale-sheet.json'), 'utf8'));

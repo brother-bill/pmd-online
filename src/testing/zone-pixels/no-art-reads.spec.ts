@@ -59,7 +59,7 @@ function allFiles(dir: string): string[] {
 }
 
 describe('no unit, script or e2e file reads a zone painting', () => {
-    const app = process.cwd().endsWith('apps/pmd-online') ? process.cwd() : join(process.cwd(), 'apps/pmd-online');
+    const app = existsSync(join(process.cwd(), 'angular.json')) ? process.cwd() : join(process.cwd(), 'apps/pmd-online');
     const checked = ROOTS.flatMap(root => files(join(app, root))).map(path => relative(app, path))
         .filter(path => !GENERATOR.test(path) && !PROVENANCE.has(path));
 

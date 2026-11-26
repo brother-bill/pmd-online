@@ -20,9 +20,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 
 const args = { shots: path.resolve(__dirname, '../dist/home-surfaces-woven'), out: path.resolve(__dirname, '../docs/art/home-surfaces/kept') };
 for (let i = 2; i < process.argv.length; i++) {

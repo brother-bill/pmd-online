@@ -25,7 +25,7 @@
  *
  * Writes `<state>-<size>.png` into the output folder. From apps/pmd-online:
  *
- *   (cd ../.. && pnpm exec turbo run build --filter=@singularity/pmd-capture --filter=@singularity/pmd-contracts)
+ *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-wares-counter.cjs
  *
@@ -38,8 +38,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const APP = path.resolve(__dirname, '..');
-const ROOT = path.resolve(APP, '../..');
-const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
+const { chromium } = require('playwright');
 const auto = require('@singularity/pmd-capture/automation');
 const C = require('@singularity/pmd-contracts');
 const EN = require(path.resolve(APP, 'public/i18n/en.json'));

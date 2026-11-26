@@ -1690,7 +1690,7 @@ export class Home3dRoom {
         wall.position.set(floor.x + floor.w / 2 + side / 2, height / 2, floor.z - thickness / 2);
         this.group.add(wall);
 
-        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor);
+        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor, trim);
         this.diorama.setShadowMapped(this.shadowMapped);
         this.group.add(this.diorama.group);
     }
@@ -1721,8 +1721,9 @@ export class Home3dRoom {
         uSpan = 1,
     ): void {
         const weave = surface.weave;
+        const albedo = surface.albedo ?? 1;
         if (!weave) {
-            this.paint(material, surface.art, cols, rows);
+            this.paint(material, surface.art, cols, rows, albedo);
             return;
         }
         const art: Home3dWeaveArt = { kind: 'weave', ...weave, face, cols, rows };
@@ -1733,10 +1734,10 @@ export class Home3dRoom {
                 once.wrapS = THREE.ClampToEdgeWrapping;
                 once.wrapT = THREE.ClampToEdgeWrapping;
                 once.repeat.set(uSpan, 1);
-                this.mapSurface(material, once);
+                this.mapSurface(material, once, albedo);
             },
             () => {
-                if (!this.disposed) this.paint(material, surface.art, cols, rows);
+                if (!this.disposed) this.paint(material, surface.art, cols, rows, albedo);
             },
         );
     }
@@ -1747,7 +1748,7 @@ export class Home3dRoom {
      * (`crispSurfaceTexture`), the material's crisp sampler keeping its
      * texels square close up.
      */
-    private paint(material: THREE.MeshLambertMaterial, art: Home3dArt | null, repeatX: number, repeatY: number): void {
+    private paint(material: THREE.MeshLambertMaterial, art: Home3dArt | null, repeatX: number, repeatY: number, albedo = 1): void {
         if (!art) return;
         void this.textures.load(art).then(
             texture => {
@@ -1756,18 +1757,18 @@ export class Home3dRoom {
                 repeat.wrapS = THREE.RepeatWrapping;
                 repeat.wrapT = THREE.RepeatWrapping;
                 repeat.repeat.set(repeatX, repeatY);
-                this.mapSurface(material, repeat);
+                this.mapSurface(material, repeat, albedo);
             },
             () => undefined,
         );
     }
 
-    /** Hand a surface its own copy of a picture, sampled crisp (`crispSurfaceTexture`); this room frees it. */
-    private mapSurface(material: THREE.MeshLambertMaterial, texture: THREE.Texture): void {
+    /** Hand a surface its own copy of a picture, sampled crisp (`crispSurfaceTexture`), at its `albedo`; this room frees it. */
+    private mapSurface(material: THREE.MeshLambertMaterial, texture: THREE.Texture, albedo: number): void {
         crispSurfaceTexture(texture, this.surfaceAnisotropy);
         this.repeats.push(texture);
         material.map = texture;
-        material.color.set(0xffffff);
+        material.color.setScalar(albedo);
         material.needsUpdate = true;
     }
 

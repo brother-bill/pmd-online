@@ -405,7 +405,11 @@ export const HOME_3D = {
      *   cells (`home3dFloorLight`, from a fixed `seed`). The period is not a
      *   whole number of cells, so the field crosses cell edges and never
      *   steps on them: it used to be one share a cell, and that drew the
-     *   editor's grid over the floor a second time (#4727).
+     *   editor's grid over the floor a second time (#4727). It takes down
+     *   the INDIRECT light only (an `aoMap`), so under the window's key it
+     *   barely shows: the room's fidelity pass (#4819, 2026-11-26) tried
+     *   0.18 and measured the floor's cell-sized blocks moving by about 1%
+     *   at Low, so it stayed at 0.1.
      * - `weave`: which atlas frame each tile of a woven face is
      *   (`home-3d-surface-weave.ts`, #4727). The swatch's own variant is the
      *   ground, picked at `groundShare`; the tileset's other variants are
@@ -425,6 +429,27 @@ export const HOME_3D = {
         },
         light: { variation: 0.1, periodCells: 3.3, seed: 'home-3d-floor-light' },
         weave: { groundShare: 0.75, seed: 'home-3d-surface-weave' },
+        /**
+         * A style's OWN floor and wall pictures, times this albedo (linear,
+         * the material's colour), so every style's surfaces stand where the
+         * house's do against the models under the one rig: the exposure
+         * lands the house's floor (doc 79 §7), and the models' albedo is the
+         * material audit's (#4820). The stone dome's sandstone and cobbles
+         * and the tree hut's honey earth are painted lighter than the
+         * house's boards (mean sRGB L 182 and 174 against 145 for the
+         * floors, 206 against 169 for the dome's wall), so a model there
+         * stood at half the floor's brightness where the house's stand at
+         * two thirds. Each value brings that picture's mean to about the
+         * house's: `(target / mean) ^ 2.2`, measured off the woven faces in
+         * the fidelity pass's audit (`docs/review/3d-look/room-fidelity/`).
+         * A player's own swatch is their choice and is drawn as it is.
+         */
+        styleAlbedo: {
+            tent: { floor: 1, wall: 1 },
+            house: { floor: 1, wall: 1 },
+            dome: { floor: 0.66, wall: 0.7 },
+            hut: { floor: 0.72, wall: 1 },
+        },
     },
     /**
      * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
@@ -463,6 +488,15 @@ export const HOME_3D = {
             w: 0.62,
             h: 0.46,
             frame: 0.05,
+            /**
+             * How far the frame round the opening stands out of the wall's
+             * face: most of the wall's own thickness (`wallThickness`), so the
+             * opening reads as cut through the wall, its reveal catching the
+             * window's light (`frameLight`), rather than a frame laid on the
+             * face. The cross bars stay by the glass. 0.05 until the room's
+             * fidelity pass (#4819, 2026-11-26).
+             */
+            reveal: 0.1,
             dayGlass: 0xfff2b8,
             nightGlass: 0x2a3550,
             /**
@@ -608,7 +642,10 @@ export const HOME_3D = {
      * on 2026-11-25 (`object-outline-rings.ts`, asked for at the room's
      * first draw through `Home3dSceneOptions.loadOutline`): `main` measured
      * 176,126 B just before, 2 B under 172, and 174,067 B after, 2,061 B of
-     * headroom under the same 172 KB.
+     * headroom under the same 172 KB. 173 KB since the room's fidelity pass
+     * (#4819, 2026-11-26: the dressing toned to the style's trim, the
+     * window's reveal, a style's surface albedo): `main` measured 176,087 B
+     * just before, 41 B under 172, and 176,329 B after.
      */
-    maxGzipBytes: 172 * 1024,
+    maxGzipBytes: 173 * 1024,
 } as const;

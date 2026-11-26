@@ -20,16 +20,9 @@
  *   node scripts/probe-home-editor.cjs [baseUrl]
  *
  * Not a spec: no assertions, just numbers. Run before and after and diff.
- * Playwright is a root workspace dep, required by absolute path per the
- * `verify` skill.
+ * Playwright is pmd-online's own devDependency.
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(
-        __dirname,
-        '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright',
-    ),
-);
+const { chromium } = require('playwright');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4373';
 
