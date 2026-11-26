@@ -405,11 +405,11 @@ export const HOME_3D = {
      *   cells (`home3dFloorLight`, from a fixed `seed`). The period is not a
      *   whole number of cells, so the field crosses cell edges and never
      *   steps on them: it used to be one share a cell, and that drew the
-     *   editor's grid over the floor a second time (#4727). 0.1 until the
-     *   room's fidelity pass (#4819, 2026-11-26): on Low, with no shadow
-     *   map and no AO, the open floor's luminance spread was a third of
-     *   High's and the boards read as one flat sheet; it is the only
-     *   variation a Low floor has.
+     *   editor's grid over the floor a second time (#4727). It takes down
+     *   the INDIRECT light only (an `aoMap`), so under the window's key it
+     *   barely shows: the room's fidelity pass (#4819, 2026-11-26) tried
+     *   0.18 and measured the floor's cell-sized blocks moving by about 1%
+     *   at Low, so it stayed at 0.1.
      * - `weave`: which atlas frame each tile of a woven face is
      *   (`home-3d-surface-weave.ts`, #4727). The swatch's own variant is the
      *   ground, picked at `groundShare`; the tileset's other variants are
@@ -427,7 +427,7 @@ export const HOME_3D = {
             beam: { reach: 0.1, strength: 0.3 },
             corner: { reach: 0.28, strength: 0.45 },
         },
-        light: { variation: 0.18, periodCells: 3.3, seed: 'home-3d-floor-light' },
+        light: { variation: 0.1, periodCells: 3.3, seed: 'home-3d-floor-light' },
         weave: { groundShare: 0.75, seed: 'home-3d-surface-weave' },
         /**
          * A style's OWN floor and wall pictures, times this albedo (linear,
