@@ -10,7 +10,8 @@ import type { KitchenDir } from '../lib/kitchen/kitchen-protocol';
  * floor during a service" (R2) needs, fed by the same three sources the
  * walker already reads — arrows/WASD, the pad's stick or d-pad, and the touch
  * deck's virtual stick (`gamepad-poll.ts` returns the virtual pad when no
- * real one is connected). Interact and work (`ia`, `wk`), `InteractEdge`,
+ * real one is connected) — and the facing sent beside it (`steerFacing`,
+ * `stickDirFor`). Interact and work (`ia`, `wk`), `InteractEdge`,
  * hold-vs-toggle and the reach animation are R4's `input/` layer, which takes
  * this over.
  */
@@ -70,41 +71,86 @@ function isHalfOf(cardinal: KitchenDir, diagonal: KitchenDir): boolean {
 }
 
 /**
- * The diagonal release latch (#4264 item 5): what the move filter remembers
- * between frames. `diagonal` is the last diagonal sent (0 for none), and
- * `droppedAt` when the input fell from it to one of its own cardinals
- * (null while the diagonal is still held).
+ * The stick, snapped to eight ways WITH HYSTERESIS (owner 2026-11-26): the
+ * octant the stick is already in holds it out to `hysteresisDeg` past its
+ * own 45° arc, while a new octant is entered only inside its arc. So a stick
+ * springing back to centre from a diagonal, which crosses a cardinal's arc on
+ * the way, does not turn the chef to that cardinal, and a thumb resting on an
+ * arc's edge does not flicker between two directions. 0 at rest, which also
+ * forgets the octant. `current` is what this returned last frame.
  */
-export interface DiagonalRelease {
+export function stickDirFor(x: number, y: number, current: KitchenDir, hysteresisDeg: number): KitchenDir {
+    if (Math.hypot(x, y) < REST) return 0;
+    if (current !== 0) {
+        const angle = Math.atan2(x, -y);
+        const centre = ((current - 1) * Math.PI) / 4;
+        const off = Math.abs(Math.atan2(Math.sin(angle - centre), Math.cos(angle - centre)));
+        if (off <= Math.PI / 8 + (hysteresisDeg * Math.PI) / 180) return current;
+    }
+    return moveDirFor(x, y);
+}
+
+/**
+ * The facing latch (owner 2026-11-26, replacing #4264 item 5's release
+ * grace): what the move filter remembers between frames. `face` is the
+ * facing last sent; `diagonal` the diagonal a release is easing out of (0
+ * for none), `held` the half of it still held and `droppedAt` when the other
+ * half let go (null while both are held).
+ */
+export interface FacingLatch {
+    readonly face: KitchenDir;
     readonly diagonal: KitchenDir;
+    readonly held: KitchenDir;
     readonly droppedAt: number | null;
 }
 
-export const DIAGONAL_RELEASE_IDLE: DiagonalRelease = { diagonal: 0, droppedAt: null };
+export const FACING_IDLE: FacingLatch = { face: 0, diagonal: 0, held: 0, droppedAt: null };
 
 /**
- * One frame of the latch: the direction to send for `dir`, read at `nowMs`.
+ * One frame of the facing latch: the facing to send beside the move `dir`.
  *
- * A diagonal that drops to one of its two cardinals goes on being sent for
- * `graceMs`. Back at rest inside the window, 0 is sent, and a stop never
- * changes the chef's `face`, so the diagonal facing (the corner station
- * it aims at) is kept. A cardinal still held when the window is up is sent
- * from then on. Anything else (another diagonal, a cardinal that is not one
- * of its halves, a cardinal from rest) passes through at once.
+ * The MOVE is never held back: `dir` goes out as it is, the frame it is
+ * read, so a press starts the chef at once and letting go of a key turns or
+ * stops them at once. Only the FACING is forgiving, and only on release:
+ * letting go of a diagonal never lifts both keys (or centres a stick) on the
+ * same instant, and the corner station a chef aimed at (the Diner's sink,
+ * `facingTarget`) is faced only on the diagonal.
  *
- * Pure, so the same frames give the same answer under a spec; the input
- * layer keeps the state and reads the scene's clock.
+ * - A diagonal faces itself.
+ * - Dropping from a diagonal to one of its own halves keeps facing the
+ *   diagonal while the chef walks the half, for `windowMs` from the drop.
+ *   The other half let go too inside the window: the diagonal facing stays
+ *   (a stop never turns a chef). The half still held when the window is up:
+ *   the chef faces it from then on.
+ * - Anything else (a cardinal from rest, a cardinal that is not one of its
+ *   halves, another diagonal) faces itself at once.
+ *
+ * `changedAt` is when the input took the state it is in now (a key event's
+ * own timestamp, so the window judges the player's hands rather than the
+ * frame rate: a stop read on a late frame is still timed from the keyup);
+ * `nowMs` the time this frame reads, on the same clock. Pure, so a spec
+ * plays frames at any spacing it likes.
  */
-export function releaseDiagonal(
-    state: DiagonalRelease,
+export function steerFacing(
+    state: FacingLatch,
     dir: KitchenDir,
+    changedAt: number,
     nowMs: number,
-    graceMs: number,
-): { dir: KitchenDir; state: DiagonalRelease } {
-    if (isDiagonal(dir)) return { dir, state: { diagonal: dir, droppedAt: null } };
-    if (dir !== 0 && state.diagonal !== 0 && isHalfOf(dir, state.diagonal)) {
-        const droppedAt = state.droppedAt ?? nowMs;
-        if (nowMs - droppedAt < graceMs) return { dir: state.diagonal, state: { diagonal: state.diagonal, droppedAt } };
+    windowMs: number,
+): { face: KitchenDir; state: FacingLatch } {
+    if (isDiagonal(dir)) return { face: dir, state: { face: dir, diagonal: dir, held: 0, droppedAt: null } };
+    if (dir === 0) {
+        // A stop never turns the chef — unless a half outlived its window
+        // before the stop, and no frame read the window's end in between.
+        const late = state.diagonal !== 0 && state.droppedAt !== null && changedAt - state.droppedAt >= windowMs;
+        const face = late ? state.held : state.face;
+        return { face, state: { ...FACING_IDLE, face } };
     }
-    return { dir, state: DIAGONAL_RELEASE_IDLE };
+    if (state.diagonal !== 0 && isHalfOf(dir, state.diagonal)) {
+        const droppedAt = state.droppedAt ?? changedAt;
+        if (nowMs - droppedAt < windowMs) {
+            return { face: state.diagonal, state: { face: state.diagonal, diagonal: state.diagonal, held: dir, droppedAt } };
+        }
+    }
+    return { face: dir, state: { ...FACING_IDLE, face: dir } };
 }

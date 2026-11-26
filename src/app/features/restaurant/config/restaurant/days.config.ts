@@ -17,8 +17,9 @@ import { dishSteps, getDish } from '../../../../shared/config/cafe/recipes.confi
  * code. Day 1 stays the floor and day 10 the finale.
  *
  * **The ramp** (owner report 2026-11-06: "way too difficult, especially on
- * day one"). Day 1 is a gentle first shift for one new chef: three and a half
- * minutes, a slow trickle of customers who wait 1.75× as long, no modifier —
+ * day one"). Day 1 is a gentle first shift for one new chef: three minutes
+ * (three and a half until the owner's 2026-11-26 "at least 30 seconds
+ * less"; every day lost the same 30 s then), a slow trickle of customers who wait 1.75× as long, no modifier —
  * and STEAK and nothing else (the owner's design the same day: "a steak is
  * easy. you put it on the pan, and wait"; since #4264 item 3 it goes
  * straight on the stove, no pan at all). Day 2 adds the second timed dish,
@@ -48,7 +49,7 @@ export interface DayDef {
      * ladder comes down further than its crowd does. Absent = ×1.
      */
     payScale?: number;
-    /** Overrides the blueprint's service length (day 1: 3:00, day 10: 4:30). */
+    /** Overrides the blueprint's service length (days 1 and 2: 3:00, day 10: 4:00; the rest play the blueprint's 3:30). */
     serviceSeconds?: number;
     /**
      * Every patience timer × this, on top of the patience assist: an early
@@ -111,9 +112,12 @@ export const DAYS: readonly DayDef[] = [
         icon: 'day-open',
         arrivalScale: 0.65,
         // A steak pays less than the quick-start three average: a day that
-        // serves everyone must clear the first star.
-        payScale: 0.6,
-        serviceSeconds: 210,
+        // serves everyone must clear the first star. 0.6 until the day lost
+        // 30 s (2026-11-26): the blueprints' ladders came down 6/7 with their
+        // own 30 s, and a day 1 or 2 loses 5/6 of its arrivals (150 s of
+        // doors open of 180, not 180 of 210), so × (5/6) / (6/7) more here.
+        payScale: 0.58,
+        serviceSeconds: 180,
         patienceMult: 1.75,
         dishes: ['steak'],
         orders: { dishes: 0, maxTier: 0 },
@@ -124,8 +128,9 @@ export const DAYS: readonly DayDef[] = [
         icon: 'day-picky',
         arrivalScale: 0.7,
         // At ×1 a quiet seed served every customer and still scored 0★.
-        payScale: 0.85,
-        serviceSeconds: 210,
+        // 0.85 before the 30 s came off (day 1's note).
+        payScale: 0.83,
+        serviceSeconds: 180,
         patienceMult: 1.5,
         dishes: ['steak', 'hotcakes'],
         orders: { dishes: 0, maxTier: 0 },
@@ -205,7 +210,7 @@ export const DAYS: readonly DayDef[] = [
         ...day(10),
         icon: 'day-grand',
         arrivalScale: 1.27,
-        serviceSeconds: 270,
+        serviceSeconds: 240,
         answers: ['mop', 'plate_warmer', 'call_bell'],
         mods: [
             { kind: 'picky', share: 0.3, patienceRefill: 1 / 3, max: 1 },

@@ -1,7 +1,21 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { playerPos, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
+import {
+    diagonalReleaseFacing,
+    diagonalTurnFrames,
+    installKitchenProbe,
+    installVirtualPad,
+    keyStartFrames,
+    type InputLatency,
+    restoreVirtualPad,
+    stickReturnFacing,
+    stickStartFrames,
+    waitChefRested,
+} from '../helpers/kitchen-input';
 
 /**
  * Spinda's Café, door to door (doc 45 §8.4) — the café's ONE browser test.
@@ -130,6 +144,137 @@ async function walkChef(page: Page, d: number): Promise<ChefView> {
     return stopped;
 }
 
+/**
+ * How long a released diagonal holds the chef's FACING after one of its two
+ * keys goes up (`BALANCE.restaurant.diagonalFacingWindowMs`).
+ */
+const FACING_WINDOW_MS = 70;
+/** Wire facings (`KitchenDir`): 3 right, 4 down-right, 7 left, 8 up-left. */
+const RIGHT = 3;
+const DOWN_RIGHT = 4;
+const UP_LEFT = 8;
+
+/**
+ * The kitchen's movement as a player presses it (owner 2026-11-26: "has
+ * really high latency"), on day 1 of the Solo run, from the chef's spawn in
+ * the Open Kitchen's empty floor. Each trial is undone by the next one (right
+ * then left, down-right then up-left), so the chef stays in that floor.
+ *
+ * - From rest, a key or the stick moves the chef within the machine's next
+ *   tick: at most a 50 ms tick and the frame that draws it.
+ * - Letting go of one key of a diagonal turns the chef as fast as a press
+ *   starts it: the movement is never held back.
+ * - Only the FACING waits: two keyups closer than the window leave the chef
+ *   facing the diagonal, a key held past it turns them to it.
+ * - A stick that comes back to center through a cardinal keeps the diagonal
+ *   facing, slowly (the octant's hysteresis) or quickly (the window).
+ *
+ * The numbers go to the report as an attachment and the log, before any
+ * assertion, so a failing run still says what it measured.
+ */
+async function measureKitchenMovement(page: Page): Promise<void> {
+    await installKitchenProbe(page);
+    await waitChefRested(page);
+    const keyStart: InputLatency[] = [];
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft']) {
+        keyStart.push(await keyStartFrames(page, key));
+    }
+    const turn: InputLatency[] = [];
+    for (const [h, v] of [['ArrowRight', 'ArrowDown'], ['ArrowLeft', 'ArrowUp'], ['ArrowRight', 'ArrowDown'], ['ArrowLeft', 'ArrowUp']]) {
+        turn.push(await diagonalTurnFrames(page, h, v));
+    }
+    const release: { gapMs: number; measuredGapMs: number; face: number; diagonal: number; held: number }[] = [];
+    for (const [gap, h, v, diagonal, held] of [
+        [30, 'ArrowRight', 'ArrowDown', DOWN_RIGHT, RIGHT],
+        [60, 'ArrowLeft', 'ArrowUp', UP_LEFT, LEFT],
+        [120, 'ArrowRight', 'ArrowDown', DOWN_RIGHT, RIGHT],
+        [30, 'ArrowLeft', 'ArrowUp', UP_LEFT, LEFT],
+        [60, 'ArrowRight', 'ArrowDown', DOWN_RIGHT, RIGHT],
+        [120, 'ArrowLeft', 'ArrowUp', UP_LEFT, LEFT],
+    ] as const) {
+        release.push({ ...(await diagonalReleaseFacing(page, h, v, gap)), diagonal, held });
+    }
+    await installVirtualPad(page);
+    let stickStart: InputLatency[] = [];
+    let slowReturn = 0;
+    let quickReturn = 0;
+    try {
+        stickStart = [
+            await stickStartFrames(page, 1, 0),
+            await stickStartFrames(page, -1, 0),
+            await stickStartFrames(page, 1, 0),
+            await stickStartFrames(page, -1, 0),
+        ];
+        // Down-right, back to center through 108°: inside the right octant's
+        // own 45°, ten frames there — longer than the window.
+        slowReturn = await stickReturnFacing(page, 0.7, 0.7, [{ x: 0.45, y: 0.15, frames: 10 }]);
+        // Up-left, a spring's quick return: three frames, the last two in the left octant.
+        quickReturn = await stickReturnFacing(page, -0.7, -0.7, [
+            { x: -0.55, y: -0.35, frames: 1 },
+            { x: -0.45, y: -0.15, frames: 1 },
+            { x: -0.25, y: -0.05, frames: 1 },
+        ]);
+    } finally {
+        await restoreVirtualPad(page);
+    }
+    const report = { keyStart, turn, release, stickStart, slowReturn, quickReturn };
+    console.log(`[kitchen-input] ${JSON.stringify(report)}`);
+    await test.info().attach('kitchen-input.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
+
+    // A tick (50 ms, three frames at 60 Hz) and the frame that draws it; one more for a late tick.
+    for (const { frames } of [...keyStart, ...stickStart]) expect.soft(frames, 'frames from input to a moved chef').toBeLessThanOrEqual(5);
+    for (const { frames } of turn) expect.soft(frames, 'frames from letting go of a diagonal to the turn').toBeLessThanOrEqual(5);
+    for (const r of release) {
+        // A gap the game measured within 10 ms of the window could go either way.
+        if (Math.abs(r.measuredGapMs - FACING_WINDOW_MS) < 10) continue;
+        const want = r.measuredGapMs < FACING_WINDOW_MS ? r.diagonal : r.held;
+        expect.soft(r.face, `keyups ${r.measuredGapMs} ms apart (asked ${r.gapMs})`).toBe(want);
+    }
+    expect.soft(slowReturn, 'a stick back to center through the right octant').toBe(DOWN_RIGHT);
+    expect.soft(quickReturn, 'a stick springing back to center').toBe(UP_LEFT);
+}
+
+interface CafeLight {
+    phase: string;
+    ambient: number;
+    sconces: number[];
+    lightMap: { visible: boolean; mode: string };
+}
+
+/**
+ * The room's light through the day (owner 2026-11-26), on the real renderer:
+ * the day's progress pinned at morning, noon, evening and night
+ * (`__pmdTestApi.restaurantLight`), a still of each attached to the report,
+ * and the town phase, the ambient and the sconces read back. Then the service
+ * drives it again. The pin is a still's, not a shortcut: the light's
+ * progression on the service clock is `cafe-daylight.spec.ts`'s.
+ */
+async function captureCafeLight(page: Page): Promise<void> {
+    const shots: [string, number][] = [['morning', 0], ['day', 0.3], ['evening', 0.7], ['night', 1]];
+    const seen: CafeLight[] = [];
+    for (const [name, progress] of shots) {
+        const light = (await page.evaluate((p: number) => (window as any).__pmdTestApi.restaurantLight(p), progress)) as CafeLight;
+        // Two frames: the map redraws in the scene's update, the canvas shows it on the next render.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const body = await page.screenshot();
+        await test.info().attach(`cafe-light-${name}.png`, { body, contentType: 'image/png' });
+        // The PR's stills: kept on a pass too when asked for.
+        if (process.env['PMD_E2E_STILLS_DIR']) writeFileSync(join(process.env['PMD_E2E_STILLS_DIR'], `cafe-light-${name}.png`), body);
+        seen.push((await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight())) as CafeLight);
+        expect(light).not.toBeNull();
+    }
+    console.log(`[cafe-light] ${JSON.stringify(seen.map(l => ({ phase: l.phase, ambient: l.ambient.toString(16), sconces: l.sconces, map: l.lightMap })))}`);
+    expect(seen.map(l => l.phase)).toEqual(['morning', 'day', 'evening', 'night']);
+    const luma = (c: number) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    expect(luma(seen[3].ambient)).toBeLessThan(luma(seen[2].ambient));
+    expect(luma(seen[2].ambient)).toBeLessThanOrEqual(luma(seen[1].ambient));
+    // The lamps are out by day and lit by night, and the map is drawn at night.
+    expect(seen[1].sconces.every(level => level === 0)).toBe(true);
+    expect(seen[3].sconces.every(level => level > 0)).toBe(true);
+    expect(seen[3].lightMap.visible).toBe(true);
+    await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight('follow'));
+}
+
 async function click(button: Locator): Promise<void> {
     await expect(button).toBeVisible();
     await button.click();
@@ -235,6 +380,11 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await expect
             .poll(async () => (await cafe(page))!.tick, { message: 'the day card let go and the day never started' })
             .toBeGreaterThan(held.tick);
+
+        // ── moving the chef with real keys and a pad (owner 2026-11-26) ──
+        await expect.poll(async () => (await cafe(page))?.phase, { timeout: 15_000 }).toBe('service');
+        await measureKitchenMovement(page);
+        await captureCafeLight(page);
 
         // A real Escape, through Phaser's listener, is the solo pause (the
         // scene ignores the Escape that closed a dialog, so press until it opens).
