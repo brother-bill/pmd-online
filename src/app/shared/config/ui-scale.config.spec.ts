@@ -1009,7 +1009,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
     const MENU_SCSS = read(
         'src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss',
     );
-    const LIB_MENU_SCSS = read('../../libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss');
+    const LIB_MENU_SCSS = read('libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss');
 
     /** One captured number out of a stylesheet, or a failing expectation. */
     const number1 = (source: string, pattern: RegExp, what: string): number => {

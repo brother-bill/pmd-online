@@ -117,7 +117,7 @@
                                     "with": "src/environments/environment.community.ts"
                                 },
                                 {
-                                    "replace": "../../libs/kit/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
+                                    "replace": "libs/kit/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
                                     "with": "src/environments/sentry-sdk.community.ts"
                                 }
                             ]
@@ -132,7 +132,7 @@
                                     "with": "src/environments/environment.community-e2e.ts"
                                 },
                                 {
-                                    "replace": "../../libs/kit/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
+                                    "replace": "libs/kit/ngx-utils/src/lib/crash-report/sentry-sdk.ts",
                                     "with": "src/environments/sentry-sdk.community.ts"
                                 }
                             ]
