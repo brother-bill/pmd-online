@@ -99,10 +99,6 @@ export interface SongListDialogData {
             .toque {
                 font-size: 1.125rem;
             }
-            .songs {
-                min-height: 0;
-                overflow-y: auto;
-            }
             .notice {
                 min-height: 1.3em;
                 margin: 8px 0 0;
