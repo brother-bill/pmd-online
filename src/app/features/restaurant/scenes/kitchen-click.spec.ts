@@ -77,6 +77,7 @@ function fakeLink(start: KitchenState) {
         get state() {
             return state;
         },
+        self: 0,
         ownChef: () => ({ x: state.chefs[0].x, y: state.chefs[0].y }),
     } as unknown as KitchenLink;
     const apply = (intents: KitchenIntent[]) => {
@@ -105,6 +106,8 @@ function steerOut(control: KitchenClickControl, service: ReturnType<typeof fakeL
         if (!step) return null;
         if (step.kind === 'stop') {
             service.apply([step.face !== 0 ? { kind: 'mv', d: 0, x: 0, y: 0, f: step.face } : { kind: 'mv', d: 0, x: 0, y: 0 }]);
+            // The machine has the chef standing: the station is used on the next read.
+            expect(control.steer(service.link, false, (frame + 1) * 50)).toBeNull();
             return step;
         }
         if (step.dir !== held) {
@@ -115,6 +118,26 @@ function steerOut(control: KitchenClickControl, service: ReturnType<typeof fakeL
         }
     }
     throw new Error('never arrived');
+}
+
+/** Steer to the stop, then put the machine's chef a cell further down (short of the crate row), and read once. */
+function steerOutShort(control: KitchenClickControl, service: ReturnType<typeof fakeLink>) {
+    let held = 0;
+    for (let frame = 0; frame < 400; frame++) {
+        const step = control.steer(service.link, false, frame * 50)!;
+        if (step.kind === 'stop') {
+            service.apply([{ kind: 'mv', d: 0, x: 0, y: 0, f: step.face }]);
+            service.state.chefs[0].y += U;
+            expect(control.steer(service.link, false, (frame + 1) * 50)).toBeNull();
+            return;
+        }
+        if (step.dir !== held) {
+            held = step.dir;
+            service.apply([{ kind: 'mv', d: step.dir, x: 0, y: 0 }]);
+        } else {
+            service.apply([]);
+        }
+    }
 }
 
 describe('KitchenClickControl', () => {
@@ -169,7 +192,20 @@ describe('KitchenClickControl', () => {
         const { control, fire, service } = mount(kitchenAt(1, 2, 3));
         fire('pointerdown', px(1, 1));
         expect(control.steer(service.link, false, 0)).toEqual({ kind: 'stop', face: 1 });
+        expect(control.steer(service.link, false, 16)).toBeNull();
         expect(control.pointer.take().interact).toBe(true);
+    });
+
+    it('a stop the machine left a step short of the station (a prediction a tick ahead) walks the rest, then uses it', () => {
+        const { control, fire, service } = mount(kitchenAt(10, 3));
+        fire('pointerdown', px(1, 1));
+        // Walk it, but hold the machine's chef back a cell from where the walk stopped.
+        steerOutShort(control, service);
+        expect(control.walking).toBe(true);
+        expect(control.pointer.take().interact).toBe(false);
+        steerOut(control, service);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+        expect(Math.floor(service.state.chefs[0].y / U)).toBe(2);
     });
 
     it('a second press retargets; a cancel (a key, the stick) drops the walk and its ring', () => {
