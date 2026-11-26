@@ -158,7 +158,7 @@ async function leaveByFrontDoor(page: Page, interactKey: string): Promise<void> 
 /**
  * Attach a capture to the report and, with `PMD_REVIEW_DIR` set, write it
  * there too (`home-3d.spec.ts`'s convention): how the operator's local run
- * fills `docs/review/home-back-room-door/`.
+ * fills `records/review/home-back-room-door/`.
  */
 async function reviewCapture(name: string, body: Buffer): Promise<void> {
     await test.info().attach(name, { body, contentType: 'image/png' });

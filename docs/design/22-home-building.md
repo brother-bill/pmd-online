@@ -231,7 +231,7 @@ _(corrected 2026-11-21: the home-zone registry is gone. The developer map
 preview no longer stands a plot (or a house) on a friend area, and the plot
 scene draws the seven camps only (`TerrainId` is `CampId`). Every map's kind
 is `shared/config/maps/map-kinds.ts`; why is
-`docs/audit/2026-11-21-base-camps-vs-friend-areas.md`. The friend-area maps
+`records/audit/2026-11-21-base-camps-vs-friend-areas.md`. The friend-area maps
 still carry the points authored for a house; nothing reads them as one.)_
 
 #### Which friend areas are homes (owner 2026-10-16, #2613)
@@ -256,7 +256,7 @@ the per-zone spec tables read maps and fixtures by slug
 fixture, its locale rows (already written for every pending slug) and its own
 painted-hazard witnesses; `home-map-acceptance.spec.ts` holds every
 `zone-*.json` with a `house` point to the Magnetic Quarry list
-(`docs/handoffs/home-fallback-magnetic-quarry.md`) from the moment the map is
+(`records/handoffs/home-fallback-magnetic-quarry.md`) from the moment the map is
 committed.
 
 **The ledger.** All 58 `friend-area` rows of the zone registry are in exactly
@@ -267,11 +267,11 @@ none or in two. As of 2026-10-17:
 |---|---|---|---|
 | `core.ts` | the 20 homes above, in deed order | — | — |
 | `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — | — |
-| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`docs/handoffs/home-zones-ruins.md`) | — | — |
+| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`records/handoffs/home-zones-ruins.md`) | — | — |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — | — |
 | `fire-heights.ts` | crater, mt-moonview | — | volcanic-pit, rainbow-peak, stratos-lookout |
 | `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — | — |
-| `lakes-shores.ts` | shallow-beach, ice-floe-beach (`docs/handoffs/home-zones-lakes-shores.md`) | — | waterfall-lake, mystic-lake, tadpole-pond |
+| `lakes-shores.ts` | shallow-beach, ice-floe-beach (`records/handoffs/home-zones-lakes-shores.md`) | — | waterfall-lake, mystic-lake, tadpole-pond |
 | `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — | seafloor-cave-glowing |
 
 Why each is excluded is recorded beside it in its module's `excluded`:
@@ -281,13 +281,13 @@ Why each is excluded is recorded beside it in its module's `excluded`:
   Peak, Stratos Lookout, Waterfall Lake, Mystic Lake and Tadpole Pond. The
   missing pieces are the house, its tier-one yard and the plot signs. The
   owner chose to exclude them on 2026-10-17 (#1037). The lake reasoning is in
-  `docs/handoffs/home-zones-lakes-shores.md`.
+  `records/handoffs/home-zones-lakes-shores.md`.
 
 Also excluded, by the owner's call on 2026-10-17: `volcanic-pit`,
 `rainbow-peak` and `stratos-lookout` (`fire-heights.ts`,
-`docs/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
+`records/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
 `mystic-lake` and `tadpole-pond` (`lakes-shores.ts`,
-`docs/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
+`records/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
 house, its tier-one yard and the plot signs on walkable ground.
 
 Seven of the twenty core maps fall short of the Magnetic Quarry list in
@@ -645,7 +645,7 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   intros carry the "how to decorate" sentence, the touch route and the 3D
   gestures. A new device gets one line, once: "Press ? for controls.",
   dismissible (`HomeEditorControlsHintService`). Before/after captures:
-  `docs/art/home-editor-declutter-2026-10-07/`.
+  `records/captures/art/home-editor-declutter-2026-10-07/`.
 - The Phaser side does *not* poll the pad while the editor owns input — the
   editor is UI, so it lives in the Angular input world. This line was aspirational
   for a while: `PlotScene` polled button 3 for "toggle the editor" while the

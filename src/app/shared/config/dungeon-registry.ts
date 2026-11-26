@@ -131,7 +131,7 @@ export interface DungeonDef {
      * every one of the 104 rows on purpose** — doc 30 §5 parks darkness with
      * the owner, so the mechanic ships built and switched OFF, and turning a
      * dungeon on is a one-line edit here in review.
-     * `docs/handoffs/2026-09-21-darkness-floors.md` proposes which rows.
+     * `records/handoffs/2026-09-21-darkness-floors.md` proposes which rows.
      */
     darkness?: DungeonDarkness;
     /**

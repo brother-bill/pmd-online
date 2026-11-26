@@ -128,7 +128,7 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // stood empty with Sableye in front of it ("a counter this game does
     // not have"). It moved here from the square, where Smeargle stood
     // behind the counter of a house drawn for Ampharos's guild
-    // (`docs/handoffs/2026-11-22-smeargle-building.md`). `[E]` across the
+    // (`records/handoffs/2026-11-22-smeargle-building.md`). `[E]` across the
     // counter is one greeting and then the player's own card, open in Edit
     // look (`DistrictScene.visitLookStudio`).
     //

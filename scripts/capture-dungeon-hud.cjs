@@ -9,7 +9,7 @@
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
  *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
- *   node scripts/capture-dungeon-hud.cjs http://localhost:4201 docs/review/3114-dungeon-hud a
+ *   node scripts/capture-dungeon-hud.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/3114-dungeon-hud)" a
  *
  * (Not a bare `http-server --proxy`: it proxies the game's POSTs to itself
  * in a loop, see `scripts/e2e-serve.mjs`.)
@@ -69,11 +69,12 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const { chromium } = require('playwright');
 const { bootToHub, enterDungeon, takeTurn } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';
-const OUT = process.argv[3] || 'docs/review/3114-dungeon-hud';
+const OUT = process.argv[3] || recordsDir('review', '3114-dungeon-hud');
 const PREFIX = process.argv[4] || 'current';
 
 /**

@@ -2,7 +2,7 @@
  * Every Friend Area at noon and at midnight, on a desktop and on a phone,
  * with each area's frame times (parent #4613: "check the result on screen...
  * attach the screenshots... measure and state fps"). The review that reads
- * them is docs/review/friend-area-lighting/README.md.
+ * them is records/review/friend-area-lighting/README.md.
  *
  * For each of the 57 `FRIEND_AREA_SLUGS` (read from camps.config.ts) it
  * walks in with `__pmdTestApi.enterZone(slug)`, waits for the ambience to
@@ -42,7 +42,7 @@
  *   node scripts/capture-friend-areas.cjs
  *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/review/friend-area-lighting), --sizes desktop,phone,
+ * (default records/review/friend-area-lighting), --sizes desktop,phone,
  * --only <slug,slug> (a subset, in the given order), --frames <n> (default
  * 240 sampled frames a shot), --headed, --png (lossless shots; the default
  * JPEG keeps 228 shots near 60 MB), --hud (keep the DOM HUD; by default only
@@ -51,6 +51,7 @@
  * goes on to the next area.
  */
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const fs = require('node:fs');
 
 const APP = path.resolve(__dirname, '..');
@@ -72,7 +73,7 @@ function option(name, fallback) {
 const flag = name => process.argv.includes(`--${name}`);
 
 const BASE = option('base', 'http://localhost:4201');
-const OUT = path.resolve(APP, option('out', 'docs/review/friend-area-lighting'));
+const OUT = path.resolve(APP, option('out', recordsDir('review', 'friend-area-lighting')));
 const FRAMES = Number(option('frames', '240'));
 const WARMUP_FRAMES = 30;
 const SLOW_FRAME_MS = 20;

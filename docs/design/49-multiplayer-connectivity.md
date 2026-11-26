@@ -27,7 +27,7 @@ A party connection has three legs, and each fails in its own way:
 |---|---|---|---|
 | **Signaling** (finding the room, swapping SDP) | Public Nostr relays over WebSocket | How long **joining** takes, and whether it works | Removing the dependence on volunteers (§5 A/B) |
 | **ICE route**, direct | Browser to browser. STUN (Google, Cloudflare) only discovers the address | Latency **during play**, fixed by geography | Nothing. No server sits on this path |
-| **ICE route**, relayed | coturn 4.18 on one EU server at `turn.pmd-online.com`, UDP and TCP 3478. TURN over TLS is staged off. **Signed-in players only**: api-time mints HMAC credentials on `GET /api/pmd/turn-credentials` (TTL 3600 s, bucketed, 10 a minute), and the party room passes them as `turnConfig` (doc 52 §2; `docs/audit/1406-ios-party.md` §5–§6). A guest's strict-NAT pair still does not connect | Whether strict-NAT players can play | Built: option D, EU only (§5). TLS and guests are what is left (§7) |
+| **ICE route**, relayed | coturn 4.18 on one EU server at `turn.pmd-online.com`, UDP and TCP 3478. TURN over TLS is staged off. **Signed-in players only**: api-time mints HMAC credentials on `GET /api/pmd/turn-credentials` (TTL 3600 s, bucketed, 10 a minute), and the party room passes them as `turnConfig` (doc 52 §2; `records/audit/1406-ios-party.md` §5–§6). A guest's strict-NAT pair still does not connect | Whether strict-NAT players can play | Built: option D, EU only (§5). TLS and guests are what is left (§7) |
 
 So the free servers were **not** making play laggy. After `onPeerJoin`,
 no game message touches a relay. They **were** making joining slow and
@@ -54,7 +54,7 @@ relay.libernet.app.
 **Probe, 2026-09-25** (`pnpm run probe:signaling`, from a US box). It opens
 two sockets per relay and does what Trystero does: subscribe, then publish
 a signed ephemeral event (kind 20000-29999). Raw output is in
-[`../audit/2026-09-25-signaling-probe.json`](../audit/2026-09-25-signaling-probe.json).
+`records/audit/2026-09-25-signaling-probe.json`.
 
 | Relay the app used | Result |
 |---|---|
@@ -121,7 +121,7 @@ artifact. It prunes nothing: that is still the re-probe above, by hand.
 **Re-probe, 2026-09-30** (doc 52 §3.2 cause 5, ticket 10). Five trials per
 relay, from a US machine, pinned list and `--all`. Raw output, the pinned
 relays' NIP-11 `software` and a connect-probe run are in
-[`../audit/2026-09-30-signaling-probe.json`](../audit/2026-09-30-signaling-probe.json).
+`records/audit/2026-09-30-signaling-probe.json`.
 
 - **All six pinned relays delivered 5/5**, again in a second full run.
   Nothing needed pruning, so the list is unchanged: six domains, four
@@ -295,7 +295,7 @@ Each item is marked with what became of it by 2026-10-06.
    set only when `joinRoom` throws (`party-session.service.ts:1047-1052`).
    A join that never pairs raises no callback at all, and only the probe's
    per-side diagnosis tells `no-pairing` from `no-signalling`
-   (`docs/audit/1406-ios-party.md` §3.2, §5). In the app the player still
+   (`records/audit/1406-ios-party.md` §3.2, §5). In the app the player still
    just waits, with no error shown._
    **For #819:** the status screen's `unavailable` state reads
    `signalingUnavailable`, which today is set only when `joinRoom` throws.
@@ -311,7 +311,7 @@ Each item is marked with what became of it by 2026-10-06.
 ## §7 State on 2026-10-06 (#1579)
 
 _Written 2026-10-06 for #1579, docs only. The server facts are as they stood
-on 2026-10-04 (`docs/audit/1406-ios-party.md` §5–§6), and were not re-read
+on 2026-10-04 (`records/audit/1406-ios-party.md` §5–§6), and were not re-read
 for this section. Code lines are
 pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
 `dist/`._

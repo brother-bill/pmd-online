@@ -83,7 +83,7 @@ export type CampId =
  * after the base stopped doing so; that is what the owner's playtest of
  * 2026-11-21 saw ("a lot of options are native home, and it has a home
  * appearing on these many maps"). See
- * `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`.
+ * `records/audit/2026-11-21-base-camps-vs-friend-areas.md`.
  */
 export type TerrainId = CampId;
 

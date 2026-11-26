@@ -60,7 +60,7 @@ import { GardenService } from './garden.service';
  *  - and no loop: the next visit stays 2D without asking for 3D again,
  *    until the player's own toggle does.
  *
- * The findings table is `docs/handoffs/view-3d-fallback.md`.
+ * The findings table is `records/handoffs/view-3d-fallback.md`.
  *
  * No case waits on the wall clock. Each rig's mount deadline runs on a
  * `ManualTimer` (`VIEW_3D_DEADLINE_TIMER`), and a case that needs the

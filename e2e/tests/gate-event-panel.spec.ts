@@ -17,7 +17,7 @@ import { openGateMap } from '../helpers/boot';
  * unit spec, on a pinned clock.
  *
  * Screenshots go into the report as attachments. With `PMD_REVIEW_DIR` set
- * they are also written there (the review folder under `docs/review/`).
+ * they are also written there (the review folder under `records/review/`).
  */
 
 test.describe.configure({ mode: 'serial' });

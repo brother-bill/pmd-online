@@ -97,6 +97,6 @@ After it:
 operator or CI box only (no fleet browser runs):
 
 ```bash
-node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/hero-house/pikachu \
+node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/hero-house/pikachu)" \
     --art staged --starter Pikachu --expect hero:Pikachu --visit h1s02 --build-commit <sha>
 ```

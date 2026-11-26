@@ -2,7 +2,7 @@
 
 _Status: **design verdict, docs only** (automated job 3492, 2026-10-16). This
 is the architecture half of ticket 8 in
-[the wild-recruit handoff](../handoffs/wild-recruit-acquisition-protocol.md#ticket-8--pond-server-owned-eligibility-architecture-and-the-v1-pin).
+the wild-recruit handoff (`records/handoffs/wild-recruit-acquisition-protocol.md`).
 No source, entity, schema, contract, route, migration, key or configuration
 is changed by it. **Gate:** the root review decides whether any pond
 implementation ticket gets filed. This document recommends that none is._

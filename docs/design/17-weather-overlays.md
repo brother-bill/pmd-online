@@ -33,7 +33,7 @@ sections below are marked per-part. What shipped:
   the right, near drops longer, faster and brighter than far ones, and a
   quarter of landings leaving a flat ring. The count follows the canvas
   area (`RainProfile.density`), capped at `maxDrops` (140): one object and
-  one redraw a frame. Before/after: `docs/handoffs/weather-rain-*.png`.
+  one redraw a frame. Before/after: `records/handoffs/weather-rain-*.png`.
 - **A spec's `velocity` is what the player sees** (2026-11-10): canvas px
   per second, `+y` down. Until then the layer ADDED the drift to
   `tilePosition`, which names the art under the sprite's corner, so every

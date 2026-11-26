@@ -1599,7 +1599,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-crafting-art-order.md"
+                                            "text": "objects/ on the CDN, listed in docs/art/orders/2026-11-18-crafting-art-order.md"
                                         }
                                     ]
                                 }
@@ -1797,7 +1797,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/Flower_* on the CDN, listed in docs/handoffs/2026-11-18-flower-art-order.md"
+                                            "text": "objects/Flower_* on the CDN, listed in docs/art/orders/2026-11-18-flower-art-order.md"
                                         }
                                     ]
                                 }
@@ -1863,7 +1863,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-flower-craft-art.md"
+                                            "text": "objects/ on the CDN, listed in docs/art/orders/2026-11-18-flower-craft-art.md"
                                         }
                                     ]
                                 }

@@ -9,7 +9,7 @@
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi + __pmdLighting
  *   npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent \
  *       --proxy 'http://localhost:4374?' &
- *   node scripts/capture-town-lighting.cjs http://localhost:4374 docs/handoffs/<prefix>
+ *   node scripts/capture-town-lighting.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs)/<prefix>"
  *
  * Writes `<prefix>-square-<hour>.jpg`, `<prefix>-north-<hour>.jpg` and
  * close-ups of the Stadium. No assertions: run it before and after a lighting

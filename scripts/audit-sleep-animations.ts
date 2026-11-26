@@ -19,7 +19,7 @@
  *
  * Run:
  *   pnpm run audit:sleep-anims                 # markdown to stdout
- *   pnpm run audit:sleep-anims -- --out docs/audit/2026-10-07-sleep-animations.md
+ *   pnpm run audit:sleep-anims -- --out "$(node scripts/lib/records-dir.cjs audit/2026-10-07-sleep-animations.md)"
  */
 import { writeFileSync } from 'node:fs';
 import { Dex } from '@pkmn/dex';

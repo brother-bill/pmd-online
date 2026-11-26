@@ -12,7 +12,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  * (doc 65), walked by the zone scene. What each painting SHOWS is pinned
  * here. These are those
  * facts, one painting at a time, read off the reviewed collision
- * (`docs/handoffs/home-zones-plains-badlands.md`): each `solid` point is a
+ * (`records/handoffs/home-zones-plains-badlands.md`): each `solid` point is a
  * stone, a tree, a cliff or a quicksand pit that no roster body may stand
  * on, and each `ground` point is painted ground beside them that stays
  * walkable — on Ravaged Field and Thunder Meadow, ground the hue seed lost

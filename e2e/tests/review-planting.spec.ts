@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { recordsDir } from '../../scripts/lib/records-dir.cjs';
 import { closeDialog } from '../helpers/close-dialog';
 import {
     LAVENDER_STRIP_FILE,
@@ -25,8 +26,9 @@ import {
  *
  * Walks `garden-planting.spec.ts`'s journey (the same helpers,
  * `helpers/planting.ts`) once per review viewport, 2560×1440 and 390×844,
- * and writes what a reviewer looks at into `docs/review/planting-growth/`
- * (`PMD_REVIEW_DIR` overrides it, as in `home-3d.spec.ts`):
+ * and writes what a reviewer looks at into `review/planting-growth/` in the
+ * records folder (`scripts/lib/records-dir.cjs`; `PMD_REVIEW_DIR` overrides
+ * it, as in `home-3d.spec.ts`):
  *
  * - `guide-<w>x<h>.png`: the planting guide over the Wares counter;
  * - `mound-`, `sprout-`, `bloom-<w>x<h>.png`: the bed at each stage in 2D;
@@ -46,7 +48,7 @@ import {
  */
 
 const REVIEW = process.env['PMD_REVIEW_SHOTS'] === '1';
-const OUT_DIR = process.env['PMD_REVIEW_DIR'] ?? resolve(__dirname, '../../docs/review/planting-growth');
+const OUT_DIR = process.env['PMD_REVIEW_DIR'] ?? recordsDir('review', 'planting-growth');
 
 const VIEWPORTS = [
     { width: 2560, height: 1440 },

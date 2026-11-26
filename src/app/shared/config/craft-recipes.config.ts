@@ -213,7 +213,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }]),
     },
 
-    // ─── flower crafts (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md) ───
+    // ─── flower crafts (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md) ───
     // Made from picked blooms. An input is one item id, so the v2 handoff's
     // "blooms of any colors" is a fixed mix per look, the colors its art
     // shows; each look of the Bouquet and the Wreath is its own piece and
@@ -513,7 +513,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
     wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
     // ─── v2, wired (2026-11-18): the art order's rows ───
-    // docs/handoffs/2026-11-18-crafting-art-order.md, recipe for recipe. Every
+    // docs/art/orders/2026-11-18-crafting-art-order.md, recipe for recipe. Every
     // one is a scroll: the order's story and rank sources (Lugia, Jirachi,
     // Manaphy, Groudon, the trophies, the guild badge) do not exist yet.
 

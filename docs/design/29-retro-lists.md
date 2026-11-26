@@ -286,7 +286,7 @@ the pattern's one honest limitation until R1 shipped `pageSize="auto"`
 ### 3.3 Both input worlds
 
 A pointer-only affordance is the defect the UI-chrome audit filed against
-the home editor (`docs/audit/2026-09-11-ui-chrome.md:653-660`). Concretely:
+the home editor (`records/audit/2026-09-11-ui-chrome.md:653-660`). Concretely:
 
 **Angular UI world (`LibGamepadService`) — keyboard and pad are ONE code
 path.** `DialogService` matches the list's `data-pmd-arrow-owner`
@@ -1515,7 +1515,7 @@ Withdraw on a storage row is not worth one.
 
 Not a sweep. Each of these is a ticket, and several of them are also
 claimed by the UI-chrome audit's serialized block
-(`docs/audit/2026-09-11-ui-chrome.md:788-806`) — running both concurrently
+(`records/audit/2026-09-11-ui-chrome.md:788-806`) — running both concurrently
 recreates, file for file, the conflict that produced that audit.
 
 **Tier 1, mechanical.** ~~`kecleon-shop`~~ (**SHIPPED 2026-09-14, §7b** — it
