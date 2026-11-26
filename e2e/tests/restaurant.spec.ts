@@ -260,6 +260,15 @@ async function captureCafeLight(page: Page): Promise<void> {
         const light = (await page.evaluate((p: number) => (window as any).__pmdTestApi.restaurantLight(p), progress)) as CafeLight;
         // Two frames: the map redraws in the scene's update, the canvas shows it on the next render.
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        // A lamp lights after its own seeded stagger on the scene clock
+        // (`igniteDelayMs`), so two frames into the night one sconce can
+        // still be dark. Wait on the lamps, not on a number of frames.
+        if (name === 'night') {
+            await page.waitForFunction(() => {
+                const now = (window as any).__pmdTestApi.restaurantLight() as { sconces: number[] } | null;
+                return !!now && now.sconces.length > 0 && now.sconces.every(level => level > 0);
+            });
+        }
         const body = await page.screenshot();
         await test.info().attach(`cafe-light-${name}.png`, { body, contentType: 'image/png' });
         // The PR's stills: kept on a pass too when asked for.
