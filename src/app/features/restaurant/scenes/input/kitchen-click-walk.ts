@@ -188,9 +188,8 @@ export class KitchenClickWalk {
     private goalCell = -1;
     private aimed: KitchenClickTarget | null = null;
     private face: KitchenDir = 0;
-    /** The nearest the chef has been to the corner it walks at, and when (the click walk's stuck rule). */
-    private best = Infinity;
-    private bestAt = Number.NaN;
+    /** Where the machine last moved the chef to, and when (the stuck rule: no movement for `stuckMs`). */
+    private moved: { x: number; y: number; at: number } | null = null;
 
     get active(): boolean {
         return this.aimed !== null;
@@ -231,8 +230,7 @@ export class KitchenClickWalk {
         this.goalCell = -1;
         this.aimed = null;
         this.face = 0;
-        this.best = Infinity;
-        this.bestAt = Number.NaN;
+        this.moved = null;
     }
 
     /**
@@ -241,26 +239,32 @@ export class KitchenClickWalk {
      * `slackUnits` is half a tick's travel at the chef's pace: within it of a
      * corner on an axis counts as on it. Null with no walk.
      */
-    steer(at: { x: number; y: number }, slackUnits: number, nowMs: number): KitchenClickStep | null {
+    steer(
+        at: { x: number; y: number },
+        slackUnits: number,
+        nowMs: number,
+        /**
+         * Where the machine has the chef NOW (the applied state), when `at`
+         * is a prediction ahead of it. Stuck is judged on this: a body the
+         * machine is still moving is not held, whatever a prediction that
+         * paused for a frame or two says (e2e, 2026-11-26: a walk along open
+         * floor stopped "stuck" while the machine's chef walked on).
+         */
+        truth: { x: number; y: number } = at,
+    ): KitchenClickStep | null {
         const target = this.aimed;
         if (!target) return null;
         const near = (p: { x: number; y: number }) => Math.abs(p.x - at.x) <= slackUnits && Math.abs(p.y - at.y) <= slackUnits;
-        while (this.points.length > 0 && near(this.points[0])) {
-            this.points.shift();
-            this.best = Infinity;
-            this.bestAt = Number.NaN;
-        }
+        while (this.points.length > 0 && near(this.points[0])) this.points.shift();
         const next = this.points[0];
         if (!next) {
             const face = this.face;
             this.cancel();
             return { kind: 'arrived', target, face };
         }
-        const d = Math.hypot(next.x - at.x, next.y - at.y);
-        if (d < this.best - 1 || Number.isNaN(this.bestAt)) {
-            this.best = d;
-            this.bestAt = nowMs;
-        } else if (nowMs - this.bestAt >= BALANCE.clickWalk.stuckMs) {
+        if (!this.moved || Math.hypot(truth.x - this.moved.x, truth.y - this.moved.y) > BALANCE.clickWalk.stuckProgressPx) {
+            this.moved = { x: truth.x, y: truth.y, at: nowMs };
+        } else if (nowMs - this.moved.at >= BALANCE.clickWalk.stuckMs) {
             this.cancel();
             return { kind: 'stuck', target };
         }

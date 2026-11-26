@@ -106,16 +106,16 @@ export function clearRun(grid: Pick<KitchenGridView, 'w' | 'way'>, x: number, y:
 }
 
 /**
- * The chef's pace with real input, over `ticks` of the machine's own ticks
- * in which nothing could stop it: the direction is the side with the longer
- * clear run (`clearRun`), and that run must hold the whole sample at the top
- * speed, or this throws rather than measure a walk into a counter. The
+ * The chef's pace with real input, over two to four of the machine's own
+ * ticks in which nothing could stop it: the direction is the side with the
+ * longer clear run (`clearRun`), and that run must hold the whole sample at
+ * the top speed, or this throws rather than measure a walk into a counter. The
  * sample starts on the first tick the machine shows the chef moving that
  * way (a moving chef has stepped on that tick), and every tick in it must
  * have moved the chef. `sprint` holds Shift with the keys, or the pad's Ⓑ
  * (button 1) with the stick.
  */
-export async function chefPace(page: Page, input: PaceInput, sprint: boolean, ticks = 3): Promise<ChefPace> {
+export async function chefPace(page: Page, input: PaceInput, sprint: boolean): Promise<ChefPace> {
     const grid = await kitchenGrid(page);
     const chef = await page.evaluate(() => {
         const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();
@@ -125,9 +125,12 @@ export async function chefPace(page: Page, input: PaceInput, sprint: boolean, ti
     const run = clearRun(grid, chef.x, chef.y);
     const sign = run.right >= run.left ? 1 : -1;
     const room = Math.max(run.left, run.right);
-    const needed = (ticks + 2) * TOP_UNITS_PER_TICK;
-    if (room < needed) {
-        throw new Error(`chefPace: the chef at (${chef.x},${chef.y}) has ${room} units clear (${JSON.stringify(run)}), and the sample needs ${needed}`);
+    // As many ticks (two to four) as the lane holds at the top speed, with a
+    // tick to start on and one a frame may overrun by: every tick's step is
+    // a whole table entry, so two are as exact as four.
+    const ticks = Math.min(4, Math.floor(room / TOP_UNITS_PER_TICK) - 2);
+    if (ticks < 2) {
+        throw new Error(`chefPace: the chef at (${chef.x},${chef.y}) has ${room} units clear (${JSON.stringify(run)}), and a sample needs ${4 * TOP_UNITS_PER_TICK}`);
     }
     const key = sign > 0 ? 'ArrowRight' : 'ArrowLeft';
     const press = async (down: boolean) => {

@@ -277,7 +277,19 @@ describe('KitchenClickWalk on the real machine', () => {
         expect(clicks.steer(s.chefs[0], slack(false), 0)).toBeNull();
     });
 
-    it('a walk held short (nothing gets nearer for the click walk\'s stuck time) stops', () => {
+    it('a prediction that pauses while the machine still moves the chef is not stuck', () => {
+        const s = stand(kitchen(), at(10, 3));
+        const clicks = new KitchenClickWalk();
+        clicks.start(gridOf(s), s.chefs[0], { kind: 'floor', cell: at(3, 3) });
+        const held = { x: s.chefs[0].x, y: s.chefs[0].y };
+        // The prediction stands still for twice the stuck time; the machine walks on, a step a tick.
+        for (let t = 0; t <= 2 * BALANCE.clickWalk.stuckMs; t += 50) {
+            const truth = { x: held.x - (t / 50) * BALANCE.restaurant.chefSpeedStraight, y: held.y };
+            expect(clicks.steer(held, slack(false), t, truth)?.kind, `at ${t} ms`).toBe('walk');
+        }
+    });
+
+    it('a walk the machine stops moving (nothing moves for the click walk\'s stuck time) stops', () => {
         const s = stand(kitchen(), at(10, 3));
         const clicks = new KitchenClickWalk();
         clicks.start(gridOf(s), s.chefs[0], { kind: 'floor', cell: at(3, 3) });

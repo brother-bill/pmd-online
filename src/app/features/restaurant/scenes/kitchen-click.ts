@@ -195,7 +195,8 @@ export class KitchenClickControl {
         if (!at) return null;
         const state = kitchen.state;
         const step = Math.floor(chefMoveSpeed(state.appliances, false) * (sprint ? BALANCE.restaurant.chefSprintMult : 1));
-        const result = this.walk.steer(at, Math.floor(step / 2), nowMs);
+        const applied = state.chefs[kitchen.self];
+        const result = this.walk.steer(at, Math.floor(step / 2), nowMs, applied ? { x: applied.x, y: applied.y } : at);
         if (!result) return null;
         if (result.kind === 'walk') return result;
         this.hideMarker();
