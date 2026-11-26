@@ -155,7 +155,7 @@ describe('a fire\'s flame stands on the wood that is drawn (owner finding 2026-1
         props.dispose();
     });
 
-    it('on a model, its middle at the row\'s lift of its height, with no nudge to the lens', async () => {
+    it('on a model, its middle at the row\'s lift of its height, with no nudge to the lens for a campfire row', async () => {
         const props = await litProps(EMPTY, { dressing: [dressing], models: models({ campfire: () => boxModel(0.8, 0.3, 0.8) }) });
         const model = props.group.getObjectByName('camp-3d-model:campfire')!;
         const box = new THREE.Box3().setFromObject(model);
@@ -174,16 +174,48 @@ describe('a fire\'s flame stands on the wood that is drawn (owner finding 2026-1
         const mesh = new THREE.Object3D();
         mesh.position.set(1, 2, 3);
         const out = new THREE.Vector3();
-        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', h: 0.6 } }, mesh, model: null, fire: null }, out)).toBe(row.near);
+        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', w: 0.5, h: 0.6 } }, mesh, model: null, fire: null }, out)).toBe(row.near);
         expect(out.toArray()).toEqual([1, 2 + row.picture * 0.6, 3]);
         const parent = new THREE.Group();
         const model = boxModel(0.4, 1, 0.4);
         model.position.set(5, 0, 7);
         parent.add(model);
-        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', h: 0.6 } }, mesh, model, fire: null }, out)).toBe(0);
+        // A lantern's model is solid: its flame stands on the front face and takes its row's nudge to the lens there too.
+        expect(campFlameAnchor(row, { id: 'a', entry: { piece: { furnitureId: 'lantern_stone', w: 0.5, h: 0.6 } }, mesh, model, fire: null }, out)).toBe(row.near);
         expect(out.x).toBeCloseTo(5 + row.at[0] * 0.4, 6);
         expect(out.y).toBeCloseTo(row.lift, 6);
         expect(out.z).toBeCloseTo(7 + row.at[1] * 0.4, 6);
+    });
+
+    it('moves a flame drawn off the picture\'s middle along the card, however the card is turned', () => {
+        const row = pieceFlameRow('festival_lantern_stand')!;
+        expect(row.pictureAt).toBeLessThan(0);
+        const mesh = new THREE.Object3D();
+        mesh.position.set(1, 2, 3);
+        const out = new THREE.Vector3();
+        const stand = { id: 'a', entry: { piece: { furnitureId: 'festival_lantern_stand', w: 0.5, h: 0.8 } }, mesh, model: null, fire: null };
+        campFlameAnchor(row, stand, out);
+        expect(out.x).toBeCloseTo(1 + row.pictureAt! * 0.5, 6);
+        expect(out.y).toBeCloseTo(2 + row.picture * 0.8, 6);
+        expect(out.z).toBeCloseTo(3, 6);
+        // Turned to a camera stop, the card's +x turns with it, and the flame keeps its share of the width off the pivot.
+        mesh.rotation.y = 0.4;
+        mesh.updateMatrix();
+        campFlameAnchor(row, stand, out);
+        expect(out.x).toBeCloseTo(1 + row.pictureAt! * 0.5 * Math.cos(0.4), 6);
+        expect(out.z).toBeCloseTo(3 - row.pictureAt! * 0.5 * Math.sin(0.4), 6);
+        expect(Math.hypot(out.x - 1, out.z - 3)).toBeCloseTo(Math.abs(row.pictureAt!) * 0.5, 6);
+    });
+});
+
+describe('a lantern\'s flame stands on the front of its solid model (the lantern rows by eye, 2026-11-25)', () => {
+    it('stands every lantern row on its front face, and the candle on its open wick', () => {
+        for (const [id, row] of Object.entries(CAMP_3D_PIECE_FLAMES.rows) as [string, CampPieceFlameRow][]) {
+            if (row.kind !== 'lantern') continue;
+            if (id === 'candle') expect(row.at[1], id).toBe(0);
+            else expect(row.at[1], id).toBeGreaterThanOrEqual(0.3);
+            expect(row.at[1], id).toBeLessThanOrEqual(0.5);
+        }
     });
 });
 

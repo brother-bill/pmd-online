@@ -146,7 +146,20 @@ export const CAMP_3D_VFX = {
  *   middle, x and z shares of its width and depth (all checked by eye on
  *   each model at High). `picture` is the same base on the piece's upright
  *   picture while it stands in for the model: a share of the picture's
- *   height up its middle, the wood or the wick as drawn.
+ *   height up its middle, the wood or the wick as drawn, and `pictureAt`
+ *   a share of its width along the card where the lamp is drawn off its
+ *   middle (the iron lantern and the festival stand hang theirs off a
+ *   post, and the candle stands left of its dish's handle).
+ * - **A lantern's model is solid** (the lantern rows by eye, 2026-11-25).
+ *   Its window, glass or paper is painted on, so a flame at the lamp's
+ *   middle stood inside it and never showed (the stone lantern's model
+ *   shot). Each lantern row's `at` stands the flame on the lamp's FRONT
+ *   face (z: +0.3 to +0.45 of the model's depth, the face's own depth on
+ *   each model) and its `near` pushes it towards the lens on the model too,
+ *   so the card's lean does not put its tip back inside the face. The
+ *   candle's wick is in the open: its `at` is the wick (-0.11 across, the
+ *   candle stands left of the dish's handle), and its `near` clears the
+ *   flame the model paints over it.
  * - **`pictureNear`**: how far towards the lens (view space, world units) a
  *   flame on a PICTURE stands. The picture is an upright card turned to the
  *   camera about its feet, and the flame a lens-facing card leaning back
@@ -171,12 +184,12 @@ export const CAMP_3D_PIECE_FLAMES = {
         campfire_set: { kind: 'campfire', size: 1, lift: 0.2, at: [0, 0], picture: 0.3 },
         explorer_campfire_set: { kind: 'campfire', size: 1, lift: 0.15, at: [0, 0], picture: 0.2 },
         beach_tiki_torch: { kind: 'torch', size: 0.2, lift: 0.88, at: [0, 0], picture: 0.82 },
-        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.5, at: [0, 0], picture: 0.5, near: 0.09 },
-        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.4, at: [0, 0], picture: 0.4, near: 0.08 },
-        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.3, at: [0, 0], picture: 0.3, near: 0.08 },
-        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.65, at: [0, 0], picture: 0.65, near: 0.08 },
-        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.45, at: [0, 0], picture: 0.45, near: 0.08 },
-        candle: { kind: 'lantern', size: 0.06, lift: 0.85, at: [0, 0], picture: 0.75, near: 0.06 },
+        lantern_stone: { kind: 'lantern', size: 0.09, lift: 0.52, at: [0, 0.3], picture: 0.5, near: 0.09 },
+        lantern_paper: { kind: 'lantern', size: 0.08, lift: 0.46, at: [0, 0.45], picture: 0.42, near: 0.08 },
+        iron_lantern: { kind: 'lantern', size: 0.08, lift: 0.31, at: [0.17, 0.38], picture: 0.26, pictureAt: 0.15, near: 0.08 },
+        guild_lantern: { kind: 'lantern', size: 0.08, lift: 0.52, at: [0, 0.35], picture: 0.5, near: 0.08 },
+        festival_lantern_stand: { kind: 'lantern', size: 0.08, lift: 0.44, at: [-0.18, 0.36], picture: 0.4, pictureAt: -0.19, near: 0.08 },
+        candle: { kind: 'lantern', size: 0.06, lift: 0.71, at: [-0.11, 0], picture: 0.74, pictureAt: -0.1, near: 0.06 },
     } satisfies Record<string, CampPieceFlameRow>,
 } as const;
 
@@ -191,7 +204,12 @@ export interface CampPieceFlameRow {
     readonly at: readonly [number, number];
     /** The flame's base on the upright picture: a share of its height. */
     readonly picture: number;
-    /** How far towards the lens it stands on the picture, world units; `pictureNear` when not set. */
+    /** …and off its middle, along the card: a share of its width, right as seen positive; 0 when not set. */
+    readonly pictureAt?: number;
+    /**
+     * How far towards the lens it stands, world units: on the picture (`pictureNear` when not set), and on the
+     * model from its `lift` / `at` spot (0 when not set).
+     */
     readonly near?: number;
 }
 

@@ -126,7 +126,8 @@ therefore still the first guess from #4865.
 | Shot | Before | After |
 |---|---|---|
 | Forest, lit yard (four fires), night | [before](fire-followup/before/camp-3d-forest-lit-night-start.jpg) | [after](fire-followup/after/camp-3d-forest-lit-night-start.jpg) |
-| Stone lantern, picture, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-day-near.jpg) | not taken (see "Not done") |
+| Stone lantern, picture, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-day-near.jpg) | not taken (its row is unchanged; see "Not done") |
+| Stone lantern, model, near, day | [before](fire-followup/before/camp-3d-forest-piece-lantern_stone-model-day-near.jpg) (no flame) | [after](fire-followup/after/camp-3d-forest-piece-lantern_stone-model-day-near.jpg) (the flame in the window, on its sill, a few px right of its middle) |
 
 ## Checks
 
@@ -141,3 +142,93 @@ From `apps/pmd-online/`:
 - The full `pnpm run test` was not run in this job.
 - eslint (`--no-cache`) on the changed files: 0 errors.
 - `pnpm run lint:spelling`: clean.
+
+## 3. The lantern and candle rows by eye (the lantern rows ticket, 2026-11-25)
+
+**What the stone lantern's model showed** (`--piece=lantern_stone --near
+--time=day`, High, SwiftShader, the row as #4911 left it:
+[before](fire-followup/before/camp-3d-forest-piece-lantern_stone-model-day-near.jpg)).
+The model stands in the capture now (`models` 8 beside the shot). Its
+flame did not show at all. Every lantern model is a solid Tripo mesh with
+its window, glass or paper painted on, and the row stood the flame at the
+lamp's middle, inside the stone, where the depth test hid it.
+
+**How the rows were found.** One in-game shot costs about 26 minutes here
+and the job had 75, so the rows were measured off the art and then
+previewed offline:
+
+- each model's `desktop` GLB rendered front and side with a line every 10%
+  of its height (the window, the glass and the wick read straight off it);
+- each picture's sprite (`objects/<key>.png`) blown up pixel by pixel, the
+  card spanning the whole image (the stone lantern's window sill came out
+  at 0.5, the share #4911 found by eye, which is the check on the method);
+- a three.js preview of each model at its registry height, the camp's
+  pitch (1.04) and the three camera stops (-0.4, 0, 0.4), with the small
+  flame's own card math (`mv += (x, y, near)` in view space) and the depth
+  test, so a flame inside the mesh disappears there as it does in the
+  game. The old stone row reproduced the in-game miss exactly; every new
+  row shows its flame in the window, the glass or on the wick at all
+  three stops.
+
+**The fix.**
+
+- On a MODEL, a row's `near` now applies too (`campFlameAnchor` returns
+  `row.near ?? 0`), and each lantern's `at` z stands the base on the lamp's
+  front face. The campfire rows carry no `near`, so they are unchanged.
+- A row may carry `pictureAt`: a share of the card's width, along the card
+  (its own +x, so it turns with the card), for a lamp drawn off the
+  picture's middle.
+
+| Row | Model `lift`, `at` | Picture, `pictureAt` | What it is |
+|---|---|---|---|
+| `lantern_stone` | 0.5 → 0.52, [0, 0] → [0, 0.3] | 0.5 | the window's sill, on the window's face |
+| `lantern_paper` | 0.4 → 0.46, [0, 0] → [0, 0.45] | 0.4 → 0.42 | the glow's core, on the paper's front |
+| `iron_lantern` | 0.3 → 0.31, [0, 0] → [0.17, 0.38] | 0.3 → 0.26, 0.15 | the lantern hangs right of the post |
+| `guild_lantern` | 0.65 → 0.52, [0, 0] → [0, 0.35] | 0.65 → 0.5 | the face panel's lower half, not its top trim |
+| `festival_lantern_stand` | 0.45 → 0.44, [0, 0] → [-0.18, 0.36] | 0.45 → 0.4, -0.19 | the lantern hangs left of the post |
+| `candle` | 0.85 → 0.71, [0, 0] → [-0.11, 0] | 0.75 → 0.74, -0.1 | the wick, left of the dish's handle |
+
+With `at` [0, 0] the iron lantern's and the festival stand's flames stood
+in the air between the post and the lamp on both the model and the
+picture, and the candle's floated in the middle of the model's painted
+flame, above the wick.
+
+Specs (`camp-3d-props-fires.spec.ts`): the model anchor takes the row's
+`near`, a `pictureAt` row moves along the card at a turned camera stop
+too, and every lantern row stands on its front face (z 0.3 to 0.5), the
+candle on its open wick.
+
+## Not done in this job, and why
+
+- **Only one piece was checked in the game after the change**: the stone
+  lantern's model, where the flame now stands in the window on its sill.
+  A picture shot of the stone lantern was started and stopped to make
+  room for it (its picture row is unchanged since #4911). Every other row is from the art
+  and the offline preview. The run for the rest is the one above, one
+  piece at a time, model and `--pictures`.
+- The preview is not the game's light or post: it shows where the flame
+  stands against the mesh, not how it reads at night or with bloom.
+
+## Behavior (decided), the lantern rows
+
+- A lantern's flame on its model stands on the lamp's front face, in front
+  of the painted window, rather than inside the mesh. At the side camera
+  stops (0.4 rad) it is still over the window in the preview.
+- The model takes the row's `near` as the picture does, rather than a
+  second number per row.
+- The guild lantern has no wick drawn, only a lit face panel: its flame
+  stands at the panel's lower half on both the model and the picture.
+
+## Checks (the lantern rows)
+
+From `apps/pmd-online/`:
+
+- `pnpm run typecheck`: exit 0.
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 46 files, 1160
+  tests, all green.
+- `eslint --no-cache` on the four changed files: 0 problems.
+- `pnpm run lint:spelling`: clean.
+- The full `pnpm run test` was not run in this job.
+- `CAMP_3D.maxGzipBytes` is unchanged. The change is in the effects chunk
+  (`camp-3d-piece-flames.ts`) and the config it reads, and
+  `camp-3d-chunk.spec.ts` passed in the camp run above.

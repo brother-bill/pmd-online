@@ -46,11 +46,13 @@ export function pieceFlameRow(furnitureId: string): CampPieceFlameRow | null {
 
 const box = new THREE.Box3();
 const size = new THREE.Vector3();
+const across = new THREE.Vector3();
 
 /**
  * Where a piece's flame stands (its base, in the props' space, which is the
  * world's), written to `out`; returns how far towards the lens it stands
- * (view space): 0 on a model, the row's `near` (or `pictureNear`) on a picture.
+ * (view space): the row's `near` (0 when not set) on a model, and its `near`
+ * (or `pictureNear`) on a picture.
  */
 export function campFlameAnchor(row: CampPieceFlameRow, stand: CampPieceFlameStand, out: THREE.Vector3): number {
     const model = stand.model?.parent ? stand.model : null;
@@ -59,10 +61,13 @@ export function campFlameAnchor(row: CampPieceFlameRow, stand: CampPieceFlameSta
         box.getCenter(out);
         box.getSize(size);
         out.set(out.x + row.at[0] * size.x, box.min.y + row.lift * size.y, out.z + row.at[1] * size.z);
-        return 0;
+        return row.near ?? 0;
     }
     const feet = stand.mesh.position;
-    out.set(feet.x, feet.y + row.picture * stand.entry.piece.h, feet.z);
+    const side = (row.pictureAt ?? 0) * stand.entry.piece.w;
+    // Along the card, which turns to the view about its feet: its own +x.
+    across.set(side, 0, 0).applyQuaternion(stand.mesh.quaternion);
+    out.set(feet.x + across.x, feet.y + row.picture * stand.entry.piece.h, feet.z + across.z);
     return row.near ?? CAMP_3D_PIECE_FLAMES.pictureNear;
 }
 
