@@ -148,3 +148,17 @@ node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> forest --gp
 node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> forest --gpu --preset=low --time=day
 ```
 
+
+## Checks
+
+- `pnpm run test:dir src/app/features/home/view-3d/camp`: 49 files, 1,180
+  tests, green.
+- `pnpm run lint` and `pnpm run typecheck`: green. `pnpm run lint:spelling`
+  after this note: green.
+- `pnpm run test`, once: 1,679 of 1,690 files green. The other 11 failed on
+  25 tests, each at Vitest's 5 s timeout (6 to 12 s), while two
+  SwiftShader capture runs shared the box. Run alone straight after with
+  `pnpm run test:dir`, all 11 files pass (1,091 tests). None asserted
+  anything this branch changed.
+- e2e: not run here (owner, 2026-11-26). The fleet guard runs
+  `camp-3d-default.spec.ts` and `base-camps.spec.ts`.
