@@ -40,7 +40,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   # or: pnpm run e2e:build
  *   pnpm run e2e:serve &                                  # http://localhost:4201
- *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut|phanpy-tent>] [--time=<day|golden|night>] [--at=x,y]
+ *   node scripts/capture-camp-3d-look.cjs http://localhost:4201 <outDir> [terrain...] [--lit] [--night | --no-night] [--far] [--still] [--gpu] [--structure=<tent|house|dome|hut|phanpy-tent>] [--time=<day|golden|night>] [--at=x,y] [--preset=<high|low|auto>] [--size=WxH]
  *
  * `--near` shoots the nearest zoom instead of the start distance (wheel
  * steps in until the distance stops shrinking), and `--turn=<n>` turns the
@@ -118,6 +118,19 @@ const timeArg = argv.find(a => a.startsWith('--time='));
 const AT_FLAG = argv.find(a => a.startsWith('--at='));
 const TURN_FLAG = argv.find(a => a.startsWith('--turn='));
 const PIECE_FLAG = argv.find(a => a.startsWith('--piece='));
+const PRESET_FLAG = argv.find(a => a.startsWith('--preset='));
+const SIZE_FLAG = argv.find(a => a.startsWith('--size='));
+/**
+ * `--preset=<high|low|auto|...>`: the video preset stored before boot
+ * (default `high`). Under SwiftShader `auto` is the software row (doc 67
+ * §9.2), which Auto picks on a software rasterizer. Any preset but `high`
+ * goes into the file name.
+ */
+const PRESET = PRESET_FLAG ? PRESET_FLAG.slice('--preset='.length) : 'high';
+if (!/^[a-z]+$/.test(PRESET)) throw new Error(`--preset wants a preset name, got ${PRESET_FLAG}`);
+/** `--size=WxH`: the viewport (default 1920x1080); a smaller one is a cheaper shot under SwiftShader. */
+const SIZE = SIZE_FLAG ? SIZE_FLAG.slice('--size='.length).split('x').map(Number) : [1920, 1080];
+if (SIZE.length !== 2 || !SIZE.every(n => Number.isInteger(n) && n > 0)) throw new Error(`--size wants WxH, got ${SIZE_FLAG}`);
 /** `--piece=<id>[,<id>...]`: each named piece staged alone beside the leader, one visit each. */
 const PIECES = PIECE_FLAG ? PIECE_FLAG.slice('--piece='.length).split(',').filter(Boolean) : [];
 if (PIECE_FLAG && !PIECES.length) throw new Error(`--piece wants a furniture id, got ${PIECE_FLAG}`);
@@ -129,7 +142,7 @@ if (ONE_TIME !== null && !ALL_TIMES.includes(ONE_TIME)) throw new Error(`unknown
 const STRUCTURE_NAME = structureArg ? structureArg.slice('--structure='.length) : null;
 if (STRUCTURE_NAME !== null && !STRUCTURES[STRUCTURE_NAME]) throw new Error(`unknown structure ${STRUCTURE_NAME} (one of ${Object.keys(STRUCTURES).join(', ')})`);
 const STRUCTURE = STRUCTURE_NAME ? STRUCTURES[STRUCTURE_NAME] : null;
-const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG && a !== TURN_FLAG && a !== PIECE_FLAG));
+const flags = new Set(argv.filter(a => a.startsWith('--') && a !== structureArg && a !== timeArg && a !== AT_FLAG && a !== TURN_FLAG && a !== PIECE_FLAG && a !== PRESET_FLAG && a !== SIZE_FLAG));
 const positional = argv.filter(a => !a.startsWith('--'));
 const BASE = positional[0] || 'http://localhost:4201';
 const OUT = path.resolve(positional[1] || '.');
@@ -194,7 +207,7 @@ const FRAME_MS = 1000 / 30;
  * the tab's sessionStorage and reloads).
  */
 const INIT = `try {
-    localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'high' }));
+    localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: '${PRESET}' }));
     localStorage.setItem('pmd:camp-renderer-v2', sessionStorage.getItem('camp-look-renderer') || '3d');
     localStorage.setItem('pmd:home-renderer', '2d');
 } catch {}`;
@@ -293,7 +306,7 @@ async function shoot(page, terrain, time, distance, results, piece = null) {
     await page.evaluate(t => window.__pmdTestApi.camp3d.setTimeOfDay(t), time);
     await drawn(page, SHOT_FRAMES);
     const lightSeconds = ((Date.now() - t0) / 1000).toFixed(1);
-    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${piece ? `-piece-${piece}` : ''}${TURN ? `-turn${TURN}` : ''}${PICTURES ? '-pictures' : ''}-${time}-${distance}.jpg`);
+    const file = path.join(OUT, `camp-3d-${terrain}${STRUCTURE_NAME ? `-${STRUCTURE_NAME}` : ''}${LIT ? '-lit' : ''}${AT ? `-at-${AT_NAME}` : ''}${piece ? `-piece-${piece}` : ''}${TURN ? `-turn${TURN}` : ''}${PICTURES ? '-pictures' : ''}${PRESET === 'high' ? '' : `-${PRESET}`}-${time}-${distance}.jpg`);
     const screenshot = () => page.screenshot({ path: file, type: 'jpeg', quality: 90, timeout: LONG });
     let state;
     let film = null;
@@ -399,7 +412,7 @@ async function camp(browser, terrain, results, piece = null) {
     const staging = piece ? PIECE_STAGES[piece] ?? [piece] : LIT ? LIT_YARD.pieces : null;
     const context = await browser.newContext({
         baseURL: BASE,
-        viewport: { width: 1920, height: 1080 },
+        viewport: { width: SIZE[0], height: SIZE[1] },
         reducedMotion: STILL ? 'reduce' : 'no-preference',
     });
     try {

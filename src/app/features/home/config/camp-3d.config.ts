@@ -317,8 +317,17 @@ export const CAMP_3D = {
         },
         /** Linear fog: from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw`. */
         fog: { nearCap: 26, nearOfDraw: 0.42, farOfDraw: 1.1 },
-        /** The rim/back light on foliage: `rim × k × fresnel^power × albedo`. */
+        /**
+         * The rim/back light on foliage: `rim × k × fresnel^power × albedo`,
+         * times how far the light stands behind the plant from the lens:
+         * whole there, `rimFront` of it with the light at the lens's back,
+         * and less in the sun's shadow (#4819's fidelity pass, doc 67
+         * §14.11). At the camp's camera that is about 0.7 of the old rim at
+         * golden hour (the low sun behind the wood), 0.45 by day and 0.4
+         * under the moon, where the models beside the trees show none.
+         */
         rimPower: 2.4,
+        rimFront: 0.4,
         /**
          * The same rim on what has no normals worth a fresnel: the edge of
          * a sprite or a standing card that faces the light, one texel wide
@@ -450,10 +459,28 @@ export const CAMP_3D = {
     groundDetail: {
         fadeFrom: 16,
         fadeTo: 30,
-        grainScale: [2.3, 7],
+        grainScale: [2.3, 7, 22],
         edgeJitter: 0.35,
         /** The bump's strength (desktop tiers only), in slope per unit of grain. */
         bump: 0.06,
+        /**
+         * The grit (#4819's fidelity pass, doc 67 §14.11): the third octave,
+         * `grainScale[2]` cells a unit, on every tier. The material audit
+         * (`docs/review/3d-look/model-materials.md`) measured the ground's
+         * colour at 4 samples a unit beside models at 360 px a unit and up
+         * (the phone tier), so the models stand crisp on a ground that went
+         * soft a few px from the lens. At the camera's start distance a
+         * unit is about 135 px of a 720p frame and 200 of a 1080p one, so 22
+         * cells a unit is 6 to 9 px a cell there: as fine as the screen
+         * shows. It fades out wherever a cell falls under `gritPx` px (gone
+         * at half that), so it never shimmers. `grit` is its share of each
+         * surface's brightness (`pebbles`: the lighter specks bare ground
+         * shows where it peaks); `chroma` how far the grain moves the
+         * colour's saturation (±half), as a painted texture's varies.
+         */
+        gritPx: 3,
+        grit: { grass: 0.14, dirt: 0.24, pebbles: 0.09, rock: 0.2, sand: 0.12 },
+        chroma: 0.3,
     },
     /**
      * Tilled soil under every flower and crop bed (`camp-3d-garden.ts`): its
@@ -764,10 +791,14 @@ export const CAMP_3D = {
         tone: { scale: 0.21, sunlit: [1.2, 1.1, 0.82], deep: [0.74, 0.85, 0.92] },
         dry: { share: 0.008, patch: 0.08, scale: 0.09, colour: 0xd2bd72 },
         jitter: { hue: 0.04, light: 0.2 },
-        rootSat: 0.6,
-        rootDark: 0.78,
-        tipLight: 1.35,
-        tipWarm: [1.1, 1.04, 0.82],
+        // #4819's fidelity pass (doc 67 §14.11): the root less grayed and the tip
+        // less washed (were 0.6, 0.78, 1.35 and [1.1, 1.04, 0.82]), so a blade's
+        // mean saturation is the ground grass's own and the grass models'
+        // (0.63 to 0.66, from 0.49 to 0.52) at the same luminance (± 0.02).
+        rootSat: 0.85,
+        rootDark: 0.74,
+        tipLight: 1.2,
+        tipWarm: [1.08, 1.03, 0.72],
         rib: 0.16,
         back: 0.7,
         fade: { from: 5, to: 15 },

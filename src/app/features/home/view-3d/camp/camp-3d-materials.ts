@@ -162,9 +162,23 @@ uniform vec3 uRim;
 uniform float uRimK;
 `;
 
+// (GLSL notes, kept out of the shipped string:)
+// The rim is light through the leaves' edge, so it answers the sun (or the
+// moon) as the blades' back-light does (#4819's fidelity pass, doc 67
+// §14.11): whole where the light stands behind the plant from the lens,
+// `rimFront` of it where it stands in front, and dimmed in the sun's shadow
+// by the share of the key that reaches the fragment. `directLight` is the
+// light loop's last directional light, the camp's one, its colour already
+// shadowed. Until then the rim lit every silhouette alike, in shade and
+// with the sun at the lens's back, which no model beside a tree shows.
 const RIM_FRAGMENT = /* glsl */ `
 float rimFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), ${CAMP_3D.look.rimPower.toFixed(2)});
-outgoingLight += uRim * uRimK * rimFres * diffuseColor.rgb;
+float rimSun = 1.0;
+#if NUM_DIR_LIGHTS > 0
+rimSun = mix(${CAMP_3D.look.rimFront.toFixed(3)}, 1.0, max(dot(-normalize(vViewPosition), directLight.direction), 0.0))
+    * clamp(dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[NUM_DIR_LIGHTS - 1].color, vec3(1.0)), 1e-4), 0.0, 1.0);
+#endif
+outgoingLight += uRim * uRimK * rimFres * rimSun * diffuseColor.rgb;
 #include <opaque_fragment>
 `;
 
