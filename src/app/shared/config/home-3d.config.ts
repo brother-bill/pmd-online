@@ -333,6 +333,25 @@ export const HOME_3D = {
             duskFill: 0.88,
             nightFill: 0.85,
         },
+        /**
+         * The time-of-day grade after the curve (`shared/lib/three/stage-grade.ts`,
+         * doc 79 §13), by the hour (`home3dGradeBlend`): `day` until the
+         * sunset, `dusk` at it, `night` as the night comes in. The same rows
+         * indoors and in the yard. A tint is a hue held to luminance 1 (it
+         * never moves the brightness the exposure sets), the saturation is
+         * about the luminance and the lift is the sRGB colour black is drawn
+         * as. In the curve, it reaches every program the room draws: the lit
+         * shell and models, the residents, the unlit sign and house, the
+         * window's shaft and patch, the lamps' glow, the effects and the
+         * ambience. It took the place of the room's `tint` on the unlit
+         * effects (2026-11-26). Milder than the camp's night: by night the
+         * lamps carry a room, and a cold grade would gray their warmth.
+         */
+        grade: {
+            day: { tint: 0xffffff, saturation: 1, lift: 0x000000 },
+            dusk: { tint: 0xfff0e0, saturation: 1.03, lift: 0x0a0604 },
+            night: { tint: 0xd4dcff, saturation: 0.92, lift: 0x05070e },
+        },
     },
     /**
      * Pieces that give light (`FurnitureDef.emissive`, `home-3d-lamps.ts`).
@@ -349,8 +368,9 @@ export const HOME_3D = {
      * light one (0.77 of it at 0.35, 0.55 at 0.5), where the old pipeline
      * added it whole until white; 1.15 is the inverse of the mean over
      * albedos 0.1 to 0.5 at the pool's centre and edge. The glow decal is
-     * a mark of light laid on the picture, so it stays out of the curve
-     * (`glowToneMapped: false`) at the colour it was tuned at.
+     * a mark of light laid on the picture, so it stays out of ACES
+     * (`glowToneMapped: false`) at the colour it was tuned at, and takes only
+     * the time of day's grade (`stage-grade.ts`, as an additive layer).
      */
     lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005, lightScale: 1.15, glowToneMapped: false },
     yardDecalLift: { ground: 0.0005, veil: 0.001 },

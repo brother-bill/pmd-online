@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { CampBiomeSnowfall } from '../../config/camp-biome.config';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * Falling snow over a camp (doc 67 §14.5, the Snow's): ONE draw, a
@@ -16,9 +17,11 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
  *   (its frame is spent on the forest, §9.2), the biome's `lowShare` of the
  *   flakes on Low, all of them from Medium up.
  * - **Reduced motion** holds the clock at 0: the flakes hang still.
- * - Unlit, tinted by the time of day's `actorTint` (the sprites' own night
- *   dimming), faded near the lens and into the distance; no depth write, no
- *   shadow, kept out of the AO pass.
+ * - Unlit, in the biome's own colour, graded by the time of day in the tone
+ *   curve as everything else is (`stage-grade.ts`, without ACES:
+ *   `PMD_GRADE_NO_CURVE`, as it never took the curve on Low), faded near
+ *   the lens and into the distance; no depth write, no shadow, kept out of
+ *   the AO pass.
  */
 
 // (GLSL notes, kept out of the shipped string:)
@@ -60,6 +63,7 @@ void main() {
     float a = (1.0 - smoothstep(0.2, 0.5, r)) * vFade;
     if (a < 0.02) discard;
     gl_FragColor = vec4(uColor, a);
+    #include <tonemapping_fragment>
 }
 `;
 
@@ -95,7 +99,9 @@ export class CampSnowfall {
                 uSize: { value: config.size },
                 uPxPerWorld: { value: 500 },
                 uColor: { value: new THREE.Color(config.colour) },
+                ...stageGradeUniforms(),
             },
+            defines: stageGradeDefines({ noCurve: true }),
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,
             transparent: true,
@@ -127,11 +133,6 @@ export class CampSnowfall {
         const u = this.points.material.uniforms;
         (u['uCentre'].value as THREE.Vector3).copy(centre);
         u['uTime'].value = seconds;
-    }
-
-    /** The lit colour by time of day: the biome's flake times the actors' tint. */
-    setTint(tint: THREE.Color): void {
-        (this.points.material.uniforms['uColor'].value as THREE.Color).set(this.config.colour).multiply(tint);
     }
 
     /** Device px a world unit spans one unit from the lens: the buffer's height over the lens's height there. */

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import type { Pass } from 'three/addons/postprocessing/Pass.js';
 
+import { stageGradeUniforms } from './stage-grade';
+
 /**
  * The stage sets' post chain (ticket #3338's, the camp's until #4819 shared
  * it with the room): a multisampled half-float target, GTAO, bloom (only
  * the HDR highlights clear its threshold) and `OutputPass` for the
- * renderer's tone curve and sRGB. Its passes are three's addons, loaded
+ * renderer's tone curve (the graded one, `stage-grade.ts`, whose uniform it
+ * carries) and sRGB. Its passes are three's addons, loaded
  * here, the first time a view asks for the chain, and a view asks only when
  * a setting wants AO or bloom (`Camp3dScene.ensurePost`,
  * `Home3dScene.ensurePost`). So a preset with neither never downloads them,
@@ -188,6 +191,8 @@ export async function createStagePost(
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), numbers.bloom.strength, numbers.bloom.radius, numbers.bloom.threshold);
     composer.addPass(bloom);
     const output = new OutputPass();
+    // The curve runs here at High and Ultra: the graded one reads the stage's grade (`stage-grade.ts`).
+    Object.assign(output.material.uniforms, stageGradeUniforms());
     composer.addPass(output);
 
     const restoreMaterial = new THREE.ShaderMaterial({

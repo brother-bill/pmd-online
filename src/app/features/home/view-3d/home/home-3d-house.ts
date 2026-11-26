@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { houseFlickerColumn } from '../../lib/house-visual';
 import { home3dHouseRegion, home3dSheetUv, type Home3dHouseArt, type Home3dHouseSheet } from './home-3d-art';
 import type { Home3dTextureSource } from './home-3d-room';
+import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /** Where the facade's picture is cut, in the day sheet's own alpha (the room's facade cut). */
 const HOUSE_ALPHA_TEST = 0.5;
@@ -110,7 +111,8 @@ export class Home3dHouseFacade {
         // Its bottom edge on the door point, upright, facing the open front.
         geometry.translate(0, at.h / 2, 0);
         this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-            uniforms: this.uniforms,
+            // And the time of day's grade, which its tone mapping chunk applies (`stage-grade.ts`).
+            uniforms: { ...this.uniforms, ...stageGradeUniforms() },
             vertexShader: HOUSE_VERTEX,
             fragmentShader: HOUSE_FRAGMENT,
             side: THREE.DoubleSide,

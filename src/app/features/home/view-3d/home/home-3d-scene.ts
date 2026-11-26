@@ -43,7 +43,8 @@ import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from 
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
-import { StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
+import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
+import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
 import type { Home3dArt } from './home-3d-art';
 import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
@@ -174,6 +175,19 @@ export type Home3dLightRow = 'indoor' | 'outdoor';
 const LIGHT_ROWS: readonly Home3dLightRow[] = ['indoor', 'outdoor'];
 const INDOOR: StageBlend<Home3dLightRow> = { indoor: 1, outdoor: 0 };
 const OUTDOOR: StageBlend<Home3dLightRow> = { indoor: 0, outdoor: 1 };
+
+/** The hour's grade rows (`HOME_3D.lighting.grade`), in blend order. */
+export type Home3dGradeRow = 'day' | 'dusk' | 'night';
+const HOME_GRADE_ROWS: readonly Home3dGradeRow[] = ['day', 'dusk', 'night'];
+
+/**
+ * How much of each grade row the hour is: the night as it comes in
+ * (`1 - day`), the sunset while it is still day, and the rest of the day.
+ * The shares sum to 1.
+ */
+export function home3dGradeBlend(hour: Pick<Home3dWindowHour, 'day' | 'sunset'>): StageBlend<Home3dGradeRow> {
+    return { day: Math.max(0, hour.day - hour.sunset), dusk: hour.sunset, night: 1 - hour.day };
+}
 
 /**
  * The room's light rig (doc 79 §6): the fill, the key and the exposure of
@@ -346,13 +360,6 @@ export class Home3dScene {
     private readonly stage: ThreeStage<Home3dQuality>;
     private readonly camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
     private readonly pivot = new THREE.Vector3();
-    /**
-     * What the room's unlit effects are graded by (the emote particles, the
-     * garden's sparkles, the ambience): the room's mood, or the town's tint in
-     * the yard. The actors and every lit surface take that grade from the
-     * lights alone (`drawActor`'s white tint): one grade, never two.
-     */
-    private readonly tint = new THREE.Color(0xffffff);
     /** The fill, the key and the exposure (`home3dLightRig`), built with the stage. */
     private readonly rig: StageLightRig<Home3dLightRow>;
     /** The rig's key: the window's side indoors, the sun in the yard. */
@@ -520,7 +527,7 @@ export class Home3dScene {
             }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-            // ACES from the first frame: the curve is set once, its exposure by each row (`light`).
+            // The graded curve from the first frame: set once, its exposure and grade by each row and hour (`light`).
             this.rig.applyTo(this.stage.renderer);
             this.stage.scene.add(this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
             const actorShadows = this.actors.shadowGroup;
@@ -640,8 +647,8 @@ export class Home3dScene {
 
     /**
      * What the lights are now, for the probe: which world, the fill's sky and
-     * ground, the key, the exposure ACES reads, the colour on the unlit
-     * effects (never on the residents: they are lit), the room's own light
+     * ground, the key, the exposure ACES reads, the hour's grade after the
+     * curve (`home3dGradeBlend`, on every program), the room's own light
      * (`LIGHT_TINT`'s name, or null for the style's), and the lamps.
      */
     lighting(): {
@@ -650,7 +657,7 @@ export class Home3dScene {
         readonly fillGround: number;
         readonly key: number;
         readonly exposure: number;
-        readonly tint: number;
+        readonly grade: StageGradeValue;
         readonly roomLight: RoomLight | null;
         readonly lamps: Home3dLampState;
     } {
@@ -660,7 +667,7 @@ export class Home3dScene {
             fillGround: this.fill.groundColor.getHex(),
             key: this.key.color.getHex(),
             exposure: this.stage.renderer.toneMappingExposure,
-            tint: this.tint.getHex(),
+            grade: this.rig.grade,
             roomLight: this.roomLight ?? null,
             lamps: this.lamps.state(),
         };
@@ -689,11 +696,12 @@ export class Home3dScene {
      * sky through the town tint, the sun going out with the night, and the
      * same tint on the unlit sign and house (the 2D plot's grade).
      *
-     * The grade is laid ONCE: on the lights, which grade every lit surface
-     * and the residents with them (`drawActor` draws them white), and as
-     * `tint` only on what no light reaches (the emote particles, the
-     * garden's sparkles, the ambience). Either way the lamps come up as the
-     * day goes. Re-read at most once a `outdoorSampleMs`: the sky moves over
+     * The light is laid ONCE: on the lights, which light every lit surface
+     * and the residents with them (`drawActor` draws them white). The time
+     * of day's grade is the curve's (`HOME_3D.lighting.grade` by the hour),
+     * on every program alike, the unlit effects included: no tint of the
+     * room's own duplicates it. Either way the lamps come up as the day
+     * goes. Re-read at most once a `outdoorSampleMs`: the sky moves over
      * minutes, not frames.
      */
     private light(nowMs: number): void {
@@ -706,8 +714,9 @@ export class Home3dScene {
         this.lamps.setStrength(furnitureLightStrength(day));
         const outdoors = this.room.shell.outdoors;
         this.rig.setBlend(outdoors ? OUTDOOR : INDOOR);
-        // The curve was set once (the constructor); only its exposure follows the row.
-        this.stage.renderer.toneMappingExposure = this.rig.exposure;
+        // The time of day's grade is the hour's, indoors and out; the curve takes it with the row's exposure.
+        blendStageGrade(HOME_GRADE_ROWS, HOME_3D.lighting.grade, home3dGradeBlend(hour), this.rig.grade);
+        this.rig.applyGrade(this.stage.renderer);
         if (!outdoors) {
             // The window's light at the hour: the key's colour and strength, and the fill it throws about.
             home3dWindowKeyColour(this.key.color, hour);
@@ -721,8 +730,6 @@ export class Home3dScene {
             this.fill.color.lerp(this.mood, lean);
             this.fill.groundColor.lerp(this.moodGround, lean);
             this.key.color.lerp(this.mood, lean);
-            // The unlit effects, as the 2D overlay lays the tint over them.
-            this.tint.set(0xffffff).lerp(this.mood, clamp01(tint.alpha));
             this.room.setLightTint(0xffffff);
             this.room.setDaylight(day, hour.sunset);
             return;
@@ -732,7 +739,6 @@ export class Home3dScene {
         this.fill.groundColor.multiply(this.mood);
         this.key.color.multiply(this.mood);
         this.key.intensity *= day;
-        this.tint.set(frame.tint);
         this.room.setLightTint(frame.tint);
         this.room.setDuskMix(frame.duskMix);
     }
@@ -1107,6 +1113,8 @@ export class Home3dScene {
 
     /** The frame's render (`ThreeStage`'s `render`): through the post chain while it is active, else straight to the canvas. */
     private render(dt: number): void {
+        // The grade is one uniform per page: this view's, for this draw.
+        this.rig.applyGrade(this.stage.renderer);
         // At the first draw, as the outline's chunk is: a room never drawn fetches neither.
         if (!this.postAsked) {
             this.postAsked = true;
@@ -1443,17 +1451,12 @@ export class Home3dScene {
         this.room.setRocks(home3dRingRocks(roomFrame?.effects, nowMs, this.reducedMotion, this.rocks), pose.az);
         // The dig-up carry's target, on the floor.
         this.digOutline.set(this.layout, roomFrame?.dig);
-        // An emote's particle over its speaker, tinted by the room's light as the ambience is.
+        // An emote's particle over its speaker, the sparkles and the ambience:
+        // their own colours, graded by the time of day in the curve.
         this.emoteParticles.sync(roomFrame?.effects);
-        this.emoteParticles.step(nowMs, this.tint);
-        // The watered beds' sparkles, tinted by the room's light as the ambience is.
-        this.room.garden.step(nowMs, this.tint);
-        // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
-        const flipbook = this.ambience?.flipbook;
-        if (flipbook) {
-            flipbook.setTint(this.tint);
-            flipbook.step(nowMs);
-        }
+        this.emoteParticles.step(nowMs);
+        this.room.garden.step(nowMs);
+        this.ambience?.flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;

@@ -2,6 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D_VFX, type CampFlameKind } from '../../config/camp-3d-vfx.config';
+import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * A flame that reads as fire (the campfire flame ticket, after the owner
@@ -135,6 +136,8 @@ void main() {
     c = mix(c, deep, max(tip, rim * 0.6 * smoothstep(0.15, 0.9, y)));
     float glow = 0.94 + 0.06 * sin(uTime * (11.0 + vSeed * 4.0) + vSeed * 23.0);
     gl_FragColor = vec4(c * glow * uGain, alpha * mix(0.97, 0.85, tip));
+    // The time of day's grade, without the curve it never took on Low (stage-grade.ts).
+    #include <tonemapping_fragment>
 }
 `;
 
@@ -232,7 +235,9 @@ export class CampFlame {
                 uFlicker: { value: row.flicker },
                 uNear: { value: 0 },
                 uGain: { value: 1 },
+                ...stageGradeUniforms(),
             },
+            defines: stageGradeDefines({ noCurve: true }),
             vertexShader: FLAME_VERTEX,
             fragmentShader: flameFragment('uniform float uTime, uSpeed, uLick, uErosion, uGain;\nvarying vec2 vUv;\nvarying float vSeed, vHeat;'),
             transparent: true,

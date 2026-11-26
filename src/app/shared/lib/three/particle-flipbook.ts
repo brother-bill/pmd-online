@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { stageGradeUniforms } from './stage-grade';
+
 /**
  * A 2D particle sheet played in a three.js view: every spot of one sheet a
  * camera-facing quad of ONE mesh, so a room's five ambience emitters, or a
@@ -162,6 +164,8 @@ export class ParticleFlipbook {
                 uRow: { value: particleFlipbookRow(sheet, options.direction) },
                 uTint: { value: new THREE.Color(0xffffff) },
                 uOpacity: { value: options.opacity ?? 1 },
+                // The stage's time-of-day grade, which its tone mapping chunk applies (`stage-grade.ts`).
+                ...stageGradeUniforms(),
             },
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,

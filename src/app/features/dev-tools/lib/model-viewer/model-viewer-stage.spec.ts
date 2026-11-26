@@ -284,7 +284,7 @@ describe('ModelViewerThreeStage', () => {
             const before = sunDirection(row.elevationDeg, row.azimuthDeg).multiplyScalar(20);
             expect(sun.position.distanceTo(before), time).toBeLessThan(1e-12);
             expect(sun.target.position.toArray()).toEqual([0, 0, 0]);
-            expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+            expect(renderer.toneMapping).toBe(THREE.CustomToneMapping); // the rig's graded ACES (stage-grade.ts)
             expect(renderer.toneMappingExposure).toBe(row.exposure);
             // One fill and one key: the rig's, never a second set beside them.
             expect(lights.filter(child => child instanceof THREE.HemisphereLight || child instanceof THREE.DirectionalLight)).toHaveLength(2);
@@ -441,7 +441,7 @@ describe('ModelViewerThreeStage.captureNeutral', () => {
         stage.resize(640, 360, 1);
         renderer.setSize.mockClear();
         stage.captureNeutral(angles, 8);
-        expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+        expect(renderer.toneMapping).toBe(THREE.CustomToneMapping);
         expect(renderer.setSize).toHaveBeenLastCalledWith(640, 360, false);
         const grid = (stage as unknown as { ground: THREE.Group }).ground;
         expect(grid.visible).toBe(true);

@@ -76,7 +76,7 @@ describe('the room\'s light rows (doc 79 §6, the rig)', () => {
         const rig = home3dLightRig(scene);
         const renderer = { toneMapping: THREE.NoToneMapping as THREE.ToneMapping, toneMappingExposure: 1 };
         rig.applyTo(renderer);
-        expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+        expect(renderer.toneMapping).toBe(THREE.CustomToneMapping);
         expect(renderer.toneMappingExposure).toBe(HOME_3D.lighting.indoor.exposure);
         const lights = scene.children.filter(node => (node as THREE.Light).isLight);
         expect(lights).toEqual([rig.fill, rig.key]);

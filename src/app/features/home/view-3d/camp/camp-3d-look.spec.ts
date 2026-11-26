@@ -70,7 +70,9 @@ describe('CampLook', () => {
             expect(look.exposure).toBeCloseTo(t.exposure, 9);
             expect(look.nightShare).toBe(time === 'night' ? 1 : 0);
             expect(look.time).toBe(time);
-            expect(look.actorTint.getHex()).toBe(new THREE.Color(t.actorTint).getHex());
+            // The row's grade, for the curve: the actors are lit, and the grade is every program's.
+            expect(look.rig.grade.lift.getHex()).toBe(t.grade.lift);
+            expect(look.rig.grade.saturationOffset).toBeCloseTo(t.grade.saturation - 1, 12);
             const dir = sunDirection(t.elevationDeg, t.azimuthDeg);
             expect(look.sunDir.distanceTo(dir)).toBeLessThan(1e-9);
         }
@@ -210,7 +212,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     /** What that surface shows on screen, 0..255. */
     function shown(look: CampLook, light: THREE.Color, albedo = MID_GRAY): number {
         const linear = light.clone().multiplyScalar(albedo / Math.PI);
-        const mapped = luminance(acesFilmic(linear, look.exposure));
+        const mapped = luminance(acesFilmic(linear, look.exposure, look.rig.grade));
         return THREE.ColorManagement.fromWorkingColorSpace(new THREE.Color(mapped, mapped, mapped), THREE.SRGBColorSpace).r * 255;
     }
 
@@ -356,6 +358,11 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
  * haze. A key-by-key comparison with the file before showed `fogColour`,
  * `fogRange` and `skyGround` moved and nothing else did (the day's
  * `fogRange` neither, its haze keeping the biome's distances).
+ *
+ * Edited once, on 2026-11-26, for the time-of-day grade (`stage-grade.ts`):
+ * `CampLook.actorTint` is gone (the grade in the tone curve took its place),
+ * so its key came out of every row and nothing else changed. The grade is
+ * checked on its own (`camp-3d-grade.spec.ts`).
  */
 describe('CampLook — the values recorded before the stage rig moved out', () => {
     const LOOK_SNAPSHOT_STATES: readonly { readonly name: string; readonly time: CampTimeOfDay | CampTimeBlend }[] = [
@@ -395,7 +402,6 @@ describe('CampLook — the values recorded before the stage rig moved out', () =
             horizon: rgb(look.horizon),
             zenith: rgb(look.zenith),
             exposure: look.exposure,
-            actorTint: rgb(look.actorTint),
             rimColour: rgb(look.rimColour),
             rimStrength: look.rimStrength,
             uRim: rgb(uniforms.uRim.value),

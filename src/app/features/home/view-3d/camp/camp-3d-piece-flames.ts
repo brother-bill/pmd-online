@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CAMP_3D_PIECE_FLAMES, CAMP_3D_VFX, type CampPieceFlameRow } from '../../config/camp-3d-vfx.config';
 import { furnitureLightFlicker } from '../../lib/furniture-light-3d';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
+import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 import { campFireAlive, type CampPieceFlameStand, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { flameFragment, flameTongues } from './camp-3d-flame';
 
@@ -160,7 +161,8 @@ export class CampPieceFlames implements CampPieceFlamesLayer {
 
     constructor() {
         const material = new THREE.ShaderMaterial({
-            uniforms: { uTime: this.time, uFlick: { value: HEIGHT_FLICK } },
+            uniforms: { uTime: this.time, uFlick: { value: HEIGHT_FLICK }, ...stageGradeUniforms() },
+            defines: stageGradeDefines({ noCurve: true }),
             vertexShader: VERTEX,
             fragmentShader: FRAGMENT,
             transparent: true,

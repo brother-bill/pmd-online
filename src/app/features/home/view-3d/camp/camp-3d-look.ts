@@ -9,7 +9,9 @@ import {
     StageLightRig,
     stageFogRange,
     type StageLightRow,
+    type StageRowNumberKey,
 } from '../../../../shared/lib/three/stage-look';
+import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 import type { FoliageUniforms } from './camp-3d-materials';
 import { CAMP_SKY_GLSL, type CampSkyUniforms } from './camp-3d-sky-glsl';
 import {
@@ -36,18 +38,19 @@ import {
  *   at the haze's distances for the time of day
  *   (`camp-3d-atmosphere.config.ts`: warm amber at golden hour, cool blue
  *   at night), with the height mist's density for the post chain;
- * - the exposure the renderer's ACES tone mapping uses.
+ * - the exposure the renderer's ACES tone mapping uses, and the time-of-day
+ *   grade after it (`stage-grade.ts`: in the curve, so it reaches the sky,
+ *   the water, the fire, the snow and the actors as it reaches the ground).
  *
  * All of it is a BLEND of the biome's three rows (`setTime`, a
  * `CampTimeBlend` from the town's clock): colours mixed in sRGB, numbers
  * linearly, the light's direction as a weighted, normalized sum. Every part
  * is a light or a uniform, so a blend never builds a program.
  *
- * The fill, the key, the fog, the exposure and the blend itself are the
- * shared stage rig (`shared/lib/three/stage-look.ts`, doc 79 §6), built
- * over the biome's rows by `campStageRows`. What stays here is the camp's
- * own: the sky dome, the foliage's rim, the actors' tint and the moon's
- * softer shadow.
+ * The fill, the key, the fog, the exposure, the grade and the blend itself
+ * are the shared stage rig (`shared/lib/three/stage-look.ts`, doc 79 §6),
+ * built over the biome's rows by `campStageRows`. What stays here is the
+ * camp's own: the sky dome, the foliage's rim and the moon's softer shadow.
  */
 
 const SKY_VERTEX = /* glsl */ `
@@ -87,7 +90,8 @@ export function fogRange(
 
 /**
  * A camp row as the stage rig reads it: the sun is the key, the hemisphere
- * the fill, and the fog the time's haze (`air`), or the horizon without one.
+ * the fill, the fog the time's haze (`air`), or the horizon without one, and
+ * the grade the row's own.
  */
 export function campStageRow(row: CampBiomeTime, air?: CampHaze): StageLightRow {
     return {
@@ -99,6 +103,7 @@ export function campStageRow(row: CampBiomeTime, air?: CampHaze): StageLightRow 
         fillIntensity: row.hemiIntensity,
         exposure: row.exposure,
         fog: air ? air.haze : row.horizon,
+        grade: row.grade,
     };
 }
 
@@ -125,8 +130,6 @@ export class CampLook {
     readonly zenith = new THREE.Color();
     /** The haze: the fog's own colour (one object), the sky's horizon band and the mist's colour. */
     readonly haze: THREE.Color;
-    /** What multiplies the actors' unlit sprites. */
-    readonly actorTint = new THREE.Color(0xffffff);
     /** The rim's colour, before its strength. */
     readonly rimColour = new THREE.Color();
     /**
@@ -177,7 +180,7 @@ export class CampLook {
         this.sky = new THREE.Mesh(
             new THREE.SphereGeometry(sky.radius, 32, 16),
             new THREE.ShaderMaterial({
-                uniforms: this.skyUniforms,
+                uniforms: { ...this.skyUniforms, ...stageGradeUniforms() },
                 vertexShader: SKY_VERTEX,
                 fragmentShader: SKY_FRAGMENT,
                 side: THREE.BackSide,
@@ -223,7 +226,7 @@ export class CampLook {
         const blend = asCampTimeBlend(time);
         this.rig.setBlend(blend);
         const rows = this.look.times;
-        const colour = (key: keyof CampBiomeTime, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
+        const colour = (key: StageRowNumberKey<CampBiomeTime>, out: THREE.Color) => blendRowColour(CAMP_TIMES, rows, blend, key, out);
         const air = (key: keyof CampHaze) => blendRowNumber(CAMP_TIMES, this.air, blend, key);
         // The haze IS the fog's colour, which the rig has just mixed from the same blend.
         colour('horizon', this.horizon);
@@ -239,7 +242,6 @@ export class CampLook {
             this.fog.far = far * air('far');
         }
         colour('sunGlow', u.uGlow.value);
-        colour('actorTint', this.actorTint);
         colour('rim', this.rimColour);
         this.rimStrengthNow = blendRowNumber(CAMP_TIMES, rows, blend, 'rimStrength');
         // The slice's rim strengths are relative to golden hour's.

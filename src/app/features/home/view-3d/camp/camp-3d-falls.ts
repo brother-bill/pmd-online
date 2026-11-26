@@ -7,6 +7,7 @@ import type { CampLook } from './camp-3d-look';
 import type { SceneryPlacement } from './camp-3d-scenery';
 import { mixWaterColour } from './camp-3d-water';
 import type { CampWaterBody, CampWorld } from './camp-world';
+import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * The Spring's falls, moving (owner 2026-11-24): the ledge model
@@ -418,7 +419,7 @@ export class CampFalls {
 
     private mesh(part: string, geometry: THREE.BufferGeometry, vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>) {
         const material = new THREE.ShaderMaterial({
-            uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: this.time, ...uniforms },
+            uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: this.time, ...uniforms, ...stageGradeUniforms() },
             vertexShader,
             fragmentShader,
             transparent: true,

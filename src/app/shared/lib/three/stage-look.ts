@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { installStageGrade, NEUTRAL_GRADE, setStageGrade, stageGradeValue, type StageGradeRow, type StageGradeValue } from './stage-grade';
+
 /**
  * The light rig a 3D stage is lit by (parent #4819, doc 79 §6): the general
  * part of the camp's look (`CampLook`), taken out so the room, the models
@@ -9,7 +11,9 @@ import * as THREE from 'three';
  *   its underside) and one directional KEY, which carries the shadow map
  *   when a setting has one;
  * - optional linear fog, closing at the draw distance;
- * - ACES tone mapping at the rows' exposure, applied to a renderer;
+ * - ACES tone mapping at the rows' exposure, and the rows' time-of-day
+ *   grade after it (`stage-grade.ts`: tint, saturation and lift, in the
+ *   curve, so every program takes it), applied to a renderer;
  * - the weighted blend of named light rows: colours mixed in sRGB (a
  *   half-way dusk is as deep as it looks half way), numbers linearly, the
  *   key's direction as a normalized weighted sum;
@@ -73,6 +77,8 @@ export interface StageLightRow {
     readonly exposure: number;
     /** The fog's colour: every row of a rig built with fog has one, and one without never reads it. */
     readonly fog?: number;
+    /** The grade after the curve (`stage-grade.ts`). Absent: none. */
+    readonly grade?: StageGradeRow;
 }
 
 /** How much of each named row the light is: shares that sum to 1. */
@@ -148,6 +154,31 @@ export function blendRowColour<T extends string, R>(
     return out.setRGB(r, g, b, THREE.SRGBColorSpace);
 }
 
+/**
+ * The rows' grades (`stage-grade.ts`) mixed by a blend, into `out` as the
+ * shader reads them: tint and lift in sRGB (`blendRowColour`, as every
+ * colour of the rig), saturation linearly. The mixed tint is then held to
+ * a luminance of 1: a hue, never a brightness (`StageGradeRow.tint`).
+ */
+export function blendStageGrade<T extends string>(
+    order: readonly T[],
+    grades: Readonly<Record<T, StageGradeRow>>,
+    blend: StageBlend<T>,
+    out: StageGradeValue,
+): StageGradeValue {
+    const tint = blendRowColour(order, grades, blend, 'tint', out.tintOffset);
+    const luma = 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b;
+    (luma > 1e-4 ? tint.multiplyScalar(1 / luma) : tint.setRGB(1, 1, 1)).addScalar(-1);
+    blendRowColour(order, grades, blend, 'lift', out.lift);
+    out.saturationOffset = blendRowNumber(order, grades, blend, 'saturation') - 1;
+    return out;
+}
+
+/** One row's grade as the shader reads it. */
+export function stageGradeOf(row: StageGradeRow, out = stageGradeValue()): StageGradeValue {
+    return blendStageGrade(['row'], { row }, { row: 1 }, out);
+}
+
 /** The row with the most of the blend; a tie goes to the earlier row in `order`. */
 export function nearestRow<T extends string>(order: readonly T[], blend: StageBlend<T>): T {
     let best = order[0];
@@ -195,13 +226,22 @@ export class StageLightRig<T extends string> {
     private nearest: T;
     private exposureNow = 1;
     private readonly scratch = new THREE.Color();
+    /**
+     * The grade after the curve at this blend, as the shader reads it. An
+     * owner whose time of day is not its rows (the room's hour) writes its
+     * own here after `setBlend`; `applyTo` hands it to every program.
+     */
+    readonly grade: StageGradeValue = stageGradeValue();
+    private readonly rowGrades: Readonly<Record<T, StageGradeRow>>;
 
     constructor(
         scene: THREE.Scene,
         private readonly rows: Readonly<Record<T, StageLightRow>>,
         options: StageLightRigOptions<T>,
     ) {
+        installStageGrade();
         this.order = options.order;
+        this.rowGrades = Object.fromEntries(this.order.map(t => [t, rows[t].grade ?? NEUTRAL_GRADE])) as Record<T, StageGradeRow>;
         this.fogShape = options.fog ?? null;
         this.fog = this.fogShape ? new THREE.Fog(0xffffff, 1, 2) : null;
         const dirs = {} as Record<T, THREE.Vector3>;
@@ -259,12 +299,28 @@ export class StageLightRig<T extends string> {
         this.fill.intensity = blendRowNumber(order, rows, blend, 'fillIntensity');
         if (this.fog) blendRowColour(order, rows, blend, 'fog', this.fog.color);
         this.exposureNow = blendRowNumber(order, rows, blend, 'exposure');
+        blendStageGrade(order, this.rowGrades, blend, this.grade);
     }
 
-    /** ACES at this blend's exposure, on `renderer`. Setting the curve again is free: three rebuilds a program only when it changes. */
+    /**
+     * The graded curve (`stage-grade.ts`: ACES, then this blend's grade) on
+     * `renderer`, at this blend's exposure and grade (`applyGrade`). Setting
+     * the curve again is free: three rebuilds a program only when it changes.
+     */
     applyTo(renderer: StageToneTarget): void {
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMapping = THREE.CustomToneMapping;
+        this.applyGrade(renderer);
+    }
+
+    /**
+     * This blend's exposure on `renderer`, and its grade into the uniform
+     * every program reads, leaving the curve as it was set (so a look
+     * probe's switch holds). Call it before each draw: the uniform is one
+     * per page, and the view that draws is the one it must speak for.
+     */
+    applyGrade(renderer: StageToneTarget): void {
         renderer.toneMappingExposure = this.exposureNow;
+        setStageGrade(this.grade);
     }
 
     /**
