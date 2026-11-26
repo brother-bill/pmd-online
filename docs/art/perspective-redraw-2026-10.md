@@ -69,7 +69,7 @@ Four failures follow, in order of how badly they read:
   - `driftwood_table` is the same failure in a turnaround. The
     `Turn8_driftwood_table` pilot was drawn from far higher than the stage
     camera. Its PixelLab setting was never recorded
-    ([driftwood-renderer-comparison.md](driftwood-renderer-comparison.md)).
+    (driftwood-renderer-comparison.md (`records/captures/art/driftwood-renderer-comparison.md`)).
   - The batch 1 and 2 turnarounds (`Turn4_*_oct8` and the rest, recovered
     pilot style, *low top-down*) were drawn at about the stage's angle. All
     of them read right on this capture: beds, chairs, sofa, bath and
@@ -106,7 +106,7 @@ piece reads, then whether it is indoor and walked past, then size.
 not per piece, so they cost nothing extra. Drop them first if a call has to
 shrink.
 
-![The 22 batch pieces at Stage and Plan, before](perspective-redraw-2026-10/batch-before.png)
+The 22 batch pieces at Stage and Plan, before (`records/captures/art/perspective-redraw-2026-10/batch-before.png`)
 
 | # | Row | Call | New key | After |
 |---|---|---|---|---|
@@ -562,5 +562,5 @@ no existing entry changed):
   exempts them from the animated-strip check, the way it exempts turnarounds.
 
 With these, all 22 pieces of the batch ship their redraw. The renderer plan in
-[`held-furniture-renderer-plan.md`](../archive/handoffs/held-furniture-renderer-plan.md)
+`held-furniture-renderer-plan.md` (`records/archive/handoffs/held-furniture-renderer-plan.md`)
 now has no live piece waiting on it.

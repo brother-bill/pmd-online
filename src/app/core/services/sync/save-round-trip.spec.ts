@@ -362,6 +362,24 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         expect(await save.getSyncExtra('townRecords')).toEqual([{ id: 'dojo-best', value: 41 }]);
     });
 
+    it('carries a placement field this build does not know through build, wire and import (#4859)', async () => {
+        // A later build's looser placement rules (`rules`, `z`, and whatever
+        // it names next) ride inside the opaque home docs: nothing between
+        // the RxDB doc and the restored one may drop a placement key.
+        const row = { rules: 2, instanceId: 'vase-7', furnitureId: 'vase', x: 3, y: 3, z: 0.5, rot: 0, layer: 'shelf', tilt: 12 };
+        const home = { id: 'main', tier: 2, rooms: [{ id: 'main', w: 8, h: 6, placed: [row] }] };
+        db.extras['pmdHome'] = new FakeCollection('id');
+        await db.extras['pmdHome'].insert(structuredClone(home));
+        await seedStoriedProfile();
+
+        const pushed = await sync.buildSaveBlob();
+        const wire = JSON.parse(JSON.stringify(pushed)) as unknown;
+        expect(JSON.stringify((wire as { home: unknown }).home)).toBe(JSON.stringify([home]));
+        await save.importBlob(PmdSaveBlobSchema.parse(wire));
+
+        expect(JSON.stringify(await save.getSyncExtra('home'))).toBe(JSON.stringify([home]));
+    });
+
     /**
      * The Kecleon sold ledger (owner playtest, 2026-09-27) lives in the town
      * records precisely so it rides the save: a restore onto another device

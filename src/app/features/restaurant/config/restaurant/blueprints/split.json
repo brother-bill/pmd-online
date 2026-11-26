@@ -49,9 +49,9 @@
     "plants": [[14, 10]],
     "chefSpawns": [[3, 2], [7, 3], [14, 3], [18, 3]],
     "service": {
-        "seconds": 240,
-        "stars": [340, 790, 1290],
-        "starDishes": [7, 13, 19]
+        "seconds": 210,
+        "stars": [290, 675, 1105],
+        "starDishes": [6, 11, 16]
     },
     "unlockLevel": 3,
     "defaultMenu": ["apple_slices", "sitrus_sizzle", "dream_juice"]

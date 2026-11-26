@@ -30,7 +30,7 @@ export interface CampDressingPiece {
     /** The piece's top-left cell, in cells from the door cell (+x east, +y south). */
     readonly dx: number;
     readonly dy: number;
-    /** Draw a fire on it in 3D (`camp-3d-fire.ts`): a flickering light, flames and embers. */
+    /** Draw a fire on it in 3D (`camp-3d-fire-host.ts`, its particles `camp-3d-vfx.ts`): a flickering light, flames and embers. */
     readonly fire?: boolean;
 }
 

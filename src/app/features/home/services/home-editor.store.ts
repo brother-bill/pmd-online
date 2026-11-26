@@ -38,13 +38,18 @@ import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../
 import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/grid/heading';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
-import { furnitureSetsIn } from '../lib/furniture-sets';
+import { compareBySet, furnitureSetsIn } from '../lib/furniture-sets';
 import type { FurnitureSetProgress } from '../lib/furniture-sets';
 import {
     EXTERIOR_ID,
     footprintBox,
     footprintCells,
+    PERCH_RULES,
+    isNewerLayoutRules,
+    isPerched,
     itemAt,
+    layerAllowed,
+    perchedPlacement,
     refusalKey,
     roomSlotCap,
     roomsForTier,
@@ -54,6 +59,7 @@ import {
     validatePlacement,
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
+import { snapFreePose } from '../../../shared/lib/home-layout/snap';
 import type {
     Cell,
     FootprintBox,
@@ -438,13 +444,26 @@ export class HomeEditorStore {
         if (!held || !room) return null;
         const def = getFurnitureDef(held);
         if (!def) return null;
-        return validatePlacement(this.contextFor(room), this.candidate(def));
+        return validatePlacement(this.contextFor(room), this.heldCandidate(def));
+    });
+
+    /**
+     * Would the piece in hand go on a host's top here (#4859)? A `perch` row
+     * aimed inside a host with a free slot; false for anything else, and
+     * with empty hands.
+     */
+    readonly heldOnTop = computed<boolean>(() => {
+        const def = this.heldDef();
+        if (!def?.perch || !this.room()) return false;
+        return isPerched(def, this.heldCandidate(def));
     });
 
     readonly validityKey = computed(() => {
         const result = this.validity();
         if (!result) return null;
-        return result.ok ? 'story.home.editor.fits' : refusalKey(result.reason);
+        // Said, not only drawn: a perch piece over a table goes on its top.
+        if (result.ok) return this.heldOnTop() ? 'story.home.editor.fits-on-top' : 'story.home.editor.fits';
+        return refusalKey(result.reason);
     });
 
     /** The placed piece under the cursor — what Lift or Put away would take. */
@@ -1143,20 +1162,21 @@ export class HomeEditorStore {
 
     /**
      * The 3D view's rule for the hand (#4720): a piece 3D draws nothing for
-     * (`hiddenIn3d`) cannot be carried there, so it is put back as
-     * `cancelHeld` puts it (a palette piece into the Bag, a lifted one onto
-     * its cell) and the line says why. Nothing while a save is in flight:
-     * the docked editor asks again once it lands. Returns whether a piece
-     * went back.
+     * (`hiddenIn3d`) cannot be taken from the palette there, so one in hand
+     * goes back into the Bag, as `cancelHeld` puts it, and the line says
+     * why. A LIFTED one stays in hand: it is already placed, its cells are
+     * still its own and the 3D cell pick lifts it, so it can be moved or
+     * stored there (the cursor shows its footprint's fill only). Nothing
+     * while a save is in flight: the docked editor asks again once it
+     * lands. Returns whether a piece went back.
      */
     putBackHiddenIn3d(): boolean {
         const held = this._held();
-        if (this._saving() || !held || !hiddenIn3d({ id: held })) return false;
-        const lifted = this.putLiftedBack();
+        if (this._saving() || !held || this._lifted() || !hiddenIn3d({ id: held })) return false;
         this._held.set(null);
         this._pieceMenu.set(null);
         this.setTurn(0);
-        if (!lifted) this._bag.set({ row: held });
+        this._bag.set({ row: held });
         this.announce('story.home.editor.2d-only');
         return true;
     }
@@ -1190,6 +1210,7 @@ export class HomeEditorStore {
             return false;
         }
         const def = getFurnitureDef(target.furnitureId);
+        if (this.refuseNewerRules(target)) return false;
         if (isFlowerRow(target.furnitureId) && !this._hasShovel()) {
             this.refuse('story.home.garden.refused.no-shovel');
             return false;
@@ -1261,6 +1282,7 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.nothing-here');
             return false;
         }
+        if (this.refuseNewerRules(target)) return false;
         if (def.rotations === 1) {
             this.refuse('story.home.editor.no-rotation', def.nameKey);
             return false;
@@ -1518,6 +1540,7 @@ export class HomeEditorStore {
                 this.refuse('story.home.editor.nothing-here');
                 return false;
             }
+            if (this.refuseNewerRules(target)) return false;
             const def = getFurnitureDef(target.furnitureId);
             // Drop the placement in MEMORY first, then hand the rooms-without-it
             // to the journalled transfer, which credits the player's things and
@@ -1911,6 +1934,7 @@ export class HomeEditorStore {
                 this.refuse('story.home.editor.nothing-here');
                 return false;
             }
+            if (this.refuseNewerRules(target)) return false;
             const def = getFurnitureDef(target.furnitureId);
             if (!lifted && this.carriesLoad(room, target)) {
                 this.refuse('story.home.editor.lift-loaded', def?.nameKey);
@@ -2158,7 +2182,11 @@ export class HomeEditorStore {
                     def: FURNITURE_REGISTRY[id],
                     owned,
                 }))
-                .sort((a, b) => a.def.label.localeCompare(b.def.label)),
+                // Grouped by set, in the sets table's order, so a set's
+                // pieces sit together; then by label, and the pieces in no
+                // set last (#4820 part 5). One flat list still: the cursor
+                // walks it row by row, and each row names its set in words.
+                .sort((a, b) => compareBySet(a.furnitureId, b.furnitureId) || a.def.label.localeCompare(b.def.label)),
         );
 
         // What the fit table does not offer (#4727) is left out, so it cannot
@@ -2321,6 +2349,15 @@ export class HomeEditorStore {
             // A save from a build that knew a piece this build does not must
             // not crash the editor; drop the row and keep the room.
             if (!def || typeof item.x !== 'number' || typeof item.y !== 'number') continue;
+            // A row laid out under newer placement rules (#4859) is kept
+            // exactly as stored: its layer, its height, every field this
+            // build has never heard of. Normalizing it here is what would
+            // undo a looser rule the next time this device saves. The editor
+            // refuses to lift, turn or put one away (`refuseNewerRules`).
+            if (isNewerLayoutRules(item) && typeof item.instanceId === 'string' && item.instanceId.length > 0) {
+                placed.push(structuredClone(entry) as PlacedItem);
+                continue;
+            }
             // Per-instance state through the SAME clamp a peer's layout gets
             // (doc 31 §2.1, D4). Our own save is not more trustworthy than a
             // stranger's in the one way that matters here: it may have been
@@ -2335,6 +2372,11 @@ export class HomeEditorStore {
             // storage, where dropping the row here would lose it on the
             // next save.
             const turned = headingPose(def, item.heading);
+            // The layer is the row's, except the one choice the rules give
+            // a `perch` row: a host's top (#4859), stamped with the rules
+            // it was laid out under. Whether a host is really under it is
+            // the reconcile's question, like every other rule.
+            const perched = def.perch === true && item.layer === 'surface' && layerAllowed(def, item.layer);
             placed.push({
                 instanceId: String(item.instanceId ?? `${def.id}-0`),
                 furnitureId: def.id,
@@ -2342,7 +2384,10 @@ export class HomeEditorStore {
                 y: placementCoord(def, item.y),
                 rot: turned ? turned.rot : (item.rot ?? 0) as 0 | 1 | 2 | 3,
                 ...(turned ? { heading: turned.heading } : {}),
-                layer: def.layer,
+                // The height a later build stood the piece at (doc 73 §2.3),
+                // kept so a save from here does not drop it to the floor.
+                ...(typeof item.z === 'number' && Number.isFinite(item.z) ? { z: item.z } : {}),
+                ...(perched ? { layer: 'surface' as const, rules: PERCH_RULES } : { layer: def.layer }),
                 ...(state ? { state } : {}),
             });
         }
@@ -2372,6 +2417,16 @@ export class HomeEditorStore {
         return highest;
     }
 
+    /**
+     * The piece in hand at the cursor, as `place()` would write it: a new
+     * piece from the palette or the lifted one, set on a host's top when it
+     * is a `perch` row aimed at one (`perchedPlacement`, #4859).
+     */
+    private heldCandidate(def: FurnitureDef): PlacedItem {
+        const lifted = this._lifted();
+        return lifted ? this.movedCandidate(lifted.item) : this.candidate(def);
+    }
+
     private candidate(def: FurnitureDef): PlacedItem {
         const cursor = this._cursor();
         // A bed the player plants goes in as a mound (#4607): a seed, unwatered,
@@ -2383,7 +2438,7 @@ export class HomeEditorStore {
             this.clock.trusted() ? this.clock.now().getTime() : undefined,
             this.daily.current()?.dayKey ?? this.daily.localDay().dayKey,
         );
-        return {
+        return this.onTopIfAimed({
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,
             x: placementCoord(def, cursor.x),
@@ -2391,7 +2446,13 @@ export class HomeEditorStore {
             ...this.turnInHand(def),
             layer: def.layer,
             ...(state ? { state } : {}),
-        };
+        });
+    }
+
+    /** `perchedPlacement` in the room on screen: a `perch` row aimed at a top goes on it (#4859). */
+    private onTopIfAimed(candidate: PlacedItem, movingInstanceId?: string): PlacedItem {
+        const room = this.room();
+        return room ? perchedPlacement(room, candidate, movingInstanceId) : candidate;
     }
 
     /** A lifted piece at the cursor, in hand's turn — same instance, same state. */
@@ -2399,12 +2460,12 @@ export class HomeEditorStore {
         const cursor = this._cursor();
         const def = getFurnitureDef(item.furnitureId);
         const { heading: _was, ...rest } = item;
-        return {
+        return this.onTopIfAimed({
             ...rest,
             x: def ? placementCoord(def, cursor.x) : cursor.x,
             y: def ? placementCoord(def, cursor.y) : cursor.y,
             ...(def ? this.turnInHand(def) : { rot: this._rot() as PlacedItem['rot'] }),
-        };
+        }, item.instanceId);
     }
 
     /**
@@ -2417,9 +2478,25 @@ export class HomeEditorStore {
         return turnPose(def, this._rot(), this._heading());
     }
 
-    /** A pointed point on the placement quantum in Free; a cell (already whole) as it is in Snap. */
+    /**
+     * A pointed point on the placement quantum in Free, pulled flush onto a
+     * room edge, the back wall line or a neighbor's edge within
+     * `BALANCE.homeFreeSnapTiles` when the rules accept it there
+     * (`snapFreePose`, #4859); a cell (already whole) as it is in Snap.
+     *
+     * Only a POINTED position comes here (`setCursor`, `previewAt`,
+     * `placeAt`: pointer, touch and the 3D drag). `moveCursor`'s nudges stay
+     * exact 1/16 steps, so a key or pad press moves exactly what it says.
+     */
     private onQuantum(cell: Cell): Cell {
-        return this.fineSteps() ? { x: quantizeTile(cell.x), y: quantizeTile(cell.y) } : cell;
+        if (!this.fineSteps()) return cell;
+        const point = { x: quantizeTile(cell.x), y: quantizeTile(cell.y) };
+        const def = this.heldDef();
+        const room = this.room();
+        if (!def || !room) return point;
+        const { room: _room, ...rules } = this.contextFor(room);
+        const snapped = snapFreePose(room, def, { ...point, ...this.turnInHand(def) }, this._lifted()?.item.instanceId, rules);
+        return { x: snapped.x, y: snapped.y };
     }
 
     /**
@@ -2448,6 +2525,18 @@ export class HomeEditorStore {
         if (!room) return;
         this._lifted.set({ roomId: room.id, item: room.placed.find(p => p.instanceId === id)! });
         this.mutateRoom(room.id, r => ({ ...r, placed: r.placed.filter(p => p.instanceId !== id) }));
+    }
+
+    /**
+     * A row laid out under newer placement rules (#4859) stays where it is:
+     * lifting, turning or putting it away would judge it by this build's
+     * rules and write it back in this build's shape. Refused, in words, with
+     * the one thing the player can do about it: update the game.
+     */
+    private refuseNewerRules(target: PlacedItem): boolean {
+        if (!isNewerLayoutRules(target)) return false;
+        this.refuse('story.home.editor.newer-rules', getFurnitureDef(target.furnitureId)?.nameKey);
+        return true;
     }
 
     /** Does anything sit ON this piece (a vase on a table)? */

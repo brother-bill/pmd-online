@@ -23,7 +23,7 @@
  *   pnpm run audit:sprite-atlases -- --no-images        # JSON vs manifest only
  *   pnpm run audit:sprite-atlases -- --json             # machine-readable
  *   pnpm run audit:sprite-atlases -- --json > run.json      # then render it without re-fetching:
- *   pnpm run audit:sprite-atlases -- --from run.json --out docs/audit/2026-11-14-sprite-atlases.md
+ *   pnpm run audit:sprite-atlases -- --from run.json --out "$(node scripts/lib/records-dir.cjs audit/2026-11-14-sprite-atlases.md)"
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -35,8 +35,9 @@ import {
     type AtlasSize,
     type SpriteAtlasJson,
 } from '../src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
 const CONCURRENCY = Number(process.env['AUDIT_CONCURRENCY'] ?? 32);
 const RETRIES = 2;

@@ -8,17 +8,17 @@ import { apiConfigured } from './online-features';
 import { refusalForStatus, type PmdRefusal, type PmdRequestRefused, type PmdRequestResult, type PmdResponseSchema } from './pmd-request';
 
 /**
- * One api-time call through the GENERATED client (`Pmd*Service` from
- * `@singularity/contracts/angular`), with `pmdRequest`'s results: the same
+ * One api-time call through HttpClient, with `pmdRequest`'s results: the same
  * {@link PmdRequestResult}, the same {@link PmdRefusal} for every way a call
  * can end, the same bound over the whole call. A service moved off
  * `pmdRequest` keeps its refusal handling as it is.
  *
  * `send` makes the request on the context it is handed, and observes the
- * whole response:
+ * whole response. A call to a route definition is `pmdRoute` (`pmd-route.ts`),
+ * which builds `send` from ngx-utils' `callRoute`:
  *
  * ```ts
- * pmdCall(ctx => this.save.pmdGetSave({ slot }, 'response', false, { context: ctx }), {
+ * pmdCall(pmdRouteSend(this.http, pmdSave.pmdGetSave, { query: { slot } }), {
  *     schema: SaveShape, timeoutMs: BALANCE.x, session: this.auth,
  * });
  * ```

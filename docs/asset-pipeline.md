@@ -1,82 +1,143 @@
-# Asset pipeline runbook — updating the CDN from source-repo updates
+# Asset pipeline: producing the game's assets from the upstream art
 
-How to pull new upstream content (SpriteCollab sprites/portraits, PMDODump
-tilesets/particles/items/icons/bg), regenerate our Phaser-ready assets, upload
-to the CDN, and keep the game's registries in sync.
+How new upstream content (SpriteCollab sprites and portraits, PMDODump
+tilesets, particles, items, icons and backgrounds) becomes the Phaser-ready
+asset tree the game loads, and how this app's registries follow it.
 
-- Pipeline home: `~/pokemon-assets/pipeline/` (see its `README.md` for script details)
-- CDN topology/CORS/debugging: [asset-cdn.md](./asset-cdn.md)
-- Bucket: R2 `pmd-online-images` → `https://assets.tahatime.com`
+- **The tools are not in this app.** They live in a separate repository,
+  **pmd-asset-tools** (not public yet). Every `pipeline/bin/...` command on
+  this page is run from a checkout of it.
+- The game reads the tree from a CDN, or from any folder in the same layout:
+  [asset-cdn.md](asset-cdn.md) has the topology, the override and the
+  debugging checklist.
+- Building a pack of your own and playing it in the community build:
+  [community-build.md](community-build.md).
 
-## What each category needs (post-processing map)
+## Setup: the upstream checkouts
 
-| Category | Source repo | Regenerate when… | Processing |
-|---|---|---|---|
-| `sprites/` | SpriteCollab `sprite/` | SpriteCollab pulled | `sprite.py`: parses AnimData.xml, builds Phaser atlas JSON per animation layer, extracts offset data (body/hands/head pixels), per-Pokémon manifest |
-| `portraits/` | SpriteCollab `portrait/` | SpriteCollab pulled | `portrait.py`: copies 40×40 PNGs, flattens variant dirs, per-ID manifest with traits |
-| `tilesets/` | PMDODump `RawAsset/TileDtef/` | RawAsset submodule updated | `genAtlasV2.js`: slices 24px tiles, dedupes, 1px extrude, packs `dungeon-atlas.{png,json}` |
-| `particle/` | PMDODump `RawAsset/Particle/` | RawAsset updated | `particle.py`: slices direction-suffixed sheets into Phaser atlases + combined manifest |
-| `item/` | PMDODump `RawAsset/Item/` | RawAsset updated | straight copy (no processing) |
-| `bg/` | PMDODump `RawAsset/BG/` | RawAsset updated | `sheet.py --category bg` (atlas JSON + manifest, 2026-09-14): the 25 weather/backdrop PNGs copied byte-identical + one Phaser atlas JSON per strip + `bg/manifest.json`. The key carries the frame count (`Snow.16`, `Fog.1`); 5 of the 25 are multi-frame. Doc 17 |
-| `icon/` | PMDODump `RawAsset/Icon/` | RawAsset updated | `sheet.py --category icon` (2026-09-14): PNGs copied byte-identical + one Phaser atlas JSON per strip (`W % H == 0` square frames) + `icon/manifest.json`. Shapes in design doc 30 §3.1 |
-| `objects/` | PMDODump `RawAsset/Object/` | RawAsset updated | `sheet.py --category object` (2026-09-14): PNGs byte-identical + atlas JSON using the particle suffix rules (`None`/`Flip`/`<int>`) + `objects/manifest.json`; 22 of 89 are animated strips (flowers, portals, updraft, sea cradle). Doc 30 §3.2 |
-| `beam/` | PMDODump `RawAsset/Beam/<Name>/` | RawAsset updated | `sheet.py --category beam` (2026-09-14): `beam/<Name>/{Head,Body,Tail}.png+.json`, each layer split by `BeamData.xml` `<TotalFrames>` along the width (Body is a 1px-tall stretch segment except `Lightning`), + `beam/manifest.json`. Doc 30 §3.3 |
-| `sound/` | manually acquired audio (the old local-assets folder is retired) | — | managed by hand + `sound/manifest.json`; embedded credits and missing roles in the attribution inventory |
-| `feature/`, `ui/` | manually managed images and audio, including converted PMDO district maps | — | managed by hand; management/conversion does not establish original authorship |
-
-All of this is wrapped by `pipeline/bin/ingest.sh [categories…]` — it runs the
-right generator per category into `pipeline/staging/` (exact CDN layout) and
-stamps `staging/meta/versions.lock.json` with the source commits, so you never
-lose track of which repo versions the CDN assets came from.
-
-Keep [attribution sidecars](asset-attribution.md) with each upload: capture the
-exact source credit records, review the manual audio/UI entries, and copy the
-reviewed `public/asset-attribution/` directory to `staging/meta/attribution/`
-before the `meta` upload below. The current CDN stamp and this runbook name
-different SpriteCollab commits; the inventory preserves both candidates until
-the upload records and served art have been reconciled. A provenance timestamp
-alone does not settle that conflict.
-
-## The runbook
+The asset tools build from two public repositories,
+[SpriteCollab](https://github.com/PMDCollab/SpriteCollab) and
+[PMDODump](https://github.com/audinowho/PMDODump), each pinned to a commit
+by the tools' version lock. From the pmd-asset-tools checkout:
 
 ```bash
-cd ~/pokemon-assets
+python3 pipeline/bin/upstream.py fetch            # both checkouts, at their pinned commits
+python3 pipeline/bin/upstream.py status           # each checkout against its pin
 
-# 0. Preserve the current baseline (what the CDN matches right now)
-cp pipeline/versions.lock.json pipeline/reports/versions-pre-update-$(date +%Y%m%d).json
-
-# 1. Update source repos
-git -C SpriteCollab pull
-git -C PMDODump pull && git -C PMDODump submodule update --init --recursive
-
-# 2. Regenerate — only the categories whose sources changed
-pipeline/bin/ingest.sh sprites portraits        # after a SpriteCollab pull
-pipeline/bin/ingest.sh tilesets particle item icon bg   # after a PMDODump/RawAsset pull
-
-# 3. Diff staging vs CDN
-#    Small categories (item/icon/bg/particle/tilesets) — no creds needed:
-pipeline/bin/diff-cdn.sh item icon bg
-#    HUGE categories (sprites ~400k files, portraits ~50k) — use the bucket
-#    listing diff (needs R2 creds); HEAD-per-file would take hours AND
-#    rate-limits the CDN, which makes other audits report false 404s:
-export R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=...
-pipeline/bin/diff-r2.sh sprites portraits
-
-# 4. Upload (dry-run first, then live). Never deletes remote files.
-pipeline/bin/upload.sh sprites portraits        # review the dry-run
-pipeline/bin/upload.sh --live sprites portraits
-pipeline/bin/upload.sh --live meta              # provenance stamp
-
-# 5. If the diff showed STALE (replaced) files: purge the Cloudflare cache
-#    (dashboard → tahatime.com zone → Caching → Purge). New files need no purge.
+# An upstream sync: move one pin, then fetch it
+python3 pipeline/bin/upstream.py bump <name> <commit>
+python3 pipeline/bin/upstream.py fetch
 ```
+
+Bumping the pin is how an upstream update reaches the assets. The pin is
+what the ingest stamps into the tree's `meta/versions.lock.json`, so the
+served assets always say which upstream commits they came from.
+
+### Environment variables
+
+| Variable | Meaning |
+|---|---|
+| `PMD_ASSETS_HOME` | The pipeline directory, holding `staging/` and `reports/`. This app's `pnpm run models:tiers` reads it too: it writes its model tiers into `staging/models` there by default |
+| `PMD_UPSTREAM_ROOT` | Where the upstream checkouts are |
+| `PMD_ASSETS_CDN_BASE` | The CDN base URL that `diff-cdn.sh` compares against. It has no default, so a checkout that does not set it never reaches a CDN |
+| `PMD_STAGING_DIR` | The folder `serve-staging.sh` serves, when it is not `staging/` |
+| `PMD_GENERATOR_PYTHON` | The Python interpreter the generators run under |
+| `PMD_ONLINE_DIR` | This app's folder (`apps/pmd-online/`), for the pipeline's usage audit, which compares what the registries here reference with what the tree holds |
+
+## Two paths: the community pack and the operator's staging
+
+**Community path.** Anyone with a pmd-asset-tools checkout can build a pack:
+
+```bash
+uv run --locked pipeline/bin/community-pack              # every category
+uv run --locked pipeline/bin/community-pack item icon bg # only these
+PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://localhost:8788
+```
+
+`community-pack` fetches the pinned upstreams, runs the ingest and writes a
+pack in the served layout to `out/community-pack/`. It never reads or writes
+the project's CDN and uploads nothing. [community-build.md](community-build.md)
+takes it from there.
+
+**Operator path.** The project's own CDN is filled from staging:
+
+```bash
+pipeline/bin/ingest.sh [categories...]   # into pipeline/staging/, in the CDN's exact layout
+pipeline/bin/serve-staging.sh            # serves staging on http://localhost:8788
+pipeline/bin/diff-cdn.sh [categories...] # what staging changes on the live CDN; needs PMD_ASSETS_CDN_BASE
+```
+
+Try the staged tree in the game before anything is published: run the dev
+server here and open `http://localhost:4201/?assets=http://localhost:8788`
+([asset-cdn.md](asset-cdn.md#pointing-the-game-somewhere-else-assets)).
+**Publishing is the operator's private step**, in the private
+asset-publishing runbook; it is not described here.
+
+## What the ingest makes of each category
+
+| Category | Upstream source | Regenerate when... | What the ingest makes |
+|---|---|---|---|
+| `sprites/` | SpriteCollab `sprite/` | its pin moves | Parses each `AnimData.xml`, builds one Phaser atlas JSON per animation layer, extracts the offset data (body, hands and head pixels), and writes a per-Pokémon manifest |
+| `portraits/` | SpriteCollab `portrait/` | its pin moves | Copies the 40×40 PNGs, flattens the variant folders, and writes a per-ID manifest with traits |
+| `tilesets/` | PMDODump `RawAsset/TileDtef/` | the RawAsset submodule changes | Slices 24px tiles, deduplicates them, extrudes 1px and packs `dungeon-atlas.{png,json}` |
+| `particle/` | PMDODump `RawAsset/Particle/` | RawAsset changes | Slices the direction-suffixed sheets into Phaser atlases plus a combined manifest |
+| `item/` | PMDODump `RawAsset/Item/` | RawAsset changes | A straight copy |
+| `bg/` | PMDODump `RawAsset/BG/` | RawAsset changes | The weather and backdrop PNGs copied byte-identical, one Phaser atlas JSON per strip and `bg/manifest.json`. The key carries the frame count (`Snow.16`, `Fog.1`). Doc 17 |
+| `icon/` | PMDODump `RawAsset/Icon/` | RawAsset changes | PNGs copied byte-identical, one Phaser atlas JSON per strip (`W % H == 0` square frames) and `icon/manifest.json`. Shapes in design doc 30 §3.1 |
+| `objects/` | PMDODump `RawAsset/Object/` | RawAsset changes | PNGs byte-identical, atlas JSON using the particle suffix rules (`None`/`Flip`/`<int>`) and `objects/manifest.json`. Doc 30 §3.2 |
+| `beam/` | PMDODump `RawAsset/Beam/<Name>/` | RawAsset changes | `beam/<Name>/{Head,Body,Tail}.png+.json`, each layer split by `BeamData.xml` `<TotalFrames>` along the width (Body is a 1px-tall stretch segment except `Lightning`), and `beam/manifest.json`. Doc 30 §3.3 |
+| `sound/` | none: hand-managed audio | — | Not made by the ingest. Managed by hand with `sound/manifest.json`; embedded credits and missing roles are in the attribution inventory |
+| `feature/`, `ui/`, `video/`, `models/` | none: hand-managed images, audio, films and models, including converted PMDO district maps | — | Not made by the ingest. Managing or converting a file does not establish its original authorship |
+
+The categories the ingest does not make are also the ones a community pack
+lacks; [community-build.md](community-build.md#what-a-community-build-lacks-and-why)
+lists them with the reason for each.
+
+Keep [attribution sidecars](asset-attribution.md) with every publication:
+capture the exact source credit records, review the manual audio and UI
+entries, and include the reviewed `public/asset-attribution/` directory as
+the tree's `meta/attribution/`. The current CDN stamp and the July upload
+record name different SpriteCollab commits; the inventory preserves both
+candidates until the upload records and served art are reconciled. A
+provenance timestamp alone does not settle that conflict.
+
+## An upstream update, step by step (operator)
+
+```bash
+# In pmd-asset-tools
+python3 pipeline/bin/upstream.py status                 # where each checkout stands
+python3 pipeline/bin/upstream.py bump <name> <commit>   # move one pin
+python3 pipeline/bin/upstream.py fetch
+
+# Regenerate only the categories whose source changed
+pipeline/bin/ingest.sh sprites portraits                     # after a SpriteCollab bump
+pipeline/bin/ingest.sh tilesets particle item icon bg        # after a PMDODump bump
+
+# Judge it in the game, then see what it changes on the CDN
+pipeline/bin/serve-staging.sh
+PMD_ASSETS_CDN_BASE=<cdn base> pipeline/bin/diff-cdn.sh item icon bg
+```
+
+- `diff-cdn.sh` checks file by file, which suits the small categories
+  (item, icon, bg, particle, tilesets). The huge ones (sprites ~400k files,
+  portraits ~50k) would take hours that way and rate-limit the CDN, which
+  makes other audits report false 404s; their diff is part of the operator's
+  private publishing step.
+- Then publish (the operator's private step) and update this app's tables
+  ([below](#keeping-this-app-in-sync-afterwards)).
+- A **replaced** file needs a cache purge after publishing; a new one does
+  not ([asset-cdn.md](asset-cdn.md#caching)).
 
 ## Explorers of Sky map backgrounds — staged 2026-10-14
 
-Actual import artifacts and the converter live in
+The converter and its evidence inputs live in
 [reference/explorers-backgrounds](reference/explorers-backgrounds/README.md).
-The converter is committed here, beside its artifacts, so the asset pipeline
-can run the same conversion without an undocumented local patch. It reads only
+The converter is committed so the asset pipeline can run the same conversion
+without an undocumented local patch. Its output (the renders, atlases,
+inventory and allowlist) is third-party art and its records, so it is written
+outside the repository, into the gitignored `local-assets/` (epic 74, removed
+from the tree on 2026-11-25). The staged manifest and allowlist stay (keys,
+sizes and hashes, no art), with copies in `src/testing/fixtures/`. It reads only
 JSON and image data from a local download of the Project Pokémon map-background
 albums (`<inbox>` below: any folder holding that download's `catalogue.json`
 and album directories); catalogue.images is empty, so the three known album
@@ -84,11 +145,16 @@ directories are the inventory.
 
 ```bash
 # Use the asset pipeline's Pillow 11.3.0 environment, or a local venv with that version.
+# The importer reads its gallery evidence, and the previous manifest whose
+# reviewed names it keeps, from --output.
+mkdir -p local-assets/explorers-backgrounds/staging/feature/zone
+cp docs/reference/explorers-backgrounds/gallery-evidence.json local-assets/explorers-backgrounds/
+cp docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json local-assets/explorers-backgrounds/staging/feature/zone/
 python docs/reference/explorers-backgrounds/pipeline/import_eos.py \
   --inbox <inbox> \
-  --output docs/reference/explorers-backgrounds \
+  --output local-assets/explorers-backgrounds \
   --rescue-manifest docs/reference/zone-paintings/staging/feature/zone/manifest.json
-pnpm run generate:zone-registry docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json
+pnpm run generate:zone-registry local-assets/explorers-backgrounds/staging/feature/zone/manifest.json
 pnpm run generate:credits
 python -m unittest discover -s docs/reference/explorers-backgrounds/pipeline -p 'test_*.py' -v
 pnpm run validate:credits
@@ -104,7 +170,8 @@ available; blocked item bodies and the still album are recorded, not invented.
 animate. Original byte hashes yield 406 unique payloads (14 duplicate groups).
 Complete composited RGBA frames, native dimensions and the full delay sequence
 yield 383 exports: 326 stills and 57 animations, with 36 alias groups. All 420
-source filenames, IDs and byte hashes survive in sourceAliases and inventory.json.
+source filenames, IDs and byte hashes survive in sourceAliases (the inventory.json
+that also held them left the repository with the renders).
 No title-based or first-frame dedupe, crop, rescale or transparency normalization.
 Native dimensions range from 256–1440 px wide and 192–1344 px high; map renders
 larger than the DS screen are retained as delivered.
@@ -134,24 +201,19 @@ is a3aa64bf5334be6a355d3c1bc2dfffa3295a7720efc9e56fcc17147b9c1b1249;
 the staged combined manifest SHA256 is
 a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5.
 The existing Rescue Team staging manifest remains unchanged.
-The [2026-10-15 publication audit](reference/explorers-backgrounds/publication-readiness-20261015.json)
-verified every local object. The live manifest still has 69 Rescue Team rows,
+The 2026-10-15 publication audit (its record left the repository with the
+renders) verified every local object. The live manifest still has 69 Rescue Team rows,
 matching the retained RT bytes; the 452-row manifest has not been published.
 Its replacement remains held for a coordinated compatible-client release.
 
-**Publication is reserved for the operator's exact allowlist review.** No live
-upload or CDN write was run. Before publishing, compare the current live manifest
-SHA with the reviewed baseline and reconcile any drift; publish only reviewed
-objects. After upload, HEAD-check every allowlisted key; the manifest is the only
-existing key proposed for replacement, so any cache purge is limited to that
-replacement. Worker checks are focused under the owner batch trial; final combined
-lint/typechecks/full Angular units/build/browser gates remain enabled.
+**Publication is the operator's private step**, after a review of the exact
+allowlist. No live upload or CDN write was run for this import.
 
-## Keeping THIS repo in sync afterwards
+## Keeping this app in sync afterwards
+
+Once new assets are on the CDN, from `apps/pmd-online/`:
 
 ```bash
-cd ~/singularity/apps/pmd-online
-
 # Rewrites src/app/shared/config/sprite-coverage.ts from a live CDN audit
 pnpm sync:sprite-coverage
 
@@ -188,6 +250,9 @@ Notes:
 
 ## Known state (2026-07-16)
 
+A dated record, kept for its history; the upstream pins in pmd-asset-tools'
+version lock are the current state (`upstream.py status`).
+
 - Sources baseline: PMDODump `6fdf9e26` (2025-08-23), SpriteCollab `89cf6e71`
   (2026-07-16, sprites/portraits uploaded → 980/1025 coverage).
   `PMDODump/RawAsset` is clean again (the dirty state was 89 locally
@@ -201,9 +266,10 @@ Notes:
 - `icon/` (109 files) uploaded 2026-07-16 and read by the status badges since
   2026-09-14 (A2); `bg/` grew its manifest 2026-09-14 (A7) and the weather
   overlays read it through the same loader.
-- Unused-asset report: `python3 ~/pokemon-assets/pipeline/bin/audit-usage.py`
-  (items/icons/bg/particles/tilesets/sound referenced-vs-inventory + broken
-  sound reference check).
+- Unused-asset report: the pipeline's usage audit in pmd-asset-tools, with
+  `PMD_ONLINE_DIR` pointing at this app (items, icons, bg, particles, tilesets
+  and sound, referenced against the inventory, plus a check for broken sound
+  references).
 
 ## Author zone collision at native size
 

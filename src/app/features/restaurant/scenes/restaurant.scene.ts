@@ -103,7 +103,9 @@ import { TownLightingService } from '../../../core/services/scene-lighting/town-
 import { lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { CafeAmbience } from './ambience/cafe-ambience';
 import type { CafeRoomMode } from './ambience/cafe-ambience';
-import { keyVector, moveDirFor } from './kitchen-move-input';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { FACING_IDLE, keyVector, moveDirFor, steerFacing, stickDirFor } from './kitchen-move-input';
+import type { FacingLatch } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import {
     peerSpriteVariant,
@@ -142,7 +144,9 @@ import {
     standOnCell,
     WALL_ROWS_ABOVE,
 } from './restaurant-map';
-import { recordsPlaque, roomArt, thresholdRules } from './room/room-art';
+import { backWallDecor, recordsPlaque, roomArt, thresholdRules } from './room/room-art';
+import { CafeDaylight, cafeDayProgress } from './room/cafe-daylight';
+import type { CafeLightReport } from './room/cafe-daylight';
 import type { RoomBand, RoomPiece } from './room/room-art';
 import { CafeCamera } from './room/cafe-camera';
 import { playCafeLoop } from './room/cafe-anim';
@@ -450,7 +454,15 @@ export class RestaurantScene extends DistrictScene {
     private autopilotTally = { states: 0, pressed: 0 };
     /** The crew bot riding this service, if any — its jobs are the probe's diagnosis of a stall. */
     private pilot?: KitchenAutopilot;
-    private lastMove: KitchenDir = 0;
+    /** The room's light, following the service day (`room/cafe-daylight.ts`). */
+    private daylight?: CafeDaylight;
+    /** The move and facing last handed to the kitchen: only a change is sent. */
+    private lastMove: { d: KitchenDir; face: KitchenDir } = { d: 0, face: 0 };
+    /** The move filter's facing latch (`steerFacing`) and the stick's octant (`stickDirFor`). */
+    private facing: FacingLatch = FACING_IDLE;
+    private stickDir: KitchenDir = 0;
+    /** Which input moved the chef last, so a stop is timed on that input's clock. */
+    private moveSource: 'keys' | 'stick' = 'keys';
     /** The one-day service's pay-once id (`kitchenRunId(seed)`); a run keys itself per day. */
     private serviceKey = '';
     /** The running service is Spinda's tutorial shift. */
@@ -551,7 +563,7 @@ export class RestaurantScene extends DistrictScene {
         this.roomKinds = undefined;
         this.detachPlanning = undefined;
         this.detachAutopilot = undefined;
-        this.lastMove = 0;
+        this.resetMoveFilter();
         this.serviceKey = '';
         this.tutorialShift = false;
         this.debugTutorialSeconds = undefined;
@@ -688,6 +700,7 @@ export class RestaurantScene extends DistrictScene {
             this.notePadActivity();
             this.ambience?.update(delta, this.roomMode());
             this.cafeCamera?.update();
+            this.daylight?.update(this.time.now);
         };
         this.onFrame('update', tick);
         const pending = this.pendingStart;
@@ -819,6 +832,7 @@ export class RestaurantScene extends DistrictScene {
         // The dark round the room, past any view's edge (a phone's close
         // camera can look beyond a wall), so the Grounds never show through.
         const top = -WALL_ROWS_ABOVE * px;
+        this.mountDaylight(top);
         this.roomObjects.push(
             this.add
                 .rectangle((w * px) / 2, (top + h * px) / 2, w * px * 4, (h * px - top) * 4, VOID_COLOUR)
@@ -856,6 +870,48 @@ export class RestaurantScene extends DistrictScene {
                 this.roomObjects.push(g);
             });
         }
+    }
+
+    /**
+     * The room's light for this layout: the back wall's sconces and the
+     * stoves are its lamps. Rebuilt with the room; the hour it shows follows
+     * the running service (`cafeDayProgress`), or stays the day without one.
+     */
+    private mountDaylight(top: number): void {
+        const { w, h } = this.layout;
+        const px = ROOM_CELL_PX;
+        const pinned = this.daylightPin;
+        this.daylight?.destroy();
+        this.daylight = new CafeDaylight(this, {
+            width: w * px,
+            top,
+            height: h * px - top,
+            sconces: backWallDecor(w)
+                .filter(piece => piece.frame === 'sconce')
+                .map(piece => ({ x: piece.x, y: piece.y + piece.h / 2 })),
+            stoves: (this.roomKinds ?? this.layout.kinds).flatMap((kind, c) => (kind === 'stove' ? [cellCentre(w, c)] : [])),
+            progress: () => (this.kitchen ? cafeDayProgress(this.kitchen.state) : null),
+            alwaysDaytime: () => this.townClock.profile({}).alwaysDaytime === true,
+            reducedMotion: () => prefersReducedMotion(),
+        });
+        if (pinned !== undefined) this.daylight.pin(pinned);
+    }
+
+    /** A probe's pinned day progress (`debugCafeLight`), kept across a room rebuild. */
+    private daylightPin: number | null | undefined;
+
+    /**
+     * `__pmdTestApi.restaurantLight`: the room's light now. A number pins the
+     * day's progress (0 morning … 1 night) for a still, `null` pins the plain
+     * day, `'follow'` lets the service drive it again; no argument only reads.
+     */
+    debugCafeLight(progress?: number | null | 'follow'): CafeLightReport | null {
+        if (progress !== undefined) {
+            this.daylightPin = progress === 'follow' ? undefined : progress === null ? null : Math.min(1, Math.max(0, progress));
+            this.daylight?.pin(this.daylightPin);
+            this.daylight?.update(this.time.now);
+        }
+        return this.daylight?.report() ?? null;
     }
 
     /** One piece of the room, from the café atlas, at its band (or y-sorted, for a prop). */
@@ -1373,7 +1429,7 @@ export class RestaurantScene extends DistrictScene {
     private async enterService(kitchen: KitchenLink, serviceKey: string, tutorial: boolean): Promise<void> {
         this.kitchen = kitchen;
         if (this.autopilot) this.attachAutopilot();
-        this.lastMove = 0;
+        this.resetMoveFilter();
         this.serviceKey = serviceKey;
         this.tutorialShift = tutorial;
         this.settledKey = undefined;
@@ -1960,33 +2016,64 @@ export class RestaurantScene extends DistrictScene {
         void this.fadeOut(300).then(() => this.departTo(exit));
     }
 
-    /** Arrows / WASD, then the stick (pad or touch deck) — the walker's own precedence. */
+    /**
+     * Arrows / WASD, then the stick (pad or touch deck) — the walker's own
+     * precedence — and the facing sent beside it (owner 2026-11-26).
+     *
+     * The direction goes out the frame it is read: nothing waits to see
+     * whether a second key follows, a diagonal is simply both keys held, and
+     * letting go turns or stops the chef at once. Only the FACING forgives a
+     * release (`steerFacing`): a diagonal let go one key at a time inside
+     * `diagonalFacingWindowMs` is still faced, timed on the key events' own
+     * stamps. The stick snaps to eight ways with hysteresis (`stickDirFor`).
+     */
     private readMove(kitchen: KitchenLink): void {
         let dir: KitchenDir = 0;
         // A spectator has no chef to move, and a parked one's `mv` lands nowhere.
         if (kitchen.watching) return;
+        const now = performance.now();
+        let changedAt = now;
         if (!this.isUiCaptured() && this.moveKeys) {
-            const held = (keys: Phaser.Input.Keyboard.Key[]) => keys.some(key => key.isDown);
-            const v = keyVector({
-                left: held(this.moveKeys.left),
-                right: held(this.moveKeys.right),
-                up: held(this.moveKeys.up),
-                down: held(this.moveKeys.down),
-            });
-            if (v.x === 0 && v.y === 0) {
-                const stick = padVector(activeGamepad());
-                dir = moveDirFor(stick.x, stick.y);
-            } else {
+            const keys = this.moveKeys;
+            const held = (group: Phaser.Input.Keyboard.Key[]) => group.some(key => key.isDown);
+            const v = keyVector({ left: held(keys.left), right: held(keys.right), up: held(keys.up), down: held(keys.down) });
+            // When the keys took the state they are in: the newest key event among them.
+            const keysAt = Math.max(
+                0,
+                ...[...keys.left, ...keys.right, ...keys.up, ...keys.down].map(key => (key.isDown ? key.timeDown : key.timeUp)),
+            );
+            if (v.x !== 0 || v.y !== 0) {
                 dir = moveDirFor(v.x, v.y);
+                changedAt = keysAt;
+                this.moveSource = 'keys';
+                this.stickDir = 0;
+            } else {
+                const stick = padVector(activeGamepad());
+                this.stickDir = stickDirFor(stick.x, stick.y, this.stickDir, BALANCE.restaurant.stickHysteresisDeg);
+                dir = this.stickDir;
+                if (dir !== 0) this.moveSource = 'stick';
+                else if (this.moveSource === 'keys') changedAt = keysAt;
             }
+        } else {
+            this.stickDir = 0;
         }
         for (const layer of this.layers) dir = layer.filterMove?.(dir) ?? dir;
+        const steer = steerFacing(this.facing, dir, changedAt, now, BALANCE.restaurant.diagonalFacingWindowMs);
+        this.facing = steer.state;
         // `mv` is superseded — only a CHANGE is worth a message (§3.3), and
         // only this scene's own change: a bot's or the test API's `mv` holds
         // until the keys say otherwise.
-        if (dir === this.lastMove || kitchen.ended) return;
-        this.lastMove = dir;
-        kitchen.move(dir);
+        if ((dir === this.lastMove.d && steer.face === this.lastMove.face) || kitchen.ended) return;
+        this.lastMove = { d: dir, face: steer.face };
+        kitchen.move(dir, steer.face);
+    }
+
+    /** A new service (or none): nothing held, nothing latched. */
+    private resetMoveFilter(): void {
+        this.lastMove = { d: 0, face: 0 };
+        this.facing = FACING_IDLE;
+        this.stickDir = 0;
+        this.moveSource = 'keys';
     }
 
     /**

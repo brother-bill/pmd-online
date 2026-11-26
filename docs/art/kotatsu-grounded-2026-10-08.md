@@ -42,7 +42,7 @@ turned art does not clear that finding or any other documented hold.
 
 ## Evidence and remaining gates
 
-The committed [batch-one captures](evidence/turnaround-batch1/capture.json)
+The committed batch-one captures (`records/captures/art/evidence/turnaround-batch1/capture.json`)
 retain all 40 images. `kotatsu.png` and its four image records show the old
 `Turn2_kotatsu` art and are explicitly **superseded / held** until root commits
 actual replacement captures. No replacement images are available inside this
@@ -90,7 +90,7 @@ remain in force.
 Exact source `dda9b763a882297f3b1618be8986b7bbbaddbd3b` passed both
 actual home-editor placements and four 2D/3D captures using the immutable
 published CDN PNG, with no asset interception. Both rotations preserve the
-saved footprint. [Replacement evidence](evidence/kotatsu-grounded-oct8/receipt.json)
+saved footprint. Replacement evidence (`records/captures/art/evidence/kotatsu-grounded-oct8/receipt.json`)
 records each original capture SHA-256 and both immutable asset hashes.
 The historical kotatsu captures remain retained as superseded evidence.
 

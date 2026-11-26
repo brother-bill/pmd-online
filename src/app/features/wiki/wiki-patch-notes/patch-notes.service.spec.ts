@@ -12,8 +12,8 @@ import { answerPmdApi, answerPmdApiUnreadable, failPmdApiOffline } from '../../.
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 
 /**
- * The patch notes transport, through the generated client
- * (`PmdPatchNotesService`) and `pmdCall`, answered by
+ * The patch notes transport, through its route definition
+ * (`pmdPatchNotes.pmdListPatchNotes`) and `pmdRoute`, answered by
  * `HttpTestingController`: public reads with no session to renew, `null` for
  * every no-answer, and a release walk that is bounded.
  */

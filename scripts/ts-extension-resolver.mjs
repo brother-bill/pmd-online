@@ -29,7 +29,26 @@
  *
  * WHAT IT DOES, precisely: when a RELATIVE specifier has no extension and
  * standard resolution fails, retry it as `<spec>.ts` and then as
- * `<spec>/index.ts`, but only if that file is actually on disk. Only the exact shared Node contract exports below are mapped to source. Other bare
+ * `<spec>/index.ts`, but only if that file is actually on disk.
+ *
+ * It also maps the exact root export of three shared libraries to their
+ * TypeScript source under this root (`SOURCES` below):
+ *
+ *   - `@singularity/pmd-contracts` -> libs/pmd-shared/pmd-contracts/src
+ *   - `@singularity/auth-contract` -> libs/kit/auth-contract/src
+ *   - `@singularity/http-contract` -> libs/kit/http-contract/src (the first
+ *     two import it)
+ *
+ * Each package's `exports` point at a `dist/` that nothing in pmd-online's
+ * own root builds, so a workspace package a script reaches, directly or
+ * through another mapped library, has to be in `SOURCES`, or a fresh
+ * checkout dies with ERR_MODULE_NOT_FOUND on its dist (bump run
+ * 45795480266: pmd-contracts -> http-contract, in validate:content).
+ * `library-resolution.test.mjs` fails when a mapped library loads an
+ * unmapped workspace package. `@singularity/pmd-capture` stays compiled on
+ * purpose: no script entry here loads it (the e2e project reads its source
+ * through tsconfig `paths`), and the hand-run `scripts/*.cjs` capture
+ * tools that `require` it say to build it first. Other bare
  * specifiers (`@pkmn/data`, `node:fs`) are never touched, an existing
  * extension is never rewritten, and a genuinely missing module still fails
  * with the real ERR_MODULE_NOT_FOUND rather than a confusing substitute.
@@ -40,14 +59,13 @@ import { existsSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, URL } from 'node:url';
 
-// Only exact Node exports are source-backed. Capture remains a compiled
-// ES2022 package; Angular and unknown subpaths keep ordinary package resolution.
+// Only exact Node exports are source-backed (the header lists them and why).
+// Capture remains a compiled ES2022 package; Angular and unknown subpaths keep
+// ordinary package resolution.
 const SOURCES = new Map([
-    ['@singularity/contracts', '../../../libs/contracts/src/index.ts'],
-    ['@singularity/contracts/category-keys', '../../../libs/contracts/src/category-keys.ts'],
-    ['@singularity/contracts/assistant-tools', '../../../libs/contracts/src/assistant-tools.ts'],
-    ['@singularity/contracts/analytics-events', '../../../libs/contracts/src/analytics-events.ts'],
-    ['@singularity/pmd-contracts', '../../../libs/pmd-contracts/src/index.ts'],
+    ['@singularity/pmd-contracts', '../libs/pmd-shared/pmd-contracts/src/index.ts'],
+    ['@singularity/auth-contract', '../libs/kit/auth-contract/src/index.ts'],
+    ['@singularity/http-contract', '../libs/kit/http-contract/src/index.ts'],
 ].map(([specifier, path]) => [specifier, new URL(path, import.meta.url).href]));
 
 /** `./x`, `../x` — the only specifiers app source uses to reach app source. */

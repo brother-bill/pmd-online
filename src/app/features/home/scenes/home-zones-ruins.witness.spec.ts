@@ -17,7 +17,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  * the 16px box from (x - 8, y) to (x + 8, y + 16).
  *
  * The coordinates were read off the paintings at native size; the overlays
- * that show them are in `docs/handoffs/home-zones-ruins.md`.
+ * that show them are in `records/handoffs/home-zones-ruins.md`.
  */
 
 interface Witnesses {

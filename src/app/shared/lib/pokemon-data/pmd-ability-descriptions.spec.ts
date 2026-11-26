@@ -1,0 +1,238 @@
+import { BALANCE } from '../../config/balance.config';
+import type { StatusType } from '../../types/status';
+import { PMD_ABILITY_EFFECTS, type PMDAbilityMechanic } from './pmd-ability-effects';
+import { calculatePMDDamage } from './pmd-damage';
+
+/**
+ * The ability descriptions are this project's own words, written from what
+ * the engine does (header of pmd-ability-effects.ts). These specs hold each
+ * line to its mechanic, so a retuned number or a changed rule fails here
+ * until the line says the same thing, and they fail on the stock phrases of
+ * the transcribed text the lines replaced, so a pasted line does not pass.
+ */
+
+const entries = Object.values(PMD_ABILITY_EFFECTS);
+
+/** How a line names each status it promises or refuses. */
+const STATUS_WORDS: Partial<Record<StatusType, RegExp>> = {
+    poison: /\bpoisoned\b/,
+    badPoison: /\bbadly poisoned\b/,
+    sleep: /\bsleep\b/,
+    yawn: /\bdrowsy\b/,
+    paralysis: /\bparalyzed\b/,
+    freeze: /\bfrozen\b/,
+    confusion: /\bconfused\b/,
+    cringe: /\bcringes\b/,
+    burn: /\bburned\b/,
+    infatuation: /\binfatuated\b/,
+    terrified: /\bTerrified\b/,
+};
+
+/** How a line names the store's weather tokens (and a setter's). */
+const WEATHER_WORDS: Record<string, RegExp> = {
+    sunny: /\bsunny\b/,
+    sun: /\bsun\b/,
+    rain: /\brain\b/i,
+    sandstorm: /\bsandstorm\b/,
+    clear: /\bclear skies\b/,
+};
+
+const STAGE_WORDS = ['no', 'one', 'two', 'three', 'four'];
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+
+/**
+ * Scalars a line puts into words. A value with no word here fails the spec:
+ * retuning one of these means rewriting the line for the new value.
+ */
+const SCALAR_WORDS: Record<string, Record<number, string>> = {
+    sleepDurationScalar: { 0.5: 'half as many turns' },
+    statChangeScalar: { 2: 'counts double' },
+    secondaryChanceScalar: { 2: 'twice as likely' },
+    weatherRegen: { 0.5: 'twice as often' },
+    pinchTerrify: { 0.5: 'under half its maximum HP' },
+    contactRecoil: { 0.5: 'half the damage' },
+};
+
+function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
+    switch (mechanic.kind) {
+        case 'sleepDurationScalar':
+        case 'statChangeScalar':
+        case 'secondaryChanceScalar':
+            return mechanic.scalar;
+        case 'weatherRegen':
+            return mechanic.intervalScalar;
+        case 'pinchTerrify':
+            return mechanic.hpFraction;
+        case 'contactRecoil':
+            return mechanic.fraction;
+        default:
+            return undefined;
+    }
+}
+
+/** Every phrase the line must contain for its mechanic to be told truly. */
+function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
+    const out: (string | RegExp)[] = [];
+    const scalar = scalarOf(mechanic);
+    if (scalar !== undefined) {
+        out.push(SCALAR_WORDS[mechanic.kind]?.[scalar] ?? `<no wording for ${mechanic.kind} ${scalar}>`);
+    }
+    switch (mechanic.kind) {
+        case 'declined':
+            out.push(/^It has no effect in this game\./);
+            break;
+        case 'contactStatus':
+            out.push(`${pct(mechanic.chance)} chance`);
+            out.push(STATUS_WORDS[mechanic.status] ?? `<no word for ${mechanic.status}>`);
+            if (mechanic.physicalOnly) out.push(/\bphysical hit\b/);
+            break;
+        case 'contactStatusAny':
+            out.push(`${pct(mechanic.chance)} chance`, /\bphysical hit\b/);
+            for (const status of mechanic.statuses) {
+                out.push(STATUS_WORDS[status] ?? `<no word for ${status}>`);
+            }
+            break;
+        case 'immobiliseAttacker':
+            out.push(`${pct(mechanic.chance)} chance`, /held in place/);
+            if (mechanic.onlyType === 'Ground') out.push(/Flying-type attacker is never held/);
+            else if (mechanic.onlyType) out.push(`${mechanic.onlyType}-type`);
+            break;
+        case 'endTurnCure':
+            out.push(`${pct(mechanic.chance)} chance`);
+            break;
+        case 'typeAbsorb':
+            out.push(`${mechanic.moveType}-type attack aimed at it deals no damage`);
+            if (mechanic.heal) out.push(/heals it/);
+            if (mechanic.boostStat === 'spa') {
+                const stages = mechanic.boostStages ?? 0;
+                out.push(`raises its Special Attack by ${STAGE_WORDS[stages]} stage${stages === 1 ? '' : 's'}`);
+            }
+            break;
+        case 'statusImmunity':
+            for (const status of mechanic.statuses) {
+                out.push(STATUS_WORDS[status] ?? `<no word for ${status}>`);
+            }
+            break;
+        case 'statDropImmunity':
+            out.push(
+                mechanic.only === 'atk'
+                    ? 'cannot lower its Attack'
+                    : mechanic.only === 'accuracy'
+                      ? 'cannot lower its accuracy'
+                      : 'cannot lower its stats',
+            );
+            break;
+        case 'weatherSetter':
+            out.push(/^In a solo run, /, /On a party floor it does nothing\./, WEATHER_WORDS[mechanic.weather]);
+            if (mechanic.weather === 'sandstorm') out.push(`${BALANCE.damagingWeatherTurns} turns`);
+            break;
+        case 'speedBoost':
+            out.push(`every ${mechanic.everyTurns} turns`);
+            break;
+        case 'statusDurationCap':
+            out.push(`more than ${mechanic.turns} turns`);
+            break;
+        case 'sleepAura':
+            out.push(`within ${mechanic.radius} tiles`, `${mechanic.damage} HP`);
+            break;
+        case 'extraPpCost':
+            out.push(`${mechanic.extra} extra PP`);
+            break;
+        case 'critBoost':
+            out.push(`${Math.round(mechanic.bonus * 100)} percentage points higher`);
+            break;
+        case 'accuracyBoost':
+        case 'weatherEvasion':
+        case 'confusedEvasion': {
+            const stages = mechanic.stages / BALANCE.pmdStagesPerMainlineStage;
+            out.push(`${STAGE_WORDS[stages] ?? `<${stages}>`} stage${stages === 1 ? '' : 's'} higher`);
+            if (mechanic.kind === 'weatherEvasion') out.push(WEATHER_WORDS[mechanic.weather]);
+            if (mechanic.kind === 'confusedEvasion') out.push(/\bconfused\b/);
+            break;
+        }
+        case 'weatherDoubleStrike':
+            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /no extra PP/);
+            break;
+        case 'weatherCure':
+        case 'weatherRegen':
+            out.push(WEATHER_WORDS[mechanic.weather]);
+            break;
+        default:
+            break;
+    }
+    return out;
+}
+
+describe('pmd-ability descriptions: written for this game', () => {
+    it('gives every ability in the table a line of whole sentences', () => {
+        const bad = entries
+            .filter(e => !/^[A-Z].*[.]$/s.test(e.description) || /\s{2}/.test(e.description))
+            .map(e => e.name);
+        expect(bad).toEqual([]);
+    });
+
+    it('uses none of the stock phrases of the transcribed text it replaced', () => {
+        const STOCK = [
+            /wielder/i,
+            /effectively useless/i,
+            /thereafter/i,
+            /every 36 turns/i,
+            /\bthis Pokémon\b/i,
+            /\bSp\. ?(Atk|Def)\b/,
+            /\bstatus (problems?|ailments?)\b/i,
+            /\bsuffers?\b/i,
+            /dole out/i,
+            /\bOHKO\b/,
+            /\bprovided (it|that)\b/i,
+            /\bnormal amount\b/i,
+            /\bin the vicinity\b/i,
+        ];
+        const hits = entries.flatMap(e =>
+            STOCK.filter(phrase => phrase.test(e.description)).map(phrase => `${e.name}: ${phrase}`),
+        );
+        expect(hits).toEqual([]);
+    });
+
+    it('says what each mechanic does, with the numbers the engine uses', () => {
+        const wrong: string[] = [];
+        for (const effect of entries) {
+            for (const phrase of promisedBy(effect.mechanic)) {
+                const ok =
+                    typeof phrase === 'string'
+                        ? effect.description.includes(phrase)
+                        : phrase.test(effect.description);
+                if (!ok) wrong.push(`${effect.name} (${effect.mechanic.kind}) lacks ${String(phrase)}`);
+            }
+        }
+        expect(wrong).toEqual([]);
+    });
+
+    it('says "no effect" only of an ability the engine declines', () => {
+        const wrong = entries
+            .filter(e => /no effect in this game/.test(e.description) !== (e.mechanic.kind === 'declined'))
+            .map(e => e.name);
+        expect(wrong).toEqual([]);
+    });
+
+    it('prints the tuned Plus / Minus scalar and Stench chance', () => {
+        for (const name of ['Plus', 'Minus']) {
+            expect(PMD_ABILITY_EFFECTS[name]?.description, name).toContain(
+                `${BALANCE.abilities.plusMinusSpecialScalar} times`,
+            );
+        }
+        expect(PMD_ABILITY_EFFECTS['Stench']?.description).toContain(`${pct(BALANCE.stenchTerrifyChance)} chance`);
+    });
+
+    it("keeps Levitate's line true to the damage calculator: a Ground move deals 1", () => {
+        // The line says Ground-type moves deal it only 1 damage, because the
+        // calculator zeroes the hit and the engine's floor makes it 1. If
+        // Levitate ever becomes a true immunity, this fails and the line (and
+        // the wiki's note) must say so.
+        const floated = calculatePMDDamage('Garchomp', 'Bronzor', 'Earthquake', {
+            attackerLevel: 50,
+            defenderAbility: 'Levitate',
+        });
+        expect(floated.damage).toEqual([1, 1]);
+        expect(PMD_ABILITY_EFFECTS['Levitate']?.description).toContain('Ground-type moves deal it only 1 damage');
+    });
+});

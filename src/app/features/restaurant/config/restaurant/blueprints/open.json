@@ -50,9 +50,9 @@
     "plants": [[1, 5]],
     "chefSpawns": [[4, 3], [8, 3], [15, 3], [19, 3]],
     "service": {
-        "seconds": 240,
-        "stars": [300, 700, 1200],
-        "starDishes": [6, 12, 18]
+        "seconds": 210,
+        "stars": [255, 600, 1030],
+        "starDishes": [5, 10, 16]
     },
     "unlockLevel": 0,
     "defaultMenu": ["apple_slices", "oran_stew", "sitrus_sizzle"]

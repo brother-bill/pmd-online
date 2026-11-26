@@ -1259,7 +1259,8 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
     switch (intent.kind) {
         case 'mv':
             chef.move = intent.d;
-            if (intent.d !== 0) chef.face = intent.d;
+            if (intent.d !== 0) chef.face = intent.f ?? intent.d;
+            else if (intent.f !== undefined) chef.face = intent.f;
             return;
         case 'ia':
             if (s.phase === 'countdown') return;

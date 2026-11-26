@@ -75,8 +75,9 @@ import EN from '../../public/i18n/en.json';
  * real request, a real answer, a real purchase.
  *
  * WHY THE PURCHASE IS NOT A NAMED PIECE. Today's stock is a date-seeded
- * roll of six to twelve furniture rows out of the catalogue (pmd-contracts'
- * `waresStockForDayKey`), so no named piece is reliably on the shelf today.
+ * roll of six to twelve furniture rows out of the catalogue, plus two set
+ * slots (pmd-contracts' `waresStockForDayKey`), so no named piece is
+ * reliably on the shelf today.
  * So the buy is "the first stocked shelf's first row", asserted against the
  * shelf's own meaning.
  *
@@ -211,8 +212,8 @@ test.describe('Sudowoodo Wares on the base, after doc 31 D1', () => {
         // follows each tab, which is what a screen reader is told changed.
         // By INDEX, not by text: a tab's textContent carries the template's
         // own whitespace, so an anchored /^Seating$/ never matches it. The
-        // day's furniture is 6–12 rows, so SOME bag shelf has something
-        // every day.
+        // day's furniture is 6–12 rows and two set slots, so SOME bag shelf
+        // has something every day.
         const wares = dialog.locator('.grid [role="gridcell"] button.icon');
         let stocked = -1;
         for (const [i, shelf] of SHELVES.entries()) {

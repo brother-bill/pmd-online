@@ -36,7 +36,9 @@
  *                furniture row with shopWeight > 0, not a mega stone, not
  *                `isCraftGated('furniture', id)`)
  *                id = item id, shelf = the furniture def's category,
- *                buyPrice / sellPrice / shopWeight = the ItemDef's
+ *                buyPrice / sellPrice / shopWeight = the ItemDef's,
+ *                set = true when any FURNITURE_SETS row lists the id
+ *                (the Wares set slots draw from these, owner 2026-11-24)
  *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
  *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
  *                buyPrice = wardrobePrice(def), sellPrice 0, shopWeight 1
@@ -46,20 +48,29 @@
  *                shopWeight 1
  *
  * Sorted by id in UTF-16 code-unit order (`<`, never `localeCompare`, which
- * is locale-dependent and treats ':' and '_' as ignorable), frozen, and only
- * wardrobe rows carry a `slot`. Every helper above is imported from the app,
+ * is locale-dependent and treats ':' and '_' as ignorable), frozen, only
+ * wardrobe rows carry a `slot` and only set-member furniture rows a `set`. Every helper above is imported from the app,
  * never restated, so a recipe or accessory added there changes this table
  * with no edit here.
+ *
+ * WHERE IT WRITES. `src/market-items.generated.ts` inside
+ * `@singularity/pmd-contracts`, found by package resolution (`packageDir`),
+ * so the generator works wherever the lib is mounted. It stays in
+ * pmd-contracts because api-time reads the table from there. Once the
+ * shared libs live in their own repositories (epic 74), every item, price,
+ * accessory or recipe change that moves this table is a pmd-shared PR with
+ * the regenerated file, plus a submodule pointer bump in each consumer
+ * (pmd-online and api-time) before either deploys it.
  *
  * Run:   pnpm run generate:market-items
  * Check: pnpm run validate:market-items   (drift guard; exits 1 on mismatch)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
 import { CRAFT_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
@@ -70,11 +81,11 @@ import {
     wardrobePrice,
     wardrobeWareId,
 } from '../src/app/shared/config/shops/shop.config.ts';
+import { packageDir } from './package-dir.ts';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const TARGET = join(
-    __dirname,
-    '../../../libs/pmd-contracts/src/market-items.generated.ts',
+    packageDir('@singularity/pmd-contracts', import.meta.url, { source: true }),
+    'src/market-items.generated.ts',
 );
 
 /**
@@ -152,10 +163,20 @@ interface WaresRow {
     kind: 'furniture' | 'wardrobe' | 'scroll';
     shelf: string;
     slot?: 'hat' | 'face' | 'neck';
+    set?: true;
     buyPrice: number;
     sellPrice: number;
     shopWeight: number;
 }
+
+/**
+ * Every furniture id a set lists (`FURNITURE_SETS`, the app's sets table).
+ * The flag is what api-time's two daily set slots draw from
+ * (docs/art/furniture-sets-2026-11, "Set slots in the daily Wares roll"),
+ * since pmd-contracts has no sets table of its own. A set added or edited
+ * there therefore moves this file and api-time's roll.
+ */
+const SET_MEMBER_IDS: ReadonlySet<string> = new Set(FURNITURE_SETS.flatMap(set => set.members));
 
 /**
  * The Wares floors, for the furniture floor's reason: each kind arrives from a
@@ -182,6 +203,7 @@ const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
             id: item.id,
             kind: 'furniture',
             shelf: def.category,
+            ...(SET_MEMBER_IDS.has(item.id) ? { set: true as const } : {}),
             buyPrice: item.buyPrice,
             sellPrice: item.sellPrice,
             shopWeight: item.shopWeight,
@@ -234,9 +256,10 @@ for (let i = 1; i < waresRows.length; i++) {
 const waresBody = waresRows
     .map(row => {
         const slot = row.slot === undefined ? '' : `slot: ${JSON.stringify(row.slot)}, `;
+        const set = row.set ? 'set: true, ' : '';
         return (
             `    { id: ${JSON.stringify(row.id)}, kind: ${JSON.stringify(row.kind)}, ` +
-            `shelf: ${JSON.stringify(row.shelf)}, ${slot}` +
+            `shelf: ${JSON.stringify(row.shelf)}, ${slot}${set}` +
             `buyPrice: ${row.buyPrice}, sellPrice: ${row.sellPrice}, shopWeight: ${row.shopWeight} },`
         );
     })
@@ -335,6 +358,8 @@ export function isVaultEligible(itemId: string): boolean {
 //              shopWeight > 0, not a mega stone, not crafted-only
 //              (isCraftGated('furniture', id)). shelf = the furniture def's
 //              category; buyPrice, sellPrice, shopWeight = the ItemDef's.
+//              set: true when a FURNITURE_SETS row (the app's sets table)
+//              lists the id; the Wares set slots draw from those rows.
 //   wardrobe   waresAccessories() minus isCraftGated('accessory', id).
 //              id = 'wardrobe:' + accessory id, shelf 'wardrobe',
 //              slot = the accessory's slot, buyPrice = its tier's
@@ -343,7 +368,8 @@ export function isVaultEligible(itemId: string): boolean {
 //              shelf 'workshop', buyPrice = BALANCE.crafting.scrollPrice,
 //              sellPrice 0, shopWeight 1.
 //
-// Sorted by id in UTF-16 code-unit order. Only wardrobe rows carry a slot.
+// Sorted by id in UTF-16 code-unit order. Only wardrobe rows carry a slot,
+// and only set-member furniture rows a set.
 
 /** One row the Wares counter can roll (#4598). */
 export interface WaresCatalogRow {
@@ -351,6 +377,8 @@ export interface WaresCatalogRow {
     kind: 'furniture' | 'wardrobe' | 'scroll';
     shelf: string;
     slot?: 'hat' | 'face' | 'neck';
+    /** A member of a live furniture set: in the pool of the day's set slots. Furniture only. */
+    set?: true;
     buyPrice: number;
     sellPrice: number;
     shopWeight: number;

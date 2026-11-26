@@ -49,3 +49,32 @@ export function setEffects(room: RoomLayout | undefined): RoomEffects[] {
         .filter(progress => progress.complete)
         .map(progress => progress.set.effects);
 }
+
+/**
+ * Each member's place in the table, built once. A piece is in at most one
+ * set (`furniture-sets.config.spec.ts` holds the table to that), so the
+ * first set that names it is its only one.
+ */
+const SET_INDEX_OF_PIECE: ReadonlyMap<string, number> = new Map(
+    FURNITURE_SETS.flatMap((set, index) => set.members.map(id => [id, index] as const)).reverse(),
+);
+
+/** The set a furniture piece belongs to, or undefined for a piece in none. */
+export function furnitureSetOf(furnitureId: string): FurnitureSetDef | undefined {
+    const index = SET_INDEX_OF_PIECE.get(furnitureId);
+    return index === undefined ? undefined : FURNITURE_SETS[index];
+}
+
+/**
+ * Orders two pieces by their sets: the table's order, a piece in no set
+ * after every set. Pieces of one set (or two pieces in none) compare equal,
+ * so the caller breaks the tie, by name, in the language it shows them in.
+ * The Bag's Furniture tab and the Wares shelves both sort with it.
+ */
+export function compareBySet(aFurnitureId: string, bFurnitureId: string): number {
+    return setRank(aFurnitureId) - setRank(bFurnitureId);
+}
+
+function setRank(furnitureId: string): number {
+    return SET_INDEX_OF_PIECE.get(furnitureId) ?? FURNITURE_SETS.length;
+}

@@ -11,7 +11,10 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   onto the camp's first 3D frame with its house already standing (never
  *   the 2D house first), and a device without WebGL2 keeps the 2D camp;
  * - the road sign takes the camp's light, so it darkens with the night;
- * - a friend plot's show home is toured in the camp's own theme;
+ * - a friend plot's show home is toured in the camp's own theme, reached
+ *   the way a player does: the road sign, its Friend plots row, the slot's
+ *   row, Tour (owner 2026-11-24: the slots are rows of the road sign's menu,
+ *   not signposts of their own);
  * - the road home fades to black and STAYS black until the square comes
  *   up, in 3D and in 2D (owner playtest 2026-11-21: the 3D camp flashed
  *   back in full for a frame after the fade). Every frame on screen is
@@ -74,10 +77,35 @@ async function meanLuminance(page: Page, at: { x: number; y: number }, half = 6)
     }, shot.toString('base64'));
 }
 
+/** Walk out of the camp by its road home, onto the square. */
+async function leaveForTheSquare(page: Page): Promise<void> {
+    const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    const hub: { x: number; y: number; w: number } = base.exits.hub;
+    const at = (await playerPos(page)) ?? base.spawn;
+    await walkIntoExit(page, hub.x + hub.w / 2 > at.x ? 'ArrowRight' : 'ArrowLeft', 'HubWorldScene');
+    await waitForPlayerControl(page);
+}
+
 test('a capable device with nothing chosen arrives on the camp in 3D, its house standing when the curtain lifts', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
+    // The curtain holds for the house's model only so long
+    // (`HOME_3D_WALK.firstFrameSettleMs`, 2.5s) and then lifts anyway: a
+    // model on a slow line lands after it, by design. The CDN's first fetch
+    // of the file on a CI runner is not this test's subject, and it is what
+    // ran past the hold in nightly run 45476858159. So one arrival goes
+    // first, with its house's model let in, and the walk home: the file is
+    // then on this worker's disk mirror (`asset-mirror-core.ts`). The
+    // arrival under test is a fresh view, which fetches and builds the model
+    // again and still has to hold the curtain until it stands.
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
+    await arriveOnSnow(page);
+    await campDrawing(page);
+    await page.waitForFunction(() => {
+        const counts = (window as any).__pmdTestApi.camp3d?.state()?.counts;
+        return !!counts?.house && !counts.houseHeld;
+    }, undefined, { timeout: 60_000 });
+    await leaveForTheSquare(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '3d' });
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBeNull();
 
@@ -187,18 +215,30 @@ test('a friend plot\'s show home is toured in the camp\'s own 3D theme', async (
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
     await arriveOnSnow(page);
     await campDrawing(page);
-    // Walk up to the first slot's sign, as the player does: stand below it
-    // and face it, then the real interact key.
-    const plot = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().anchors['plot-0'] as { x: number; y: number });
-    expect(plot, 'the Snow has a friend-plot sign').toBeTruthy();
-    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 20), plot)).toBe(true);
+    // The camp stands one signpost: no slot has a walk-up of its own.
+    const anchors = await page.evaluate(() => Object.keys((window as any).__pmdTestApi.plotBase().anchors) as string[]);
+    expect(anchors.filter(key => key.startsWith('plot-'))).toEqual([]);
+    // Walk up to the road sign, as the player does: stand below it and face
+    // it, then the real interact key, and pick the rows by keyboard.
+    const sign = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().anchors.sign as { x: number; y: number });
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 20), sign)).toBe(true);
     const interact = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.interact'].keys[0] as string);
     await page.keyboard.press('ArrowUp');
-    const dialog = page.locator('app-friend-plot-sign-dialog');
+    const choices = page.locator('.choice-list');
+    const plotsRow = choices.getByRole('button', { name: 'Friend plots', exact: true });
     await expect(async () => {
         await page.keyboard.press(interact);
-        await expect(dialog).toBeVisible({ timeout: 2_000 });
+        await expect(plotsRow).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+    await plotsRow.focus();
+    await page.keyboard.press('Enter');
+    const slotRow = choices.getByRole('button', { name: 'For sale: plot 1', exact: true });
+    await expect(slotRow).toBeVisible({ timeout: 15_000 });
+    await expect(choices.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+    await slotRow.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.locator('app-friend-plot-sign-dialog');
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
     await dialog.getByRole('button', { name: 'Tour the show home', exact: true }).click();
 
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene', undefined, { timeout: 60_000 });

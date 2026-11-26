@@ -65,7 +65,7 @@ The contract, relay and client tickets come from #4189._
   keep P2P parties.
 - **Strangers see pseudonyms, not team names.** The server overwrites
   `presence.name` with the ticket's pseudonym. This follows the owner's
-  2026-09-22 rule in `libs/pmd-contracts/src/pseudonym.ts`.
+  2026-09-22 rule in `libs/pmd-shared/pmd-contracts/src/pseudonym.ts`.
 - **Hosting:** one replica on a cluster node in the EU, `world.pmd-online.com`
   through Cloudflare Tunnel. It needs no new server. The US API server has
   no room for it (§3.3).
@@ -132,7 +132,7 @@ times by its sender. **Decision: a WebSocket relay.**
 | Auth | Local | A ticket (§8), the `sse-token` pattern |
 
 **Decision: `apps/pmd-world`, in-tree in singularity, as an app of its own.**
-It is not a new submodule. It sits next to `libs/pmd-contracts`, whose wire
+It is not a new submodule. It sits next to `libs/pmd-shared/pmd-contracts`, whose wire
 contract it shares with the client, and a submodule would add a pointer-bump
 ceremony to every protocol change. It is plain Node 22 + `ws` + zod, and has
 no NestJS: there is no database, no DI need, and `pnpm new:api` does not
@@ -814,7 +814,7 @@ or Team Talk needs.
 
 ## §9 Names
 
-`libs/pmd-contracts/src/pseudonym.ts` (owner, 2026-09-22) is the rule: on
+`libs/pmd-shared/pmd-contracts/src/pseudonym.ts` (owner, 2026-09-22) is the rule: on
 every surface another player can read, a player is `Brave Charizard #4821`,
 never something they typed. In the world, the server **overwrites
 `presence.name` with the ticket's `alias`**, so ghosts, the chat log, bubbles
@@ -1046,7 +1046,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | Reload mid-dungeon | Back in the party's run (today's rejoin), world away. At the run's end, back in Zosma | §7a.6 |
 | A guest (no account) in a party with Zosma members | The guest sees party-mates as party ghosts, and strangers never see the guest | Guests cannot hold a world ticket (§8). Their party works as today |
 
-## §13 The wire (the contract, `libs/pmd-contracts/src/world.ts`)
+## §13 The wire (the contract, `libs/pmd-shared/pmd-contracts/src/world.ts`)
 
 Every frame is a JSON text frame, zod-validated on both ends,
 `WORLD_PROTOCOL_VERSION = 2`. It was 1 until doc 73 phase P

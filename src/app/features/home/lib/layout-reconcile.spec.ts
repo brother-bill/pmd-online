@@ -2,7 +2,7 @@ import * as registry from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { ObjectFrameType } from '../../../shared/types/dungeon-object-types';
 import { reconcileRooms } from './layout-reconcile';
-import { EXTERIOR_ID, slotCap } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, LAYOUT_RULES_VERSION, PERCH_RULES, slotCap } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 const stubId = (id: string): string => `reconcile-test-${id}`;
@@ -287,6 +287,102 @@ describe('reconcileRooms', () => {
             const result = reconcileRooms([room([left, flush, over])], 1);
             expect(result.rooms[0].placed).toEqual([left, flush]);
             expect(result.evicted).toEqual([over]);
+        });
+    });
+
+    describe('small decor on a top (#4859, perch rows)', () => {
+        const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+        const onTop: PlacedItem = {
+            instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 3, y: 3, rot: 0, layer: 'surface', rules: PERCH_RULES,
+        };
+        const onFloor: PlacedItem = { instanceId: 'doll_eevee-3', furnitureId: 'doll_eevee', x: 5, y: 3, rot: 0, layer: 'object' };
+
+        it('keeps a perched doll where it stands, untouched', () => {
+            const rooms = [room([table, onTop, onFloor])];
+            const snapshot = JSON.stringify(rooms);
+            const result = reconcileRooms(rooms, 1);
+            expect(result.evicted).toEqual([]);
+            expect(result.rooms).toBe(rooms);
+            expect(JSON.stringify(result.rooms)).toBe(snapshot);
+        });
+
+        it('leaves an old save with a doll on the floor exactly as it was', () => {
+            const rooms = [room([table, onFloor])];
+            const result = reconcileRooms(rooms, 1);
+            expect(result.rooms).toBe(rooms);
+            expect(result.rooms[0].placed[1]).toBe(onFloor);
+            expect(result.evicted).toEqual([]);
+        });
+
+        it('returns a perched doll with no top under it to storage, as any surface piece', () => {
+            const result = reconcileRooms([room([onTop, onFloor])], 1);
+            expect(result.evicted).toEqual([onTop]);
+            expect(result.rooms[0].placed).toEqual([onFloor]);
+        });
+    });
+
+    describe('rows from newer placement rules (#4859)', () => {
+        const newer = LAYOUT_RULES_VERSION + 1;
+        /** A row a later build wrote: fields this build has never heard of, a height, its own layer. */
+        const future = (instanceId: string, x: number, y: number, overrides: Partial<PlacedItem> = {}): PlacedItem => ({
+            ...item(instanceId, x, y, overrides),
+            rules: newer, z: 1.25, tilt: 12,
+        } as PlacedItem);
+
+        it('passes a row this build would evict through untouched, in its place', () => {
+            // A surface piece with no host: `needs-surface` today, so the control evicts it.
+            const loose = item('loose', 2, 2, { furnitureId: 'surface', layer: 'surface' });
+            expect(reconcileRooms([room([loose])], 1).evicted).toEqual([loose]);
+
+            const before = item('before', 0, 1);
+            const vase = future('vase', 2, 2, { furnitureId: 'surface', layer: 'surface' });
+            const after = item('after', 4, 1);
+            const rooms = [room([before, vase, after])];
+            const snapshot = JSON.stringify(rooms);
+            const result = reconcileRooms(rooms, 1);
+            expect(result.evicted).toEqual([]);
+            expect(result.rooms).toBe(rooms);
+            expect(JSON.stringify(result.rooms)).toBe(snapshot);
+        });
+
+        it('keeps the row, in save order, when another row in its room is evicted or turned', () => {
+            const vase = future('vase', 2, 2, { furnitureId: 'surface', layer: 'surface' });
+            const outside = item('outside', -1, 1);
+            const turned = item('turned', 4, 1, { rot: 3, heading: 0 });
+            const result = reconcileRooms([room([outside, vase, turned])], 1);
+            expect(result.evicted).toEqual([outside]);
+            expect(result.rooms[0].placed).toEqual([vase, { ...turned, rot: 0 }]);
+            expect(result.rooms[0].placed[0]).toBe(vase);
+        });
+
+        it('never turns it, even off a turn this build has no art for', () => {
+            stub('one-way', { rotations: 1 });
+            const turned = future('turned', 2, 2, { furnitureId: 'one-way', rot: 2, heading: 200 });
+            const rooms = [room([turned])];
+            expect(reconcileRooms(rooms, 1).rooms).toBe(rooms);
+        });
+
+        it('does not count it against the room: its cells or its slot', () => {
+            // On the same cell as a today's piece, and the today's piece stays.
+            const vase = future('vase', 2, 2);
+            const lamp = item('lamp', 2, 2);
+            expect(reconcileRooms([room([vase, lamp])], 1).evicted).toEqual([]);
+
+            // A full room of today's rugs, plus newer rows: none of them takes a slot.
+            const rugs = Array.from({ length: slotCap(0, false) }, (_, i) =>
+                item(`rug-${i}`, i % 8, 1 + Math.floor(i / 8), { furnitureId: 'rug', layer: 'rug' }));
+            const extra = [future('extra-0', 0, 4), future('extra-1', 1, 4)];
+            const rooms = [room([extra[0], ...rugs, extra[1]])];
+            const result = reconcileRooms(rooms, 0);
+            expect(result.evicted).toEqual([]);
+            expect(result.rooms).toBe(rooms);
+        });
+
+        it('judges a row stamped with these rules, or a malformed stamp, like any other', () => {
+            for (const rules of [LAYOUT_RULES_VERSION, 0, Number.NaN, '2' as never]) {
+                const loose = item('loose', 2, 2, { furnitureId: 'surface', layer: 'surface', rules });
+                expect(reconcileRooms([room([loose])], 1).evicted).toEqual([loose]);
+            }
         });
     });
 });

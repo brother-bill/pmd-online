@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { gradeColour, type StageGradeValue } from './stage-grade';
+
 /**
  * How a flat picture standing in a 3D view is lit, so a card and a model
  * side by side read as one scene: the standing cards (Lambert, lit by the
@@ -31,8 +33,10 @@ import * as THREE from 'three';
  *   so a billboard can take the sun's shadow map on it alone, as three
  *   does. `roundCardShading` puts the same phase into a Lambert card's own
  *   program, so a standing card and a billboard are lit alike.
- * - Tone mapping and exposure are the renderer's for both: the billboard
- *   ends in three's own `tonemapping_fragment` and `colorspace_fragment`.
+ * - Tone mapping, exposure and the time of day's grade are the renderer's
+ *   for both: the billboard ends in three's own `tonemapping_fragment` and
+ *   `colorspace_fragment`, and the grade is in that curve
+ *   (`stage-grade.ts`). `acesFilmic` is its CPU twin.
  */
 
 /**
@@ -163,11 +167,14 @@ export function luminance(colour: THREE.Color): number {
 }
 
 /**
- * three's `ACESFilmicToneMapping` (its GLSL, term for term) on one linear
- * colour, exposure included, into `out`: what both a card and a model are
- * drawn through in the camp.
+ * The stage's tone curve on one linear colour, into `out`: three's
+ * `ACESFilmicToneMapping` (its GLSL, term for term), exposure included,
+ * then the time of day's grade (`stage-grade.ts`'s `gradeColour`, the CPU
+ * twin of the graded `CustomToneMapping`) when one is given. What both a
+ * card and a model are drawn through in the camp and the room; without a
+ * grade, plain ACES.
  */
-export function acesFilmic(colour: THREE.Color, exposure: number, out = new THREE.Color()): THREE.Color {
+export function acesFilmic(colour: THREE.Color, exposure: number, grade: StageGradeValue | null = null, out = new THREE.Color()): THREE.Color {
     const k = exposure / 0.6;
     const r = colour.r * k, g = colour.g * k, b = colour.b * k;
     // ACESInputMat (column-major in the GLSL).
@@ -177,11 +184,12 @@ export function acesFilmic(colour: THREE.Color, exposure: number, out = new THRE
     const fit = (v: number) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
     const fr = fit(ir), fg = fit(ig), fb = fit(ib);
     const clamp = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
-    return out.setRGB(
+    out.setRGB(
         clamp(1.60475 * fr - 0.53108 * fg - 0.07367 * fb),
         clamp(-0.10208 * fr + 1.10813 * fg - 0.00605 * fb),
         clamp(-0.00327 * fr - 0.07276 * fg + 1.07602 * fb),
     );
+    return grade ? gradeColour(out, grade, out) : out;
 }
 
 /**

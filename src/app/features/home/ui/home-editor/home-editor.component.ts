@@ -25,6 +25,7 @@ import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service'
 import { HomeEditorControlsHintService } from '../../services/home-editor-controls-hint.service';
 import type { CatalogueRow } from '../../services/home-editor.store';
 import type { FurnitureSetProgress } from '../../lib/furniture-sets';
+import { furnitureSetOf } from '../../lib/furniture-sets';
 import { flowerEditorThumb } from '../../lib/flower-strip';
 import type { FlowerEditorThumb } from '../../lib/flower-strip';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
@@ -473,6 +474,15 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                                     <span class="row-held">
                                         {{ t('story.home.editor.in-hand') }}
                                     </span>
+                                    }
+                                    <!-- The set the piece belongs to, in
+                                         words (#4820 part 5): the rows are
+                                         grouped by set, and this is what
+                                         says where one group ends. Last, so
+                                         a long set name pans rather than
+                                         pushing the in-hand badge off. -->
+                                    @if (rowSetName(row); as setName) {
+                                    <span class="row-set" appAutoScrollLine>{{ setName }}</span>
                                     }
                                 </span>
                             </span>
@@ -1184,6 +1194,18 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 padding: 0 3px;
             }
 
+            /* The piece's set, in words. It takes what is left of the line
+               and pans (appAutoScrollLine), like a set's detail line on the
+               Sets tab, so the row keeps its one stride. */
+            .row-set {
+                flex: 1 1 auto;
+                min-width: 0;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+                white-space: nowrap;
+                color: rgba(255, 255, 255, 0.7);
+            }
+
             /* "no art yet", in words. A badge rather than a tint, because a
                state carried by colour alone is 1.4.1 — and because the tint
                IS the piece's own colour here, so there is no spare one. */
@@ -1826,8 +1848,9 @@ export class HomeEditorComponent {
         });
 
         // The docked copy exists only while the 3D view is up, so its first
-        // run IS the switch: a piece in hand that 3D draws nothing for goes
-        // back (#4720), and the store's line says why in this copy's live
+        // run IS the switch: a palette piece in hand that 3D draws nothing
+        // for goes back (#4720; a lifted one stays in hand, to be moved or
+        // stored by its cells), and the store's line says why in this copy's live
         // region. It reads the hand and the save, so a piece taken here
         // (a Sets row's "yes") or a save landing after the switch asks again.
         effect(() => {
@@ -2522,7 +2545,8 @@ export class HomeEditorComponent {
      * — and, for a row with no art yet, the same words the badge shows. An
      * `aria-label` REPLACES the row's inner text for a screen reader, so a
      * state that lives only in the badge would be a state only sighted
-     * players get.
+     * players get. The piece's set comes last, in the same words the meta
+     * line shows, so the name still leads (#4820 part 5).
      */
     protected rowLabel(row: CatalogueRow): string {
         const label = this.t('story.home.editor.row-label', {
@@ -2530,9 +2554,16 @@ export class HomeEditorComponent {
             layer: this.layerLabel(row.def.layer),
             count: String(row.owned),
         });
-        return this.isArtPending(row)
-            ? `${label}, ${this.t('story.home.editor.art-pending')}`
-            : label;
+        // The art badge's comma predates the set; it stays where it was.
+        const named = this.isArtPending(row) ? `${label}, ${this.t('story.home.editor.art-pending')}` : label;
+        const setName = this.rowSetName(row);
+        return setName ? `${named}${this.t('story.home.editor.sets.separator')}${setName}` : named;
+    }
+
+    /** "Woodland Cottage set", or null for a piece in no set (#4820 part 5). */
+    protected rowSetName(row: CatalogueRow): string | null {
+        const set = furnitureSetOf(row.furnitureId);
+        return set ? this.t('story.home.editor.row-set', { set: this.t(set.nameKey) }) : null;
     }
 
     /** "3 / 4": distinct members placed, against what completes the set. */

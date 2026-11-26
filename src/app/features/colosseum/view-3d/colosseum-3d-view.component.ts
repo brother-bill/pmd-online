@@ -71,6 +71,7 @@ export class Colosseum3dViewComponent {
     private readonly overlay = viewChild.required<ElementRef<HTMLCanvasElement>>('overlay');
     private readonly park = new PhaserLoopPark();
     private scene: Colosseum3dScene | null = null;
+    private uninstallProbe: () => void = () => undefined;
 
     protected readonly label = computed(() => {
         const value = this.trans.instant('story.colosseum.view.canvas');
@@ -133,10 +134,13 @@ export class Colosseum3dViewComponent {
         this.park.simulate(source.scene.game, { hideCanvas: true });
         this.fit();
         this.scene.start();
+        this.uninstallProbe = this.installProbe();
         return true;
     }
 
     private stop(): void {
+        this.uninstallProbe();
+        this.uninstallProbe = () => undefined;
         this.scene?.dispose();
         this.scene = null;
         this.park.wake();
@@ -203,6 +207,24 @@ export class Colosseum3dViewComponent {
         const tile = { x: Math.floor(hit.x) - pit.x, y: Math.floor(hit.z) - pit.y };
         if (down) this.placement.click(tile);
         else this.placement.hover(tile);
+    }
+
+    /**
+     * `__pmdTestApi.colosseum3d`, where the test API is (debugHooks, the dev
+     * server): the frames drawn, the quality, and doc 79's look switches
+     * (`colosseum-3d-probe.ts`, a dynamic import no player fetches).
+     */
+    private installProbe(): () => void {
+        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
+        if (!api) return () => undefined;
+        const probe = {
+            state: () => ({ frames: this.scene?.['frameNo'] ?? 0, quality: this.quality(), stats: this.scene?.stats() ?? null }),
+            look: async () => (await import('./colosseum-3d-probe')).colosseumLook(this.scene),
+        };
+        api['colosseum3d'] = probe;
+        return () => {
+            if (api['colosseum3d'] === probe) delete api['colosseum3d'];
+        };
     }
 
     /** The probe's numbers, on the host element (read by the frame-time probe). */

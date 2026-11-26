@@ -65,10 +65,10 @@ const BUILD_TIMEOUT_MS = 10 * 60_000;
 const APP_ROOT = path.resolve(__dirname, '../..');
 
 /** What `pnpm run e2e:build:community` writes: `e2e-build.mjs`'s `COMMUNITY_E2E_DIST`. */
-const COMMUNITY_E2E_DIST = path.resolve(APP_ROOT, '../../dist/apps/pmd-online-community-e2e/browser');
+const COMMUNITY_E2E_DIST = path.resolve(APP_ROOT, 'dist/apps/pmd-online-community-e2e/browser');
 
 /** The suite's own build: `e2e-build.mjs`'s `E2E_DIST`. */
-const E2E_DIST = path.resolve(APP_ROOT, '../../dist/apps/pmd-online-e2e/browser');
+const E2E_DIST = path.resolve(APP_ROOT, 'dist/apps/pmd-online-e2e/browser');
 
 /** How long the server child may take to say it is listening. */
 const SERVER_START_MS = 30_000;

@@ -7,10 +7,13 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import {
     furniture3dCoverage,
     furniture3dCoverageCounts,
+    hiddenIn3dRow,
     missingModel,
+    verdictAwaitsFile,
     type Furniture3dCoverageRow,
     type Furniture3dDraw,
     type Furniture3dPicture,
+    type Furniture3dVerdict,
 } from '../../../home/lib/furniture-3d-coverage';
 import { DebugToolsService } from '../../services/debug-tools.service';
 import { openModelViewer } from '../../services/open-model-viewer';
@@ -27,6 +30,13 @@ import { openModelViewer } from '../../services/open-model-viewer';
  * keyboard and the pad walk the list (the hub scrolls to the focused one)
  * and a press opens that row's slots under it: each file it would read, and
  * a bed's stages one by one.
+ *
+ * A floor, rug or wall row says its verdict in each place instead
+ * (`Furniture3dVerdict`, #4720): a flat picture, a wall panel of its depth
+ * class, a model (awaiting its file, with the slot that stands meanwhile)
+ * or hidden in 3D, whose reason its open row gives. The two filters each
+ * add their rows to the list ("Missing a model only", "Hidden in 3D only":
+ * the rows the owner must decide on); with neither, every row shows.
  */
 
 /** The picture kinds' words. */
@@ -43,6 +53,12 @@ const BED_KEY = {
     crop: 'devTools.furniture3d.bed.crop',
 } as const;
 
+const PANEL_KEY = {
+    thin: 'devTools.furniture3d.verdict.panelThin',
+    framed: 'devTools.furniture3d.verdict.panelFramed',
+    relief: 'devTools.furniture3d.verdict.panelRelief',
+} as const;
+
 const PLACE_KEY = {
     room: 'devTools.furniture3d.place.room',
     roomViaYard: 'devTools.furniture3d.place.roomViaYard',
@@ -57,6 +73,7 @@ const PLACE_KEY = {
     template: `
         <div class="f3d-panel" role="group" [attr.aria-label]="t('devTools.furniture3d.group')">
             <p class="count" data-testid="dev-f3d-count" aria-live="polite">{{ countLine() }}</p>
+            <p class="count" data-testid="dev-f3d-verdicts">{{ verdictLine }}</p>
             <button
                 type="button"
                 libGameBtn
@@ -76,6 +93,15 @@ const PLACE_KEY = {
                         [checked]="missingOnly()"
                         (change)="onMissingOnly($event)" />
                     <span>{{ t('devTools.furniture3d.missingOnly') }}</span>
+                </label>
+                <label libGameChoice class="toggle-row">
+                    <input
+                        type="checkbox"
+                        libGameCheckbox
+                        data-testid="dev-f3d-hidden"
+                        [checked]="hiddenOnly()"
+                        (change)="onHiddenOnly($event)" />
+                    <span>{{ t('devTools.furniture3d.hiddenOnly') }}</span>
                 </label>
                 <ul id="dev-f3d-list" class="rows" data-testid="dev-f3d-list" [attr.aria-label]="t('devTools.furniture3d.list')">
                     @for (row of shown(); track row.id) {
@@ -174,9 +200,15 @@ export class DebugFurniture3dPanelComponent {
 
     protected readonly open = signal(false);
     protected readonly missingOnly = signal(false);
+    protected readonly hiddenOnly = signal(false);
     protected readonly selected = signal<string | null>(null);
 
-    protected readonly shown = computed(() => (this.missingOnly() ? this.rows.filter(missingModel) : this.rows));
+    /** Each filter on adds its rows; with none on, every row. */
+    protected readonly shown = computed(() => {
+        const filters = [this.missingOnly() ? missingModel : null, this.hiddenOnly() ? hiddenIn3dRow : null]
+            .filter((filter): filter is (row: Furniture3dCoverageRow) => boolean => filter !== null);
+        return filters.length ? this.rows.filter(row => filters.some(filter => filter(row))) : this.rows;
+    });
 
     protected readonly countLine = computed(() =>
         this.t('devTools.furniture3d.count', {
@@ -190,6 +222,16 @@ export class DebugFurniture3dPanelComponent {
         }),
     );
 
+    /** The floor, rug and wall rows by verdict; fixed for the build, as the rows are. */
+    protected readonly verdictLine = this.t('devTools.furniture3d.verdicts', {
+        rows: this.counts.verdictRows,
+        flat: this.counts.verdicts.flat,
+        panel: this.counts.verdicts.panel,
+        model: this.counts.verdicts.model,
+        awaiting: this.counts.verdictModelAwaiting,
+        hidden: this.counts.verdicts.hidden,
+    });
+
     protected t(key: string, params?: Record<string, unknown>): string {
         return this.translations.instant(key, params) as string;
     }
@@ -198,18 +240,27 @@ export class DebugFurniture3dPanelComponent {
         this.missingOnly.set((event.target as HTMLInputElement).checked);
     }
 
+    protected onHiddenOnly(event: Event): void {
+        this.hiddenOnly.set((event.target as HTMLInputElement).checked);
+    }
+
     protected select(id: string): void {
         this.selected.set(this.selected() === id ? null : id);
     }
 
-    /** The model slots a row stands as, each once: a room or yard slot, or a bed's stages. */
+    /** The model slots a row stands as, each once: a room or yard slot, a bed's stages, a flat row's own and its meanwhile. */
     protected modelIds(row: Furniture3dCoverageRow): string[] {
         const ids = [row.room, row.yard].flatMap(draw => {
             if (draw.kind === 'model' || draw.kind === 'model-pending') return [draw.modelId];
             if (draw.kind === 'garden') return draw.stages.map(stage => stage.modelId);
             return [];
         });
-        return [...new Set(ids)];
+        const flat = [row.verdict.room, row.verdict.yard].flatMap(verdict =>
+            verdict?.kind === 'model' && !verdict.bed
+                ? [...verdict.slots.map(slot => slot.modelId), ...(verdict.meanwhile ? [verdict.meanwhile.modelId] : [])]
+                : [],
+        );
+        return [...new Set([...flat, ...ids])];
     }
 
     /** That slot in the model viewer; the hub steps aside for it. */
@@ -226,9 +277,29 @@ export class DebugFurniture3dPanelComponent {
     protected line(row: Furniture3dCoverageRow): string {
         return this.t(row.emissive ? 'devTools.furniture3d.rowGlows' : 'devTools.furniture3d.row', {
             name: this.name(row),
-            room: this.draw(row.room),
-            yard: this.draw(row.yard),
+            room: this.place(row.room, row.verdict.room),
+            yard: this.place(row.yard, row.verdict.yard),
         });
+    }
+
+    /** One place, short: a floor, rug or wall row's verdict, any other row's draw. */
+    private place(draw: Furniture3dDraw, verdict: Furniture3dVerdict | null): string {
+        switch (verdict?.kind) {
+            case 'flat':
+                return this.t(verdict.slanted ? 'devTools.furniture3d.verdict.flatSlanted' : 'devTools.furniture3d.verdict.flat');
+            case 'panel':
+                return this.t(PANEL_KEY[verdict.depth]);
+            case 'hidden':
+                return this.t('devTools.furniture3d.verdict.hidden');
+            case 'model':
+                // A bed says its stages, and a shipped model what it is (tiered or not), as any row's.
+                if (verdict.bed || !verdictAwaitsFile(verdict)) return this.draw(draw);
+                return verdict.meanwhile?.shipped
+                    ? this.t('devTools.furniture3d.verdict.modelAwaitingMeanwhile', { id: verdict.meanwhile.modelId })
+                    : this.t('devTools.furniture3d.verdict.modelAwaiting');
+            default:
+                return this.draw(draw);
+        }
     }
 
     /** One place's draw, short. */
@@ -255,11 +326,35 @@ export class DebugFurniture3dPanelComponent {
 
     /** The open row's lines: each place's slot and file, a bed's stages one by one. */
     protected details(row: Furniture3dCoverageRow): string[] {
-        return [...this.placeDetails(row.room, 'room'), ...this.placeDetails(row.yard, 'yard')];
+        return [
+            ...this.placeDetails(row.room, row.verdict.room, 'room'),
+            ...this.placeDetails(row.yard, row.verdict.yard, 'yard'),
+        ];
     }
 
-    private placeDetails(draw: Furniture3dDraw, where: 'room' | 'yard'): string[] {
+    private placeDetails(draw: Furniture3dDraw, verdict: Furniture3dVerdict | null, where: 'room' | 'yard'): string[] {
         const place = this.t(where === 'room' && 'slot' in draw && draw.slot === 'yard' ? PLACE_KEY.roomViaYard : PLACE_KEY[where]);
+        if (verdict?.kind === 'hidden') {
+            return [this.t('devTools.furniture3d.detail.hidden', { place, reason: verdict.reason })];
+        }
+        if (verdict?.kind === 'model' && !verdict.bed) {
+            // A flat row's own slot, the slot named to stand meanwhile, and never its picture.
+            const tiered = draw.kind === 'model' && draw.tiered;
+            const lines = verdict.slots.map(slot => this.t('devTools.furniture3d.detail.slot', {
+                place,
+                id: slot.modelId,
+                status: this.status(slot.shipped, tiered && draw.modelId === slot.modelId),
+            }));
+            if (verdict.meanwhile) {
+                lines.push(this.t('devTools.furniture3d.detail.meanwhileSlot', {
+                    place,
+                    id: verdict.meanwhile.modelId,
+                    status: this.status(verdict.meanwhile.shipped, tiered && draw.modelId === verdict.meanwhile.modelId),
+                }));
+            }
+            if (draw.kind !== 'model') lines.push(this.t('devTools.furniture3d.detail.nothingMeanwhile'));
+            return lines;
+        }
         switch (draw.kind) {
             case 'model':
             case 'model-pending': {
@@ -282,8 +377,13 @@ export class DebugFurniture3dPanelComponent {
                     this.t('devTools.furniture3d.detail.meanwhile', { picture: this.picture(draw.meanwhile) }),
                 ];
             default:
-                return [this.t('devTools.furniture3d.detail.draw', { place, draw: this.draw(draw) })];
+                return [this.t('devTools.furniture3d.detail.draw', { place, draw: this.place(draw, verdict) })];
         }
+    }
+
+    private status(shipped: boolean, tiered: boolean): string {
+        if (!shipped) return this.t('devTools.furniture3d.status.placeholder');
+        return this.t(tiered ? 'devTools.furniture3d.status.shippedTiered' : 'devTools.furniture3d.status.shipped');
     }
 
     private picture(kind: Furniture3dPicture): string {

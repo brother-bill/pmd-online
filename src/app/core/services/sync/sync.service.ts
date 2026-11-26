@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     DEFAULT_SAVE_SLOT,
@@ -8,11 +9,11 @@ import {
     isSaveSizeRefusal,
     parseSaveSlot,
     serializedSaveBytes,
+    pmdDaily,
+    pmdSave,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { PmdDailyService, PmdSaveService } from '@singularity/contracts/angular';
-import type { PmdPutSaveRequest } from '@singularity/contracts/angular';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
@@ -42,7 +43,7 @@ import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { isAccountMismatch, isOtherAccount } from './save-account';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { parsedBy } from '../../../shared/lib/http/pmd-request';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
@@ -194,10 +195,8 @@ export class SyncService {
     private readonly db = inject(DatabaseService);
     private readonly save = inject(SaveService);
     private readonly auth = inject(PmdAuthService);
-    /** api-time's `/pmd/save`, through the generated client. */
-    private readonly saveApi = inject(PmdSaveService);
-    /** api-time's `/pmd/board/complete`. */
-    private readonly dailyApi = inject(PmdDailyService);
+    /** api-time's `/pmd/save` and `/pmd/board/complete`, through their route definitions (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
     private readonly unlocks = inject(UnlockLedgerService);
     private readonly notices = inject(TransferNoticeService);
     private readonly pushed = inject(SavePushedEvents);
@@ -461,7 +460,7 @@ export class SyncService {
             ]);
 
         // NOTE (doc 19 §1): `pmdTownRecords` is deliberately NOT in the blob
-        // yet. The blob's Zod schema lives in `libs/pmd-contracts`, which is
+        // yet. The blob's Zod schema lives in `libs/pmd-shared/pmd-contracts`, which is
         // the superproject repo rather than this submodule, and zod strips
         // unknown keys (doc 21 §3.6 / M-A) so smuggling the field through
         // would silently drop it. Play-Yard tickets are therefore local-only
@@ -606,18 +605,11 @@ export class SyncService {
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
             if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
-            const res = await pmdCall(
-                context => this.saveApi.pmdPutSave(
-                    // The blob passed the contract's own schema in
-                    // `buildSaveBlob`. The generated model is that schema's
-                    // OpenAPI view, whose enums TypeScript reads as nominal
-                    // (`schemaVersion`), so the zod type needs the cast.
-                    { pmdPutSaveRequest: payload as PmdPutSaveRequest, fork: options.fork ? 'true' : undefined },
-                    'response',
-                    false,
-                    { context },
-                ),
-                { timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
+            const res = await pmdRoute(
+                pmdSave.pmdPutSave,
+                // The blob passed the contract's own schema in `buildSaveBlob`.
+                { body: payload, query: { fork: options.fork ? 'true' : undefined } },
+                { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
             );
             if (res.status !== null && isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
             if (!res.ok && res.status === 409) {
@@ -762,12 +754,13 @@ export class SyncService {
             const slot = this.slot === DEFAULT_SAVE_SLOT ? undefined : (String(this.slot) as '1' | '2');
             // Asked as this account; an answer about another is not ours.
             const askedAs = this.userId();
-            const res = await pmdCall(
-                context => this.saveApi.pmdGetSave({ slot }, 'response', false, { context }),
+            const res = await pmdRoute(
+                pmdSave.pmdGetSave,
+                { query: { slot } },
                 // An answer that is not a JSON object (a 2xx with no body, or
                 // an edge's page) says nothing about the cloud save, so it is
                 // no answer: never read as "no save", which would push.
-                { schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.pullTimeoutMs, session: this.auth },
+                { http: this.http, schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.pullTimeoutMs, session: this.auth },
             );
             if (!res.ok) return null;
             const body = res.data as { blob?: unknown };
@@ -1485,14 +1478,10 @@ export class SyncService {
      */
     async completeBoardMission(boardDate: string, missionId: string): Promise<BoardCompletionOutcome> {
         if (!this.auth.isSignedIn() || !boardDate) return { kind: 'unsent' };
-        const res = await pmdCall(
-            context => this.dailyApi.pmdCompleteBoardMission(
-                { pmdCompleteBoardMissionRequest: { boardDate, missionId } },
-                'response',
-                false,
-                { context },
-            ),
-            { timeoutMs: BOARD.completeTimeoutMs, session: this.auth },
+        const res = await pmdRoute(
+            pmdDaily.pmdCompleteBoardMission,
+            { body: { boardDate, missionId } },
+            { http: this.http, timeoutMs: BOARD.completeTimeoutMs, session: this.auth },
         );
         // No answer at all (offline, timed out): an offline claim.
         if (res.status === null) return { kind: 'unsent' };

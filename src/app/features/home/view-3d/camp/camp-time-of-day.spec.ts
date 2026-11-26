@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import {
     asCampTimeBlend,
     campTimeAtMinute,
@@ -93,7 +94,7 @@ describe('the blend helpers', () => {
     });
 
     it('mixes a per-row number by the blend', () => {
-        expect(mixByTime(CAMP_3D.fire.timeFactor, campTimeBlend('night'))).toBe(CAMP_3D.fire.timeFactor.night);
+        expect(mixByTime(CAMP_3D_VFX.fire.timeFactor, campTimeBlend('night'))).toBe(CAMP_3D_VFX.fire.timeFactor.night);
         expect(mixByTime({ day: 0, golden: 1, night: 3 }, { day: 0.5, golden: 0.25, night: 0.25 })).toBeCloseTo(1, 9);
     });
 });

@@ -1,5 +1,5 @@
 {
-    "extends": "../../tsconfig.angular.json",
+    "compileOnSave": false,
     "files": [],
     "include": [],
     "references": [
@@ -14,40 +14,55 @@
         }
     ],
     "compilerOptions": {
+        "rootDir": ".",
+        "sourceMap": true,
+        "declaration": true,
+        "declarationMap": true,
+        "moduleResolution": "bundler",
+        "experimentalDecorators": true,
+        "importHelpers": true,
+        "target": "es2022",
+        "module": "esnext",
+        "lib": ["es2022", "dom", "DOM.Iterable"],
+        "skipLibCheck": true,
+        "skipDefaultLibCheck": true,
+        "isolatedModules": true,
+        "strict": true,
+        "noImplicitOverride": true,
+        "noPropertyAccessFromIndexSignature": true,
+        "noImplicitReturns": true,
+        "noFallthroughCasesInSwitch": true,
+        "forceConsistentCasingInFileNames": true,
+        "esModuleInterop": true,
+        "baseUrl": ".",
         "paths": {
-            "@singularity/contracts": [
-                "libs/contracts/src/index.ts"
-            ],
-            "@singularity/contracts/angular": [
-                "libs/contracts/generated/angular/index.ts"
-            ],
-            "@singularity/contracts/category-keys": [
-                "libs/contracts/src/category-keys.ts"
-            ],
-            "@singularity/contracts/assistant-tools": [
-                "libs/contracts/src/assistant-tools.ts"
-            ],
             "@singularity/pmd-contracts": [
-                "libs/pmd-contracts/src/index.ts"
+                "libs/pmd-shared/pmd-contracts/src/index.ts"
             ],
             "@singularity/http-contract": [
-                "libs/http-contract/src/index.ts"
+                "libs/kit/http-contract/src/index.ts"
+            ],
+            "@singularity/auth-contract": [
+                "libs/kit/auth-contract/src/index.ts"
             ],
             "@singularity/ngx-auth": [
-                "libs/ngx-auth/src/index.ts"
+                "libs/kit/ngx-auth/src/index.ts"
             ],
             "@singularity/ngx-ui": [
-                "libs/ngx-ui/src/index.ts"
+                "libs/kit/ngx-ui/src/index.ts"
             ],
             "@singularity/ngx-ui/styles": [
-                "libs/ngx-ui/src/lib/styles/index.scss"
+                "libs/kit/ngx-ui/src/lib/styles/index.scss"
             ],
             "@singularity/ngx-utils": [
-                "libs/ngx-utils/src/index.ts"
-            ],
-            "@singularity/contracts/analytics-events": [
-                "libs/contracts/src/analytics-events.ts"
+                "libs/kit/ngx-utils/src/index.ts"
             ]
         }
+    },
+    "angularCompilerOptions": {
+        "enableI18nLegacyMessageIdFormat": false,
+        "strictInjectionParameters": true,
+        "strictInputAccessModifiers": true,
+        "strictTemplates": true
     }
 }

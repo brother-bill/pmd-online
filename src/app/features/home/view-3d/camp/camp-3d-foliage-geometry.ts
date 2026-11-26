@@ -2,6 +2,8 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import type { CampBiomeClumps, CampBiomeHedge } from '../../config/camp-biome.config';
+import type { CampWorld } from './camp-world';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 /**
@@ -16,11 +18,13 @@ import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
  *   SPHERIZED toward the canopy's centre, so it shades as one soft volume.
  * - **Conifers**: 7–8 tiers of drooping leaf petals in two staggered
  *   rings, normals blended halfway to up.
- * - **Bushes** (and the shrubs) are small canopies built as rounded
- *   masses (owner 2026-11-23: no hard jagged silhouettes, `BUSH_CANOPY`):
- *   fuller cores, fewer leaf cards hugging them, cut out of the ROUND leaf
- *   texture, normals bent out from the canopy's heart, dark inside to light
- *   outside, darkest at the foot. **Grass** 12-blade tufts with up normals
+ * - **Bushes** (and the shrubs) are crowns (`camp-3d-crowns.ts`, its own
+ *   lazy chunk, #4818): a few lobes,
+ *   each a small dark core under two layers of leaf cards cut out of the
+ *   SPRIG texture (deep dark cards inside, lit ones on the skin, some
+ *   edge-on past the rim), with gaps between the lobes, twigs poking out
+ *   and, on some builds, the woody stems they stand on. Six builds: three
+ *   palette bushes and three shrubs. **Grass** 12-blade tufts with up normals
  *   (they light like the ground); **ferns** arching fronds of rounded
  *   leaflets; **rocks** noise-bumped icospheres with a moss cap and dark
  *   undersides. The flowers are the bloom models (`camp-3d-wild-flowers.ts`).
@@ -31,10 +35,10 @@ import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
 export type Palette = readonly [THREE.Color, THREE.Color, THREE.Color];
 
-type Rng = () => number;
+export type Rng = () => number;
 
 /** The builders' attribute arrays, packed into one geometry. */
-class Soup {
+export class Soup {
     readonly pos: number[] = [];
     readonly nor: number[] = [];
     readonly col: number[] = [];
@@ -79,13 +83,28 @@ export function palette(hexes: readonly [number, number, number]): Palette {
     return [new THREE.Color(hexes[0]), new THREE.Color(hexes[1]), new THREE.Color(hexes[2])];
 }
 
+/**
+ * The Forest's tree palettes, in step with the scenery models they stand
+ * among (#4819's fidelity pass, doc 67 §14.11). The material audit
+ * (`docs/implementation/3d-look/model-materials.json`, desktop tier) puts the
+ * Forest's leafy models (`scenery_conifer_a`, `_conifer_c`, `_pine_small`,
+ * `_bush_round`, `_bush_leafy`, `_fern`, `_grass_clump`, `_flower_bush`) at
+ * a mean sRGB luminance of 0.22 to 0.39 and a saturation of 0.49 to 0.86;
+ * these canopies, leaf texture and shading in, measured 0.36 to 0.47 and
+ * 0.44 to 0.59, lighter and grayer than any of them. Each hex is the old
+ * one with its chroma about its luminance raised (oaks × 1.22, conifers ×
+ * 1.42) and its value lowered (× 0.80, × 0.76), so every hue and every
+ * palette's dark-to-light order stays: now 0.29 to 0.36 and 0.58 to 0.72
+ * (`camp-3d-foliage-albedo.spec.ts` holds the band). The bushes and shrubs
+ * already stood in it and keep theirs.
+ */
 export const OAK_PALETTES: readonly Palette[] = [
-    palette([0x24584a, 0x4f9a3c, 0xb4d65a]), palette([0x2b5a52, 0x5a9c3e, 0xc7d75d]),
-    palette([0x2f4f5c, 0x468a49, 0x98c656]), palette([0x335a3c, 0x6d9f3b, 0xd1cf5a]),
+    palette([0x16493b, 0x367f23, 0x8dae35]), palette([0x1c4a42, 0x408025, 0x9fae37]),
+    palette([0x21404d, 0x2f7232, 0x75a234]), palette([0x244a2d, 0x528221, 0xa9a735]),
 ];
 export const CONIFER_PALETTES: readonly Palette[] = [
-    palette([0x1f4b44, 0x3f7e45, 0x86b24f]), palette([0x2a3f63, 0x3f6a7a, 0x6f9c8a]),
-    palette([0x294b33, 0x5b8a3e, 0xb5c25a]), palette([0x233f4f, 0x3c6f5a, 0x7fae5c]),
+    palette([0x0d3c35, 0x216528, 0x5d8d22]), palette([0x1a3057, 0x255364, 0x497a67]),
+    palette([0x173c22, 0x3b6e1c, 0x899726]), palette([0x133143, 0x215842, 0x578931]),
 ];
 export const BUSH_PALETTES: readonly Palette[] = [
     palette([0x2a5e3c, 0x4b8f3a, 0x86b84c]), palette([0x2c5a48, 0x559a40, 0x9cc455]), palette([0x36603a, 0x5f9a3c, 0xa6c252]),
@@ -140,46 +159,19 @@ interface Clump {
     readonly r: number;
 }
 
-interface CanopyOptions {
-    readonly cards?: number;
-    readonly swayBase?: number;
-    readonly swayTop?: number;
-    /** How far each normal is pulled from its clump's toward the canopy centre's. */
-    readonly spherize?: number;
-    /** Each clump's opaque core, as a share of its radius, and how lumpy (noise) it is. */
-    readonly core?: number;
-    readonly lumps?: number;
-    /** Where a card stands off its clump's centre, and its size, each `min + rng × spread` of the radius. */
-    readonly cardOut?: readonly [number, number];
-    readonly cardSize?: readonly [number, number];
-    /** Inside to outside: the shade at the canopy's heart and at its rim (absent, none). */
-    readonly radial?: readonly [number, number];
-    /** The foot's contact: under `height` the shade falls to `dark` at the ground (absent, none). */
-    readonly foot?: { readonly height: number; readonly dark: number };
-}
-
 /**
- * The bushes' and shrubs' canopy (owner 2026-11-23: "no hard jagged
- * silhouettes"): fuller cores, fewer cards and smaller, lying close on them,
- * so the outline is the soft lump of the cores with leaves breaking it, not
- * a burst of cards; normals pulled hard to the heart, so each bush shades as
- * one rounded mass; dark inside to light outside; darkest at its foot.
- */
-export const BUSH_CANOPY = {
-    swayBase: 0.05, swayTop: 0.25, spherize: 0.78, core: 0.9, lumps: 0.12,
-    cardOut: [0.62, 0.26], cardSize: [0.5, 0.26], radial: [0.66, 1.08], foot: { height: 0.32, dark: 0.5 },
-} as const satisfies CanopyOptions;
-
-/**
- * A fluffy canopy: per clump an opaque lumpy core plus leaf cards, normals
+ * An oak's fluffy canopy: per clump an opaque lumpy core plus leaf cards, normals
  * spherized toward the canopy centre (mixed with the clump's) so the whole
  * canopy shades as one soft volume. Cards sample the leaf texture's whole
  * square; the cores sample its opaque centre.
  */
-function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: CanopyOptions = {}): THREE.BufferGeometry {
-    const { cards = 26, swayBase = 0.35, swayTop = 0.9, spherize = 0.55, core: coreShare = 0.8, lumps = 0.18 } = options;
-    const [outMin, outSpread] = options.cardOut ?? [0.6, 0.4];
-    const [sizeMin, sizeSpread] = options.cardSize ?? [0.62, 0.38];
+function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette): THREE.BufferGeometry {
+    const cards = 26;
+    const swayBase = 0.35;
+    const swayTop = 0.9;
+    const spherize = 0.55;
+    const coreShare = 0.8;
+    const lumps = 0.18;
     const centre = new THREE.Vector3();
     let minY = Infinity;
     let maxY = -Infinity;
@@ -190,17 +182,12 @@ function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: Canop
     }
     centre.divideScalar(clumps.length);
     centre.y -= 0.25;
-    // The canopy's reach from its heart, for the inside-to-outside shade.
-    let reach = 1e-6;
-    for (const k of clumps) reach = Math.max(reach, k.c.distanceTo(centre) + k.r);
     const soup = new Soup();
     const c = new THREE.Color();
     const shade = (p: THREE.Vector3, up: number): number => {
         const t = Math.min(1, Math.max(0, (p.y - minY) / (maxY - minY)));
         c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.55, t)).lerp(pal[2], smoothstep(0.5, 1, t));
         c.multiplyScalar(0.78 + 0.32 * (up * 0.5 + 0.5));
-        if (options.radial) c.multiplyScalar(lerp(options.radial[0], options.radial[1], smoothstep(0.25, 0.95, p.distanceTo(centre) / reach)));
-        if (options.foot) c.multiplyScalar(lerp(options.foot.dark, 1, smoothstep(0, options.foot.height, p.y)));
         return t;
     };
     const normalAt = (p: THREE.Vector3, clump: THREE.Vector3): THREE.Vector3 => {
@@ -225,8 +212,8 @@ function canopy(clumps: readonly Clump[], rng: Rng, pal: Palette, options: Canop
             dir.normalize();
             if (dir.y < -0.4) dir.y *= 0.5;
             dir.normalize();
-            const p = k.c.clone().addScaledVector(dir, k.r * (outMin + outSpread * rng()));
-            const s = k.r * (sizeMin + sizeSpread * rng());
+            const p = k.c.clone().addScaledVector(dir, k.r * (0.6 + 0.4 * rng()));
+            const s = k.r * (0.62 + 0.38 * rng());
             const a = new THREE.Vector3(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1).normalize();
             const ax = new THREE.Vector3().crossVectors(a, dir).normalize();
             const ay = new THREE.Vector3().crossVectors(dir, ax).normalize();
@@ -340,16 +327,43 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
     return { kind: 'conifer', bark, leaves: soup.geometry() };
 }
 
-export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
-    const r = mulberry32(seed);
-    const clumps: Clump[] = [];
-    const count = 3 + Math.floor(r() * 2);
-    for (let i = 0; i < count; i++) {
-        const a = r() * Math.PI * 2;
-        const d = r() * 0.35;
-        clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.32 + r() * 0.2, Math.sin(a) * d), r: 0.32 + r() * 0.16 });
-    }
-    return canopy(clumps, r, pal, { ...BUSH_CANOPY, cards: 22 });
+/**
+ * The palette bushes' reach from their axis at scale 1: under the flowers'
+ * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-hedge.ts`).
+ */
+export const BUSH_REACH = 0.6;
+
+/**
+ * A palette bush's reach at scale 1, as a Garden hedge (`camp-3d-hedge.ts`)
+ * and the flowers' keep-out measure it: `BUSH_REACH` and a margin.
+ */
+export const HEDGE_BUSH_REACH = 0.61;
+
+/**
+ * How far a hedge row's plants reach off its line at most, in the row's
+ * scales (`hedgePlants`: the biggest, set farthest back, out to its own
+ * reach). The flowers keep off that whole band (`campFlowerKeepOut`).
+ */
+export const HEDGE_DEPTH = 1.53;
+
+/** One plant of a hedge: its foot (world), scale and height scale, palette bush and turn. */
+export interface HedgePlant {
+    readonly x: number;
+    readonly z: number;
+    readonly s: number;
+    readonly sy: number;
+    /** Which palette bush (`bush:<v>`), 0 to 2. */
+    readonly v: number;
+    readonly turn: number;
+}
+
+/** A specimen shrub in a meadow (`CampBiomeHedge.specimens`, `hedgeSpecimens` in `camp-3d-hedge.ts`): its foot (world), kind, scale and turn. */
+export interface HedgeSpecimen {
+    readonly x: number;
+    readonly z: number;
+    readonly kind: ShrubKind;
+    readonly s: number;
+    readonly turn: number;
 }
 
 /** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
@@ -363,71 +377,79 @@ export const SHRUB_PALETTES: Readonly<Record<ShrubKind, Palette>> = {
 };
 
 /**
- * A shrub of another build than `bush()`'s, from the same leaf-card canopy:
- * `upright` stacks narrowing clumps about 1.3 tall, `spreading` rings small
- * low clumps about 1.6 across, and `flowering` is a round bush whose top
- * clumps take its palette's blossom. `pal` is a camp's own colors for it
- * (`CampBiomeShrubPalettes`), absent the Forest's.
+ * Each shrub's footprint at scale 1: its reach from its axis as the
+ * leaf-card canopy built it (2026-11-24, `shrub(kind, 31 + k)`, to the
+ * float). The scatter keeps this much ground clear round each shrub
+ * (`CampFoliage.placeShrubs`), so the shrubs stand exactly where they did,
+ * and each build is held inside it.
  */
-export function shrub(kind: ShrubKind, seed: number, pal: Palette = SHRUB_PALETTES[kind]): THREE.BufferGeometry {
-    const r = mulberry32(seed);
-    const clumps: Clump[] = [];
-    if (kind === 'upright') {
-        for (let i = 0; i < 4; i++) {
-            const a = r() * Math.PI * 2;
-            clumps.push({ c: new THREE.Vector3(Math.cos(a) * 0.08, 0.3 + i * 0.3, Math.sin(a) * 0.08), r: 0.36 - i * 0.05 });
-        }
-    } else if (kind === 'spreading') {
-        const ring = 5 + Math.floor(r() * 2);
-        for (let i = 0; i < ring; i++) {
-            const a = (i / ring) * Math.PI * 2 + r() * 0.5;
-            clumps.push({ c: new THREE.Vector3(Math.cos(a) * 0.5, 0.16 + r() * 0.08, Math.sin(a) * 0.5), r: 0.26 + r() * 0.08 });
-        }
-        clumps.push({ c: new THREE.Vector3(0, 0.3, 0), r: 0.34 });
-    } else {
-        for (let i = 0; i < 5; i++) {
-            const a = r() * Math.PI * 2;
-            const d = r() * 0.3;
-            clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.34 + r() * 0.26, Math.sin(a) * d), r: 0.3 + r() * 0.12 });
-        }
-    }
-    return canopy(clumps, r, pal, { ...BUSH_CANOPY, cards: kind === 'spreading' ? 18 : 22 });
+export const SHRUB_REACH: Readonly<Record<ShrubKind, number>> = {
+    upright: 0.4352704777580393,
+    spreading: 0.8118689544034342,
+    flowering: 0.6798422636402133,
+};
+
+/** What a clump stands by: a tree's or a rock's foot and its reach, world units. */
+export interface ClumpAnchor {
+    readonly x: number;
+    readonly z: number;
+    readonly r: number;
+}
+
+/** A bush or shrub as `CampFoliage` stands it: its foot (world), scale, height scale and turn. */
+export interface CoverStand {
+    readonly x: number;
+    readonly z: number;
+    readonly s: number;
+    readonly sy: number;
+    readonly turn: number;
 }
 
 /**
- * A bush as one opaque lumpy mound in its palette, no leaf cards: the
- * software row's hedge (`CampFoliage`), where the cards' cut-out overdraw
- * was most of the Garden's frame. About the leaf bush's size (0.6 across,
- * 0.9 tall at scale 1), shaded dark at its foot to light on top.
+ * What `CampFoliage` hands `layoutClumps` (`camp-3d-clumps.ts`): the camp,
+ * its seed and row, the palette bushes' reaches at scale 1 and the shrub
+ * kinds, the hedge rows whose meadows hold specimens, every tree and kept
+ * rock, and the two ground rules a plant's footprint is held to.
  */
-export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
-    const r = mulberry32(seed);
-    let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(0.6, 1);
-    geometry.deleteAttribute('uv');
-    geometry.deleteAttribute('normal');
-    const welded = mergeVertices(geometry);
-    geometry.dispose();
-    geometry = welded;
-    const position = geometry.getAttribute('position');
-    const o = r() * 100;
-    const v = new THREE.Vector3();
-    for (let i = 0; i < position.count; i++) {
-        v.fromBufferAttribute(position, i);
-        // Lumps like the clumps of leaves, a flattened foot sunk in the ground.
-        v.multiplyScalar(1 + noise3(v.x * 3 + o, v.y * 3, v.z * 3) * 0.16);
-        position.setXYZ(i, v.x, Math.max(v.y * 0.78, -0.2) + 0.42, v.z);
-    }
-    geometry.computeVertexNormals();
-    const colour = new Float32Array(position.count * 3);
-    const c = new THREE.Color();
-    for (let i = 0; i < position.count; i++) {
-        const t = smoothstep(0.1, 0.95, position.getY(i));
-        c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.6, t)).lerp(pal[2], smoothstep(0.6, 1, t) * 0.7);
-        c.multiplyScalar(0.9 + 0.2 * valueNoise(position.getX(i) * 5 + o, position.getZ(i) * 5));
-        colour.set([c.r, c.g, c.b], i * 3);
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    return geometry;
+export interface ClumpLayout {
+    readonly world: Pick<CampWorld, 'camp' | 'campDistance' | 'onBank' | 'field' | 'pondField' | 'riverCutAt'>;
+    /** The camp's scatter seed (`CampFoliageScatter.seed`): the clumps' stream is `camp-3d-clumps:<seed>`. */
+    readonly seed: string;
+    readonly row: CampBiomeClumps;
+    /** Clumps at most, after the setting's cover share. */
+    readonly count: number;
+    readonly bushReaches: readonly number[];
+    readonly shrubKinds: readonly ShrubKind[];
+    readonly hedges: readonly CampBiomeHedge[];
+    /** Every tree; those past `row.within` of the camp's edge are no anchor. */
+    readonly trees: readonly ClumpAnchor[];
+    readonly rocks: readonly ClumpAnchor[];
+    /** Wild ground a plant may cover: off the path and the pond, out of every keep-out and the walled camps' `viewClear`. */
+    readonly open: (x: number, z: number) => boolean;
+    /** In the lens's lane within `within` of the camp's edge (`CampFoliage`'s `inLane`). */
+    readonly inLane: (x: number, z: number, within: number) => boolean;
+}
+
+/** The clumps laid out for the draws: the palette bushes (`v`, which), and each shrub kind's plants in `shrubKinds`' order. */
+export interface ClumpsLaid {
+    readonly bushes: readonly (CoverStand & { readonly v: number })[];
+    readonly shrubs: readonly (readonly CoverStand[])[];
+}
+
+/**
+ * The bushes' and shrubs' builds and their cutout (`camp-3d-crowns.ts`): a
+ * lazy chunk of their own, handed to `CampFoliage` by the scene, so the
+ * camp view's chunk stays under its ceiling (`CAMP_3D.maxGzipBytes`).
+ */
+export interface CampCrowns {
+    bush(seed: number, pal: Palette): THREE.BufferGeometry;
+    shrub(kind: ShrubKind, seed: number, pal?: Palette): THREE.BufferGeometry;
+    solidBush(seed: number, pal: Palette): THREE.BufferGeometry;
+    sprigTexture(size: number): THREE.DataTexture;
+    /** The bushes and shrubs laid out as clumps (`layoutClumps`, `camp-3d-clumps.ts`), for a camp whose row has them. */
+    clumps(layout: ClumpLayout): ClumpsLaid;
+    /** A Garden's hedge rows as natural hedges (`hedgePlants`, `camp-3d-hedge.ts`). */
+    hedges(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[];
 }
 
 /**
@@ -498,7 +520,10 @@ export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THR
  * rounded lobe (three triangles), angled forward and a little down. Normals
  * lean out from the crown's heart and up, so the spray shades as one soft
  * mass; dark at the heart to light at the tips, darkest at the foot. The
- * wind weighs the tips (`sway`, t² × 0.3, as before).
+ * wind weighs the tips (`sway`, t² × 0.3, as before). Its greens (linear)
+ * are the Forest's fern model's (`scenery_fern`, sRGB luminance 0.32,
+ * saturation 0.76 in the material audit): 0.35 and 0.66 over the plant,
+ * where they were 0.59 and 0.42, a pale gray-green (#4819's fidelity pass).
  */
 export const FERN = { fronds: 7, pairs: 6, leaflet: 0.13, width: 0.36 } as const;
 
@@ -511,7 +536,7 @@ export function fern(seed: number): THREE.BufferGeometry {
     const up = new THREE.Vector3(0, 1, 0);
     const put = (p: THREE.Vector3, t: number, out: number) => {
         const k = smoothstep(0, 1, t * 0.75 + out * 0.25);
-        c.setRGB(lerp(0.09, 0.3, k), lerp(0.22, 0.52, k), lerp(0.08, 0.15, k));
+        c.setRGB(lerp(0.022, 0.085, k), lerp(0.075, 0.2, k), lerp(0.01, 0.024, k));
         c.multiplyScalar(lerp(0.55, 1, smoothstep(0, 0.14, p.y)));
         n.copy(p).sub(heart).normalize().lerp(up, 0.45).normalize();
         soup.vertex(p, n, c, 0.5, 0.5, t * t * 0.3);
@@ -601,19 +626,13 @@ export function rock(seed: number, moss = true, tint?: number, cap?: number): TH
 }
 
 /**
- * The leaf-cluster cutout every leaf card samples, drawn in JS (no canvas,
- * so a spec can read it): overlapping pointed leaves in light greys round
- * an opaque core, each leaf with a darker midrib; alpha 255 inside a leaf,
- * 0 between them. The vertex colour does the green.
+ * The leaf-cluster cutout every tree's leaf card samples, drawn in JS (no
+ * canvas, so a spec can read it): overlapping pointed leaves in light greys
+ * round an opaque core, each leaf with a darker midrib; alpha 255 inside a
+ * leaf, 0 between them. The vertex colour does the green. The bushes' and
+ * shrubs' own cutout is the sprig (`sprigPixels`, `camp-3d-crowns.ts`).
  */
-/**
- * A leaf's outline in the cutout: `pointed`, the slice's lens (the trees'),
- * or `round`, a broad blunt oval (the bushes' and shrubs', owner
- * 2026-11-23: no hard jagged silhouettes).
- */
-export type LeafShape = 'pointed' | 'round';
-
-export function leafClusterPixels(size: number, seed = 5, shape: LeafShape = 'pointed'): Uint8Array {
+export function leafClusterPixels(size: number, seed = 5): Uint8Array {
     const data = new Uint8Array(size * size * 4);
     const r = mulberry32(seed);
     const k = size / 256;
@@ -648,7 +667,7 @@ export function leafClusterPixels(size: number, seed = 5, shape: LeafShape = 'po
                 const u = dx * cos + dy * sin;
                 const v = -dx * sin + dy * cos;
                 const along = (v + 0.075 * s) / (1.075 * s);
-                const half = shape === 'round' ? 0.5 * s * Math.sqrt(Math.max(0, 1 - along * along)) : 0.4 * s * (1 - along * along);
+                const half = 0.4 * s * (1 - along * along);
                 if (half <= 0 || Math.abs(u) > half) continue;
                 const rib = Math.abs(u) < 0.75 * k && Math.abs(v) < 0.8 * s;
                 paint(x, y, rib ? Math.round(grey * 0.82) : grey);
@@ -659,15 +678,20 @@ export function leafClusterPixels(size: number, seed = 5, shape: LeafShape = 'po
 }
 
 /**
- * The leaf texture. No mipmaps: averaged alpha would fall under the
+ * A cutout as a texture. No mipmaps: averaged alpha would fall under the
  * cutout's alphaTest and distant canopies would vanish.
  */
-export function leafClusterTexture(size: number, shape: LeafShape = 'pointed'): THREE.DataTexture {
-    const texture = new THREE.DataTexture(leafClusterPixels(size, 5, shape), size, size, THREE.RGBAFormat);
+export function cutoutTexture(pixels: Uint8Array, size: number): THREE.DataTexture {
+    const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     return texture;
+}
+
+/** The trees' leaf texture (`leafClusterPixels`). */
+export function leafClusterTexture(size: number): THREE.DataTexture {
+    return cutoutTexture(leafClusterPixels(size, 5), size);
 }

@@ -14,18 +14,42 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    main chunk already carries marked external, so what is measured is
  *    what the first switch to 3D on a camp downloads: three.js,
  *    `shared/lib/three`, the home pieces the camp builds on and this
- *    folder. The post chain (`camp-3d-post.ts`, loaded the first time a
- *    setting asks for AO or bloom) is its own chunk, a dynamic import, so
- *    it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
+ *    folder. The post chain (`camp-3d-post.ts` over the shared
+ *    `stage-post.ts` and three's postprocessing addons, loaded the first
+ *    time a setting asks for AO or bloom) is its own chunk, a dynamic
+ *    import, so it is left out, and so is the yard editor's layer (`camp-3d-editor.ts`
  *    with the room's cursor and see-through, loaded after the camp's first
  *    drawn frame or at the editor's first call): the walk's first paint
  *    needs neither. The blade lawn (`camp-3d-blade-grass.ts`, a camp
  *    whose biome grows blades asks for it at build) is a chunk of its own
  *    too: every camp with grass grows blades since 2026-11-23, and the
- *    tufts stay behind in this chunk for a biome row without them. So are
+ *    tufts stay behind in this chunk for a biome row without them. So is
+ *    its ground cover (`camp-3d-ground-cover.ts`, #4818: clover, ferns,
+ *    specks and litter on the lawn's own ground reading), asked for with
+ *    the lawn where the camp's row is on. So are
  *    the wild flowers (`camp-3d-wild-flowers.ts`, asked for the first time
- *    a setting shows them: never on Low or the software row). Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
- *    to the next 5 KB (held both ways, so it stays a measure), never above
+ *    a setting shows them: never on Low or the software row), and the
+ *    fires' particles (`camp-3d-vfx.ts`, the flames, embers and smoke column,
+ *    asked for the first time a setting lights a standing fire; the
+ *    fire's light and glow stay here in `camp-3d-fire-host.ts`, so the
+ *    scene's light count never waits on a chunk). So are the Spring's moving
+ *    falls (`camp-3d-falls.ts`: their sheets, mist and foam), asked for only
+ *    where a ledge with painted falls stands and a setting draws them; the
+ *    camp chunk carries their loader, never their geometry or shaders.
+ *    So is the Snow's falling snow (`camp-3d-snowfall.ts`), asked for only
+ *    by the Snow's biome (2026-11-25, to pay for the camp's haze and height
+ *    mist, `camp-3d-atmosphere.config.ts`). The editor's chunk also
+ *    carries the hover outline (`object-outline-rings.ts`) and the dig
+ *    target, the watering and the emote particles (`camp-3d-effects.ts`,
+ *    `home-3d-emote-particles.ts`): the camp builds them from it once it
+ *    lands, after the first drawn frame (2026-11-25, the headroom ticket).
+ *    So is the cover's clump layout and the Garden's hedges
+ *    (`camp-3d-clumps.ts`, `camp-3d-hedge.ts`, #4818): they ride the
+ *    bushes' and shrubs' builds' chunk (`camp-3d-crowns.ts`, loaded beside
+ *    the heightmap and handed to `CampFoliage` as `crowns`), and the wild
+ *    flowers' keep-out (`campFlowerKeepOut`, round the hedges' whole depth)
+ *    lives in the flowers' own chunk; the camp chunk carries neither.
+ *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
  * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
  *    slots (#3303 steps 5 and 6), so the library itself is in the chunk,
@@ -100,7 +124,10 @@ esbuild.build({
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
     const inputs = Object.keys(result.metafile.inputs);
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
+    // The fire's shader words: in the effects chunk's source only (camp-3d-vfx.ts, camp-3d-flame.ts, camp-3d-smoke.ts).
+    const text = Buffer.from(bytes).toString('utf-8');
+    const shaders = ['uAxisU', 'alphaAt', 'uSpread', 'uRise', 'vLife', 'flameFbm', 'uErosion', 'smokeFbm', 'uMeander', 'fallsNoise', 'fallFlow', 'vPuff'].filter(word => text.includes(word));
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs, shaders }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
@@ -113,17 +140,17 @@ function sources(dir: string): string[] {
 }
 
 describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
-    const measured = (): { raw: number; gzip: number; inputs: string[] } =>
+    const measured = (): { raw: number; gzip: number; inputs: string[]; shaders: string[] } =>
         JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY },
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
-        ) as { raw: number; gzip: number; inputs: string[] };
+        ) as { raw: number; gzip: number; inputs: string[]; shaders: string[] };
 
     it('keeps three.js and the camp view within its measured budget, and carries no model loader', () => {
-        const { raw, gzip, inputs } = measured();
+        const { raw, gzip, inputs, shaders } = measured();
         // Sanity: three and the scene really are in there, so a broken
         // plugin cannot pass by measuring an empty file.
         expect(raw).toBeGreaterThan(200 * 1024);
@@ -136,15 +163,50 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.some(input => input.endsWith('pmd-model-library.ts'))).toBe(true);
         const loaders = inputs.filter(input => /GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
         expect(loaders).toEqual([]);
+        // The post chain the camp shares with the room (`stage-post.ts`) and its addons ride the post's chunk, never this one.
+        expect(inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
         // The yard editor's layer is its own chunk too (`Camp3dScene.loadEditor`), and the room's cursor with it.
         const editor = inputs.filter(input => /camp-3d-editor\.ts|home-3d-cursor\.ts|home-3d-see-through\.ts/.test(input));
         expect(editor).toEqual([]);
         // So is the Forest's blade lawn (`Camp3dScene.loadBladeGrass`, its builder and shader), asked for at build.
         expect(inputs.filter(input => /camp-3d-blade-grass\.ts/.test(input))).toEqual([]);
+        // …and its ground cover (`Camp3dScene.loadGroundCover`: clover, ferns, specks and litter), asked for with the lawn.
+        expect(inputs.filter(input => /camp-3d-ground-cover\.ts/.test(input))).toEqual([]);
         // And the wild flowers' scatter and draws (`Camp3dScene.loadWildFlowers`), asked for when a setting first shows them:
         // only their small host (`camp-3d-wild-flower-host.ts`) is in here.
         expect(inputs.filter(input => /camp-3d-wild-flowers\.ts/.test(input))).toEqual([]);
         expect(inputs.some(input => input.endsWith('camp-3d-wild-flower-host.ts'))).toBe(true);
+        // And the fires' flame and particles (`Camp3dScene.loadVfx`: the flame, embers and smoke, and their shaders), asked
+        // for when a setting first lights a standing fire: only the fire's light, glow and flicker (`camp-3d-fire-host.ts`) are in here.
+        expect(inputs.filter(input => /camp-3d-vfx\.ts|camp-3d-flame\.ts|camp-3d-smoke\.ts/.test(input))).toEqual([]);
+        expect(shaders).toEqual([]);
+        // …words that are the particles' and the flame's own: a renamed uniform cannot pass this by missing.
+        const vfx = readFileSync(join(FEATURE_DIR, 'camp-3d-vfx.ts'), 'utf-8');
+        for (const word of ['uSpread', 'uRise', 'vLife']) expect(vfx, word).toContain(word);
+        const flame = readFileSync(join(FEATURE_DIR, 'camp-3d-flame.ts'), 'utf-8');
+        for (const word of ['flameFbm', 'uErosion']) expect(flame, word).toContain(word);
+        const smoke = readFileSync(join(FEATURE_DIR, 'camp-3d-smoke.ts'), 'utf-8');
+        for (const word of ['smokeFbm', 'uMeander']) expect(smoke, word).toContain(word);
+        expect(inputs.some(input => input.endsWith('camp-3d-fire-host.ts'))).toBe(true);
+        // And the Spring's falls (`Camp3dScene.loadFalls`: the sheets, the mist and foam and their shaders), asked for where a
+        // ledge with painted falls stands and a setting draws them: only their loader is in here.
+        expect(inputs.filter(input => /camp-3d-falls\.ts/.test(input))).toEqual([]);
+        const falls = readFileSync(join(FEATURE_DIR, 'camp-3d-falls.ts'), 'utf-8');
+        for (const word of ['fallsNoise', 'fallFlow', 'vPuff']) expect(falls, word).toContain(word);
+        // And the Snow's snowfall (`Camp3dScene.loadSnowfall`), asked for by the Snow's biome alone.
+        expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
+        // The hover outline's hull and ring (`ObjectOutline`, `object-outline-rings.ts`) and the dig target, the watering and
+        // the emote particles ride in the editor's chunk (`Camp3dScene.outlineLayer`, `walkEffectsLayer`). A whole FILE goes
+        // to one chunk, so the props' `isOutlineMesh` is read from `object-outline.ts`, which holds no ring.
+        expect(inputs.filter(input => /object-outline-rings\.ts|camp-3d-effects\.ts|home-3d-emote-particles\.ts/.test(input))).toEqual([]);
+        const rings = readFileSync(join(THREE_LIB_DIR, 'object-outline-rings.ts'), 'utf-8');
+        for (const word of ['uAxisU', 'alphaAt']) expect(rings, word).toContain(word);
+        expect(readFileSync(join(THREE_LIB_DIR, 'object-outline.ts'), 'utf-8')).not.toMatch(/ShaderMaterial|glsl/);
+        // And the cover's clumps and the Garden's hedges (`CampCrowns.clumps` and `.hedges`, #4818), in the crowns' chunk,
+        // with the flowers' keep-out round them in the flowers' chunk (`campFlowerKeepOut`, `camp-3d-wild-flowers.ts`).
+        expect(inputs.filter(input => /camp-3d-clumps\.ts|camp-3d-hedge\.ts|camp-3d-crowns\.ts/.test(input))).toEqual([]);
+        // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
+        expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
     it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {

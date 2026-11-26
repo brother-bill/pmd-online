@@ -24,9 +24,15 @@ PMD_ZONE_ART=cdn pnpm run fixtures:zone-pixels:check  # the same, read from the 
    `local-assets/zone-art/<key>` (gitignored), so the next run works offline.
 2. `PMD_ZONE_ART_DIR=<dir>`: a tree laid out as the CDN is.
 3. `local-assets/zone-art/`.
-4. The staging trees the paintings were prepared in, while a checkout still
-   has them (`docs/reference/explorers-backgrounds/staging/`,
-   `docs/reference/zone-paintings/staging/`).
+
+4. The staging trees the paintings were prepared in
+   (`docs/reference/explorers-backgrounds/staging/`,
+   `docs/reference/zone-paintings/staging/`). Since 2026-11-25 (epic 74)
+   they hold only their manifests, so a fresh checkout reads every painting
+   from the CDN (`PMD_ZONE_ART=cdn`, once) or a mirror. Until the CDN
+   publishes the 452-row manifest, read with `PMD_ZONE_ART_DIR` or the cache
+   for the paintings and let step 4 answer the manifest: in CDN mode the
+   manifest's pin fails, because the CDN still serves the 69-row one.
 
 Every file is held to its byte pin before a deriver sees it
 (`zone-art-pins.ts`: the zone manifest's sha256 for the 69 Rescue Team

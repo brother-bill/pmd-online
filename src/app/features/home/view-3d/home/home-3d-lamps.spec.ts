@@ -13,7 +13,9 @@ import { Home3dLamps, home3dLampSources, type Home3dLampSource } from './home-3d
 import { home3dPieces, home3dShell, type Home3dDefLookup } from './home-3d-layout';
 import { CARD_NORMAL_LIFT } from '../../../../shared/lib/three/card-lighting';
 import { Home3dRoom } from './home-3d-room';
-import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
+import { Home3dScene, home3dGradeBlend, type Home3dSceneOptions } from './home-3d-scene';
+import { STAGE_GRADE, STAGE_GRADE_ADDITIVE, STAGE_GRADE_NO_CURVE, STAGE_GRADE_UNIFORM, stageGradeValue } from '../../../../shared/lib/three/stage-grade';
+import { blendStageGrade } from '../../../../shared/lib/three/stage-look';
 
 /**
  * The home room's 3D light (the home room 3D light ticket): lit pieces, the
@@ -102,7 +104,8 @@ describe('Home3dLamps — a fixed pool on full, one glow draw on light', () => {
         lamps.step(0, true, { x: 3.8, z: 0 });
         const state = lamps.state();
         expect(state.lights.map(light => light.id)).toEqual(['e', 'd']);
-        for (const light of state.lights) expect(light.intensity).toBeCloseTo(0.5, 12);
+        // The room's pool takes its light scale over the shared intensity (1 in this fixture).
+        for (const light of state.lights) expect(light.intensity).toBeCloseTo(0.5 * HOME_3D.lamps.lightScale, 12);
         const [first] = lamps.poolLights();
         expect(first.position.toArray()).toEqual([4, 0.5, 0]);
         expect(first.distance).toBe(2);
@@ -127,7 +130,7 @@ describe('Home3dLamps — a fixed pool on full, one glow draw on light', () => {
         expect(levels.size).toBeGreaterThan(1);
         for (let ms = 0; ms < 8_000; ms += 400) {
             lamps.step(ms, true, { x: 0, z: 0 });
-            expect(lamps.poolLights()[0].intensity).toBe(1);
+            expect(lamps.poolLights()[0].intensity).toBe(HOME_3D.lamps.lightScale);
         }
         lamps.dispose();
     });
@@ -327,6 +330,32 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
         return new THREE.Color(base).lerp(new THREE.Color(tint.colour), Math.min(1, tint.alpha * HOME_3D.lighting.moodMix)).getHex();
     }
 
+    it('grades every program the room and the yard draw by the hour: each ShaderMaterial includes the tone curve and reads the one grade', () => {
+        const room = make({ id: 'main', w: 8, h: 6, placed: [{ instanceId: 'lamp-1', furnitureId: lantern.id, x: 2, y: 3, rot: 0, layer: 'object' }] });
+        const yard = make({ id: 'yard', w: 12, h: 8, placed: [] });
+        try {
+            const names: string[] = [];
+            for (const scene of [room, yard]) {
+                (scene as unknown as { stage: { scene: THREE.Scene } }).stage.scene.traverse(node => {
+                    for (const material of ([] as THREE.Material[]).concat((node as THREE.Mesh).material ?? [])) {
+                        const shader = material as THREE.ShaderMaterial;
+                        // The hover outline is a UI mark, out of the picture's light and grade (doc 79 §7).
+                        if (!shader.isShaderMaterial || node.name.startsWith('object-outline')) continue;
+                        names.push(node.name);
+                        expect(shader.fragmentShader, node.name).toContain('#include <tonemapping_fragment>');
+                        expect(shader.uniforms[STAGE_GRADE_UNIFORM]?.value, node.name).toBe(STAGE_GRADE);
+                        expect(shader.toneMapped, node.name).toBe(true);
+                    }
+                });
+            }
+            // The window's shaft at the least (an additive glow off the curve: the grade alone).
+            expect(names).toContain('home-3d-shaft');
+        } finally {
+            room.dispose();
+            yard.dispose();
+        }
+    });
+
     it("lights a plain room by its structure's ambient, and a dome cooler than a house", () => {
         const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
         const house = make(empty, { style: 'house' });
@@ -334,9 +363,9 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
         try {
             const noon = { tint: 0xffffff, nightStrength: 0, duskMix: 0 };
             expect(house.lighting().roomLight).toBeNull();
-            expect(house.lighting().ambient).toBe(leaned(HOME_3D.lighting.indoor.ambient.colour, ambientAtHour(homeStyleAmbient('house'), noon)));
+            expect(house.lighting().fillSky).toBe(leaned(HOME_3D.lighting.indoor.fillSky, ambientAtHour(homeStyleAmbient('house'), noon)));
             const cool = (hex: number) => { const c = new THREE.Color(hex); return c.b - c.r; };
-            expect(cool(dome.lighting().ambient)).toBeGreaterThan(cool(house.lighting().ambient));
+            expect(cool(dome.lighting().fillSky)).toBeGreaterThan(cool(house.lighting().fillSky));
         } finally {
             house.dispose();
             dome.dispose();
@@ -347,15 +376,16 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
         const empty: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
         const scene = make(empty);
         try {
-            const before = scene.lighting().ambient;
+            const before = scene.lighting().fillSky;
             const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: moonlitRug.id, x: 1, y: 2, rot: 0, layer: 'rug' };
             scene.showRoom({ ...empty, placed: [rug] }, art, '');
             (scene as unknown as { light(now: number): void }).light(0);
             expect(scene.lighting().roomLight).toBe('moonlit');
-            expect(scene.lighting().ambient).toBe(leaned(HOME_3D.lighting.indoor.ambient.colour, LIGHT_TINT.moonlit));
-            expect(scene.lighting().ambient).not.toBe(before);
-            // The residents are graded by it, as the 2D overlay grades them.
-            expect(scene.lighting().tint).toBe(new THREE.Color(0xffffff).lerp(new THREE.Color(LIGHT_TINT.moonlit.colour), LIGHT_TINT.moonlit.alpha).getHex());
+            expect(scene.lighting().fillSky).toBe(leaned(HOME_3D.lighting.indoor.fillSky, LIGHT_TINT.moonlit));
+            expect(scene.lighting().fillSky).not.toBe(before);
+            // The rug moves the room's lights, never the time of day's grade: that is the hour's (noon here).
+            expect(scene.lighting().grade.saturationOffset).toBe(0);
+            expect(scene.lighting().grade.lift.getHex()).toBe(0);
         } finally {
             scene.dispose();
         }
@@ -376,6 +406,95 @@ describe('Home3dScene — the room\'s light, as the 2D room lays it', () => {
             expect(scene.lighting().lamps.strength).toBe(1);
         } finally {
             scene.dispose();
+        }
+    });
+
+    it('lights by the rig: a hemisphere fill and the key, no flat ambient, the graded ACES at the row\'s exposure', () => {
+        const empty: RoomLayout = { id: 'main', w: 6, h: 5, placed: [] };
+        const room = make(empty);
+        const yard = make({ id: 'yard', w: 12, h: 8, placed: [] });
+        try {
+            for (const [scene, row] of [[room, HOME_3D.lighting.indoor], [yard, HOME_3D.lighting.outdoor]] as const) {
+                const internals = scene as unknown as { stage: { scene: THREE.Scene; renderer: THREE.WebGLRenderer } };
+                const lights: THREE.Light[] = [];
+                internals.stage.scene.traverse(node => { if ((node as THREE.Light).isLight) lights.push(node as THREE.Light); });
+                expect(lights.filter(light => (light as THREE.AmbientLight).isAmbientLight)).toHaveLength(0);
+                expect(lights.filter(light => (light as THREE.HemisphereLight).isHemisphereLight)).toHaveLength(1);
+                expect(lights.filter(light => (light as THREE.DirectionalLight).isDirectionalLight)).toHaveLength(1);
+                expect(internals.stage.renderer.toneMapping).toBe(THREE.CustomToneMapping);
+                expect(scene.lighting().exposure).toBe(row.exposure);
+            }
+            // The yard's fill at noon is the outdoor row's own, the town's white tint on it.
+            expect(yard.lighting().fillSky).toBe(HOME_3D.lighting.outdoor.fillSky);
+            expect(yard.lighting().fillGround).toBe(HOME_3D.lighting.outdoor.fillGround);
+        } finally {
+            room.dispose();
+            yard.dispose();
+        }
+    });
+
+    it('lays the town tint once in the yard: on the lights, and on what no light reaches', () => {
+        const dusk = 0xd08850;
+        const yard = make({ id: 'yard', w: 12, h: 8, placed: [] }, { outdoorLight: () => ({ tint: dusk, nightStrength: 0.5, duskMix: 0.5 }) });
+        try {
+            const tint = new THREE.Color(dusk);
+            const { outdoor } = HOME_3D.lighting;
+            expect(yard.lighting().fillSky).toBe(new THREE.Color(outdoor.fillSky).multiply(tint).getHex());
+            expect(yard.lighting().fillGround).toBe(new THREE.Color(outdoor.fillGround).multiply(tint).getHex());
+            expect(yard.lighting().key).toBe(new THREE.Color(outdoor.key).multiply(tint).getHex());
+            // What no light reaches (the sign, the house) takes the town tint as its light; the
+            // time of day's grade is the hour's, in the curve, on everything alike.
+            expect((yard as unknown as { room: { lightTint: THREE.Color } }).room.lightTint.getHex()).toBe(dusk);
+            const grade = stageGradeValue();
+            blendStageGrade(['day', 'dusk', 'night'], HOME_3D.lighting.grade, home3dGradeBlend({ day: 0.5, sunset: 0.25 }), grade);
+            expect(yard.lighting().grade.lift.getHex()).toBe(grade.lift.getHex());
+            expect(yard.lighting().grade.saturationOffset).toBeCloseTo(grade.saturationOffset, 12);
+            // The sun half gone with the night.
+            const key = (yard as unknown as { key: THREE.DirectionalLight }).key;
+            expect(key.intensity).toBeCloseTo(outdoor.keyIntensity * 0.5, 9);
+        } finally {
+            yard.dispose();
+        }
+    });
+
+    it('leans the fill\'s ground toward a room\'s mood at its own share, so the sky over ground split holds', () => {
+        const empty: RoomLayout = { id: 'main', w: 8, h: 6, placed: [] };
+        const rug: PlacedItem = { instanceId: 'rug-1', furnitureId: moonlitRug.id, x: 1, y: 2, rot: 0, layer: 'rug' };
+        const scene = make({ ...empty, placed: [rug] });
+        try {
+            const { indoor } = HOME_3D.lighting;
+            const fill = (scene as unknown as { fill: THREE.HemisphereLight }).fill;
+            const [sky0, ground0] = [new THREE.Color(indoor.fillSky), new THREE.Color(indoor.fillGround)];
+            // Channel by channel, in linear light: the leaned ground over the leaned sky is the row's own share.
+            for (const c of ['r', 'g', 'b'] as const) expect(fill.groundColor[c] / fill.color[c]).toBeCloseTo(ground0[c] / sky0[c], 9);
+            const ground = fill.groundColor;
+            expect(ground.getHex()).not.toBe(indoor.fillGround);
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('scales the point lights by the room\'s lightScale; the camp\'s pool keeps the shared intensity', () => {
+        const source: Home3dLampSource = { id: 'l', x: 0, y: 0.5, z: 0, light: { color: 0xffc070, intensity: 0.9, distance: 2, decay: 1, lift: 0, flicker: false } };
+        const room = new Home3dLamps();
+        const plain = new Home3dLamps(4, 12, { glowOfReach: 1, glowAlpha: 0.5, glowLift: 0 });
+        try {
+            for (const lamps of [room, plain]) {
+                lamps.setMode('lights');
+                lamps.setSources([source]);
+                lamps.setStrength(1);
+                lamps.step(0, true, { x: 0, z: 0 });
+            }
+            expect(room.poolLights()[0].intensity).toBeCloseTo(0.9 * HOME_3D.lamps.lightScale, 9);
+            expect(plain.poolLights()[0].intensity).toBeCloseTo(0.9, 9);
+            // The glow is a mark laid on the picture: out of the room's ACES, in the camp's as before,
+            // and graded by the time of day in both, as an additive layer takes it (`stage-grade.ts`).
+            expect((room.glowMesh.material as THREE.Material).defines).toEqual({ [STAGE_GRADE_NO_CURVE]: '', [STAGE_GRADE_ADDITIVE]: '' });
+            expect((plain.glowMesh.material as THREE.Material).defines).toEqual({ [STAGE_GRADE_ADDITIVE]: '' });
+            expect((room.glowMesh.material as THREE.Material).toneMapped).toBe(true);
+        } finally {
+            room.dispose();
+            plain.dispose();
         }
     });
 

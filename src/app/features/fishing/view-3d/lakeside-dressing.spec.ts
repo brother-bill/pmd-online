@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MODEL_FILE } from '../../../shared/lib/three/pmd-model-library';
+import { MODEL_FILE, PmdModelLibrary } from '../../../shared/lib/three/pmd-model-library';
 import type { LakePlacement } from './lake-layout';
-import { lakeModelLook, LakesideDressing, type LakeModelSource } from './lakeside-dressing';
+import { applyMaterialGrade, compileMaterialGrade, MATERIAL_GRADE_DISPLAY } from '../../../shared/lib/three/material-grade';
+import { FURNITURE_MATERIAL_GRADES } from '../../../shared/config/furniture-material-grades.config';
+import { LAKE_GRADE_DISPLAY, lakeModelLook, LakesideDressing, type LakeModelSource } from './lakeside-dressing';
 
 /**
  * The lake's dressing (doc 44 §13): a slot draws its placeholder until its
@@ -137,6 +139,42 @@ describe('LakesideDressing', () => {
         dressing.dispose();
     });
 
+    it('answers each shown piece\'s base as it stands, for the contact shadows, and a new version when that changes', async () => {
+        const { source, asks } = deferredSource();
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.5), new THREE.MeshBasicMaterial());
+        const pieces = [piece('crate', 2, { y: 0.3, z: 6 }), piece('crate', 4, { y: 0.45, z: -2, yaw: Math.PI / 2 })];
+        const dressing = new LakesideDressing(pieces, source, { stand });
+        const before = dressing.version;
+        dressing.applyShare(all);
+        expect(dressing.version).toBeGreaterThan(before);
+        // The placeholder at its own size.
+        expect(dressing.footprints().map(f => [f.x, f.z, f.w, f.d, f.onDeck])).toEqual([
+            [2, 6, 0.5, 0.5, false],
+            [4, -2, 0.5, 0.5, true],
+        ]);
+        // The model's box, off-centre in x, at the piece's scale and turn.
+        const crate = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.3), new THREE.MeshStandardMaterial());
+        body.position.x = 0.15;
+        crate.add(body);
+        const version = dressing.version;
+        asks[0].resolve(crate);
+        await dressing.settled();
+        expect(dressing.version).toBeGreaterThan(version);
+        const [first, turned] = dressing.footprints();
+        const k = 4 / 3;
+        expect(first.x).toBeCloseTo(2 + 0.15 * k, 6);
+        expect(first.w).toBeCloseTo(0.6 * k, 6);
+        expect(first.d).toBeCloseTo(0.3 * k, 6);
+        // Turned a quarter: the offset along x is now along -z.
+        expect(turned.x).toBeCloseTo(4, 6);
+        expect(turned.z).toBeCloseTo(-2 - 0.15 * k, 6);
+        expect(turned.yaw).toBe(Math.PI / 2);
+        dressing.applyShare(() => 1);
+        expect(dressing.footprints()).toHaveLength(1);
+        dressing.dispose();
+    });
+
     it('frees its instances and placeholders on dispose, and leaves the library\'s models to the library', async () => {
         const { source, asks } = deferredSource();
         const standGeo = new THREE.BoxGeometry();
@@ -162,6 +200,20 @@ describe('LakesideDressing', () => {
 });
 
 describe('lakeModelLook (doc 44 §5.3)', () => {
+    it('has a graded model\'s grade read display values, under the grade\'s own define', () => {
+        expect(LAKE_GRADE_DISPLAY).toBe(MATERIAL_GRADE_DISPLAY);
+        const material = new THREE.MeshStandardMaterial();
+        applyMaterialGrade(material, compileMaterialGrade(FURNITURE_MATERIAL_GRADES['crate']));
+        const root = new THREE.Mesh(new THREE.BoxGeometry(), material);
+        lakeModelLook(root);
+        expect(material.defines).toEqual({ STANDARD: '', [MATERIAL_GRADE_DISPLAY]: '' });
+        // The grade's hook is kept: the define only picks its display branch.
+        const shader = { fragmentShader: THREE.ShaderLib.standard.fragmentShader, vertexShader: '', uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
+        material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+        expect(shader.fragmentShader).toContain(`#ifdef ${MATERIAL_GRADE_DISPLAY}`);
+        expect(shader.fragmentShader).toContain('pmdLinearToDisplay( pmdMaterialGrade( pmdDisplayToLinear( diffuseColor.rgb ) ) )');
+    });
+
     it('reads a file\'s textures as stored and its linear factors as display values, once a material', () => {
         const map = new THREE.Texture();
         map.colorSpace = THREE.SRGBColorSpace;
@@ -175,5 +227,34 @@ describe('lakeModelLook (doc 44 §5.3)', () => {
         expect(material.color.r).toBeCloseTo(0.5, 2);
         lakeModelLook(root);
         expect(material.color.r).toBeCloseTo(0.5, 2);
+    });
+
+    it('still holds over the stage material rule: the jetty as the library hands it over is matte, then read as stored', async () => {
+        const map = new THREE.Texture();
+        map.colorSpace = THREE.SRGBColorSpace;
+        const normalMap = new THREE.Texture();
+        const packed = new THREE.Texture();
+        // The file's factors, with a packed metal-rough map on top (the one file in the set that has one).
+        const material = new THREE.MeshStandardMaterial({ map, normalMap, metalnessMap: packed, roughnessMap: packed, metalness: 0, roughness: 0.9 });
+        material.color.setRGB(0.214, 0.214, 0.214, THREE.LinearSRGBColorSpace);
+        const library = new PmdModelLibrary({
+            resolveUrl: relative => `https://cdn.test/${relative}`,
+            registry: { lake_jetty: { path: 'models/lake_jetty.glb', scale: 1, yOffset: 0, status: 'shipped' } },
+            fetch: (async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
+            createParser: async () => ({
+                parse: async () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), material)),
+                dispose: () => undefined,
+            }),
+            misses: new Set(),
+        });
+        const jetty = await library.load('lake_jetty', new THREE.Object3D());
+        expect([material.metalness, material.roughness, material.metalnessMap, material.roughnessMap]).toEqual([0, 1, null, null]);
+        lakeModelLook(jetty);
+        expect(map.colorSpace).toBe(THREE.NoColorSpace);
+        expect(normalMap.colorSpace).toBe(THREE.NoColorSpace);
+        expect(material.color.r).toBeCloseTo(0.5, 2);
+        // The lake's pass touches colors and textures only: the rule's factors stand.
+        expect([material.metalness, material.roughness]).toEqual([0, 1]);
+        library.dispose();
     });
 });

@@ -19,9 +19,19 @@ import * as THREE from 'three';
  * Opacity below one (a faint's fade) is an ordered dither rather than a
  * blend, so the card still writes depth and needs no sorting; a VFX card
  * (`blend: true`) blends, the way the 2D particle does.
+ *
+ * A card is lit by the arena's own light (`card-lighting.ts`, as the camp's
+ * and the room's actors are): its texels decoded to linear are its albedo,
+ * times `uLight`, the Lambert light a standing card takes there, which the
+ * scene works out on the CPU from the same hemisphere, sun and flames that
+ * light the stone. It takes the scene's fog and ends in three's tone-mapping
+ * and colour-space chunks, so the curve and the output encoding are the
+ * renderer's for the stone and the cards alike. A VFX card keeps a white
+ * light: it is the light.
  */
 
 export const CARD_VERTEX = /* glsl */ `
+#include <fog_pars_vertex>
 uniform vec3 uAnchor;
 uniform vec4 uQuad;      // left, bottom (texels from the anchor, y up), width, height (texels)
 uniform float uScale;    // drawing-buffer px per texel
@@ -44,6 +54,9 @@ void main() {
     vec3 toCam = normalize(cameraPosition - uAnchor);
     vec4 depthClip = projectionMatrix * viewMatrix * vec4(uAnchor + toCam * uDepthNudge, 1.0);
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthClip.z, depthClip.w);
+#ifdef USE_FOG
+    vFogDepth = depthClip.w;
+#endif
 }
 `;
 
@@ -56,24 +69,35 @@ float bayer4(vec2 p) {
 }
 `;
 
+/** The end every card program shares: the renderer's curve, its output encoding, the scene's fog. */
+const CARD_END = /* glsl */ `
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+`;
+
 export const CARD_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
 uniform sampler2D uMap;
 uniform vec3 uTint;
+uniform vec3 uLight;
 uniform float uOpacity;
 uniform float uBlend;
 varying vec2 vUv;
 ${DITHER}
 void main() {
     vec4 c = texture2D(uMap, vUv);
+    float a = 1.0;
     if (uBlend > 0.5) {
-        float a = c.a * uOpacity;
+        a = c.a * uOpacity;
         if (a < 0.02) discard;
-        gl_FragColor = vec4(c.rgb * uTint, a);
-        return;
+    } else {
+        if (c.a < 0.5) discard;
+        if (uOpacity < 0.999 && uOpacity <= bayer4(gl_FragCoord.xy)) discard;
     }
-    if (c.a < 0.5) discard;
-    if (uOpacity < 0.999 && uOpacity <= bayer4(gl_FragCoord.xy)) discard;
-    gl_FragColor = vec4(c.rgb * uTint, 1.0);
+    gl_FragColor = vec4(sRGBTransferEOTF(vec4(c.rgb * uTint, 1.0)).rgb * uLight, a);
+${CARD_END}
 }
 `;
 
@@ -137,6 +161,7 @@ export class SpriteCard {
         uRotation: THREE.IUniform<number>;
         uDepthNudge: THREE.IUniform<number>;
         uTint: THREE.IUniform<THREE.Color>;
+        uLight: THREE.IUniform<THREE.Color>;
         uOpacity: THREE.IUniform<number>;
         uBlend: THREE.IUniform<number>;
     };
@@ -156,20 +181,32 @@ export class SpriteCard {
             uRotation: { value: 0 },
             uDepthNudge: { value: opts.depthNudge ?? 0.35 },
             uTint: { value: new THREE.Color(1, 1, 1) },
+            uLight: { value: new THREE.Color(1, 1, 1) },
             uOpacity: { value: 1 },
             uBlend: { value: blend ? 1 : 0 },
         };
         const material = new THREE.ShaderMaterial({
-            uniforms: this.uniforms,
+            uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...this.uniforms },
             vertexShader: CARD_VERTEX,
             fragmentShader: CARD_FRAGMENT,
             transparent: blend,
             depthWrite: !blend,
+            fog: true,
         });
         this.mesh = new THREE.Mesh(QUAD, material);
         // The vertex shader places the quad; the geometry's bounds mean nothing.
         this.mesh.frustumCulled = false;
         this.mesh.renderOrder = opts.renderOrder ?? 0;
+    }
+
+    /** Where it stands this frame (the last pose's anchor). */
+    get anchor(): THREE.Vector3 {
+        return this.uniforms.uAnchor.value;
+    }
+
+    /** The light it stands in (`cardLight`'s multiplier on a linear albedo); a VFX card keeps white. */
+    get light(): THREE.Color {
+        return this.uniforms.uLight.value;
     }
 
     pose(p: CardPose, view: CardView): void {
@@ -265,8 +302,14 @@ export class MirrorTextures {
  * (`uWave`), so a frame costs four uniforms whatever the head count. Lifts
  * are rounded to whole drawing-buffer px, which at the 3D view's scale is a
  * fraction of a texel: smooth at 60 fps, still crisp.
+ *
+ * The crowd is lit as a card is (`uLight`, the sky and the sun's share apart
+ * in `uSunLight`), each body by how much of the sun reaches its seat
+ * (`aSun`, worked out once from the bowl's own heights, so a body in the
+ * shade of the tier behind it is shaded as that tier's seat is).
  */
 const CROWD_VERTEX = /* glsl */ `
+#include <fog_pars_vertex>
 attribute vec3 aAnchor;
 attribute vec4 aQuad;
 attribute vec4 aUv;
@@ -275,6 +318,7 @@ attribute vec4 aMotion;  // height (texels), period (s), phase (0..1), 1 = hop (
 attribute vec3 aCheer;   // cheer height scale, lag (s), hop (s)
 attribute vec3 aAnim;    // frames, frame time (s), u step a frame
 attribute float aStand;
+attribute float aSun;
 uniform float uScale;
 uniform vec2 uViewport;
 uniform float uTime;
@@ -286,6 +330,7 @@ uniform float uMinHop;
 uniform float uTile;
 varying vec2 vUv;
 varying float vShade;
+varying float vSun;
 float standPick(vec4 v) {
     return aStand < 0.5 ? v.x : aStand < 1.5 ? v.y : aStand < 2.5 ? v.z : v.w;
 }
@@ -294,6 +339,7 @@ void main() {
     float frame = aAnim.x > 1.5 ? mod(floor(uMotion * (uTime / aAnim.y + aMotion.z * aAnim.x)), aAnim.x) : 0.0;
     vUv = vec2(mix(aUv.x, aUv.z, corner.x) + frame * aAnim.z, mix(aUv.y, aUv.w, corner.y));
     vShade = aShade;
+    vSun = aSun;
     vec4 clip = projectionMatrix * viewMatrix * vec4(aAnchor, 1.0);
     vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
     vec4 wave = aStand < 0.5 ? uWave[0] : aStand < 1.5 ? uWave[1] : aStand < 2.5 ? uWave[2] : uWave[3];
@@ -316,18 +362,27 @@ void main() {
     vec3 toCam = normalize(cameraPosition - aAnchor);
     vec4 depthClip = projectionMatrix * viewMatrix * vec4(aAnchor + toCam * 0.3, 1.0);
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthClip.z, depthClip.w);
+#ifdef USE_FOG
+    vFogDepth = depthClip.w;
+#endif
 }
 `;
 
 const CROWD_FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
 uniform sampler2D uMap;
 uniform vec3 uTint;
+uniform vec3 uLight;
+uniform vec3 uSunLight;
 varying vec2 vUv;
 varying float vShade;
+varying float vSun;
 void main() {
     vec4 c = texture2D(uMap, vUv);
     if (c.a < 0.5) discard;
-    gl_FragColor = vec4(c.rgb * uTint * vShade, 1.0);
+    gl_FragColor = vec4(sRGBTransferEOTF(vec4(c.rgb * uTint * vShade, 1.0)).rgb * (uLight + uSunLight * vSun), 1.0);
+${CARD_END}
 }
 `;
 
@@ -346,6 +401,8 @@ export interface CrowdBody {
     readonly anim: readonly [number, number, number];
     /** 0 north, 1 south, 2 west, 3 east. */
     readonly stand: number;
+    /** How much of the sun reaches its seat, 0..1 (`sunVisibility`); 1 where the view casts no shadow. */
+    readonly sun?: number;
 }
 
 /** A stand's cheer for the shader: start (s), origin x (world px, < 0 none), base height (texels). */
@@ -379,6 +436,8 @@ export class CrowdBatch {
         uMinHop: THREE.IUniform<number>;
         uTile: THREE.IUniform<number>;
         uTint: THREE.IUniform<THREE.Color>;
+        uLight: THREE.IUniform<THREE.Color>;
+        uSunLight: THREE.IUniform<THREE.Color>;
     };
 
     constructor(texture: THREE.Texture, bodies: readonly CrowdBody[], rules: CrowdCheerRules, tilePx: number) {
@@ -393,6 +452,7 @@ export class CrowdBatch {
         const cheer = new Float32Array(bodies.length * 3);
         const anim = new Float32Array(bodies.length * 3);
         const stand = new Float32Array(bodies.length);
+        const sun = new Float32Array(bodies.length);
         bodies.forEach((b, i) => {
             anchor.set([b.anchor.x, b.anchor.y, b.anchor.z], i * 3);
             quad.set(b.quad, i * 4);
@@ -402,6 +462,7 @@ export class CrowdBatch {
             cheer.set([b.cheer[0], b.cheer[1], Math.max(0.05, b.cheer[2])], i * 3);
             anim.set([b.anim[0], Math.max(0.02, b.anim[1]), b.anim[2]], i * 3);
             stand[i] = b.stand;
+            sun[i] = b.sun ?? 1;
         });
         geometry.setAttribute('aAnchor', new THREE.InstancedBufferAttribute(anchor, 3));
         geometry.setAttribute('aQuad', new THREE.InstancedBufferAttribute(quad, 4));
@@ -411,6 +472,7 @@ export class CrowdBatch {
         geometry.setAttribute('aCheer', new THREE.InstancedBufferAttribute(cheer, 3));
         geometry.setAttribute('aAnim', new THREE.InstancedBufferAttribute(anim, 3));
         geometry.setAttribute('aStand', new THREE.InstancedBufferAttribute(stand, 1));
+        geometry.setAttribute('aSun', new THREE.InstancedBufferAttribute(sun, 1));
         geometry.instanceCount = bodies.length;
         this.uniforms = {
             uMap: { value: texture },
@@ -424,12 +486,25 @@ export class CrowdBatch {
             uMinHop: { value: rules.minHop },
             uTile: { value: tilePx },
             uTint: { value: new THREE.Color(1, 1, 1) },
+            uLight: { value: new THREE.Color(1, 1, 1) },
+            uSunLight: { value: new THREE.Color(0, 0, 0) },
         };
         this.mesh = new THREE.Mesh(
             geometry,
-            new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: CROWD_VERTEX, fragmentShader: CROWD_FRAGMENT }),
+            new THREE.ShaderMaterial({
+                uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...this.uniforms },
+                vertexShader: CROWD_VERTEX,
+                fragmentShader: CROWD_FRAGMENT,
+                fog: true,
+            }),
         );
         this.mesh.frustumCulled = false;
+    }
+
+    /** The light the stands take: what reaches every seat, and the sun's share, which each body takes by its `sun`. */
+    light(unshadowed: THREE.Color, sun: THREE.Color): void {
+        this.uniforms.uLight.value.copy(unshadowed);
+        this.uniforms.uSunLight.value.copy(sun);
     }
 
     /** `waves` per stand (north, south, west, east), null at rest; `motion` 0 holds every body still. */
@@ -449,7 +524,7 @@ export class CrowdBatch {
         this.mesh.removeFromParent();
         // The index and position are the shared quad's; only ours go.
         const geometry = this.mesh.geometry;
-        for (const name of ['aAnchor', 'aQuad', 'aUv', 'aShade', 'aMotion', 'aCheer', 'aAnim', 'aStand']) geometry.deleteAttribute(name);
+        for (const name of ['aAnchor', 'aQuad', 'aUv', 'aShade', 'aMotion', 'aCheer', 'aAnim', 'aStand', 'aSun']) geometry.deleteAttribute(name);
         geometry.dispose();
         (this.mesh.material as THREE.Material).dispose();
     }

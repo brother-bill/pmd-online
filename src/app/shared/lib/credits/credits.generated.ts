@@ -15,7 +15,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. Most of it is not in this repository at all: the game loads it from its CDN at run time."
+                            "text": "PMD Online is an unofficial, non-commercial fan game. Its source code is licensed under the GNU GPL v3 (LICENSE; NOTICE explains why GPL). That grant covers only the code and text written for this project. Everything listed under \"Art, audio, fonts and game text\" keeps its own owners and terms. The game loads most of it from its CDN at run time. Some third-party material is in this repository too: screenshots of the game under docs/, the tab icon and the Twitch mark under public/, and the two fonts. \"Third-party material in this repository\" below lists each of them."
                         }
                     ]
                 },
@@ -31,7 +31,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Each license below was read from the project's own repository or site on 2026-10-12, and PixelLab's terms on 2026-10-13. Where none could be found, the entry says so."
+                            "text": "The licenses in the first version of this file were read from each project's own repository or site on 2026-10-12, PixelLab's terms on 2026-10-13 and PMDO's clarification (below) on 2026-10-14. Rows added since (the Tripo3D models, the flowers, the later café art) carry no date of their own. Where no license could be found, the entry says so."
                         }
                     ]
                 }
@@ -90,6 +90,39 @@ export const CREDITS: CreditsData = {
                                         },
                                         {
                                             "text": ")"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The fishing reel's band physics, ported to TypeScript from FriendSlop's hangout reel (FReelSim)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "This project's own developer: FriendSlop is another project of theirs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License",
+                                    "value": [
+                                        {
+                                            "text": "This project's own code, released under GPL-3.0 with the rest (NOTICE)"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "src/app/features/fishing/lib/reel-sim.ts"
                                         }
                                     ]
                                 }
@@ -255,7 +288,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Installed from npm, not copied into this repository. Versions are the ones installed on 2026-10-12."
+                            "text": "Installed from npm, not copied into this repository. The Version column is written from the installed packages, which the lockfile pins: the major version, or the minor one for a 0.x package (pnpm run generate:notice-versions; the unit suite fails when it no longer matches)."
                         }
                     ]
                 },
@@ -265,10 +298,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Angular (@angular/*, incl. CDK and Aria) 21"
+                                    "text": "Angular (@angular/*: core, common, forms, router and the platform packages, plus CDK, Aria and the service worker)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "21"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -283,6 +324,13 @@ export const CREDITS: CreditsData = {
                                         {
                                             "text": "https://github.com/angular/angular",
                                             "href": "https://github.com/angular/angular"
+                                        },
+                                        {
+                                            "text": ", "
+                                        },
+                                        {
+                                            "text": "https://github.com/angular/components",
+                                            "href": "https://github.com/angular/components"
                                         }
                                     ]
                                 }
@@ -291,10 +339,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "NgRx Signals (@ngrx/signals) 21"
+                                    "text": "NgRx Signals (@ngrx/signals)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "21"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -317,10 +373,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "ngx-translate (@ngx-translate/core, @ngx-translate/http-loader) 16"
+                                    "text": "ngx-translate (@ngx-translate/core, @ngx-translate/http-loader)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "16"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -343,10 +407,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Phaser (phaser) 4.2.1"
+                                    "text": "Phaser (phaser)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "4"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -369,10 +441,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "three.js (three) 0.185"
+                                    "text": "three.js (three)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "0.185"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -399,6 +479,14 @@ export const CREDITS: CreditsData = {
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "the copy in three.js"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -436,6 +524,14 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "the copy in three.js"
+                                        }
+                                    ]
+                                },
+                                {
                                     "label": "License",
                                     "value": [
                                         {
@@ -467,10 +563,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Trystero (trystero) 0.25"
+                                    "text": "Trystero (trystero)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "0.26"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -493,10 +597,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "RxDB (rxdb) 16"
+                                    "text": "RxDB (rxdb)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "16"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -519,10 +631,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "RxJS (rxjs) 7"
+                                    "text": "RxJS (rxjs)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "7"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -545,10 +665,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "@pkmn/data, @pkmn/dex 0.10 (data from Pokémon Showdown)"
+                                    "text": "@pkmn/data, @pkmn/dex (data from Pokémon Showdown)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "0.10"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -578,10 +706,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "@smogon/calc 0.10, the damage calculator"
+                                    "text": "@smogon/calc, the damage calculator"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "0.10"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -604,10 +740,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Sentry JavaScript SDK (@sentry/browser) 10"
+                                    "text": "Sentry JavaScript SDK (@sentry/browser)"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -630,10 +774,18 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Zod (zod) 4, the schema validator under the shared API contracts"
+                                    "text": "Zod (zod), the schema validator under the shared API contracts"
                                 }
                             ],
                             "fields": [
+                                {
+                                    "label": "Version",
+                                    "value": [
+                                        {
+                                            "text": "4"
+                                        }
+                                    ]
+                                },
                                 {
                                     "label": "License",
                                     "value": [
@@ -659,7 +811,15 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Apache-2.0 and MIT are both compatible with GPL-3.0. Each package's own license file ships in its npm package. The build also uses @singularity/* workspace packages. Those are this project's own code and live in the monorepo it is developed in."
+                            "text": "Apache-2.0 and MIT are both compatible with GPL-3.0. Each package's own license file ships in its npm package."
+                        }
+                    ]
+                },
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "The build also compiles in this project's own workspace libraries: @singularity/ngx-ui, @singularity/ngx-utils, @singularity/ngx-auth, @singularity/pmd-contracts, @singularity/auth-contract and @singularity/http-contract, with @singularity/pmd-capture used by the browser tests only. They are developed in the same monorepo as the game and are not published on npm. Where they will be published, and under which license, is to be stated at publication. No license for them is stated here until then."
                         }
                     ]
                 },
@@ -704,7 +864,7 @@ export const CREDITS: CreditsData = {
                                     "label": "What the game takes from it",
                                     "value": [
                                         {
-                                            "text": "Facts only: recruit rates, IQ groups, learnsets, evolution methods, PP, spawn tables. The data generators read them, and only the resulting tables are committed (*.generated.ts)"
+                                            "text": "Facts: recruit rates, IQ groups and thresholds, learnsets, evolution methods, PP, spawn tables. The data generators read the guides, and only the resulting tables are committed (*.generated.ts). No wording is taken: the move descriptions (pmd-move-descriptions.ts), IQ-skill effect lines (pmd-iq-effects.ts) and ability descriptions (pmd-ability-effects.ts) are written in this project's own words, and moves and abilities those do not cover use @pkmn's shortDesc (MIT, above)"
                                         }
                                     ]
                                 },
@@ -713,31 +873,6 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "The guides are their authors' copyright and are not in this repository. docs/faq/README.md lists them"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Explorers of Sky move descriptions in src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "What the game takes from it",
-                                    "value": [
-                                        {
-                                            "text": "464 short move descriptions, transcribed from a hand-pasted web reference whose source page was not recorded"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "Terms",
-                                    "value": [
-                                        {
-                                            "text": "The text reads as the original game's own, so it belongs to the game's rights holders (above). It is not covered by this project's GPL grant"
                                         }
                                     ]
                                 }
@@ -835,28 +970,28 @@ export const CREDITS: CreditsData = {
                                     "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). "
+                                            "text": "PMDO's own graphics: credited non-commercial reuse. In "
                                         },
                                         {
-                                            "text": "DumpAsset's Licenses/LICENSE",
-                                            "href": "https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Licenses/LICENSE"
+                                            "text": "a reply on PMDODump issue 560",
+                                            "href": "https://github.com/audinowho/PMDODump/issues/560#issuecomment-6160797871"
                                         },
                                         {
-                                            "text": " gives \"permission … to copy, redistribute, or modify\" PMDO's contents, and adds that \"Some assets in the game are from other sources\". "
-                                        },
-                                        {
-                                            "text": "RawAsset",
-                                            "href": "https://github.com/PMDCollab/RawAsset"
-                                        },
-                                        {
-                                            "text": ", where these categories come from, has no license file. No per-file record says which of its images are PMDO's own and which are the games' rips, so no reuse license is established for the art itself. DumpAsset's "
+                                            "text": " (2026-10-14), Audino confirmed that contributors supplied PMDO's graphics for credited reuse in other non-commercial projects. Audino's map graphics and other setpieces are CC BY-NC (no version given). Custom sprites and portraits are CC BY-NC with their artists credited through SpriteCollab (the row above). SilverDeoxys563's trap, storage-box and custom-berry graphics are used under an earlier permission for credited use that Audino reports that artist gave, which is not a Creative Commons license. Game rips are not covered: the reply grants nothing for graphics that come from the original games, and DumpAsset's "
                                         },
                                         {
                                             "text": "credits",
                                             "href": "https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/README.txt"
                                         },
                                         {
-                                            "text": " name Chunsoft, Nintendo, Creatures and GAME FREAK for the original resources"
+                                            "text": " name Chunsoft, Nintendo, Creatures and GAME FREAK for the original resources. No per-file record says which of these images are PMDO's own and which are rips. PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"); "
+                                        },
+                                        {
+                                            "text": "RawAsset",
+                                            "href": "https://github.com/PMDCollab/RawAsset"
+                                        },
+                                        {
+                                            "text": ", where these categories come from, has no license file. docs/asset-attribution.md has the full record"
                                         }
                                     ]
                                 },
@@ -973,7 +1108,7 @@ export const CREDITS: CreditsData = {
                                     "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "As PMDO's art above: no reuse license granted"
+                                            "text": "The cursor and the border are graphics, under the PMDO row above. Audino's reply covers graphics only, so no reuse license is established for the sound effects"
                                         }
                                     ]
                                 },
@@ -1006,7 +1141,7 @@ export const CREDITS: CreditsData = {
                                     "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "As PMDO's art above: no reuse license granted"
+                                            "text": "As the PMDO row above: CC BY-NC where the map graphics are PMDO's own, and nothing for any part that is a game rip"
                                         }
                                     ]
                                 },
@@ -1216,31 +1351,6 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "Trademarks and game text, used for a non-commercial fan work"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "work": [
-                                {
-                                    "text": "Screenshots under docs/ (handoffs, art evidence)"
-                                }
-                            ],
-                            "fields": [
-                                {
-                                    "label": "Author",
-                                    "value": [
-                                        {
-                                            "text": "Captures of this game, showing the art above"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "label": "License or terms",
-                                    "value": [
-                                        {
-                                            "text": "Each piece of art shown keeps its own terms"
                                         }
                                     ]
                                 }
@@ -1489,7 +1599,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-crafting-art-order.md"
+                                            "text": "objects/ on the CDN, listed in docs/art/orders/2026-11-18-crafting-art-order.md"
                                         }
                                     ]
                                 }
@@ -1687,7 +1797,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/Flower_* on the CDN, listed in docs/handoffs/2026-11-18-flower-art-order.md"
+                                            "text": "objects/Flower_* on the CDN, listed in docs/art/orders/2026-11-18-flower-art-order.md"
                                         }
                                     ]
                                 }
@@ -1753,7 +1863,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Where it is",
                                     "value": [
                                         {
-                                            "text": "objects/ on the CDN, listed in docs/handoffs/2026-11-18-flower-craft-art.md"
+                                            "text": "objects/ on the CDN, listed in docs/art/orders/2026-11-18-flower-craft-art.md"
                                         }
                                     ]
                                 }
@@ -1787,6 +1897,171 @@ export const CREDITS: CreditsData = {
                                     "value": [
                                         {
                                             "text": "item/ on the CDN"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Hearthside Kitchen set (2026-11-24): a chimney hood, a sink, counter modules, a work table, cupboards, shelves, a pot rack, a chair, a lamp, a rag rug, a cutting board and a crock set"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "14"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Hearth_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/hearth.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Brookstone Washroom set (2026-11-24): a tub screen, a water heater, a stone stool, a linen cupboard, a bench, a wall shelf, a frosted window, a sconce, a bath mat and a soap dish"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Brook_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/brook.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Chartroom Study set (2026-11-24): a captain's chair, a map table, a map chest, a corner bookcase, a ship's lantern, a compass rug, a spyglass and an inkstand"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model (the set board's crop for the flat compass rug); some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Chart_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/chart.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Snug Burrow set (2026-11-24): a nightstand, a foot bench, a headboard shelf, a peg rail, a chair, a quilted cushion, a wall sconce, curtains, a bedside clock and a book stack"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model; some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "10"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Burrow_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/burrow.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Furniture for the Emberglow Parlor set (2026-11-24): a chimney breast, a log hoop, a side table, a tufted cushion, a piano bench, a floor lamp, a candle sconce, drapes and photo frames"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab, styled from PMDO objects and drawn over a render of each piece's own Tripo3D model (the set board's crop for the flat drapes); some pieces finished by hand"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "9"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "objects/Ember_* on the CDN, listed in docs/art/furniture-sets-2026-11/art-order/ember.json"
                                         }
                                     ]
                                 }
@@ -1989,6 +2264,39 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The tab icon's Psyduck image, which every tab and app icon is cut from"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Made by the project's owner with an AI image tool, as the owner recalls. The tool and the date are not recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "scripts/assets/favicon-source.png in this repository, under \"Third-party material in this repository\" below"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
@@ -2108,6 +2416,271 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Hearthside Kitchen set's furniture (2026-11-24): every new piece but the rag rug"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "13"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/hearth_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/hearth.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Brookstone Washroom set's furniture (2026-11-24): every new piece but the frosted window and the bath mat"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/brook_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/brook.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Chartroom Study set's furniture (2026-11-24): every new piece but the compass rug"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "7"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/chart_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/chart.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Snug Burrow set's furniture (2026-11-24): every new piece but the curtains"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "9"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/burrow_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/burrow.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The Emberglow Parlor set's furniture (2026-11-24): every new piece but the drapes"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/ember_*.glb, listed in src/app/shared/config/model-registry.ts; task ids in docs/art/furniture-sets-2026-11/art-order/provenance/ember.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "heading": "Third-party material in this repository",
+            "blocks": [
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "Everything below is committed in this repository and is not covered by the GPL grant. The two fonts are in the table above, with their licenses beside them."
+                        }
+                    ]
+                },
+                {
+                    "kind": "entries",
+                    "entries": [
+                        {
+                            "work": [
+                                {
+                                    "text": "Captures of this game (handoffs, reviews, art evidence)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "Folders under docs/"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source and terms",
+                                    "value": [
+                                        {
+                                            "text": "Captures of this game, showing the art above. Each piece of art shown keeps its own terms"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "The tab icon and logo mark: the favicons, the Apple touch icon, the Android icons, the 32×32 tile they are all cut from, and the Psyduck image the tile's face is cropped from"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "public/favicon.ico, public/favicon-*.png, public/apple-touch-icon.png, public/android-chrome-*.png, scripts/assets/favicon-tile.png, scripts/assets/favicon-source.png, docs/favicon/"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source and terms",
+                                    "value": [
+                                        {
+                                            "text": "An image the project's owner made with an AI image tool, as the owner recalls; the tool and the date are not recorded (it is in the \"Generated art\" table above). Cropped and set on a teal tile with a gold rim by scripts/generate-favicons.sh. No third-party artist. It depicts Psyduck, a Pokémon character whose rights belong to Nintendo, Creatures and GAME FREAK, like the other Pokémon in the game"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Twitch's Glitch logo, on the Sign in with Twitch button"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "public/twitch-glitch-white.svg"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source and terms",
+                                    "value": [
+                                        {
+                                            "text": "A trademark of Twitch Interactive, Inc., used only to label that button. Twitch's brand guidelines ("
+                                        },
+                                        {
+                                            "text": "https://brand.twitch.com",
+                                            "href": "https://brand.twitch.com"
+                                        },
+                                        {
+                                            "text": ") govern its use"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 }
@@ -2149,7 +2722,7 @@ export const CREDITS: CreditsData = {
                             "href": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                         },
                         {
-                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalog. Per-source filenames, byte hashes, observed item links, exact composited-frame hashes and export delays are recorded in docs/reference/explorers-backgrounds/. These staged additions are pending operator publication; existing credits remain."
+                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalog. Per-source filenames, byte hashes, observed item links and export delays are recorded in the staged zone manifest (docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json), and the album evidence in docs/reference/explorers-backgrounds/gallery-evidence.json. The renders themselves are not in this repository; the game loads them from its CDN."
                         }
                     ]
                 }

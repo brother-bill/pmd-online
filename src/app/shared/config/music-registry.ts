@@ -203,7 +203,7 @@ export const RESTAURANT_RECORD_TRACKS: readonly string[] = [
  * Before that it was Explorers of Sky's "Top Menu Theme", which on
  * 2026-10-13 replaced `feature/main-menu/002-TopMenuTheme.mp3`, a YouTube
  * download whose uploader was the only credit it carried
- * (docs/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
+ * (records/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
  */
 export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
 

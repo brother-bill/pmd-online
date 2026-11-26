@@ -20,6 +20,7 @@ import {
     type FakePhaserScene,
 } from '../../../../testing/phaser-scene.fake';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
+import { decorOnHost } from '../../../../testing/decor-on-host';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import { CELL_PX, WALL_FACE_PX, propDepth } from '../../../shared/lib/home-draw/furniture-draw';
@@ -195,6 +196,19 @@ describe('interior placement redraw', () => {
         expect(piece).toBeDefined();
         expect(piece.depth).toBe(propDepth(INTERIOR_DEPTHS.surface, 2));
         if (y === 1) expect(piece.depth).not.toBe(propDepth(INTERIOR_DEPTHS.surface, y));
+    });
+
+    it("sorts by the placement, not the row (#4859): an object-layer row on a table's top takes the host's row in the surface band", () => {
+        const { room: layout, host, decor, floor } = decorOnHost();
+        expect(getFurnitureDef(decor.furnitureId)!.layer).toBe('object');
+        const { added } = build(layout, { textures: [`furniture-${decor.furnitureId}`, `furniture-${host.furnitureId}`] });
+        const drawn = (item: PlacedItem) => added.find(object => object.kind === 'image'
+            && object.args[0] === `furniture-${item.furnitureId}` && object.x === ORIGIN.x + (item.x + 0.5) * CELL_PX)!;
+        // The host's bottom row: a 2×2 table from row 2.
+        const hostRow = host.y + 1;
+        expect(drawn(decor).depth).toBe(propDepth(INTERIOR_DEPTHS.surface, hostRow));
+        // The same row on the floor sorts in the object band, by its own row.
+        expect(drawn(floor).depth).toBe(propDepth(INTERIOR_DEPTHS.object, floor.y));
     });
 
     it.each([true, false])('draws the committed piece at its cell, with art loaded: %s', loaded => {

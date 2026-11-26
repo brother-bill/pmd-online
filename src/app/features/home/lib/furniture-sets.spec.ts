@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE_SETS, getFurnitureSet } from '../config/furniture-sets.config';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { furnitureSetsIn, setEffects } from './furniture-sets';
+import { compareBySet, furnitureSetOf, furnitureSetsIn, setEffects } from './furniture-sets';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 
 /**
@@ -67,7 +67,7 @@ describe('furnitureSetsIn (doc 58 §4.2.1)', () => {
     });
 
     it('ignores pieces in no set', () => {
-        for (const p of furnitureSetsIn(room(['chest', 'table', 'bed', 'lamp']))) expect(p.placed).toEqual([]);
+        for (const p of furnitureSetsIn(room(['chest', 'crate', 'bed', 'barrel']))) expect(p.placed).toEqual([]);
     });
 });
 
@@ -83,5 +83,32 @@ describe('setEffects', () => {
         ];
         expect(setEffects(room(ids))).toEqual([cottage.effects, winter.effects]);
         expect(setEffects(undefined)).toEqual([]);
+    });
+});
+
+describe('furnitureSetOf (#4820 part 5)', () => {
+    it('answers every member with its own set, read off the table', () => {
+        for (const set of FURNITURE_SETS) {
+            for (const id of set.members) expect(furnitureSetOf(id), `${set.id}: ${id}`).toBe(set);
+        }
+    });
+
+    it('answers a piece in no set, and an unknown id, with undefined', () => {
+        expect(getFurnitureDef('chair_wood')).toBeDefined();
+        expect(furnitureSetOf('chair_wood')).toBeUndefined();
+        expect(furnitureSetOf('not-a-piece')).toBeUndefined();
+    });
+});
+
+describe('compareBySet (#4820 part 5)', () => {
+    it('orders pieces by the table, with a piece in no set after every set', () => {
+        const firstOfEach = FURNITURE_SETS.map(set => set.members[set.members.length - 1]);
+        const shuffled = ['chair_wood', ...[...firstOfEach].reverse()];
+        expect([...shuffled].sort(compareBySet)).toEqual([...firstOfEach, 'chair_wood']);
+    });
+
+    it('calls two pieces of one set, or two in none, a tie for the caller to break', () => {
+        expect(compareBySet(cottage.members[0], cottage.members[1])).toBe(0);
+        expect(compareBySet('chair_wood', 'not-a-piece')).toBe(0);
     });
 });

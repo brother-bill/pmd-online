@@ -1,13 +1,14 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { PmdHomeService } from '@singularity/contracts/angular';
 import {
     WorldPlayerCardResponseSchema,
+    pmdHome,
     type PlayerCard,
     type PlayerProfileStats,
     type WorldPlayerRelation,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -71,7 +72,8 @@ interface Owner { version: number; userId: number | null; signedIn: boolean }
 @Injectable({ providedIn: 'root' })
 export class PlayerProfileService {
     private readonly auth = inject(PmdAuthService);
-    private readonly api = inject(PmdHomeService);
+    /** `POST /pmd/players/world-card`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
     private readonly party = inject(PartySessionService);
 
     private owner: Owner = this.readOwner();
@@ -115,12 +117,12 @@ export class PlayerProfileService {
         const token = await this.party.requestWorldCard(worldPeerId);
         if (!this.current(owner)) return this.ownerMoved();
         if (token === null) return missing('no-world');
-        const answer = await pmdCall(
-            context => this.api.pmdGetWorldPlayerCard(
-                { pmdWorldPlayerCardRequest: { token } }, 'response', false, { context },
-            ),
-            { schema: WorldPlayerCardResponseSchema, timeoutMs: BALANCE.playerCard.requestTimeoutMs, session: this.auth },
-        );
+        const answer = await pmdRoute(pmdHome.pmdGetWorldPlayerCard, { body: { token } }, {
+            http: this.http,
+            schema: WorldPlayerCardResponseSchema,
+            timeoutMs: BALANCE.playerCard.requestTimeoutMs,
+            session: this.auth,
+        });
         if (!this.current(owner)) return this.ownerMoved();
         if (!answer.ok) return this.refused(answer);
         const { card, stats, relation, requestId } = answer.data;

@@ -44,7 +44,14 @@ export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
  *
  * - `mv` is SUPERSEDED — only the newest matters. `x,y` are where the sender
  *   believes its chef stands; the machine ignores them (the host's position
- *   is authoritative) and the session uses them to reconcile (§3.5).
+ *   is authoritative) and the session uses them to reconcile (§3.5). `f`,
+ *   when present, is the way the walking chef FACES instead of `d` (1–8):
+ *   a diagonal let go one key at a time is still faced for a moment while
+ *   the chef already walks the key still held (`steerFacing`, owner
+ *   2026-11-26). Absent, the chef faces `d`, and a stop keeps its facing. A
+ *   stop carries `f` too, because `mv` is superseded: a turn to the key
+ *   still held and the stop right after it can share a tick, and only the
+ *   stop survives to say which way the chef was left facing.
  * - `ia` is reliable and deduplicated: the cell the player FACED when they
  *   pressed, so a press made a cell ahead of the host's view still hits what
  *   was aimed at. Applied only within reach of the authoritative position.
@@ -59,7 +66,7 @@ export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
  *   its own kind rather than a field on `wk`.
  */
 export type KitchenIntent =
-    | { kind: 'mv'; d: KitchenDir; x: number; y: number }
+    | { kind: 'mv'; d: KitchenDir; x: number; y: number; f?: KitchenDir }
     | { kind: 'ia'; c: number }
     | { kind: 'wk'; on: 0 | 1 | 2; c: number }
     | { kind: 'st'; c: number; d: 1 | 5; g: number };

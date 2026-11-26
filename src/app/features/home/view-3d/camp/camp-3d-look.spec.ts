@@ -2,14 +2,17 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_MIST, CAMP_ATMOSPHERES, campAtmosphere } from '../../config/camp-3d-atmosphere.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_BIOMES } from '../../config/camp-biome.config';
 import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { acesFilmic, distanceAttenuation, luminance } from '../../../../shared/lib/three/card-lighting';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { StageSetCamera } from '../../../../shared/lib/three/stage-set-camera';
 import { CampLook, fogRange, sunDirection } from './camp-3d-look';
-import { CAMP_TIMES, campTimeAtMinute } from './camp-time-of-day';
+import { CAMP_TIMES, campTimeAtMinute, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { foliageUniforms } from './camp-3d-materials';
+import RECORDED from '../../../../../testing/fixtures/camp-3d-look-recorded.json';
 
 /** The camp's light, sky and air (ticket #3338): the slice's values per time of day. */
 
@@ -46,7 +49,7 @@ describe('fogRange', () => {
 });
 
 describe('CampLook', () => {
-    it('lights the scene for each time of day: sun, fill, fog = horizon, rim', () => {
+    it('lights the scene for each time of day: sun, fill, fog = haze, rim', () => {
         const scene = new THREE.Scene();
         const uniforms = foliageUniforms();
         const look = new CampLook(scene, uniforms);
@@ -61,11 +64,15 @@ describe('CampLook', () => {
             expect(look.hemi.color.getHex()).toBe(new THREE.Color(t.hemiSky).getHex());
             expect(look.hemi.groundColor.getHex()).toBe(new THREE.Color(t.hemiGround).getHex());
             expect(look.hemi.intensity).toBe(t.hemiIntensity);
-            expect(look.fog.color.getHex()).toBe(new THREE.Color(t.horizon).getHex());
+            expect(look.fog.color.getHex()).toBe(new THREE.Color(campAtmosphere('forest')[time].haze).getHex());
+            expect(look.haze).toBe(look.fog.color);
+            expect(look.horizon.getHex()).toBe(new THREE.Color(t.horizon).getHex());
             expect(look.exposure).toBeCloseTo(t.exposure, 9);
             expect(look.nightShare).toBe(time === 'night' ? 1 : 0);
             expect(look.time).toBe(time);
-            expect(look.actorTint.getHex()).toBe(new THREE.Color(t.actorTint).getHex());
+            // The row's grade, for the curve: the actors are lit, and the grade is every program's.
+            expect(look.rig.grade.lift.getHex()).toBe(t.grade.lift);
+            expect(look.rig.grade.saturationOffset).toBeCloseTo(t.grade.saturation - 1, 12);
             const dir = sunDirection(t.elevationDeg, t.azimuthDeg);
             expect(look.sunDir.distanceTo(dir)).toBeLessThan(1e-9);
         }
@@ -85,11 +92,11 @@ describe('CampLook', () => {
         // Half way in sRGB is darker than half way in linear light: dusk reads as deep as it looks.
         const [r, g, b] = [16, 8, 0].map(shift => (((golden.horizon >> shift) & 255) + ((night.horizon >> shift) & 255)) / 2 / 255);
         const half = new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
-        expect(look.fog.color.r).toBeCloseTo(half.r, 6);
-        expect(look.fog.color.g).toBeCloseTo(half.g, 6);
-        expect(look.fog.color.b).toBeCloseTo(half.b, 6);
+        expect(look.horizon.r).toBeCloseTo(half.r, 6);
+        expect(look.horizon.g).toBeCloseTo(half.g, 6);
+        expect(look.horizon.b).toBeCloseTo(half.b, 6);
         const linearHalf = new THREE.Color(golden.horizon).lerp(new THREE.Color(night.horizon), 0.5);
-        expect(look.fog.color.r).toBeLessThan(linearHalf.r);
+        expect(look.horizon.r).toBeLessThan(linearHalf.r);
         expect(look.sunDir.length()).toBeCloseTo(1, 9);
         const toGolden = look.sunDir.angleTo(sunDirection(golden.elevationDeg, golden.azimuthDeg));
         const toNight = look.sunDir.angleTo(sunDirection(night.elevationDeg, night.azimuthDeg));
@@ -205,7 +212,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     /** What that surface shows on screen, 0..255. */
     function shown(look: CampLook, light: THREE.Color, albedo = MID_GRAY): number {
         const linear = light.clone().multiplyScalar(albedo / Math.PI);
-        const mapped = luminance(acesFilmic(linear, look.exposure));
+        const mapped = luminance(acesFilmic(linear, look.exposure, look.rig.grade));
         return THREE.ColorManagement.fromWorkingColorSpace(new THREE.Color(mapped, mapped, mapped), THREE.SRGBColorSpace).r * 255;
     }
 
@@ -314,7 +321,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     });
 
     it('keeps the campfire\'s pool warm and distinct: at its ring it lights the ground at least as much as the whole night', () => {
-        const { fire } = CAMP_3D;
+        const { fire } = CAMP_3D_VFX;
         const k = fire.scale;
         const ring = 1.35 * k;
         const light = new THREE.Color(fire.light.colour).multiplyScalar(fire.light.intensity * fire.timeFactor.night);
@@ -331,5 +338,232 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
                 .toBeGreaterThanOrEqual(luminance(night));
             look.dispose();
         }
+    });
+});
+
+/**
+ * No pixel changed when the light rig moved to `shared/lib/three/stage-look.ts`
+ * (parent #4819, doc 79 §6). `camp-3d-look-recorded.json` holds every value
+ * `CampLook` set, recorded on 2026-11-24 from the code BEFORE the move (`main`
+ * at 6f97e2d34): every camp, each row wholly, a three-way mid-blend and the
+ * town clock's dusk, with the fog at two draw distances and the sun followed
+ * onto a pivot. The rig must reproduce them exactly, not to a tolerance: a
+ * value that moved by one ulp means the arithmetic changed, and a light
+ * re-graded on purpose re-records the fixture (`lookSnapshot`, below) in the
+ * same PR that says why.
+ *
+ * Re-recorded once, on 2026-11-24, for the camp's haze
+ * (`camp-3d-atmosphere.config.ts`): the fog took the haze's colour and its
+ * distances by time of day, and the dome's below-horizon shade follows the
+ * haze. A key-by-key comparison with the file before showed `fogColour`,
+ * `fogRange` and `skyGround` moved and nothing else did (the day's
+ * `fogRange` neither, its haze keeping the biome's distances).
+ *
+ * Edited once, on 2026-11-26, for the time-of-day grade (`stage-grade.ts`):
+ * `CampLook.actorTint` is gone (the grade in the tone curve took its place),
+ * so its key came out of every row and nothing else changed. The grade is
+ * checked on its own (`camp-3d-grade.spec.ts`).
+ *
+ * Re-recorded on 2026-11-26 for #4819's look rows (doc 67 §14.12): six
+ * camps' rows re-graded on purpose. A key-by-key comparison with the file
+ * before showed the Forest unchanged, and in the others only the keys those
+ * rows set moved (`hemiGround`, `exposure`, the Spring's golden and the
+ * Canyon's night `sun`, the Canyon's night `hemiSky`) and `meanLight`,
+ * which follows them. `camp-3d-look-rows.spec.ts` holds what they are for.
+ */
+describe('CampLook — the values recorded before the stage rig moved out', () => {
+    const LOOK_SNAPSHOT_STATES: readonly { readonly name: string; readonly time: CampTimeOfDay | CampTimeBlend }[] = [
+        { name: 'day', time: 'day' },
+        { name: 'golden', time: 'golden' },
+        { name: 'night', time: 'night' },
+        { name: 'mid', time: { day: 0.2, golden: 0.5, night: 0.3 } },
+        { name: 'dusk', time: CAMP_3D.timeCurve.dusk },
+    ];
+
+    const rgb = (c: THREE.Color) => [c.r, c.g, c.b];
+    const xyz = (v: THREE.Vector3) => [v.x, v.y, v.z];
+
+    /** One look at one blend, every number it set. */
+    function snapshotOf(look: CampLook, uniforms: ReturnType<typeof foliageUniforms>): Record<string, unknown> {
+        const sky = look.sky.material.uniforms;
+        const camera = new THREE.PerspectiveCamera();
+        camera.position.set(3, 9, 20);
+        look.follow({ x: 4, y: 0.5, z: 6 }, camera);
+        const fog: number[] = [];
+        for (const draw of [45, 130]) {
+            look.setDrawDistance(draw);
+            fog.push(look.fog.near, look.fog.far);
+        }
+        return {
+            time: look.time,
+            nightShare: look.nightShare,
+            sun: rgb(look.sun.color),
+            sunIntensity: look.sun.intensity,
+            sunDir: xyz(look.sunDir),
+            sunPosition: xyz(look.sun.position),
+            hemiSky: rgb(look.hemi.color),
+            hemiGround: rgb(look.hemi.groundColor),
+            hemiIntensity: look.hemi.intensity,
+            fogColour: rgb(look.fog.color),
+            fogRange: fog,
+            horizon: rgb(look.horizon),
+            zenith: rgb(look.zenith),
+            exposure: look.exposure,
+            rimColour: rgb(look.rimColour),
+            rimStrength: look.rimStrength,
+            uRim: rgb(uniforms.uRim.value),
+            shadow: [look.sun.shadow.radius, look.sun.shadow.intensity, look.sun.shadow.bias, look.sun.shadow.normalBias],
+            skyZenith: rgb(sky['uZenith'].value),
+            skyHorizon: rgb(sky['uHorizon'].value),
+            skyGround: rgb(sky['uGround'].value),
+            skySunDir: xyz(sky['uSunDir'].value),
+            skyGlow: rgb(sky['uGlow'].value),
+            meanLight: rgb(look.meanLight()),
+        };
+    }
+
+    /** Every camp's look at every recorded blend. */
+    function lookSnapshot(): Record<string, Record<string, Record<string, unknown>>> {
+        const out: Record<string, Record<string, Record<string, unknown>>> = {};
+        for (const [id, biome] of Object.entries(CAMP_BIOMES)) {
+            const uniforms = foliageUniforms();
+            const look = new CampLook(new THREE.Scene(), uniforms, biome!.look);
+            const camera = look.sun.shadow.camera;
+            const rows: Record<string, Record<string, unknown>> = {
+                built: { box: [camera.left, camera.right, camera.top, camera.bottom, camera.near, camera.far], castShadow: look.sun.castShadow },
+            };
+            for (const state of LOOK_SNAPSHOT_STATES) {
+                look.setTime(state.time);
+                rows[state.name] = snapshotOf(look, uniforms);
+            }
+            look.dispose();
+            out[id] = rows;
+        }
+        return out;
+    }
+
+    it('sets every light value it set before, for every camp and blend, bit for bit', () => {
+        const now = lookSnapshot();
+        expect(Object.keys(now).sort()).toEqual(Object.keys(RECORDED).sort());
+        expect(JSON.parse(JSON.stringify(now))).toEqual(RECORDED);
+    });
+
+    it('records a real mid-blend and a real dusk, not a row twice', () => {
+        const forest = RECORDED.forest;
+        expect(forest.mid.time).toBe('golden');
+        expect(forest.mid.nightShare).toBe(0.3);
+        expect(forest.dusk.sunIntensity).not.toBe(forest.golden.sunIntensity);
+        expect(forest.dusk.sunIntensity).not.toBe(forest.night.sunIntensity);
+    });
+});
+
+/**
+ * The camp's haze by time of day (2026-11-24, `camp-3d-atmosphere.config.ts`):
+ * a fog colour apart from the horizon, warm amber at golden hour and cool
+ * blue at night, the fog drawn in by time, the Spring's closest; the dome's
+ * horizon band eased into the same colour; the mist's density for the post
+ * chain. Every part a uniform or a light: no mesh, no material.
+ */
+describe('CampLook — the haze by time of day', () => {
+    const camps = Object.entries(CAMP_BIOMES).map(([id, biome]) => ({ id, biome: biome! }));
+    /** sRGB components, 0..1, of a hex colour. */
+    const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => c / 255);
+
+    it('gives every camp a row, the Garden the Forest\'s', () => {
+        expect(Object.keys(CAMP_ATMOSPHERES).sort()).toEqual(Object.keys(CAMP_BIOMES).sort());
+        expect(campAtmosphere('garden')).toBe(campAtmosphere('forest'));
+        expect(campAtmosphere('no-such-camp')).toBe(campAtmosphere('forest'));
+    });
+
+    it('makes golden hour\'s haze a warm amber and the night\'s a cool blue, apart from the horizon', () => {
+        for (const { id, biome } of camps) {
+            const air = campAtmosphere(id);
+            const [gr, gg, gb] = rgb(air.golden.haze);
+            expect(gr, id).toBeGreaterThan(gb * 1.35);
+            expect(gg, id).toBeGreaterThan(gb);
+            // Warmer than the golden horizon it sits under.
+            const [hr, , hb] = rgb(biome.look.times.golden.horizon);
+            expect(gr / gb, id).toBeGreaterThan(hr / hb);
+            const [nr, ng, nb] = rgb(air.night.haze);
+            expect(nb, id).toBeGreaterThan(nr * 1.6);
+            expect(nb, id).toBeGreaterThan(ng);
+            for (const time of CAMP_TIMES) expect(air[time].haze, `${id} ${time}`).not.toBe(biome.look.times[time].horizon);
+        }
+    });
+
+    it('lays the fog in the haze\'s colour at the haze\'s distances, drawn in at golden hour and night', () => {
+        for (const { id, biome } of camps) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, id);
+            look.setDrawDistance(90);
+            const base = fogRange(90, biome.look.fog);
+            const ranges = Object.fromEntries(CAMP_TIMES.map(time => {
+                look.setTime(time);
+                const air = campAtmosphere(id)[time];
+                expect(look.fog.color.getHex(), `${id} ${time}`).toBe(new THREE.Color(air.haze).getHex());
+                expect(look.fog.near).toBeCloseTo(base.near * air.near, 9);
+                expect(look.fog.far).toBeCloseTo(base.far * air.far, 9);
+                expect(look.mistDensity).toBe(air.mist);
+                return [time, { near: look.fog.near, far: look.fog.far }];
+            }));
+            expect(ranges['golden'].far, id).toBeLessThan(ranges['day'].far);
+            expect(ranges['night'].far, id).toBeLessThan(ranges['day'].far);
+            look.dispose();
+        }
+    });
+
+    it('draws the Spring\'s mist closest and thickest, at every time of day', () => {
+        const spring = campAtmosphere('spring');
+        const springFog = CAMP_BIOMES.spring!.look.fog;
+        for (const time of CAMP_TIMES) {
+            const springRange = fogRange(90, springFog);
+            for (const { id, biome } of camps) {
+                if (id === 'spring') continue;
+                const air = campAtmosphere(id)[time];
+                const range = fogRange(90, biome.look.fog);
+                expect(springRange.far * spring[time].far, `${id} ${time}`).toBeLessThan(range.far * air.far);
+                expect(springRange.near * spring[time].near, `${id} ${time}`).toBeLessThan(range.near * air.near);
+                expect(spring[time].mist, `${id} ${time}`).toBeGreaterThan(air.mist);
+            }
+        }
+    });
+
+    it('eases the dome\'s horizon band into the haze: the haze object itself, its band, the ground below it', () => {
+        const look = new CampLook(new THREE.Scene(), foliageUniforms());
+        const u = look.sky.material.uniforms;
+        expect(u['uHaze'].value).toBe(look.haze);
+        for (const time of CAMP_TIMES) {
+            look.setTime(time);
+            expect(u['uHazeBand'].value).toBe(campAtmosphere('forest')[time].band);
+            expect(u['uGround'].value.getHex()).toBe(look.haze.clone().multiplyScalar(CAMP_3D.look.sky.groundShade).getHex());
+        }
+        expect(look.sky.material.fragmentShader).toContain('mix(uHaze, c, smoothstep(0.0, uHazeBand, abs(d.y)))');
+        look.dispose();
+    });
+
+    it('moves the haze with the town\'s clock and no jump, from golden hour to deep night', () => {
+        for (const { id, biome } of camps) {
+            const look = new CampLook(new THREE.Scene(), foliageUniforms(), biome.look, id);
+            look.setDrawDistance(90);
+            look.setTime(campTimeAtMinute(16 * 60));
+            let previous = { haze: look.haze.clone(), far: look.fog.far, mist: look.mistDensity };
+            for (let minute = 16 * 60 + 1; minute <= 21 * 60; minute++) {
+                look.setTime(campTimeAtMinute(minute));
+                const step = Math.max(...(['r', 'g', 'b'] as const).map(c => Math.abs(look.haze[c] - previous.haze[c])));
+                expect(step, `${id} at ${minute}`).toBeLessThan(0.01);
+                expect(Math.abs(look.fog.far - previous.far), `${id} at ${minute}`).toBeLessThan(0.5);
+                expect(Math.abs(look.mistDensity - previous.mist), `${id} at ${minute}`).toBeLessThan(0.001);
+                previous = { haze: look.haze.clone(), far: look.fog.far, mist: look.mistDensity };
+            }
+            look.dispose();
+        }
+    });
+
+    it('adds no mesh or material for the haze: the scene holds the fill, the key and its target, and the dome', () => {
+        const scene = new THREE.Scene();
+        const look = new CampLook(scene, foliageUniforms());
+        expect(scene.children).toHaveLength(4);
+        expect(scene.fog).toBe(look.fog);
+        expect(CAMP_3D_MIST.maxOpacity).toBeLessThan(1);
+        look.dispose();
     });
 });

@@ -78,8 +78,9 @@ future callers.
 
 ## What the dots actually contain
 
-`scripts/splitSprites/split_sprites.py`, `extract_offsets` and
-`split_sprite_sheet`, extract nontransparent colored pixels into
+The legacy character splitter (`split_sprites.py`, retired from this
+repository on 2026-11-25), through `extract_offsets` and
+`split_sprite_sheet`, extracted nontransparent colored pixels into
 `<Animation>-Offsets-Data.json`. `PokemonSpriteManager.queueAnimationFiles` already
 loads that JSON beside each role-scoped animation and shadow atlas; the new
 renderer does not load the debug Offsets image atlas.

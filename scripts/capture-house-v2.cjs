@@ -24,9 +24,9 @@
  *   # final ("after"): the combined tree, with the V2 manifest entries on the CDN
  *   pnpm run e2e:build
  *   npx http-server <dist>/browser -p 4374 --silent --proxy 'http://localhost:4374?' &
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/house-v2/before \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/house-v2/before)" \
  *       --build-commit a62ba3d6a --expect legacy
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/house-v2/after \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/house-v2/after)" \
  *       --build-commit <final sha> --expect v2
  *
  * `--expect v2` exits 2, after writing what it saw, when the plot did not draw
@@ -52,7 +52,7 @@
  * names that structure, shot at 12:00 and 23:00 — the visitor draws the
  * host's design, never its own:
  *
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/hero-house/pikachu \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/hero-house/pikachu)" \
  *       --art staged --starter Pikachu --expect hero:Pikachu --visit h1s02 --build-commit <sha>
  *
  * Isolation: a fresh, non-persistent context (its own IndexedDB and storage),
@@ -63,18 +63,16 @@
  * Writes `<prefix>-*.png` and `<prefix>-provenance.json` (inputs, build,
  * viewport, hour pins, tier, every PNG's sha256, the CDN's V2 bytes against
  * the accepted hashes, frame traces). Playwright and pngjs are root
- * workspace deps, required by absolute path per the `verify` skill; the boot
- * is `@singularity/pmd-capture`'s (`pnpm run build` in `libs/pmd-capture`).
+ * pmd-online's own devDependencies; the boot
+ * is `@singularity/pmd-capture`'s (`pnpm --filter @singularity/pmd-capture run build`).
  */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { PNG } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/pngjs@7.0.0/node_modules/pngjs'));
-const { bootToHub, DEFAULT_STARTER } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'));
+const { chromium } = require('playwright');
+const { PNG } = require('pngjs');
+const { bootToHub, DEFAULT_STARTER } = require('@singularity/pmd-capture/automation');
 
 const ACCEPTED = path.resolve(__dirname, '../docs/art/house-redraw-2015/accepted');
 const HERO_STAGED = path.resolve(__dirname, '../docs/art/themed-house-2474/staging/objects');

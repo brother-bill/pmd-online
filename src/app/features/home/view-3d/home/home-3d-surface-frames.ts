@@ -17,7 +17,9 @@
  * By that table index 7 is the solid middle and index 0 is the top-left
  * corner (east, south and south-east the same). `interior-set.ts` and
  * `gate-thumb.ts` take the solid middle from `solidMiddleTileIndex()`
- * (`dungeon-tile-selector.ts`); `home-3d-art.ts` still draws `_0` until T2 (#4730).
+ * (`dungeon-tile-selector.ts`); `home-3d-art.ts` weaves each 3D room face
+ * from these roles (`home-3d-surface-weave.ts`, T2) and falls back to the
+ * solid middle alone.
  * `scripts/survey-home-surfaces.ts` cuts both from real atlases so the
  * later tickets can see which is which.
  *

@@ -6,7 +6,7 @@
 > §3, doc 22). In code a Friend Area is `FriendAreaSlug` /
 > `FRIEND_AREA_SLUGS`, and every map's kind is
 > `shared/config/maps/map-kinds.ts` (audit:
-> `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`).
+> `records/audit/2026-11-21-base-camps-vs-friend-areas.md`).
 
 **Status 2026-10-26: built, every camp walkable** (owner request, polish lane `basecamp`).
 

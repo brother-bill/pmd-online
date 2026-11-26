@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, FERN, fern, grassTuft, leafClusterPixels, leafClusterTexture,
-    OAK_PALETTES, oak, rock, shrub, solidBush,
+    BUSH_PALETTES, BUSH_REACH, CONIFER_PALETTES, HEDGE_BUSH_REACH, conifer, FERN, fern, grassTuft, leafClusterPixels,
+    leafClusterTexture, OAK_PALETTES, oak, rock, SHRUB_PALETTES, SHRUB_REACH, type ShrubKind,
 } from './camp-3d-foliage-geometry';
+import { bush, bushForm, CAMP_CROWNS, CROWN_TRIANGLES, shrub, solidBush, SPRIG, sprigPixels } from './camp-3d-crowns';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
 
@@ -79,16 +80,19 @@ describe('foliage builders', () => {
 });
 
 describe('solidBush (the software row\'s hedge)', () => {
-    it('is one opaque mound about a leaf bush\'s size, standing on the ground, shaded dark at the foot to light on top', () => {
+    it('is one opaque lobed mound about a leaf bush\'s size, its foot on the ground, shaded dark at the foot to light on top', () => {
         const pal = BUSH_PALETTES[0];
         const mound = solidBush(7, pal);
         mound.computeBoundingBox();
         const box = mound.boundingBox!;
-        expect(box.min.y).toBeLessThan(0.3);
+        expect(box.min.y).toBeLessThan(0.05);
         expect(box.max.y).toBeGreaterThan(0.75);
         expect(box.max.y).toBeLessThan(1.1);
-        expect(box.max.x - box.min.x).toBeGreaterThan(1);
-        expect(box.max.x - box.min.x).toBeLessThan(1.5);
+        expect(box.max.x - box.min.x).toBeGreaterThan(0.85);
+        expect(reachOf(mound)).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
+        // At most the 80 triangles the one sphere drew before, and no cards: nothing to cut out.
+        expect(trianglesOf(mound)).toBeLessThanOrEqual(BEFORE.solid);
+        expect(mound.getAttribute('uv')).toBeUndefined();
         const colour = mound.getAttribute('color');
         const position = mound.getAttribute('position');
         let low = 0;
@@ -99,6 +103,19 @@ describe('solidBush (the software row\'s hedge)', () => {
         }
         expect(high).toBeGreaterThan(low);
         expect(mound.getAttribute('normal')).toBeDefined();
+        mound.dispose();
+    });
+
+    it('is lopsided like the leaf bushes, not a sphere: its outline\'s reach varies round its axis', () => {
+        const mound = solidBush(7, BUSH_PALETTES[0]);
+        const position = mound.getAttribute('position');
+        const reach = Array.from({ length: 8 }, () => 0);
+        for (let i = 0; i < position.count; i++) {
+            const a = Math.atan2(position.getZ(i), position.getX(i));
+            const at = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 8) % 8;
+            reach[at] = Math.max(reach[at], Math.hypot(position.getX(i), position.getZ(i)));
+        }
+        expect(Math.min(...reach)).toBeLessThan(Math.max(...reach) * 0.8);
         mound.dispose();
     });
 });
@@ -216,18 +233,172 @@ describe('the soft cover (owner 2026-11-23: no hard jagged silhouettes)', () => 
         });
     }
 
-    it('cuts the bushes\' cards from round leaves: as all-or-nothing as the trees\' pointed ones, and fuller', () => {
+    it('cuts the bushes\' cards from sprigs: all or nothing, an opaque hub where the cores sample, open air between the twigs', () => {
         const size = 128;
-        const pointed = leafClusterPixels(size);
-        const round = leafClusterPixels(size, 5, 'round');
-        let pointedCover = 0;
-        let roundCover = 0;
-        for (let i = 3; i < round.length; i += 4) {
-            expect([0, 255]).toContain(round[i]);
-            if (round[i]) roundCover++;
-            if (pointed[i]) pointedCover++;
+        const sprig = sprigPixels(size, 5);
+        const mid = size / 2;
+        let inner = 0;
+        let innerAll = 0;
+        let outer = 0;
+        let outerAll = 0;
+        const greys: number[] = [];
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const at = (y * size + x) * 4;
+                expect([0, 255]).toContain(sprig[at + 3]);
+                expect(sprig[at]).toBe(sprig[at + 1]);
+                const d = Math.hypot(x + 0.5 - mid, y + 0.5 - mid) / size;
+                if (d < 0.18) {
+                    innerAll++;
+                    if (sprig[at + 3]) inner++;
+                } else if (d > 0.32 && d < 0.46) {
+                    outerAll++;
+                    if (sprig[at + 3]) outer++;
+                }
+                if (sprig[at + 3]) greys.push(sprig[at]);
+            }
         }
-        expect(roundCover).toBeGreaterThan(pointedCover);
-        expect(leafClusterTexture(size, 'round').image.data).toEqual(round);
+        // The hub (uv 0.5) is solid, for the cores and the wood.
+        for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) expect(sprig[((mid + dy) * size + mid + dx) * 4 + 3]).toBe(255);
+        // Dense at the heart, broken toward the edge: a card's outline is leaves and air, not a disc.
+        expect(inner / innerAll).toBeGreaterThan(0.7);
+        expect(outer / outerAll).toBeLessThan(0.6);
+        expect(outer / outerAll).toBeGreaterThan(0.15);
+        // Dark insides and lit rims: the greys span a real range.
+        greys.sort((a, b) => a - b);
+        expect(greys[Math.floor(greys.length * 0.05)]).toBeLessThan(greys[Math.floor(greys.length * 0.95)] * 0.8);
+        expect(SPRIG.twigs).toBeGreaterThan(3);
+        expect(CAMP_CROWNS.sprigTexture(size).image.data).toEqual(sprig);
+    });
+});
+
+/**
+ * Each build's triangles as the leaf-card canopy drew it (2026-11-24, before #4818's
+ * crowns): seed 12's bush had three clumps, seeds 11 and 13 four, each 80 triangles
+ * of core and its cards.
+ */
+const BEFORE = { bush: { 11: 408, 12: 306, 13: 408 }, upright: 408, spreading: 588, flowering: 510, solid: 80 } as const;
+
+function trianglesOf(geometry: THREE.BufferGeometry): number {
+    return (geometry.index ?? geometry.getAttribute('position')).count / 3;
+}
+
+function reachOf(geometry: THREE.BufferGeometry): number {
+    const position = geometry.getAttribute('position');
+    let reach = 0;
+    for (let i = 0; i < position.count; i++) reach = Math.max(reach, Math.hypot(position.getX(i), position.getZ(i)));
+    return reach;
+}
+
+/** The share of a build's vertices that are wood (`WOOD_*`: red over green), none of the palettes' greens. */
+function woodShare(geometry: THREE.BufferGeometry): number {
+    const colour = geometry.getAttribute('color');
+    let wood = 0;
+    for (let i = 0; i < colour.count; i++) if (colour.getX(i) > colour.getY(i) * 1.05 && colour.getX(i) > colour.getZ(i) * 1.3) wood++;
+    return wood / colour.count;
+}
+
+/** A build's outline as its reach in each of 12 sectors round its axis, over its tallest. */
+function profile(geometry: THREE.BufferGeometry): number[] {
+    const position = geometry.getAttribute('position');
+    const reach = Array.from({ length: 12 }, () => 0);
+    for (let i = 0; i < position.count; i++) {
+        const a = Math.atan2(position.getZ(i), position.getX(i));
+        const at = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 12) % 12;
+        reach[at] = Math.max(reach[at], Math.hypot(position.getX(i), position.getZ(i)));
+    }
+    return reach;
+}
+
+describe('the bushes\' and shrubs\' crowns (#4818: "the bushes are just weird blobs")', () => {
+    const bushes = ([11, 12, 13] as const).map(seed => [seed, bush(seed, BUSH_PALETTES[seed - 11])] as const);
+    const kinds = Object.keys(SHRUB_PALETTES) as ShrubKind[];
+    const shrubs = kinds.map((kind, k) => [kind, shrub(kind, 31 + k)] as const);
+
+    it('grows each palette bush in its own build, one of three, and each within the flowers\' keep-out', () => {
+        expect(bushes.map(([seed]) => bushForm(seed))).toEqual(['sprawl', 'mound', 'tuft']);
+        for (const [seed, geometry] of bushes) {
+            expect(reachOf(geometry), `bush ${seed}`).toBeLessThanOrEqual(BUSH_REACH);
+            expect(BUSH_REACH).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
+        }
+        // Any seed, not only the camps': the reach is held, not lucky.
+        for (let seed = 0; seed < 60; seed++) expect(reachOf(bush(seed, BUSH_PALETTES[0])), `seed ${seed}`).toBeLessThanOrEqual(HEDGE_BUSH_REACH);
+    });
+
+    it('holds every build at or under the triangles the canopy drew for it, its budget spent', () => {
+        for (const [seed, geometry] of bushes) {
+            expect(trianglesOf(geometry), `bush ${seed}`).toBeLessThanOrEqual(BEFORE.bush[seed]);
+            expect(trianglesOf(geometry), `bush ${seed}`).toBe(CROWN_TRIANGLES[bushForm(seed)]);
+        }
+        for (const [kind, geometry] of shrubs) {
+            expect(trianglesOf(geometry), kind).toBeLessThanOrEqual(BEFORE[kind]);
+            expect(trianglesOf(geometry), kind).toBe(CROWN_TRIANGLES[kind]);
+        }
+    });
+
+    it('keeps each shrub inside the footprint the scatter clears for it', () => {
+        for (const [kind, geometry] of shrubs) expect(reachOf(geometry), kind).toBeLessThanOrEqual(SHRUB_REACH[kind]);
+        for (const [kind, geometry] of shrubs) expect(reachOf(geometry), kind).toBeGreaterThan(SHRUB_REACH[kind] * 0.8);
+    });
+
+    it('gives each build an irregular outline: its reach round its axis is lopsided, not a circle', () => {
+        for (const [name, geometry] of [...bushes, ...shrubs]) {
+            const reach = profile(geometry);
+            expect(Math.min(...reach), String(name)).toBeLessThan(Math.max(...reach) * 0.85);
+        }
+    });
+
+    it('stands some builds on woody stems, and leaves others a leafy mound to the ground', () => {
+        const stemmed = [...bushes, ...shrubs].filter(([, geometry]) => woodShare(geometry) > 0.03).map(([name]) => name);
+        expect(stemmed).toEqual(expect.arrayContaining([13, 11, 'upright', 'spreading']));
+        // Every build has its twigs poking out; the mound has no stems at its foot.
+        for (const [name, geometry] of [...bushes, ...shrubs]) expect(woodShare(geometry), String(name)).toBeGreaterThan(0);
+    });
+
+    it('makes the six builds six shapes: no two share a footprint and height', () => {
+        const sizes = [...bushes, ...shrubs].map(([, geometry]) => {
+            const box = new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);
+            const size = box.getSize(new THREE.Vector3());
+            return [size.x, size.y, size.z];
+        });
+        for (let a = 0; a < sizes.length; a++) {
+            for (let b = a + 1; b < sizes.length; b++) {
+                const apart = Math.max(...sizes[a].map((v, i) => Math.abs(v - sizes[b][i])));
+                expect(apart, `${a} against ${b}`).toBeGreaterThan(0.05);
+            }
+        }
+    });
+
+    it('darkens its inside and lights its edges: the tenth of it nearest its heart against the tenth farthest out', () => {
+        for (const [name, geometry] of [...bushes, ...shrubs]) {
+            const position = geometry.getAttribute('position');
+            const box = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute);
+            const heart = box.getCenter(new THREE.Vector3());
+            heart.y = box.min.y + (box.max.y - box.min.y) * 0.35;
+            const p = new THREE.Vector3();
+            const lums = Array.from({ length: position.count }, (_, i) => ({ d: p.fromBufferAttribute(position, i).distanceTo(heart), l: luminanceAt(geometry, i) }))
+                .sort((a, b) => a.d - b.d);
+            const tenth = Math.floor(lums.length / 10);
+            const mean = (list: { l: number }[]) => list.reduce((sum, x) => sum + x.l, 0) / list.length;
+            expect(mean(lums.slice(-tenth)), String(name)).toBeGreaterThan(mean(lums.slice(0, tenth)) * 1.3);
+        }
+    });
+
+    it('flowers the flowering shrub in clusters over its green, not as a cap', () => {
+        const geometry = shrubs[2][1];
+        const colour = geometry.getAttribute('color');
+        const position = geometry.getAttribute('position');
+        const box = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute);
+        let blossom = 0;
+        let greenTop = 0;
+        for (let i = 0; i < colour.count; i++) {
+            const pink = colour.getX(i) > colour.getY(i);
+            if (pink) blossom++;
+            else if (position.getY(i) > box.max.y - (box.max.y - box.min.y) * 0.3) greenTop++;
+        }
+        // A shrub in flower, mostly leaves: the blossom a minority, and green showing through it at the top.
+        expect(blossom).toBeGreaterThan(colour.count * 0.05);
+        expect(blossom).toBeLessThan(colour.count * 0.35);
+        expect(greenTop).toBeGreaterThan(0);
     });
 });

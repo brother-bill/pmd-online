@@ -40,6 +40,7 @@ function harness() {
     const events = new EventEmitter();
     const load = Object.assign(new EventEmitter(), { state: 0, atlas: vi.fn(), start: vi.fn() });
     const sprites: ReturnType<typeof sprite>[] = [];
+    const images: ReturnType<typeof sprite>[] = [];
     const keys = new Set<string>();
     const source = {};
     const textures = {
@@ -47,7 +48,7 @@ function harness() {
         remove: vi.fn((key: string) => keys.delete(key)),
         createCanvas: vi.fn((key: string) => {
             keys.add(key);
-            return { add: vi.fn(), refresh: vi.fn(), getContext: () => ({
+            return { add: vi.fn(), refresh: vi.fn(), setFilter: vi.fn(), getContext: () => ({
                 createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
                 putImageData: vi.fn(), fillRect: vi.fn(), clearRect: vi.fn(), fillStyle: '',
             }) };
@@ -57,10 +58,14 @@ function harness() {
     const floor = tile(true), hidden = tile(false);
     const roots = [{ list: [floor, hidden] }] as unknown as GameObjects.GameObject[];
     const scene = { events, textures, load, cameras: { main: { zoom: 1 } }, anims: { exists: () => true }, cache: { json: { get: () => BG_MANIFEST } },
-        add: { sprite: () => { const item = sprite(); sprites.push(item); return item; } } } as unknown as Scene;
+        add: {
+            sprite: () => { const item = sprite(); sprites.push(item); return item; },
+            // The soft padding round the painting (boss-arena-padding.ts).
+            image: () => { const item = sprite(); images.push(item); return item; },
+        } } as unknown as Scene;
     const backdrop = new BossArenaBackdrop(scene, { sheets });
     const show = () => backdrop.show('mt-blaze', buildBossArena(), roots, url, prefersReducedMotion);
-    return { backdrop, show, scene, events, textures, sprites, sheets, init, keys, load, floor, hidden };
+    return { backdrop, show, scene, events, textures, sprites, images, sheets, init, keys, load, floor, hidden };
 }
 function sidecar(input: unknown = dry) {
     return vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => input }));
@@ -98,7 +103,7 @@ describe('boss-owned real ambience', () => {
         await vi.waitFor(() => expect(h.backdrop.ambienceDiagnostics()?.state).toBe('ready'));
         expect(h.init).toHaveBeenCalledWith(h.scene, ['bg']);
         expect(h.backdrop.ambienceDiagnostics()?.particleCount).toBeGreaterThan(0);
-        expect(h.sprites[0].setCrop).toHaveBeenCalledWith(112, 108, 312, 264);
+        expect(h.sprites[0].setCrop).toHaveBeenCalledWith(0, 0, 536, 480);
         expect(h.sprites[0].setDepth).toHaveBeenCalledWith(-1);
         for (const item of h.sprites.slice(1)) expect(item.setDepth).toHaveBeenCalledWith(-0.5);
         for (const y of [-500, 0, 72, 336, 1e6]) expect(-0.5).toBeLessThan(dungeonActorDepth(y));
@@ -142,7 +147,12 @@ describe('boss-owned real ambience', () => {
         const h = harness(); await h.show();
         await vi.waitFor(() => expect(h.backdrop.ambienceDiagnostics()?.state).toBe('ready'));
         expect(fetcher).toHaveBeenCalledWith(url('feature/zone/mt-blaze.png'), expect.objectContaining({ mode: 'cors', signal: expect.any(AbortSignal) }));
-        expect(close).toHaveBeenCalledOnce();
+        // One read for the water, one for the soft padding round the painting;
+        // each closes its bitmap and keeps none of the pixels.
+        expect(close).toHaveBeenCalledTimes(2);
+        expect(h.images).toHaveLength(1);
+        expect(h.images[0].setDepth).toHaveBeenCalledWith(-2);
+        expect(h.keys.has('boss-arena-padding:mt-blaze')).toBe(true);
         expect(h.backdrop.ambienceDiagnostics()?.regionCount).toBe(1);
         expect(h.sprites[1].setPosition).toHaveBeenCalledWith(104, 84);
         expect(h.sprites[1].setDepth).toHaveBeenCalledWith(-0.5);
@@ -282,7 +292,7 @@ describe('boss floor scene ownership', () => {
         const owner = () => (context as unknown as { bossBackdrop: BossArenaBackdrop }).bossBackdrop;
         const first = owner();
         const entered = reader!()!;
-        expect(entered).toMatchObject({ slug: 'mt-blaze', presentation: { crop: { x: 112, y: 108, width: 312, height: 264 } } });
+        expect(entered).toMatchObject({ slug: 'mt-blaze', presentation: { crop: { x: 0, y: 0, width: 536, height: 480 } } });
 
         await floor.enterBossFloor();
         const second = owner();

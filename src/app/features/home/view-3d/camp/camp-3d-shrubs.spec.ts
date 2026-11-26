@@ -8,11 +8,12 @@ import { EXTERIOR_ID } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { PlotExitFact } from '../../services/plot-scene-source';
 import { CampFoliage, clearOfKeepOut } from './camp-3d-foliage';
-import { palette, shrub, SHRUB_PALETTES, type ShrubKind } from './camp-3d-foliage-geometry';
+import { palette, SHRUB_PALETTES, type ShrubKind } from './camp-3d-foliage-geometry';
 import { campCoverKeepOut } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import type { WorldRect } from './camp-world';
 import { campWorld } from './camp-world';
+import { CAMP_CROWNS, shrub } from './camp-3d-crowns';
 
 /**
  * The Forest's other shrubs (owner 2026-11-21, "more variance in the
@@ -76,7 +77,7 @@ describe('shrub()', () => {
 
 describe('CampFoliage: the Forest\'s shrubs', () => {
     const forest = campBiome('forest');
-    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest', keepOut });
+    const foliage = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest', keepOut, crowns: CAMP_CROWNS });
     foliage.applyGraphics(graphicsPreset('ultra'));
     const all = placed(foliage);
 
@@ -107,7 +108,7 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
     });
 
     it('keeps out what it is told: the east block grows shrubs until it is kept out', () => {
-        const open = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest' });
+        const open = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest', crowns: CAMP_CROWNS });
         open.applyGraphics(graphicsPreset('ultra'));
         const inEast = (at: { x: number; z: number }) => !clearOfKeepOut([EAST], at.x, at.z);
         expect(placed(open).some(inEast)).toBe(true);
@@ -116,14 +117,16 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
     });
 
     it('scatters the same shrubs from the same camp, others from another, and leaves the rest of the cover where it was', () => {
-        const again = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest', keepOut });
+        const again = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'forest', keepOut, crowns: CAMP_CROWNS });
         again.applyGraphics(graphicsPreset('ultra'));
         expect(placed(again)).toEqual(all);
-        const other = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'cliff', keepOut });
+        const other = new CampFoliage(world, foliageUniforms(), DETAIL, forest, [], { seed: 'cliff', keepOut, crowns: CAMP_CROWNS });
         other.applyGraphics(graphicsPreset('ultra'));
         expect(placed(other)).not.toEqual(all);
-        // The bushes, ferns and rocks are the cover stream's, untouched by the shrubs' seed.
-        expect({ ...other.counts(), shrubs: 0 }).toEqual({ ...foliage.counts(), shrubs: 0 });
+        // The ferns and rocks are the cover stream's, untouched by the camp's seed; the Forest's
+        // bushes and shrubs are its clumps since #4818, from that seed (`camp-3d-clumps.ts`).
+        const stream = ({ nearTrees, farTrees, ferns, rocks }: ReturnType<CampFoliage['counts']>) => ({ nearTrees, farTrees, ferns, rocks });
+        expect(stream(other.counts())).toEqual(stream(foliage.counts()));
         for (const f of [again, other]) f.dispose();
     });
 
@@ -147,7 +150,7 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
         expect(forest.cover.shrubs).toBeGreaterThan(0);
         expect(CAMP_3D.cover.shrubs).toBe(0);
         const cliff = campBiome('cliff');
-        const bare = new CampFoliage(world, foliageUniforms(), DETAIL, { ...cliff, cover: { ...cliff.cover, shrubs: 0 } }, [], { seed: 'cliff' });
+        const bare = new CampFoliage(world, foliageUniforms(), DETAIL, { ...cliff, cover: { ...cliff.cover, shrubs: 0 } }, [], { seed: 'cliff', crowns: CAMP_CROWNS });
         expect(shrubMeshes(bare)).toEqual([]);
         bare.dispose();
     });
@@ -155,7 +158,7 @@ describe('CampFoliage: the Forest\'s shrubs', () => {
     it('holds a camp\'s shrubs back below its `shrubsFrom` and colors them from its own palettes', () => {
         const own = { upright: [0x101010, 0x202020, 0x303030], spreading: [0x404040, 0x505050, 0x606060], flowering: [0x707070, 0x808080, 0xff0000] } as const;
         const row = { ...forest, forest: { ...forest.forest, palettes: { shrubs: own } }, cover: { ...forest.cover, shrubsFrom: 0.5 } };
-        const held = new CampFoliage(world, foliageUniforms(), DETAIL, row, [], { seed: 'forest', keepOut });
+        const held = new CampFoliage(world, foliageUniforms(), DETAIL, row, [], { seed: 'forest', keepOut, crowns: CAMP_CROWNS });
         held.applyGraphics(graphicsPreset('ultra'));
         // The same scatter as the Forest's, in other colors.
         expect(placed(held)).toEqual(all);

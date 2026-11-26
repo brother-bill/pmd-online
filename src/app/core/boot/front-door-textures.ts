@@ -18,7 +18,7 @@ import {
 
 /**
  * The front door's art leaves once the player is through it (2026-11-04,
- * from the #3298 texture audit, `docs/audit/2026-11-04-district-texture-budget.md`).
+ * from the #3298 texture audit, `records/audit/2026-11-04-district-texture-budget.md`).
  *
  * The loading screen's glow and wordmarks, the title poster and the menu
  * painting were ~18.8 MB of the ~51 MB resident in the square, kept for the

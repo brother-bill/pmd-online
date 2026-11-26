@@ -293,7 +293,7 @@ export const TRAP_TABLE_WIKI: WikiTable = {
  * fails if one gains a real mechanic.
  */
 const ABILITY_HANDLED_ELSEWHERE: Record<string, string> = {
-    Levitate: 'Works as movement: the holder crosses water, lava and chasms and floats over ground traps. It does not make the holder immune to Ground moves.',
+    Levitate: 'Works as movement: the holder crosses water, lava and chasms and floats over ground traps. Ground moves still hit it, but the damage calculator holds them to 1 damage.',
 };
 
 function abilityState(name: string, kind: string): string {
@@ -308,8 +308,8 @@ function abilityState(name: string, kind: string): string {
 
 function abilityDetail(effect: PMDAbilityEffect): string {
     if (ABILITY_HANDLED_ELSEWHERE[effect.name]) return ABILITY_HANDLED_ELSEWHERE[effect.name];
-    if (effect.mechanic.kind === 'declined') return `${effect.pmdDesc} Not modeled: ${effect.mechanic.reason}`;
-    return effect.pmdDesc;
+    if (effect.mechanic.kind === 'declined') return `${effect.description} Not modeled: ${effect.mechanic.reason}`;
+    return effect.description;
 }
 
 export const ABILITY_TABLE: WikiTable = {
@@ -355,7 +355,8 @@ const IQ_SKILLS_INERT: Record<string, string> = {};
 
 /**
  * Skills that work as this game's closest version of the Explorers of Sky
- * rule. The table prints this text instead of the original's.
+ * rule. The table prints this text instead of the plain effect line
+ * (`IQ_SKILL_EFFECTS`), saying what was adapted.
  */
 const IQ_SKILLS_ADAPTED: Record<string, string> = {
     Escapist: 'At a quarter HP or less, it backs away from every foe it can see. A cornered Pokémon still fights.',
@@ -636,6 +637,11 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     music: 'Music Room',
     spooky: 'Haunted Parlor',
     winter: 'Winter Lodge',
+    hearth: 'Hearthside Kitchen',
+    brook: 'Brookstone Washroom',
+    chart: 'Chartroom Study',
+    burrow: 'Snug Burrow',
+    ember: 'Emberglow Parlor',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     cottage: 'fireflies drift here now',
@@ -644,6 +650,11 @@ export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
     music: 'music plays here now',
     spooky: 'a hush falls over the room now',
     winter: 'snow falls by candlelight here now',
+    hearth: 'the room glows like morning, and everyone lingers now',
+    brook: 'soap bubbles drift here, and everyone rests now',
+    chart: 'the room glows by candlelight, and everyone keeps still and quiet now',
+    burrow: 'moonlight fills the room, and everyone dozes off now',
+    ember: 'the room glows by candlelight, and everyone lingers by the fire now',
 };
 
 export const FURNITURE_SET_TABLE: WikiTable = {
@@ -1246,12 +1257,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     {
         id: 'abilities', title: 'Abilities',
-        summary: 'Abilities use their Mystery Dungeon descriptions.',
+        summary: "Each ability is described in this game's own words, from what the dungeon engine does with it.",
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
-                `${ABILITY_COUNTS.total} abilities have an Explorers of Sky description, and the game shows that one. ${abilityGapSentence()}`,
-                'An ability with no Mystery Dungeon description still affects damage through the calculator.',
+                `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
+                'An ability outside the table shows its main-series summary, and still affects damage through the calculator.',
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },

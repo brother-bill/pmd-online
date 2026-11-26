@@ -336,6 +336,23 @@ describe('kitchen machine — movement', () => {
         expect(diag.chefs[0].face).toBe(4);
     });
 
+    it('a move with a facing (`mv.f`) walks `d` and faces `f`; a stop keeps the facing', () => {
+        const s = quiet();
+        stand(s, 0, 4, 3);
+        const x0 = s.chefs[0].x;
+        const y0 = s.chefs[0].y;
+        const walking = stepKitchen(s, [press(0, { kind: 'mv', d: 3, x: 0, y: 0, f: 4 })]);
+        expect([walking.chefs[0].x - x0, walking.chefs[0].y - y0]).toEqual([R.chefSpeedStraight, 0]);
+        expect(walking.chefs[0].face).toBe(4);
+        const stopped = stepKitchen(walking, [mv(0, 0)]);
+        expect(stopped.chefs[0].face).toBe(4);
+        // A stop with a facing (the turn it superseded in the same tick) turns the chef as it stops.
+        const turned = stepKitchen(walking, [press(0, { kind: 'mv', d: 0, x: 0, y: 0, f: 3 })]);
+        expect([turned.chefs[0].move, turned.chefs[0].face]).toEqual([0, 3]);
+        // Without `f`, the chef faces the way they walk.
+        expect(stepKitchen(stopped, [mv(0, 3)]).chefs[0].face).toBe(3);
+    });
+
     it('Running Shoes apply the run upgrade once: 25% faster, in integer units', () => {
         const s = quiet({ appliances: ['running_shoes'] });
         stand(s, 0, 4, 3);
@@ -1129,18 +1146,19 @@ describe('kitchen machine — parking (§3.6)', () => {
 
 describe('kitchen machine — score, stars and pay (§7.2, D2)', () => {
     it('grades stars against the blueprint, scaled for team size and lifted by assists', () => {
+        // The Diner's ladder: 255 / 600 / 1030 (300 / 700 / 1200 × 6/7 since its service lost 30 s).
         const s = quiet({ chefs: FOUR });
-        s.score.takings = 700;
+        s.score.takings = 600;
         expect(starsFor(s)).toBe(2);
-        s.score.takings = 1199;
+        s.score.takings = 1029;
         expect(starsFor(s)).toBe(2);
-        s.score.takings = 1200;
+        s.score.takings = 1030;
         expect(starsFor(s)).toBe(3);
         const solo = quiet({ chefs: [FOUR[0]] });
-        solo.score.takings = Math.round(1200 * 0.775);
+        solo.score.takings = Math.round(1030 * 0.775);
         expect(starsFor(solo)).toBe(3);
         const assisted = quiet({ chefs: FOUR, assists: { patience: 1, speed: 0, burn: 0 } });
-        assisted.score.takings = 1200;
+        assisted.score.takings = 1030;
         expect(starsFor(assisted)).toBe(2);
         const relaxed = quiet({ chefs: FOUR, assists: { patience: 3, speed: 0, burn: 0 } });
         relaxed.score.takings = 99_999;

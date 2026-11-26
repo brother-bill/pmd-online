@@ -37,7 +37,7 @@ import { colliderCovers, zoneLampFootprint } from './zone-lamp-footprint';
  * - **Surface seas** (Treasure Sea, Bountiful Sea, Serene Sea) are `coastal`.
  *   Only Treasure Sea paints a surface: the open water around the wreck,
  *   which the reviewed collision already holds solid
- *   (`docs/handoffs/home-zones-sea.md`). Bountiful Sea's lagoons and Serene
+ *   (`records/handoffs/home-zones-sea.md`). Bountiful Sea's lagoons and Serene
  *   Sea's hollows are seabed in shade, walked on, so they have no water.
  *   Their night is lit by shell lamps on the seabed, and Serene Sea's pale
  *   coral beds and anemones glow too.

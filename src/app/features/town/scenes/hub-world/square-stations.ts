@@ -276,7 +276,7 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     // house as Ampharos (his head for a roof, his tail light on top, the
     // contract's `guild-ampharos` and `counter-lampkeepers`), while this
     // table kept him out on the crossroads at (476,340), walked through, so
-    // the house stood empty (`docs/handoffs/2026-11-22-smeargle-building.md`).
+    // the house stood empty (`records/handoffs/2026-11-22-smeargle-building.md`).
     // On v5 the contract's `stations.guild` puts him behind that counter,
     // (760,479). This point is the shipped square's (5327.png, the
     // fallback), which draws a plain leaf house there and no counter: its

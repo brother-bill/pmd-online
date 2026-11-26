@@ -13,11 +13,10 @@
  *   pnpm run gate:thumbs -- --out <dir>        # default: dist/gate-thumbs
  *   pnpm run gate:thumbs -- TinyWoods MtBlaze  # only these tilesets
  *
- * Then upload (operator step, `feature/` is the hand-managed prefix):
- *   aws s3 cp dist/gate-thumbs/feature/gate/thumb/ s3://pmd-online-images/feature/gate/thumb/ \
- *     --recursive --profile r2-prod --content-type image/png \
- *     --cache-control "public, max-age=31536000, immutable"
- * and set `GATE_THUMBS_PUBLISHED = true` in gate-thumb.ts.
+ * Then publish `dist/gate-thumbs/feature/gate/thumb/` under the CDN's
+ * `feature/gate/thumb/`. Publishing is the operator's step, in the private
+ * asset-publishing runbook. After it, set `GATE_THUMBS_PUBLISHED = true` in
+ * gate-thumb.ts.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,8 +32,9 @@ import {
     type ThumbImage,
 } from '../src/app/features/dungeon/lib/gate/gate-thumb.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 
 interface Args {
     from: string | null;

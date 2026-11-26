@@ -168,7 +168,7 @@ ids = inventory['identifier_proposal']
 assert ids['zone_codes'] == {z: f'{i:02d}' for i, z in enumerate(zones, 1)}
 assert ids['hero_codes'] == {s['theme']: f'{i:02d}' for i, s in enumerate(inventory['starters'], 1)}
 assert max(len(f'h1z{z}h{h}') for z in ids['zone_codes'].values() for h in ['00', *ids['hero_codes'].values()]) == ids['max_length'] <= 32
-assert 'HomeStructureSchema = z.string().min(1).max(32)' in text('../../libs/pmd-contracts/src/home.ts')
+assert 'HomeStructureSchema = z.string().min(1).max(32)' in text('../../libs/pmd-shared/pmd-contracts/src/home.ts')
 
 manifest = {s['key']: s for s in json.loads(text('src/testing/fixtures/objects-manifest.json'))['sheets']}
 for s in inventory['starters']:
@@ -191,8 +191,14 @@ assert {entry['file'] for entry in checksums} == {entry['file'] for entry in his
 for original in historical_checksums:
     if original['file'] != 'operator-preflight.json':
         assert next(entry for entry in checksums if entry['file'] == original['file']) == original
+# The pack's images and PixelLab's OpenAPI copy left the repository on
+# 2026-11-25 (epic 74: third-party art); their rows stay as the record.
+REMOVED_REFERENCES = {'House_Normal.None.png', 'home-ground-spring.png', 'luminous-spring-frame0.png',
+                      'pixellab-openapi-20261015.json', 'yard-2d-night.png', 'yard-2d-noon.png', 'yard-3d.png'}  # gitleaks:allow (file names)
 for entry in checksums:
     path = ref / entry['file']
+    if entry['file'] in REMOVED_REFERENCES and not path.exists():
+        continue
     assert path.stat().st_size == entry['bytes']
     assert sha(path) == entry['sha256'], path
     if 'native_dimensions' in entry:

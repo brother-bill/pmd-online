@@ -67,11 +67,9 @@ import type {
     LedgerCategory,
     SheetLedgerInput,
 } from '../src/app/shared/lib/gallery/placeholder-art.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
-    /\/+$/,
-    '',
-);
+const ASSET_BASE = assetBase();
 
 const WRITE_DOC = process.argv.includes('--write-doc');
 const AS_JSON = process.argv.includes('--json');

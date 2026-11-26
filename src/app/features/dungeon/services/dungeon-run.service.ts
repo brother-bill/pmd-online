@@ -22,7 +22,7 @@ import {
     storyDescentLevel,
     type StoryDescentDef,
 } from '../../story/config/story-descents.config';
-import { DUNGEON_SPAWN_TABLES } from '../config/dungeon-spawn-tables.generated';
+import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
@@ -305,6 +305,8 @@ export class DungeonRunService {
     readonly sparring = this._sparring.asReadonly();
     private _resume: RunResume | null = null;
     private readonly crashReports = inject(CrashReportService);
+    /** The generated spawn tables, loaded on demand (`buildEnemyPool`). */
+    private readonly spawnTables = inject(DungeonSpawnTablesService);
     /** What the run takes from town (`RUN_MEAL`, `RUN_REST`). */
     private readonly meal = inject(RUN_MEAL);
     private readonly rest = inject(RUN_REST);
@@ -1045,20 +1047,24 @@ export class DungeonRunService {
     }
 
     /**
-     * Weighted spawn pool for the active dungeon, as loader-ready configs
-     * (sprite id = padded dex number).
+     * Enemy pool for a floor (doc 16 unified format), as loader-ready configs
+     * (sprite id = padded dex number): entries whose `floors` band includes
+     * `floor` (or that are floorless) are eligible, each carrying its
+     * EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
+     *
+     * Async because the generated tables load on demand (#4924). The load is
+     * awaited FIRST, before the tutorial's and story run's early answers, so
+     * every run kind fetches the chunk on its first floor and the service
+     * worker has it cached for the next run, offline included. It draws no
+     * RNG, so the floor's draws keep their order.
      */
-    /**
-     * Enemy pool for a floor (doc 16 unified format): entries whose `floors`
-     * band includes `floor` (or that are floorless) are eligible, each carrying
-     * its EoS-authentic `level` when set. Omit `floor` for the whole-dungeon pool.
-     */
-    buildEnemyPool(floor?: number): WeightedPokemonConfig[] {
+    async buildEnemyPool(floor?: number): Promise<WeightedPokemonConfig[]> {
+        const tables = await this.spawnTables.load();
         if (this.isTutorial()) return [];
         const def = this._dungeon();
         if (!def) return [];
         // A story run has its own small pool; the generated tables are keyed by registry ids.
-        const table = storyRun(def.id)?.pool ?? DUNGEON_SPAWN_TABLES[def.id] ?? [];
+        const table = storyRun(def.id)?.pool ?? tables[def.id] ?? [];
         // A raid keeps its source's id (and so its bands) at RAID_FLOORS deep;
         // a story descent its own dungeon's, at the descent's depth.
         const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : undefined;

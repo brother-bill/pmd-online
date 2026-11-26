@@ -5,6 +5,7 @@ import { StoryDevService } from '../../features/dev-tools/services/story-dev/sto
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import { readDungeonTileClientPoint, type DungeonPointerScene } from './dungeon-pointer-hooks';
+import { readWalkerPace, readWorldClientPoint, type PacedWalker } from './walker-pace-hooks';
 import { isPeerCardScene, readPeerScreenPoint, readPlayerCard } from './player-card-hooks';
 import { PlayerCardService } from '../../features/town/services/player-card/player-card.service';
 import type { Direction8 } from '../../shared/types/grid';
@@ -97,6 +98,7 @@ import { HomeEditorStore } from '../../features/home/services/home-editor.store'
 import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
+import { getHouse } from '../../shared/config/home/house-registry';
 import { resolveRoomEffects } from '../../features/home/lib/room-effects';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
@@ -148,6 +150,8 @@ import { ServerClock } from '../../core/services/clock/server-clock.service';
 import { TownRecordsService } from '../../core/services/town-ledger/town-records.service';
 import { FeatureGateService } from '../../features/town/services/feature-gate.service';
 import { AssetGalleryService } from '../../features/dev-tools/services/gallery/asset-gallery.service';
+import type { MaterialAuditCapture, MaterialAuditSession } from '../../features/dev-tools/services/material-audit-session';
+import { ModelPrefetchService } from '../../core/services/graphics/model-prefetch.service';
 import type {
     GalleryKind,
     GalleryVerdict,
@@ -387,6 +391,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly modelPrefetch = inject(ModelPrefetchService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
@@ -879,6 +884,8 @@ export class TestApiService implements TestApiHookSink {
     private installHooks(): void {
         let clearWaterProposal = () => undefined as void;
         let stadiumSprites: StadiumSpriteDiagnostics | undefined;
+        let materialAudit: MaterialAuditSession | undefined;
+        let materialAuditGrades = true;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -1244,6 +1251,31 @@ export class TestApiService implements TestApiHookSink {
                 if (!body?.reset) return false;
                 body.reset(x, y);
                 return true;
+            },
+
+            /**
+             * How fast the live scene's walker is going this frame, in body
+             * widths a second as well as world px (`walker-pace-hooks.ts`),
+             * so the square's pace and the Stadium's compare (owner
+             * 2026-11-26, movement parity). Null with no walker body.
+             */
+            walkerPace: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: PacedWalker;
+                    cameras?: { main?: { zoom: number } };
+                };
+                return readWalkerPace(scene?.player, scene?.cameras?.main?.zoom ?? 1);
+            },
+
+            /**
+             * Where on the page a world point of the live scene is, through
+             * its main camera (`readWorldClientPoint`): what a real
+             * `page.mouse` click or touch on that spot takes. `onCanvas` says
+             * the canvas is on top there. Null off the camera's viewport.
+             */
+            worldClientPoint: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene();
+                return scene ? readWorldClientPoint(scene as unknown as DungeonPointerScene, { x, y }) : null;
             },
 
             /**
@@ -2022,6 +2054,45 @@ export class TestApiService implements TestApiHookSink {
              * renderer's probe is `home3d` (state, bench), installed by the
              * view once the room is drawn.
              */
+            /**
+             * The furniture material audit (#4820; dev or `debugHooks`
+             * only): the model viewer's stage on a hidden canvas, a model
+             * at a time on its neutral stage. `capture(id)` answers the
+             * id's audit row and its lit and albedo shots as PNGs
+             * (`material-audit-session.ts`). Driven by
+             * `scripts/capture-furniture-material-audit.cjs`, never a spec.
+             */
+            materialAudit: {
+                /** The targets (every furniture id with a shipped model, family order), the families and the numbers. */
+                plan: async () => {
+                    if (!isDevMode() && !environment.debugHooks) return null;
+                    const { materialAuditPlan } = await import('../../features/dev-tools/lib/material-audit/audit-plan');
+                    return materialAuditPlan();
+                },
+                /** `grades: false` shoots the files without their color grades (the audit's "before"). */
+                open: async (options: { grades?: boolean } = {}): Promise<boolean> => {
+                    if (!isDevMode() && !environment.debugHooks) return false;
+                    const grades = options.grades !== false;
+                    if (materialAudit && materialAuditGrades === grades) return true;
+                    materialAudit?.close();
+                    const { openMaterialAuditSession } = await import('../../features/dev-tools/services/material-audit-session');
+                    materialAudit = await openMaterialAuditSession({
+                        resolveUrl: relative => this.assets.getAssetUrl(relative),
+                        manifest: () => this.modelPrefetch.manifest(),
+                        grades,
+                    });
+                    materialAuditGrades = grades;
+                    return true;
+                },
+                capture: async (id: string): Promise<MaterialAuditCapture> => {
+                    if (!materialAudit) return { ok: false, id, reason: 'materialAudit.open() first' };
+                    return materialAudit.capture(id);
+                },
+                close: () => {
+                    materialAudit?.close();
+                    materialAudit = undefined;
+                },
+            },
             home3dOverlay: {
                 enable: (on = true) => this.home3dOverlay.setForced(on),
                 close: () => this.home3dOverlay.close(),
@@ -2124,7 +2195,7 @@ export class TestApiService implements TestApiHookSink {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
                 this.run.startTutorialRun(seed);
-                await (scene as BaseScene).transitionTo(Scenes.Dungeon);
+                await (scene as BaseScene).transitionToLazy(Scenes.Dungeon);
                 return true;
             },
             tutorialState: () => {
@@ -2875,6 +2946,26 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * Write the structure the deed would have stood up
+             * (`pmdHome.house`, doc 33 §3) and re-read it, so the next plot
+             * entry stands it and its room draws its style's surfaces
+             * (`HOME_STYLES`). The tier still decides what stands
+             * (`homeStructureFor`): a dome wants tier 2, a hut tier 3, and
+             * below that the plot stands the plain house. Refuses an id
+             * that is not in `HOUSES` rather than letting the clamp turn it
+             * into the plain house in silence.
+             *
+             *   await __pmdTestApi.setHomeTier(2)
+             *   await __pmdTestApi.setHomeHouse('dome')   // → 'dome'
+             */
+            setHomeHouse: async (id: string) => {
+                if (!getHouse(id)) throw new Error(`setHomeHouse: ${id} is not a house in HOUSES`);
+                await this.save.updateHome({ house: id });
+                await this.terrains.load();
+                return this.terrains.house();
+            },
+
+            /**
              * The home editor (doc 22 §5.4), driven through its own store
              * rather than through canvas input — the overlay's keyboard and
              * pad walks have their own specs, and a probe that wants to
@@ -3219,6 +3310,21 @@ export class TestApiService implements TestApiHookSink {
                     debugEnterLayout?: (id: string) => boolean;
                 };
                 return scene?.debugEnterLayout?.(blueprintId) ?? false;
+            },
+
+            /**
+             * The café's light (`room/cafe-daylight.ts`, owner 2026-11-26): the
+             * service day's progress, the town minute and phase it shows, the
+             * ambient, each sconce's level and the light map's report. A
+             * number pins the progress (0 morning … 1 night) for a still,
+             * `null` pins the plain day, `'follow'` hands it back to the
+             * service; no argument only reads. Null outside the café.
+             */
+            restaurantLight: (progress?: number | null | 'follow') => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeLight?: (progress?: number | null | 'follow') => unknown;
+                };
+                return scene?.debugCafeLight?.(progress) ?? null;
             },
 
             /**

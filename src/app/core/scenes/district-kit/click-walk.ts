@@ -34,6 +34,13 @@ export interface WalkerSteer {
      * rather than past it). Null when there is no walk, or it just ended.
      */
     steer(at: GroundPoint, maxStepPx: number, nowMs: number): GroundPoint | null;
+    /**
+     * The point the walker is walking at now (the next corner, or the end),
+     * read with no side effects: the walker shortens a physics step that
+     * would carry it past this (`HubWorldPlayer`'s world-step clamp). Null
+     * with no walk.
+     */
+    readonly aim?: GroundPoint | null;
     /** Drop the walk: a key or the stick was pressed, or a dialog took input. */
     cancel(): void;
 }
@@ -83,6 +90,11 @@ export class ClickWalk implements WalkerSteer {
     /** Where the walk ends: the spot it will stand on (the marker goes here). */
     get destination(): GroundPoint | null {
         return this.goal;
+    }
+
+    /** The corner or end the walk is heading for now (`WalkerSteer.aim`). */
+    get aim(): GroundPoint | null {
+        return this.goal ? this.legs[0] ?? null : null;
     }
 
     /** The walk-up key being walked to, or null for a ground click or no walk. */

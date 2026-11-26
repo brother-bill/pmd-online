@@ -12,6 +12,7 @@ import {
     texelToScreenPx,
     handTexel,
 } from './pmd-billboard-math';
+import { stageGradeUniforms } from './stage-grade';
 import { BILLBOARD_FRAGMENT, BILLBOARD_VERTEX } from './pmd-billboard-shaders';
 import { cardLight, cardLightOf, cardNormal } from './card-lighting';
 import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sprite-sheets';
@@ -32,6 +33,8 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *   with the same integer scale as the sprite (`handWorld`).
  * - **Night tint (§5.4):** the caller hands in the sky palette's sprite tint
  *   every frame, so the sprite darkens with the lake instead of glowing.
+ *   The camp and the room hand in white: their time of day is in the tone
+ *   curve (`stage-grade.ts`), which the sprite takes as every surface does.
  * - **Rim light (§5.4, F3D-6):** and, optionally, a rim colour and the texel
  *   step towards the light, lighting the one-texel edge that faces it.
  * - **Lit like a card (opt-in, `BillboardView.lights`):** a view that hands
@@ -252,7 +255,8 @@ export class PmdBillboard {
             new THREE.ShaderMaterial({
                 // three's light uniforms beside the sprite's own, so the
                 // renderer hands the sun's shadow map to a lit billboard.
-                uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.uniforms },
+                // And the stage's time-of-day grade, which its tone mapping chunk applies (`stage-grade.ts`).
+                uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.uniforms, ...stageGradeUniforms() },
                 lights: true,
                 vertexShader: BILLBOARD_VERTEX,
                 fragmentShader: BILLBOARD_FRAGMENT,

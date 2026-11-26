@@ -67,8 +67,8 @@ export class PmdReadService {
     }
 
     /**
-     * A shared read, by its path (`pmdRequest`) or through the generated
-     * client (`pmdCall`).
+     * A shared read, by its path (`pmdRequest`) or through a `send`
+     * (`pmdCall`: a route definition's is `pmdRouteSend`).
      *
      * In the call form `key` is the path the call requests, query included,
      * exactly as the path form would name it: the dedupe, the cache and

@@ -13,7 +13,7 @@ import { FriendActionComponent, friendCardName, type WorldFriendTarget } from '.
 
 /**
  * The Add friend action for one canonical account card (doc 19 §4), against
- * the REAL FriendsService over the generated client and Angular's testing
+ * the REAL FriendsService over its route definitions and Angular's testing
  * backend: what it offers is read from the canonical lists, and what it
  * sends is the canonical route.
  */

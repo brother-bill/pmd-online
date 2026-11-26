@@ -1,0 +1,3616 @@
+{
+  "summary": {
+    "graded": 130,
+    "fixed": 120,
+    "notFixed": 10,
+    "rule": {
+      "LANDED_DELTA_E": 10,
+      "LANDED_SHARE": 0.5,
+      "GONE_DELTA_E": 6,
+      "GONE_SHARE": 0.5
+    }
+  },
+  "results": [
+    {
+      "id": "bed",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#aa571f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.419,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.418
+          },
+          "nearestAfter": {
+            "hex": "#a56240",
+            "share": 0.418,
+            "deltaE": 0.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b1460f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 1,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 1
+          },
+          "nearestAfter": {
+            "hex": "#a56240",
+            "share": 1,
+            "deltaE": 0.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "chair_wood",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#cd4c1c",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.997,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.997
+          },
+          "nearestAfter": {
+            "hex": "#a56240",
+            "share": 0.997,
+            "deltaE": 0.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "chair_soft",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#714430",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.134,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.159
+          },
+          "nearestAfter": {
+            "hex": "#513127",
+            "share": 0.159,
+            "deltaE": 0.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bookshelf",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a05124",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.804,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.804
+          },
+          "nearestAfter": {
+            "hex": "#a56240",
+            "share": 0.804,
+            "deltaE": 0.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "lamp",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#fedf93",
+          "shades": [],
+          "target": "villageLinen",
+          "targetHex": "#f4e3d0",
+          "movedShare": 0.239,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.269
+          },
+          "nearestAfter": {
+            "hex": "#f4e3cf",
+            "share": 0.269,
+            "deltaE": 0.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "plant_tall",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#774529",
+          "shades": [],
+          "target": "terracotta",
+          "targetHex": "#ba6137",
+          "movedShare": 0.176,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.234
+          },
+          "nearestAfter": {
+            "hex": "#b95734",
+            "share": 0.234,
+            "deltaE": 5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "crate",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#743721",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.348,
+          "nearTargetShare": {
+            "before": 0.195,
+            "after": 0.561
+          },
+          "nearestAfter": {
+            "hex": "#9e5938",
+            "share": 0.561,
+            "deltaE": 3.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "barrel",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b14f25",
+          "shades": [
+            "#943e1d"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.744,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.743
+          },
+          "nearestAfter": {
+            "hex": "#aa6643",
+            "share": 0.595,
+            "deltaE": 1.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "stove",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4b464b",
+          "shades": [
+            "#6b6467"
+          ],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.199,
+          "nearTargetShare": {
+            "before": 0.777,
+            "after": 0.976
+          },
+          "nearestAfter": {
+            "hex": "#2a2627",
+            "share": 0.976,
+            "deltaE": 1.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "teaset",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b29684",
+          "shades": [
+            "#9c735c"
+          ],
+          "target": "villageLinen",
+          "targetHex": "#f4e3d0",
+          "movedShare": 0.331,
+          "nearTargetShare": {
+            "before": 0.14,
+            "after": 0.44
+          },
+          "nearestAfter": {
+            "hex": "#f7ecdb",
+            "share": 0.224,
+            "deltaE": 3.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "candle",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#9f6632",
+          "shades": [],
+          "target": "lanternBrass",
+          "targetHex": "#ebb061",
+          "movedShare": 0.358,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.349
+          },
+          "nearestAfter": {
+            "hex": "#e4a85b",
+            "share": 0.349,
+            "deltaE": 2.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "chess_table",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#6c3724",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.181,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.194
+          },
+          "nearestAfter": {
+            "hex": "#553327",
+            "share": 0.194,
+            "deltaE": 1.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "card_table",
+      "family": "basics",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#351911",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.14,
+          "nearTargetShare": {
+            "before": 0.482,
+            "after": 0.492
+          },
+          "nearestAfter": {
+            "hex": "#592b1f",
+            "share": 0.492,
+            "deltaE": 7.8
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "aquarium",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#d49266",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.255,
+          "nearTargetShare": {
+            "before": 0.145,
+            "after": 0.384
+          },
+          "nearestAfter": {
+            "hex": "#a05d3d",
+            "share": 0.384,
+            "deltaE": 2.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bathtub",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a7a4a0",
+          "shades": [
+            "#cdcbc8"
+          ],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.558,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.544
+          },
+          "nearestAfter": {
+            "hex": "#857d77",
+            "share": 0.544,
+            "deltaE": 0.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bed_double",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#794031",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.248,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.208
+          },
+          "nearestAfter": {
+            "hex": "#4c2d23",
+            "share": 0.208,
+            "deltaE": 2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bookcase_wide",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#804e3a",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.334,
+          "nearTargetShare": {
+            "before": 0.202,
+            "after": 0.467
+          },
+          "nearestAfter": {
+            "hex": "#a76745",
+            "share": 0.467,
+            "deltaE": 2.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bunk_bed",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#8d442e",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.276,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.273
+          },
+          "nearestAfter": {
+            "hex": "#a3603f",
+            "share": 0.273,
+            "deltaE": 0.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "desk_study",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#7d422e",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.188,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.169
+          },
+          "nearestAfter": {
+            "hex": "#9f5e3e",
+            "share": 0.169,
+            "deltaE": 2.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "dining_table",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#69321f",
+          "shades": [
+            "#884328"
+          ],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.556,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.556
+          },
+          "nearestAfter": {
+            "hex": "#44271d",
+            "share": 0.261,
+            "deltaE": 5.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "dresser",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#793e27",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.158,
+          "nearTargetShare": {
+            "before": 0.444,
+            "after": 0.57
+          },
+          "nearestAfter": {
+            "hex": "#a05b3b",
+            "share": 0.57,
+            "deltaE": 2.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "fireplace",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#763823",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.143,
+          "nearTargetShare": {
+            "before": 0.188,
+            "after": 0.276
+          },
+          "nearestAfter": {
+            "hex": "#9f644c",
+            "share": 0.276,
+            "deltaE": 7.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "sofa_cozy",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#e16454",
+          "shades": [],
+          "target": "berryRed",
+          "targetHex": "#972627",
+          "movedShare": 0.16,
+          "nearTargetShare": {
+            "before": 0.17,
+            "after": 0.438
+          },
+          "nearestAfter": {
+            "hex": "#952828",
+            "share": 0.269,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bed_canopy",
+      "family": "basics",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#844137",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.167,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.165
+          },
+          "nearestAfter": {
+            "hex": "#a15f40",
+            "share": 0.165,
+            "deltaE": 1.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "sign",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#e38c2d",
+          "shades": [
+            "#c97426"
+          ],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.389,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.402
+          },
+          "nearestAfter": {
+            "hex": "#d59e66",
+            "share": 0.402,
+            "deltaE": 0.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "pot",
+      "family": "yard",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#674f26",
+          "shades": [],
+          "target": "terracotta",
+          "targetHex": "#ba6137",
+          "movedShare": 0.196,
+          "nearTargetShare": {
+            "before": 0.187,
+            "after": 0.178
+          },
+          "nearestAfter": {
+            "hex": "#aa5529",
+            "share": 0.178,
+            "deltaE": 5.2
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "fence",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#612f1b",
+          "shades": [
+            "#864424",
+            "#7a4534"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.872,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.785
+          },
+          "nearestAfter": {
+            "hex": "#b1673d",
+            "share": 0.608,
+            "deltaE": 6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "campfire",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#cd7255",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.135,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.137
+          },
+          "nearestAfter": {
+            "hex": "#a66341",
+            "share": 0.137,
+            "deltaE": 0.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "stump_chair",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#563b1b",
+          "shades": [
+            "#71511f",
+            "#3c341f"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.56,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.406
+          },
+          "nearestAfter": {
+            "hex": "#b96c40",
+            "share": 0.276,
+            "deltaE": 8.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "stump_chair_indoors",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#3b210c",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.125,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.111
+          },
+          "nearestAfter": {
+            "hex": "#9b5f42",
+            "share": 0.058,
+            "deltaE": 5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "stump_table",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#cc5520",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.919,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.919
+          },
+          "nearestAfter": {
+            "hex": "#a56240",
+            "share": 0.919,
+            "deltaE": 0.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "logs_small",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#7c3d2c",
+          "shades": [
+            "#501f13"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.366,
+          "nearTargetShare": {
+            "before": 0.175,
+            "after": 0.488
+          },
+          "nearestAfter": {
+            "hex": "#a6654a",
+            "share": 0.175,
+            "deltaE": 4.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "logs_large",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#ec7a3c",
+          "shades": [
+            "#c86436"
+          ],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.455,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.454
+          },
+          "nearestAfter": {
+            "hex": "#c88f5d",
+            "share": 0.27,
+            "deltaE": 5.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "logs_stacked",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4c2113",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.161,
+          "nearTargetShare": {
+            "before": 0.234,
+            "after": 0.376
+          },
+          "nearestAfter": {
+            "hex": "#b47550",
+            "share": 0.131,
+            "deltaE": 7.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "house_normal",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#e5753d",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.309,
+          "nearTargetShare": {
+            "before": 0.189,
+            "after": 0.462
+          },
+          "nearestAfter": {
+            "hex": "#a15d39",
+            "share": 0.462,
+            "deltaE": 2.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bench",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#f57d3e",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.199,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.216
+          },
+          "nearestAfter": {
+            "hex": "#da9c65",
+            "share": 0.216,
+            "deltaE": 3.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "mailbox",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#79462f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.136,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.111
+          },
+          "nearestAfter": {
+            "hex": "#af6641",
+            "share": 0.111,
+            "deltaE": 4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "well",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bd573f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.39,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.378
+          },
+          "nearestAfter": {
+            "hex": "#a66240",
+            "share": 0.378,
+            "deltaE": 0.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "family": "yard",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#663224",
+          "shades": [
+            "#78411e"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.438,
+          "nearTargetShare": {
+            "before": 0.408,
+            "after": 0.6
+          },
+          "nearestAfter": {
+            "hex": "#9c5337",
+            "share": 0.264,
+            "deltaE": 6.6
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "lantern_stone",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a9ada0",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.145,
+          "nearTargetShare": {
+            "before": 0.319,
+            "after": 0.535
+          },
+          "nearestAfter": {
+            "hex": "#8b897f",
+            "share": 0.205,
+            "deltaE": 5.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "campfire_set",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#54271d",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.171,
+          "nearTargetShare": {
+            "before": 0.258,
+            "after": 0.369
+          },
+          "nearestAfter": {
+            "hex": "#b0603f",
+            "share": 0.369,
+            "deltaE": 5.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "hammock",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#e3836f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.133,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.344
+          },
+          "nearestAfter": {
+            "hex": "#b76a4a",
+            "share": 0.102,
+            "deltaE": 6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "hot_spring",
+      "family": "yard",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#454448",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.299,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.302
+          },
+          "nearestAfter": {
+            "hex": "#2f2b2d",
+            "share": 0.302,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "tent",
+      "family": "tents",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#9c6032",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.146,
+          "nearTargetShare": {
+            "before": 0.433,
+            "after": 0.552
+          },
+          "nearestAfter": {
+            "hex": "#d9a067",
+            "share": 0.552,
+            "deltaE": 1.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "tent_plain",
+      "family": "tents",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bf9c8e",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.145,
+          "nearTargetShare": {
+            "before": 0.181,
+            "after": 0.324
+          },
+          "nearestAfter": {
+            "hex": "#d59a61",
+            "share": 0.154,
+            "deltaE": 2.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "tent_camping",
+      "family": "tents",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#435c59",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.178,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.17
+          },
+          "nearestAfter": {
+            "hex": "#837c75",
+            "share": 0.17,
+            "deltaE": 0.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "craft_barrel_of_wood",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#5c2e25",
+          "shades": [
+            "#7a3b25"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.479,
+          "nearTargetShare": {
+            "before": 0.273,
+            "after": 0.738
+          },
+          "nearestAfter": {
+            "hex": "#9d5735",
+            "share": 0.244,
+            "deltaE": 4.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "crafting_table",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#623328",
+          "shades": [
+            "#884633"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.638,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.676
+          },
+          "nearestAfter": {
+            "hex": "#9c5a39",
+            "share": 0.339,
+            "deltaE": 3.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "anvil",
+      "family": "crafted",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#573728",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.143,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.068
+          },
+          "nearestAfter": {
+            "hex": "#b66c3f",
+            "share": 0.068,
+            "deltaE": 8.5
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "spinning_wheel",
+      "family": "crafted",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#3e2e26",
+          "shades": [
+            "#594036"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.586,
+          "nearTargetShare": {
+            "before": 0.143,
+            "after": 0.433
+          },
+          "nearestAfter": {
+            "hex": "#a06442",
+            "share": 0.433,
+            "deltaE": 3.7
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "loom",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#734134",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.208,
+          "nearTargetShare": {
+            "before": 0.371,
+            "after": 0.568
+          },
+          "nearestAfter": {
+            "hex": "#a86547",
+            "share": 0.568,
+            "deltaE": 3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "sewing_machine",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#6d3b2f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.421,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.465
+          },
+          "nearestAfter": {
+            "hex": "#af663e",
+            "share": 0.247,
+            "deltaE": 4.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "potters_wheel",
+      "family": "crafted",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#2e2111",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.181,
+          "nearTargetShare": {
+            "before": 0.225,
+            "after": 0.246
+          },
+          "nearestAfter": {
+            "hex": "#a25d39",
+            "share": 0.246,
+            "deltaE": 2.4
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "rustic_stool",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#7d442e",
+          "shades": [
+            "#5b3226"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.272,
+          "nearTargetShare": {
+            "before": 0.326,
+            "after": 0.536
+          },
+          "nearestAfter": {
+            "hex": "#a8613c",
+            "share": 0.536,
+            "deltaE": 3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "plank_shelf",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#78442c",
+          "shades": [
+            "#a26854"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.28,
+          "nearTargetShare": {
+            "before": 0.518,
+            "after": 0.743
+          },
+          "nearestAfter": {
+            "hex": "#a3603e",
+            "share": 0.743,
+            "deltaE": 0.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "woven_basket",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b97a40",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.224,
+          "nearTargetShare": {
+            "before": 0.5,
+            "after": 0.719
+          },
+          "nearestAfter": {
+            "hex": "#d69b5f",
+            "share": 0.53,
+            "deltaE": 3.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "iron_lantern",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#794836",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.329,
+          "nearTargetShare": {
+            "before": 0.049,
+            "after": 0.347
+          },
+          "nearestAfter": {
+            "hex": "#a5613f",
+            "share": 0.347,
+            "deltaE": 0.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "glass_lamp",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#613728",
+          "shades": [
+            "#7d4835"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.275,
+          "nearTargetShare": {
+            "before": 0.093,
+            "after": 0.368
+          },
+          "nearestAfter": {
+            "hex": "#ac6239",
+            "share": 0.125,
+            "deltaE": 5.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "clay_vase",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#903826",
+          "shades": [
+            "#b64c30",
+            "#a85b46"
+          ],
+          "target": "terracotta",
+          "targetHex": "#ba6137",
+          "movedShare": 0.547,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.701
+          },
+          "nearestAfter": {
+            "hex": "#a4522f",
+            "share": 0.184,
+            "deltaE": 7.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "clay_planter",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#974d30",
+          "shades": [],
+          "target": "terracotta",
+          "targetHex": "#ba6137",
+          "movedShare": 0.188,
+          "nearTargetShare": {
+            "before": 0.287,
+            "after": 0.453
+          },
+          "nearestAfter": {
+            "hex": "#b95f36",
+            "share": 0.453,
+            "deltaE": 0.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "patchwork_quilt_bed",
+      "family": "crafted",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#6f3829",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.279,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.363
+          },
+          "nearestAfter": {
+            "hex": "#ab6a4a",
+            "share": 0.363,
+            "deltaE": 3.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "block_blank",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4e4b44",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.176,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.177
+          },
+          "nearestAfter": {
+            "hex": "#2e292b",
+            "share": 0.177,
+            "deltaE": 0.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "block_guild",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b4b4b3",
+          "shades": [
+            "#949595"
+          ],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.534,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.536
+          },
+          "nearestAfter": {
+            "hex": "#938c85",
+            "share": 0.298,
+            "deltaE": 5.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "block_vault",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b0b0ad",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.168,
+          "nearTargetShare": {
+            "before": 0.137,
+            "after": 0.311
+          },
+          "nearestAfter": {
+            "hex": "#88837e",
+            "share": 0.311,
+            "deltaE": 2.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "mission_board",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#ed654c",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.406,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.396
+          },
+          "nearestAfter": {
+            "hex": "#ad6342",
+            "share": 0.396,
+            "deltaE": 3.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "sign_crossroads",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#fed154",
+          "shades": [
+            "#f9b43b"
+          ],
+          "target": "lanternBrass",
+          "targetHex": "#ebb061",
+          "movedShare": 0.413,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.52
+          },
+          "nearestAfter": {
+            "hex": "#f1bf6a",
+            "share": 0.2,
+            "deltaE": 6.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "punching_bag",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#69382f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.379,
+          "nearTargetShare": {
+            "before": 0.09,
+            "after": 0.396
+          },
+          "nearestAfter": {
+            "hex": "#a76342",
+            "share": 0.396,
+            "deltaE": 0.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "gummi_table",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#713a24",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.285,
+          "nearTargetShare": {
+            "before": 0.33,
+            "after": 0.682
+          },
+          "nearestAfter": {
+            "hex": "#9d5b3b",
+            "share": 0.682,
+            "deltaE": 3.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "chimecho_bell_stand",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#532e26",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.245,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.312
+          },
+          "nearestAfter": {
+            "hex": "#a46142",
+            "share": 0.312,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "outlaw_board",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4f3832",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.258,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.16
+          },
+          "nearestAfter": {
+            "hex": "#a1603b",
+            "share": 0.16,
+            "deltaE": 2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "gummi_jar_shelf",
+      "family": "guild",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#7c4a34",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.347,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.467
+          },
+          "nearestAfter": {
+            "hex": "#b36943",
+            "share": 0.467,
+            "deltaE": 5.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bath_sink",
+      "family": "bath",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#492d26",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.166,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.153
+          },
+          "nearestAfter": {
+            "hex": "#cf9961",
+            "share": 0.153,
+            "deltaE": 1.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "bath_toilet",
+      "family": "bath",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bfb9bc",
+          "shades": [],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.132,
+          "nearTargetShare": {
+            "before": 0.541,
+            "after": 0.674
+          },
+          "nearestAfter": {
+            "hex": "#faf9f8",
+            "share": 0.326,
+            "deltaE": 3.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "beach_sandcastle",
+      "family": "beach",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#835129",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.136,
+          "nearTargetShare": {
+            "before": 0.28,
+            "after": 0.694
+          },
+          "nearestAfter": {
+            "hex": "#e4ab73",
+            "share": 0.523,
+            "deltaE": 5.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "beach_tiki_torch",
+      "family": "beach",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#8e5b38",
+          "shades": [
+            "#b77b52"
+          ],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.542,
+          "nearTargetShare": {
+            "before": 0.191,
+            "after": 0.583
+          },
+          "nearestAfter": {
+            "hex": "#e3a46d",
+            "share": 0.583,
+            "deltaE": 4.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "cafe_coffee_machine",
+      "family": "cafe",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#543c36",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.154,
+          "nearTargetShare": {
+            "before": 0.052,
+            "after": 0.153
+          },
+          "nearestAfter": {
+            "hex": "#9c6444",
+            "share": 0.153,
+            "deltaE": 5.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "cafe_cup_stack",
+      "family": "cafe",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bb946b",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.22,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.227
+          },
+          "nearestAfter": {
+            "hex": "#d29c67",
+            "share": 0.227,
+            "deltaE": 1.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "cafe_menu_board",
+      "family": "cafe",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#683e34",
+          "shades": [
+            "#7e4836"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.368,
+          "nearTargetShare": {
+            "before": 0.076,
+            "after": 0.42
+          },
+          "nearestAfter": {
+            "hex": "#a06045",
+            "share": 0.285,
+            "deltaE": 4.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "cottage_birdhouse",
+      "family": "cottage",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#734632",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.178,
+          "nearTargetShare": {
+            "before": 0.275,
+            "after": 0.447
+          },
+          "nearestAfter": {
+            "hex": "#a56541",
+            "share": 0.447,
+            "deltaE": 1.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "explorer_compass",
+      "family": "explorer",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#986938",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.259,
+          "nearTargetShare": {
+            "before": 0.263,
+            "after": 0.56
+          },
+          "nearestAfter": {
+            "hex": "#cd985c",
+            "share": 0.37,
+            "deltaE": 3.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "explorer_globe",
+      "family": "explorer",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#95592e",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.208,
+          "nearTargetShare": {
+            "before": 0.106,
+            "after": 0.302
+          },
+          "nearestAfter": {
+            "hex": "#d49960",
+            "share": 0.302,
+            "deltaE": 2.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "explorer_scrolls",
+      "family": "explorer",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#98643d",
+          "shades": [
+            "#774226"
+          ],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.388,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.2
+          },
+          "nearestAfter": {
+            "hex": "#dea66b",
+            "share": 0.2,
+            "deltaE": 3.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "explorer_campfire_set",
+      "family": "explorer",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#835d53",
+          "shades": [
+            "#75402d",
+            "#b18272"
+          ],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.582,
+          "nearTargetShare": {
+            "before": 0.311,
+            "after": 0.784
+          },
+          "nearestAfter": {
+            "hex": "#4c281d",
+            "share": 0.595,
+            "deltaE": 4.4
+          },
+          "sourceLeft": [
+            {
+              "hex": "#7a5c52",
+              "share": 0.095
+            }
+          ],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_armchair_leather",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#d38a4c",
+          "shades": [],
+          "target": "berryRed",
+          "targetHex": "#972627",
+          "movedShare": 0.137,
+          "nearTargetShare": {
+            "before": 0.178,
+            "after": 0.27
+          },
+          "nearestAfter": {
+            "hex": "#962f25",
+            "share": 0.27,
+            "deltaE": 4.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_bookcase_tall",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#6a5130",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.307,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.377
+          },
+          "nearestAfter": {
+            "hex": "#513427",
+            "share": 0.377,
+            "deltaE": 2.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_crates",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#763822",
+          "shades": [
+            "#582517"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.383,
+          "nearTargetShare": {
+            "before": 0.191,
+            "after": 0.587
+          },
+          "nearestAfter": {
+            "hex": "#a96441",
+            "share": 0.326,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_desk_writing",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#7a562e",
+          "shades": [
+            "#554428",
+            "#906c44"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.437,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.238
+          },
+          "nearestAfter": {
+            "hex": "#b96846",
+            "share": 0.238,
+            "deltaE": 7.3
+          },
+          "sourceLeft": [
+            {
+              "hex": "#7f5132",
+              "share": 0.149
+            }
+          ],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_dresser_small",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#5a4e32",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.489,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.486
+          },
+          "nearestAfter": {
+            "hex": "#513226",
+            "share": 0.486,
+            "deltaE": 0.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_fireplace_small",
+      "family": "extra",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#a58c7f",
+          "shades": [
+            "#8a725f"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.248,
+          "nearTargetShare": {
+            "before": 0.18,
+            "after": 0.257
+          },
+          "nearestAfter": {
+            "hex": "#ad6948",
+            "share": 0.257,
+            "deltaE": 2.8
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "extra_fireplace_tools",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#454342",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.143,
+          "nearTargetShare": {
+            "before": 0.653,
+            "after": 0.783
+          },
+          "nearestAfter": {
+            "hex": "#272626",
+            "share": 0.783,
+            "deltaE": 2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_globe_blue",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4e443f",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.191,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.184
+          },
+          "nearestAfter": {
+            "hex": "#2f2928",
+            "share": 0.184,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_grandfather_clock",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#804636",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.295,
+          "nearTargetShare": {
+            "before": 0.456,
+            "after": 0.747
+          },
+          "nearestAfter": {
+            "hex": "#ac6a4f",
+            "share": 0.216,
+            "deltaE": 5.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_grandfather_clock_2",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#874c31",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.237,
+          "nearTargetShare": {
+            "before": 0.242,
+            "after": 0.438
+          },
+          "nearestAfter": {
+            "hex": "#a86541",
+            "share": 0.438,
+            "deltaE": 1.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_rug_rolled",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b2362f",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.272,
+          "nearTargetShare": {
+            "before": 0.166,
+            "after": 0.425
+          },
+          "nearestAfter": {
+            "hex": "#a7603e",
+            "share": 0.425,
+            "deltaE": 1.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_side_table_lamp",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#93625b",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.15,
+          "nearTargetShare": {
+            "before": 0.149,
+            "after": 0.297
+          },
+          "nearestAfter": {
+            "hex": "#a45d3b",
+            "share": 0.18,
+            "deltaE": 2.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_teapot",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#afbbc9",
+          "shades": [],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.185,
+          "nearTargetShare": {
+            "before": 0.062,
+            "after": 0.207
+          },
+          "nearestAfter": {
+            "hex": "#efede9",
+            "share": 0.207,
+            "deltaE": 1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "extra_wardrobe_small",
+      "family": "extra",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#8f6c44",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.326,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.329
+          },
+          "nearestAfter": {
+            "hex": "#a66440",
+            "share": 0.329,
+            "deltaE": 1.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "festival_drum",
+      "family": "festival",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#492310",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.23,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.16
+          },
+          "nearestAfter": {
+            "hex": "#d59c62",
+            "share": 0.16,
+            "deltaE": 1.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "festival_lantern_stand",
+      "family": "festival",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#663324",
+          "shades": [
+            "#8b432f"
+          ],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.508,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.432
+          },
+          "nearestAfter": {
+            "hex": "#d49b63",
+            "share": 0.432,
+            "deltaE": 1.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "garden_beehive",
+      "family": "garden",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#6b352a",
+          "shades": [
+            "#8c462e"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.388,
+          "nearTargetShare": {
+            "before": 0.253,
+            "after": 0.631
+          },
+          "nearestAfter": {
+            "hex": "#b1633b",
+            "share": 0.489,
+            "deltaE": 6.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "garden_bird_bath",
+      "family": "garden",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a89da7",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.138,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.188
+          },
+          "nearestAfter": {
+            "hex": "#847b79",
+            "share": 0.188,
+            "deltaE": 2.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "garden_scarecrow",
+      "family": "garden",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#cb3f3a",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.136,
+          "nearTargetShare": {
+            "before": 0.24,
+            "after": 0.193
+          },
+          "nearestAfter": {
+            "hex": "#895234",
+            "share": 0.193,
+            "deltaE": 9.4
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "garden_wheelbarrow",
+      "family": "garden",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#543329",
+          "shades": [
+            "#7f4f3e"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.654,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.407
+          },
+          "nearestAfter": {
+            "hex": "#a96545",
+            "share": 0.407,
+            "deltaE": 1.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "kitchen_stove_small",
+      "family": "kitchen",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4a4950",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.259,
+          "nearTargetShare": {
+            "before": 0.676,
+            "after": 0.93
+          },
+          "nearestAfter": {
+            "hex": "#2a292a",
+            "share": 0.93,
+            "deltaE": 1.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_drum",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a91f21",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.234,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.275
+          },
+          "nearestAfter": {
+            "hex": "#ad6a47",
+            "share": 0.275,
+            "deltaE": 3.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_gramophone",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a5795b",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.159,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.188
+          },
+          "nearestAfter": {
+            "hex": "#975839",
+            "share": 0.188,
+            "deltaE": 4.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_guitar",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#977b75",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.155,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.143
+          },
+          "nearestAfter": {
+            "hex": "#a96347",
+            "share": 0.143,
+            "deltaE": 3.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_harp",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#c7853f",
+          "shades": [
+            "#ab6529"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.465,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.419
+          },
+          "nearestAfter": {
+            "hex": "#a56340",
+            "share": 0.419,
+            "deltaE": 0.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_stand",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#c8baab",
+          "shades": [],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.265,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.243
+          },
+          "nearestAfter": {
+            "hex": "#f0edea",
+            "share": 0.243,
+            "deltaE": 0.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "music_violin",
+      "family": "music",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bd6639",
+          "shades": [],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.151,
+          "nearTargetShare": {
+            "before": 0.1,
+            "after": 0.18
+          },
+          "nearestAfter": {
+            "hex": "#ac6845",
+            "share": 0.18,
+            "deltaE": 2.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "pokeball_shelf",
+      "family": "pokeball",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#3c1f17",
+          "shades": [
+            "#60392e"
+          ],
+          "target": "orchardOak",
+          "targetHex": "#a56240",
+          "movedShare": 0.442,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.358
+          },
+          "nearestAfter": {
+            "hex": "#a76137",
+            "share": 0.224,
+            "deltaE": 4.8
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "spooky_candelabra",
+      "family": "spooky",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#9e887b",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.181,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.134
+          },
+          "nearestAfter": {
+            "hex": "#5c3527",
+            "share": 0.134,
+            "deltaE": 5.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "spooky_cauldron",
+      "family": "spooky",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#503e37",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.171,
+          "nearTargetShare": {
+            "before": 0.438,
+            "after": 0.576
+          },
+          "nearestAfter": {
+            "hex": "#2d292a",
+            "share": 0.576,
+            "deltaE": 0.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "spooky_crystal_ball",
+      "family": "spooky",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#b0835f",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.122,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.227
+          },
+          "nearestAfter": {
+            "hex": "#674634",
+            "share": 0.227,
+            "deltaE": 9.5
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "spooky_gravestone",
+      "family": "spooky",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#5c5c67",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.499,
+          "nearTargetShare": {
+            "before": 0.234,
+            "after": 0.619
+          },
+          "nearestAfter": {
+            "hex": "#807976",
+            "share": 0.619,
+            "deltaE": 2.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_wigglytuff",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#cec1b4",
+          "shades": [
+            "#aa9d93"
+          ],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.394,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.25
+          },
+          "nearestAfter": {
+            "hex": "#f8f7f4",
+            "share": 0.25,
+            "deltaE": 2.9
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_chatot",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#a9a198",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.318,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.334
+          },
+          "nearestAfter": {
+            "hex": "#88817b",
+            "share": 0.334,
+            "deltaE": 1.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_pikachu",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#beb9b3",
+          "shades": [],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.216,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.218
+          },
+          "nearestAfter": {
+            "hex": "#edebe8",
+            "share": 0.218,
+            "deltaE": 1.2
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_riolu",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#4a4647",
+          "shades": [
+            "#635e5b"
+          ],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.397,
+          "nearTargetShare": {
+            "before": 0.127,
+            "after": 0.504
+          },
+          "nearestAfter": {
+            "hex": "#2e292a",
+            "share": 0.504,
+            "deltaE": 0.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_chikorita",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#524f4b",
+          "shades": [],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.163,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.159
+          },
+          "nearestAfter": {
+            "hex": "#312d2d",
+            "share": 0.159,
+            "deltaE": 2.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_totodile",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#54504d",
+          "shades": [
+            "#7a7775"
+          ],
+          "target": "kettleBlack",
+          "targetHex": "#2c2829",
+          "movedShare": 0.442,
+          "nearTargetShare": {
+            "before": 0.145,
+            "after": 0.551
+          },
+          "nearestAfter": {
+            "hex": "#393536",
+            "share": 0.316,
+            "deltaE": 6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_eevee",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#58585c",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.331,
+          "nearTargetShare": {
+            "before": 0.239,
+            "after": 0.542
+          },
+          "nearestAfter": {
+            "hex": "#857e7a",
+            "share": 0.542,
+            "deltaE": 1.3
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_lugia",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#c0bfbb",
+          "shades": [
+            "#9d9d99"
+          ],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.4,
+          "nearTargetShare": {
+            "before": 0.178,
+            "after": 0.552
+          },
+          "nearestAfter": {
+            "hex": "#ecebe9",
+            "share": 0.552,
+            "deltaE": 1.1
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "statue_jirachi",
+      "family": "statue",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#a7a5a1",
+          "shades": [],
+          "target": "riverStone",
+          "targetHex": "#857d77",
+          "movedShare": 0.238,
+          "nearTargetShare": {
+            "before": 0.318,
+            "after": 0.433
+          },
+          "nearestAfter": {
+            "hex": "#85807d",
+            "share": 0.433,
+            "deltaE": 2.4
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "statue_manaphy",
+      "family": "statue",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#bab7b4",
+          "shades": [
+            "#9a9997"
+          ],
+          "target": "enamelWhite",
+          "targetHex": "#f0eeec",
+          "movedShare": 0.45,
+          "nearTargetShare": {
+            "before": 0.103,
+            "after": 0.493
+          },
+          "nearestAfter": {
+            "hex": "#fbf9f6",
+            "share": 0.242,
+            "deltaE": 3.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "tech_speaker",
+      "family": "tech",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#d67554",
+          "shades": [],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.159,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.195
+          },
+          "nearestAfter": {
+            "hex": "#553227",
+            "share": 0.195,
+            "deltaE": 1.6
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "toys_rocking_horse",
+      "family": "toys",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#523630",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.127,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.113
+          },
+          "nearestAfter": {
+            "hex": "#d19665",
+            "share": 0.113,
+            "deltaE": 3.4
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    },
+    {
+      "id": "toys_train",
+      "family": "toys",
+      "fixed": false,
+      "remaps": [
+        {
+          "source": "#602b1b",
+          "shades": [],
+          "target": "honeyPine",
+          "targetHex": "#d49d66",
+          "movedShare": 0.147,
+          "nearTargetShare": {
+            "before": 0.18,
+            "after": 0.196
+          },
+          "nearestAfter": {
+            "hex": "#d49c63",
+            "share": 0.196,
+            "deltaE": 1.1
+          },
+          "sourceLeft": [],
+          "landed": false,
+          "gone": true,
+          "fixed": false
+        }
+      ]
+    },
+    {
+      "id": "trophy_shelf",
+      "family": "trophy",
+      "fixed": true,
+      "remaps": [
+        {
+          "source": "#d99969",
+          "shades": [
+            "#c47a4e"
+          ],
+          "target": "hearthWalnut",
+          "targetHex": "#513126",
+          "movedShare": 0.336,
+          "nearTargetShare": {
+            "before": 0,
+            "after": 0.308
+          },
+          "nearestAfter": {
+            "hex": "#523126",
+            "share": 0.308,
+            "deltaE": 0.7
+          },
+          "sourceLeft": [],
+          "landed": true,
+          "gone": true,
+          "fixed": true
+        }
+      ]
+    }
+  ]
+}

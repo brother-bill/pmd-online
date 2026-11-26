@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { decorOnHost } from '../../../../../testing/decor-on-host';
 import { furniture3dTopCells } from '../../config/furniture-3d-heights.config';
-import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dSeat, home3dStandModel } from './home-3d-models';
+import { FURNITURE_3D_FIT } from '../../lib/furniture-3d-fit';
+import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelShapeKey, home3dModelSpots, home3dSeat, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
 import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';
 
@@ -135,7 +137,7 @@ describe('room furniture as 3D models', () => {
         // A table already low is left as it is.
         const low = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), new THREE.MeshBasicMaterial());
         const lowSize = new THREE.Box3().setFromObject(home3dStandModel(low, spot)).getSize(new THREE.Vector3());
-        expect(lowSize.x).toBeCloseTo(spot.w * 0.92);
+        expect(lowSize.x).toBeCloseTo(spot.w * FURNITURE_3D_FIT.footprintFill);
         expect(lowSize.y).toBeLessThan(spot.topH!);
     });
 
@@ -175,6 +177,23 @@ describe('room furniture as 3D models', () => {
         room.dispose();
     });
 
+    it("asks the placement, not the row (#4859): an object-layer row on a table's top stands as a surface model", () => {
+        const { room: layout, host, decor, floor } = decorOnHost();
+        expect(getFurnitureDef(decor.furnitureId)!.layer).toBe('object');
+        const spots = home3dModelSpots(layout);
+        const on = spots.find(s => s.instanceId === decor.instanceId)!;
+        const side = HOME_3D.cellWorld * (FURNITURE_3D_FIT.surfaceFill / FURNITURE_3D_FIT.footprintFill);
+        expect(on).toMatchObject({ modelId: decor.furnitureId, on: host.instanceId, w: side, d: side });
+        expect(on.topH).toBeUndefined();
+        expect(on.walls).toBeUndefined();
+        // With no host model it stands table high, never on the floor.
+        expect(home3dSeat(on, null).y).toBeCloseTo(0.85 * HOME_3D.cellWorld);
+        // The same row on the floor fills its own cell, on no host.
+        const own = spots.find(s => s.instanceId === floor.instanceId)!;
+        expect(own.on).toBeUndefined();
+        expect(own.w).toBeCloseTo(HOME_3D.cellWorld);
+    });
+
     it('keeps the picture when there is no model', async () => {
         const room = build();
         room.syncModels(home3dModelSpots(ROOM), { load: () => Promise.resolve(null) });
@@ -182,6 +201,57 @@ describe('room furniture as 3D models', () => {
         expect(room.modelled()).toEqual([]);
         expect((room.standingPieces().get('bed-1')!.material as THREE.Material).visible).toBe(true);
         room.dispose();
+    });
+});
+
+describe('one fit rule: flush neighbors and wall anchoring (owner 2026-11-24)', () => {
+    const fill = FURNITURE_3D_FIT.footprintFill;
+    const boxOf = (holder: THREE.Object3D): THREE.Box3 => new THREE.Box3().setFromObject(holder);
+    const cube = (x: number, y: number, z: number): THREE.Mesh => new THREE.Mesh(new THREE.BoxGeometry(x, y, z), new THREE.MeshBasicMaterial());
+    const spotAt = (over: Partial<Home3dModelSpot> = {}): Home3dModelSpot => ({
+        instanceId: 'p', modelId: 'crate', x: 0, z: 0, w: 1, d: 1, rot: 0, heading: 0, maxH: 10, ...over,
+    });
+
+    it('two counters side by side meet at a hair between their footprints', () => {
+        const left = boxOf(home3dStandModel(cube(1, 1, 1), spotAt({ instanceId: 'a', x: -0.5 })));
+        const right = boxOf(home3dStandModel(cube(1, 1, 1), spotAt({ instanceId: 'b', x: 0.5 })));
+        expect(right.min.x - left.max.x).toBeCloseTo(1 - fill, 9);
+        expect(right.min.x - left.max.x).toBeGreaterThan(0);
+    });
+
+    it('stretches the short axis in world terms, whatever the quarter-turn', () => {
+        for (const heading of [0, 90, 180, 270]) {
+            const size = boxOf(home3dStandModel(cube(1, 1, 1), spotAt({ d: 1.05, heading, rot: heading / 90 }))).getSize(new THREE.Vector3());
+            expect(size.x, `${heading}`).toBeCloseTo(fill, 9);
+            expect(size.z, `${heading}`).toBeCloseTo(1.05 * fill, 9);
+        }
+    });
+
+    it('stands a shelf against the back wall, and in the middle of the same footprint off it', () => {
+        // A thin model in a deep footprint: half a unit of slack front to back.
+        const walls = { back: true as const };
+        const against = boxOf(home3dStandModel(cube(1, 1, 0.3), spotAt({ walls })));
+        expect(against.min.z).toBeCloseTo(-0.5 + (1 - fill) / 2, 9);
+        const free = boxOf(home3dStandModel(cube(1, 1, 0.3), spotAt()));
+        expect((free.min.z + free.max.z) / 2).toBeCloseTo(0, 9);
+    });
+
+    it('stands a narrow model against a side wall, whatever its heading', () => {
+        for (const heading of [0, 90]) {
+            const left = boxOf(home3dStandModel(cube(0.3, 1, 0.3), spotAt({ walls: { left: true }, heading, rot: heading / 90 })));
+            expect(left.min.x, `${heading}`).toBeCloseTo(-0.5 + (1 - fill) / 2, 9);
+            const right = boxOf(home3dStandModel(cube(0.3, 1, 0.3), spotAt({ walls: { right: true }, heading, rot: heading / 90 })));
+            expect(right.max.x, `${heading}`).toBeCloseTo(0.5 - (1 - fill) / 2, 9);
+        }
+    });
+
+    it('reads the walls off the room: a bookshelf on row 1 carries the back wall, and its ghost re-stands on and off it', () => {
+        const shelf: PlacedItem = { instanceId: 'shelf-1', furnitureId: 'bookshelf', x: 3, y: 1, rot: 0, layer: 'object' };
+        const [on] = home3dModelSpots({ ...ROOM, placed: [shelf] });
+        const [off] = home3dModelSpots({ ...ROOM, placed: [{ ...shelf, y: 3 }] });
+        expect(on.walls).toEqual({ back: true });
+        expect(off.walls).toBeUndefined();
+        expect(home3dModelShapeKey(on)).not.toBe(home3dModelShapeKey(off));
     });
 });
 

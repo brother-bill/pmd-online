@@ -1,8 +1,9 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
-import { PmdPopulationService } from '@singularity/contracts/angular';
+import { pmdPopulation } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import { parsedBy } from '../../../shared/lib/http/pmd-request';
 import { HeartbeatScheduler } from '../lib/presence/heartbeat-scheduler';
 import { parsePopulation } from '../../../shared/lib/population/population';
@@ -31,7 +32,8 @@ import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 @Injectable({ providedIn: 'root' })
 export class PopulationService {
     private readonly document = inject(DOCUMENT);
-    private readonly api = inject(PmdPopulationService);
+    /** `GET /pmd/population`, through its route definition (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
     private readonly online = inject(ONLINE_FEATURES);
 
     private readonly current = signal<Population | null>(null);
@@ -81,7 +83,8 @@ export class PopulationService {
         if (this.inFlight) return;
         this.inFlight = true;
         // Offline, api-time down or a body this build cannot read: the last count stands.
-        const answer = await pmdCall(context => this.api.pmdGetPopulation('response', false, { context }), {
+        const answer = await pmdRoute(pmdPopulation.pmdGetPopulation, {}, {
+            http: this.http,
             schema: parsedBy(parsePopulation),
             timeoutMs: BALANCE.presence.requestTimeoutMs,
         });

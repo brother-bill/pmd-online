@@ -36,7 +36,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const distAt = process.argv.indexOf('--dist');
-const DIST = distAt > 0 ? resolve(process.argv[distAt + 1]) : join(ROOT, '../../dist/apps/pmd-online');
+const DIST = distAt > 0 ? resolve(process.argv[distAt + 1]) : join(ROOT, 'dist/apps/pmd-online');
 const STATS = join(DIST, 'stats.json');
 
 const lookup = nodeLookup({ existsSync, readFileSync, realpathSync });

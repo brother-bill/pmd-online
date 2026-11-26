@@ -653,9 +653,12 @@ export class BaseScene extends Scene {
             // data, the way a fresh walk through the door would. Not the
             // dungeon: its create starts a run, and a second start is not a
             // retry. Its way out is the main menu, where Play resumes the run.
-            retry: manager && target !== Scenes.Dungeon
-                ? () => manager.getScene(target)?.scene.restart(data)
-                : undefined,
+            // `null`, not just none: its door is lazy (`transitionToLazy`),
+            // and the Retry that door's curtain offered while the chunk was
+            // on its way (fetch it again) is taken back here, at the handoff.
+            retry: target === Scenes.Dungeon
+                ? null
+                : manager ? () => manager.getScene(target)?.scene.restart(data) : undefined,
             exit: target !== Scenes.MainMenu ? () => this.leaveFromCurtain() : undefined,
         });
     }

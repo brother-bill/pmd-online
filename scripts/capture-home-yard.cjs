@@ -10,20 +10,16 @@
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi + __pmdLighting
  *   npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent \
  *       --proxy 'http://localhost:4374?' &
- *   node scripts/capture-home-yard.cjs http://localhost:4374 docs/handoffs/<prefix> [terrain]
+ *   node scripts/capture-home-yard.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs)/<prefix>" [terrain]
  *
  * Writes `<prefix>-2d-yard-noon.png`, `<prefix>-2d-yard-night.png`,
  * `<prefix>-2d-cabin.png` and `<prefix>-3d-yard.png`. `terrain` (default
  * forest) is the camp the base stands on. No assertions: run it before and
- * after and look. Playwright is a root workspace dep, required by absolute
- * path per the `verify` skill; the boot is `@singularity/pmd-capture`'s (run
- * `pnpm run build` in `libs/pmd-capture` once in a fresh checkout).
+ * after and look. Playwright is pmd-online's own devDependency; the boot is `@singularity/pmd-capture`'s (run
+ * `pnpm --filter @singularity/pmd-capture run build` once in a fresh checkout).
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { bootToHub } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'));
+const { chromium } = require('playwright');
+const { bootToHub } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';
 const PREFIX = process.argv[3] || 'home-yard';

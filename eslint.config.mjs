@@ -1,5 +1,5 @@
-import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
-import a11yConfig from '../../eslint.angular-a11y.config.mjs';
+import { createAngularConfig } from '@singularity/eslint-config';
+import a11yConfig from '@singularity/eslint-config/a11y';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 import noFeatureImport from './eslint-rules/no-feature-import.mjs';
 import noShellImport from './eslint-rules/no-shell-import.mjs';
@@ -10,6 +10,8 @@ import interactionStyles, { plainTextParser } from './eslint-rules/no-component-
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
+import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
+import { libraryBoundaryPatterns } from './scripts/eslint/library-boundary.mjs';
 
 /** One plugin object: ESLint refuses a second definition of `pmd`. */
 const pmd = {
@@ -36,6 +38,9 @@ const config = createAngularConfig({
 // Add ignore patterns for scripts and third-party library forks
 config.push({
     ignores: [
+        // The nested library submodules (libs/kit, libs/pmd-shared): their own
+        // repositories lint them, under their own configs.
+        'libs/**',
         'scripts/**/*.js',
         // Node CLI scripts (run via --experimental-transform-types) live
         // outside the app tsconfig projects, so the typed linter can't parse
@@ -56,6 +61,15 @@ config.push({
         'e2e/playwright-report/**',
         'e2e/test-results/**',
     ],
+});
+
+// The typed parser, letting go of each file's TypeScript node children once
+// its tokens are built: ~0.8 GB of the spec program's live heap otherwise
+// (eslint-rules/release-node-children-parser.mjs; scripts/lint-eslint.mjs
+// is the rest of the memory budget).
+config.push({
+    files: ['**/*.ts'],
+    languageOptions: { parser: releaseNodeChildrenParser },
 });
 
 // Phaser is imported, never read off the UMD global (doc 47, P4-0).
@@ -184,6 +198,30 @@ overridden.push({
     files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts', 'src/app/features/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: { 'pmd/no-injector-get': 'error' },
+});
+
+// pmd-online calls api-time through route definitions from
+// `@singularity/pmd-contracts` (`pmdRoute`), `@singularity/auth-contract` and
+// ngx-utils' `callRoute`, never the generated `@singularity/contracts` client
+// (epic 74). The app has no dependency on contracts and no path to it, so a
+// build needs no generated SDK. This holds that: types included, every
+// subpath, specs and scripts too. Flat config replaces a rule's options rather
+// than merging them, so the shared library-boundary patterns are restated.
+const CONTRACTS_MESSAGE =
+    'pmd-online does not use `@singularity/contracts` (epic 74). Call api-time through a route definition in ' +
+    '`@singularity/pmd-contracts` (`pmdRoute` / `pmdRouteSend`) or `@singularity/auth-contract`; a missing route ' +
+    'or schema goes into that library.';
+overridden.push({
+    files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    rules: {
+        'no-restricted-imports': ['error', {
+            paths: [{ name: '@singularity/contracts', message: CONTRACTS_MESSAGE }],
+            patterns: [
+                ...libraryBoundaryPatterns,
+                { group: ['@singularity/contracts/*'], message: CONTRACTS_MESSAGE },
+            ],
+        }],
+    },
 });
 
 export default overridden;

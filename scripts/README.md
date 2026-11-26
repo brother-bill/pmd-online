@@ -13,11 +13,85 @@ can import app source directly. The `package.json` scripts already pass both.
 [`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
 this folder with.
 
+## Pointing scripts at a local asset folder
+
+Every script that reads the asset tree (sprites, manifests, atlases,
+paintings, models) reads it from ONE variable, `ASSET_BASE_URL`, through
+[`assets/asset-base.ts`](assets/asset-base.ts). Unset or empty, it is our
+CDN, `https://assets.tahatime.com`. A community builder with a pack of
+their own (built by the asset tools, [below](#asset-tools-that-live-in-pmd-asset-tools))
+can serve it and point the game-side generators and audits there instead:
+
+```bash
+# In the pmd-asset-tools checkout
+PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh   # http://localhost:8788
+
+# Here, in apps/pmd-online/
+ASSET_BASE_URL=http://localhost:8788 pnpm run audit:items
+ASSET_BASE_URL=http://localhost:8788 pnpm run emit:sprite-frames
+```
+
+- The folder needs the CDN's layout (`sprites/<id>/manifest.json`,
+  `item/<name>.png`, `objects/manifest.json` and so on). A file it lacks
+  is a 404, which an audit reports as missing, just as it would for the CDN.
+- Each run prints the tree it read on stderr before anything else, for
+  example `[audit-item-assets] asset tree: http://localhost:8788 (from
+  ASSET_BASE_URL)`, so a report is never mistaken for one about the CDN.
+- Trailing slashes are trimmed, and anything but an http or https URL is
+  refused before a request goes out.
+- `SKIP_CDN=1` still skips the HEAD checks entirely, whatever the tree.
+- A script given `--dir`, `--from` or `--paintings` reads those local
+  files instead of the tree.
+- `generate-asset-attribution.ts` and `verify-spritecollab-bytes.ts`
+  describe OUR CDN: they read the same variable, but what they write into
+  `public/asset-attribution/` is the record of what the game's own CDN
+  serves. Against another tree their output describes that tree: read it,
+  never commit it. Their headers say so.
+- A generator pointed at another tree rewrites its committed file from that
+  tree, so review the diff before you commit one.
+- The browser probes and captures (`capture-*`) and the title film read
+  the CDN through the game in a browser, not through this variable. Point
+  the game itself at the folder with `?assets=http://localhost:8788` (with
+  `?dev` outside the dev server; [`docs/asset-cdn.md`](../docs/asset-cdn.md)).
+
+## Asset tools that live in pmd-asset-tools
+
+The asset pipeline is not in this app. It is the separate repository
+**pmd-asset-tools** (not public yet), and every command below is run from a
+checkout of it. [`docs/asset-pipeline.md`](../docs/asset-pipeline.md) has
+the setup, the environment variables and the runbook;
+[`docs/community-build.md`](../docs/community-build.md) takes a pack into a
+build of the game.
+
+| Command (in pmd-asset-tools) | Job |
+|---|---|
+| `python3 pipeline/bin/upstream.py fetch` | Brings the SpriteCollab and PMDODump checkouts to the commits the version lock pins |
+| `python3 pipeline/bin/upstream.py status` | Shows each upstream checkout against its pin |
+| `python3 pipeline/bin/upstream.py bump <name> <commit>` | Moves one pin (an upstream sync); run `fetch` after it |
+| `uv run --locked pipeline/bin/community-pack [categories...]` | Fetches the pinned upstreams, runs the ingest and writes a pack in the served layout to `out/community-pack/`. Never touches the project's CDN |
+| `pipeline/bin/ingest.sh [categories...]` | The operator's ingest into `pipeline/staging/`: sprites, portraits, tilesets, particles, items and the sheet categories (icon, bg, objects, beam) |
+| `pipeline/bin/serve-staging.sh` | Serves staging (or `PMD_STAGING_DIR`) on port 8788 with CORS `*`, for the game's `?assets=` and this folder's `ASSET_BASE_URL` |
+| `pipeline/bin/diff-cdn.sh [categories...]` | Reports what staging changes on the live CDN; needs `PMD_ASSETS_CDN_BASE` |
+| The pipeline's usage audit | Compares what this app's registries reference with what the tree holds; reads this app's folder from `PMD_ONLINE_DIR` |
+
+Publishing to the CDN is the operator's private step and is in neither
+repository. In this folder, `derive-model-tiers.ts` (`pnpm run
+models:tiers`) writes its model tiers into the pipeline's staging,
+`$PMD_ASSETS_HOME/staging/models`, by default.
+
 ## Generators
 
 They write committed files: `*.generated.ts` tables, fixtures that specs
 read, or registry blocks. A generator with a `--check` mode fails when its
 committed output is out of date instead of rewriting it.
+
+The two that write into `@singularity/pmd-contracts` (`generate-market-items`
+and `generate-evolution-edges`, below) find the lib by package resolution
+([`package-dir.ts`](package-dir.ts)), never `../../../libs`, and so do the
+capture and probe scripts (`require('@singularity/pmd-capture/automation')`).
+Those two tables stay in pmd-contracts because api-time reads them there: once
+the shared libs live in their own repositories, a change that moves either
+table is a pmd-shared PR plus the pointer bumps that mount it.
 
 | File | `pnpm run` | Writes |
 |---|---|---|
@@ -47,7 +121,6 @@ committed output is out of date instead of rewriting it.
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
-| [`splitSprites/`](splitSprites/) | — | Legacy character-sheet splitter ([`docs/sprite-asset-authoring.md`](../docs/sprite-asset-authoring.md)); needs Pillow and TexturePacker |
 
 ## Validators
 
@@ -55,7 +128,8 @@ They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
 textures, story keys, the translation-state manifest, the market-item and
 evolution-edge `--check`s, and the boot's CDN files).
-Several of them HEAD-check the live CDN, so they need the network.
+Several of them HEAD-check the live CDN (or the tree `ASSET_BASE_URL` names,
+above), so they need the network or a served folder.
 
 | File | `pnpm run` | Checks |
 |---|---|---|
@@ -76,12 +150,11 @@ to act on.
 | File | `pnpm run` | Reports |
 |---|---|---|
 | [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
-| [`audit-sprite-coverage.ts`](audit-sprite-coverage.ts) | `audit:sprites` | Dex numbers with no sprite manifest on the CDN |
+| [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) `--dry-run` | `audit:sprites` | Dex numbers with no sprite manifest on the CDN; writes nothing (without the flag it is `sync:sprite-coverage`, above) |
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
 | [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
-| [`audit-rank-badges.ts`](audit-rank-badges.ts) | `audit:rank-badges` | Whether the CDN carries art for every team rank badge |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7) |
 | [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
 | [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |
@@ -121,21 +194,23 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`probe-register-keys.cjs`](probe-register-keys.cjs) | A keyboard-only walk of the Team & Guild Register |
 | [`probe-pond-overlay.cjs`](probe-pond-overlay.cjs) | Whiscash Pond: every layer painted over the lake (pseudo-elements and `pointer-events: none` included) and the frame's straight vertical edges, per state; `PRESET` opens it at a Settings → Video preset and `BENCH_MS` prints the lake's frame bench |
 | [`probe-placeholder-ledger.cjs`](probe-placeholder-ledger.cjs) | The F3 asset gallery's placeholder tab |
-| [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` ([`docs/review/friend-area-lighting/`](../docs/review/friend-area-lighting/README.md)) |
+| [`capture-friend-areas.cjs`](capture-friend-areas.cjs) | Every one of the 57 Friend Areas at noon and midnight (`__pmdLighting.setHour`), at 2560×1440 and a 390×844 phone at DPR 3 in its own browser, with each area's requestAnimationFrame frame times (p50, p95, frames over 20 ms) in `frame-times.json` (`records/review/friend-area-lighting/README.md`) |
 | [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
-| [`capture-home-3d-surfaces.cjs`](capture-home-3d-surfaces.cjs) | The empty tier-2 room in the 3D editor wearing each tileset's wall and floor swatch (`--only`, `--section wall\|floor\|both`), resumable, into labeled contact sheets and `capture.json` under `docs/art/home-surfaces/before/` (#4727) |
+| [`capture-home-3d-grounding.cjs`](capture-home-3d-grounding.cjs) | The title film's room, every plant and pot, and every surface piece on a table in the 3D editor, with each model's lowest point against its support |
+| [`capture-home-3d-surfaces.cjs`](capture-home-3d-surfaces.cjs) | The empty tier-2 room in the 3D editor wearing each tileset's wall and floor swatch (`--only`, `--section wall\|floor\|both`), resumable, into labeled contact sheets and `capture.json` under `docs/art/home-surfaces/before/` (#4727). `--styles` shoots the dome's and the hut's rooms bare, on their `HOME_STYLES` fallbacks, and `--try` the candidates, under `docs/art/home-surfaces/styles/` |
 | [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
 | [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
+| [`capture-boss-arenas.cjs`](capture-boss-arenas.cjs) | Every boss arena's scene and fight camera at 16:9, 4:3, 21:9 and a portrait phone (`records/review/boss-arena-framing/README.md`) |
 | [`capture-camp-3d-table.cjs`](capture-camp-3d-table.cjs) | The 3D yard at 2560×1440: a driftwood table a crate high and a candle on its top |
 | [`capture-wares-stall.cjs`](capture-wares-stall.cjs) | Sudowoodo's stall on a camp in 3D and 2D at any viewport, the Wares prompt up, and (with `square`) the square where it stood |
 | [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
 | [`capture-lake-chrome.cjs`](capture-lake-chrome.cjs) | Whiscash Pond's lake chrome at rest, reeling (the button held) and landed |
 | [`capture-menu-chrome.cjs`](capture-menu-chrome.cjs) | The main menu and the dungeon's Tab menu pages (Actions, Moves, Items, Party) at 2560x1440 and a 390x844 touch phone, with each page's title / label left edges and row heights logged |
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
-| [`capture-portrait-town.cjs`](capture-portrait-town.cjs) | The square at 390×844 and 844×390 with touch, a 390×844 window without, and 1920×1080, the chat resting and composing, with the canvas and chat field measured ([`docs/review/portrait-town/`](../docs/review/portrait-town/README.md)) |
+| [`capture-portrait-town.cjs`](capture-portrait-town.cjs) | The square at 390×844 and 844×390 with touch, a 390×844 window without, and 1920×1080, the chat resting and composing, with the canvas and chat field measured (`records/review/portrait-town/README.md`) |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
-| [`capture-trade-post.cjs`](capture-trade-post.cjs) | Every Trade Post counter and the confirmations the redesign audit cites, at 2560×1440 and a 390×844 phone, signed in by stub; `--prefix before` / `--prefix after` ([`docs/review/trade-post-redesign/`](../docs/review/trade-post-redesign/README.md)) |
-| [`capture-wares-counter.cjs`](capture-wares-counter.cjs) | Sudowoodo Wares' day heading on an ordinary day, a seasonal day (and a seasonal row chosen) and at the closed counter, at 2560×1440 and a 390×844 phone, the stock stubbed ([`docs/review/sudowoodo-day-stock/`](../docs/review/sudowoodo-day-stock/README.md)) |
+| [`capture-trade-post.cjs`](capture-trade-post.cjs) | Every Trade Post counter and the confirmations the redesign audit cites, at 2560×1440 and a 390×844 phone, signed in by stub; `--prefix before` / `--prefix after` (`records/review/trade-post-redesign/README.md`) |
+| [`capture-wares-counter.cjs`](capture-wares-counter.cjs) | Sudowoodo Wares' day heading on an ordinary day, a seasonal day (and a seasonal row chosen) and at the closed counter, at 2560×1440 and a 390×844 phone, the stock stubbed (`records/review/sudowoodo-day-stock/README.md`) |
 | [`mp-two-clients.mjs`](mp-two-clients.mjs) | Two real clients in one party, side by side, with an optional desync watcher; needs `pnpm run dev` |
 | [`mp-restaurant.mjs`](mp-restaurant.mjs) (`pnpm run probe:mp-restaurant`) | The café over a real WebRTC link, two clients and a two-day run |
 

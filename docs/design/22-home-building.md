@@ -231,7 +231,7 @@ _(corrected 2026-11-21: the home-zone registry is gone. The developer map
 preview no longer stands a plot (or a house) on a friend area, and the plot
 scene draws the seven camps only (`TerrainId` is `CampId`). Every map's kind
 is `shared/config/maps/map-kinds.ts`; why is
-`docs/audit/2026-11-21-base-camps-vs-friend-areas.md`. The friend-area maps
+`records/audit/2026-11-21-base-camps-vs-friend-areas.md`. The friend-area maps
 still carry the points authored for a house; nothing reads them as one.)_
 
 #### Which friend areas are homes (owner 2026-10-16, #2613)
@@ -256,7 +256,7 @@ the per-zone spec tables read maps and fixtures by slug
 fixture, its locale rows (already written for every pending slug) and its own
 painted-hazard witnesses; `home-map-acceptance.spec.ts` holds every
 `zone-*.json` with a `house` point to the Magnetic Quarry list
-(`docs/handoffs/home-fallback-magnetic-quarry.md`) from the moment the map is
+(`records/handoffs/home-fallback-magnetic-quarry.md`) from the moment the map is
 committed.
 
 **The ledger.** All 58 `friend-area` rows of the zone registry are in exactly
@@ -267,11 +267,11 @@ none or in two. As of 2026-10-17:
 |---|---|---|---|
 | `core.ts` | the 20 homes above, in deed order | — | — |
 | `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — | — |
-| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`docs/handoffs/home-zones-ruins.md`) | — | — |
+| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`records/handoffs/home-zones-ruins.md`) | — | — |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — | — |
 | `fire-heights.ts` | crater, mt-moonview | — | volcanic-pit, rainbow-peak, stratos-lookout |
 | `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — | — |
-| `lakes-shores.ts` | shallow-beach, ice-floe-beach (`docs/handoffs/home-zones-lakes-shores.md`) | — | waterfall-lake, mystic-lake, tadpole-pond |
+| `lakes-shores.ts` | shallow-beach, ice-floe-beach (`records/handoffs/home-zones-lakes-shores.md`) | — | waterfall-lake, mystic-lake, tadpole-pond |
 | `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — | seafloor-cave-glowing |
 
 Why each is excluded is recorded beside it in its module's `excluded`:
@@ -281,13 +281,13 @@ Why each is excluded is recorded beside it in its module's `excluded`:
   Peak, Stratos Lookout, Waterfall Lake, Mystic Lake and Tadpole Pond. The
   missing pieces are the house, its tier-one yard and the plot signs. The
   owner chose to exclude them on 2026-10-17 (#1037). The lake reasoning is in
-  `docs/handoffs/home-zones-lakes-shores.md`.
+  `records/handoffs/home-zones-lakes-shores.md`.
 
 Also excluded, by the owner's call on 2026-10-17: `volcanic-pit`,
 `rainbow-peak` and `stratos-lookout` (`fire-heights.ts`,
-`docs/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
+`records/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
 `mystic-lake` and `tadpole-pond` (`lakes-shores.ts`,
-`docs/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
+`records/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
 house, its tier-one yard and the plot signs on walkable ground.
 
 Seven of the twenty core maps fall short of the Magnetic Quarry list in
@@ -398,7 +398,7 @@ room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
 within the room. A full home serializes under 12 KB, which is what makes §6's
 snapshot channel a plain JSON send.
 
-**Save blob.** `PmdSaveBlobSchema` (`libs/pmd-contracts/src/save-schema.ts:89`)
+**Save blob.** `PmdSaveBlobSchema` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts:89`)
 gains `home?: PmdHomeSchema` as an optional field **after doc 21's M-A**
 lands — M-A is the contract repair that stops `z.object` stripping unknown
 keys from the profile, and this field rides the same
@@ -645,7 +645,7 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
   intros carry the "how to decorate" sentence, the touch route and the 3D
   gestures. A new device gets one line, once: "Press ? for controls.",
   dismissible (`HomeEditorControlsHintService`). Before/after captures:
-  `docs/art/home-editor-declutter-2026-10-07/`.
+  `records/captures/art/home-editor-declutter-2026-10-07/`.
 - The Phaser side does *not* poll the pad while the editor owns input — the
   editor is UI, so it lives in the Angular input world. This line was aspirational
   for a while: `PlotScene` polled button 3 for "toggle the editor" while the
@@ -713,7 +713,7 @@ server validates and never mutates):
 | `pmd_home_snapshot` | |
 |---|---|
 | `user` (unique) | owner |
-| `layout` jsonb | `PmdHomeSchema` from `libs/pmd-contracts` (the same Zod object the client validates with) |
+| `layout` jsonb | `PmdHomeSchema` from `libs/pmd-shared/pmd-contracts` (the same Zod object the client validates with) |
 | `visibility` | `'friends' \| 'public'` — `'private'` homes are simply not uploaded |
 | `teamName`, `leaderSpecies` | denormalized from the player card at write time, so the directory needs no join |
 | `updatedAt` | |
@@ -779,7 +779,8 @@ A signed-in friend buys a deed to one slot in that home world:
   Friends tab's **My deeds** list can still pack up or give up a deed without
   visiting; decoration permission and visit access do not gate those exits.
 - **Arrival:** take the world map's `home` path, a party invite, or
-  **Friends → My deeds → Visit**. A deed holder arrives at their own sign.
+  **Friends → My deeds → Visit**. A deed holder arrives at the host's road
+  sign, whose Friend plots row leads to their slot.
 
 _(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
 no room for three show houses beside a yard that grows to 13×13 cells, so
@@ -791,6 +792,15 @@ opens the slot as its own yard-shaped view in the house's room scene: model
 home `n`'s yard and house while unsold, the holder's pieces on a 9×9 lot
 once sold. Read-only for everyone in this ticket; live and model-home
 visits show no slots, having no account id to read them by.)_
+
+_(decided 2026-11-24, owner: the three slot signs are folded into the road
+sign's menu, so a camp shows one signpost instead of four. The road sign
+asks "Where to?" with a **Friend plots** row (beside Friend Areas and
+visiting at home, beside visiting on a visit whose road can be read); the row
+lists the three slots by their state ("For sale: plot n", or the holder's
+team) and Back, and each opens the same slot sign dialog with every action it
+had. `FRIEND_PLOT_SIGNS` and `friend-plot-reach.spec.ts` are gone with the
+signposts; no route, limit or price changed.)_
 
 _(shipped 2026-10-16, the decorate flow: a deed holder with "May decorate"
 furnishes their OWN slot from their own inventory, live or async.)_
@@ -1058,7 +1068,7 @@ advantage.
 - [x] `Exits` layer + hardcoded fallback; forgotten-place sign and closed line; `Scenes.Plot` + `PlotScene`; return spawn at the west mouth — shipped; the `Exits` read is now the shared `exitRectsFrom()` (`district-map.ts:452`), and doc 33 replaced the west map entirely
 - [ ] `feature/plot/west-road.{json,png}` on the CDN with the three model homes; `validate:content` checks it — never built (corrected 2026-10-12): T2a shipped in-repo `public/maps/plot.json` (#17), W5a deleted it for the camp maps (#119, §3.1's note), and `validate:content` checks no map
 - [ ] Interim primitive interior with the `?debug`-only label; tier props for 0–4
-- [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-contracts/src/home.ts:183`)
+- [x] `pmdHome` collection + Zod `PmdHomeSchema` in `pmd-contracts`; `home?` on the save blob after M-A — shipped (`libs/pmd-shared/pmd-contracts/src/home.ts:183`)
 - [x] `'furniture'` category; `FURNITURE_REGISTRY`; `'wares'` shop kind with seeded daily stock; swatches gated on cleared dungeons — shipped (`furniture-registry.ts`, `swatch-registry.ts`, `e2e/tests/wares-shelves.spec.ts`)
 - [x] Editor: cursor + palette, all five operations, undo, validator with the door-path rule, autosave + `markDirty` — shipped (`features/home/services/home-editor.store.ts`, `features/home/ui/home-editor/`)
 - [ ] All three input worlds, no drag-only operation
@@ -1142,7 +1152,7 @@ Done through the sync throttle; offline face (model homes + "the road is
 quiet"); sign-in gate on the friends filter.
 **Lands (api-time, separate ticket, migration operator-run):** `pmd_home_snapshot`
 entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
-`libs/pmd-contracts` (built `dist/` committed); the four routes with
+`libs/pmd-shared/pmd-contracts` (built `dist/` committed); the four routes with
 `@Public()` on the reads and a named throttler on the PUT; 404-not-403.
 **Depends on:** T2b, doc 21 M-A, the contracts `home?` field.
 **Touches (client):** `src/app/features/home/scenes/**`,
@@ -1150,7 +1160,7 @@ entity registered in `mikro-orm.config.ts` `entities`; `PmdHomeSchema` in
 `src/app/features/home/services/**`,
 `src/app/shared/components/dialog/home-directory/**`.
 **Touches (server):** `apps/api-time/src/app-modules/pmd/**`,
-`apps/api-time/src/entities/pmd/**`, `libs/pmd-contracts/**`.
+`apps/api-time/src/entities/pmd/**`, `libs/pmd-shared/pmd-contracts/**`.
 **Acceptance:** two-peer sim proves the snapshot is targeted and a visitor
 cannot mutate; route specs for visibility and 404; a visitor who never signed
 in can live-visit; airplane-mode directory shows the model homes; the server

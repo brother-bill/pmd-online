@@ -1,4 +1,4 @@
-import { FRIEND_PLOT_CONFIG, FriendPlotSchema } from '@singularity/pmd-contracts';
+import { FRIEND_PLOT_CONFIG, FriendPlotSchema, HOME_LAYOUT_RULES_MAX } from '@singularity/pmd-contracts';
 import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
@@ -14,7 +14,7 @@ import { RANK_TIERS } from '../../config/rank.config';
 import { selectAccessories } from '../../config/accessories.config';
 import { ACCESSORY_SLOTS } from '../sprites/accessory-pose';
 import { sanitizeFlowerState } from '../garden/garden';
-import { EXTERIOR_ID } from '../home-layout/placement';
+import { EXTERIOR_ID, PERCH_RULES, layerAllowed } from '../home-layout/placement';
 import { headingPose, placementCoord } from './placement-pose';
 import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { PlacedItem, RoomLayout } from '../home-layout/placement';
@@ -248,19 +248,44 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
     // guest sees the stage the owner's bed has grown to; a `plantedAt` from
     // the future is pulled back to a few minutes past this device's now.
     const state = sanitizeFlowerState(raw['state'], def.id, Date.now());
+    const perched = def.perch === true && raw['layer'] === 'surface' && layerAllowed(def, 'surface');
     return {
         instanceId: str(raw['instanceId'], 64) || `${def.id}-0`,
         furnitureId: def.id,
         x,
         y,
-        // The LAYER is the registry's, never the sender's: layer decides
-        // depth and walkability, so letting a peer claim `layer: 'rug'` for
-        // a bookshelf would let them draw a floor you can walk through.
         rot: turned ? turned.rot : (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
         ...(turned ? { heading: turned.heading } : {}),
-        layer: def.layer,
+        // The LAYER is the registry's, never the sender's: layer decides
+        // depth and walkability, so letting a peer claim `layer: 'rug'` for
+        // a bookshelf would let them draw a floor you can walk through. The
+        // one choice a sender has is the one the rules give: a `perch` row
+        // on a host's top (#4859). A perched piece blocks nothing of its
+        // own, so a false claim buys a small ornament a walker passes
+        // through, never a wall or a floor.
+        ...(perched ? { layer: 'surface' as const, rules: perchedRules(raw['rules']) } : { layer: def.layer }),
         ...(state ? { state } : {}),
     };
+}
+
+/**
+ * The `rules` stamp a perched row is read with (#4876).
+ *
+ * The stamp rides the wire since #4876 (`HomePlacementSchema.rules`), so a
+ * sent one is the row's own: a whole number from `PERCH_RULES` (the rules
+ * perching came in under) up to the contract's ceiling, kept as sent, which
+ * is what lets a later build's stamp reach a later build's editor. Anything
+ * else gets `PERCH_RULES`. That fallback is for the rows api-time stored
+ * before #4876, when its schema stripped the field: a visited home or a
+ * friend plot saved then still says `layer: 'surface'` and nothing more.
+ *
+ * A row that is not perched carries no stamp, whatever was sent: on the
+ * floor it is today's rules, which is what an absent stamp says.
+ */
+function perchedRules(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= PERCH_RULES && value <= HOME_LAYOUT_RULES_MAX
+        ? value
+        : PERCH_RULES;
 }
 
 /** A stored coordinate on the placement quantum, or -1 (outside every room) for junk. */

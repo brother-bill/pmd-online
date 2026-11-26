@@ -9,26 +9,22 @@
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
  *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
- *   node scripts/capture-menu-chrome.cjs http://localhost:4201 docs/review/menu-chrome after
+ *   node scripts/capture-menu-chrome.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/menu-chrome)" after
  *
  * The third argument is the file prefix (`before`, `after`). Sizes:
  * 2560x1440, and a 390x844 portrait phone with touch (where the main menu is
- * a sheet in the band under the canvas). Playwright is a root workspace dep,
- * required by absolute path per the `verify` skill; the boot is
+ * a sheet in the band under the canvas). Playwright is pmd-online's own devDependency; the boot is
  * `@singularity/pmd-capture`'s. Fleet jobs may run this; they may not run
  * `playwright test`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { openApp, playFromMenu, enterDungeon } = require(
-    path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'),
-);
+const { recordsDir } = require('./lib/records-dir.cjs');
+const { chromium } = require('playwright');
+const { openApp, playFromMenu, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
-const OUT = process.argv[3] || 'docs/review/menu-chrome';
+const OUT = process.argv[3] || recordsDir('review', 'menu-chrome');
 const PREFIX = process.argv[4] || 'current';
 
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];

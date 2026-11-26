@@ -15,7 +15,15 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
  *    this folder and what it takes from the camp's (the flower dressing
  *    and the garden's marks, which the room's beds share with the camp's).
- *    Budget: `HOME_3D.maxGzipBytes`, 167 KB gzip.
+ *    Budget: `HOME_3D.maxGzipBytes`, 173 KB gzip. The look switches
+ *    (`look-switches.ts`, doc 79) and the probe's half that reaches them
+ *    (`home-3d-probe.ts`) are the e2e probe's dynamic import, a chunk of
+ *    their own that no player fetches, so they are left out and held out.
+ *    So is the hover outline (`object-outline-rings.ts`, 2026-11-25), the
+ *    view's `loadOutline`, asked for at the room's first draw. So is the
+ *    post chain (`stage-post.ts` and three's postprocessing addons, #4819),
+ *    the view's `loadPost`, asked for only where a setting wants AO
+ *    (`home3dPostWanted`): Low, Medium and the software row never fetch it.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -55,12 +63,17 @@ const { APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY } = process.env;
 const fromApp = createRequire(join(APP_ROOT, 'package.json'));
 const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
 esbuild.build({
-    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true,
+    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
     format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
     tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
+            // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
+            // (material-grade.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
+            // the room's first draw) and the post chain (stage-post.ts, asked for where a setting wants AO) are dynamic
+            // imports: chunks of their own, as the app build splits them.
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$|\/stage-post$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -70,7 +83,8 @@ esbuild.build({
     }}],
 }).then(result => {
     const bytes = result.outputFiles[0].contents;
-    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length }));
+    const inputs = Object.keys(result.metafile.inputs);
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
 }, error => { process.stderr.write(String(error)); process.exit(1); });
 `;
 
@@ -83,24 +97,35 @@ function sources(dir: string): string[] {
 }
 
 describe('Home 3D lazy chunk (ticket #1583)', () => {
-    it('keeps three.js and the home view under 167 KB gzip', () => {
+    it('keeps three.js and the home view under 173 KB gzip', () => {
         const measured = JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY },
                 encoding: 'utf-8',
                 timeout: 60_000,
             }),
-        ) as { raw: number; gzip: number };
+        ) as { raw: number; gzip: number; inputs: string[] };
         // Sanity: three really is in there, so a broken plugin cannot pass
         // by measuring an empty file.
         expect(measured.raw).toBeGreaterThan(200 * 1024);
-        expect(HOME_3D.maxGzipBytes).toBe(167 * 1024);
+        expect(HOME_3D.maxGzipBytes).toBe(173 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
+        // The probe's own half (`home-3d-probe.ts`, doc 79's look switches) is its dynamic import, never in here.
+        expect(measured.inputs.filter(input => /look-switches\.ts|home-3d-probe\.ts/.test(input))).toEqual([]);
+        // The hover outline's hull and ring (`object-outline-rings.ts`) is its own chunk, asked for at the room's first draw
+        // (`Home3dSceneOptions.loadOutline`); the room's marks read `object-outline.ts`, which holds no ring.
+        expect(measured.inputs.filter(input => /object-outline-rings\.ts/.test(input))).toEqual([]);
+        // The post chain (`stage-post.ts`, GTAO, bloom and the composer) is its own chunk, asked for only where a setting wants
+        // AO (`home3dPostWanted`): the room's chunk carries neither the chain nor an addon of it.
+        expect(measured.inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
+        expect(measured.inputs.some(input => input.endsWith('home-3d-scene.ts'))).toBe(true);
     }, 60_000);
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {
+        // `src/testing/` is spec support (the furniture fit audit stands the room's pieces), never in a bundle, as a spec is not.
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
+            .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
             .filter(path => /view-3d\/home\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, LAKE_VIEW].sort());

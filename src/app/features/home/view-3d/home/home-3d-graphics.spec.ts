@@ -8,7 +8,10 @@ import { MODEL_FILE, PmdModelLibrary } from '../../../../shared/lib/three/pmd-mo
 import { home3dModelSpots } from './home-3d-models';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
-import { Home3dScene, home3dKeyShadowFrame, home3dQualityOf, type Home3dSceneOptions } from './home-3d-scene';
+import { home3dWindowLight } from './home-3d-diorama';
+import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
+import type { StagePost, StagePostOptions } from '../../../../shared/lib/three/stage-post';
+import { Home3dScene, home3dKeyFrom, home3dKeyShadowFrame, home3dPostWanted, home3dQualityOf, type Home3dSceneOptions } from './home-3d-scene';
 
 /**
  * The home room on Settings → Video's presets (the camp's,
@@ -124,7 +127,10 @@ describe('home3dKeyShadowFrame', () => {
             const frame = home3dKeyShadowFrame(shell);
             const { keyPosition } = HOME_3D.lighting;
             const toKey = new THREE.Vector3(frame.position.x - frame.target.x, frame.position.y - frame.target.y, frame.position.z - frame.target.z);
-            expect(toKey.normalize().dot(new THREE.Vector3(keyPosition.x, keyPosition.y, keyPosition.z).normalize())).toBeCloseTo(1, 9);
+            // A room's key comes the window's way; the yard, with no window, keeps the sun's.
+            const along = shell.outdoors ? new THREE.Vector3(keyPosition.x, keyPosition.y, keyPosition.z).normalize() : home3dWindowLight(shell).toward;
+            expect(home3dKeyFrom(shell).dot(along)).toBeCloseTo(1, 9);
+            expect(toKey.normalize().dot(along)).toBeCloseTo(1, 9);
             expect(frame.near).toBeGreaterThan(0);
             // Every corner of the floor, at the floor and at the wall's top, lands inside the shadow camera.
             const camera = new THREE.OrthographicCamera(-frame.halfExtent, frame.halfExtent, frame.halfExtent, -frame.halfExtent, frame.near, frame.far);
@@ -147,7 +153,8 @@ describe('home3dKeyShadowFrame', () => {
 function fakeRenderer(gpu: string) {
     return {
         pixelRatio: 1,
-        render: () => undefined,
+        render: vi.fn(),
+        getPixelRatio() { return this.pixelRatio; },
         dispose: () => undefined,
         forceContextLoss: () => undefined,
         renderLists: { dispose: () => undefined },
@@ -317,5 +324,162 @@ describe('Home3dScene — Settings → Video, live', () => {
         scene.setLimits({ ...DEFAULT_GRAPHICS_LIMITS, devicePixelRatioCap: 1 });
         expect(scene.currentGraphics).toEqual(graphicsPreset('high'));
         expect(scene.currentLimits).toEqual(DEFAULT_GRAPHICS_LIMITS);
+    });
+});
+
+describe('Home3dScene — the post chain (GTAO and bloom) where the setting wants AO', () => {
+    const scenes: Home3dScene[] = [];
+    afterEach(() => {
+        for (const scene of scenes.splice(0)) scene.dispose();
+        vi.restoreAllMocks();
+    });
+
+    /** A chain that records what it is asked: built with, set to, sized at, drawn and freed. */
+    function fakeChain() {
+        const post = { setSize: vi.fn(), setEffects: vi.fn(), render: vi.fn(), dispose: vi.fn() } satisfies StagePost;
+        const built: StagePostOptions[] = [];
+        const createStagePost = vi.fn((_renderer: unknown, _scene: unknown, _camera: unknown, options: StagePostOptions) => {
+            built.push(options);
+            return Promise.resolve(post);
+        });
+        const loadPost = vi.fn(() => Promise.resolve({ createStagePost } as unknown as typeof StagePostChunk));
+        return { post, built, createStagePost, loadPost };
+    }
+
+    function make(graphics: GraphicsSettings, extra: Partial<Home3dSceneOptions> = {}): GraphicsScene {
+        const scene = new GraphicsScene(document.createElement('canvas'), ROOM, {
+            camera: { step: () => ({ az: 0, polar: 1, dist: 6 }) },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
+            graphics,
+            ...extra,
+        });
+        scenes.push(scene);
+        return scene;
+    }
+
+    /** One frame's render, as the stage hands it over after the draw. */
+    const renderFrame = (scene: Home3dScene) => (scene as unknown as { render(dt: number): void }).render(0.016);
+
+    it('wants the chain where the setting wants AO: High and Ultra, never Low, Medium or the software row', () => {
+        expect((['software', 'low', 'medium', 'high', 'ultra'] as const).map(preset => home3dPostWanted(graphicsPreset(preset)))).toEqual([false, false, false, true, true]);
+        // A Custom row with AO alone wants it; bloom alone does not.
+        expect(home3dPostWanted({ ambientOcclusion: true, bloom: false })).toBe(true);
+        expect(home3dPostWanted({ ambientOcclusion: false, bloom: true })).toBe(false);
+    });
+
+    it('asks for the chain at the first draw at High, builds it at the room\'s numbers, and draws through it once it lands', async () => {
+        const chain = fakeChain();
+        const scene = make(graphicsPreset('high'), { loadPost: chain.loadPost });
+        // Nothing fetched before a frame is drawn.
+        expect(chain.loadPost).not.toHaveBeenCalled();
+        scene.resize(1280, 720, 1);
+        renderFrame(scene);
+        expect(chain.loadPost).toHaveBeenCalledOnce();
+        // Until it lands the room draws straight.
+        expect(scene.gl.render).toHaveBeenCalledOnce();
+        await settle();
+        expect(chain.built).toHaveLength(1);
+        expect(chain.built[0].numbers).toBe(HOME_3D.post);
+        expect(chain.post.setEffects).toHaveBeenLastCalledWith(graphicsPreset('high'));
+        expect(chain.post.setSize).toHaveBeenLastCalledWith(1280, 720, 1);
+        renderFrame(scene);
+        renderFrame(scene);
+        expect(chain.post.render).toHaveBeenCalledTimes(2);
+        expect(scene.gl.render).toHaveBeenCalledOnce();
+        expect(chain.loadPost).toHaveBeenCalledOnce();
+    });
+
+    it('never fetches it at Low or Medium, and draws straight there', () => {
+        for (const preset of ['low', 'medium'] as const) {
+            const chain = fakeChain();
+            const scene = make(graphicsPreset(preset), { loadPost: chain.loadPost });
+            renderFrame(scene);
+            renderFrame(scene);
+            expect(chain.loadPost).not.toHaveBeenCalled();
+            expect(scene.gl.render).toHaveBeenCalledTimes(2);
+        }
+    });
+
+    it('follows the setting live: straight at Low, back through the chain at Ultra, sized at each new pixel ratio', async () => {
+        const chain = fakeChain();
+        const scene = make(graphicsPreset('low'), { loadPost: chain.loadPost });
+        scene.resize(1280, 720, 2);
+        renderFrame(scene);
+        expect(chain.loadPost).not.toHaveBeenCalled();
+        scene.setGraphics(graphicsPreset('high'));
+        expect(chain.loadPost).toHaveBeenCalledOnce();
+        await settle();
+        expect(chain.post.setSize).toHaveBeenLastCalledWith(640, 360, 2);
+        scene.setGraphics(graphicsPreset('low'));
+        scene.gl.render.mockClear();
+        renderFrame(scene);
+        expect(scene.gl.render).toHaveBeenCalledOnce();
+        expect(chain.post.render).not.toHaveBeenCalled();
+        scene.setGraphics(graphicsPreset('ultra'));
+        // Ultra's render scale, 1.5, over the device's 2 under the default cap.
+        expect(chain.post.setSize).toHaveBeenLastCalledWith(640, 360, scene.gl.pixelRatio);
+        expect(chain.post.setEffects).toHaveBeenLastCalledWith(graphicsPreset('ultra'));
+        renderFrame(scene);
+        expect(chain.post.render).toHaveBeenCalledOnce();
+        expect(chain.loadPost).toHaveBeenCalledOnce();
+    });
+
+    it('draws straight at every preset with no loader, and frees the chain with the room, even one that lands after', async () => {
+        const plain = make(graphicsPreset('ultra'));
+        renderFrame(plain);
+        expect(plain.gl.render).toHaveBeenCalledOnce();
+
+        const chain = fakeChain();
+        const scene = make(graphicsPreset('high'), { loadPost: chain.loadPost });
+        renderFrame(scene);
+        await settle();
+        scene.dispose();
+        expect(chain.post.dispose).toHaveBeenCalledOnce();
+
+        const late = fakeChain();
+        const leaving = make(graphicsPreset('high'), { loadPost: late.loadPost });
+        renderFrame(leaving);
+        leaving.dispose();
+        await settle();
+        expect(late.post.dispose).toHaveBeenCalledOnce();
+    });
+
+    it('hides the cards, decals and billboards from the AO pass, and draws the blended layers and UI marks after the output', async () => {
+        const card: PlacedItem = { instanceId: 'crate-1', furnitureId: 'crate', x: 4, y: 3, rot: 0, layer: 'object' };
+        const chain = fakeChain();
+        const scene = new GraphicsScene(document.createElement('canvas'), { ...ROOM, placed: [bed, card] }, {
+            camera: { step: () => ({ az: 0, polar: 1, dist: 6 }) },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art: { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null },
+            graphics: graphicsPreset('high'),
+            loadPost: chain.loadPost,
+        });
+        scenes.push(scene);
+        renderFrame(scene);
+        await settle();
+        const [{ hiddenFromAo, afterOutput }] = chain.built;
+        const names = (objects: readonly THREE.Object3D[]) => objects.map(object => object.name);
+        const room = scene.roomNow.group;
+        const hidden = hiddenFromAo();
+        // Every piece drawn as its picture (no box here), and the window's glass and caster.
+        for (const mesh of scene.roomNow.cardMeshes()) expect(hidden).toContain(mesh);
+        expect(names(hidden)).toEqual(expect.arrayContaining(['home-3d-window-glass', 'home-3d-window-caster']));
+        const after = afterOutput!();
+        expect(names(after)).toEqual(expect.arrayContaining(['home-3d-shaft', 'home-3d-sun-patch', 'home-3d-door-spill']));
+        // The room's contact shadows and the cursor sit the chain out; none of them is also hidden from AO.
+        const blobs = room.getObjectByName('home-3d-shadows')!;
+        expect(after).toContain(blobs);
+        expect(after).toContain((scene as unknown as { cursor: { group: THREE.Object3D } }).cursor.group);
+        expect(hidden.filter(object => after.includes(object))).toEqual([]);
+        // The floor and the walls take AO.
+        for (const name of ['home-3d-floor', 'home-3d-back-wall', 'home-3d-left-wall']) {
+            expect(hidden).not.toContain(room.getObjectByName(name));
+            expect(after).not.toContain(room.getObjectByName(name));
+        }
     });
 });

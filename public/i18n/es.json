@@ -2714,7 +2714,7 @@
                 "explorer_map": "Mapa del tesoro",
                 "explorer_poster": "Cartel de «Se busca»",
                 "explorer_scrolls": "Cesta de pergaminos",
-                "extra_armchair_leather": "Sillón de cuero",
+                "extra_armchair_leather": "Sillón tapizado",
                 "extra_bookcase_tall": "Estantería alta",
                 "extra_crates": "Cajas apiladas",
                 "extra_desk_writing": "Escritorio con pluma",
@@ -2822,7 +2822,58 @@
                 "clay_planter": "Maceta de barro",
                 "yarn_cushion": "Cojín de lana",
                 "patchwork_quilt_bed": "Cama de retales",
-                "cloth_banner": "Banderín de tela"
+                "cloth_banner": "Banderín de tela",
+                "hearth_chimney_hood": "Campana de chimenea",
+                "hearth_sink": "Fregadero",
+                "hearth_counter_drawers": "Módulo de cajones",
+                "hearth_counter_corner": "Módulo de esquina",
+                "hearth_work_table": "Mesa de trabajo",
+                "hearth_cupboard": "Alacena",
+                "hearth_wall_cabinet": "Armario de pared",
+                "hearth_spice_shelf": "Especiero",
+                "hearth_pot_rack": "Colgador de ollas",
+                "hearth_chair": "Silla de cocina",
+                "hearth_hanging_lamp": "Lámpara colgante",
+                "hearth_rag_rug": "Alfombra de trapo",
+                "hearth_cutting_board": "Tabla de cortar",
+                "hearth_crock_set": "Juego de tarros",
+                "brook_tub_screen": "Biombo de bañera",
+                "brook_water_heater": "Calentador de agua",
+                "brook_stone_stool": "Taburete de piedra",
+                "brook_linen_cupboard": "Armario de toallas",
+                "brook_bench": "Banco de baño",
+                "brook_wall_shelf": "Repisa de pared",
+                "brook_frosted_window": "Ventana esmerilada",
+                "brook_sconce": "Aplique de globo",
+                "brook_bath_mat": "Alfombrilla de baño",
+                "brook_soap_dish": "Jabonera",
+                "chart_captain_chair": "Silla de capitán",
+                "chart_map_table": "Mesa de mapas",
+                "chart_map_chest": "Cómoda de mapas",
+                "chart_bookcase_corner": "Librería de esquina",
+                "chart_ship_lantern": "Farol de barco",
+                "chart_compass_rug": "Alfombra rosa de los vientos",
+                "chart_spyglass": "Catalejo",
+                "chart_inkstand": "Tintero",
+                "burrow_nightstand": "Mesita de noche",
+                "burrow_bed_bench": "Banco de pie de cama",
+                "burrow_headboard_shelf": "Repisa de cabecero",
+                "burrow_peg_rail": "Perchero de pared",
+                "burrow_chair": "Silla de dormitorio",
+                "burrow_floor_cushion": "Cojín acolchado",
+                "burrow_wall_sconce": "Aplique de pared",
+                "burrow_curtains": "Cortinas",
+                "burrow_bedside_clock": "Despertador",
+                "burrow_book_stack": "Pila de libros",
+                "ember_chimney_breast": "Frente de chimenea",
+                "ember_log_hoop": "Aro para leña",
+                "ember_side_table": "Mesita auxiliar",
+                "ember_floor_cushion": "Cojín capitoné",
+                "ember_piano_bench": "Banqueta de piano",
+                "ember_floor_lamp": "Lámpara de pie",
+                "ember_sconce": "Aplique de velas",
+                "ember_drapes": "Cortinajes",
+                "ember_photo_frames": "Marcos de fotos"
             },
             "sets": {
                 "cottage": "Cabaña del bosque",
@@ -2830,7 +2881,12 @@
                 "crystal": "Gruta de cristal",
                 "music": "Sala de música",
                 "spooky": "Salón encantado",
-                "winter": "Refugio invernal"
+                "winter": "Refugio invernal",
+                "hearth": "Cocina del hogar",
+                "brook": "Baño de piedra del arroyo",
+                "chart": "Estudio de mapas",
+                "burrow": "Madriguera acogedora",
+                "ember": "Salón de las brasas"
             },
             "set-effects": {
                 "cottage": "ahora revolotean luciérnagas",
@@ -2838,7 +2894,12 @@
                 "crystal": "ahora la sala brilla a la luz de la luna",
                 "music": "ahora suena música aquí",
                 "spooky": "ahora un silencio cae sobre la sala",
-                "winter": "ahora nieva a la luz de las velas"
+                "winter": "ahora nieva a la luz de las velas",
+                "hearth": "ahora la sala brilla como al alba y todos se quedan",
+                "brook": "ahora flotan pompas de jabón y todos descansan",
+                "chart": "ahora la sala brilla a la luz de las velas y todos guardan silencio",
+                "burrow": "ahora la luz de la luna llena la sala y todos dormitan",
+                "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
             },
             "editor": {
                 "title": "Editor de la casa",
@@ -2846,6 +2907,7 @@
                 "closed": "Editor de la casa cerrado. Todo está guardado.",
                 "no-room": "Todavía no hay ninguna habitación que decorar: una tienda es una tienda. Pregúntale a Persian por la escritura de una cabaña; la cabaña es la primera habitación donde caben muebles.",
                 "fits": "Cabe aquí.",
+                "fits-on-top": "Cabe aquí, encima.",
                 "slots": "{{used}} de {{total}} espacios ocupados",
                 "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
                 "rooms": "Habitaciones",
@@ -2869,6 +2931,7 @@
                 "lifted": "{{item}}: levantado. Llévalo a otra casilla y pulsa Colocar, o vuelve atrás para dejarlo donde estaba.",
                 "lift-cancelled": "{{item}}: de vuelta en su sitio.",
                 "lift-loaded": "Hay algo encima de {{item}}. Muévelo primero.",
+                "newer-rules": "{{item}} se colocó con una versión más reciente del juego. Recarga para actualizar y podrás moverlo.",
                 "moved": "{{item}}: movido.",
                 "picked-up": "{{item}}: guardado.",
                 "rotated": "{{item}}: girado.",
@@ -2895,6 +2958,7 @@
                 "art-pending": "sin ilustración",
                 "2d-only": "Algunas piezas solo se pueden colocar en la vista 2D.",
                 "row-label": "{{item}}, {{layer}}, tienes {{count}}",
+                "row-set": "Conjunto {{set}}",
                 "swatch-label": "{{item}}, {{section}}",
                 "tab": {
                     "palette": "Muebles",
@@ -3020,7 +3084,12 @@
                     "crystal": "Terminaste la colección de cristales. Cada rincón atrapa la luz.",
                     "music": "Están todas las piezas musicales. ¿Formamos una banda?",
                     "spooky": "La colección siniestra está completa. Los muebles solo me dan un poquito de miedo.",
-                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor."
+                    "winter": "Las piezas de invierno quedan preciosas juntas. Solo mirarlas me da calor.",
+                    "hearth": "La cocina ya está completa. Ya huele a algo rico.",
+                    "brook": "El baño ya está completo. Podría pasarme la tarde entera en esa bañera.",
+                    "chart": "El estudio ya está completo. Extendamos un mapa y planeemos la próxima expedición.",
+                    "burrow": "El dormitorio ya está completo. Podría acurrucarme y echar una siesta ahora mismo.",
+                    "ember": "El salón ya está completo. Sentémonos junto al fuego a entrar en calor."
                 },
                 "room-mood": {
                     "cosy": "Esta habitación es acogedora. Creo que me quedaré un rato más.",
@@ -5000,7 +5069,8 @@
                     "winter-holidays": "Fiestas de invierno"
                 },
                 "next_stock": "Género nuevo: {{time}}",
-                "seasonal_row": "De temporada: {{season}}"
+                "seasonal_row": "De temporada: {{season}}",
+                "set_progress": "Conjunto {{set}}: tienes {{owned}} de {{total}}"
             },
             "bagFull": "{{keeper}}: “¡Tu bolsa está llenísima! Haz sitio primero.”",
             "keeper": {
@@ -7783,10 +7853,13 @@
                 "browse_aria": "Ver Zonas Amigas, desde {{price}} Pokés"
             },
             "sign": {
-                "prompt": "El cartel señala dos caminos. ¿Adónde vas?",
+                "prompt": "El cartel señala el camino. ¿Adónde vas?",
                 "camps": "Zonas Amigas",
                 "friends": "Visitar la casa de un amigo",
-                "stay": "Quedarse aquí"
+                "plots": "Parcelas de amigos",
+                "stay": "Quedarse aquí",
+                "plots-prompt": "Junto a esta casa hay tres parcelas. ¿Cuál?",
+                "back": "Volver"
             },
             "resident": {
                 "label": "Hablar con {{name}}",
@@ -10511,6 +10584,9 @@
             "visit_aria": "Visitar {{region}}: ir a su mapa",
             "browse": "Entrar en una mazmorra",
             "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+        },
+        "wildlife": {
+            "loading": "Comprobando qué Pokémon viven aquí…"
         }
     }
 }

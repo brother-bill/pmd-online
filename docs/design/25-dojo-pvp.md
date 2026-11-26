@@ -164,7 +164,7 @@ The day key comes from `DailyCycleService`
 (`core/services/daily-cycle/daily-cycle.service.ts`, shipped — doc 21 M-F, client
 half) and from `localDayKey()` otherwise. **Names corrected 2026-09-21:** the
 class is `DailyCycleService`, not `DayCycleService`, and the pure function is
-`localDayKey` / `utcDayKey` in `libs/pmd-contracts/src/day-key.ts`, not
+`localDayKey` / `utcDayKey` in `libs/pmd-shared/pmd-contracts/src/day-key.ts`, not
 `todayUtcKey`. A ticket CAP is paced per player, so it stamps `localDayKey` —
 either way local, either way identical offline.
 

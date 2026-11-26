@@ -1,10 +1,9 @@
 import type { EnvironmentProviders } from '@angular/core';
 import { inject, makeEnvironmentProviders, provideAppInitializer } from '@angular/core';
-import { provideApi } from '@singularity/contracts/angular';
-import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import { AUTH_CONFIG, AuthService, SessionStore, provideSessionEndpoints } from '@singularity/ngx-auth';
 import type { AuthConfig, CurrentUser, SessionEndpoints } from '@singularity/ngx-auth';
 import { apiBase, ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
+import { PmdAuthApi } from './pmd-auth-api';
 import { PmdAuthService } from './pmd-auth.service';
 
 /**
@@ -15,9 +14,9 @@ import { PmdAuthService } from './pmd-auth.service';
  *   build), so the interceptor sends credentials to it and to nothing else.
  * - A logout stays on the page (`onLogout` replaces ngx-auth's default
  *   navigation to `/`): the game has no signed-in-only route to leave.
- * - The generated client goes to the same base with credentials, for the
- *   sign-in flows ngx-auth's `AuthService` runs through it.
- * - `SessionStore` drives `PmdAuthService.sessionEndpoints()`.
+ * - `SessionStore` drives `PmdAuthService.sessionEndpoints()`, over the
+ *   auth routes' definitions (`PmdAuthApi`); ngx-auth's `AuthService` runs
+ *   the sign-in flows over its own.
  * - The session starts at boot, without holding it up. In the community
  *   build (no server) it starts as a guest and asks nothing.
  */
@@ -28,7 +27,7 @@ export const PMD_AUTH_CONFIG: AuthConfig = {
 
 /** The endpoints the session store drives. Called in an injection context. */
 export function pmdSessionEndpoints(): SessionEndpoints<CurrentUser> {
-    return inject(PmdAuthService).sessionEndpoints(inject(GeneratedAuthService));
+    return inject(PmdAuthService).sessionEndpoints(inject(PmdAuthApi));
 }
 
 /**
@@ -44,14 +43,13 @@ export function startPmdAuth(): void {
     inject(PmdAuthService).start({
         store: inject<SessionStore<CurrentUser>>(SessionStore),
         flows: inject(AuthService),
-        api: inject(GeneratedAuthService),
+        api: inject(PmdAuthApi),
     });
 }
 
 export function providePmdAuth(): EnvironmentProviders {
     return makeEnvironmentProviders([
         { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },
-        provideApi({ basePath: apiBase(), withCredentials: true }),
         provideSessionEndpoints(pmdSessionEndpoints),
         provideAppInitializer(startPmdAuth),
     ]);

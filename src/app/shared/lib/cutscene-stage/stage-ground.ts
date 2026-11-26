@@ -264,6 +264,40 @@ export function stageGround(spec: StageGroundSpec): StageGround {
     return { standable, nearest, lineClear, route };
 }
 
+/**
+ * `stageGround` for a scene that draws its walker `scale` times larger in
+ * world px (the Stadium: bodies at ×3 under a zoom-1 camera, where an
+ * outdoor map draws them at ×1 under zoom 3). Arcade scales the walker's
+ * 16×16 feet box with its sprite, so there it is `16 × scale` square, still
+ * centred on the sprite's x with its top on the sprite's y: exactly the
+ * box `stageGround` models, `scale` times over. So the ground is built in
+ * the scene's px divided by `scale`, where the body is the outdoor 16, and
+ * every point in and out is converted. The clearance and the grid step
+ * scale with it, which keeps "any gap the cast takes, the flood takes too".
+ * `scale` 1 is `stageGround` itself.
+ */
+export function scaledStageGround(spec: StageGroundSpec, scale: number): StageGround {
+    if (!(scale > 0) || scale === 1) return stageGround(spec);
+    const down = (point: GroundPoint): GroundPoint => ({ x: point.x / scale, y: point.y / scale });
+    const up = (point: GroundPoint): GroundPoint => ({ x: point.x * scale, y: point.y * scale });
+    const ground = stageGround({
+        width: spec.width / scale,
+        height: spec.height / scale,
+        colliders: spec.colliders.map(collider =>
+            collider.kind === 'rect'
+                ? { kind: 'rect', x: collider.x / scale, y: collider.y / scale, w: collider.w / scale, h: collider.h / scale }
+                : { kind: 'circle', cx: collider.cx / scale, cy: collider.cy / scale, r: collider.r / scale },
+        ),
+        home: down(spec.home),
+    });
+    return {
+        standable: point => ground.standable(down(point)),
+        nearest: point => up(ground.nearest(down(point))),
+        lineClear: (a, b) => ground.lineClear(down(a), down(b)),
+        route: (from, to) => ground.route(down(from), down(to)).map(up),
+    };
+}
+
 const NEIGHBOURS: readonly (readonly [number, number])[] = [
     [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1],
 ];

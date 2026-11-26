@@ -38,7 +38,7 @@ export function rankProgress(rp: number): RankProgress {
 }
 
 // Bulletin-mission RP comes from the board generator's reward table
-// (libs/pmd-contracts board-gen.ts REWARD_TABLE) — the mission payload
+// (libs/pmd-shared/pmd-contracts board-gen.ts REWARD_TABLE) — the mission payload
 // carries its own reward; nothing recomputes it here (doc 04).
 
 /** RP for a dungeon first clear at the given dungeon level. */

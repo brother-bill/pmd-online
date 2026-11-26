@@ -113,6 +113,26 @@ describe('the ground\'s detail', () => {
         expect(shader.uniforms['uGroundBump']).toBe(uniforms.uGroundBump);
     });
 
+    it('carries a grit octave on every tier, faded by its own screen footprint so it never shimmers (doc 67 §14.11)', () => {
+        const lambert = THREE.ShaderLib.lambert;
+        const shader = { vertexShader: lambert.vertexShader, fragmentShader: lambert.fragmentShader, uniforms: {} as Record<string, THREE.IUniform> };
+        patchCampGroundShader(shader, campGroundUniforms());
+        const { grainScale, gritPx } = CAMP_3D.groundDetail;
+        expect(shader.uniforms['uGroundGrain'].value).toEqual(new THREE.Vector3(grainScale[0], grainScale[1], grainScale[2]));
+        // Finer than the grain, and at least gritPx px a cell at the camera's start distance on a 720p frame.
+        expect(grainScale[2]).toBeGreaterThan(grainScale[1] * 2);
+        const pxPerUnit = 720 / (2 * CAMP_3D.camera.startDistance * Math.tan((CAMP_3D.view.cameraFovDeg / 2) * Math.PI / 180));
+        expect(pxPerUnit / grainScale[2]).toBeGreaterThanOrEqual(gritPx);
+        // The derivative is taken outside every branch (undefined in non-uniform flow), the grit read only inside one.
+        const fragment = shader.fragmentShader;
+        const fade = fragment.indexOf('vec2 cgGritPx = fwidth(cgP * uGroundGrain.z);');
+        expect(fade).toBeGreaterThan(-1);
+        expect(fade).toBeLessThan(fragment.indexOf('if (cgNear > 0.0) {'));
+        expect(fragment).toContain('cgGritW > 0.0 ? (cgGrit(cgP) - 0.5) * cgGritW : 0.0');
+        // Not behind the desktop define: Low and the software row, which grow no lawn, draw it too.
+        expect(fragment.indexOf('cgGrit(cgP)')).toBeLessThan(fragment.indexOf('#if CAMP_GROUND_DETAIL > 1'));
+    });
+
     it('fades out before the hills: from past the camera\'s farthest stand, done well inside the fog', () => {
         const { fadeFrom, fadeTo } = CAMP_3D.groundDetail;
         expect(fadeFrom).toBeGreaterThan(CAMP_3D.camera.maxDistance);

@@ -2,14 +2,18 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BALANCE } from '../../config/balance.config';
+import { FURNITURE_MATERIAL_GRADES, type FurnitureMaterialGrade } from '../../config/furniture-material-grades.config';
 import type { ModelRow } from '../../config/model-registry';
-import { createGltfParser, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { MATERIAL_GRADE_KEY, materialGradeOf } from './material-grade';
+import { createGltfParser, matteModel, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { STAGE_MODEL_MATERIAL } from './stage-look';
 
 const CDN = 'https://cdn.test/';
 const REGISTRY: Record<string, ModelRow> = {
     tree: { path: 'models/tree.glb', scale: 2, yOffset: 0.25, status: 'shipped' },
     rock: { path: 'models/rock.glb', scale: 1, yOffset: 0, status: 'shipped' },
     stump: { path: 'models/stump.glb', scale: 1, yOffset: 0, status: 'placeholder' },
+    shed: { path: 'models/shed.glb', scale: 3, yOffset: 0, status: 'shipped', frontYaw: -Math.PI / 2 },
 };
 
 type FetchArgs = [url: string, init: RequestInit];
@@ -171,6 +175,23 @@ describe('PmdModelLibrary', () => {
         expect(b.position.x).toBe(0);
     });
 
+    it('turns a file exported facing away from +Z by its row\'s frontYaw, inside the root (owner 2026-11-24)', async () => {
+        const fetch = cdn({ [`${CDN}models/shed.glb`]: 200, [`${CDN}models/tree.glb`]: 200 });
+        const { lib } = library(fetch);
+        const shed = await lib.load('shed', new THREE.Object3D());
+        const tree = await lib.load('tree', new THREE.Object3D());
+        expect(shed.children[0].rotation.y).toBeCloseTo(-Math.PI / 2);
+        expect(tree.children[0].rotation.y).toBe(0);
+        // A caller's own heading on the root composes with the turn, never replaces it.
+        expect(shed.rotation.y).toBe(0);
+        shed.rotation.y = Math.PI / 2;
+        shed.updateMatrixWorld(true);
+        const front = new THREE.Vector3(1, 0, 0).applyMatrix4(shed.children[0].matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(shed.children[0].matrixWorld));
+        // The file's +X (its door) went to +Z under the row's turn, then the caller's quarter turn took +Z to +X.
+        expect(front.x).toBeCloseTo(3);
+        expect(front.z).toBeCloseTo(0);
+    });
+
     it('renders every model smooth: linear, mipmapped textures and normal shading, whatever the file said (owner, 2026-11-02)', async () => {
         const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
         const { lib, texture, material } = library(fetch);
@@ -183,6 +204,121 @@ describe('PmdModelLibrary', () => {
         expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
         expect(texture.generateMipmaps).toBe(true);
         expect(material.flatShading).toBe(false);
+    });
+
+    describe('the stage material rule (#4819, doc 79 §8)', () => {
+        it("holds every model to the stage's numbers as its file loads: the audit's metalness 0, roughness 0.9 comes out matte", async () => {
+            expect(STAGE_MODEL_MATERIAL).toEqual({ maxMetalness: 0, minRoughness: 1 });
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material, texture } = library(fetch);
+            material.metalness = 0;
+            material.roughness = 0.9;
+            const placed = await lib.load('tree', new THREE.Object3D());
+            expect((placed.children[0].children[0] as THREE.Mesh).material).toBe(material);
+            expect(material.metalness).toBe(0);
+            expect(material.roughness).toBe(1);
+            // The color map is the file's, smooth as ever.
+            expect(material.map).toBe(texture);
+            expect(texture.magFilter).toBe(THREE.LinearFilter);
+        });
+
+        it('leaves a metal row as authored', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material } = library(fetch, { registry: { ...REGISTRY, tree: { ...REGISTRY['tree'], metal: true } } });
+            material.metalness = 1;
+            material.roughness = 0.3;
+            await lib.load('tree', new THREE.Object3D());
+            expect(material.metalness).toBe(1);
+            expect(material.roughness).toBe(0.3);
+        });
+
+        it("drops sudowoodo_stand's packed metal-rough map and frees it, and keeps its normal map", () => {
+            const packed = new THREE.Texture();
+            const normal = new THREE.Texture();
+            const map = new THREE.Texture();
+            const freed = vi.fn();
+            packed.addEventListener('dispose', freed);
+            const material = new THREE.MeshStandardMaterial({ map, normalMap: normal, metalnessMap: packed, roughnessMap: packed, metalness: 1, roughness: 1 });
+            const version = material.version;
+            const root = new THREE.Group();
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+            matteModel(root);
+            expect([material.metalness, material.roughness]).toEqual([0, 1]);
+            expect(material.metalnessMap).toBeNull();
+            expect(material.roughnessMap).toBeNull();
+            expect(material.normalMap).toBe(normal);
+            expect(material.map).toBe(map);
+            expect(material.version).toBeGreaterThan(version);
+            expect(freed).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a dropped map another material of the file still holds, and leaves non-PBR materials alone', () => {
+            const packed = new THREE.Texture();
+            const freed = vi.fn();
+            packed.addEventListener('dispose', freed);
+            const lambert = new THREE.MeshLambertMaterial({ map: packed });
+            const root = new THREE.Group();
+            root.add(new THREE.Mesh(new THREE.BoxGeometry(), [new THREE.MeshStandardMaterial({ roughnessMap: packed, roughness: 0.5 }), lambert]));
+            matteModel(root);
+            expect(freed).not.toHaveBeenCalled();
+            expect(lambert.map).toBe(packed);
+        });
+
+        it('clamps to any rule it is given: a metalness cap keeps its map, a floor of 0 keeps the roughness map', () => {
+            const metal = new THREE.Texture();
+            const rough = new THREE.Texture();
+            const material = new THREE.MeshStandardMaterial({ metalnessMap: metal, roughnessMap: rough, metalness: 0.8, roughness: 0.2 });
+            const root = new THREE.Mesh(new THREE.BoxGeometry(), material);
+            matteModel(root, { maxMetalness: 0.5, minRoughness: 0 });
+            expect([material.metalness, material.roughness]).toEqual([0.5, 0.2]);
+            expect(material.metalnessMap).toBe(metal);
+            expect(material.roughnessMap).toBe(rough);
+        });
+    });
+
+    describe('color grades (#4820 part 2)', () => {
+        const TREE_GRADE: FurnitureMaterialGrade = {
+            remaps: [{ source: { hex: '#b1460f', share: 1 }, shades: [], toleranceDeltaE: 24, target: 'orchardOak' }],
+            keep: [],
+        };
+
+        it("grades a row's materials as its file loads, and every placement shares the graded material", async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200, [`${CDN}models/rock.glb`]: 200 });
+            const { lib, material, texture } = library(fetch, { grades: { tree: TREE_GRADE } });
+            texture.magFilter = THREE.NearestFilter;
+            const placed = await lib.load('tree', new THREE.Object3D());
+            const mesh = placed.children[0].children[0] as THREE.Mesh;
+            expect(mesh.material).toBe(material);
+            expect(materialGradeOf(material)?.remaps).toHaveLength(1);
+            expect(material.customProgramCacheKey()).toContain(MATERIAL_GRADE_KEY);
+            // Still smooth.
+            expect(texture.magFilter).toBe(THREE.LinearFilter);
+        });
+
+        it('leaves a row with no grade untouched (the lake, the scenery, every keep row)', async () => {
+            const fetch = cdn({ [`${CDN}models/rock.glb`]: 200 });
+            const { lib, material } = library(fetch, { grades: { tree: TREE_GRADE } });
+            await lib.load('rock', new THREE.Object3D());
+            expect(materialGradeOf(material)).toBeNull();
+            expect(material.onBeforeCompile).toBe(THREE.Material.prototype.onBeforeCompile);
+        });
+
+        it('grades nothing given no table (the audit before capture)', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+            const { lib, material } = library(fetch, { grades: {} });
+            await lib.load('tree', new THREE.Object3D());
+            expect(materialGradeOf(material)).toBeNull();
+        });
+
+        it('reads the shipped table by default', async () => {
+            const id = Object.keys(FURNITURE_MATERIAL_GRADES)[0];
+            const fetch = cdn({ [`${CDN}models/${id}.glb`]: 200 });
+            const { lib, material } = library(fetch, {
+                registry: { [id]: { path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'shipped' } },
+            });
+            await lib.load(id, new THREE.Object3D());
+            expect(materialGradeOf(material)).not.toBeNull();
+        });
     });
 
     it('smoothModel reaches every material of a multi-material mesh, and every texture slot', () => {

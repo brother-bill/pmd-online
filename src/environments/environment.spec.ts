@@ -120,7 +120,7 @@ describe('environments', () => {
         const replaced = (name: string) => Object.fromEntries(
             (configurations[name]?.fileReplacements ?? []).map(entry => [entry.replace, entry.with]),
         );
-        const sdk = '../../libs/ngx-utils/src/lib/crash-report/sentry-sdk.ts';
+        const sdk = 'libs/kit/ngx-utils/src/lib/crash-report/sentry-sdk.ts';
         expect(replaced('community')).toEqual({
             'src/environments/environment.ts': 'src/environments/environment.community.ts',
             [sdk]: 'src/environments/sentry-sdk.community.ts',

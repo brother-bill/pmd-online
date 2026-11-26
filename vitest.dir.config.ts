@@ -4,9 +4,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constructorParametersDownlevelTransform } from '@angular/compiler-cli/private/tooling';
 import ts from 'typescript';
-import { defineConfig, type Plugin } from 'vitest/config';
+import { configDefaults, defineConfig, type Plugin } from 'vitest/config';
 import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
-import { vitestWorkers } from '../../config/test-workers.mjs';
+import { vitestWorkers } from './config/test-workers.mjs';
 import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
 
 /**
@@ -44,7 +44,6 @@ import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
  */
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
-const workspaceRoot = resolve(appRoot, '../..');
 const MiB = 1024 ** 2;
 
 /**
@@ -67,15 +66,21 @@ interface AngularJson {
 const angularJson = JSON.parse(readFileSync(resolve(appRoot, 'angular.json'), 'utf8')) as AngularJson;
 const ngTestSetupFiles = angularJson.projects['pmd-online']!.architect.test.options.setupFiles ?? [];
 
-/** tsconfig `paths` that point at TypeScript source; a `.d.ts` target resolves as a package. */
+/**
+ * tsconfig `paths` that point at TypeScript source; a `.d.ts` target resolves
+ * as a package. Read from this app's own `tsconfig.json`, the paths `ng test`
+ * compiles with, each resolved against its `baseUrl`.
+ */
 function tsconfigSourceAliases(): { find: RegExp; replacement: string }[] {
-    const base = ts.readConfigFile(resolve(workspaceRoot, 'tsconfig.base.json'), ts.sys.readFile);
-    const paths = (base.config?.compilerOptions?.paths ?? {}) as Record<string, string[]>;
-    return Object.entries(paths)
+    const own = ts.readConfigFile(resolve(appRoot, 'tsconfig.json'), ts.sys.readFile);
+    if (own.error) throw new Error(ts.flattenDiagnosticMessageText(own.error.messageText, '\n'));
+    const options = (own.config?.compilerOptions ?? {}) as { baseUrl?: string; paths?: Record<string, string[]> };
+    const baseUrl = resolve(appRoot, options.baseUrl ?? '.');
+    return Object.entries(options.paths ?? {})
         .filter(([key, [target]]) => !key.includes('*') && target && /(?<!\.d)\.ts$/.test(target))
         .map(([key, [target]]) => ({
             find: new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`),
-            replacement: resolve(workspaceRoot, target!),
+            replacement: resolve(baseUrl, target!),
         }));
 }
 
@@ -261,6 +266,9 @@ export default defineConfig({
     },
     test: {
         include: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
+        // The nested library submodules carry their own specs, which their
+        // own repositories run; never this app's runner.
+        exclude: [...configDefaults.exclude, 'libs/**'],
         environment: 'jsdom',
         globals: true,
         isolate: false,

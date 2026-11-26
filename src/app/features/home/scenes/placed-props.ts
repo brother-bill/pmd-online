@@ -182,7 +182,7 @@ export function drawPlacedItem(
 
     // The ground shadow first, just under the piece: the thing that makes a
     // feet-anchored sprite look planted rather than floating (doc 31 §1).
-    if (castsShadow(def)) {
+    if (castsShadow(def, item)) {
         const blob = shadowBox(def, item, options.origin);
         if (options.shadow && scene.textures.exists(options.shadow.texture)) {
             out.push(

@@ -822,7 +822,7 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
     '...00.00...',
     ], { earnedBy: craftedAccessoryEarnedBy('ribbon_bow') }),
     // Flower crafts (2026-11-18): a ring of leaves set with red blooms, made
-    // from picked flowers (docs/handoffs/2026-11-18-flower-craft-art.md).
+    // from picked flowers (docs/art/orders/2026-11-18-flower-craft-art.md).
     waresHat('bloom-crown', [
     '.....4.....',
     '..DD1550C..',

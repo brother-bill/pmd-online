@@ -5,19 +5,22 @@ import type { Home3dYardHouse } from '../../services/home-3d-overlay.service';
 import type { WalkPickupFrame } from '../../services/walk-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { campHouseChimney } from '../../config/camp-house-chimneys.config';
 import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { MODEL_REGISTRY, pickupModelId, type ModelId } from '../../../../shared/config/model-registry';
+import { pickupModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { CAMP_3D_LOT_SIGN_MODEL, WARES_STALL_MODEL, camp3dHouseModelIds, camp3dPieceModelId } from '../../lib/camp-model-ids';
-import { flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
+import { asCrop, flowerLook, type FlowerLook } from '../../../../shared/lib/garden/garden';
 import { poseHeading, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
-import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
+import { ContactShadows, contactBlobOver, contactFootprintFlat, contactFootprintOf, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { headingYaw } from '../../../../shared/lib/three/grid-world';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
@@ -32,10 +35,12 @@ import {
 } from '../home/home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
-import { home3dHoldToTop, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
-import { furniture3dSpotPlan } from '../../lib/furniture-3d-fit';
+import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
+import { furniture3dOwnSize, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf } from '../../lib/furniture-3d-fit';
+import { furniture3dFlatModelWorld } from '../../config/furniture-3d-heights.config';
 import {
     HOME_3D_WORLD_PER_PX,
+    home3dPiece,
     home3dPieces,
     type Home3dCard,
     type Home3dDefLookup,
@@ -46,12 +51,12 @@ import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../hom
 import { Home3dStrips } from '../home/home-3d-strip';
 import { Home3dDecalSampling, type Home3dDecalGround } from '../home/home-3d-decal';
 import { campDecalRelief } from './camp-3d-decal-relief';
-import { CampFire } from './camp-3d-fire';
+import { CampFire, campFireCrowd, CampLazyFireVfx, type CampChimneySmokeLayer, type CampFireVfxChunk, type CampPieceFlamesLayer } from './camp-3d-fire-host';
 import { burnsAsCampFire, camp3dLampSources, type Camp3dLampSource } from './camp-3d-lights';
 import { dressFlowerModel, type PetalsMaterialSource } from './camp-3d-flower';
 import { CampFlowerSway } from './camp-3d-flower-sway';
 import { rimCard, type CardRimUniforms } from './camp-3d-materials';
-import type { CampTimeBlend, CampTimeOfDay } from './camp-time-of-day';
+import { asCampTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
@@ -94,11 +99,16 @@ export interface Camp3dModelSlot {
      * camp: its footprint, its top held to the one height table
      * (`furniture3dTopCells`, a table a crate high) and, for a piece on a
      * table, the instance it stands on (`on`). Present only for a piece the
-     * room's rules reach: a table-class or named-top piece, a surface piece,
-     * or a `fitted` row.
+     * room's rules reach: a `fitted` row, or one at its own size that is a
+     * table-class or named-top piece or stands on a table.
      */
     readonly spot?: Home3dModelSpot;
-    /** Its row carries no size (`ModelRow.fitted`): it is fitted to `spot` as the room fits it (`home3dStandModel`). */
+    /**
+     * It is fitted to `spot` as the room fits it (`home3dStandModel`): every
+     * furniture model, bar a flower or crop bed (one plant a cell) and a row
+     * the fit table stands at its own size (`Furniture3dFitRow.ownSize`, the
+     * fence) unless that row carries no size of its own (`ModelRow.fitted`).
+     */
     readonly fitted?: true;
 }
 
@@ -130,7 +140,11 @@ export interface Camp3dYardPiece {
     readonly ground: number;
     /** How a flower draws today; null for any other piece. */
     readonly flower: FlowerLook | null;
-    /** The piece's model slot; null for a piece that never stands as one (a floor or rug decal). */
+    /**
+     * The piece's model slot; null for a piece that never stands as one (a
+     * truly flat floor or rug decal). A floor or rug row with something
+     * standing in its art has one (`flatModelAsk`) and is `pictureless`.
+     */
     readonly model: Camp3dModelSlot | null;
 }
 
@@ -195,7 +209,14 @@ export function camp3dYardPieces(
     return out;
 }
 
-/** A placement's slot, stood on the middle of its turned footprint (`footprintSize`, float anchors and all), on the ground there. */
+/**
+ * A placement's slot, stood on the middle of its turned footprint
+ * (`footprintSize`, float anchors and all), on the ground there. Every
+ * furniture model is fitted to that footprint as the room fits it, whatever
+ * its row's own size (`fitted`), bar a bed and an own-size row. A floor or
+ * rug row's model (`flatModelAsk`) is also held to its row's height cap
+ * (`furniture3dFlatModelWorld`): its picture's height is its depth.
+ */
 function yardModelSlot(
     yard: RoomLayout, item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
     pictureH: number,
@@ -205,15 +226,25 @@ function yardModelSlot(
     if (!id || !def) return null;
     // The room's plan for it (`furniture3dSpotPlan`): where it stands, and the heights and seat it is held to.
     const plan = furniture3dSpotPlan(yard, item, def, flower !== null);
-    const centre = field.toWorld(origin.x + plan.col * CELL_PX, origin.y + plan.row * CELL_PX);
+    const flat = !flower && flatModelAsk(def) === id;
+    const maxH = (flat ? furniture3dFlatModelWorld(def) : undefined) ?? pictureH;
+    // A chair pulled up to a table is drawn in under it, on the ground there (`furniture3dTuck`); its cell stays put.
+    const tuck = flower || flat ? null : furniture3dTuck(yard, item, def, { defs, stand: yardTuckStand(yard, item, { modelId: id, maxH }, defs) });
+    const col = plan.col + (tuck?.col ?? 0);
+    const row = plan.row + (tuck?.row ?? 0);
+    const centre = field.toWorld(origin.x + col * CELL_PX, origin.y + row * CELL_PX);
     const rot = item.rot;
     const heading = poseHeading(item);
-    const fitted = !flower && MODEL_REGISTRY[id as ModelId]?.fitted === true;
+    // A bed stands one plant a cell at its row's size; an own-size row (the fence) at its row's too.
+    const bed = flower !== null || asCrop(item) !== undefined;
+    const sized = furniture3dOwnSize(id);
+    const fitted = flat || (!bed && !sized);
     const reached = fitted || plan.topH !== undefined || plan.on !== undefined;
     const spot: Home3dModelSpot = {
-        instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH: pictureH,
+        instanceId: item.instanceId, modelId: id, x: centre.x, z: centre.z, w: plan.w, d: plan.d, rot, heading, maxH,
         ...(plan.topH !== undefined ? { topH: plan.topH } : {}),
         ...(plan.on !== undefined ? { on: plan.on } : {}),
+        ...(flat ? { flat: true as const } : {}),
     };
     return {
         id, x: centre.x, y: centre.y, z: centre.z, rot, heading,
@@ -225,13 +256,30 @@ function yardModelSlot(
 }
 
 /**
+ * How the yard stands a piece for a tuck (`furniture3dTuck`): the seat as
+ * its slot asks it (`seat`), and any other piece as its own yard model at its
+ * picture's height (`camp3dPieceModelId`, `home3dPiece`), or null for one it
+ * draws as its picture. A table is never a flower or crop bed, so no look.
+ */
+function yardTuckStand(yard: RoomLayout, seatItem: PlacedItem, seat: { readonly modelId: string; readonly maxH: number }, defs: Home3dDefLookup): Furniture3dStandOf {
+    return other => {
+        if (other.instanceId === seatItem.instanceId) return seat;
+        const modelId = camp3dPieceModelId(other, null, defs);
+        const piece = modelId ? home3dPiece(yard, other, defs) : null;
+        return modelId && piece ? { modelId, maxH: piece.h } : null;
+    };
+}
+
+/**
  * Stand a yard piece's loaded model on its slot, by the room's rules
  * (owner playtest 2026-11-20: a table stands a crate high, and a piece on
- * it sits on its top). A `fitted` row (a file sized by nothing, the room's)
- * is fitted to its footprint and held to its top as the room fits it
- * (`home3dStandModel`), in a holder on the ground, which is what stands
- * then. Any other row stands at its own size (`ModelRow.scale`), turned by
- * its heading, and a table among them is held to the same top
+ * it sits on its top; owner 2026-11-24: neighbors sit flush). A `fitted`
+ * slot, every furniture model, is fitted to its footprint, centered on its
+ * box, and held to its top as the room fits it (`home3dStandModel`), in a
+ * holder on the ground, which is what stands then. A flower or crop bed and
+ * an own-size row (`Furniture3dFitRow.ownSize`, the fence, whose posts are
+ * tuned to share) stand at their own size (`ModelRow.scale`), turned by
+ * their heading, and a table among them is held to the same top
  * (`home3dHoldToTop`). A piece on a table is lifted onto its host's model
  * afterwards (`Camp3dProps.seatSurfaceModels`).
  */
@@ -267,14 +315,13 @@ export function camp3dHouseUpright(
 
 /**
  * The road sign as a card piece: the road's picture cut at its feet row,
- * feet on the sign's point. A friend-plot slot's sign is the same card
- * under its own id (`camp3dLotSignId`), as the 2D road draws both alike.
+ * feet on the sign's point.
  */
-export function camp3dSignCard(sign: PlotPoint, field: CampHeightfield, instanceId = 'camp-sign'): Home3dCard {
+export function camp3dSignCard(sign: PlotPoint, field: CampHeightfield): Home3dCard {
     const feet = field.toWorld(sign.x, sign.y);
     return {
         kind: 'card',
-        instanceId,
+        instanceId: 'camp-sign',
         furnitureId: 'camp-sign',
         sheet: null,
         animated: false,
@@ -290,14 +337,8 @@ export function camp3dSignCard(sign: PlotPoint, field: CampHeightfield, instance
     };
 }
 
-/** A friend-plot slot's sign card's id and mesh name. */
-export function camp3dLotSignId(slot: number): string {
-    return `camp-lot-sign:${slot}`;
-}
-
 /**
- * Stand a signpost's model (`CAMP_3D_LOT_SIGN_MODEL`, the road sign's or a
- * slot's) where its card stands: its lowest point on the ground at the
+ * Stand the road sign's model (`CAMP_3D_LOT_SIGN_MODEL`) where its card stands: its lowest point on the ground at the
  * card's feet, centered there across and deep, and scaled whole so its height is the card's
  * (`PLOT_SIGN_ART`'s cut, `camp3dSignCard`), so the label chip's lift
  * (`CAMP_3D_LOT_SIGN_CHIP_LIFT`) clears it as it clears the card. Its front
@@ -340,6 +381,12 @@ export interface Camp3dPropsOptions {
      * whether a campfire came or went with it (a point light in the scene).
      */
     readonly restood?: (change: { readonly fires: boolean }) => void;
+    /**
+     * The effects chunk (`camp-3d-vfx.ts`: a fire's flames, embers and
+     * smoke), asked for the first time a setting lights a standing fire;
+     * absent, the fires burn with their light and glow alone.
+     */
+    readonly vfx?: () => Promise<CampFireVfxChunk>;
 }
 
 /** What the props drew, for a spec and the probe. */
@@ -350,8 +397,6 @@ export interface Camp3dPropsCounts {
     readonly sign: boolean;
     /** The sign takes the scene's light (and so the night), as every other prop does. */
     readonly signLit: boolean;
-    /** Friend-plot slot signs standing now (`syncLotSigns`). */
-    readonly lotSigns: number;
     /** Yard-piece placeholders standing unlit (`MeshBasicMaterial`), which the night cannot darken: always 0. */
     readonly unlitPieces: number;
     /** The house's placeholder is held out of the scene, waiting for its model. */
@@ -364,19 +409,6 @@ export interface Camp3dPropsCounts {
     readonly fires: number;
     /** The meshes in those models: the budget counts one draw each, in place of the placeholder's one. */
     readonly modelMeshes: number;
-}
-
-/**
- * A friend-plot slot's sign: its post, in the group only while the 2D camp
- * stands it, holding the sign's model once that is in (its card until then,
- * held out while the model is asked for, and for good on a miss), and the
- * blob under it.
- */
-interface Camp3dLotSign {
-    readonly post: THREE.Group;
-    readonly blob: ContactBlob;
-    /** Where a click on it walks the walker: the sign's foot, as the facts place it (the plot's own anchor). */
-    readonly point: PlotPoint;
 }
 
 /** A yard piece as `yardPlans` reads it off the yard: what it draws from, and the key a restage compares. */
@@ -396,7 +428,7 @@ interface Camp3dYardStand extends Camp3dYardPlan {
     readonly id: string;
     /** Its picture: standing, held out while its model is asked for, or kept for the editor's looks once the model came. */
     readonly mesh: THREE.Mesh;
-    /** Its contact shadow, laid while it stands; null for a decal. */
+    /** Its picture's drawn footprint (`y` on the ground under it, or its host's top), what its blob is laid over while it stands; null for a decal. */
     readonly blob: ContactBlob | null;
     readonly fire: CampFire | null;
     /** The model standing for it now, or null. */
@@ -407,19 +439,9 @@ interface Camp3dYardStand extends Camp3dYardPlan {
 interface Camp3dPickup {
     object: THREE.Object3D;
     readonly itemId: string;
-    /** Its contact shadow's width, world units: a share of its card's, kept when a model takes its place. */
-    blobWidth: number;
+    /** Its card's width, world units: its footprint across while the card stands (`contactFootprintFlat`). */
+    cardWidth: number;
     readonly feet: THREE.Vector3;
-}
-
-/** A pickup's or the sign's blob: this share of its card's width across, and `CONTACT_DEPTH` of that deep. */
-const CONTACT_WIDTH = 0.7;
-const CONTACT_DEPTH = 0.6;
-
-/** The blob under a signpost's card: on its feet, `CONTACT_WIDTH` of its width across. */
-function signBlob(card: Pick<Home3dCard, 'x' | 'y' | 'z' | 'w'>): ContactBlob {
-    const w = card.w * CONTACT_WIDTH;
-    return { x: card.x, y: card.y + CAMP_3D.view.shadowLift, z: card.z, w, d: w * CONTACT_DEPTH };
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
@@ -454,14 +476,11 @@ function isUnlit(mesh: THREE.Mesh): boolean {
  *   stand-in for the house's model (`camp3dHouseModelIds`: a themed house's
  *   own, then the one it is drawn as), which is lit by the scene like every
  *   other model, so the night is the camp's grade and never the night sheet.
- * - Every signpost is the crossroads signpost's model
- *   (`CAMP_3D_LOT_SIGN_MODEL`, one file cloned for every sign,
- *   `camp3dStandLotSignModel`): the road sign (`PlotFacts.sign`) and each
- *   friend-plot slot's (`PlotFacts.lotSigns`), the road's card, turned to
- *   the view plane with the pieces, the placeholder of each by the yard
- *   pieces' rule. The road sign always stands; each slot sign is built once,
- *   on its own post, and the post stood or taken down as the 2D camp stands
- *   it (`syncLotSigns`).
+ * - The road sign (`PlotFacts.sign`) is the crossroads signpost's model
+ *   (`CAMP_3D_LOT_SIGN_MODEL`, `camp3dStandLotSignModel`), the road's card,
+ *   turned to the view plane with the pieces, its placeholder by the yard
+ *   pieces' rule. It is the camp's one signpost: the friend-plot slots are
+ *   rows of its menu (owner 2026-11-24), not signs of their own.
  * - Every contact shadow is one soft instance of ONE mesh (`ContactShadows`):
  *   one draw call however big the yard. Every standing piece and its model,
  *   every pickup and the sign stands on one at every tier, so nothing
@@ -481,22 +500,30 @@ export class Camp3dProps {
     /** The house as it stands: the placeholder's mesh, or the model that took its place. */
     private house: THREE.Object3D | null = null;
     private readonly signMesh: THREE.Mesh | null = null;
-    /** Every blob: the yard's pieces', the sign's and the pickups'. */
-    private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha);
-    /** The blobs that never move: the sign's (each yard piece's is on its stand). */
-    private readonly fixedBlobs: ContactBlob[] = [];
+    /** Every blob, each over its drawn footprint (`contactBlobOver`): the yard's pieces', the house's, the sign's, the stall's and the pickups'. */
+    private readonly shadows = new ContactShadows('camp-3d-shadows', HOME_3D.shadowAlpha, 8, 'footprint');
+    /** The road sign's card, where its footprint lies while the card stands. */
+    private signFacts: Home3dCard | null = null;
+    /** The house's facade line, where its footprint reaches back from while the placeholder stands. */
+    private houseAt: { readonly x: number; readonly y: number; readonly z: number; readonly w: number } | null = null;
     private shadowMapped = false;
     private readonly pickups = new Map<string, Camp3dPickup>();
-    /** Every slot sign the facts place, by slot; standing while its post is in the group. */
-    private readonly lotSigns = new Map<number, Camp3dLotSign>();
     /** Every model standing in a placeholder's place. */
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
-    /** The camp's campfires standing (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light, flames and embers on each. */
+    /** The camp's campfires standing (`CAMP_DRESSING`'s `fire`, and a placed row that burns): a light and a glow on each, and its particles once their chunk lands. */
     private readonly fires: CampFire[] = [];
     /** The last seed a campfire took: each fire flickers out of step with the others. */
     private fireSeed = 0;
+    /** The fires' particles, their own chunk: asked for once a setting lights a standing fire (`fireVfxSettled`). */
+    private readonly fireVfx: CampLazyFireVfx;
+    /** The yard's small flames (torches, lanterns, a candle), the effects chunk's once it lands. */
+    private flames: CampPieceFlamesLayer | null = null;
+    /** The smoke on the house's chimney, the effects chunk's once it lands (`camp-3d-chimney-smoke.ts`). */
+    private chimney: CampChimneySmokeLayer | null = null;
+    /** Does a model the house may stand as have a flue (`CAMP_HOUSE_CHIMNEYS`)? Then it wants the effects chunk too. */
+    private readonly chimneyHouse: boolean;
     /** The fires' live preset, hour and viewport, for a fire a restage builds (`buildStand`). */
     private fireSettings: Pick<GraphicsSettings, 'foliageDensity'> | null = null;
     private fireTime: CampTimeOfDay | CampTimeBlend | null = null;
@@ -535,7 +562,7 @@ export class Camp3dProps {
     /**
      * Where a click on each walk-up the props stand sends the walker, plot
      * px (`walkHit`): the house's door and the road sign's foot, as the facts
-     * place them (the plot's own anchors); each slot sign's is on its entry.
+     * place them (the plot's own anchors).
      */
     private readonly houseDoor: PlotPoint | null;
     private readonly signPoint: PlotPoint | null;
@@ -600,6 +627,20 @@ export class Camp3dProps {
         private readonly options: Camp3dPropsOptions,
     ) {
         this.group.name = 'camp-3d-props';
+        // Every fire standing or waiting when the effects land takes its particles then.
+        // …and the yard's small flames start, every placed fire's anchor with them (`camp-3d-piece-flames.ts`).
+        this.fireVfx = new CampLazyFireVfx(options.vfx ?? null, chunk => {
+            if (this.disposed) return;
+            for (const fire of this.allFires()) fire.addParticles(chunk);
+            const flames = (this.flames = chunk.campPieceFlames());
+            if (this.fireSettings) flames.applyGraphics(this.fireSettings);
+            this.group.add(flames.mesh);
+            // …and the house's chimney smokes, wherever the model standing has a flue.
+            const chimney = (this.chimney = chunk.campChimneySmoke());
+            if (this.fireSettings) chimney.applyGraphics(this.fireSettings);
+            if (this.fireTime) chimney.setTimeOfDay(asCampTimeBlend(this.fireTime));
+            this.group.add(chimney.mesh);
+        });
         this.decalGround = { relief: campDecalRelief(field) };
         const alive = () => !this.disposed;
 
@@ -611,6 +652,7 @@ export class Camp3dProps {
         this.gardenDay = options.gardenDay;
         this.yardOrigin = facts.yardOrigin;
         this.houseDoor = facts.house ? { x: facts.house.door.x, y: facts.house.door.y } : null;
+        this.chimneyHouse = facts.house ? camp3dHouseModelIds(facts.house).some(id => campHouseChimney(id) !== null) : false;
         this.signPoint = facts.sign ? { x: facts.sign.x, y: facts.sign.y } : null;
         this.setYard(facts.yard);
         for (const plan of this.yardPlans()) this.buildStand(plan, false);
@@ -618,6 +660,7 @@ export class Camp3dProps {
 
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
+            this.houseAt = at;
             const authored = facts.house.visual ? home3dHouseArt(facts.house.visual, options.sheets) : null;
             let houseMesh: THREE.Mesh | null;
             if (authored) {
@@ -656,35 +699,16 @@ export class Camp3dProps {
             this.signMesh.name = 'camp-3d-sign';
             this.group.add(this.signMesh);
             this.signStanding = this.signMesh;
-            this.fixedBlobs.push(signBlob(sign));
-            // The crossroads model, as every slot's sign stands (operator
-            // screenshots 2026-11-19: the road sign was the last flat
-            // signpost); the card stands only if no model comes.
+            this.signFacts = sign;
+            // The crossroads model (operator screenshots 2026-11-19: the
+            // road sign was the last flat signpost); the card stands only
+            // if no model comes.
             void this.swapIn(CAMP_3D_LOT_SIGN_MODEL, this.signMesh, model => {
                 camp3dStandLotSignModel(model, sign, sign.h);
                 this.signStanding = model;
             }, undefined, true);
         }
 
-        // The friend-plot slots' signs, each the crossroads model on its own
-        // post, the road's card standing in only if no model comes;
-        // those the 2D camp stood by the time the facts were read stand now.
-        for (const fact of facts.lotSigns ?? []) {
-            const card = camp3dSignCard(fact, field, camp3dLotSignId(fact.slot));
-            const mesh = this.signCard(card);
-            mesh.name = card.instanceId;
-            mesh.userData['lotSign'] = fact.slot;
-            const post = new THREE.Group();
-            post.name = `${card.instanceId}:post`;
-            post.add(mesh);
-            const sign: Camp3dLotSign = { post, blob: signBlob(card), point: { x: fact.x, y: fact.y } };
-            this.lotSigns.set(fact.slot, sign);
-            if (fact.label !== null) this.group.add(post);
-            void this.swapIn(
-                CAMP_3D_LOT_SIGN_MODEL, mesh, model => camp3dStandLotSignModel(model, card, card.h),
-                () => this.lotSigns.get(fact.slot) === sign, true, post,
-            );
-        }
         // Sudowoodo's stand (owner playtest 2026-11-21, `wares-stall.ts`): the
         // operator's model, its front (+Z) to the camp's open front, on its
         // point (in front of where he stands, so he is behind its counter),
@@ -785,10 +809,14 @@ export class Camp3dProps {
         let fire: CampFire | null = null;
         if (burning) {
             const at = model ? new THREE.Vector3(model.x, model.y, model.z) : new THREE.Vector3(piece.x, ground, piece.z);
-            fire = new CampFire(at.setY(at.y + CAMP_3D.fire.baseLift), ++this.fireSeed);
+            fire = new CampFire(at.setY(at.y + CAMP_3D_VFX.fire.baseLift), ++this.fireSeed);
             if (this.fireSettings) fire.applyGraphics(this.fireSettings);
             if (this.fireTime) fire.setTimeOfDay(this.fireTime);
             if (this.fireViewport) fire.setViewport(...this.fireViewport);
+            // Its light and glow stand at once; its particles once the effects chunk is here.
+            const vfx = this.fireVfx.chunk;
+            if (vfx) fire.addParticles(vfx);
+            else if (this.fireSettings) this.fireVfx.want(this.fireSettings);
         }
         // Lit, as the sign, the pickups and the shipped models are: drawn
         // at its picture's own brightness a placed piece stayed at noon
@@ -796,7 +824,11 @@ export class Camp3dProps {
         // An animated strip plays as 2D plays it (gap 14), but a seed or a
         // wilted bloom holds its frame (`FlowerLook.still`), as 2D holds it.
         const strips = flower?.still ? undefined : this.strips;
-        const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets), this.textures, alive, {
+        // A floor piece whose picture is never drawn (#4720): it stands as its model or nothing,
+        // so its picture is never loaded, and never joins the group, even while the model loads.
+        const pictureless = piece.kind === 'floor' && piece.pictureless === true;
+        const art = pictureless ? null : home3dFurnitureArt(piece.sheet, piece.animated, this.options.sheets);
+        const mesh = home3dPieceMesh(piece, art, this.textures, alive, {
             lit: true, strips, ground: this.decalGround, sampling: this.decalSampling,
         });
         if (flower) this.dressFlower(mesh, flower);
@@ -804,11 +836,13 @@ export class Camp3dProps {
         mesh.userData['pieceKind'] = piece.kind;
         if (piece.kind === 'card' || piece.kind === 'turnaround') this.faceCard(mesh);
         this.pieces.push(mesh);
-        this.group.add(mesh);
+        if (pictureless) mesh.userData['pictureless'] = true;
+        else this.group.add(mesh);
         // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
         const shadow = 'shadow' in piece ? piece.shadow : null;
+        // On the ground under it, or a host's top over that.
         const blob = shadow ? {
-            x: shadow.x, y: this.field.heightAt(shadow.x / this.field.worldPerPx, shadow.z / this.field.worldPerPx) + CAMP_3D.view.shadowLift,
+            x: shadow.x, y: this.field.heightAt(shadow.x / this.field.worldPerPx, shadow.z / this.field.worldPerPx) + (shadow.y ?? 0),
             z: shadow.z, w: shadow.w, d: shadow.d, yaw: shadow.yaw,
         } : null;
         const stand: Camp3dYardStand = { ...plan, id: piece.instanceId, mesh, blob, fire, model: null };
@@ -871,6 +905,7 @@ export class Camp3dProps {
         this.standingCache = null;
         this.lamps = this.standingLamps();
         this.layBlobs();
+        this.wantVfx();
         this.options.restood?.({ fires });
     }
 
@@ -957,18 +992,59 @@ export class Camp3dProps {
         this.cards.push(mesh);
     }
 
-    /** Every blob laid again: the fixed ones and each pickup's, on its feet. */
+    /**
+     * A yard piece's footprint: its picture's, reaching back from the
+     * picture's contact line, or once a model stands for it the model's own,
+     * under the middle of its visible base at its holder's height (the
+     * ground, or its host's top): a fitted model's as `home3dStandModel`
+     * recorded it (`home3dModelBlob`), as the room lays it (owner
+     * 2026-11-23: "some plants / pot floats in the air it seems"), any
+     * other model's visible bounds (`contactFootprintOf`). Null for a floor
+     * piece (#4720).
+     */
+    private standFootprint(stand: Camp3dYardStand): ContactBlob | null {
+        const picture = stand.blob;
+        const model = stand.model?.parent ? stand.model : null;
+        if (!picture || !model) return picture;
+        return home3dModelBlob(model) ?? contactFootprintOf(model) ?? picture;
+    }
+
+    /**
+     * Every footprint standing now, each laid over by its blob (`layBlobs`):
+     * the yard's pieces', the house's (its model's visible bounds, or its
+     * facade's line with the house behind it), the road sign's (its model,
+     * or its card), the stall's and each pickup's (its model, or its card on
+     * its feet).
+     */
+    private footprints(): ContactBlob[] {
+        const out: ContactBlob[] = [];
+        const take = (footprint: ContactBlob | null): void => {
+            if (footprint) out.push(footprint);
+        };
+        for (const stand of this.stands.values()) take(this.standFootprint(stand));
+        const house = this.house?.parent ? this.house : null;
+        if (house && this.models.has(house)) take(contactFootprintOf(house));
+        else if (house && this.houseAt) take(contactFootprintFlat(this.houseAt.x, this.houseAt.y, this.houseAt.z, this.houseAt.w, true));
+        const sign = this.signStanding?.parent ? this.signStanding : null;
+        if (sign && sign !== this.signMesh) take(contactFootprintOf(sign));
+        else if (sign && this.signFacts) take(contactFootprintFlat(this.signFacts.x, this.signFacts.y, this.signFacts.z, this.signFacts.w));
+        if (this.wares?.parent) take(contactFootprintOf(this.wares));
+        for (const pickup of this.pickups.values()) {
+            const object = pickup.object.parent ? pickup.object : null;
+            if (object && this.models.has(object)) take(contactFootprintOf(object));
+            else if (object) take(contactFootprintFlat(pickup.feet.x, pickup.feet.y, pickup.feet.z, pickup.cardWidth));
+        }
+        return out;
+    }
+
+    /** Every blob laid again, over every footprint standing now (`footprints`), each `view.shadowLift` over what it lies on. */
     private layBlobs(): void {
         if (this.disposed) return;
         const shadows = this.shadows;
         shadows.begin();
-        for (const { blob } of this.stands.values()) if (blob) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
-        for (const blob of this.fixedBlobs) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d, blob.yaw);
-        for (const { post, blob } of this.lotSigns.values()) {
-            if (post.parent) shadows.push(blob.x, blob.y, blob.z, blob.w, blob.d);
-        }
-        for (const pickup of this.pickups.values()) {
-            shadows.push(pickup.feet.x, pickup.feet.y + CAMP_3D.view.shadowLift, pickup.feet.z, pickup.blobWidth, pickup.blobWidth * CONTACT_DEPTH);
+        for (const footprint of this.footprints()) {
+            const blob = contactBlobOver(footprint);
+            shadows.push(blob.x, blob.y + CAMP_3D.view.shadowLift, blob.z, blob.w, blob.d, blob.yaw);
         }
         shadows.end();
     }
@@ -1111,12 +1187,6 @@ export class Camp3dProps {
         return !this.disposed && sign && inScene(sign, this.group) ? sign : null;
     }
 
-    /** A friend-plot slot's sign as it stands now (its post, the model or card on it); null with none standing. */
-    lotSignObject(slot: number): THREE.Object3D | null {
-        const post = this.lotSigns.get(slot)?.post;
-        return !this.disposed && post && inScene(post, this.group) ? post : null;
-    }
-
     /** A ground pickup as it lies now (its model, else its card); null for one not lying here. */
     pickupObject(id: string): THREE.Object3D | null {
         const object = this.pickups.get(id)?.object;
@@ -1246,7 +1316,7 @@ export class Camp3dProps {
             moved = true;
             const card = this.pickupCard(pickup);
             const entry: Camp3dPickup = {
-                object: card, itemId: pickup.itemId, feet: card.position.clone(), blobWidth: Math.abs(card.scale.x) * CONTACT_WIDTH,
+                object: card, itemId: pickup.itemId, feet: card.position.clone(), cardWidth: Math.abs(card.scale.x),
             };
             card.userData['blob'] = entry;
             this.pickups.set(pickup.id, entry);
@@ -1259,39 +1329,19 @@ export class Camp3dProps {
         if (moved) this.layBlobs();
     }
 
-    /**
-     * Stand the friend-plot slot signs the 2D camp stands now (`camp3dLotSigns`)
-     * and take down the rest: a sign stood after the view opened (the road
-     * read late) comes, one the road stopped showing goes. Called every
-     * draw; idempotent. A slot the facts never placed has no sign. The
-     * post comes and goes whole, so its model (or its card) goes with it.
-     */
-    syncLotSigns(standing: readonly number[]): void {
-        if (this.disposed) return;
-        let moved = false;
-        for (const [slot, { post }] of this.lotSigns) {
-            const wanted = standing.includes(slot);
-            if (wanted === (post.parent === this.group)) continue;
-            if (wanted) this.group.add(post);
-            else this.group.remove(post);
-            moved = true;
-        }
-        if (moved) this.layBlobs();
-    }
-
-    /** The slots whose signs stand now, in slot order: for a spec and the probe. */
-    standingLotSigns(): number[] {
-        return [...this.lotSigns].filter(([, { post }]) => post.parent === this.group).map(([slot]) => slot).sort((a, b) => a - b);
-    }
-
     /** The authored house's flicker cell for this draw; reduced motion holds its first phase. */
     stepHouse(nowMs: number, reducedMotion: boolean): void {
         if (!this.disposed) this.facade?.step(nowMs, reducedMotion);
     }
 
-    /** Each campfire's flicker and particles, this draw. */
+    /** Each campfire's flicker and particles, the small flames and the chimney's smoke, this draw. */
     stepFires(seconds: number, reducedMotion: boolean): void {
-        if (!this.disposed) for (const fire of this.fires) fire.step(seconds, reducedMotion);
+        if (this.disposed) return;
+        this.flames?.step(this.stands.values(), seconds, reducedMotion);
+        this.chimney?.step(this.houseObject(), seconds, reducedMotion);
+        // After the flames moved each fire onto its wood: who stands near whom.
+        campFireCrowd(this.fires);
+        for (const fire of this.fires) fire.step(seconds, reducedMotion);
     }
 
     /**
@@ -1324,17 +1374,35 @@ export class Camp3dProps {
         let changed = false;
         for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
         for (const { fire } of this.pending.values()) fire?.applyGraphics(settings);
+        this.flames?.applyGraphics(settings);
+        this.chimney?.applyGraphics(settings);
+        this.wantVfx();
         return changed;
+    }
+
+    /**
+     * Settles once the fires' effects chunk has landed and dressed every
+     * fire, or failed; at once while none was asked for (Low, the software
+     * row, a camp with no fire, or no loader).
+     */
+    fireVfxSettled(): Promise<void> {
+        return this.fireVfx.ready;
     }
 
     setFireTime(time: CampTimeOfDay | CampTimeBlend): void {
         this.fireTime = time;
         for (const fire of this.allFires()) fire.setTimeOfDay(time);
+        this.chimney?.setTimeOfDay(asCampTimeBlend(time));
     }
 
     setFireViewport(heightPx: number, fovDeg: number): void {
         this.fireViewport = [heightPx, fovDeg];
         for (const fire of this.allFires()) fire.setViewport(heightPx, fovDeg);
+    }
+
+    /** The effects chunk, asked for while a fire, a flickering lamp (a flame) or a house with a chimney stands. */
+    private wantVfx(): void {
+        if (this.fireSettings && (this.chimneyHouse || this.allFires().length || this.lamps.some(lamp => lamp.light.flicker))) this.fireVfx.want(this.fireSettings);
     }
 
     /** The fires standing and those a restage's rebuilds carry. */
@@ -1343,14 +1411,14 @@ export class Camp3dProps {
         return waiting.length ? [...this.fires, ...waiting] : this.fires;
     }
 
-    /** The fires' points and glow: not surfaces, so GTAO's normal pass must not see them. */
+    /** The fires' points and glow, and the chimney's smoke: not surfaces, so GTAO's normal pass must not see them. */
     fireMeshes(): readonly THREE.Object3D[] {
-        return this.fires.flatMap(fire => fire.hiddenFromAo);
+        return [...this.fires.flatMap(fire => fire.hiddenFromAo), ...(this.flames ? [this.flames.mesh] : []), ...(this.chimney?.meshes ?? [])];
     }
 
-    /** The draws the fires cost now. */
+    /** The draws the fires cost now, the chimney's smoke with them. */
     fireDrawCalls(): number {
-        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, 0);
+        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, (this.flames?.drawCalls ?? 0) + (this.chimney?.drawCalls ?? 0));
     }
 
     /** The yard's pieces that give light, each where its light sits, a burning one marked (`Camp3dLights`). */
@@ -1441,8 +1509,6 @@ export class Camp3dProps {
     traverseAll(visit: (object: THREE.Object3D) => void): void {
         this.group.traverse(visit);
         for (const placeholder of this.held) placeholder.traverse(visit);
-        // A slot sign the 2D camp has not stood yet.
-        for (const { post } of this.lotSigns.values()) if (!post.parent) post.traverse(visit);
         // A rebuild's fire, out of the group until it lands.
         for (const { fire } of this.pending.values()) fire?.group.traverse(visit);
     }
@@ -1454,7 +1520,6 @@ export class Camp3dProps {
 
     counts(): Camp3dPropsCounts {
         let modelMeshes = 0;
-        // A slot sign's model on a post that is down is not drawn.
         const drawn = [...this.models].filter(model => this.inGroup(model));
         for (const model of drawn) {
             model.traverse(child => {
@@ -1462,15 +1527,14 @@ export class Camp3dProps {
             });
         }
         const pieceModels = [...this.models].filter(model => model.userData['yardPiece'] === true).length;
-        // A rebuild waiting on its model is not drawn yet.
-        const pieces = this.pieces.filter(mesh => !this.isPending(mesh));
+        // A rebuild waiting on its model is not drawn yet, nor ever a picture that is never drawn.
+        const pieces = this.pieces.filter(mesh => !this.isPending(mesh) && mesh.userData['pictureless'] !== true);
         return {
             pieces: pieces.length + pieceModels,
             shadows: this.shadows.count,
             house: this.house !== null,
             sign: this.signMesh !== null,
             signLit: !!this.signMesh && !isUnlit(this.signMesh),
-            lotSigns: this.standingLotSigns().length,
             unlitPieces: pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
@@ -1480,7 +1544,7 @@ export class Camp3dProps {
         };
     }
 
-    /** Is `object` under the props' group (a slot sign's model counts only while its post stands)? */
+    /** Is `object` under the props' group (a model held out of it is not drawn)? */
     private inGroup(object: THREE.Object3D): boolean {
         for (let parent = object.parent; parent; parent = parent.parent) if (parent === this.group) return true;
         return false;
@@ -1529,7 +1593,6 @@ export class Camp3dProps {
         for (let node: THREE.Object3D | null = hit.object; node && node !== this.group; node = node.parent) {
             if (node === this.house && this.houseDoor) return { point: this.houseDoor, piece: null };
             if ((node === this.signStanding || node === this.signMesh) && this.signPoint) return { point: this.signPoint, piece: null };
-            for (const { post, point } of this.lotSigns.values()) if (node === post) return { point, piece: null };
             for (const pickup of this.pickups.values()) {
                 if (node === pickup.object) return { point: plot(pickup.feet), piece: null };
             }
@@ -1545,12 +1608,9 @@ export class Camp3dProps {
         for (const model of this.models) model.removeFromParent();
         this.models.clear();
         this.slots.clear();
-        // A placeholder held out of the group is the props' own to free too,
-        // as is a slot sign taken down (its post, its model already out).
+        // A placeholder held out of the group is the props' own to free too.
         for (const placeholder of this.held) disposeObject(placeholder);
         this.held.clear();
-        for (const { post } of this.lotSigns.values()) if (!post.parent) disposeObject(post);
-        this.lotSigns.clear();
         this.shadows.dispose();
         for (const material of this.petals.values()) material.dispose();
         this.petals.clear();
@@ -1562,6 +1622,9 @@ export class Camp3dProps {
         this.modelRest.clear();
         for (const fire of this.allFires()) fire.dispose();
         this.fires.length = 0;
+        this.flames?.dispose();
+        this.chimney?.dispose();
+        this.fireVfx.dispose();
         this.stands.clear();
         this.pending.clear();
         // A faded model's material copies are the props' own too.
@@ -1603,7 +1666,7 @@ export class Camp3dProps {
      * (a reload) what stands keeps standing until its replacement lands.
      *
      * `into`: what the model stands in, the group itself unless the slot has
-     * a holder of its own (a slot sign's post, which comes and goes).
+     * a holder of its own.
      */
     private swapIn(
         slot: string | readonly string[],
@@ -1623,7 +1686,11 @@ export class Camp3dProps {
         }
         const standBack = () => {
             this.held.delete(placeholder);
-            if (parent && !this.disposed && wanted() && !placeholder.parent) parent.add(placeholder);
+            if (parent && !this.disposed && wanted() && !placeholder.parent) {
+                parent.add(placeholder);
+                // What stands again stands on its blob (`footprints`).
+                this.layBlobs();
+            }
         };
         const asked = this.loadFirst(models, ids, placeholder).then(
             ({ id, model: loaded }) => {
@@ -1651,7 +1718,8 @@ export class Camp3dProps {
                 // What stands: the model, or the holder its place stood it in (a `fitted` row's).
                 const model = place(loaded) ?? loaded;
                 if (model !== loaded) {
-                    model.userData = { ...userData };
+                    // The holder keeps what its stand recorded on it (its base, `home3dModelBlob`).
+                    model.userData = { ...model.userData, ...userData };
                     model.name = loaded.name;
                 }
                 into.add(model);
@@ -1662,6 +1730,8 @@ export class Camp3dProps {
                 this.takeDown(placeholder);
                 this.standingCache = null;
                 if (yardPiece) this.seatSurfaceModels();
+                // Its blob moves under the model, whatever it stands for (`footprints`).
+                this.layBlobs();
                 const instanceId: unknown = model.userData['instanceId'];
                 // A piece faded as its model comes fades its model.
                 if (yardPiece && typeof instanceId === 'string' && this.fadedPieces.has(instanceId)) this.showPiece(instanceId);
@@ -1787,7 +1857,7 @@ export class Camp3dProps {
                     // The blob follows the picture's own width.
                     const blob = mesh.userData['blob'] as Camp3dPickup | undefined;
                     if (blob) {
-                        blob.blobWidth = mesh.scale.x * CONTACT_WIDTH;
+                        blob.cardWidth = mesh.scale.x;
                         this.layBlobs();
                     }
                 }

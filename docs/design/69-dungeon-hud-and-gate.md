@@ -50,9 +50,60 @@ each member is).
 
 ### The two references
 
-| HUD (`assets/ref-dungeon-hud.png`) | Gate (`assets/ref-dungeon-gate.png`) |
-|---|---|
-| ![The in-dungeon HUD the owner wants ours to resemble](assets/ref-dungeon-hud.png) | ![The "Set Out Exploring" Dungeon Gate the owner wants](assets/ref-dungeon-gate.png) |
+The owner supplied two screenshots on 2026-11-03. Where they came from was
+not recorded, so they were treated as third-party and taken out of the
+repository on 2026-11-25 (epic 74). This is what they showed, as layout
+only. Later sections say "the HUD reference" and "the gate reference" for
+these two descriptions.
+
+**The HUD reference** (a wide desktop frame, a dungeon floor filling it):
+
+- *Top left:* a small leader card. The portrait, the name, a level pill, one
+  HP bar and `HP / max`, with a chevron tab under it that folds the team.
+- *Top center:* one pill, `Floor 1/3 · Turn 44`.
+- *Top right:* the minimap in its own dark panel, explored rooms and
+  corridors only.
+- *Bottom left:* the message log, five lines, newest at the bottom with a
+  caret beside it, Pokémon names bold, with a fold chevron above its top
+  edge.
+- *Bottom center to right:* one bar along the bottom edge. From left to
+  right: a round portrait with an HP ring and `HP / max` under it; the
+  name, a level pill and a status pill (Poisoned); EXP and Belly as two
+  thin labeled bars with their values; four move cards (a number badge,
+  the move name, a type pill, the target such as Front or Self, the
+  category and power, `PP / max`, and a row of PP pips), the fourth slot
+  empty; then a 4×2 grid of quick item slots; and at the far right two
+  round buttons, the bag and a menu.
+- *Above the bar's left end:* four small round icon buttons (map, view,
+  team, target).
+- *Above the bar's right end:* a requests card, `REQUESTS 0/3`, with its
+  key hint and one line of text.
+
+**The gate reference** (a large centered pane over the dimmed town):
+
+- *Header:* a compass icon, the title "Set Out Exploring" and a one-line
+  subtitle; on the right a difficulty switch (Easy, Normal, Hard, with a
+  short caption beside it), a "Requests taken 0/3" counter and a round
+  close button.
+- *Left rail:* category tiles with an icon, a name and a one-line status
+  (Featured "Pick up here", Story "Chapter 1", Free Exploration, Sanctuaries
+  and Spin-offs "Coming soon", Events "Open"), and a filter box at the
+  bottom ("Places with notices").
+- *Middle list:* grouped rows (Featured, Requests on the board, Coming
+  soon), each row a thumbnail or portrait, a small colored kicker
+  (Continue the story, Event, the sanctuary's owner), the place name, a
+  meta line (chapter, floors, level range) and a pill on the right (a
+  notice count, Ongoing, Coming soon). Locked rows show a padlock.
+- *Right detail pane:* a banner of the place with a category tag and a
+  "Current chapter" tag, the place name large and its chapter line; three
+  stat tiles (floors, wild level range, team level cap); "Local wildlife"
+  as portrait rows by rarity (Common, Uncommon, then Rares and Very rare
+  shown as "?"); flag chips (Recruiting possible, a Monster House may be
+  here, the story moves on when you clear it); and "Requests for this
+  place" as rows with their state on the right.
+- *Footer:* "Setting out" with the bag state and one line on what fainting
+  costs, the team as small portrait cards, and on the right a Play
+  Together button beside the large primary button (Leave).
 
 They are references for **layout and information density**, not art to copy
 pixel for pixel. Our panel family (`--dhud-*`, `_dungeon-hud-chrome.scss`),
@@ -153,7 +204,7 @@ rail's buttons and the open chat log.
 
 ## §3 The HUD: layout, region by region
 
-Mapped to `assets/ref-dungeon-hud.png`, as revised after the owner's
+Mapped to the HUD reference (§0), as revised after the owner's
 2026-11-03 playtest (the "2026-11-03 pass" notes below) and again after
 the 2026-11-04 playtest ("round 2" notes, which win where the two differ).
 Lengths are design-space px (1920×1080) unless a piece is a canvas sibling
@@ -399,7 +450,7 @@ other prefs.
 
 ## §4 The Dungeon Gate: layout, region by region
 
-Mapped to `assets/ref-dungeon-gate.png`. The gate becomes a **CDK pane
+Mapped to the gate reference (§0). The gate becomes a **CDK pane
 through `DialogService`**, chromed by `PmdDialogFrameComponent`, so it is in
 *screen space, zoomed* (§7): author real px.
 
@@ -834,7 +885,7 @@ never disagree. In a shared run, peers are on your floor by construction; the
 location line shows only when it differs ("on B5F", "in town").
 
 The Zosma world presence strips `floor` and `hp`
-(`libs/pmd-contracts/src/world.ts:90-110`); strangers keep that rule. The new
+(`libs/pmd-shared/pmd-contracts/src/world.ts:90-110`); strangers keep that rule. The new
 fields are party-room only.
 
 ### 8.2 Region icons (Owner: "distinguishable icons/animated svgs … where its used")
@@ -911,7 +962,7 @@ foregrounded is an art ticket for later (§11 G7).
 | Story quests per dungeon | `features/story/config/story-quests.ts:14-35`, `availableStoryQuests` `:487` |
 | Story beats homed in a dungeon | `StoryBeatDef.home` `features/story/lib/campaign.ts:43-87`; Act 1 anchors `campaigns/act1.campaign.ts:69-149`; `StoryStateService.hasBeat` `:136` |
 | Regions, threads, placements, gates | `regions.config.ts:63-118`, `:133`, `:288`, `:545`; `ProgressionService` `progression.service.ts:65-101` |
-| Raid, Pit | `RAID_SCHEDULE` `libs/pmd-contracts/src/raid-gen.ts:65`; `RaidScheduleService.current` `:54`; `raid-config.ts:51-101`; `pit-config.ts:18-50` |
+| Raid, Pit | `RAID_SCHEDULE` `libs/pmd-shared/pmd-contracts/src/raid-gen.ts:65`; `RaidScheduleService.current` `:54`; `raid-config.ts:51-101`; `pit-config.ts:18-50` |
 | Base camps | `camps.config.ts:33-125`; `habitatOf` `shared/lib/camp-housing/camp-housing.ts:71`; doc 65 §5 |
 | Portraits | `loadSpeciesPortraitUrl`/`loadSpeciesArt` `shared/lib/portraits/species-portrait.ts:67,76`; `PortraitLoaderService` `portrait-loader.service.ts:33` (URL shape `:53-57`); `SpeciesArtCache` `species-art-cache.ts:21`; `app-pokemon-icon` |
 | Moves | `PMDMove` `shared/lib/pokemon-data/pmd-types.ts:4-46`; `moveDetails` `pmd-move-adapter.ts:251-282`; range keys `move-details.component.ts:8,11` |
@@ -1006,7 +1057,7 @@ where.
 
 | # | Ticket | Touches | Depends |
 |---|---|---|---|
-| G1 | **Built 2026-11-03.** The square's gate (`hub-world.scene.ts` `openDungeonSelect`) now calls `WorldMapService.openGate()`, which opens Set Out Exploring; the doc 41 map stays one press inside it (header **World map** button, `data-set-out-world-map`) and `open()`/`close()` are unchanged. Row builders extracted to `dungeon-select-dialog/gate-rows.ts` and the entry facts to `gate-info.ts`; the old dialog uses both, its specs unchanged. Breakpoints follow the pane's own width (`setOutLayoutFor`: wide ≥1100 is three columns with a vertical rail, medium ≥700 puts the rail on top, narrow pages list then detail). `PmdTabStrip` gained `orientation="vertical"` (Up/Down, Home/End) and a per-tab state line. Deviations: tabs are partial. Free Exploration (the default) is today's region list; Raids already lists the Pit and the weekly raid (a head start on G6); Featured, Story and Events show a `role=status` empty state; Regions is hidden until R2. The header [M] count (taken / `BOARD.maxAcceptedMissions`, in words for a screen reader) is built here; G4's per-place requests and filter are not. The list's thumbnail slot keeps the index glyph (TODO(G7)). Follow-up outside these files: `libs/pmd-capture`'s `openGateMap` expects the map straight off the door, so `e2e/helpers/boot.ts` wraps it locally (open the gate, press World map); the lib's copy should learn that step. e2e not run | `features/dungeon/ui/dialog/set-out-dialog/**` (new), `dungeon-select-dialog/gate-rows.ts` + `gate-info.ts` (extracted), `features/town/services/world-map.service.ts` (door), `pmd-tab-strip/**`, `e2e/helpers/boot.ts` | — |
+| G1 | **Built 2026-11-03.** The square's gate (`hub-world.scene.ts` `openDungeonSelect`) now calls `WorldMapService.openGate()`, which opens Set Out Exploring; the doc 41 map stays one press inside it (header **World map** button, `data-set-out-world-map`) and `open()`/`close()` are unchanged. Row builders extracted to `dungeon-select-dialog/gate-rows.ts` and the entry facts to `gate-info.ts`; the old dialog uses both, its specs unchanged. Breakpoints follow the pane's own width (`setOutLayoutFor`: wide ≥1100 is three columns with a vertical rail, medium ≥700 puts the rail on top, narrow pages list then detail). `PmdTabStrip` gained `orientation="vertical"` (Up/Down, Home/End) and a per-tab state line. Deviations: tabs are partial. Free Exploration (the default) is today's region list; Raids already lists the Pit and the weekly raid (a head start on G6); Featured, Story and Events show a `role=status` empty state; Regions is hidden until R2. The header [M] count (taken / `BOARD.maxAcceptedMissions`, in words for a screen reader) is built here; G4's per-place requests and filter are not. The list's thumbnail slot keeps the index glyph (TODO(G7)). Follow-up outside these files: `libs/pmd-shared/pmd-capture`'s `openGateMap` expects the map straight off the door, so `e2e/helpers/boot.ts` wraps it locally (open the gate, press World map); the lib's copy should learn that step. e2e not run | `features/dungeon/ui/dialog/set-out-dialog/**` (new), `dungeon-select-dialog/gate-rows.ts` + `gate-info.ts` (extracted), `features/town/services/world-map.service.ts` (door), `pmd-tab-strip/**`, `e2e/helpers/boot.ts` | — |
 | G2 | **Built 2026-11-03.** Pure model `gateDetail()` (every word decided there, spec'd) + presentational `app-set-out-detail`: banner (kickers Story/Cleared/New/Trials/Raid/Locked, title, region + band subtitle, F5's `app-region-icon` at 48px, decorative), the old pane's facts as tiles plus a level-cap tile that always states an answer (cap / possible cap online / none), flag chips (recruit, recruit-boss, recruit-none, Monster Houses, Story), story quests with their take button, rules and the party-cap note. Selecting a row updates it; choosing arms it. A shut door shows `???` and its reason only. Deviations: Wildlife is G3, requests are G4; no placeholders left for them. The Story flag reads `playableStoryCampaigns` beats homed in the dungeon (`dungeonBeatHomes`) that the save has not played | `set-out-dialog/detail/**` | G1 |
 | G3 | **Built 2026-11-03.** Pure `gateWildlife()` / `revealTiers()` (`detail/wildlife.ts`, spec'd): common and uncommon always show; rare and very rare are ONE "?" tile per tier until the local player's first clear (`ProgressService.isCleared`), so neither species nor count leaks; empty tiers are left out; the Pit gets a sentence (its wildlife changes every five floors), the raid reads its source dungeon. `app-set-out-wildlife` loads faces with a `resource()` keyed on the dungeon, four at a time, stopping between batches when the selection changes; tiles (`app-wildlife-tile`) are named skeletons (shimmer off under reduced motion) until the face lands, one list per tier named by its label. Deviation: faces go through `SpeciesArtCache` (gained `has()`), not a new cache | `set-out-dialog/detail/wildlife.ts`, `wildlife-tile.component.ts`, `set-out-wildlife.component.ts` (new), `species-art-note/species-art-cache.ts` | G2, F1 |
 | G4 | **Built 2026-11-03.** `placeRequests()` / `requestCounts()` (`detail/place-requests.ts`, spec'd): a place's taken requests first (by doc id, the board's Accepted row id), then today's untaken notices, each a button whose name says title, floor, difficulty, state in words and that it opens the board; pressing it opens the bulletin board on that tab with the cursor on that posting (new optional `BulletinBoardDialogData`; the board's one-shot cursor move is an `afterRenderEffect`). Rows carry a "N on the board" chip. The rail's "Places with notices" filter (Story and Free Exploration) is an `aria-pressed` toggle remembered per device (`gate-prefs.ts`, guarded storage). Deviations: the board is the day's seeded `generateDailyBoard(serverClock.gameDay())`, the board's own offline source, rather than a new board-service read; a toggle button stands in for a checkbox (ngx-ui has no checkbox primitive) | `set-out-dialog/**`, `bulletin-board-dialog.component.ts` (`DIALOG_DATA`) | G2 |
@@ -1020,7 +1071,7 @@ where.
 
 | # | Ticket | Touches | Depends |
 |---|---|---|---|
-| R1 | **Built 2026-11-03** (dialog half; HUD cards adopt it in H5). Presence `dungeonId?`/`placeKey?` (party room only, not in `WORLD_PRESENCE_KEYS`: no `libs/pmd-contracts` change) + `parse.ts` slug validator (sender checks it too, since a refused field drops the whole heartbeat) + `locationLabelFor` (`features/multiplayer/lib/location-label.ts`) used by the party status dialog. The dungeon scene sends `dungeonId`; nothing sends `placeKey` until region maps exist (D7) | `features/multiplayer/services/party-session.service.ts`, `features/multiplayer/lib/parse.ts`, `features/multiplayer/lib/party-status.ts`, `party-status-dialog.component.ts` | — |
+| R1 | **Built 2026-11-03** (dialog half; HUD cards adopt it in H5). Presence `dungeonId?`/`placeKey?` (party room only, not in `WORLD_PRESENCE_KEYS`: no `libs/pmd-shared/pmd-contracts` change) + `parse.ts` slug validator (sender checks it too, since a refused field drops the whole heartbeat) + `locationLabelFor` (`features/multiplayer/lib/location-label.ts`) used by the party status dialog. The dungeon scene sends `dungeonId`; nothing sends `placeKey` until region maps exist (D7) | `features/multiplayer/services/party-session.service.ts`, `features/multiplayer/lib/parse.ts`, `features/multiplayer/lib/party-status.ts`, `party-status-dialog.component.ts` | — |
 | R2 | **Built 2026-11-03** (dormant: no region has a map yet). `RegionDef.mapSceneKey?`; the Regions tab exists only once a region sets one. Each region row's detail offers **Visit [region]** (primary, pad Y) only for an open region with a map, absent otherwise, and **Enter a dungeon**, which jumps to the region in Free Exploration; a shut region shows its reason. Visit closes the gate with `{ kind: 'visit', regionId, sceneKey }` and the square transitions to that scene (curtain titled by the region, R4). `DistrictDescriptor.placeKey?` is sent as presence `placeKey`, so a region map built on `DistrictScene` places its party members. Deviations: activating a region row moves focus to its actions rather than arming it; world map nodes keep their own region panel, Visit lives on the gate | `set-out-dialog/**`, `regions.config.ts`, `world-map.service.ts`, `hub-world.scene.ts`, `district-descriptor.ts`, `district.scene.ts` (one line) | G1, F5, D7 |
 | R3 | **Built 2026-11-03.** Pure `storyLayer()` (spec'd) + `app-story-route-layer` in the stage's own transform, between the painting and the node buttons: each drawn act's road node to node (Act 1 from the square; an unwritten act draws nothing), an act banner with required met/needed over its first region, a beacon on each region where a scene waits (bright in the current act, still under reduced motion), and a flag per party member (their dungeon's region, the Pit or raid node, a region map's region, else the square). The art is `aria-hidden`; its facts are a polite live summary line and a sentence added to each node's accessible name. The map gains an `aria-pressed` **Story** toggle; the gate's Story tab opens the map with it on (`WorldMapService.layer`). Data (`StoryRouteStateService`, the party) is fetched only when the layer is first shown | `world-map-overlay.component.ts`, `overlays/world-map/story-layer.ts` + `story-route-layer.component.ts` (new), `features/story/services/story-route-state.service.ts` (new), `world-map.service.ts` | G5, R1, F5 |
 | R4 | **Built 2026-11-03.** World map nodes draw the animated `app-region-icon` (48, doubled to the old 96 emblem; a shut node grays it with the old filter); the PNG emblems are no longer fetched or waited on (`WorldMapArtService`), and `emblemKey` is typed `RegionIconId`. Party status: a 16px icon beside each member's location (`locationRegionIcon`: dungeon region, Pit, raid, region map; none in town). Loading curtain: `LoadingTitle.regionId?` draws a 48px icon over the card, set for a dungeon floor (`dungeonCardRegion`, by the floor card's dungeon name, so `dungeon.scene.ts` is untouched) and for a region map. All decorative beside words. Deviation: subregion drill-down is later, as briefed | `world-map-overlay.component.ts`, `world-map-art.service.ts`, `world-map.config.ts`, `party-status-dialog.component.ts`, `scene-loading-curtain.component.ts`, `scene-loading.service.ts`, `loading-titles.ts`, `dungeon-floor-entry.service.ts`, `location-label.ts` | F5 |

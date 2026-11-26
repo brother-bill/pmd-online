@@ -301,6 +301,99 @@ describe('StageSetCamera — cinematic', () => {
     });
 });
 
+describe('StageSetCamera — the opening shot (owner 2026-11-24: the camp opens on the home)', () => {
+    const shot = { x: 4, z: -3, dist: 12 };
+
+    it('cuts to its pivot and distance on the next step, with no ease, and holds them against the follow', () => {
+        const cam = camera({ at: { x: 0, z: 0 } });
+        cam.openOn(shot);
+        expect(cam.inOpening).toBe(true);
+        expect(cam.step(FRAME, { x: 0, z: 0 }).dist).toBe(12);
+        expect(cam.pivot).toEqual({ x: 4, z: -3 });
+        run(cam, 2, { x: 0, z: 0 });
+        expect(cam.pivot).toEqual({ x: 4, z: -3 });
+        // The player's own framing is untouched underneath.
+        expect(cam.goal.dist).toBe(C.startDistance);
+    });
+
+    it('clamps its distance, and refuses a shot that is not finite or comes under a cinematic', () => {
+        const far = camera();
+        far.openOn({ x: 0, z: 0, dist: 1000 });
+        expect(far.step(0, null).dist).toBe(C.maxDistance);
+        const bad = camera();
+        bad.openOn({ x: Number.NaN, z: 0, dist: 10 });
+        expect(bad.inOpening).toBe(false);
+        const scripted = camera();
+        scripted.cinematic({ x: 1, z: 1 });
+        scripted.openOn(shot);
+        expect(scripted.inOpening).toBe(false);
+    });
+
+    it('endOpening eases back to the follow target and the player distance', () => {
+        const cam = camera({ at: { x: 0, z: 0 } });
+        cam.openOn(shot);
+        cam.step(FRAME, { x: 0, z: 0 });
+        cam.endOpening();
+        expect(cam.inOpening).toBe(false);
+        const mid = cam.step(FRAME, { x: 0, z: 0 });
+        expect(mid.dist).toBeLessThan(12);
+        expect(mid.dist).toBeGreaterThan(C.startDistance);
+        const pose = run(cam, 3, { x: 0, z: 0 });
+        expect(pose.dist).toBeCloseTo(C.startDistance, 3);
+        expect(cam.pivot.x).toBeCloseTo(0, 2);
+        expect(cam.pivot.z).toBeCloseTo(0, 2);
+        expect(cam.isReleasing).toBe(false);
+    });
+
+    it('a zoom or a turn ends it from the picture on screen: the shot\'s distance becomes the player\'s', () => {
+        const zoomed = camera();
+        zoomed.openOn(shot);
+        zoomed.zoomStep(1);
+        expect(zoomed.inOpening).toBe(false);
+        expect(zoomed.goal.dist).toBe(Math.min(C.maxDistance, 12 + C.zoomPerPress));
+        const turned = camera();
+        turned.openOn(shot);
+        turned.turn(1);
+        expect(turned.inOpening).toBe(false);
+        expect(turned.goal.dist).toBe(12);
+        expect(turned.stop).toBe(2);
+    });
+
+    it('recentre, fitTo and zoomTo end it on their own distance', () => {
+        for (const end of [(c: StageSetCamera) => c.recentre(), (c: StageSetCamera) => c.fitTo(5), (c: StageSetCamera) => c.zoomTo(5)]) {
+            const cam = camera();
+            cam.openOn(shot);
+            end(cam);
+            expect(cam.inOpening).toBe(false);
+            expect(cam.goal.dist).not.toBe(12);
+        }
+    });
+
+    it('a cinematic takes over from it, and the director\'s release with none running leaves it standing', () => {
+        const kept = camera();
+        kept.openOn(shot);
+        kept.release();
+        expect(kept.inOpening).toBe(true);
+        const cam = camera({ at: { x: 0, z: 0 } });
+        cam.openOn(shot);
+        cam.cinematic({ x: 9, z: 9 });
+        expect(cam.inOpening).toBe(false);
+        expect(cam.inCinematic).toBe(true);
+        cam.release();
+        run(cam, 3, { x: 0, z: 0 });
+        expect(cam.pivot.x).toBeCloseTo(0, 2);
+    });
+
+    it('reduced motion snaps its end', () => {
+        const cam = camera({ reducedMotion: true, at: { x: 0, z: 0 } });
+        cam.openOn(shot);
+        cam.step(FRAME, { x: 0, z: 0 });
+        cam.endOpening();
+        expect(cam.step(FRAME, { x: 0, z: 0 }).dist).toBe(C.startDistance);
+        expect(cam.pivot).toEqual({ x: 0, z: 0 });
+    });
+});
+
 describe('StageSetCamera — reduced motion snaps every ease', () => {
     it('snaps a turn, the zoom and the follow on the next step', () => {
         const cam = camera({ reducedMotion: true });

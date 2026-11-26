@@ -230,6 +230,8 @@ export class KitchenSession {
     private sentLog: SentRecord[] = [];
     private myDir: KitchenDir = 0;
     private lastSentDir: KitchenDir = 0;
+    /** The facing that last went out beside `lastSentDir` (`mv.f`), when it was not the direction itself. */
+    private lastSentFace: KitchenDir | undefined;
     private readonly localRunner: KitchenRunner;
     private localTick = 0;
     private readonly dirHistory: KitchenDir[] = new Array(DIR_HISTORY).fill(0);
@@ -430,15 +432,21 @@ export class KitchenSession {
     // ─── own input ───
 
     /**
-     * The held direction, every frame. Only a CHANGE goes on the wire (`mv`
-     * is superseded), but every local tick remembers it for prediction.
+     * The held direction, every frame, and the way the chef faces while
+     * walking it (`face`, the move filter's `steerFacing`; it rides as `mv.f`
+     * only when it is not `d`). Only a CHANGE goes on the wire (`mv` is
+     * superseded), but every local tick remembers the direction for
+     * prediction.
      */
-    move(d: KitchenDir): void {
+    move(d: KitchenDir, face: KitchenDir = d): void {
         this.myDir = d;
-        if (d === this.lastSentDir) return;
-        this.lastSentDir = d;
+        // A stop carries the facing too: it supersedes a turn sent in the same tick.
+        const f = face !== 0 && face !== d ? face : undefined;
+        if (d === this.lastSentDir && f === this.lastSentFace) return;
         const pos = this.ownChef();
-        this.submit({ kind: 'mv', d, x: Math.max(0, Math.round(pos?.x ?? 0)), y: Math.max(0, Math.round(pos?.y ?? 0)) });
+        const x = Math.max(0, Math.round(pos?.x ?? 0));
+        const y = Math.max(0, Math.round(pos?.y ?? 0));
+        this.submit(f === undefined ? { kind: 'mv', d, x, y } : { kind: 'mv', d, x, y, f });
     }
 
     interact(c: number): void {
@@ -485,6 +493,7 @@ export class KitchenSession {
         if (intent.kind === 'mv') {
             this.sentAtTick.set(entry.seq, this.localTick);
             this.lastSentDir = intent.d;
+            this.lastSentFace = intent.f;
             // A press that is not the scene's own (a bot, the test API) is
             // still where our chef is heading: predict from it.
             this.myDir = intent.d;

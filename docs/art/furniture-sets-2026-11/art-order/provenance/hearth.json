@@ -1,0 +1,247 @@
+{
+  "_doc": "Provenance of the set's NEW models and 2D sheets, for the credit rows. Models: Tripo3D task ids, the master used, its fix, tier triangle counts and the desktop tier sha256; every master was palette-baked to the set materials before tiers were derived. Sheets: one PixelLab batch.",
+  "models": {
+    "hearth_chimney_hood": {
+      "redrawTaskId": "fae96d3b-1972-454d-b85b-37a703cfe5d8",
+      "masterTaskId": "26b1c5c2-bd3f-4018-9104-4df868e598b4",
+      "faceLimit": 12000,
+      "masterFile": "hearth_chimney_hood.glb",
+      "masterTriangles": 11063,
+      "fix": "yawed -90 (front turned from +X to +Z); back flattened at z=0 (cut to its front half); depth scaled 0.68",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11063,
+        "high": 11063
+      },
+      "desktopSha256": "f7698a9e72ffcbac814d1ceb05ba12ab56ef88d257dc55d66d9c3aa736ce7f37",
+      "small": false
+    },
+    "hearth_sink": {
+      "redrawTaskId": "6ec64138-fe2a-4816-98c9-d593b333d6bf",
+      "masterTaskId": "eabe8112-c25a-4d9d-98d4-6bb5f47098f5",
+      "faceLimit": 12000,
+      "masterFile": "hearth_sink.glb",
+      "masterTriangles": 11006,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1.4,0.88,1 (width 1.4, height 0.88)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11006,
+        "high": 11006
+      },
+      "desktopSha256": "f0e1706b9e7b806b23fb7b96ebba15182ea986081ebd100ee2b4132e54604004",
+      "small": false
+    },
+    "hearth_counter_drawers": {
+      "redrawTaskId": "aca0a07d-5b6d-405a-a6fd-845104498fb0",
+      "masterTaskId": "2d28929a-feee-453a-89cd-0ca9bdbde7ad",
+      "faceLimit": 10000,
+      "masterFile": "hearth_counter_drawers.glb",
+      "masterTriangles": 9579,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9579
+      },
+      "desktopSha256": "814c819ff02724cfc66f8af258c3cd126cf871922570cc3edf291c4979f56147",
+      "small": true
+    },
+    "hearth_counter_corner": {
+      "redrawTaskId": "0e75978f-17d3-41bd-9e47-ab3fe6689da9",
+      "masterTaskId": "f304bcd9-53c9-42d8-a5b3-ec3083d70ccc",
+      "faceLimit": 10000,
+      "masterFile": "hearth_counter_corner.glb",
+      "masterTriangles": 8890,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1312,
+        "desktop": 4500,
+        "high": 8890
+      },
+      "desktopSha256": "07c527d4c706b32d1a311535ee57fe63bffd6bcf8b8c7b1f2cc4e064cfb4f167",
+      "small": true
+    },
+    "hearth_work_table": {
+      "redrawTaskId": "c3e654f3-f3e4-4378-9501-0e47c64117a3",
+      "masterTaskId": "1d9c4051-94e9-4d6e-bfa2-cbb3db6f0d84",
+      "faceLimit": 12000,
+      "masterFile": "hearth_work_table.glb",
+      "masterTriangles": 9760,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1.2,0.85,1 (width 1.2, height 0.85)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 9760,
+        "high": 9760
+      },
+      "desktopSha256": "283525f8b0251bd6db17d59e29862ce1cbd55a73d8ce250cf54f10d94d8f1a61",
+      "small": false
+    },
+    "hearth_cupboard": {
+      "redrawTaskId": "9f21d057-b02d-4583-941f-905e5f399751",
+      "masterTaskId": "54f6e570-ab29-438a-8442-64c0e7566b8d",
+      "faceLimit": 10000,
+      "masterFile": "hearth_cupboard.glb",
+      "masterTriangles": 8416,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1204,
+        "desktop": 4684,
+        "high": 8416
+      },
+      "desktopSha256": "838df371d9b5ccba3fe87c9ff31bc8a62a66518ee65bffcc19e3c22652f5011f",
+      "small": true
+    },
+    "hearth_wall_cabinet": {
+      "redrawTaskId": "b223b2e9-0390-408f-9041-8cf27bf2c616",
+      "masterTaskId": "677c3928-9ed9-417b-9690-0d47cbe11c43",
+      "faceLimit": 12000,
+      "masterFile": "hearth_wall_cabinet.glb",
+      "masterTriangles": 10573,
+      "fix": "yawed -90 (front turned from +X to +Z); depth scaled 0.61",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 10573,
+        "high": 10573
+      },
+      "desktopSha256": "eeb4017a2691d6ff8bb3f61ff1616d43b4af1b478a6241ece183e4f327c62b43",
+      "small": false
+    },
+    "hearth_spice_shelf": {
+      "redrawTaskId": "7784263a-38c1-4687-8a6e-271194421dae",
+      "masterTaskId": "3fe15662-bd61-4079-bf29-f1345b53f852",
+      "faceLimit": 10000,
+      "masterFile": "hearth_spice_shelf.glb",
+      "masterTriangles": 9234,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1214,
+        "desktop": 4500,
+        "high": 9234
+      },
+      "desktopSha256": "816dc6f190d9e7f8d9841e85511b07fb03fe20c2c6a570db84e704a1c8c67e79",
+      "small": true
+    },
+    "hearth_pot_rack": {
+      "redrawTaskId": "c3e75a9f-6856-4d6f-a5e7-552e0ce6dc67",
+      "masterTaskId": "820b46ce-f755-481e-bbd3-206b6c9c8798",
+      "faceLimit": 12000,
+      "masterFile": "hearth_pot_rack.glb",
+      "masterTriangles": 11208,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1,0.82,0.65 (height 0.82, depth 0.65)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11208,
+        "high": 11208
+      },
+      "desktopSha256": "84480eb5bcb248ad5581cbbe54c52649aa38561b427eb6c702327b8171114909",
+      "small": false
+    },
+    "hearth_chair": {
+      "redrawTaskId": "c1ccce1f-9207-4d9e-a5f6-5d4b5a3f2fb0",
+      "masterTaskId": "f46ab32e-def6-4b20-b73d-bbf2dde80ddf",
+      "faceLimit": 10000,
+      "masterFile": "hearth_chair.glb",
+      "masterTriangles": 9438,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4499,
+        "high": 9438
+      },
+      "desktopSha256": "33e4c4dd3e1dfbc2952fdb9a7231110acb9bed1f6ad50599e8167d494d013c3c",
+      "small": true
+    },
+    "hearth_hanging_lamp": {
+      "redrawTaskId": "017db787-435e-4cae-9a00-772c2c50669f",
+      "masterTaskId": "112658c6-ac18-42cf-9743-8f3379f349a0",
+      "faceLimit": 10000,
+      "masterFile": "hearth_hanging_lamp.glb",
+      "masterTriangles": 9243,
+      "fix": "yawed 180 (front turned from -Z to +Z); depth scaled 0.75",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9243
+      },
+      "desktopSha256": "cb9648b2cf981c118ef90a3cf8082178b1c6d6d6fb0a78431f581893d040e7b8",
+      "small": true
+    },
+    "hearth_cutting_board": {
+      "redrawTaskId": "f74198a1-d639-4445-a0fd-ebd7ac9ed46d",
+      "masterTaskId": "a5414831-55a4-492a-9402-5e01523c2a99",
+      "faceLimit": 10000,
+      "masterFile": "hearth_cutting_board.glb",
+      "masterTriangles": 9884,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9884
+      },
+      "desktopSha256": "036f89569ff58729e6b2769799c3c4a30c399c5d37600dd6d67dcda1d70e9310",
+      "small": true
+    },
+    "hearth_crock_set": {
+      "redrawTaskId": "ea264647-df02-47d1-9586-0d01abb2e226",
+      "masterTaskId": "5d4112e2-1738-456f-9813-c72357cc367c",
+      "faceLimit": 10000,
+      "masterFile": "hearth_crock_set-v2.glb",
+      "masterTriangles": 9512,
+      "fix": "yawed -90 (front turned from +X to +Z); height scaled 1.2",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4567,
+        "high": 9512
+      },
+      "desktopSha256": "7844482d53b1020ab52ad9112314cc01a8b6e7cea042db529af51f10239bee49",
+      "small": true
+    }
+  },
+  "sheets2d": {
+    "date": "2026-11-24",
+    "tool": "PixelLab create_image_pro (style image: the piece's styleRef sheet; reference image: a render of the approved model, or the set board crop for a flat piece; palette locked to the set materials; outline #3a2115), then palette snap and hand cleanup; some pieces drawn by hand in code where the generator failed",
+    "count": 14,
+    "keys": [
+      "objects/Hearth_Chimney_Hood.None.png",
+      "objects/Hearth_Sink.None.png",
+      "objects/Hearth_Counter_Drawers.None.png",
+      "objects/Hearth_Counter_Corner.None.png",
+      "objects/Hearth_Work_Table.None.png",
+      "objects/Hearth_Cupboard.None.png",
+      "objects/Hearth_Wall_Cabinet.None.png",
+      "objects/Hearth_Spice_Shelf.None.png",
+      "objects/Hearth_Pot_Rack.None.png",
+      "objects/Hearth_Chair.None.png",
+      "objects/Hearth_Hanging_Lamp.None.png",
+      "objects/Hearth_Rag_Rug.None.png",
+      "objects/Hearth_Cutting_Board.None.png",
+      "objects/Hearth_Crock_Set.None.png"
+    ]
+  }
+}

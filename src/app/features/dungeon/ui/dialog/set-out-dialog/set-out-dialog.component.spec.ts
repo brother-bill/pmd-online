@@ -12,6 +12,8 @@ import { PartyInviteService, type PartyInviteOutcome } from '../../../../multipl
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
+import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../services/dungeon-spawn-tables.service';
+import { DUNGEON_SPAWN_TABLES } from '../../../config/dungeon-spawn-tables.generated';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
@@ -84,6 +86,10 @@ describe('SetOutDialogComponent', () => {
     let jirachiWeek: JirachiWeekState | null = null;
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
+    /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
+    const spawnTables = signal<DungeonSpawnTables | null>(DUNGEON_SPAWN_TABLES);
+    let loadSpawnTables: () => Promise<DungeonSpawnTables> = async () => DUNGEON_SPAWN_TABLES;
+    const reported = vi.fn();
 
     beforeEach(() => {
         now = OPENED;
@@ -99,6 +105,9 @@ describe('SetOutDialogComponent', () => {
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         outcomes.set(new Map());
+        spawnTables.set(DUNGEON_SPAWN_TABLES);
+        loadSpawnTables = async () => DUNGEON_SPAWN_TABLES;
+        reported.mockClear();
         vi.spyOn(Date, 'now').mockImplementation(() => now);
         const week = {
             weekKey: '2026-W45',
@@ -182,7 +191,14 @@ describe('SetOutDialogComponent', () => {
                     },
                 },
                 { provide: PartyInviteService, useValue: { outcomes } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                {
+                    provide: CrashReportService,
+                    useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) },
+                },
+                {
+                    provide: DungeonSpawnTablesService,
+                    useValue: { tables: spawnTables.asReadonly(), load: () => loadSpawnTables() },
+                },
                 { provide: HANDBOOK, useValue: { openJournal } },
             ],
         });
@@ -760,10 +776,13 @@ describe('SetOutDialogComponent', () => {
         });
 
         it('X is Play Together, and the shoulders cycle the rail', async () => {
-            await openFree();
+            const { ref } = await openFree();
             const opened = vi.spyOn(service, 'open').mockImplementation(() => ({}) as never);
             pad('pmdSetOutPlayTogether', 'down');
-            await vi.waitFor(() => expect(opened).toHaveBeenCalled());
+            // The party dialog is a lazy chunk: wait on its load, not a poll's
+            // clock (a full run took longer than vi.waitFor's second, 2026-11-24).
+            await ref.componentInstance!['playTogetherOpened'];
+            expect(opened).toHaveBeenCalledTimes(1);
             expect((opened.mock.calls[0][0] as { name: string }).name).toContain('PartyDialogComponent');
 
             pad('pmdTabStripNext', 'down');
@@ -898,6 +917,39 @@ describe('SetOutDialogComponent', () => {
             await settle();
             const wildlife = pane().querySelector('app-set-out-wildlife')!;
             expect(wildlife.textContent).toContain(enText('set_out.wildlife.heading'));
+            expect(wildlife.querySelectorAll('.tier').length).toBeGreaterThan(0);
+        });
+
+        it('while the spawn tables load the section says so, then fills in place', async () => {
+            spawnTables.set(null);
+            await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            const wildlife = () => pane().querySelector('app-set-out-wildlife')!;
+            expect(wildlife().textContent).toContain(enText('set_out.wildlife.heading'));
+            expect(wildlife().textContent).toContain(enText('set_out.wildlife.loading'));
+            expect(wildlife().querySelectorAll('.tier')).toHaveLength(0);
+            spawnTables.set(DUNGEON_SPAWN_TABLES);
+            await settle();
+            expect(wildlife().textContent).not.toContain(enText('set_out.wildlife.loading'));
+            expect(wildlife().querySelectorAll('.tier').length).toBeGreaterThan(0);
+        });
+
+        it('a failed load is reported and the section left out, never stuck on loading', async () => {
+            spawnTables.set(null);
+            const failure = new Error('chunk failed');
+            loadSpawnTables = () => Promise.reject(failure);
+            await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            expect(reported).toHaveBeenCalledWith('set-out/spawn-tables', failure);
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            expect(pane().textContent).not.toContain(enText('set_out.wildlife.loading'));
+            expect(pane().textContent).not.toContain(enText('set_out.wildlife.heading'));
         });
     });
 

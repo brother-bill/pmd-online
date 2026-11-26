@@ -78,7 +78,7 @@ server already witnesses or can be made to witness cheaply:
 
 | Origin | Event | Server side today | Change |
 |---|---|---|---|
-| `starter` | The personality quiz's starter (`SaveService.completeQuiz`, `save.service.ts:86`, stamps `heroRosterId`) | none — the quiz is client-only | `POST /pmd/registry/starter { nature, species }` on quiz completion; server validates `species` against the shared quiz result table for `nature` (the pairs already live in the quiz config; move the table to `libs/pmd-contracts`), mints one row. **Retakes** (doc 08 §6, unlimited) mint too, capped at **one registered starter per nature** (16) so a retake loop cannot farm the roll |
+| `starter` | The personality quiz's starter (`SaveService.completeQuiz`, `save.service.ts:86`, stamps `heroRosterId`) | none — the quiz is client-only | `POST /pmd/registry/starter { nature, species }` on quiz completion; server validates `species` against the shared quiz result table for `nature` (the pairs already live in the quiz config; move the table to `libs/pmd-shared/pmd-contracts`), mints one row. **Retakes** (doc 08 §6, unlimited) mint too, capped at **one registered starter per nature** (16) so a retake loop cannot farm the roll |
 | `partner` | The partner pick after the first quiz (`recruitPartner`, `:103`, stamps `partnerRosterId`) | none | same route with `kind: 'partner'`; exactly one per account, species validated against `PARTNER_CANDIDATES` (also to contracts) |
 | `raid` | The weekly raid prize (`dungeon.scene.ts:3272-3308`, `hasClaimedRaid`/`markRaidClaimed` on `storyFlags`) | none — the claim is a client flag | the `PmdRaidClaim { user, weekKey }` row doc 24 §2.3 proposes; `POST /pmd/raid/claim` mints the prize Pokémon as a register row (species/shiny per the shared `raid-gen` table for that week — the server rolls shiny itself, `raidShinyChance` moves to the server side of the table) |
 | `vault` | Market buy / parcel accept | doc 24 | the row changes `holder`, never identity |
@@ -102,7 +102,7 @@ _Status: **architecture only** (automated job 3471, #2278). Nothing in this
 section is built, and **every number in it is a design value until ticket 4
 enforces it** — the ticket split, the declared file paths and the decisions
 taken here are in
-[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
+`records/handoffs/wild-recruit-acquisition-protocol.md`.
 This replaces the 2026-09-09 "field report" (`run/start` + `run/end`,
 `PmdRunReport`), which was never built. That design asked the server to
 believe a recruit list posted after the run, anchored on a client
@@ -116,7 +116,7 @@ claiming a shiny on every report. The owner's rule it served still stands:_
 
 #### 3.1.1 What exists today
 
-Read on pmd-online `1b9dc2c1e`, api-time `434be53` and `libs/pmd-contracts`
+Read on pmd-online `1b9dc2c1e`, api-time `434be53` and `libs/pmd-shared/pmd-contracts`
 at superproject `da19f7261` (each is its `origin/main`).
 
 | Piece | Where | State |
@@ -300,7 +300,7 @@ grant from opening a second run.
 
 #### 3.1.8 The catalog
 
-`libs/pmd-contracts/src/acquisition-catalog.generated.ts`, written by a
+`libs/pmd-shared/pmd-contracts/src/acquisition-catalog.generated.ts`, written by a
 pmd-online generator exactly as `EVOLUTION_EDGES` is (`pnpm run
 generate:acquisition-catalog`, with a `--check` in `validate:content`):
 
@@ -553,7 +553,7 @@ and the register learns it from the next synced save: a species that the
 row's species evolves into — forward only, one step or several, along the
 Spring's own edges — moves the row's `species`/`dexNo` to the evolved form,
 with the dex number from the shared table. The edges are
-`EVOLUTION_EDGES` in `libs/pmd-contracts`, generated from the client's
+`EVOLUTION_EDGES` in `libs/pmd-shared/pmd-contracts`, generated from the client's
 `evolutionTargets` (`pnpm run generate:evolution-edges`); `evolution.spec.ts`
 fails when the two disagree. Backwards, across a branch, or off the line is
 still the keyed 400. What was minted stays in `provenance`, which is never
@@ -562,7 +562,7 @@ so a player who evolved a registered Pokémon had **every** save refused —
 boot and checkpoint alike — and the server kept the last save from before it.
 
 **Cap.** `PmdSaveBlobSchema.roster` gets `.max(BALANCE.rosterCap)` (1000) in
-`libs/pmd-contracts`, and the register enforces `count(user, status active)
+`libs/pmd-shared/pmd-contracts`, and the register enforces `count(user, status active)
 ≤ 1000` on every mint (§6).
 
 **Set free.** `POST /pmd/registry/:id/release` — the row goes `released`,
@@ -594,7 +594,7 @@ payload = {
 
 - The server signs with an **Ed25519 private key** held in api-time's env;
   the **public key ships in the client bundle** (`environment.registryPublicKey`)
-  and in `libs/pmd-contracts` so both sides agree on the canonical JSON.
+  and in `libs/pmd-shared/pmd-contracts` so both sides agree on the canonical JSON.
   Verification is `crypto.subtle.verify` in the browser — no library.
 - The dojo lobby (doc 25 §4.3, doc 26 §3's `SeqTable` seats) exchanges
   attestations as part of `dojoStart`. Each peer verifies the signature,
@@ -675,7 +675,7 @@ epic (register, vault, market listings, parcels, home directory) uses the
 same shape, so it is one helper in api-time and one schema in contracts:
 
 ```ts
-// libs/pmd-contracts/src/paging.ts
+// libs/pmd-shared/pmd-contracts/src/paging.ts
 export const PageQuerySchema = z.object({
   cursor: z.string().optional(),                 // opaque: base64(json({ t, id }))
   limit: z.number().int().min(1).max(100).default(50),
@@ -778,22 +778,22 @@ and *who spars*, both of which are online by nature.
 
 ## Definition of done
 
-- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list. The `recruit` origin is the §3.1 acquisition protocol, split into its own tickets (`docs/handoffs/wild-recruit-acquisition-protocol.md`); the field report, `PmdRunReport` and `dungeon-spawn-sets.generated.ts` are withdrawn
+- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list. The `recruit` origin is the §3.1 acquisition protocol, split into its own tickets (`records/handoffs/wild-recruit-acquisition-protocol.md`); the field report, `PmdRunReport` and `dungeon-spawn-sets.generated.ts` are withdrawn
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
 - [x] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection — shipped
-- [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
+- [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-shared/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
 - [x] Seal glyph + "Registered" label on rows, cards, sidebar, ghosts; `vf` presence field — shipped in 73cf1c0a (#24): `shared/components/registered-seal/registered-seal.component.ts` (glyph and word, both states) in `team-management-dialog` rows, `party-sidebar.component.ts` and `party-status-dialog`; hub ghosts append the seal and label when `vf === 1` (`hub-world.scene.ts:1431`); `vf` is on the presence payload (`party-session.service.ts:220,1834`) and set on hub entry (`hub-world.scene.ts:365`)
 - [ ] Doc 24's `PmdVaultPokemon` folded into the register; doc 25's lobby reads attestations
 - [ ] Offline queues for registration and release; airplane-mode e2e (deploy-time)
 
 ## Ticket decomposition
 
-**T7a — Guild Register, server** (app `api-time` + `libs/pmd-contracts`; migration operator-run). Entities, mint routes with shared species tables moved to contracts, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
+**T7a — Guild Register, server** (app `api-time` + `libs/pmd-shared/pmd-contracts`; migration operator-run). Entities, mint routes with shared species tables moved to contracts, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-shared/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
 
 **T7b — Guild Register, client** (app `pmd-online`). Registration calls at quiz/partner/raid with offline queues, seal UI + presence `vf`, cap + refusals + Set free, `RosterQueryStore` + paged dialogs, attestation fetch/verify/cache, lobby check hook for T5b. Touches `core/services/registry/**`, `core/services/save/save.service.ts`, `core/services/database/**`, `features/multiplayer/services/party-session.service.ts`, `features/town/ui/dialog/storage-dialog/**`, `features/dungeon/ui/dialog/team-management-dialog/**`, `shared/components/dialog/pokemon-selector-dialog/**`, `shared/lib/roster/**`, `shared/config/balance.config.ts`, `features/dungeon/scenes/dungeon.scene.ts` (raid claim), `features/story/scenes/personality-quiz/**`, `public/i18n/**`. Depends on T7a.
 
 The wild-recruit acquisition protocol (§3.1) is not part of T7a/T7b: its
 tickets, declared paths and decisions are in
-[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
+`records/handoffs/wild-recruit-acquisition-protocol.md`.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).

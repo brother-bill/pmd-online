@@ -2,7 +2,7 @@
 
 _Status: **design verdict, docs only** (automated job 3492, 2026-10-16). This
 is the architecture half of ticket 8 in
-[the wild-recruit handoff](../handoffs/wild-recruit-acquisition-protocol.md#ticket-8--pond-server-owned-eligibility-architecture-and-the-v1-pin).
+the wild-recruit handoff (`records/handoffs/wild-recruit-acquisition-protocol.md`).
 No source, entity, schema, contract, route, migration, key or configuration
 is changed by it. **Gate:** the root review decides whether any pond
 implementation ticket gets filed. This document recommends that none is._
@@ -21,7 +21,7 @@ removes evidence.
 |---|---|---|
 | `apps/pmd-online` | `b78c62a10` | yes |
 | `apps/api-time` | `e2377dd` | yes (read with `git show origin/main:…`; this worktree does not check it out) |
-| `libs/pmd-contracts` (superproject) | `5c7125b03` (#1008) | yes |
+| `libs/pmd-shared/pmd-contracts` (superproject) | `5c7125b03` (#1008) | yes |
 | `apps/pmd-world` (superproject) | `c1faf7be5` | yes |
 
 Line numbers below are on those commits. A later ticket re-reads them before
@@ -204,7 +204,7 @@ line is already true on `main`, and none of it changes behavior.
    evolution. It cannot be listed, parceled or brought to a spar, which is
    the rule for every unsealed Pokémon (doc 28 §2, §3.1.12).
 3. **Protocol v1 excludes the pond source.** `ACQUISITION_SOURCES` stays
-   `['wild']` (`libs/pmd-contracts/src/acquisition.ts:43`). Adding `'pond'`
+   `['wild']` (`libs/pmd-shared/pmd-contracts/src/acquisition.ts:43`). Adding `'pond'`
    is a protocol bump (`ACQUISITION_PROTOCOL_VERSION`, doc 28 §3.1.15) and
    needs a §6 condition first. `isMintable` does not gain `'pond'`, and no
    route under `/pmd/registry/acquisition/*` accepts a pond request.

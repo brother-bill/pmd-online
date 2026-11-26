@@ -1,5 +1,5 @@
 /**
- * Derive a 3D model's video tiers from its master, and upload them (#3531).
+ * Derive a 3D model's video tiers from its master (#3531).
  *
  * A master is the full-quality GLB (Tripo, about 2M triangles and a 4K or
  * 8K texture; never in the repo). The game never loads it: each view loads
@@ -20,17 +20,18 @@
  *
  * Run (from apps/pmd-online):
  *   pnpm run models:tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only <tier>] [--out <dir>]
- *   pnpm run models:tiers upload [--live]
  *
  * - `<id>` is the model's `MODEL_REGISTRY` id; the row needs `tiered: true`
  *   and, to be fetched at all, `status: 'shipped'` and its credit row.
  * - `--small` takes `GRAPHICS.smallPropScale` of the triangle budget (a
  *   torch, a barrel).
  * - `--out` is the staging folder; absent, the asset pipeline's
- *   `$PMD_ASSETS_HOME/staging/models` (`~/pokemon-assets`, docs/asset-pipeline.md).
- * - `upload` runs the pipeline's `upload.sh models`: a DRY RUN unless
- *   `--live`, and it never deletes a remote file. Writing the CDN is the
- *   operator's call; nothing in CI runs this.
+ *   `$PMD_ASSETS_HOME/staging/models`. `PMD_ASSETS_HOME` is the pipeline
+ *   directory, the folder holding `staging/` and `reports/` (pmd-asset-tools);
+ *   unset, it is the asset checkout's `~/pokemon-assets/pipeline`
+ *   (docs/asset-pipeline.md), never the checkout's root.
+ * - Publishing the staged tiers is the operator's step, in the private
+ *   asset-publishing runbook. Nothing here writes the CDN.
  *
  * The tools are NOT workspace dependencies (sharp is native, and only this
  * operator script needs any of them). Install them once into their own
@@ -43,7 +44,6 @@
  * KTX2 also needs KTX-Software's command line tools on PATH (gltf-transform
  * shells out to them); `--textures webp` needs nothing more.
  */
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -52,6 +52,7 @@ import { pathToFileURL } from 'node:url';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import type { ModelTier } from '../src/app/shared/config/model-registry.ts';
 import { MODEL_TIER_ORDER, parseModelManifest, type ModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
+import { assetBase } from './assets/asset-base.ts';
 
 export type TextureFormat = 'ktx2' | 'webp';
 
@@ -62,12 +63,6 @@ export interface DeriveArgs {
     readonly small: boolean;
     readonly textures: TextureFormat;
     readonly only: ModelTier | null;
-    readonly out: string;
-}
-
-export interface UploadArgs {
-    readonly command: 'upload';
-    readonly live: boolean;
     readonly out: string;
 }
 
@@ -86,15 +81,32 @@ export const SIMPLIFY_SLACK = 1.15;
 /** The slice's unsharp mask, past its sigma: `sharp.sharpen({ sigma, m1, m2 })`. */
 export const UNSHARP = { m1: 0.6, m2: 1.4 } as const;
 
-const ASSETS_HOME = process.env['PMD_ASSETS_HOME'] ?? join(homedir(), 'pokemon-assets');
-export const DEFAULT_OUT = join(ASSETS_HOME, 'staging', 'models');
+/**
+ * The asset pipeline's directory, the folder holding `staging/` and
+ * `reports/`: `PMD_ASSETS_HOME` when set (pmd-asset-tools reads it the same
+ * way), otherwise the asset checkout's `pipeline/` folder. Not the checkout's
+ * root: the pipeline stages under `pipeline/staging`, so staging written
+ * beside it was staging the pipeline never saw.
+ */
+export function assetsHome(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+    const fromEnv = env['PMD_ASSETS_HOME'];
+    return fromEnv ? fromEnv : join(home, 'pokemon-assets', 'pipeline');
+}
+
+export const DEFAULT_OUT = join(assetsHome(), 'staging', 'models');
 const TOOLS = process.env['PMD_MODEL_TOOLS'] ?? join(homedir(), '.cache', 'pmd-model-tools');
-/** The live manifest, the base a first local run builds on so an upload never drops a model. */
-const LIVE_MANIFEST = 'https://assets.tahatime.com/models/manifest.json';
+/**
+ * The asset tree's manifest (`ASSET_BASE_URL`, default the live CDN), the
+ * base a first local run builds on so a publish never drops a model. Read
+ * only when no staged manifest exists, so the spec, which imports this
+ * file, prints nothing.
+ */
+const treeManifestUrl = (): string => `${assetBase({ script: 'derive-model-tiers' })}/models/manifest.json`;
 
 const USAGE = [
     'usage: derive-model-tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only phone|desktop|high] [--out <dir>]',
-    '       derive-model-tiers upload [--live]',
+    '  --out defaults to $PMD_ASSETS_HOME/staging/models, the asset pipeline\'s staging',
+    '  (PMD_ASSETS_HOME unset: ~/pokemon-assets/pipeline/staging/models)',
 ].join('\n');
 
 function isTier(value: string | undefined): value is ModelTier {
@@ -102,18 +114,16 @@ function isTier(value: string | undefined): value is ModelTier {
 }
 
 /** The command line, read strictly: anything it does not know is an error naming the usage. */
-export function parseArgs(argv: readonly string[]): DeriveArgs | UploadArgs {
+export function parseArgs(argv: readonly string[]): DeriveArgs {
     const [command, ...rest] = argv;
     const positional: string[] = [];
     let small = false;
-    let live = false;
     let textures: TextureFormat = 'ktx2';
     let only: ModelTier | null = null;
     let out = DEFAULT_OUT;
     for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--small') small = true;
-        else if (arg === '--live') live = true;
         else if (arg === '--textures') {
             const value = rest[++i];
             if (value !== 'ktx2' && value !== 'webp') throw new Error(`--textures takes ktx2 or webp\n${USAGE}`);
@@ -138,7 +148,6 @@ export function parseArgs(argv: readonly string[]): DeriveArgs | UploadArgs {
         if (!/^[a-z0-9_-]+$/.test(id)) throw new Error(`a model id is lower case, digits, _ and -: ${id}`);
         return { command, master: resolve(master), id, small, textures, only, out };
     }
-    if (command === 'upload' && positional.length === 0) return { command, live, out };
     throw new Error(USAGE);
 }
 
@@ -174,11 +183,6 @@ export function mergeManifest(base: ModelManifest | null, id: string, sizes: Par
     models[id] = { ...(models[id] ?? {}), ...sizes };
     const sorted = Object.fromEntries(Object.keys(models).sort().map(key => [key, models[key]]));
     return { version: 1, models: sorted };
-}
-
-/** The asset pipeline's upload of the staged `models/` folder: a dry run unless live. */
-export function uploadCommand(live: boolean, assetsHome = ASSETS_HOME): { readonly command: string; readonly args: string[] } {
-    return { command: join(assetsHome, 'pipeline', 'bin', 'upload.sh'), args: [...(live ? ['--live'] : []), 'models'] };
 }
 
 // ─── the tools, from their own prefix ──────────────────────────────────────
@@ -284,12 +288,14 @@ async function deriveTier(tools: Tools, args: DeriveArgs, plan: TierPlan): Promi
     return bytes;
 }
 
-/** The manifest to add to: the staged one, else the live one, else none. */
+/** The manifest to add to: the staged one, else the asset tree's, else none. */
 async function baseManifest(out: string): Promise<ModelManifest | null> {
     const local = join(out, 'manifest.json');
     if (existsSync(local)) return parseModelManifest(JSON.parse(readFileSync(local, 'utf8')));
+    // Outside the try: a malformed ASSET_BASE_URL is an error, not "no manifest".
+    const url = treeManifestUrl();
     try {
-        const response = await fetch(LIVE_MANIFEST);
+        const response = await fetch(url);
         return response.ok ? parseModelManifest(await response.json()) : null;
     } catch {
         return null;
@@ -298,17 +304,6 @@ async function baseManifest(out: string): Promise<ModelManifest | null> {
 
 export async function run(argv: readonly string[]): Promise<void> {
     const args = parseArgs(argv);
-    if (args.command === 'upload') {
-        const { command, args: uploadArgs } = uploadCommand(args.live);
-        if (!existsSync(command)) throw new Error(`no asset pipeline at ${command} (set PMD_ASSETS_HOME)`);
-        // upload.sh sends the pipeline's own staging folders, so only the default one can go.
-        if (args.out !== DEFAULT_OUT) throw new Error(`upload sends ${DEFAULT_OUT}; derive into it (no --out) to upload`);
-        if (!existsSync(join(args.out, 'manifest.json'))) throw new Error(`nothing staged in ${args.out}: derive first`);
-        console.log(`${args.live ? 'UPLOADING' : 'dry run:'} ${command} ${uploadArgs.join(' ')}`);
-        const result = spawnSync(command, uploadArgs, { stdio: 'inherit' });
-        if (result.status !== 0) throw new Error(`upload.sh exited ${result.status}`);
-        return;
-    }
     if (!existsSync(args.master)) throw new Error(`no master at ${args.master}`);
     mkdirSync(args.out, { recursive: true });
     const tools = await loadTools(args.textures);

@@ -1,4 +1,5 @@
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../config/model-homes';
@@ -20,11 +21,11 @@ import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
-import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
+import { HomeDirectoryPageSchema, VisitHomeResponseSchema, pmdHome } from '@singularity/pmd-contracts';
+import type { PmdHomeUpload } from '@singularity/pmd-contracts';
+import type { z } from 'zod';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
-import { PmdHomeService } from '@singularity/contracts/angular';
-import type { PmdHomeUpload } from '@singularity/contracts/angular';
-import { pmdCall } from '../../../shared/lib/http/pmd-call';
+import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -126,7 +127,8 @@ export class HomeService {
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly story = inject(StoryStateService);
-    private readonly api = inject(PmdHomeService);
+    /** The home routes, through their route definitions (`pmdRoute`). */
+    private readonly http = inject(HttpClient);
 
     /** Last directory result, so re-opening the sign does not re-fetch. */
     readonly lastDirectory = signal<HomeDirectoryPage | null>(null);
@@ -263,17 +265,19 @@ export class HomeService {
         if (!signedIn) return false;
         const snapshot = await this.buildMine();
         if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
-        // The generated `PmdHomeUpload` flattens the contract's two layouts
-        // (visitor and legacy) into one object, so the snapshot, which is the
-        // visitor layout `sanitizeHomeSnapshot` just checked, is not assignable
-        // to it. api-time validates the body against the real union.
-        const upload = snapshot as unknown as PmdHomeUpload;
+        // The route's body is the contract's union of the visitor and legacy
+        // layouts, whose room ids are the contract's literals; the snapshot,
+        // which is the visitor layout `sanitizeHomeSnapshot` just checked,
+        // types its room ids as plain strings, so it is not assignable to it.
+        // api-time validates the body against the real union.
+        const upload = snapshot as unknown as z.input<typeof PmdHomeUpload>;
         // Offline is not a failure state for a house that lives locally: any
-        // refusal is a quiet false (pmdCall never throws).
-        const answer = await pmdCall(
-            context => this.api.pmdPutMyHome({ pmdHomeUpload: upload }, 'response', false, { context }),
-            { timeoutMs: BALANCE.homeApiTimeoutMs, session: this.auth },
-        );
+        // refusal is a quiet false (pmdRoute never throws).
+        const answer = await pmdRoute(pmdHome.pmdPutMyHome, { body: upload }, {
+            http: this.http,
+            timeoutMs: BALANCE.homeApiTimeoutMs,
+            session: this.auth,
+        });
         if (!ownsSession()) return false;
         if (answer.ok) this.lastPublishAt = Date.now();
         return answer.ok;
@@ -285,10 +289,11 @@ export class HomeService {
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         if (!signedIn) return false;
-        const answer = await pmdCall(
-            context => this.api.pmdDeleteMyHome('response', false, { context }),
-            { timeoutMs: BALANCE.homeApiTimeoutMs, session: this.auth },
-        );
+        const answer = await pmdRoute(pmdHome.pmdDeleteMyHome, {}, {
+            http: this.http,
+            timeoutMs: BALANCE.homeApiTimeoutMs,
+            session: this.auth,
+        });
         return ownsSession() && answer.ok;
     }
 
@@ -311,14 +316,10 @@ export class HomeService {
             source: 'local',
         };
         // @Public: no session, so a guest's browse never renews anything.
-        const answer = await pmdCall(
-            context => this.api.pmdListHomes(
-                { limit: BALANCE.homeDirectoryPageSize, ...(cursor ? { cursor } : {}) },
-                'response',
-                false,
-                { context },
-            ),
-            { schema: HomeDirectoryPageSchema, timeoutMs: BALANCE.homeApiTimeoutMs },
+        const answer = await pmdRoute(
+            pmdHome.pmdListHomes,
+            { query: { limit: String(BALANCE.homeDirectoryPageSize), ...(cursor ? { cursor } : {}) } },
+            { http: this.http, schema: HomeDirectoryPageSchema, timeoutMs: BALANCE.homeApiTimeoutMs },
         );
         if (!answer.ok) {
             this.lastDirectory.set(offline);
@@ -354,14 +355,15 @@ export class HomeService {
         // checks a friends-only home against. A guest asks as a guest: no
         // session, so no renewal on a 401.
         //
-        // The id goes through as the string it arrived as. The generated
-        // parameter is a number, but the path is built with
-        // `encodeURIComponent(String(id))` either way, and an id that is not
-        // a number is api-time's 404 to give, not a request to drop here.
-        const answer = await pmdCall(
-            context => this.api.pmdVisitHome({ userId: userId as unknown as number }, 'response', false, { context }),
-            { timeoutMs: BALANCE.homeApiTimeoutMs, session: signedIn ? this.auth : undefined },
-        );
+        // The id goes through as the string it arrived as (the route's
+        // parameter is its wire form, a string), encoded into the path. An
+        // id that is not a number is api-time's 404 to give, not a request
+        // to drop here.
+        const answer = await pmdRoute(pmdHome.pmdVisitHome, { params: { userId } }, {
+            http: this.http,
+            timeoutMs: BALANCE.homeApiTimeoutMs,
+            session: signedIn ? this.auth : undefined,
+        });
         if (!answer.ok || !ownsSession()) return null;
         const body = answer.data as { owner?: unknown; layout?: unknown } | null;
         // Parse the canonical owner separately: the layout must retain its

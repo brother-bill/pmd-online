@@ -54,6 +54,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
+import { DungeonSpawnTablesService } from '../../../services/dungeon-spawn-tables.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PartyInviteService } from '../../../../multiplayer/services/party-invite.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -941,6 +942,10 @@ export class SetOutDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly crashReports = inject(CrashReportService);
+    /** The spawn tables Local wildlife reads; fetched on demand when the gate opens (#4924). */
+    private readonly spawnTables = inject(DungeonSpawnTablesService);
+    /** The tables' load failed (and was reported): the section is left out, not left on "checking". */
+    private readonly spawnTablesFailed = signal(false);
     /** False in the community build: the raid panel notes there is no server. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
@@ -1427,17 +1432,23 @@ export class SetOutDialogComponent {
     protected readonly wildlife = computed<GateWildlife | null>(() => {
         const row = this.selected();
         if (!row) return null;
-        if (row.kind === 'pit') return gateWildlife(this.translate, { kind: 'pit' });
+        if (row.kind === 'pit') return gateWildlife(this.translate, { kind: 'pit' }, null);
+        if (this.spawnTablesFailed()) return null;
+        const tables = this.spawnTables.tables();
         if (row.kind === 'raid') {
             const source = this.raidWeek().raid.sourceDungeonId;
             return gateWildlife(this.translate, {
                 kind: 'raid',
                 sourceDungeonId: source,
                 cleared: this.progress.isCleared(source),
-            });
+            }, tables);
         }
         if (row.kind === 'dungeon' && row.unlocked) {
-            return gateWildlife(this.translate, { kind: 'dungeon', dungeonId: row.def.id, cleared: row.cleared });
+            return gateWildlife(
+                this.translate,
+                { kind: 'dungeon', dungeonId: row.def.id, cleared: row.cleared },
+                tables,
+            );
         }
         return null;
     });
@@ -1582,6 +1593,7 @@ export class SetOutDialogComponent {
         void this.loadBagSummary();
         void this.loadJirachiWeek();
         void this.save.getParty().then(party => this.party.set(party));
+        this.loadSpawnTables();
 
         // The event panel's countdowns: one read of the clock a second.
         const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
@@ -1602,6 +1614,17 @@ export class SetOutDialogComponent {
         this.bindVisitPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
+    }
+
+    /** Local wildlife's tables (#4924): a failure leaves the section out and is reported. */
+    private loadSpawnTables(): void {
+        this.spawnTables
+            .load()
+            .catch((error: unknown) => {
+                this.spawnTablesFailed.set(true);
+                throw error;
+            })
+            .catch(this.crashReports.reportRejection('set-out/spawn-tables'));
     }
 
     // ─── commands ───
@@ -1808,10 +1831,20 @@ export class SetOutDialogComponent {
         this.handbook.openJournal(section).catch(this.crashReports.reportRejection('SetOutDialog.openWiki'));
     }
 
+    /**
+     * The last Play Together's lazy load and open, settled either way. The
+     * party dialog is its own chunk, so the open lands whenever that module
+     * graph has loaded, which under a loaded test run is well past any poll's
+     * window; a spec awaits this instead of polling for the open.
+     */
+    protected playTogetherOpened: Promise<void> = Promise.resolve();
+
     /** Play Together: the party dialog, Chimecho's own (doc 69 §13 Q3). */
     protected openPlayTogether(): void {
-        import('../../../../multiplayer/ui/dialog/party-dialog/party-dialog.component')
-            .then(m => this.dialogs.open(m.PartyDialogComponent))
+        this.playTogetherOpened = import('../../../../multiplayer/ui/dialog/party-dialog/party-dialog.component')
+            .then(m => {
+                this.dialogs.open(m.PartyDialogComponent);
+            })
             .catch(this.crashReports.reportRejection('SetOutDialog.openPlayTogether'));
     }
 

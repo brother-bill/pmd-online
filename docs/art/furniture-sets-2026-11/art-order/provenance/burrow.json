@@ -1,0 +1,175 @@
+{
+  "_doc": "Provenance of the set's NEW models and 2D sheets, for the credit rows. Models: Tripo3D task ids, the master used, its fix, tier triangle counts and the desktop tier sha256; every master was palette-baked to the set materials before tiers were derived. Sheets: one PixelLab batch.",
+  "models": {
+    "burrow_nightstand": {
+      "redrawTaskId": "847b09e2-7623-44b5-b802-ffba22a3e7b3",
+      "masterTaskId": "1d12c81a-b242-477e-8efc-b85e72e25b33",
+      "faceLimit": 10000,
+      "masterFile": "burrow_nightstand.glb",
+      "masterTriangles": 8841,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1,1,1.18 (depth)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1199,
+        "desktop": 4499,
+        "high": 8841
+      },
+      "desktopSha256": "46015d0cfa630bf779c2be879172f2c6dde91c25a8136284541ff75397e4fff2",
+      "small": true
+    },
+    "burrow_bed_bench": {
+      "redrawTaskId": "577154c4-cdf2-43b0-8a07-e7acf7cd6e8f",
+      "masterTaskId": "191eb7ce-ddf0-460a-926d-9e9bc346340b",
+      "faceLimit": 12000,
+      "masterFile": "burrow_bed_bench.glb",
+      "masterTriangles": 11260,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 4000,
+        "desktop": 11260,
+        "high": 11260
+      },
+      "desktopSha256": "932fa7af22fdaa2b136fa400f8990a03cfcd013730ea3b3102bb5fb2dbaa7593",
+      "small": false
+    },
+    "burrow_headboard_shelf": {
+      "redrawTaskId": "f7b445a8-4e08-4ae2-97e8-04f6f9c34a57",
+      "masterTaskId": "7f8c1a25-fe3e-4205-a25e-f145b8566c9c",
+      "faceLimit": 12000,
+      "masterFile": "burrow_headboard_shelf-v3.glb",
+      "masterTriangles": 10882,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1,0.9,0.6 (height 0.9, depth 0.6)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 10882,
+        "high": 10882
+      },
+      "desktopSha256": "c8825cce5e3f3e6c3f392b3dca7c463516ef53390bf0211755aec043748d37c5",
+      "small": false
+    },
+    "burrow_peg_rail": {
+      "redrawTaskId": "532635c5-a5ff-427f-8151-b787d1ea264d",
+      "masterTaskId": "a35a7332-34ea-4cea-98fa-53dd3c6819a8",
+      "faceLimit": 12000,
+      "masterFile": "burrow_peg_rail.glb",
+      "masterTriangles": 11251,
+      "fix": "yawed -90 (front turned from +X to +Z); back flattened at z=-0.0702; scaled 1,0.7,0.76 (height 0.7, depth 0.76)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 3999,
+        "desktop": 11251,
+        "high": 11251
+      },
+      "desktopSha256": "8232f5512c2ad3bdc0e2f0667a5f915ae958f0dfb99b5999591a7c1044951c03",
+      "small": false
+    },
+    "burrow_chair": {
+      "redrawTaskId": "fd873996-f085-499a-a8db-39798481dfc9",
+      "masterTaskId": "5fab8d59-0bbc-41fb-94b5-0822dcf716c2",
+      "faceLimit": 10000,
+      "masterFile": "burrow_chair.glb",
+      "masterTriangles": 9568,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9568
+      },
+      "desktopSha256": "5d8e8295909b0e759b533489c3928046369e32efb8131fa208280d933af238fb",
+      "small": true
+    },
+    "burrow_floor_cushion": {
+      "redrawTaskId": "9d482441-a2ff-49ea-af72-07646fdc95e8",
+      "masterTaskId": "a2cc911f-5b68-49d7-8c65-2f9468d81aa1",
+      "faceLimit": 10000,
+      "masterFile": "burrow_floor_cushion-v2.glb",
+      "masterTriangles": 9942,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9942
+      },
+      "desktopSha256": "f73d0fe74b7f5bc15a0eebb9f4195c3733659c2f78733382d09901854453a468",
+      "small": true
+    },
+    "burrow_wall_sconce": {
+      "redrawTaskId": "d67bc5d5-ec17-45d8-addc-57b23c31e749",
+      "masterTaskId": "81e91df6-939b-442a-b9d3-b9e4bce787cf",
+      "faceLimit": 10000,
+      "masterFile": "burrow_wall_sconce-v3.glb",
+      "masterTriangles": 9620,
+      "fix": "yawed -90 (front turned from +X to +Z); scaled 1,1,0.66 (depth; Tripo made the half-drum shade a full drum)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1200,
+        "desktop": 4500,
+        "high": 9620
+      },
+      "desktopSha256": "7536fe346dbc879466b5f5d7fac92a82d24b2a7c89d7620fa84e53275091506c",
+      "small": true
+    },
+    "burrow_bedside_clock": {
+      "redrawTaskId": "34ebd832-c23a-4a26-9aa0-eccb57c20a17",
+      "masterTaskId": "b0c22e72-a382-4c1c-b589-bdcaa25051e4",
+      "faceLimit": 10000,
+      "masterFile": "burrow_bedside_clock.glb",
+      "masterTriangles": 9642,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1198,
+        "desktop": 4718,
+        "high": 9642
+      },
+      "desktopSha256": "d9c9ad78336ab50926ff110a6df6873c42f182f06bbb524f3441df9882df9636",
+      "small": true
+    },
+    "burrow_book_stack": {
+      "redrawTaskId": "a1e7e269-ceb9-4f4f-bd1d-b34ca3d144d0",
+      "masterTaskId": "8aae1f17-9e8b-4260-b2a9-24e57d858d54",
+      "faceLimit": 10000,
+      "masterFile": "burrow_book_stack.glb",
+      "masterTriangles": 8195,
+      "fix": "yawed -90 (front turned from +X to +Z)",
+      "paletteBake": true,
+      "date": "2026-11-24",
+      "tiers": {
+        "phone": 1423,
+        "desktop": 4497,
+        "high": 8195
+      },
+      "desktopSha256": "2d122a28e206ea5dde67b7351a7eb55ab2b1beb70965ef9b298976833306e6d4",
+      "small": true
+    }
+  },
+  "sheets2d": {
+    "date": "2026-11-24",
+    "tool": "PixelLab create_image_pro (style image: the piece's styleRef sheet; reference image: a render of the approved model, or the set board crop for a flat piece; palette locked to the set materials; outline #3a2115), then palette snap and hand cleanup; some pieces drawn by hand in code where the generator failed",
+    "count": 10,
+    "keys": [
+      "objects/Burrow_Nightstand.None.png",
+      "objects/Burrow_Bed_Bench.None.png",
+      "objects/Burrow_Headboard_Shelf.None.png",
+      "objects/Burrow_Peg_Rail.None.png",
+      "objects/Burrow_Chair.None.png",
+      "objects/Burrow_Floor_Cushion.None.png",
+      "objects/Burrow_Wall_Sconce.None.png",
+      "objects/Burrow_Curtains.None.png",
+      "objects/Burrow_Bedside_Clock.None.png",
+      "objects/Burrow_Book_Stack.None.png"
+    ]
+  }
+}

@@ -1670,41 +1670,45 @@ export const BALANCE = {
      * in `pmd-ability-effects.ts` (one `mechanic` per ability) and the hooks
      * in `ability-engine.ts`; only the magnitudes belong here.
      *
-     * Where Explorers of Sky states a number its own description ("12%
-     * chance", "two stages", "at maximum five turns") that number is the
-     * value below — the EoS text is the spec. Where it says only "faster"
-     * or "more likely", the value is this game's pick and is called out.
-     * Evasion/accuracy figures are on the PMD 0–20 stage scale (10 neutral),
-     * the same scale Compound Eyes' +2 already uses.
+     * Each ability's `description` in that table states the value it reads
+     * from here: interpolated where it is a count or a chance, so a retune
+     * rewrites the line by itself, and in words where it is a scalar ("half
+     * as many turns", "counts double"), where `pmd-ability-descriptions.spec.ts`
+     * fails until the words are rewritten for the new value. The
+     * starting values are Explorers of Sky's figures where it has one (a 12%
+     * chance, a five-turn cap) and this game's pick where it does not, which
+     * each knob says. Evasion/accuracy figures are steps on the PMD 0–20
+     * stage scale (10 neutral), the scale Compound Eyes' +2 already uses; a
+     * description counts two steps as one stage, as the move lines do.
      */
     abilities: {
-        /** Super Luck: "more likely to deal critical hits" — our pick, on top of critRate. */
+        /** Super Luck: added to critRate on the holder's own attacks. Our pick. */
         superLuckCritBonus: 0.15,
-        /** Cute Charm: EoS's stated 12% to infatuate a physical attacker. */
+        /** Cute Charm: chance to infatuate an opposite-gender physical attacker (EoS's figure). */
         cuteCharmChance: 0.12,
-        /** Serene Grace: "an extra chance" — doubled, as in the main series. */
+        /** Serene Grace: multiplier on the holder's extra-effect chances, as in the main series. */
         sereneGraceScalar: 2,
-        /** Simple: "doubled in their magnitude" — EoS's own word. */
+        /** Simple: multiplier on every stat-stage change on the holder. */
         simpleStatScalar: 2,
-        /** Early Bird: "wakes up faster" — half the rolled sleep/yawn turns. */
+        /** Early Bird: scale on rolled sleep/yawn turns — half. Our pick. */
         earlyBirdSleepScalar: 0.5,
-        /** Natural Cure: EoS's "lasting at maximum five turns", verbatim. */
+        /** Natural Cure: the most turns any affliction lasts on the holder (EoS's figure). */
         naturalCureMaxTurns: 5,
-        /** Sand Veil: EoS's "boost in Evasion of two stages". */
+        /** Sand Veil: evasion steps in a sandstorm (one stage, EoS's figure). */
         sandVeilEvasionStages: 2,
-        /** Tangled Feet: EoS's "evasion is boosted two stages". */
+        /** Tangled Feet: evasion steps while confused (one stage, EoS's figure). */
         tangledFeetEvasionStages: 2,
-        /** Rain Dish: "recovers its HP faster" — twice as often (half the interval). */
+        /** Rain Dish: scale on the natural-regen interval in rain — twice as often. Our pick. */
         rainDishRegenScalar: 0.5,
-        /** Pressure: EoS's "one more PP than normal". */
+        /** Pressure: extra PP an attacker pays for a hit the holder survives (EoS's figure). */
         pressureExtraPp: 1,
         /** Bad Dreams: flat HP per turn off each sleeper in reach — our pick. */
         badDreamsDamage: 4,
-        /** Bad Dreams: "in the vicinity" — Chebyshev tiles. Our pick. */
+        /** Bad Dreams: reach in Chebyshev tiles. Our pick. */
         badDreamsRadius: 2,
-        /** Plus / Minus: EoS's "Sp. Atk. is boosted by 50%", as a damage scalar. */
+        /** Plus / Minus: damage scalar on special moves while the pair shares a floor (EoS's 50%). */
         plusMinusSpecialScalar: 1.5,
-        /** Steadfast / Unburden: "movement speed boosted by one stage". */
+        /** Steadfast / Unburden: movement-speed levels gained per trigger. */
         speedLevelsPerBoost: 1,
     },
 
@@ -2106,16 +2110,18 @@ export const BALANCE = {
     swallowHealHp: [0, 20, 40, 80],
     /**
      * Stench: the chance a Pokémon that just damaged the holder is Terrified
-     * by the smell. The shipped EoS description says 12%, and that is the
-     * number — this knob exists so the owner can move it without editing a
-     * transcribed description.
+     * by the smell. 12% is Explorers of Sky's figure. Stench's line in
+     * `pmd-ability-effects.ts` prints this value, so moving the knob moves
+     * the line with it.
      */
     stenchTerrifyChance: 0.12,
     /**
      * Run Away: a non-leader that falls under this share of its max HP is
-     * Terrified. The leader is exempt by the ability's own description, which
-     * is also the only thing that keeps it from being a self-inflicted
-     * paralysis on the one Pokémon the player is steering.
+     * Terrified. The leader is exempt (Run Away's line in
+     * `pmd-ability-effects.ts` says so), which is the only thing that keeps
+     * it from being a self-inflicted paralysis on the one Pokémon the player
+     * is steering. The line says "half" for 0.5: retuning it means rewriting
+     * that word, and `pmd-ability-descriptions.spec.ts` fails until you do.
      */
     runAwayHpFraction: 0.5,
 
@@ -2333,6 +2339,13 @@ export const BALANCE = {
          * hanging over it and its HUD (hub UI audit 2026-11-06).
          */
         cardLiftShare: 1 / 3,
+        /**
+         * The dungeon's chunk is warmed once the first world scene is up
+         * (`SceneCatalog.prefetch`, #4924), when the browser is idle, or
+         * after this long at the latest. It is also the whole wait where a
+         * browser has no `requestIdleCallback` (Safari).
+         */
+        prefetchIdleTimeoutMs: 4_000,
     },
 
     /** Minimum black title hold; asset loading consumes this time, never adds to it. */
@@ -2599,6 +2612,37 @@ export const BALANCE = {
      * table has the numbers.
      */
     dungeonCameraLerp: 0.1,
+    /**
+     * Framing a boss arena's painting (owner 2026-11-23: "we should just have
+     * the camera positioned and zoomed so we don't need to fill any extra
+     * gap, if we really needed some extra padding, make it subtle and dont
+     * use hard edged tiles"). `boss-arena-framing.ts` and
+     * `boss-arena-padding.ts` read these.
+     *
+     * - `maxFillZoom`: how far the dungeon's own zoom may rise past
+     *   `dungeonZoom.base` so a wide game (up to 22:9) shows nothing but the
+     *   painting. The narrowest arena (432 px) on the widest game (2640 px)
+     *   needs 6.11; at 6.5 the view is still about 7 tiles tall and 17 wide.
+     * - `fillZoomStep`: the fill zoom is rounded UP to this, for the same
+     *   reason `bossSceneCamera.zoomStep` is a half: finer than that shimmers
+     *   as the camera follows.
+     * - `paddingCellPx`: world px per texel of the soft padding around the
+     *   painting (its edge colors, averaged, extended and blurred).
+     * - `paddingFadePx`: how far past the painting's edge the padding takes
+     *   to reach black, the camera's own background, in world px.
+     * - `paddingBlurCells`: the box blur's radius in padding texels (three
+     *   passes, near enough a Gaussian).
+     * - `paddingFadeInMs`: the padding fades in over this once the
+     *   painting's pixels are read (a cut under Reduce motion).
+     */
+    bossArenaFrame: {
+        maxFillZoom: 6.5,
+        fillZoomStep: 0.5,
+        paddingCellPx: 8,
+        paddingFadePx: 160,
+        paddingBlurCells: 2,
+        paddingFadeInMs: 250,
+    },
     /**
      * The boss scene's camera (owner playtest 2026-10-07: "the boss is off
      * screen — I only see the portrait and the box"). At `dungeonZoom.base`
@@ -3781,6 +3825,15 @@ export const BALANCE = {
     homeFreeNudgeTiles: 1 / 16,
     homeFreeTurnDegrees: 15,
     /**
+     * How close, in tiles, a pointed Free placement's box edge has to come
+     * to a room edge, the back wall line or a neighbor's edge before it is
+     * pulled flush onto it (`snapFreePose`, #4859). A quarter tile is four
+     * art px: near enough that a drag sticks where it was obviously meant
+     * to, small enough that a piece can still stand a deliberate gap off.
+     * Keyboard and pad nudges never snap.
+     */
+    homeFreeSnapTiles: 0.25,
+    /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture, materials and tools count here, a
      * stack of up to 99 as one and a non-stackable piece as one; everything
@@ -4027,8 +4080,8 @@ export const BALANCE = {
     /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
     homeDirectoryPageSize: 12,
     /**
-     * Give up on a home or friend-plot request this fast (`PmdHomeService`
-     * through `pmdCall`: publish, take down, the directory, a visit, and every
+     * Give up on a home or friend-plot request this fast (the `pmdHome`
+     * routes through `pmdRoute`: publish, take down, the directory, a visit, and every
      * `/pmd/plots` and `/pmd/homes/…/plots` route). One api-time hop, like a
      * gift's or the Post's, and the bound covers a 401's renewal and retry.
      * Every caller already reads a lost answer as offline.
@@ -4816,7 +4869,8 @@ export const BALANCE = {
     },
     /**
      * Click (or tap) to walk on every outdoor map (owner 2026-11-20,
-     * `click-walk.ts`): a click on the ground paths the walker there over
+     * `click-walk.ts`) and the Stadium floor (2026-11-26,
+     * `club-click-walk.ts`): a click on the ground paths the walker there over
      * the map's collision; a click on a keeper, a townsfolk, a sign or a road
      * walks up to it first and then does what `[E]` does there.
      */
@@ -4907,7 +4961,9 @@ export const BALANCE = {
     /**
      * `HubWorldPlayer`'s sprint pace — hold Sprint (`INPUT_ACTIONS.SPRINT`:
      * Shift / B / pad Ⓑ by default, remappable in Controls) — world px a
-     * second. Towns, the square, the plot and the club all walk on it.
+     * second. Towns, the square, the plot and the club all walk on it (the
+     * club times `CLUB_WALK.scale`, the scale it draws the body at:
+     * `HubWorldPlayer.paceScale`, so it is the same pace in body lengths).
      */
     walkerRunPxPerSecond: WALKER_RUN_PX_PER_SECOND,
     /**
@@ -4960,7 +5016,7 @@ export const BALANCE = {
      * counted here (they are evicted on every entry already), nor is the
      * boot and title art.
      *
-     * Measured 2026-11-04 (docs/audit/2026-11-04-district-texture-budget.md):
+     * Measured 2026-11-04 (records/audit/2026-11-04-district-texture-budget.md):
      * the square holds ~11 MB of its own, the Guild Grounds ~2.4, the
      * Landing ~3.9, a plot ~3.5 (2.4 of it 263 furniture files): ~21 MB for
      * the core loop. A phone keeps all of that, because 16 MB (square + one
@@ -5320,8 +5376,8 @@ export const BALANCE = {
         guestsMax: 32,
         /** The 3-2-1 before the lights come up. */
         countdownSeconds: 3,
-        /** A service when the blueprint does not say (§1.3). */
-        serviceSeconds: 240,
+        /** A service when the blueprint does not say (§1.3); every blueprint says 210 (owner 2026-11-26: 30 s off). */
+        serviceSeconds: 210,
         /** The per-layout bounds on `service.seconds` (§1.3: 3:00–5:00). */
         serviceSecondsMin: 180,
         serviceSecondsMax: 300,
@@ -5373,16 +5429,53 @@ export const BALANCE = {
         /** Chebyshev reach of an interact, in cells (§3.3). */
         reachCells: 1,
         /**
-         * How long a diagonal that drops to one of its own two cardinals is
-         * still sent, ms (#4264 item 5). Letting go of ↑→ never lifts both
-         * keys (or centres a stick) on the same frame, so without this the
-         * last frame's cardinal turned the chef away from the corner station
-         * they faced (`facingTarget` reaches the Diner's sink only on the
-         * diagonal). Back at rest inside the window, the diagonal facing
-         * stays (a stop never turns a chef); a cardinal held past it is sent.
-         * Client-only: the move filter, never the machine.
+         * How long a diagonal's FACING outlives one of its two keys, ms (owner
+         * 2026-11-26; it replaced #4264 item 5's 120 ms grace, which held the
+         * MOVE diagonal too, so every turn out of a diagonal walked on for
+         * 120 ms). Letting go of ↑→ never lifts both keys (or centres a stick)
+         * on the same instant, and `facingTarget` reaches a corner station
+         * (the Diner's sink) only on the diagonal: two keyups inside this
+         * window leave the chef facing the corner, a key held past it turns
+         * them to that key. The move follows the keys at once either way.
+         * Timed on the key events' own stamps (`steerFacing`): 30 and 60 ms
+         * apart keep the diagonal, 120 ms does not. Client-only: the move
+         * filter, never the machine.
          */
-        diagonalReleaseGraceMs: 120,
+        diagonalFacingWindowMs: 70,
+        /**
+         * The stick's octant hysteresis, degrees (`stickDirFor`): the octant
+         * the stick is in holds it this far past its own 22.5° half-arc, so a
+         * stick springing back to centre through a cardinal keeps the
+         * diagonal, and a thumb on an arc's edge does not flicker.
+         */
+        stickHysteresisDeg: 12,
+        /**
+         * The café lit by its service day (owner 2026-11-26,
+         * `scenes/room/cafe-daylight.ts`). `minutes` maps the day's progress
+         * (0 at the doors opening, 1 at the clock's end) onto the town's
+         * lighting minutes (`BALANCE.lighting.keyframes`): morning (420), full
+         * day (600), the evening's start (960), dusk (1140), night (1260),
+         * linear between. `indoorShare` is how far the town's night ambient is
+         * taken back to white indoors (the darkest frame's luma ≈ 0.72, which
+         * `cafe-daylight.spec.ts` holds against the station tags' contrast).
+         * The sconces light like a hung lantern (`lightMap.lanternColour` /
+         * `lanternStrength`) and come on by `LampSchedule`; each stove glows.
+         * A jump in the hour of more than `jumpMinutes` eases over `returnMs`.
+         */
+        cafeLight: {
+            minutes: [
+                { at: 0, minute: 420 },
+                { at: 0.2, minute: 600 },
+                { at: 0.55, minute: 960 },
+                { at: 0.8, minute: 1140 },
+                { at: 1, minute: 1260 },
+            ] as readonly { at: number; minute: number }[],
+            indoorShare: 0.6,
+            sconce: { radius: 80, colour: 0xffc070, strength: 0.92 },
+            stove: { radius: 28, colour: 0xff9a48, strength: 0.55 },
+            jumpMinutes: 30,
+            returnMs: 1500,
+        },
 
         // ── customers (§2.6) ──
         /**

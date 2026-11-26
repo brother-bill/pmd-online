@@ -25,7 +25,8 @@ import { keyEchoTranslation } from '../../../../testing/fakes/translation';
 import { Camp3dWalkHostComponent } from '../ui/camp-3d/camp-3d-walk-host.component';
 import { Home3dWalkHostComponent } from '../ui/home-3d/home-3d-walk-host.component';
 import type { Camp3dScene, Camp3dSceneOptions } from '../view-3d/camp/camp-3d-scene';
-import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY } from '../view-3d/camp/camp-3d-view.component';
+import { CAMP_3D_CROWNS, CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY } from '../view-3d/camp/camp-3d-view.component';
+import { CAMP_CROWNS } from '../view-3d/camp/camp-3d-crowns';
 import type { CampHeightfield } from '../view-3d/camp/camp-heightfield';
 import { home3dPieces, home3dShell } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpots } from '../view-3d/home/home-3d-models';
@@ -59,7 +60,7 @@ import { GardenService } from './garden.service';
  *  - and no loop: the next visit stays 2D without asking for 3D again,
  *    until the player's own toggle does.
  *
- * The findings table is `docs/handoffs/view-3d-fallback.md`.
+ * The findings table is `records/handoffs/view-3d-fallback.md`.
  *
  * No case waits on the wall clock. Each rig's mount deadline runs on a
  * `ManualTimer` (`VIEW_3D_DEADLINE_TIMER`), and a case that needs the
@@ -522,6 +523,7 @@ async function campRig(options: CampRigOptions = {}) {
             { provide: TownLightingService, useValue: { now: () => new Date(Date.UTC(2026, 10, 2, 17, 0)), profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },
             { provide: CAMP_3D_HEIGHTFIELD, useValue: vi.fn(options.field ?? (() => Promise.resolve(campTestField()))) },
+            { provide: CAMP_3D_CROWNS, useValue: () => Promise.resolve(CAMP_CROWNS) },
         ],
     }).compileComponents();
     TestBed.inject(Home3dOverlayService).setForced(true);

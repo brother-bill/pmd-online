@@ -91,14 +91,15 @@ For example, `sheetFrameName('House_Normal_V2.None',1,2)` is
 ## Reference pack and art direction
 
 [Reference inventory and provenance](references/README.md) lists the unchanged
-accepted source images and their hashes. Use these, not unaccepted generation
+accepted source images and their hashes (the images themselves left the
+repository on 2026-11-25; the links below are the CDN copies). Use these, not unaccepted generation
 candidates:
 
-- [Current house](references/House_Normal.None.png): native shape, outline,
+- [Current house](https://assets.tahatime.com/objects/House_Normal.None.png): native shape, outline,
   materials, doorway and scale baseline. Its painted openings are a reference,
   not approval of a new night treatment.
-- [Luminous Spring](references/luminous-spring-frame0.png) and
-  [native spring home ground](references/home-ground-spring.png): palette,
+- [Luminous Spring](https://assets.tahatime.com/feature/zone/eos/p14p01a-png-878/frame0.png) and
+  [native spring home ground](https://assets.tahatime.com/feature/district/spring.png): palette,
   pixel density and ground contact. Preserve the existing ground; it is not
   part of the redraw.
 - [Doc 56 §1](../../design/56-home-look.md#1-projection): front-on vertical
@@ -106,7 +107,7 @@ candidates:
   and one-native-pixel outline (doc's target `#635A63`). No isometric diamond,
   vanishing point or visible side face. At most one native pixel of transparent
   padding below contact; no external pixel pools or painted ground halos.
-- [2026-10-07 yard handoff](../../archive/handoffs/2026-10-07-home-yard-outdoors.md),
+- 2026-10-07 yard handoff (`records/archive/handoffs/2026-10-07-home-yard-outdoors.md`),
   with copied noon, night and 3D evidence: the house stands on its door over
   the camp's own ground, including in the outdoor editor.
 
@@ -139,7 +140,8 @@ job before any replacement. Reading the script made no paid call.
 
 Independently retrieved without authentication or paid calls:
 [public OpenAPI](https://api.pixellab.ai/v2/openapi.json), saved verbatim in
-[the reference pack](references/pixellab-openapi-20261015.json).
+the reference pack that day (the copy left the repository on 2026-11-25: it
+is PixelLab's document).
 Local SHA-256: `11352d92a6ffe1ba653bf94c40bf1e0b9db51781e3d8f47b88f73ed49206575a`.
 This differs from the supplied operator snapshot SHA-256
 `11047809b29ee69e0695293e22855762a72ed962e237bb324b47e3fca0dc9518`;

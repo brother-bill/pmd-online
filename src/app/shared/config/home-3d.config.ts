@@ -9,6 +9,19 @@
  */
 export type Home3dQuality = 'full' | 'light';
 
+/** Toward the YARD's key from the ground (`HOME_3D.lighting.keyPosition`, any length): up, left and toward the lens. */
+const HOME_3D_KEY_FROM = { x: -3, y: 6, z: 5 } as const;
+
+/**
+ * Which way the window's light comes into a room (`HOME_3D.diorama.window.shaft`,
+ * any length): right (+x) through the left wall's window, down, and a little
+ * toward the back wall (-z), so it falls from the lens's side of the window
+ * and still reaches the back wall and a card's face. The shaft, the patch
+ * it lands on and the room's key all take this one direction
+ * (`home3dWindowLight`).
+ */
+const HOME_3D_WINDOW_SUN = { x: 1, y: 0.85, z: -0.3 } as const;
+
 export const HOME_3D = {
     cellWorld: 0.5,
     /**
@@ -61,8 +74,9 @@ export const HOME_3D = {
      * diagonal stripes where it is refused, `stripesPerCell` to a cell. The
      * stripes are the shape that tells the two apart without the colour
      * (WCAG 1.4.1), beside the cross. The ghost casts a contact shadow
-     * (`HOME_3D.shadowAlpha`, the room's own), and a wall or tabletop piece,
-     * which casts none, hangs a `dropLinePx` two-tone line to the floor.
+     * (`HOME_3D.shadowAlpha`, the room's own, on what it stands on), and a
+     * wall or tabletop piece, off the floor, hangs a `dropLinePx` two-tone
+     * line to the floor.
      */
     cursor: {
         linePx: 2,
@@ -137,8 +151,30 @@ export const HOME_3D = {
      *    `ambienceOpacity` is the 2D sprite's 0.85.
      */
     effects: { digLinePx: 1.5, digOpacity: 0.95, ambienceRise: 0.35, ambienceOpacity: 0.85 },
-    /** Wall decals sit just proud of the wall face. */
+    /** Wall decals sit just proud of the wall face: a wall row the flat table does not hold (a spec's fixture). */
     wallDecalOffset: 0.004,
+    /**
+     * A wall piece in the room (#4720, `flat-furniture-3d.config.ts`). One
+     * 2D px is `cellWorld / CELL_PX`, 0.03125 world units.
+     *
+     *  - `depth`: how far a panel's front (its picture) stands proud of the
+     *    wall face, by its row's depth class: `thin` paper or cloth (a
+     *    third of a px: an edge, not a slab), `framed` a picture, glass or
+     *    face in its frame (about a px), `relief` a shaped object with depth
+     *    to its outline, a wreath or a rack (about two and a half px). At the
+     *    stage camera's widest stop (a quarter turn off square) a relief's
+     *    edge shows about as wide as its depth.
+     *  - `embed`: how far a panel's edges reach on into the wall behind its
+     *    face, out of sight, so no sliver of light shows between the two at
+     *    any stop.
+     *  - `modelDepth`: the most a wall piece's model stands out from the
+     *    wall (the art order: "well under a cell"), its back on the face.
+     */
+    wallPanel: {
+        depth: { thin: 0.01, framed: 0.032, relief: 0.075 },
+        embed: 0.006,
+        modelDepth: 0.25,
+    },
     /**
      * Where a surface item stands on a CARD host, as a fraction of the
      * host's art height. A card has no top to measure; this is the height
@@ -150,17 +186,24 @@ export const HOME_3D = {
     surfaceNudge: 0.02,
     /** A box's face turned away from the top-left light: 20% darker (doc 58 §2.3). */
     boxShade: 0.8,
-    /** A standing piece's contact shadow: its darkness at the centre (`ContactShadows`). */
-    shadowAlpha: 0.25,
+    /**
+     * A standing piece's contact shadow: its darkness at the centre
+     * (`ContactShadows`), held at `contactShadow.footprint`'s foot line.
+     * 0.25 until 2026-11-25, on a blob three quarters of the footprint that
+     * the piece hid: doc 79 §4 rank 3 measured no contact at the camp's
+     * camera.
+     */
+    shadowAlpha: 0.4,
     /**
      * The soft contact shadows (`shared/lib/three/contact-shadows.ts`),
      * under every standing piece, model and actor at every video tier, in
-     * both views. `core`: the share of the radius at full darkness, easing
-     * to nothing at the rim. `underShadowMap`: the share of the darkness a
-     * piece's blob keeps while the sun casts a shadow map (the camp from
-     * Medium up), so it still grounds the piece without doubling the map's
-     * own shade. An actor casts nothing into the map, so its blob keeps its
-     * whole `actor.alpha` there.
+     * both views. `core`: the share of the radius at full darkness of a
+     * ROUND blob (an actor's, a bush's), easing to nothing at the rim.
+     * `underShadowMap`: the share of the darkness a piece's blob keeps
+     * while the key light casts a shadow map (the camp from Medium up, the
+     * room at High and Ultra), so it still grounds the piece without
+     * doubling the map's own shade. An actor casts nothing into the map, so
+     * its blob keeps its whole `actor.alpha` there.
      *
      * `actor`: the blob under a Pokémon's billboard, `alpha` at its centre.
      * Its width is the species' own `Shadow` frame's (what the 2D game
@@ -168,25 +211,79 @@ export const HOME_3D = {
      * of its frame's width for a sheet with none, never under `minWidth`;
      * its depth is `depthShare` of that (the 2D game's oval, lying on the
      * ground). `lift`: over the ground the view supplies, as the pieces'.
+     *
+     * `footprint`: the blob under a standing piece, model, card or box
+     * (`contactBlobOver`, #4819), laid over the piece's DRAWN footprint (a
+     * model's visible bounds, `home3dModelBlob` / `contactFootprintOf`; a
+     * card's picture across its footprint's depth; a box's base). The quad
+     * is `reach` times the footprint, so its rim shows past the foot at the
+     * camp's camera too, and its darkness is a superellipse of `exponent`
+     * (a square with its corners rounded, so a round pot's corners stay
+     * light), whole to `core` and a smoothstep to nothing at the rim. The
+     * foot line, at 1 / `reach`, keeps 0.80 of the peak on each side's
+     * middle: the darker core where the piece meets the floor that doc 79's
+     * foot-line measurement reads (`contact`). Until 2026-11-25 a model's
+     * blob was three quarters of its base, under it, and hidden by it.
+     *
+     * `flatDepthShare`: a flat thing standing upright (a signpost's card, a
+     * facade, a ground pickup's picture) has no depth of its own, so its
+     * footprint is this share of its width deep.
      */
     contactShadow: {
         core: 0.3,
         textureSize: 32,
         underShadowMap: 0.5,
+        footprint: { reach: 1.4, core: 0.6, exponent: 3 },
+        flatDepthShare: 0.6,
         actor: { alpha: 0.32, fallbackShare: 0.45, minWidth: 0.18, depthShare: 0.6 },
     },
     /**
-     * The two lights. A room is lit warm from inside (the values the view
-     * always had). The YARD is outdoors (owner playtest 2026-10-07): a white
-     * sun and sky multiplied by the town lighting's tint for this instant
-     * (`lightingAtTime`, the clock the 2D plot reads), the sun fading out
-     * with the night. `yardDecalLift` keeps the camp painting and the
-     * margin's veil off the grass under them.
+     * The room's light rows, on the shared rig (`StageLightRig`, doc 79 §6;
+     * parent #4819): a hemisphere FILL, sky over ground, a directional KEY
+     * from `keyPosition`, and ACES at the row's `exposure`. A room is lit
+     * warm from inside. The YARD is outdoors (owner playtest 2026-10-07): a
+     * white sun and sky, multiplied by the town lighting's tint for this
+     * instant (`lightingAtTime`, the clock the 2D plot reads), the sun
+     * fading out with the night. `yardDecalLift` keeps the camp painting
+     * and the margin's veil off the grass under them.
+     *
+     * Until 2026-11-25 each row was a flat `AmbientLight` (indoor 2.4 of
+     * 0xfff1d2, outdoor 2.6 of white) and the key, with no tone curve: doc
+     * 79 §4 ranks 1 and 4. The fill keeps the old ambient's MEAN (what a
+     * round object takes: half the sky plus half the ground), split 1.3 to
+     * 0.7 between them as the look probe's `ambientFill` switch measured
+     * it: the sky is the old colour at 1.3 times the intensity, the ground
+     * that colour at 0.7 / 1.3 in linear light. The exposure lands a mid
+     * floor (albedo 0.214 linear, the house's ring at noon in doc 79 §3)
+     * where it stood without a curve; `home-3d-light-rows.spec.ts` holds
+     * both. Dark models now sit lower against the floor, in the curve's
+     * toe, as the camp's do.
+     *
+     * The room's key is the WINDOW's light since 2026-11-25 (#4819's
+     * window ticket): `indoor.keyFrom` is the way back up the window's
+     * shaft (`diorama.window.shaft`), not `keyPosition`, and the hour moves
+     * it (`hour`). It comes in lower than `keyPosition` did (0.63 of
+     * straight up against 0.72), so `keyIntensity` went from 2.2 to 2.5:
+     * the same light on the floor (`home-3d-light-rows.spec.ts`).
+     *
+     * Each row is a `StageLightRow` (`shared/lib/three/stage-look.ts`),
+     * checked where `home3dLightRig` hands it to the rig: config imports
+     * nothing from the 3D lib, which only lazy chunks may reach
+     * (`lakeside-chunk.spec.ts`).
      */
     lighting: {
-        indoor: { ambient: { colour: 0xfff1d2, intensity: 2.4 }, key: { colour: 0xffe4b0, intensity: 2.2 } },
-        outdoor: { ambient: { colour: 0xffffff, intensity: 2.6 }, key: { colour: 0xffffff, intensity: 2 } },
-        keyPosition: { x: -3, y: 6, z: 5 },
+        indoor: {
+            key: 0xffe4b0, keyIntensity: 2.5, keyFrom: { x: -HOME_3D_WINDOW_SUN.x, y: HOME_3D_WINDOW_SUN.y, z: -HOME_3D_WINDOW_SUN.z },
+            fillSky: 0xfff1d2, fillGround: 0xc2b79f, fillIntensity: 3.12,
+            exposure: 0.7,
+        },
+        outdoor: {
+            key: 0xffffff, keyIntensity: 2, keyFrom: HOME_3D_KEY_FROM,
+            fillSky: 0xffffff, fillGround: 0xc2c2c2, fillIntensity: 3.38,
+            exposure: 0.68,
+        },
+        /** The yard's key (`outdoor.keyFrom`). A room's comes from its window (`home3dWindowLight`). */
+        keyPosition: HOME_3D_KEY_FROM,
         /**
          * The key light's shadow map, on a video preset that has one
          * (`GraphicsSettings.shadowMapSize`, `Home3dScene.setGraphics`): the
@@ -208,13 +305,53 @@ export const HOME_3D = {
          */
         moodMix: 3,
         /**
-         * The window at night (`buildHome3dDiorama.setDaylight`): the shaft
-         * and its patch turn to moonlight rather than going out, and the key
-         * light, which comes from the window's side, leans `rimMix` of the
-         * way to `rimColour` at full night — a cool rim on the window side of
-         * every card and model.
+         * The hour on a room's light (`home3dWindowHour`), from the town's
+         * frame: `day` is 1 - `nightStrength`, and the SUNSET is `duskMix`
+         * while it is still day (1 at the town's 19:00 dusk, 0 at noon and
+         * at night).
+         * - The key is the window's sun by day. At the sunset it leans
+         *   `duskColourMix` of the way to `dusk` and falls to `duskShare` of
+         *   its intensity; by night it is the moon, `moon` at `moonShare`.
+         *   The shaft and its patch take the same colour and share
+         *   (`Home3dDiorama.setDaylight`).
+         * - The fill is the window's light thrown about the room, so it goes
+         *   down with it: `duskFill` at the sunset, `nightFill` by night.
+         *   By night the lamps carry the room (`Home3dLamps`: point lights on
+         *   the `full` tier, the floor glow on `light`), whose strength is
+         *   `1 - day`.
+         * Until 2026-11-25 the key held 2.2 all day and night and only took
+         * a cool rim at night (0x8fa8ff, 0.45 of the way), and the fill
+         * never moved: doc 79 §3 measured the room's floor 11% darker at
+         * night, the camp's 33%.
          */
-        moon: { rimColour: 0x8fa8ff, rimMix: 0.45 },
+        hour: {
+            moon: 0x8fa8ff,
+            moonShare: 0.35,
+            dusk: 0xffa060,
+            duskColourMix: 0.55,
+            duskShare: 0.7,
+            duskFill: 0.88,
+            nightFill: 0.85,
+        },
+        /**
+         * The time-of-day grade after the curve (`shared/lib/three/stage-grade.ts`,
+         * doc 79 §13), by the hour (`home3dGradeBlend`): `day` until the
+         * sunset, `dusk` at it, `night` as the night comes in. The same rows
+         * indoors and in the yard. A tint is a hue held to luminance 1 (it
+         * never moves the brightness the exposure sets), the saturation is
+         * about the luminance and the lift is the sRGB colour black is drawn
+         * as. In the curve, it reaches every program the room draws: the lit
+         * shell and models, the residents, the unlit sign and house, the
+         * window's shaft and patch, the lamps' glow, the effects and the
+         * ambience. It took the place of the room's `tint` on the unlit
+         * effects (2026-11-26). Milder than the camp's night: by night the
+         * lamps carry a room, and a cold grade would gray their warmth.
+         */
+        grade: {
+            day: { tint: 0xffffff, saturation: 1, lift: 0x000000 },
+            dusk: { tint: 0xfff0e0, saturation: 1.03, lift: 0x0a0604 },
+            night: { tint: 0xd4dcff, saturation: 0.92, lift: 0x05070e },
+        },
     },
     /**
      * Pieces that give light (`FurnitureDef.emissive`, `home-3d-lamps.ts`).
@@ -224,8 +361,18 @@ export const HOME_3D = {
      * but a glow decal on the floor under each of the nearest `glowMax`
      * lamps, all one instanced draw: a radial gradient made at runtime,
      * `glowOfReach` of the light's reach across, at `glowAlpha`.
+     *
+     * Under the room's tone curve (2026-11-25): `lightScale` multiplies the
+     * point lights' `BALANCE.furnitureLight3d.intensity`. ACES gives a pool
+     * the same rise as before on a mid floor (albedo 0.21) and less on a
+     * light one (0.77 of it at 0.35, 0.55 at 0.5), where the old pipeline
+     * added it whole until white; 1.15 is the inverse of the mean over
+     * albedos 0.1 to 0.5 at the pool's centre and edge. The glow decal is
+     * a mark of light laid on the picture, so it stays out of ACES
+     * (`glowToneMapped: false`) at the colour it was tuned at, and takes only
+     * the time of day's grade (`stage-grade.ts`, as an additive layer).
      */
-    lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005 },
+    lamps: { pool: 4, glowMax: 12, glowOfReach: 1.2, glowAlpha: 0.5, glowLift: 0.005, lightScale: 1.15, glowToneMapped: false },
     yardDecalLift: { ground: 0.0005, veil: 0.001 },
     /**
      * A friend-plot slot's sign in its 3D view (doc 22 §6.4): feet in the
@@ -253,10 +400,21 @@ export const HOME_3D = {
      *   standing walls (back, left) reach furthest; the low side wall and
      *   the front lip, `lowWall`. On a wall face: `floor` up from the floor,
      *   `beam` down from the beam, `corner` out from the inside corner.
-     * - `cellVariation`: every floor cell's indirect light is taken down by
-     *   up to this share, from a fixed stream (`cellSeed`), so a big floor
-     *   does not read as one tile stamped over and over. The editor's grid
-     *   is the cells, so the variation lines up with it, never across it.
+     * - `light`: the floor's indirect light is taken down by up to
+     *   `variation`, a soft field that rises and falls over `periodCells`
+     *   cells (`home3dFloorLight`, from a fixed `seed`). The period is not a
+     *   whole number of cells, so the field crosses cell edges and never
+     *   steps on them: it used to be one share a cell, and that drew the
+     *   editor's grid over the floor a second time (#4727). It takes down
+     *   the INDIRECT light only (an `aoMap`), so under the window's key it
+     *   barely shows: the room's fidelity pass (#4819, 2026-11-26) tried
+     *   0.18 and measured the floor's cell-sized blocks moving by about 1%
+     *   at Low, so it stayed at 0.1.
+     * - `weave`: which atlas frame each tile of a woven face is
+     *   (`home-3d-surface-weave.ts`, #4727). The swatch's own variant is the
+     *   ground, picked at `groundShare`; the tileset's other variants are
+     *   the accents, and an accent never stands beside a copy of itself.
+     *   `seed` is the fixed stream's, with the face and the atlas added.
      */
     surfaces: {
         anisotropy: { full: 8, light: 2 },
@@ -269,8 +427,29 @@ export const HOME_3D = {
             beam: { reach: 0.1, strength: 0.3 },
             corner: { reach: 0.28, strength: 0.45 },
         },
-        cellVariation: 0.1,
-        cellSeed: 'home-3d-floor-cells',
+        light: { variation: 0.1, periodCells: 3.3, seed: 'home-3d-floor-light' },
+        weave: { groundShare: 0.75, seed: 'home-3d-surface-weave' },
+        /**
+         * A style's OWN floor and wall pictures, times this albedo (linear,
+         * the material's colour), so every style's surfaces stand where the
+         * house's do against the models under the one rig: the exposure
+         * lands the house's floor (doc 79 §7), and the models' albedo is the
+         * material audit's (#4820). The stone dome's sandstone and cobbles
+         * and the tree hut's honey earth are painted lighter than the
+         * house's boards (mean sRGB L 182 and 174 against 145 for the
+         * floors, 206 against 169 for the dome's wall), so a model there
+         * stood at half the floor's brightness where the house's stand at
+         * two thirds. Each value brings that picture's mean to about the
+         * house's: `(target / mean) ^ 2.2`, measured off the woven faces in
+         * the fidelity pass's audit (`records/review/3d-look/room-fidelity/`).
+         * A player's own swatch is their choice and is drawn as it is.
+         */
+        styleAlbedo: {
+            tent: { floor: 1, wall: 1 },
+            house: { floor: 1, wall: 1 },
+            dome: { floor: 0.66, wall: 0.7 },
+            hut: { floor: 0.72, wall: 1 },
+        },
     },
     /**
      * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
@@ -309,12 +488,36 @@ export const HOME_3D = {
             w: 0.62,
             h: 0.46,
             frame: 0.05,
+            /**
+             * How far the frame round the opening stands out of the wall's
+             * face: most of the wall's own thickness (`wallThickness`), so the
+             * opening reads as cut through the wall, its reveal catching the
+             * window's light (`frameLight`), rather than a frame laid on the
+             * face. The cross bars stay by the glass. 0.05 until the room's
+             * fidelity pass (#4819, 2026-11-26).
+             */
+            reveal: 0.1,
             dayGlass: 0xfff2b8,
             nightGlass: 0x2a3550,
-            /** Which way the sun comes in: right (+x), down, and towards the front (+z). */
-            shaft: { x: 1, y: 0.85, z: 0.3 },
+            /**
+             * Which way the sun comes in (`HOME_3D_WINDOW_SUN`): the shaft, its
+             * patch and the room's key (`HOME_3D.lighting.indoor.keyFrom`).
+             * It was `{ x: 1, y: 0.85, z: 0.3 }`, toward the front, until the
+             * key came from the window: from behind the window a card and the
+             * back wall would take none of the key.
+             */
+            shaft: HOME_3D_WINDOW_SUN,
             shaftColour: 0xffd27a,
             shaftStrength: 0.28,
+            /**
+             * The painted patch's opacity, over the key's own light. Under the
+             * key's shadow map the left wall casts, its window cut out of it
+             * (`home-3d-window-caster`), so the key lights the patch and the
+             * floor beside the wall lies in the wall's shadow; the paint
+             * stays whole there too, the sun through a window being brighter
+             * than the room it falls in, and the patch reading the same on
+             * every preset.
+             */
             patchAlpha: 0.32,
             /** The same shaft at full night: moonlight, cooler and fainter. */
             moonColour: 0x9fb6ff,
@@ -377,6 +580,32 @@ export const HOME_3D = {
         },
     },
     /**
+     * The room's post chain (`shared/lib/three/stage-post.ts`, the camp's
+     * chain shared, #4819): drawn only where the video setting wants AO
+     * (`home3dPostWanted`), its addons a lazy chunk the room's own never
+     * carries (`home-3d-chunk.spec.ts`). What the room blends over the
+     * picture (blobs, the window's light, the editor's marks) sits the chain
+     * out and is drawn after it, as at Low (`Home3dScene.afterOutput`).
+     * - `ambientOcclusion`: the room's own GTAO, world units. A placement
+     *   cell is `cellWorld` (0.5), so the radius reaches under two thirds of
+     *   a cell, under a piece and into the walls' foot, where the camp's
+     *   0.55 reaches over a whole one. The floor and the walls already
+     *   carry a baked occlusion map (`home-3d-surfaces.ts`), so `blend`
+     *   lays less of it than the camp's 0.85.
+     * - `msaaSamples` 0: the room's canvas never multisampled (`antialias:
+     *   false`), so its edges stay as Low draws them. Measured too: with
+     *   the camp's 4 the depth written back for the layers drawn after the
+     *   output came out of the multisample resolve nearer than the scene's,
+     *   and the window's shaft no longer fell on the crate under it (doc 79
+     *   §12).
+     * - `bloom`: the camp's (`CAMP_3D.post`).
+     */
+    post: {
+        msaaSamples: 0,
+        ambientOcclusion: { radius: 0.35, distanceExponent: 1.5, thickness: 0.6, scale: 1.0, samples: 16, blend: 0.7 },
+        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
+    },
+    /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since
      * the parity pass for gaps 5, 7, 12 and 14 (2026-11-19): 157,896 B gzip
      * before it, 160,124 B after (the strip player, the emote particles,
@@ -398,6 +627,25 @@ export const HOME_3D = {
      * and rug pictures are drawn as a piece of their ground (#4720 fault 1,
      * `home-3d-decal.ts`: the draped plane, the floor's occlusion on `uv1`
      * and the crisp decal sampler): 169,481 B before, 170,586 B after.
+     * 169 KB since the room's faces are woven from the tileset's varied
+     * frames (#4727: the weave, its loader and `PmdAssetTextures.atlasTiles`):
+     * 170,586 B before, 172,186 B after, 1,178 B over 167.
+     * 171 KB since wall pieces stand as lit panels with depth and the wall
+     * rows' models hang on the face (#4720 walls, `home-3d-panel.ts`): main
+     * measured 172,641 B just before, 174,242 B after. The panel builder
+     * is handed to the shared piece builder by the room and the ghost, so
+     * the camp's chunk, which draws no wall, carries none of it (+232 B there).
+     * 172 KB since the room and the yard stand on the shared light rig
+     * (#4819's room ticket, 2026-11-25: `StageLightRig`, ACES and the
+     * hemisphere fill): main measured 174,791 B just before, 175,919 B
+     * after, 815 B over 171. The hover outline left for a chunk of its own
+     * on 2026-11-25 (`object-outline-rings.ts`, asked for at the room's
+     * first draw through `Home3dSceneOptions.loadOutline`): `main` measured
+     * 176,126 B just before, 2 B under 172, and 174,067 B after, 2,061 B of
+     * headroom under the same 172 KB. 173 KB since the room's fidelity pass
+     * (#4819, 2026-11-26: the dressing toned to the style's trim, the
+     * window's reveal, a style's surface albedo): `main` measured 176,087 B
+     * just before, 41 B under 172, and 176,329 B after.
      */
-    maxGzipBytes: 167 * 1024,
+    maxGzipBytes: 173 * 1024,
 } as const;

@@ -10,6 +10,8 @@ import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/wal
 import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
+import { ROOM_ORIGIN } from '../../src/app/features/home/scenes/room-map';
+import { cellToWorld } from '../../src/app/shared/lib/home-draw/furniture-draw';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -1174,7 +1176,7 @@ const YARD_REVIEW_VIEWPORTS = [
 /**
  * Attach a capture to the report and, with `PMD_REVIEW_DIR` set, write it
  * there too (`gate-event-panel.spec.ts`'s convention): how the operator's
- * local run fills `docs/review/yard-plots/`. A green CI run uploads no
+ * local run fills `records/review/yard-plots/`. A green CI run uploads no
  * report, only a failed one's evidence.
  */
 async function reviewCapture(name: string, body: Buffer): Promise<void> {
@@ -1802,15 +1804,19 @@ test('walks the 3D room by real mouse clicks, faces a held right button, and sti
         return at as { x: number; y: number };
     };
 
+    // Where a click on a cell's centre ends the walk: that centre, scene px.
+    const centreOf = (cell: { x: number; y: number }) => cellToWorld(ROOM_ORIGIN, cell.x + 0.5, cell.y + 0.5);
+
     // ── A click two cells up the room: the leader walks there.
     const from = await requirePlayerPos(page, 'the room door');
-    const first = await clickAndRest(page, await cellOnScreen(up), 24, 'click two cells up');
-    expect(first.y).toBeLessThan(from.y - 24);
-    expect(Math.abs(first.x - from.x)).toBeLessThanOrEqual(3);
+    const first = await clickAndRest(page, await cellOnScreen(up), 16, 'click two cells up');
+    expect(first.y).toBeLessThan(from.y);
+    expect(Math.abs(first.x - centreOf(up).x), `click two cells up stops at ${JSON.stringify(first)}`).toBeLessThanOrEqual(3);
+    expect(Math.abs(first.y - centreOf(up).y), `click two cells up stops at ${JSON.stringify(first)}`).toBeLessThanOrEqual(3);
     // ── Two cells left of that, exactly: the click's floor point is where the walk ends.
     const second = await clickAndRest(page, await cellOnScreen(left), 24, 'click two cells left');
-    expect(Math.abs(second.x - (first.x - 32))).toBeLessThanOrEqual(3);
-    expect(Math.abs(second.y - first.y)).toBeLessThanOrEqual(3);
+    expect(Math.abs(second.x - centreOf(left).x), `click two cells left stops at ${JSON.stringify(second)}`).toBeLessThanOrEqual(3);
+    expect(Math.abs(second.y - centreOf(left).y), `click two cells left stops at ${JSON.stringify(second)}`).toBeLessThanOrEqual(3);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.playerFacing())).toBe('left');
 
     // ── The right button held over the cell it came from: the leader turns

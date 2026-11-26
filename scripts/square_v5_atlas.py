@@ -17,15 +17,13 @@ it fetched. A contract re-exported without re-running this falls back to the
 per-sheet pngs (slow, never wrong). Re-run it after ANY upload to the folder,
 sheets included: a sheet changed under an unchanged contract is not detected.
 
-Usage, from apps/pmd-online (the folder is a local copy of the export):
+Usage, from apps/pmd-online (the folder is a local copy of the export, the
+CDN's `feature/hub-world/square-v5/`):
 
-    aws s3 sync s3://pmd-online-images/feature/hub-world/square-v5/ ./v5 --profile r2-prod
     ${PYTHON:-python3} scripts/square_v5_atlas.py ./v5
-    aws s3 cp ./v5/atlas/ s3://pmd-online-images/feature/hub-world/square-v5/atlas/ --recursive \\
-        --profile r2-prod --exclude '*' --include 'square-v5-atlas-*.png' --content-type image/png \\
-        --cache-control 'public, max-age=31536000, immutable'
-    aws s3 cp ./v5/atlas/square-v5-atlas.json s3://pmd-online-images/feature/hub-world/square-v5/atlas/ \\
-        --profile r2-prod --content-type application/json
+
+then publish `./v5/atlas/` under `feature/hub-world/square-v5/atlas/`.
+Publishing is the operator's step, in the private asset-publishing runbook.
 
 The png's name carries its own FNV, so it is immutable and a repack never
 meets a stale copy in a browser or edge cache; the index keeps one name.

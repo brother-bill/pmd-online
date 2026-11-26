@@ -23,7 +23,7 @@ import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-ap
  * Run against the REAL MarketService (so the key reuse is the real
  * `request()`'s) and the REAL SaveService over an in-memory DB (so "applied
  * once" is the real `collectedIds` guard), with only `fetch` and the sync
- * gate stubbed. api-time is the generated client's HttpClient over the
+ * gate stubbed. api-time is the route definitions' HttpClient over the
  * testing backend, each request answered as it is sent
  * (`answerPmdApiAsSent`). What has to hold:
  *

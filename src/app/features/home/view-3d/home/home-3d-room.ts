@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { liftCardNormals, standingCard } from '../../../../shared/lib/three/card-lighting';
-import { ContactShadows, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
+import { ContactShadows, contactBlobOver, contactFootprintFlat, contactFootprintOf, type ContactBlob } from '../../../../shared/lib/three/contact-shadows';
 import { crispDecalSampling, crispSurfaceSampling, crispSurfaceTexture } from '../../../../shared/lib/three/crisp-surface';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
@@ -23,14 +23,17 @@ import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
 import { Home3dStrips } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
+import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
-import { home3dModelKey, home3dSeat, home3dStandFlower, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
-import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
+import { home3dHangModel, home3dModelBlob, home3dModelKey, home3dSeat, home3dSpotBase, home3dStandFlower, home3dStandModel, home3dYardStandsModel, type Home3dModelSpot } from './home-3d-models';
+import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt, Home3dWeaveArt } from './home-3d-art';
+import type { Home3dWeaveFace } from './home-3d-surface-weave';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import { home3dFloorOcclusion, home3dOcclusionTexture, home3dWallOcclusion } from './home-3d-surfaces';
 import {
     HOME_3D_WORLD_PER_PX,
     homeGrid,
+    home3dPictureless,
     home3dYardShell,
     type Home3dBox,
     type Home3dCard,
@@ -40,6 +43,7 @@ import {
     type Home3dUpright,
     type Home3dPiece,
     type Home3dShell,
+    type Home3dWallDecal as Home3dWallDecalPiece,
     type Home3dYardShell,
 } from './home-3d-layout';
 
@@ -202,7 +206,7 @@ interface CardVisual {
 interface PieceVisual {
     readonly piece: Home3dPiece;
     readonly mesh: THREE.Mesh;
-    /** Its blob on the floor (one instance of the room's `ContactShadows`), or null. */
+    /** Its drawn footprint, `y` over the floor, what its blob is laid over (one instance of the room's `ContactShadows`), or null. */
     readonly shadow: ContactBlob | null;
     /** Its colour under white light: white over its picture, its tint without one. */
     readonly hasArt: boolean;
@@ -241,9 +245,17 @@ export interface Home3dPieceLook {
     /**
      * The floor pieces' sampled pictures at the view's tier
      * (`Home3dDecalSampling`, which the view moves with its anisotropy).
-     * Absent, the piece keeps its own at anisotropy 1. Read by a floor piece only.
+     * Absent, the piece keeps its own at anisotropy 1. Read by a floor piece
+     * and a wall panel.
      */
     readonly sampling?: Home3dDecalSampling;
+    /**
+     * What a wall panel hangs on (`home-3d-panel.ts`): its builder, and the
+     * back wall's occlusion where the view has one (the cursor's ghost has
+     * none). Absent (the camp, which has no wall), a wall piece is the flat
+     * picture at its point. Read by a wall piece only.
+     */
+    readonly wall?: Home3dPanelWall;
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha: the GPU compares it with alpha times opacity. */
@@ -255,7 +267,7 @@ export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
 }
 
 /**
- * One piece's mesh — a card, a box, a floor decal or a wall decal,
+ * One piece's mesh — a card, a box, a floor decal or a wall panel,
  * positioned — shared by the room, the camp and the cursor's ghost so they
  * cannot draw a piece differently. Invisible until its picture is in (a
  * flash of tint reads as a bug), its tint if the picture never comes.
@@ -265,6 +277,12 @@ export function home3dBoxGeometry(box: Home3dBox): THREE.BufferGeometry {
  * rides the ground's relief and takes its occlusion where `look.ground`
  * has them, and is sampled as the room's floor is (`crispDecalSampling`,
  * over a copy from `look.sampling`).
+ *
+ * A WALL PANEL (#4720, `home-3d-panel.ts`) is lit as the wall behind it:
+ * its front the picture and its edges cut from the picture's border once
+ * its pixels are in (the rectangle's four until then, or where they cannot
+ * be read), true normals on every face, the wall's shadows and occlusion
+ * (`look.wall`) received and none cast, and sampled as a floor piece is.
  */
 export function home3dPieceMesh(
     piece: Home3dPiece,
@@ -294,19 +312,21 @@ export function home3dPieceMesh(
     };
     const material = look.lit ? new THREE.MeshLambertMaterial(params) : new THREE.MeshBasicMaterial(params);
     const floor = piece.kind === 'floor';
+    const panel = piece.kind === 'wall' && piece.panel && look.wall ? piece : null;
     const geometry = piece.kind === 'box'
         ? home3dBoxGeometry(piece)
-        : piece.kind === 'floor' ? home3dDecalGeometry(piece, look.ground ?? null) : new THREE.PlaneGeometry(piece.w, piece.h);
+        : piece.kind === 'floor'
+            ? home3dDecalGeometry(piece, look.ground ?? null)
+            : panel && look.wall ? look.wall.build(panel, null, look.wall) : new THREE.PlaneGeometry(piece.w, piece.h);
     if (look.lit && piece.kind === 'box') faceNormalsUp(geometry);
-    // Sampled as its ground's surface is, and shaded by its occlusion (read on `uv1`, which the geometry carries then).
-    const sampling = floor ? look.sampling ?? new Home3dDecalSampling() : null;
-    if (floor) {
-        crispDecalSampling(material);
-        if (look.ground?.occlusion) material.aoMap = look.ground.occlusion.map;
-    }
+    // Sampled as its ground's or wall's surface is, and shaded by its occlusion (read on `uv1`, which the geometry carries then).
+    const sampling = floor || panel ? look.sampling ?? new Home3dDecalSampling() : null;
+    if (floor || panel) crispDecalSampling(material);
+    if (floor && look.ground?.occlusion) material.aoMap = look.ground.occlusion.map;
+    if (panel && look.wall?.occlusion) material.aoMap = look.wall.occlusion.map;
     const mesh = new THREE.Mesh(geometry, material);
-    // A floor piece lies on its ground: it takes the ground's shadows and casts none of its own.
-    mesh.receiveShadow = floor && look.ground?.shadowed !== false;
+    // A floor piece lies on its ground, a panel hangs on its wall: each takes their shadows and casts none of its own.
+    mesh.receiveShadow = (floor && look.ground?.shadowed !== false) || panel !== null;
     mesh.castShadow = false;
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
@@ -364,6 +384,7 @@ export function home3dPieceMesh(
                     material.map = boxTexture;
                 } else {
                     material.map = sampled(texture);
+                    if (panel && look.wall) cutPanel(mesh, panel, texture, look.wall);
                     // An animated strip plays on its card or decal (a box keeps its frame-0 faces).
                     const strip = piece.strip;
                     if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
@@ -385,6 +406,24 @@ export function home3dPieceMesh(
         fail,
     );
     return mesh;
+}
+
+/**
+ * A panel's edges cut from its picture's border (`home3dPanelGeometry`),
+ * once its pixels are in. A picture whose pixels cannot be read (no image,
+ * no 2D canvas) keeps the rectangle's four edges: still a panel, and still
+ * its picture.
+ */
+function cutPanel(mesh: THREE.Mesh, panel: Home3dWallDecalPiece, texture: THREE.Texture, wall: Home3dPanelWall): void {
+    let pixels: ReturnType<typeof home3dBoxPixels>;
+    try {
+        pixels = home3dBoxPixels(texture);
+    } catch {
+        return;
+    }
+    if (pixels.width <= 0 || pixels.height <= 0) return;
+    mesh.geometry.dispose();
+    mesh.geometry = wall.build(panel, pixels, wall);
 }
 
 /**
@@ -423,17 +462,22 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  * renderer: the scene owns the renderer and the loop, this owns what they
  * draw, so a spec can build a room in jsdom and read it back.
  *
- * - The floor is ONE plane, its picture repeated once per cell.
+ * - The floor is ONE plane. A dungeon swatch is WOVEN onto it, one
+ *   picture of the tileset's varied frames mapped once across the plane
+ *   (`home-3d-surface-weave.ts`, #4727); any other picture is repeated
+ *   once per cell.
  * - A room's floor and wall faces are sampled CRISP (`crispSurfaceSampling`:
  *   square texels close up, mipmapped and anisotropic at the stage camera's
  *   grazing angle, `setSurfaceAnisotropy` per tier) and carry an occlusion
  *   map (`home-3d-surfaces.ts`): soft shade where the floor meets a wall,
- *   and a light that varies from cell to cell. No draw of their own.
+ *   and a soft light that rises and falls across the floor, crossing cell
+ *   edges. No draw of their own.
  * - …except in the YARD (owner playtest 2026-10-07), which is outdoors: no
  *   floor and no walls, but generic grass under the camp painting's cut,
  *   the margin round the grid dimmed, and the structure's facade standing
  *   on its door — `home3dYardShell`, the 2D yard pane's layout.
- * - The back wall is a box extruded behind its face, the picture repeated
+ * - The back wall is a box extruded behind its face, woven like the floor
+ *   (the wall's edge frames along its foot and top) or its picture repeated
  *   once per column; the side walls are low trim-coloured boxes, and the
  *   front is open.
  * - Standing pieces are CARDS: a plane anchored at its bottom-centre that
@@ -441,8 +485,11 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  *   never a `THREE.Sprite`, which would tip back to meet a camera above it.
  * - …or BOXES, for a boxy row (doc 58 §2.3): cut from the same picture,
  *   turned with the piece and never towards the camera.
- * - Floor and rug pieces are decals on the floor, wall pieces decals on the
- *   face. A floor piece is drawn as a piece of the floor (#4720,
+ * - Floor and rug pieces are decals on the floor, wall pieces PANELS on the
+ *   face (#4720, `home-3d-panel.ts`): the picture standing proud of the face
+ *   by its row's depth class, its edges cut from the picture's border, lit,
+ *   shadowed and occluded as the wall is (the wall's map on `uv1`), and
+ *   sampled as a floor piece is. A floor piece is drawn as a piece of the floor (#4720,
  *   `home-3d-decal.ts`): it takes the key light's shadow map and casts none,
  *   reads the floor's own occlusion map where it lies (`uv1`, channel 1 on
  *   both), and is sampled crisp, mipmapped and anisotropic as the floor is,
@@ -455,7 +502,9 @@ export function home3dTurnKey(piece: Home3dPiece): string {
  *   as bright as the model beside it, and is sampled crisp
  *   (`crispCardEdges`), so its cut edge holds still as it turns.
  * - Every contact shadow is one soft instance of ONE mesh
- *   (`ContactShadows`), shown at every tier.
+ *   (`ContactShadows`), shown at every tier: every standing piece's
+ *   (model, card or box, a floor piece never), the yard's house and a
+ *   slot's sign, each over its drawn footprint (`contactBlobOver`, #4819).
  *
  * Pictures arrive asynchronously; a piece waits invisible for its own and
  * falls back to its tint if it never comes, as the 2D placeholder does.
@@ -464,10 +513,10 @@ export class Home3dRoom {
     readonly group = new THREE.Group();
     private readonly cards: CardVisual[] = [];
     /** Every piece's contact shadow: one soft instanced draw, at every tier. */
-    private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha);
+    private readonly shadows = new ContactShadows('home-3d-shadows', HOME_3D.shadowAlpha, 8, 'footprint');
     /** Every drawn piece, by `pieceKey`, in placement order. */
     private readonly pieces = new Map<string, PieceVisual>();
-    /** Repeating copies of shared textures: the registry owns the originals, this owns these. */
+    /** The surfaces' own copies of shared textures, repeated or woven: the registry owns the originals, this owns these. */
     private readonly repeats: THREE.Texture[] = [];
     /** The surfaces' occlusion maps (`home-3d-surfaces.ts`), made here and freed here. */
     private readonly occlusion: THREE.Texture[] = [];
@@ -480,6 +529,8 @@ export class Home3dRoom {
      * (`buildFloor`); outdoors the yard's flat grass, which takes no shadow map.
      */
     private decalGround: Home3dDecalGround = { shadowed: false };
+    /** What a wall panel hangs on: the back wall's occlusion (`buildWalls`); nothing in the yard, which has no wall. */
+    private panelWall: Home3dPanelWall = { build: home3dPanelGeometry };
     /** The town's tint in the yard (`setLightTint`), on the slot's unlit sign: white indoors. */
     private readonly lightTint = new THREE.Color(0xffffff);
     /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
@@ -531,6 +582,8 @@ export class Home3dRoom {
     private readonly rockAxis = new THREE.Vector3();
     /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
     private diorama: Home3dDiorama | null = null;
+    /** Whether the key casts a shadow map now (`setShadowMapped`): a dressing built later takes it. */
+    private shadowMapped = false;
     /** The authored house's paired facade, when the yard stands one and no model took its place. */
     private house: Home3dHouseFacade | null = null;
     /** The yard's house: its placeholder, its model slots and the model that came (`standHouse`). */
@@ -538,7 +591,9 @@ export class Home3dRoom {
     /** Is the house drawn see-through (`setHouseSeeThrough`)? */
     private houseFaded = false;
     /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
-    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly h: number; base: number } | null = null;
+    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly w: number; readonly h: number; base: number } | null = null;
+    /** The yard's veil bands over the grass (`buildYard`): see-through, drawn after the post chain's output (`afterOutput`). */
+    private readonly veils: THREE.Mesh[] = [];
     private disposed = false;
     private supportDeadline: ReturnType<typeof setTimeout> | null = null;
     private supportFailed = false;
@@ -588,6 +643,36 @@ export class Home3dRoom {
     /** The standing pieces' meshes, in placement order. */
     cardMeshes(): THREE.Mesh[] {
         return this.cards.map(card => card.mesh);
+    }
+
+    /**
+     * What the post chain's AO pass must not see (`stage-post.ts`, the
+     * camp's rule): the cut-out cards (pieces drawn as their picture, the
+     * slot's sign, a pictured house), the decals on the floor and the walls
+     * (floor and wall pieces) and the window's glass and caster. A card
+     * would read as a solid quad and leave a dark halo; a decal on a face
+     * would lift it off that face.
+     */
+    hiddenFromAo(): THREE.Object3D[] {
+        const hidden: THREE.Object3D[] = [];
+        for (const { piece, mesh } of this.pieces.values()) if (piece.kind !== 'box') hidden.push(mesh);
+        if (this.sign) hidden.push(this.sign.mesh);
+        // The yard's house while it stands as its picture (the facade or a pictured house); a model that came is solid.
+        const house = this.houseSlot?.placeholder;
+        if (house) hidden.push(house);
+        if (this.diorama) hidden.push(...this.diorama.hiddenFromAo);
+        return hidden;
+    }
+
+    /**
+     * What the room blends over the finished picture, tuned drawn straight:
+     * the contact shadows, the garden's marks, the yard's veils and the
+     * window's and the door's light. Under the post chain they sit it out and
+     * are drawn after its output (`StagePostOptions.afterOutput`), so a blob
+     * darkens and a shaft lights as much as they do at Low.
+     */
+    afterOutput(): THREE.Object3D[] {
+        return [this.shadows.mesh, ...this.garden.group.children, ...this.veils, ...(this.diorama?.afterOutput ?? [])];
     }
 
     /**
@@ -723,21 +808,65 @@ export class Home3dRoom {
         }
         for (const [key, piece] of wanted) {
             if (!this.pieces.has(key)) {
-                this.pieces.set(key, this.addPiece(piece, this.art.furniture(piece)));
+                // A piece whose picture is never drawn (`pictureless`) loads none.
+                this.pieces.set(key, this.addPiece(piece, home3dPictureless(piece) ? null : this.art.furniture(piece)));
                 this.showModel(piece.instanceId);
             }
         }
-        this.shadows.set([...this.pieces.values()].flatMap(visual => (visual.shadow ? [visual.shadow] : [])));
+        this.layShadows();
+    }
+
+    /**
+     * Every standing piece's contact shadow, over its drawn footprint
+     * (`contactBlobOver`, #4819): a piece drawn as its picture keeps the
+     * picture's, reaching back from its contact line (on its host's top for
+     * a piece on a table); a piece a model stands for lies on the model's own
+     * (`home3dModelBlob`), under the middle of its visible base at its
+     * holder's height, so a model centered on a deep footprint or set back
+     * against a wall never stands behind its shadow (owner 2026-11-23: "some
+     * plants / pot floats in the air it seems"). The yard's house and a
+     * slot's sign stand on theirs too. Run whenever a piece, a model or the
+     * house comes or goes.
+     */
+    private layShadows(): void {
+        if (this.disposed) return;
+        const stood = new Map<string, THREE.Object3D>();
+        for (const visual of this.models.values()) if (visual.holder) stood.set(visual.spot.instanceId, visual.holder);
+        const footprints = [...this.pieces.values()].flatMap(visual => {
+            if (!visual.shadow) return [];
+            const holder = stood.get(visual.piece.instanceId);
+            return [(holder ? home3dModelBlob(holder) : null) ?? visual.shadow];
+        });
+        const house = this.houseFootprint();
+        if (house) footprints.push(house);
+        const sign = this.sign;
+        if (sign) footprints.push(contactFootprintFlat(sign.mesh.position.x, 0, sign.mesh.position.z, sign.w));
+        this.shadows.set(footprints.map(footprint => contactBlobOver({ ...footprint, y: footprint.y + HOME_3D.floorLift.shadow })));
+    }
+
+    /**
+     * The yard's house's footprint while it stands: its model's visible
+     * bounds, or its facade's (or card's) line with the house reaching back
+     * from it. Null indoors, with none, and while it is held for its model.
+     */
+    private houseFootprint(): ContactBlob | null {
+        const slot = this.houseSlot;
+        if (slot?.model?.parent) return contactFootprintOf(slot.model);
+        return slot?.placeholder?.parent ? contactFootprintFlat(slot.at.x, 0, slot.at.z, slot.at.w, true) : null;
     }
 
     /**
      * The key light casts a shadow map now (or not): the blobs stay, at
      * `contactShadow.underShadowMap` of their darkness under one, so a piece
      * is grounded at every preset and a model is never shaded twice over.
+     * Under one the left wall casts too, its window cut out, and the key
+     * lights the window's patch itself (`Home3dDiorama.setShadowMapped`).
      */
     setShadowMapped(mapped: boolean): void {
         if (this.disposed) return;
+        this.shadowMapped = mapped;
         this.shadows.setOpacity(HOME_3D.shadowAlpha * (mapped ? HOME_3D.contactShadow.underShadowMap : 1));
+        this.diorama?.setShadowMapped(mapped);
     }
 
     /** The blobs' opacity now: for a spec and the probe. */
@@ -765,13 +894,14 @@ export class Home3dRoom {
      * see-through it fades in place (`fadeModel`). The picture never comes
      * back for an editor's cue.
      *
-     * The yard stands only its flower beds as models: a bed's stage, tint
-     * and pose are its model (as in the camp), while the yard's other
-     * pieces stay their pictures, as they always have here.
+     * The yard stands only its flower beds and its flat rows' models
+     * (`home3dYardStandsModel`): a bed's stage, tint and pose are its model,
+     * and a flat row never draws its picture (as in the camp), while the
+     * yard's other pieces stay their pictures, as they always have here.
      */
     syncModels(spots: readonly Home3dModelSpot[], source: Home3dModelSource): void {
         if (this.disposed) return;
-        const standing = this.shell.outdoors ? spots.filter(spot => spot.flower) : spots;
+        const standing = this.shell.outdoors ? spots.filter(home3dYardStandsModel) : spots;
         const wanted = new Map(standing.map(spot => [home3dModelKey(spot), spot]));
         const held = this.modelsStood;
         this.modelsStood = true;
@@ -790,6 +920,7 @@ export class Home3dRoom {
             void this.askModel(key, visual, source);
         }
         this.seatSurfaceModels();
+        this.layShadows();
     }
 
     /**
@@ -854,7 +985,7 @@ export class Home3dRoom {
                 // The same file again (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
                 if (visual.model && file !== undefined && visual.model.userData[MODEL_FILE] === file) return;
-                const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
+                const holder = this.standSpot(model, spot);
                 holder.traverse(node => {
                     node.castShadow = true;
                     node.receiveShadow = true;
@@ -867,6 +998,7 @@ export class Home3dRoom {
                 this.group.add(holder);
                 this.showModel(spot.instanceId);
                 this.seatSurfaceModels();
+                this.layShadows();
             },
             answered,
         );
@@ -910,21 +1042,55 @@ export class Home3dRoom {
      * (`Home3dCursor`); the room keeps nothing of it.
      */
     standGhostModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
-        const holder = spot.flower ? home3dStandFlower(model, spot, spot.flower, this.petalsMaterial) : home3dStandModel(model, spot);
+        const holder = this.standSpot(model, spot);
         this.placeGhostModel(holder, spot);
         return holder;
     }
 
-    /** Move the ghost's holder onto `spot`: on the floor, or a piece on a table onto its host model's top (`seatSurfaceModels`' seat). */
+    /** A model on its spot: a bed dressed for its look, a wall row's hung on the face, any other fitted to its footprint. */
+    private standSpot(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+        if (spot.flower) return home3dStandFlower(model, spot, spot.flower, this.petalsMaterial);
+        return spot.wall ? home3dHangModel(model, spot, spot.wall) : home3dStandModel(model, spot);
+    }
+
+    /** Move the ghost's holder onto `spot`: on the floor (a wall row's on the face, `home3dSpotBase`), or a piece on a table onto its host model's top (`seatSurfaceModels`' seat). */
     placeGhostModel(holder: THREE.Object3D, spot: Home3dModelSpot): void {
         if (spot.on === undefined) {
-            holder.position.set(spot.x, 0, spot.z);
+            const at = home3dSpotBase(spot);
+            holder.position.set(at.x, at.y, at.z);
             return;
         }
         let under: THREE.Group | null = null;
         for (const visual of this.models.values()) if (visual.spot.instanceId === spot.on && visual.holder) under = visual.holder;
         const seat = home3dSeat(spot, under);
         holder.position.set(seat.x, seat.y, seat.z);
+    }
+
+    /**
+     * Every standing model's lowest point against what it rests on, world
+     * units: the floor (0), or for a surface piece the top of its host's
+     * model. A gap is a piece drawn floating (owner 2026-11-23: "some plants
+     * / pot floats in the air"). For a spec and the probe.
+     */
+    modelSupports(): { readonly instanceId: string; readonly modelId: string; readonly base: number; readonly support: number; readonly host: string | null }[] {
+        const out: { instanceId: string; modelId: string; base: number; support: number; host: string | null }[] = [];
+        for (const visual of this.models.values()) {
+            if (!visual.holder?.visible) continue;
+            visual.holder.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(visual.holder, true);
+            if (box.isEmpty()) continue;
+            const host = visual.spot.on;
+            let support = 0;
+            if (host !== undefined) {
+                for (const other of this.models.values()) {
+                    if (other.spot.instanceId !== host || !other.holder) continue;
+                    other.holder.updateMatrixWorld(true);
+                    support = new THREE.Box3().setFromObject(other.holder, true).max.y;
+                }
+            }
+            out.push({ instanceId: visual.spot.instanceId, modelId: visual.spot.modelId, base: box.min.y, support, host: host ?? null });
+        }
+        return out;
     }
 
     /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
@@ -950,9 +1116,9 @@ export class Home3dRoom {
         return { anisotropy: this.surfaceAnisotropy, surfaces: this.repeats.length, decals: this.decalSampling.size, decalAnisotropy: this.decalSampling.anisotropy };
     }
 
-    /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
-    setDaylight(day: number): void {
-        if (!this.disposed) this.diorama?.setDaylight(day);
+    /** How much daylight comes through the window, 0 (night) to 1, and how far the sun has set: the shaft, its patch and the glass. A yard has none. */
+    setDaylight(day: number, sunset = 0): void {
+        if (!this.disposed) this.diorama?.setDaylight(day, sunset);
     }
 
     /**
@@ -1050,6 +1216,7 @@ export class Home3dRoom {
         const slot = this.houseSlot;
         if (this.disposed || !slot?.ids.length || slot.ask) return;
         slot.placeholder?.removeFromParent();
+        this.layShadows();
         void this.askHouse(slot, source);
     }
 
@@ -1115,9 +1282,11 @@ export class Home3dRoom {
             slot.placeholder = this.house = null;
             // Its materials are fresh copies, opaque: the next frame's sight lines fade it if they must.
             this.houseFaded = false;
+            this.layShadows();
             return;
         }
         if (slot.placeholder && !slot.model) this.group.add(slot.placeholder);
+        this.layShadows();
     }
 
     /**
@@ -1257,7 +1426,9 @@ export class Home3dRoom {
                 opacity: veil.alpha,
                 depthWrite: false,
             });
-            this.group.add(this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material));
+            const veilMesh = this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material);
+            this.veils.push(veilMesh);
+            this.group.add(veilMesh);
         }
         this.buildLotSign(shell, yard?.sign ?? null);
         const house = yard?.house ?? null;
@@ -1309,7 +1480,7 @@ export class Home3dRoom {
         mesh.position.set(x, 0, z);
         mesh.visible = false;
         this.group.add(mesh);
-        const sign = { mesh, material, h, base: 0xffffff };
+        const sign = { mesh, material, w, h, base: 0xffffff };
         this.sign = sign;
         this.tintSign();
         void this.textures.load(art).then(
@@ -1343,9 +1514,10 @@ export class Home3dRoom {
     /**
      * One piece's picture or its model: the model wherever one has loaded,
      * see-through in place while the piece is (`fadeModel`), else the
-     * picture. Neither the highlight nor the see-through ever trades a model
-     * for its picture. The picture's material is what hides, so its mesh
-     * still takes a pick.
+     * picture, but never the picture of a `pictureless` floor or wall piece
+     * (it stands as its model or nothing, #4720). Neither the highlight nor the
+     * see-through ever trades a model for its picture. The picture's
+     * material is what hides, so its mesh still takes a pick.
      */
     private showModel(instanceId: string): void {
         let modelled = false;
@@ -1360,7 +1532,7 @@ export class Home3dRoom {
         }
         for (const visual of this.pieces.values()) {
             if (visual.piece.instanceId !== instanceId) continue;
-            (visual.mesh.material as THREE.Material).visible = !modelled;
+            (visual.mesh.material as THREE.Material).visible = !modelled && !home3dPictureless(visual.piece);
         }
     }
 
@@ -1455,7 +1627,7 @@ export class Home3dRoom {
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(floor.x, 0, floor.z);
         this.group.add(mesh);
-        this.paint(material, surface.art, floor.cells.w, floor.cells.h);
+        this.paintSurface(material, surface, 'floor', floor.cells.w, floor.cells.h);
         // A rug on it reads the same map where it lies (the plane's u from the left, v from the front).
         const left = floor.x - floor.w / 2;
         const front = floor.z + floor.d / 2;
@@ -1466,7 +1638,10 @@ export class Home3dRoom {
         const { floor, wallZ, faceHeight } = this.shell;
         const thickness = HOME_3D.wallThickness;
         const plain = new THREE.MeshLambertMaterial({ color: trim });
-        const face = this.surfaceMaterial(HOME_3D.fallback.wall, home3dOcclusionTexture(home3dWallOcclusion(this.shell, 'back')));
+        const backOcclusion = home3dOcclusionTexture(home3dWallOcclusion(this.shell, 'back'));
+        // Read on uv channel 1, which the back wall and every panel on it carry: one map for both.
+        backOcclusion.channel = 1;
+        const face = this.surfaceMaterial(HOME_3D.fallback.wall, backOcclusion);
         // BoxGeometry's groups: +x, -x, +y, -y, +z, -z. The face is +z.
         const back = new THREE.Mesh(new THREE.BoxGeometry(floor.w, faceHeight, thickness), [
             plain,
@@ -1477,12 +1652,16 @@ export class Home3dRoom {
             plain,
         ]);
         back.name = 'home-3d-back-wall';
+        back.geometry.setAttribute('uv1', back.geometry.getAttribute('uv').clone());
         // Walls take the models' shadows and never cast one: the full-height
         // left wall stands on the key light's side.
         back.receiveShadow = true;
         back.position.set(floor.x, faceHeight / 2, wallZ - thickness / 2);
         this.group.add(back);
-        this.paint(face, surface.art, floor.cells.w, surface.repeatY);
+        this.paintSurface(face, surface, 'back', floor.cells.w, surface.repeatY);
+        // A panel on it reads the same map where it hangs (the face's u from the left, v from the floor).
+        const backLeft = floor.x - floor.w / 2;
+        this.panelWall = { build: home3dPanelGeometry, occlusion: { map: backOcclusion, uvAt: (x, y) => [(x - backLeft) / floor.w, y / faceHeight] } };
 
         // The left wall stands full height, papered like the back, its face
         // (+x) towards the room; the right stays low and the front open: the
@@ -1500,7 +1679,9 @@ export class Home3dRoom {
         const wallX = floor.x - floor.w / 2;
         leftWall.position.set(wallX - thickness / 2, faceHeight / 2, floor.z - thickness / 2);
         this.group.add(leftWall);
-        this.paint(leftFace, surface.art, floor.cells.h, surface.repeatY);
+        // The face runs on inside the back wall's thickness, out of sight: the
+        // woven picture spans the room's depth alone, so its texels stay square.
+        this.paintSurface(leftFace, surface, 'left', floor.cells.h, surface.repeatY, depth / floor.d);
 
         const side = HOME_3D.sideWallThickness;
         const height = HOME_3D.sideWallHeight;
@@ -1509,7 +1690,8 @@ export class Home3dRoom {
         wall.position.set(floor.x + floor.w / 2 + side / 2, height / 2, floor.z - thickness / 2);
         this.group.add(wall);
 
-        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor);
+        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight, this.art.backDoor, trim);
+        this.diorama.setShadowMapped(this.shadowMapped);
         this.group.add(this.diorama.group);
     }
 
@@ -1523,12 +1705,50 @@ export class Home3dRoom {
     }
 
     /**
+     * Paper a floor or wall face: woven from its atlas when the surface
+     * names a weave (`Home3dWeaveArt`, `cols` x `rows` tiles mapped ONCE
+     * across the face, no repeat), else its one picture repeated, which is
+     * also the fallback when the weave fails. `uSpan` is how much of the
+     * face's u the woven picture's width covers past its end (the left
+     * face's stretch inside the back wall), clamped there.
+     */
+    private paintSurface(
+        material: THREE.MeshLambertMaterial,
+        surface: Home3dSurfaceArt,
+        face: Home3dWeaveFace,
+        cols: number,
+        rows: number,
+        uSpan = 1,
+    ): void {
+        const weave = surface.weave;
+        const albedo = surface.albedo ?? 1;
+        if (!weave) {
+            this.paint(material, surface.art, cols, rows, albedo);
+            return;
+        }
+        const art: Home3dWeaveArt = { kind: 'weave', ...weave, face, cols, rows };
+        void this.textures.load(art).then(
+            texture => {
+                if (this.disposed) return;
+                const once = texture.clone();
+                once.wrapS = THREE.ClampToEdgeWrapping;
+                once.wrapT = THREE.ClampToEdgeWrapping;
+                once.repeat.set(uSpan, 1);
+                this.mapSurface(material, once, albedo);
+            },
+            () => {
+                if (!this.disposed) this.paint(material, surface.art, cols, rows, albedo);
+            },
+        );
+    }
+
+    /**
      * Map a surface picture, repeated, onto a material once it arrives; flat
      * colour until then. The copy is linear, mipmapped and anisotropic
      * (`crispSurfaceTexture`), the material's crisp sampler keeping its
      * texels square close up.
      */
-    private paint(material: THREE.MeshLambertMaterial, art: Home3dArt | null, repeatX: number, repeatY: number): void {
+    private paint(material: THREE.MeshLambertMaterial, art: Home3dArt | null, repeatX: number, repeatY: number, albedo = 1): void {
         if (!art) return;
         void this.textures.load(art).then(
             texture => {
@@ -1537,14 +1757,19 @@ export class Home3dRoom {
                 repeat.wrapS = THREE.RepeatWrapping;
                 repeat.wrapT = THREE.RepeatWrapping;
                 repeat.repeat.set(repeatX, repeatY);
-                crispSurfaceTexture(repeat, this.surfaceAnisotropy);
-                this.repeats.push(repeat);
-                material.map = repeat;
-                material.color.set(0xffffff);
-                material.needsUpdate = true;
+                this.mapSurface(material, repeat, albedo);
             },
             () => undefined,
         );
+    }
+
+    /** Hand a surface its own copy of a picture, sampled crisp (`crispSurfaceTexture`), at its `albedo`; this room frees it. */
+    private mapSurface(material: THREE.MeshLambertMaterial, texture: THREE.Texture, albedo: number): void {
+        crispSurfaceTexture(texture, this.surfaceAnisotropy);
+        this.repeats.push(texture);
+        material.map = texture;
+        material.color.setScalar(albedo);
+        material.needsUpdate = true;
     }
 
     private addPiece(piece: Home3dPiece, art: Home3dImageArt | null): PieceVisual {
@@ -1554,6 +1779,7 @@ export class Home3dRoom {
             stripHeld: () => this.stillFlowers.has(piece.instanceId),
             ground: this.decalGround,
             sampling: this.decalSampling,
+            wall: this.panelWall,
         });
         let shadow: ContactBlob | null = null;
         if (piece.kind === 'card' || piece.kind === 'turnaround') {
@@ -1563,9 +1789,9 @@ export class Home3dRoom {
             this.cards.push({ piece, mesh });
         }
         if ((piece.kind === 'card' || piece.kind === 'turnaround' || piece.kind === 'box') && piece.shadow) {
-            // Turned about the floor's normal by its heading (doc 73); a model standing for it stands on it too.
-            const { x, z, w, d, yaw } = piece.shadow;
-            shadow = { x, y: HOME_3D.floorLift.shadow, z, w, d, ...(yaw === undefined ? {} : { yaw }) };
+            // Turned about the floor's normal by its heading (doc 73); on its host's top for a piece on a table.
+            const { x, y = 0, z, w, d, yaw } = piece.shadow;
+            shadow = { x, y, z, w, d, ...(yaw === undefined ? {} : { yaw }) };
         }
         this.group.add(mesh);
         const visual = { piece, mesh, shadow, hasArt: art !== null };

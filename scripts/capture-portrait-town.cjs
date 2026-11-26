@@ -6,7 +6,7 @@
  * (Quick Chat, the field, the buttons) so the field's width shows:
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
- *   node scripts/capture-portrait-town.cjs http://localhost:4201 docs/review/<dir>/<prefix>
+ *   node scripts/capture-portrait-town.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review)/<dir>/<prefix>"
  *
  * Writes `<prefix>-390x844-touch.png`, `<prefix>-844x390-touch.png` (the
  * phone, `isMobile` + `hasTouch`, which is what the touch layout's media
@@ -17,11 +17,8 @@
  * with the composer open (`-open`). No assertions: run it
  * before and after a layout change and look.
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { bootToHub } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'));
+const { chromium } = require('playwright');
+const { bootToHub } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const PREFIX = process.argv[3] || 'portrait-town';

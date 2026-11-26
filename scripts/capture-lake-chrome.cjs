@@ -21,9 +21,8 @@
  */
 const path = require('node:path');
 const APP = path.resolve(__dirname, '..');
-const ROOT = path.resolve(APP, '../..');
-const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
+const { chromium } = require('playwright');
+const auto = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = process.argv[3] || '/tmp/lake';

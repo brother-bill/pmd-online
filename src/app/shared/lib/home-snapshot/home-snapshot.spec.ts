@@ -1,4 +1,4 @@
-import { PmdHomeSchema } from '@singularity/pmd-contracts';
+import { HOME_LAYOUT_RULES_MAX, PmdHomeSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
@@ -24,7 +24,7 @@ import {
     sanitizePlaced,
 } from './home-snapshot';
 import type { HomeSnapshot } from './home-snapshot';
-import { EXTERIOR_ID, roomDoor, unreachableCells } from '../home-layout/placement';
+import { EXTERIOR_ID, PERCH_RULES, roomDoor, unreachableCells } from '../home-layout/placement';
 import { resolveRoomEffects } from '../../../features/home/lib/room-effects';
 
 /**
@@ -256,6 +256,37 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         // One view: a heading nearest another turn is the authored front.
         expect(sanitizePlaced({ ...row, furnitureId: 'sign', heading: 90 }, { w: 8, h: 6 }))
             .toMatchObject({ rot: 0, heading: 0 });
+    });
+
+    it('keeps a top for a perch row only, and the row\'s own layer for anything else (#4859)', () => {
+        const room = { w: 8, h: 6 };
+        const doll = { instanceId: 'doll_eevee-1', furnitureId: 'doll_eevee', x: 3, y: 3, rot: 0, layer: 'surface' };
+        expect(sanitizePlaced(doll, room)).toEqual({ ...doll, rules: PERCH_RULES });
+        // On the floor it is what it always was.
+        expect(sanitizePlaced({ ...doll, layer: 'object' }, room)).toEqual({ ...doll, layer: 'object' });
+        // A perch row claims nothing else, and a row that is not one claims nothing at all.
+        expect(sanitizePlaced({ ...doll, layer: 'rug' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, layer: 'wall' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, furnitureId: 'chest', layer: 'surface' }, room)!.layer).toBe('object');
+        expect(sanitizePlaced({ ...doll, furnitureId: 'chest', layer: 'surface' }, room)).not.toHaveProperty('rules');
+        // A row that is not perched carries no stamp, whatever was sent.
+        expect(sanitizePlaced({ ...doll, layer: 'object', rules: 9 }, room)).not.toHaveProperty('rules');
+        expect(sanitizePlaced({ ...doll, furnitureId: 'chest', layer: 'surface', rules: 2 }, room)).not.toHaveProperty('rules');
+    });
+
+    it('reads a perched row\'s stamp off the wire, and stamps only a row stored before the wire carried it (#4876)', () => {
+        const room = { w: 8, h: 6 };
+        const doll = { instanceId: 'doll_eevee-1', furnitureId: 'doll_eevee', x: 3, y: 3, rot: 0, layer: 'surface' };
+        // As sent since #4876: the row's own stamp, today's or a later build's.
+        expect(sanitizePlaced({ ...doll, rules: PERCH_RULES }, room)).toEqual({ ...doll, rules: PERCH_RULES });
+        expect(sanitizePlaced({ ...doll, rules: 7 }, room)).toEqual({ ...doll, rules: 7 });
+        expect(sanitizePlaced({ ...doll, rules: HOME_LAYOUT_RULES_MAX }, room)!.rules).toBe(HOME_LAYOUT_RULES_MAX);
+        // Stored before #4876, when api-time's schema stripped it: the perch rules.
+        expect(sanitizePlaced(doll, room)).toEqual({ ...doll, rules: PERCH_RULES });
+        // A stamp a perched piece cannot have is no stamp.
+        for (const rules of [1, 0, -2, 2.5, HOME_LAYOUT_RULES_MAX + 1, '3', null, NaN, Infinity]) {
+            expect(sanitizePlaced({ ...doll, rules }, room)!.rules, String(rules)).toBe(PERCH_RULES);
+        }
     });
 
     it('keeps a garden piece on its cell, whatever a sender wrote', () => {

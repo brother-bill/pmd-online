@@ -1,7 +1,7 @@
 /**
  * Sudowoodo Wares' day heading (#4598): the server's weekday set, the
  * season's line and when the stock changes, under the counter's title.
- * Shots for docs/review/sudowoodo-day-stock/README.md: an ordinary day, a
+ * Shots for records/review/sudowoodo-day-stock/README.md: an ordinary day, a
  * seasonal day (and a seasonal row chosen, its Buy panel saying which season
  * it is), and the closed counter, at 2560x1440 and at a 390x844 touch phone.
  *
@@ -25,23 +25,23 @@
  *
  * Writes `<state>-<size>.png` into the output folder. From apps/pmd-online:
  *
- *   (cd ../.. && pnpm exec turbo run build --filter=@singularity/pmd-capture --filter=@singularity/pmd-contracts)
+ *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-wares-counter.cjs
  *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/review/sudowoodo-day-stock), --zone <IANA zone> (default
+ * (default records/review/sudowoodo-day-stock), --zone <IANA zone> (default
  * America/New_York, the player's zone the time line is written in). Reads
  * the live CDN. Not a spec: nothing is asserted.
  */
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const fs = require('node:fs');
 
 const APP = path.resolve(__dirname, '..');
-const ROOT = path.resolve(APP, '../..');
-const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
-const C = require(path.resolve(ROOT, 'libs/pmd-contracts/dist/index.js'));
+const { chromium } = require('playwright');
+const auto = require('@singularity/pmd-capture/automation');
+const C = require('@singularity/pmd-contracts');
 const EN = require(path.resolve(APP, 'public/i18n/en.json'));
 
 // ─── arguments ───
@@ -58,7 +58,7 @@ function option(name, fallback) {
 }
 
 const BASE = option('base', 'http://localhost:4201');
-const OUT = path.resolve(APP, option('out', 'docs/review/sudowoodo-day-stock'));
+const OUT = path.resolve(APP, option('out', recordsDir('review', 'sudowoodo-day-stock')));
 const ZONE = option('zone', 'America/New_York');
 
 const SIZES = [

@@ -28,8 +28,11 @@ import type { CampId } from './terrain-registry';
  *
  * Every model renders SMOOTH (owner, 2026-11-02): linear texture filtering
  * and normal shading, never nearest-filtered or pixelated, whatever the
- * file's samplers say (`PmdModelLibrary` sets both). A file's front faces
- * +Z, which is where the camp's camera looks from.
+ * file's samplers say (`PmdModelLibrary` sets both). Every model is MATTE
+ * as the surfaces around it are (#4819, doc 79 §8): metalness 0 and
+ * roughness 1, unless its row says `metal`. A file's front faces +Z, which
+ * is where the camp's camera looks from; a file exported facing elsewhere
+ * says so in its row's `frontYaw`, and the library turns it.
  */
 export type ModelStatus = 'placeholder' | 'shipped';
 
@@ -53,6 +56,28 @@ export interface ModelRow {
      * stand it, and the room alone re-fits it.
      */
     readonly fitted?: boolean;
+    /**
+     * The file's metalness and roughness stand as authored: a model that
+     * really is metal. Absent, `PmdModelLibrary` holds the model to the
+     * stage rule at load (`STAGE_MODEL_MATERIAL`: metalness 0, roughness 1,
+     * matte as the surfaces around it). No row sets it. The material audit
+     * (`docs/implementation/3d-look/model-materials.md`) found every metal-looking
+     * piece's metal painted into its albedo, and no view has the
+     * environment a metal surface reflects, so a metal row draws dark.
+     */
+    readonly metal?: boolean;
+    /**
+     * The turn about +Y (radians, three.js's sense: positive turns +X toward
+     * -Z) that brings the FILE's front round to +Z, for a file exported
+     * facing another way. The library applies it inside the model's root
+     * (`PmdModelLibrary`), so every view, every measured box and a caller's
+     * own heading on the root see a model that already faces +Z, and the
+     * footprint the 2D walker collides with turns with it
+     * (`house-model-footprint.ts`). A quarter turn at most either way, and
+     * only ever a multiple of one (`model-registry.spec.ts`), so a turned
+     * footprint stays an axis-aligned box. Absent: the file already faces +Z.
+     */
+    readonly frontYaw?: number;
 }
 
 /** The file a view at `tier` fetches for a row: `path`, or its tier's beside it. */
@@ -74,7 +99,7 @@ function roomShipped(id: string): ModelRow {
 }
 
 /**
- * A row whose tiers are uploaded (`models:tiers derive`, then `upload`):
+ * A row whose tiers are published (`models:tiers derive`, then the operator):
  * shipping a slot is swapping its `placeholder(...)` for this, plus its
  * credit row. The pilot's masters, and every `models:tiers` output, are
  * a unit cube centred on the origin, so `size` is the model's longest
@@ -181,7 +206,10 @@ export const MODEL_REGISTRY = {
     'camp-fire': placeholder('camp-fire'),
     // The structures, one a house id (`house-registry.ts`).
     'house_tent': shipped('house_tent', 2.48, 0.411),
-    'house_house': shipped('house_house', 3.0, 0.489),
+    // Exported with its door on +X (owner 2026-11-24, the Spring camp: "the
+    // door is facing to the right which is off screen"): a quarter turn back
+    // stands it facing the camp's camera, as every other structure's file does.
+    'house_house': { ...shipped('house_house', 3.0, 0.489), frontYaw: -Math.PI / 2 },
     'house_dome': shipped('house_dome', 2.98, 0.43),
     'house_hut': shipped('house_hut', 2.83, 0.5),
     'house_tent_bulbasaur': starterTent('house_tent_bulbasaur', 0.46),
@@ -530,6 +558,68 @@ export const MODEL_REGISTRY = {
     'wall_plant_shelf': placeholder('wall_plant_shelf'),
     'explorer_bag': placeholder('explorer_bag'),
     'festival_wind_chime': placeholder('festival_wind_chime'),
+    // Hearthside Kitchen (2026-11-24, docs/art/furniture-sets-2026-11/art-order/hearth.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall pieces with a model
+    // of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all thirteen published as tiers.
+    'hearth_sink': roomShipped('hearth_sink'),
+    'hearth_counter_drawers': roomShipped('hearth_counter_drawers'),
+    'hearth_counter_corner': roomShipped('hearth_counter_corner'),
+    'hearth_work_table': roomShipped('hearth_work_table'),
+    'hearth_cupboard': roomShipped('hearth_cupboard'),
+    'hearth_chair': roomShipped('hearth_chair'),
+    'hearth_cutting_board': roomShipped('hearth_cutting_board'),
+    'hearth_crock_set': roomShipped('hearth_crock_set'),
+    'hearth_chimney_hood': roomShipped('hearth_chimney_hood'),
+    'hearth_wall_cabinet': roomShipped('hearth_wall_cabinet'),
+    'hearth_spice_shelf': roomShipped('hearth_spice_shelf'),
+    'hearth_pot_rack': roomShipped('hearth_pot_rack'),
+    'hearth_hanging_lamp': roomShipped('hearth_hanging_lamp'),
+    // Brookstone Washroom (2026-11-24, docs/art/furniture-sets-2026-11/art-order/brook.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its two wall pieces with a model
+    // of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight published as tiers.
+    'brook_tub_screen': roomShipped('brook_tub_screen'),
+    'brook_water_heater': roomShipped('brook_water_heater'),
+    'brook_stone_stool': roomShipped('brook_stone_stool'),
+    'brook_linen_cupboard': roomShipped('brook_linen_cupboard'),
+    'brook_bench': roomShipped('brook_bench'),
+    'brook_soap_dish': roomShipped('brook_soap_dish'),
+    'brook_wall_shelf': roomShipped('brook_wall_shelf'),
+    'brook_sconce': roomShipped('brook_sconce'),
+    // Chartroom Study (2026-11-24, docs/art/furniture-sets-2026-11/art-order/chart.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its wall piece with a model
+    // of its own (`FLAT_FURNITURE_3D`'s `ownModel`), all seven published as tiers.
+    'chart_captain_chair': roomShipped('chart_captain_chair'),
+    'chart_map_table': roomShipped('chart_map_table'),
+    'chart_map_chest': roomShipped('chart_map_chest'),
+    'chart_bookcase_corner': roomShipped('chart_bookcase_corner'),
+    'chart_spyglass': roomShipped('chart_spyglass'),
+    'chart_inkstand': roomShipped('chart_inkstand'),
+    'chart_ship_lantern': roomShipped('chart_ship_lantern'),
+    // Snug Burrow (2026-11-24, docs/art/furniture-sets-2026-11/art-order/burrow.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its rug cushion and wall
+    // pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all nine published
+    // as tiers. Its curtains are a thin wall panel and have no model.
+    'burrow_nightstand': roomShipped('burrow_nightstand'),
+    'burrow_bed_bench': roomShipped('burrow_bed_bench'),
+    'burrow_chair': roomShipped('burrow_chair'),
+    'burrow_bedside_clock': roomShipped('burrow_bedside_clock'),
+    'burrow_book_stack': roomShipped('burrow_book_stack'),
+    'burrow_floor_cushion': roomShipped('burrow_floor_cushion'),
+    'burrow_headboard_shelf': roomShipped('burrow_headboard_shelf'),
+    'burrow_peg_rail': roomShipped('burrow_peg_rail'),
+    'burrow_wall_sconce': roomShipped('burrow_wall_sconce'),
+    // Emberglow Parlor (2026-11-24, docs/art/furniture-sets-2026-11/art-order/ember.json): its
+    // standing and surface pieces (in `ROOM_MODEL_FURNITURE`), then its floor cushion and its
+    // two wall pieces with a model of their own (`FLAT_FURNITURE_3D`'s `ownModel`), all eight
+    // published as tiers.
+    'ember_log_hoop': roomShipped('ember_log_hoop'),
+    'ember_side_table': roomShipped('ember_side_table'),
+    'ember_piano_bench': roomShipped('ember_piano_bench'),
+    'ember_floor_lamp': roomShipped('ember_floor_lamp'),
+    'ember_photo_frames': roomShipped('ember_photo_frames'),
+    'ember_floor_cushion': roomShipped('ember_floor_cushion'),
+    'ember_chimney_breast': roomShipped('ember_chimney_breast'),
+    'ember_sconce': roomShipped('ember_sconce'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -613,6 +703,18 @@ export const ROOM_MODEL_FURNITURE: readonly string[] = [
     // own id wherever it may go, so the candle, which goes in the yard too, keeps this one there.
     'candle', 'vase', 'teaset', 'cafe_bread_basket', 'cafe_cake_stand', 'cafe_coffee_machine', 'cafe_cup_stack', 'crystal_geode',
     'crystal_lamp', 'crystal_vase', 'extra_teapot', 'tech_console', 'tech_radio', 'bouquet_vase', 'bouquet_wrapped',
+    // Hearthside Kitchen's standing and surface pieces.
+    'hearth_sink', 'hearth_counter_drawers', 'hearth_counter_corner', 'hearth_work_table', 'hearth_cupboard',
+    'hearth_chair', 'hearth_cutting_board', 'hearth_crock_set',
+    // Brookstone Washroom's standing and surface pieces.
+    'brook_tub_screen', 'brook_water_heater', 'brook_stone_stool', 'brook_linen_cupboard', 'brook_bench',
+    'brook_soap_dish',
+    // Chartroom Study's standing and surface pieces.
+    'chart_captain_chair', 'chart_map_table', 'chart_map_chest', 'chart_bookcase_corner', 'chart_spyglass', 'chart_inkstand',
+    // Snug Burrow's standing and surface pieces.
+    'burrow_nightstand', 'burrow_bed_bench', 'burrow_chair', 'burrow_bedside_clock', 'burrow_book_stack',
+    // Emberglow Parlor's standing and surface pieces.
+    'ember_log_hoop', 'ember_side_table', 'ember_piano_bench', 'ember_floor_lamp', 'ember_photo_frames',
 ];
 
 /** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */

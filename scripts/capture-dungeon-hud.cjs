@@ -9,7 +9,7 @@
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
  *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
- *   node scripts/capture-dungeon-hud.cjs http://localhost:4201 docs/review/3114-dungeon-hud a
+ *   node scripts/capture-dungeon-hud.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/3114-dungeon-hud)" a
  *
  * (Not a bare `http-server --proxy`: it proxies the game's POSTs to itself
  * in a loop, see `scripts/e2e-serve.mjs`.)
@@ -62,22 +62,19 @@
  * 2560x1440) adds a Partner (an AI ally), three statuses beside Poison,
  * weather, an accepted job in this dungeon and two staged teammates
  * (`stagePeer`, whose card fields are hp, maxHp, floor and rank). No assertions: run it on a build of each layout and look.
- * Playwright is a root workspace dep, required by absolute path per the
- * `verify` skill; the boot is `@singularity/pmd-capture`'s (run `pnpm run
- * build` in `libs/pmd-capture` once in a fresh checkout). Fleet jobs may run
- * this; they may not run `playwright test`.
+ * Playwright is pmd-online's own devDependency; the boot is `@singularity/pmd-capture`'s, by package
+ * resolution (run `pnpm --filter @singularity/pmd-capture run build` once in a
+ * fresh checkout). Fleet jobs
+ * may run this; they may not run `playwright test`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
-const { bootToHub, enterDungeon, takeTurn } = require(
-    path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'),
-);
+const { recordsDir } = require('./lib/records-dir.cjs');
+const { chromium } = require('playwright');
+const { bootToHub, enterDungeon, takeTurn } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';
-const OUT = process.argv[3] || 'docs/review/3114-dungeon-hud';
+const OUT = process.argv[3] || recordsDir('review', '3114-dungeon-hud');
 const PREFIX = process.argv[4] || 'current';
 
 /**

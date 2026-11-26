@@ -28,10 +28,11 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
+import { assetBase } from './assets/asset-base.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUT = join(__dirname, '../src/app/shared/lib/pokemon-data/portrait-forms.generated.ts');
-const CDN = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const CDN = assetBase();
 
 interface TrackerNode {
     name: string;

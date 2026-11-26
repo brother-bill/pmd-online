@@ -132,15 +132,23 @@ const MOVED = [
  * crate at (21,1) is floor now, and that crate stands at (22,4)). Day 1 plays
  * the new room and lands on the same ledger row. Days 2 and 3 play `MOVED`,
  * which keeps the old rows, so the till and the final hash stand.
+ *
+ * Re-pinned by the shorter day (owner 2026-11-26: "at least 30 seconds
+ * less"): days 1–3 run 3:00, 3:00 and 3:30 (from 3:30, 3:30, 4:00), the
+ * Diner's dish ladder came down 6/7 with its service (6 / 12 / 18 → 5 / 10 /
+ * 15), and days 1 and 2 pay ×0.58 and ×0.83 (0.6, 0.85) for their shorter
+ * doors-open time. The solo bot serves 7/7/7 dishes where it served 8/8/9,
+ * nobody is lost, and every day is still 2★. The plate-rack buy is
+ * unchanged: 522 − 150 + 497 + 419 = 1,288.
  */
 const GOLDEN = {
-    // 607 − 150 (the plate rack) + 565 + 549.
-    till: 1571,
-    hash: 3860110448,
+    // 522 − 150 (the plate rack) + 497 + 419.
+    till: 1288,
+    hash: 1253183900,
     ledger: [
-        { day: 1, takings: 607, served: 8, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 565, served: 8, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
-        { day: 3, takings: 549, served: 9, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
+        { day: 1, takings: 522, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 497, served: 7, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
+        { day: 3, takings: 419, served: 7, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 

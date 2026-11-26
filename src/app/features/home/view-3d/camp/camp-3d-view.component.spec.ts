@@ -7,11 +7,9 @@ import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../../../testing/camp-3d-field';
-import { CAMP_FACTS, campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
+import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../../../testing/camp-3d-view-harness';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { View3dTouchService } from '../../../../core/services/touch-device/view-3d-touch.service';
-import { CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
-import { signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { campTimeAtMinute, type CampTimeBlend } from './camp-time-of-day';
 import { PANEL_DECORATE, PANEL_TO_2D } from './camp-3d-view.component';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
@@ -252,68 +250,13 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(shade.style.opacity).toBe('0.4');
         });
 
-        it('words each standing slot sign over its top, and follows the 2D road as a slot sells (doc 76 P4)', async () => {
-            const lotSigns = [
-                { slot: 0, x: 60, y: 200, label: 'For sale: plot 1' },
-                { slot: 1, x: 100, y: 200, label: null },
-                { slot: 2, x: 140, y: 200, label: 'For sale: plot 3' },
-            ];
-            rig = await renderCamp3dView({ translation: keyEchoTranslation(), facts: { ...CAMP_FACTS, lotSigns } });
+        it('floats no slot words over the camp: the road sign is its one signpost (owner 2026-11-24)', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            // The leader a cell or so south of slot 1's sign, and slot 3's a
-            // good six cells off: only the near sign is worded.
-            const leader = (x: number, y: number) => ({ ...campFrame().leader, x, y });
-            // A source with no word on them: the facts' words, and a slot not yet standing has none.
-            rig.frame.set(campFrame({ leader: leader(60, 260) }));
+            rig.frame.set(campFrame({ prompt: { text: '[E] The Road Sign', x: 100, y: 200 } }));
             rig.draw();
-            const words = () => [...rig!.el.querySelectorAll<HTMLElement>('.sign-chip')].map(chip => chip.querySelector('.words')?.textContent);
-            expect(words()).toEqual(['For sale: plot 1']);
-            const chip = rig.el.querySelector<HTMLElement>('.sign-chip')!;
-            expect(chip.getAttribute('aria-hidden')).toBe('true');
-            expect(chip.getAttribute('data-kind')).toBe('sign');
-            // No key on a sign: it is not a thing to press.
-            expect(chip.querySelector('lib-game-glyph')).toBeNull();
-            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(60, 200, CAMP_3D_LOT_SIGN_CHIP_LIFT, expect.any(Number), expect.any(Number));
-            expect(chip.style.left).toBe('60px');
-            // Over the sign's top, which is already well over the walker's head.
-            expect(chip.style.top).toBe(`${Math.round(200 - CAMP_3D_LOT_SIGN_CHIP_LIFT * 100)}px`);
-            expect(chip.style.opacity).toBe('');
-            // The road read late stands the middle sign; slot 3 sold meanwhile.
-            // From between them, all three are worded, the outer two fading.
-            rig.frame.set(campFrame({ leader: leader(100, 260), lotSigns: [
-                { slot: 0, label: 'For sale: plot 1' }, { slot: 1, label: 'For sale: plot 2' }, { slot: 2, label: 'Team Ember' },
-            ] }));
-            rig.draw();
-            expect(words()).toEqual(['For sale: plot 1', 'For sale: plot 2', 'Team Ember']);
-            const opacities = [...rig.el.querySelectorAll<HTMLElement>('.sign-chip')].map(sign => sign.style.opacity);
-            expect(opacities).toEqual([String(signLabelFade(Math.hypot(40, 60) / 16)), '', String(signLabelFade(Math.hypot(40, 60) / 16))]);
-            expect(Number(opacities[0])).toBeGreaterThan(0);
-            expect(Number(opacities[0])).toBeLessThan(1);
-            // The prompt names slot 2's sign: its words step aside for the prompt's.
-            rig.frame.set(campFrame({ leader: leader(100, 260), prompt: { text: '[E] For sale: plot 2', x: 100, y: 200 }, lotSigns: [
-                { slot: 0, label: 'For sale: plot 1' }, { slot: 1, label: 'For sale: plot 2' }, { slot: 2, label: 'Team Ember' },
-            ] }));
-            rig.draw();
-            expect(words()).toEqual(['For sale: plot 1', 'Team Ember']);
-            expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('For sale: plot 2');
-            // The road stops showing them (a camp with no host): the words go with the signs.
-            rig.frame.set(campFrame({ leader: leader(100, 260), lotSigns: [] }));
-            rig.draw();
-            expect(words()).toEqual([]);
-        });
-
-        it("raises a sign's words over the walker's head when the walker stands behind the sign", async () => {
-            const lotSigns = [{ slot: 0, x: 60, y: 200, label: 'For sale: plot 1' }];
-            rig = await renderCamp3dView({ translation: keyEchoTranslation(), facts: { ...CAMP_FACTS, lotSigns } });
-            await rig.settle();
-            // Three cells north of the sign: on screen the walker's head is
-            // over the sign's top, and the words would hang across the body.
-            rig.frame.set(campFrame({ leader: { ...campFrame().leader, x: 60, y: 150 } }));
-            rig.draw();
-            const chip = rig.el.querySelector<HTMLElement>('.sign-chip')!;
-            const head = 150 - CAMP_3D.chatHeadWorld * 100;
-            expect(chip.style.top).toBe(`${Math.round(Math.min(200 - CAMP_3D_LOT_SIGN_CHIP_LIFT * 100, head - 4))}px`);
-            expect(Number.parseFloat(chip.style.top)).toBeLessThan(head);
+            expect(rig.el.querySelectorAll('.sign-chip')).toHaveLength(0);
+            expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('The Road Sign');
         });
 
         it('keeps the prompt on its point when that is already above the walker\'s head', async () => {
@@ -729,6 +672,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { pace(fps: number): boolean };
             expect(probe.pace(2)).toBe(true);
             expect(rig.scene().pace).toHaveBeenLastCalledWith(2);
@@ -763,6 +708,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { bench(ms: number, phaserParked: boolean): Promise<unknown> };
             const scene = rig.scene();
             scene.bench.mockImplementationOnce(async () => {
@@ -780,6 +727,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { setQuality(mode: string): void; state(): Record<string, unknown> };
             // Light is the Low preset, through Settings → Video's own store.
             probe.setQuality('light');
@@ -798,6 +747,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { pace(fps: number): boolean };
             const scene = rig.scene();
             scene.options.onContextLost();
@@ -810,6 +761,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
             expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
             // The facts the camp was built from, its yard among them (#4606).

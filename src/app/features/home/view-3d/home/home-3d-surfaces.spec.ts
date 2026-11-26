@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { isCrispSurface } from '../../../../shared/lib/three/crisp-surface';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dArt } from './home-3d-art';
-import { buildHome3dDiorama, home3dTrimShade } from './home-3d-diorama';
+import { buildHome3dDiorama, home3dDressingColour, home3dTrimShade } from './home-3d-diorama';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dTextureSource } from './home-3d-room';
 import { Home3dScene } from './home-3d-scene';
 import {
-    home3dCellLight,
+    home3dFloorLight,
     home3dCornerShade,
     home3dFloorOcclusion,
     home3dOcclusionAt,
@@ -22,7 +23,7 @@ import {
 /**
  * The room's floor and walls with depth (home room 3D surfaces): crisp,
  * mipmapped, anisotropic sampling of the style's own pictures; soft corner
- * occlusion where the floor meets a wall; a light that varies by cell; trim
+ * occlusion where the floor meets a wall; a soft light across the floor; trim
  * along the walls; and the window's light on its frame and the lip.
  */
 
@@ -120,33 +121,58 @@ describe('home3dCornerShade and the floor\'s occlusion', () => {
         expect(front).toBeGreaterThan(back);
         expect(right).toBeLessThan(middle);
         expect(front).toBeLessThan(middle);
-        // In the open the only change is the cell's own light.
-        expect(middle).toBeGreaterThanOrEqual(1 - surfaces.cellVariation - 1 / 255);
+        // In the open the only change is the floor's soft light.
+        expect(middle).toBeGreaterThanOrEqual(1 - surfaces.light.variation - 1 / 255);
     });
 
-    it('varies the light by cell, stepping only on the editor\'s grid, the same on every build', () => {
-        const light = home3dCellLight(SHELL.floor.cells);
-        expect(light).toEqual(home3dCellLight(SHELL.floor.cells));
-        expect(light).toHaveLength(SHELL.floor.cells.w * SHELL.floor.cells.h);
-        for (const share of light) {
-            expect(share).toBeGreaterThanOrEqual(1 - surfaces.cellVariation);
-            expect(share).toBeLessThanOrEqual(1);
-        }
-        expect(new Set(light).size).toBeGreaterThan(light.length / 2);
-
-        // Inside one cell of the open floor every texel is that cell's light.
-        const map = home3dFloorOcclusion(SHELL);
-        const per = surfaces.occlusion.texelsPerCell;
-        const column = 5;
-        const row = 3;
-        const values = new Set<number>();
-        for (let j = 0; j < per; j++) {
-            for (let i = 0; i < per; i++) {
-                const texelRow = map.height - 1 - (row * per + j);
-                values.add(map.data[texelRow * map.width + column * per + i]);
+    it('varies the light softly across the floor, crossing cell edges and never stepping on them, the same on every build', () => {
+        const light = home3dFloorLight(SHELL.floor.cells);
+        const again = home3dFloorLight(SHELL.floor.cells);
+        const { variation, periodCells } = surfaces.light;
+        // The lattice is never the editor's grid.
+        expect(Number.isInteger(periodCells)).toBe(false);
+        const samples: number[] = [];
+        for (let y = 0; y <= SHELL.floor.cells.h; y += 0.25) {
+            for (let x = 0; x <= SHELL.floor.cells.w; x += 0.25) {
+                const share = light(x, y);
+                expect(share).toBe(again(x, y));
+                expect(share).toBeGreaterThanOrEqual(1 - variation);
+                expect(share).toBeLessThanOrEqual(1);
+                samples.push(share);
             }
         }
-        expect([...values]).toEqual([Math.round(255 * light[row * SHELL.floor.cells.w + column])]);
+        // It does vary: over most of its range, not a flat floor.
+        expect(Math.max(...samples) - Math.min(...samples)).toBeGreaterThan(variation / 3);
+        // Continuous: a hair either side of every cell edge reads the same, so no edge steps.
+        const hair = 1e-4;
+        for (let edge = 1; edge < SHELL.floor.cells.w; edge++) {
+            for (let y = 0.5; y < SHELL.floor.cells.h; y++) {
+                expect(Math.abs(light(edge - hair, y) - light(edge + hair, y))).toBeLessThan(1e-3);
+            }
+        }
+        for (let edge = 1; edge < SHELL.floor.cells.h; edge++) {
+            for (let x = 0.5; x < SHELL.floor.cells.w; x++) {
+                expect(Math.abs(light(x, edge - hair) - light(x, edge + hair))).toBeLessThan(1e-3);
+            }
+        }
+
+        // In the map: inside one cell of the open floor the light changes, and
+        // across a cell edge it changes no more than between two texels in a cell.
+        const map = home3dFloorOcclusion(SHELL);
+        const per = surfaces.occlusion.texelsPerCell;
+        const texel = (i: number, fromBack: number) => map.data[(map.height - 1 - fromBack) * map.width + i];
+        const rowInOpen = 3 * per + per / 2;
+        let inside = 0;
+        let across = 0;
+        for (let i = 2 * per; i < 10 * per - 1; i++) {
+            const step = Math.abs(texel(i + 1, rowInOpen) - texel(i, rowInOpen));
+            if ((i + 1) % per === 0) across = Math.max(across, step);
+            else inside = Math.max(inside, step);
+        }
+        expect(across).toBeLessThanOrEqual(Math.max(1, inside));
+        const cell = new Set<number>();
+        for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) cell.add(texel(5 * per + i, 3 * per + j));
+        expect(cell.size).toBeGreaterThan(1);
     });
 
     it('shades each standing wall up from the floor, down from the beam and out of their inside corner', () => {
@@ -217,6 +243,82 @@ describe('Home3dRoom — its floor and walls', () => {
             expect(floor.map!.version).toBe(again);
         } finally {
             room.dispose();
+        }
+    });
+
+    it('weaves a dungeon swatch onto each face as ONE picture, mapped once with square texels, and falls back to the tile repeated', async () => {
+        const base = 'tilesets/TinyWoods/dungeon-atlas';
+        const surface = (section: 'floor' | 'wall', repeatY: number) => ({
+            art: { kind: 'atlas' as const, base, frame: `tileset_0_${section}_7` },
+            repeatY,
+            weave: { base, section, variant: '0' },
+        });
+        const run = async (failWeave: boolean) => {
+            const loads: Home3dArt[] = [];
+            const source: Home3dTextureSource = {
+                load: art => {
+                    loads.push(art);
+                    if (art.kind === 'weave' && failWeave) return Promise.reject(new Error('no middle'));
+                    const [w, h] = art.kind === 'weave' ? [art.cols * 24, art.rows * 24] : [24, 24];
+                    const texture = new THREE.DataTexture(new Uint8Array(w * h * 4).fill(200), w, h);
+                    texture.flipY = true;
+                    return Promise.resolve(texture);
+                },
+            };
+            const room = new Home3dRoom(SHELL, home3dPieces(ROOM), {
+                floor: surface('floor', 1), wall: surface('wall', 2), trim: 0x6b5a48, furniture: () => null,
+            }, source);
+            room.setSurfaceAnisotropy(surfaces.anisotropy.light);
+            await settle();
+            await settle();
+            return { room, loads, ...faces(room) };
+        };
+
+        const woven = await run(false);
+        try {
+            const { cells } = SHELL.floor;
+            expect(woven.loads.filter(art => art.kind === 'weave')).toEqual([
+                { kind: 'weave', base, section: 'floor', variant: '0', face: 'floor', cols: cells.w, rows: cells.h },
+                { kind: 'weave', base, section: 'wall', variant: '0', face: 'back', cols: cells.w, rows: 2 },
+                { kind: 'weave', base, section: 'wall', variant: '0', face: 'left', cols: cells.h, rows: 2 },
+            ]);
+            // Nothing repeated, nothing asked for one tile at a time.
+            expect(woven.loads.some(art => art.kind === 'atlas')).toBe(false);
+            for (const material of [woven.floor, woven.back, woven.left]) {
+                const map = material.map!;
+                expect(map.wrapS).toBe(THREE.ClampToEdgeWrapping);
+                expect(map.wrapT).toBe(THREE.ClampToEdgeWrapping);
+                expect(map.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+                expect(map.anisotropy).toBe(surfaces.anisotropy.light);
+                expect(isCrispSurface(material)).toBe(true);
+            }
+            expect(woven.floor.map!.repeat.toArray()).toEqual([1, 1]);
+            expect(woven.back.map!.repeat.toArray()).toEqual([1, 1]);
+            // The left face runs on inside the back wall: its picture spans the room's depth, a cell a tile.
+            const depth = SHELL.floor.d + HOME_3D.wallThickness;
+            expect(woven.left.map!.repeat.x).toBeCloseTo(depth / SHELL.floor.d, 12);
+            expect(woven.left.map!.repeat.y).toBe(1);
+            // Square texels: world per texel the same across and up each face.
+            const floorImage = woven.floor.map!.image as { width: number; height: number };
+            expect(SHELL.floor.w / floorImage.width).toBeCloseTo(SHELL.floor.d / floorImage.height, 12);
+            const backImage = woven.back.map!.image as { width: number; height: number };
+            expect(SHELL.floor.w / backImage.width).toBeCloseTo(SHELL.faceHeight / backImage.height, 12);
+            const leftImage = woven.left.map!.image as { width: number; height: number };
+            expect(SHELL.floor.d / leftImage.width).toBeCloseTo(SHELL.faceHeight / leftImage.height, 12);
+            expect(woven.room.surfaceSampling().surfaces).toBe(3);
+        } finally {
+            woven.room.dispose();
+        }
+
+        const fallback = await run(true);
+        try {
+            expect(fallback.loads.filter(art => art.kind === 'atlas')).toHaveLength(3);
+            expect(fallback.floor.map!.wrapS).toBe(THREE.RepeatWrapping);
+            expect(fallback.floor.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, SHELL.floor.cells.h]);
+            expect(fallback.back.map!.repeat.toArray()).toEqual([SHELL.floor.cells.w, 2]);
+            expect(fallback.left.map!.repeat.toArray()).toEqual([SHELL.floor.cells.h, 2]);
+        } finally {
+            fallback.room.dispose();
         }
     });
 
@@ -307,7 +409,8 @@ describe('buildHome3dDiorama — trim and the window\'s light', () => {
                 if (value === 1) {
                     // Only the frame takes the window's whole light, and only inside its bounds.
                     expect(Math.abs(at.z - winZ)).toBeLessThanOrEqual(win.w / 2 + win.frame * 2 + 1e-6);
-                    expect(at.x).toBeLessThanOrEqual(wallX + 0.05 + 1e-6);
+                    // …and no further out of the wall than its reveal.
+                    expect(at.x).toBeLessThanOrEqual(wallX + win.reveal + 1e-6);
                     reveal++;
                 } else if (Math.abs(value - win.frameLight.lip) < 1e-6) {
                     expect(at.y).toBeLessThanOrEqual(HOME_3D.diorama.lipHeight + 1e-6);
@@ -335,6 +438,104 @@ describe('buildHome3dDiorama — trim and the window\'s light', () => {
             expect(shader.fragmentShader).toContain('#include <lights_fragment_begin>');
         } finally {
             built.dispose();
+        }
+    });
+});
+
+describe('the room fidelity pass (#4819): the style\'s own material, the window\'s depth, the surfaces\' albedo', () => {
+    const { styles } = BALANCE.homeInterior;
+    const hsl = (hex: number) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    const wallX = SHELL.floor.x - SHELL.floor.w / 2;
+    /** Every distinct vertex colour of the dressing's wood, as hex. */
+    const woodColours = (trim?: number) => {
+        const built = buildHome3dDiorama(SHELL, wallX, SHELL.faceHeight, { x: 4 }, trim);
+        try {
+            const mesh = built.group.getObjectByName('home-3d-diorama-wood') as THREE.Mesh;
+            const colour = mesh.geometry.getAttribute('color');
+            const out = new Set<number>();
+            const c = new THREE.Color();
+            for (let i = 0; i < colour.count; i++) out.add(c.fromBufferAttribute(colour as THREE.BufferAttribute, i).getHex());
+            return out;
+        } finally {
+            built.dispose();
+        }
+    };
+
+    it('tones the dressing to the style\'s trim: the house\'s wood untouched, the dome\'s gone to stone at the same lightness', () => {
+        const beam = HOME_3D.diorama.beamColour;
+        expect(home3dDressingColour(beam, styles.house.trim)).toBe(beam);
+        const stone = hsl(home3dDressingColour(beam, styles.dome.trim));
+        expect(stone.s).toBeLessThan(0.06);
+        expect(stone.l).toBeCloseTo(hsl(beam).l, 2);
+        // The hut leans to its own bark: still wood, a little less saturated than the house's, as its trim is.
+        const bark = hsl(home3dDressingColour(beam, styles.hut.trim));
+        expect(bark.s).toBeLessThan(hsl(beam).s);
+        expect(bark.s).toBeGreaterThan(0.3);
+        expect(bark.l).toBeCloseTo(hsl(beam).l, 2);
+    });
+
+    it('builds the house\'s dressing exactly as before, and the dome\'s with no warm wood left but the door, its knob and the mat', () => {
+        expect(woodColours()).toEqual(woodColours(styles.house.trim));
+        const own = HOME_3D.diorama;
+        const keeps = new Set<number>([own.backDoor.leafColour, own.backDoor.panelColour, own.backDoor.knob.colour, own.door.mat.colour, own.door.mat.borderColour]);
+        const warm = [...woodColours(styles.dome.trim)].filter(hex => hsl(hex).s > 0.1);
+        expect(warm.length).toBeGreaterThan(0);
+        expect(warm.every(hex => keeps.has(hex))).toBe(true);
+    });
+
+    it('stands the window\'s frame out of the wall by its reveal, inside the wall\'s own thickness, with the cross bars by the glass', () => {
+        const win = HOME_3D.diorama.window;
+        expect(win.reveal).toBeGreaterThan(win.frame);
+        expect(win.reveal).toBeLessThanOrEqual(HOME_3D.wallThickness);
+        const built = buildHome3dDiorama(SHELL, wallX, SHELL.faceHeight);
+        try {
+            const mesh = built.group.getObjectByName('home-3d-diorama-wood') as THREE.Mesh;
+            const position = mesh.geometry.getAttribute('position');
+            const front = SHELL.floor.z + SHELL.floor.d / 2;
+            const winZ = SHELL.wallZ + (front - SHELL.wallZ) * win.along;
+            const at = new THREE.Vector3();
+            let outmost = -Infinity;
+            let crossOut = -Infinity;
+            for (let i = 0; i < position.count; i++) {
+                at.fromBufferAttribute(position, i);
+                if (Math.abs(at.z - winZ) > win.w / 2 + win.frame * 2 || at.y < win.sill - win.frame * 2 || at.y > win.sill + win.h + win.frame) continue;
+                outmost = Math.max(outmost, at.x);
+                // The upright cross bar: the only corners in the opening's middle.
+                if (Math.abs(at.z - winZ) < win.frame * 0.31) crossOut = Math.max(crossOut, at.x);
+            }
+            expect(outmost).toBeCloseTo(wallX + win.reveal, 6);
+            expect(crossOut).toBeCloseTo(wallX + 0.05, 6);
+        } finally {
+            built.dispose();
+        }
+    });
+
+    it('draws a surface\'s picture at its albedo, and at 1 when none is given', async () => {
+        const plain = buildRoom();
+        const toned = new Home3dRoom(SHELL, home3dPieces(ROOM), {
+            floor: { art: FLOOR, repeatY: 1, albedo: 0.66 }, wall: { art: WALL, repeatY: 1, albedo: 0.7 }, trim: 0x6b5a48, furniture: () => null,
+        }, textures());
+        try {
+            await settle();
+            for (const material of Object.values(faces(plain))) expect(material.color.toArray()).toEqual([1, 1, 1]);
+            const { floor, back, left } = faces(toned);
+            expect(floor.color.toArray()).toEqual([0.66, 0.66, 0.66]);
+            expect(back.color.toArray()).toEqual([0.7, 0.7, 0.7]);
+            expect(left.color.toArray()).toEqual([0.7, 0.7, 0.7]);
+        } finally {
+            plain.dispose();
+            toned.dispose();
+        }
+    });
+
+    it('darkens only a style lighter than the house\'s, never past half, and leaves the house\'s surfaces as they are', () => {
+        const { styleAlbedo } = HOME_3D.surfaces;
+        expect(styleAlbedo.house).toEqual({ floor: 1, wall: 1 });
+        for (const row of Object.values(styleAlbedo)) {
+            for (const value of [row.floor, row.wall]) {
+                expect(value).toBeGreaterThanOrEqual(0.5);
+                expect(value).toBeLessThanOrEqual(1);
+            }
         }
     });
 });

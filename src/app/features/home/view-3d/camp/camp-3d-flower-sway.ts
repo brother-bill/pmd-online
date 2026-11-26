@@ -30,7 +30,7 @@ import { flowerHeads } from './camp-3d-flower';
  * have to patch the `petals` copies AND the shared `stem` material (a
  * center wears it, so the stem would need a per-vertex weight it does not
  * have), their depth materials too, and would have no instance id to seed
- * from. The cost is in `docs/handoffs/2026-11-19-flowers-3d-sway.md`.
+ * from. The cost is in `records/handoffs/2026-11-19-flowers-3d-sway.md`.
  *
  * A head's pose (`poseFlowerHead`: a bud's scale and lift, a wilt's tip) is
  * kept: the lean turns the posed head about its pivot, on top of its rest

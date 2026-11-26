@@ -31,7 +31,6 @@ import { PageOwnerService, type PageOwner } from '../../../../core/services/inpu
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
-import type { GraphicsChoicePreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
@@ -47,6 +46,7 @@ import type { Cell, RoomLayout } from '../../../../shared/lib/home-layout/placem
 import { MAIN_ROOM_ID, backRoomDoorCells } from '../../../../shared/lib/home-layout/placement';
 import { isOutdoorRoom } from '../../../../shared/lib/home-draw/yard-ground';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
+import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { emojiInkSegments, type InkSegment } from '../../../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { camp3dHouseModelIds } from '../../lib/camp-model-ids';
@@ -538,6 +538,8 @@ export class Home3dViewComponent {
     private readonly lookup: Home3dSheetLookup = key => this.sheets.get('objects', key);
     private scene: Home3dScene | null = null;
     private destroyed = false;
+    /** A probe's pinned light (`home3d.setTimeOfDay`), for captures at one hour; null follows the town. */
+    private pinnedLight: LightingFrame | null = null;
     private left = false;
     /** The canvas's width over its height. */
     private aspect = 1;
@@ -687,7 +689,7 @@ export class Home3dViewComponent {
                     art: this.artFor(room),
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
-                    outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    outdoorLight: () => this.pinnedLight ?? lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
                     // The structure's own light, where the room names none (as in 2D).
                     style: this.style.id,
                     // Settings → Video, read once the context can say which
@@ -709,6 +711,10 @@ export class Home3dViewComponent {
                     particleSheet: key => this.particles.sheet(key),
                     // The day the room scene draws its beds on; each frame carries it on.
                     gardenDay: this.facts?.gardenDay,
+                    // The hover outline, its own chunk: asked for at the first draw, here before the first hover.
+                    loadOutline: () => import('../../../../shared/lib/three/object-outline-rings'),
+                    // The post chain (GTAO and bloom), its own chunk: asked for only where the video setting wants AO (`home3dPostWanted`).
+                    loadPost: () => import('../../../../shared/lib/three/stage-post'),
                 },
                 this.surfaceKey(room),
             );
@@ -767,9 +773,11 @@ export class Home3dViewComponent {
             const none = { art: null, repeatY: 1 };
             return { floor: none, wall: none, trim: homeStyleTrim(this.style.id), furniture, yard: this.yardArt(room) };
         }
+        // A style's own surfaces stand at its albedo; a player's swatch as it is.
+        const albedo = HOME_3D.surfaces.styleAlbedo[this.style.id];
         return {
-            floor: home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup),
-            wall: home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup),
+            floor: { ...home3dSurfaceArt(surfaces.floor, 'floor', false, this.lookup), albedo: room.floor ? 1 : albedo.floor },
+            wall: { ...home3dSurfaceArt(surfaces.wall, 'wall', surfaces.wallIsFace, this.lookup), albedo: surfaces.wallIsFace ? albedo.wall : 1 },
             trim: homeStyleTrim(this.style.id),
             furniture,
             backDoor: this.backDoor(room),
@@ -1306,58 +1314,28 @@ export class Home3dViewComponent {
         this.walkHost.reportDrawn();
     }
 
-    /** `__pmdTestApi.home3d`: what the live renderer drew, and where a cell is on screen, for the e2e seam. */
+    /**
+     * `__pmdTestApi.home3d`, where the test API is on: its whole body is the
+     * probe's chunk (`installRoomProbe` in `home-3d-probe.ts`, a dynamic
+     * import no player fetches), so it costs the room's chunk nothing
+     * (`home-3d-chunk.spec.ts`; moved 2026-11-25 to pay for the pieces'
+     * contact shadows, #4819). It appears once that chunk lands; the
+     * returned call takes it down, or stops it going up.
+     */
     private installProbe(): () => void {
-        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
-        if (!api) return () => undefined;
-        const benchPark = new PhaserLoopPark();
-        const probe = {
-            state: () => {
-                const room = this.room();
-                return {
-                    frames: this.scene?.frameCount() ?? 0,
-                    quality: this.scene?.currentQuality ?? null,
-                    graphics: this.scene?.graphicsState() ?? null,
-                    interrupted: this.interrupted(),
-                    roomId: room?.id ?? null,
-                    /** The room's size in cells, or null with none: where its door is (`roomDoor`). */
-                    size: room ? { w: room.w, h: room.h } : null,
-                    placed: room?.placed.length ?? 0,
-                    camera: this.scene?.cameraState() ?? null,
-                    lighting: this.scene?.lighting() ?? null,
-                    modelled: this.scene?.modelled() ?? [],
-                    ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
-                    ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [] }),
-                };
+        if (!(window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi) return () => undefined;
+        let uninstall: (() => void) | null = null;
+        let gone = false;
+        void import('./home-3d-probe').then(
+            chunk => {
+                // Its members, private here, are read there by name (`RoomProbeView`).
+                if (!gone) uninstall = chunk.installRoomProbe(this as unknown as Parameters<typeof chunk.installRoomProbe>[0]);
             },
-            /**
-             * Every drawn Pokémon against the room's walls, world units
-             * (`Home3dScene.actorClearance`): its body's reach, its depth, the
-             * walls' faces, and `clear` when no part of it is inside a wall
-             * (owner 2026-11-21). Null outdoors or with no scene.
-             */
-            walkerClearance: () => this.scene?.actorClearance() ?? null,
-            /** Where cell (x, y)'s centre is on screen, client px — so a spec clicks the room as a player does. */
-            cellToClient: (x: number, y: number) => {
-                const rect = this.canvasRect();
-                return rect && this.scene ? this.scene.cellToClient(rect, { x, y }) : null;
-            },
-            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
-            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
-            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
-            bench: async (ms = 500, phaserParked = false) => {
-                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
-                try {
-                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
-                } finally {
-                    benchPark.wake();
-                }
-            },
-        };
-        api['home3d'] = probe;
+            () => undefined,
+        );
         return () => {
-            benchPark.wake();
-            if (api['home3d'] === probe) delete api['home3d'];
+            gone = true;
+            uninstall?.();
         };
     }
 }

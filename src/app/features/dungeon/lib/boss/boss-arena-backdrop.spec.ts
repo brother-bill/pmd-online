@@ -5,6 +5,7 @@ import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
 import { buildBossArena } from './boss-arena-builder';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { BOSS_ARENAS } from '../../../../shared/config/maps/boss-arenas.config';
+import { BOSS_ARENA_AMBIENCE } from '../../config/boss-arena-ambience.config';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
 import { dungeonActorDepth } from '../../../../shared/lib/pokemon-sprite/dungeon-depth';
@@ -30,7 +31,8 @@ function harness(cached = true) {
         setTexture: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
         anims: { create: vi.fn() },
     };
-    const tile = (x: number, y: number) => ({ x, y, visible: true, scene: {}, setVisible: vi.fn() });
+    const tile = (x: number, y: number) => ({ x, y, visible: true, scene: {},
+        setVisible: vi.fn(function (this: { visible: boolean }, visible: boolean) { this.visible = visible; return this; }) });
     const floor = tile(96, 72);
     const wall = tile(72, 72);
     const animated = tile(120, 72);
@@ -63,10 +65,11 @@ describe('boss arena backdrop', () => {
         h.children.push(effect);
         const observed = h.backdrop.observation();
         expect(observed).toMatchObject({ state: 'loading', slug: 'mt-blaze',
-            presentation: { scale: 1, origin: { x: 96, y: 72 }, crop: { x: 112, y: 108, width: 312, height: 264 }, depth: -0.5 },
+            presentation: { scale: 1, origin: { x: -16, y: -36 }, crop: { x: 0, y: 0, width: 536, height: 480 }, depth: -0.5 },
+            painted: { x: -16, y: -36, width: 536, height: 480 }, padded: false, visibleTiles: 0,
             objects: [
                 { name: 'boss painting', x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true,
-                    crop: { x: 112, y: 108, width: 312, height: 264 } },
+                    crop: { x: 0, y: 0, width: 536, height: 480 } },
                 { name: 'mt-blaze:biome:embers', x: 122, y: 144, scaleX: 3, scaleY: 3, depth: -0.5, visible: true,
                     crop: { x: 1, y: 2, width: 3, height: 4 } },
             ], ambience: { state: 'loading' },
@@ -74,7 +77,11 @@ describe('boss arena backdrop', () => {
         (observed.objects[1].crop as { x: number }).x = 99;
         (observed.presentation!.origin as { x: number }).x = 99;
         expect(h.backdrop.observation().objects[1].crop?.x).toBe(1);
-        expect(h.backdrop.observation().presentation?.origin.x).toBe(96);
+        expect(h.backdrop.observation().presentation?.origin.x).toBe(-16);
+        (observed.painted as { x: number }).x = 99;
+        expect(h.backdrop.paintedRect()).toEqual({ x: -16, y: -36, width: 536, height: 480 });
+        (h.backdrop.paintedRect() as { x: number }).x = 99;
+        expect(h.backdrop.paintedRect()?.x).toBe(-16);
         h.backdrop.destroy();
     });
 
@@ -135,7 +142,7 @@ describe('boss arena backdrop', () => {
         } finally { h.backdrop.destroy(); other.backdrop.destroy(); vi.unstubAllGlobals(); }
     });
 
-    it('preserves the room crop when an exact-delay paged frame changes', async () => {
+    it('keeps the whole painting when an exact-delay paged frame changes', async () => {
         const row = ZONE_REGISTRY.find(entry => entry.slug === 'mt-blaze')!;
         const paged = { frameW: 536, frameH: 480, count: 2,
             pages: [{ image: 'page.png', atlas: 'page.json', width: 536, height: 480 }],
@@ -156,10 +163,11 @@ describe('boss arena backdrop', () => {
         Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
         try {
             const h = harness(); await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
-            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(112, 108, 312, 264);
+            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(0, 0, 536, 480);
             h.events.emit('update', 0, 60);
             expect(h.sprite.setTexture).toHaveBeenCalledWith(expect.stringMatching(/^zone-page:/), '1');
-            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(112, 108, 312, 264);
+            expect(h.sprite.setCrop).toHaveBeenLastCalledWith(0, 0, 536, 480);
+            expect(h.sprite.setPosition).toHaveBeenLastCalledWith(-16, -36);
             h.backdrop.destroy();
             expect(h.textures.size).toBe(0); expect(h.sprite.destroy).toHaveBeenCalledTimes(2);
             expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
@@ -170,7 +178,7 @@ describe('boss arena backdrop', () => {
         }
     });
 
-    it('keeps the grid and framing geometry, covering only the room at integer scale', async () => {
+    it('keeps the grid and the room on the same painting pixels, and hides every tile of the floor', async () => {
         expect(arena.tiles).toHaveLength(21);
         expect(arena.tiles[0]).toHaveLength(17);
         expect(bossArenaRoom(arena)).toEqual({ x: 96, y: 72, width: 312, height: 264 });
@@ -178,33 +186,42 @@ describe('boss arena backdrop', () => {
         await h.backdrop.show('mt-blaze', arena, h.roots, url, false);
         expect(h.sprite.setDepth).toHaveBeenCalledWith(-1);
         expect(h.sprite.setScale).toHaveBeenCalledWith(1);
+        // The room's top-left (96, 72) still shows painting pixel (112, 108),
+        // the old cover crop's corner: nothing a fight stands on moved.
         expect(h.sprite.setPosition).toHaveBeenCalledWith(-16, -36);
-        expect(h.sprite.setCrop).toHaveBeenCalledWith(112, 108, 312, 264);
+        expect(h.sprite.setCrop).toHaveBeenCalledWith(0, 0, 536, 480);
+        // Walls too: no hard-edged tile frame round the art (owner 2026-11-23).
         expect(h.floor.setVisible).toHaveBeenCalledWith(false);
         expect(h.animated.setVisible).toHaveBeenCalledWith(false);
-        expect(h.wall.setVisible).not.toHaveBeenCalled();
+        expect(h.wall.setVisible).toHaveBeenCalledWith(false);
         h.backdrop.destroy();
         expect(h.sprite.destroy).toHaveBeenCalledOnce();
         expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
+        expect(h.wall.setVisible).toHaveBeenLastCalledWith(true);
+        expect(h.backdrop.paintedRect()).toBeNull();
     });
 
-    // The crops the boss-arena e2e read off each live boss floor (seed 3216), one
-    // per painting. They are the cover crop of the fixed room over the native
-    // painting, so the dungeon (and its swarm count) cannot move them.
-    const arenaCrops: Readonly<Record<string, { x: number; y: number; width: number; height: number }>> = {
-        'mt-thunder': { x: 60, y: 44, width: 312, height: 264 },
-        'mt-blaze': { x: 112, y: 108, width: 312, height: 264 },
-        'mt-faraway': { x: 96, y: 92, width: 312, height: 264 },
-        'northern-range': { x: 60, y: 8, width: 312, height: 264 },
-        'stormy-sea': { x: 84, y: 64, width: 312, height: 264 },
-        'magma-cavern': { x: 60, y: 44, width: 312, height: 264 },
-        'sky-tower': { x: 108, y: 116, width: 312, height: 264 },
-        'mt-steel': { x: 64, y: 36, width: 312, height: 264 },
+    // The painting pixel under the room's top-left, one per painting: the
+    // corner of the cover crop the boss-arena e2e read off each live boss floor
+    // (seed 3216) when the painting was cut to the room. The whole painting is
+    // drawn now, on those same pixels, so the dungeon (and its swarm count)
+    // cannot move them, and nothing a fight stands on moved either.
+    const roomCorners: Readonly<Record<string, { x: number; y: number }>> = {
+        'mt-thunder': { x: 60, y: 44 },
+        'mt-blaze': { x: 112, y: 108 },
+        'mt-faraway': { x: 96, y: 92 },
+        'northern-range': { x: 60, y: 8 },
+        'stormy-sea': { x: 84, y: 64 },
+        'magma-cavern': { x: 60, y: 44 },
+        'sky-tower': { x: 108, y: 116 },
+        'mt-steel': { x: 64, y: 36 },
     };
 
-    it.each(Object.entries(BOSS_ARENAS))('%s presents the %s painting cropped to the room behind its tiles', async (dungeonId, slug) => {
-        const crop = arenaCrops[slug!];
-        expect(crop, `${slug} has an expected crop`).toBeDefined();
+    it.each(Object.entries(BOSS_ARENAS))('%s presents the whole %s painting with the room on its old pixels', async (dungeonId, slug) => {
+        const corner = roomCorners[slug!];
+        expect(corner, `${slug} has an expected room corner`).toBeDefined();
+        const { width, height } = BOSS_ARENA_AMBIENCE[slug!]!.painting;
+        const crop = { x: 0, y: 0, width, height };
         const bossArena = buildBossArena(getDungeonById(dungeonId)!.boss.count ?? 1);
         expect(bossArenaRoom(bossArena)).toEqual({ x: 96, y: 72, width: 312, height: 264 });
         vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
@@ -213,8 +230,10 @@ describe('boss arena backdrop', () => {
             await h.backdrop.show(dungeonId, bossArena, h.roots, url, false);
             const observed = h.backdrop.observation();
             expect(observed.slug).toBe(slug);
-            expect(observed.presentation).toEqual({ scale: 1, origin: { x: 96, y: 72 }, crop, depth: -0.5 });
-            expect(observed.objects[0]).toMatchObject({ x: 96 - crop.x, y: 72 - crop.y, scaleX: 1, scaleY: 1,
+            const origin = { x: 96 - corner.x, y: 72 - corner.y };
+            expect(observed.presentation).toEqual({ scale: 1, origin, crop, depth: -0.5 });
+            expect(observed.painted).toEqual({ ...origin, width, height });
+            expect(observed.objects[0]).toMatchObject({ ...origin, scaleX: 1, scaleY: 1,
                 depth: -1, visible: true, crop });
         } finally { h.backdrop.destroy(); vi.unstubAllGlobals(); }
     });
@@ -246,6 +265,8 @@ describe('boss arena backdrop', () => {
         expect(h.floor.setVisible).not.toHaveBeenCalled();
         expect(h.loader.listenerCount('loaderror')).toBe(0);
         expect(h.backdrop.observation()).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null, objects: [] });
+        // No painting, no bounds: the dungeon camera frames the tiles as on any floor.
+        expect(h.backdrop.paintedRect()).toBeNull();
     });
 
     it('hides tiles only after success and cancels pending work on floor teardown', async () => {
@@ -274,7 +295,8 @@ describe('boss arena backdrop', () => {
         h.loader.emit('filecomplete-image-boss-arena:feature/zone/mt-thunder.png');
         await replacement;
         expect(h.scene.add.sprite).toHaveBeenCalledOnce();
-        expect(h.sprite.setCrop).toHaveBeenCalledWith(60, 44, 312, 264);
+        expect(h.sprite.setCrop).toHaveBeenCalledWith(0, 0, 432, 352);
+        expect(h.sprite.setPosition).toHaveBeenCalledWith(36, 28);
         h.backdrop.destroy(); h.backdrop.destroy();
         expect(h.sprite.destroy).toHaveBeenCalledOnce();
     });

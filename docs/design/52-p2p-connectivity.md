@@ -252,7 +252,7 @@ from the moment it joins, whether anyone else is in the room or not.
 `docs/audit/probe-party-connect.mjs --allocations` measured it against a
 local coturn 4.6.1, with the two phase A URLs and one TURN username per page,
 read from coturn's own log every 5 s over a 90 s hold (past one offer
-re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
+re-make). Evidence: `records/audit/2026-09-30-turn-allocations.json`.
 
 | Party | Allocations per client, peak = steady | Open peer connections per client |
 |---|---|---|
@@ -677,7 +677,7 @@ present, and the last rejoin outcome.
 
 | # | Deliverable | App | Depends on | Shares a file with |
 |---|---|---|---|---|
-| 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-contracts`) | — | — |
+| 1 | Contract: `TurnCredentials` schema | singularity (`libs/pmd-shared/pmd-contracts`) | — | — |
 | 2 | api-time `GET /api/pmd/turn-credentials` | api-time | 1 | — |
 | 3 | coturn in the EU, phase A: UDP/TCP 3478, the open ports, DNS | deployment | — | 4 |
 | 4 | TURNS over TLS, phase B: a certificate, 5349 (and 443) | deployment | 3 | 3 |

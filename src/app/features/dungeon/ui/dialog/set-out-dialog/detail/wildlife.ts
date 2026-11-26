@@ -6,6 +6,7 @@ import {
     type WildTier,
     type WildlifeEntry,
 } from '../../../../lib/wildlife/wildlife-tiers';
+import type { DungeonSpawnTables } from '../../../../services/dungeon-spawn-tables.service';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 
 /**
@@ -22,6 +23,10 @@ import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
  * **The Pit** changes its wildlife every five floors, so it gets a sentence
  * instead of a list. **The raid** shows its source dungeon's pool, revealed
  * by that dungeon's own clear.
+ *
+ * **While the spawn tables load** (they are fetched on demand, #4924) a
+ * dungeon or raid gets the heading and a "checking" sentence in the note
+ * slot, no tiers. The Pit needs no table, so it answers at once.
  */
 
 /** One tier's row: its species in display order, or a single "?" while hidden. */
@@ -41,7 +46,7 @@ export interface GateWildlife {
     readonly key: string;
     readonly heading: string;
     readonly tiers: readonly GateWildTier[];
-    /** A sentence in place of (or under) the tiers: the Pit's, or the hidden-tier hint. */
+    /** A sentence in place of (or under) the tiers: the Pit's, the loading line, or the hidden-tier hint. */
     readonly note: string;
 }
 
@@ -82,15 +87,23 @@ export function revealTiers(
     return out;
 }
 
-/** The section for one selected place, or null when there is nothing to show. */
-export function gateWildlife(t: GateTranslate, source: GateWildlifeSource): GateWildlife | null {
+/**
+ * The section for one selected place, or null when there is nothing to show.
+ * `tables` is `DungeonSpawnTablesService.tables()`: null while it loads.
+ */
+export function gateWildlife(
+    t: GateTranslate,
+    source: GateWildlifeSource,
+    tables: DungeonSpawnTables | null,
+): GateWildlife | null {
     const heading = t('set_out.wildlife.heading');
     if (source.kind === 'pit') {
         return { key: 'pit', heading, tiers: [], note: t('set_out.wildlife.pit') };
     }
     const dungeonId = source.kind === 'raid' ? source.sourceDungeonId : source.dungeonId;
     if (!getDungeonById(dungeonId)) return null;
-    const tiers = revealTiers(t, wildlifeTiers(dungeonId), source.cleared);
+    if (!tables) return { key: dungeonId, heading, tiers: [], note: t('set_out.wildlife.loading') };
+    const tiers = revealTiers(t, wildlifeTiers(dungeonId, tables), source.cleared);
     if (tiers.length === 0) return null;
     const anyHidden = tiers.some(tier => tier.hidden);
     const note = anyHidden

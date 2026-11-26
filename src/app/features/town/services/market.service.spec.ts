@@ -28,7 +28,7 @@ import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-ap
  *    being delayed (prod, 2026-09-23: every write was `400
  *    idempotency-required` and the player was told "did not go through").
  *
- * api-time is the generated client's HttpClient over the testing backend,
+ * api-time is the route definitions' HttpClient over the testing backend,
  * answered as each request is sent (`answerPmdApiAsSent`): `answer` is the
  * answer for every request, `answerOnce` queues one for the next, and `sent`
  * is every request as it left.

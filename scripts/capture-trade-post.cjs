@@ -1,6 +1,6 @@
 /**
  * The Trade Post's baseline shots for the redesign
- * (docs/review/trade-post-redesign/README.md): every counter of Pelipper's
+ * (records/review/trade-post-redesign/README.md): every counter of Pelipper's
  * Post, and the states the audit's findings point at, at 2560x1440 and at a
  * 390x844 touch phone.
  *
@@ -37,23 +37,23 @@
  * (config/fleet-e2e-guard.mjs's reason holds for any browser). From
  * apps/pmd-online, in the operator's shell:
  *
- *   (cd ../.. && pnpm exec turbo run build --filter=@singularity/pmd-capture --filter=@singularity/pmd-contracts)
+ *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-trade-post.cjs --prefix after
  *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/review/trade-post-redesign), --prefix <label> (default
+ * (default records/review/trade-post-redesign), --prefix <label> (default
  * before), --walk <before|after>. Reads the live CDN. Not a spec: nothing
  * is asserted.
  */
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const fs = require('node:fs');
 
 const APP = path.resolve(__dirname, '..');
-const ROOT = path.resolve(APP, '../..');
-const { chromium } = require(path.resolve(ROOT, 'node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
-const auto = require(path.resolve(ROOT, 'libs/pmd-capture/dist/automation/index.js'));
-const C = require(path.resolve(ROOT, 'libs/pmd-contracts/dist/index.js'));
+const { chromium } = require('playwright');
+const auto = require('@singularity/pmd-capture/automation');
+const C = require('@singularity/pmd-contracts');
 const EN = require(path.resolve(APP, 'public/i18n/en.json'));
 
 // ─── arguments ───
@@ -70,7 +70,7 @@ function option(name, fallback) {
 }
 
 const BASE = option('base', 'http://localhost:4201');
-const OUT = path.resolve(APP, option('out', 'docs/review/trade-post-redesign'));
+const OUT = path.resolve(APP, option('out', recordsDir('review', 'trade-post-redesign')));
 const PREFIX = option('prefix', 'before');
 const WALK = option('walk', PREFIX === 'after' ? 'after' : 'before');
 if (WALK !== 'before' && WALK !== 'after') {

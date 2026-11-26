@@ -88,7 +88,7 @@ function build(
     TestBed.configureTestingModule({
         providers: [
             // api-time's `POST /pmd/unlocks`, through the real HttpClient and
-            // generated client. Offline is no answer at all.
+            // route definition. Offline is no answer at all.
             answerPmdApiAsSent(request => {
                 if (!online) return 'offline';
                 const body = sentJson(request) as RecordUnlocksRequest;

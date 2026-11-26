@@ -52,7 +52,7 @@ function wireBody<T = Record<string, unknown>>(request: TestRequest): T {
     return JSON.parse(JSON.stringify(request.request.body)) as T;
 }
 
-/** `PmdHomeService`'s routes on the test providers' `/api` base. */
+/** The home routes on `apiBase()`, the environment's `/api`. */
 const MINE = '/api/pmd/homes/mine';
 const visitUrl = (userId: string) => `/api/pmd/homes/${encodeURIComponent(userId)}`;
 const directoryUrl = (cursor?: string) =>
@@ -675,6 +675,37 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(sanitizeHomeSnapshot(JSON.parse(JSON.stringify(visit.snapshot)))!.house).toBe('h1s13');
             // Building and publishing are reads: nothing about the pick was rewritten.
             expect(save.home['house']).toBeUndefined();
+        });
+    });
+
+    describe('a doll on a table (#4876), its layout rules stamp on the wire', () => {
+        const table = { instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' };
+        const doll = { instanceId: 'doll_eevee-2', furnitureId: 'doll_eevee', x: 4, y: 4, rot: 0, layer: 'surface', rules: 2 };
+        const mainRoom = (placed: Record<string, unknown>[]) => ({ id: 'main', w: 8, h: 6, placed });
+        const visitOf = async (layout: unknown) => (await answered(service.fetchVisitHome(String(owner.userId)), 'GET', visitUrl('42'), {
+            // api-time's serializer: the visit DTO is the contract's schema.
+            body: VisitHomeResponseSchema.parse(JSON.parse(JSON.stringify({ owner, layout, updatedAt: '' }))),
+        })).result!;
+
+        it('survives the PUT, api-time\'s copy and a visitor\'s view, still on the top', async () => {
+            save.home = { ...save.home, rooms: [mainRoom([table, doll])] };
+            auth.signedIn = true;
+            const put = await answered(service.publishNow(), 'PUT', MINE);
+            expect(put.result).toBe(true);
+            const body = wireBody<{ rooms: { placed: Record<string, unknown>[] }[] }>(put.request);
+            expect(body.rooms[0].placed).toContainEqual(doll);
+            // What api-time accepts and stores keeps the stamp (it stripped it before #4876).
+            const stored = PutHomeRequestSchema.parse(structuredClone(body));
+            expect(JSON.stringify(stored)).toContain('"rules":2');
+            const visit = await visitOf(stored);
+            expect(visit.snapshot!.rooms[0].placed).toEqual([table, doll]);
+        });
+
+        it('still reads a perched doll stored before the stamp rode the wire as on the top', async () => {
+            const { rules: _dropped, ...legacy } = doll;
+            const layout = { ...MODEL_HOMES[0].snapshot, tier: 1, rooms: [mainRoom([table, legacy])] };
+            const visit = await visitOf(layout);
+            expect(visit.snapshot!.rooms[0].placed).toEqual([table, doll]);
         });
     });
 

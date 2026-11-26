@@ -89,7 +89,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         } as unknown as DungeonScene);
     });
     const scene = Object.assign(Object.create(BaseScene.prototype) as BaseScene, {
-        scene: { key }, transitionTo: transition,
+        scene: { key }, transitionToLazy: transition,
     });
     TestBed.inject(SceneService).setCurrentScene(scene);
     TestBed.inject(SparArenaEntryService).start();
@@ -261,6 +261,30 @@ describe('spar lobby to arena', () => {
         lobby({ k: 'abort', seed: 123 }, { ep: 1, seq: 3 }, 'a-host');
         TestBed.tick();
         expect(scene.abortSparArena).toHaveBeenCalledOnce();
+    });
+
+    it('calls a mat off only on the dungeon, by key and shape (the dungeon class is a lazy chunk)', async () => {
+        const s = setup('b-peer', Scenes.Dungeon);
+        const start = await s.sealLobby();
+        s.run.startSparring(start);
+        const lobby = (s.session as unknown as PartySessionService).onSparLobby!;
+        lobby({ k: 'start', start }, { ep: 1, seq: 1 }, 'a-host');
+        TestBed.tick();
+        // A world scene that happens to carry the method is not the mat.
+        const square = Object.assign(Object.create(BaseScene.prototype) as BaseScene, {
+            scene: { key: Scenes.HubWorld },
+            abortSparArena: vi.fn(),
+        });
+        TestBed.inject(SceneService).setCurrentScene(square);
+        lobby({ k: 'abort', seed: 123 }, { ep: 1, seq: 2 }, 'a-host');
+        TestBed.tick();
+        expect(square.abortSparArena).not.toHaveBeenCalled();
+        // The dungeon's key without the method is left alone, not thrown at.
+        const bare = Object.assign(Object.create(BaseScene.prototype) as BaseScene, { scene: { key: Scenes.Dungeon } });
+        expect(() => {
+            TestBed.inject(SceneService).setCurrentScene(bare);
+            TestBed.tick();
+        }).not.toThrow();
     });
 
     it('builds a seeded mat, uses agreed level and bag rules, and clears sparring on exit', () => {

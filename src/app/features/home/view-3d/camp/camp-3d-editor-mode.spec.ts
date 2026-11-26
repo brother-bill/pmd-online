@@ -473,6 +473,8 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             const r = await editing(enTranslation());
             r.draw();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as {
                 state(): { editing: boolean; editor: { drawn: unknown; cursor: unknown; pointed: unknown; name: string | null; toolbar: unknown } | null };
                 cellToClient(x: number, y: number): { x: number; y: number } | null;
@@ -496,6 +498,8 @@ describe('Camp3dViewComponent editor mode (doc 77 §2.2, §2.3)', () => {
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
+            // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
+            await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { state(): { editing: boolean; editor: unknown }; cellToClient(x: number, y: number): unknown };
             expect(probe.state()).toMatchObject({ editing: false, editor: null });
             expect(probe.cellToClient(0, 0)).toBeNull();

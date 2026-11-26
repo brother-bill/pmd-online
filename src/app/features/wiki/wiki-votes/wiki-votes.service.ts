@@ -1,11 +1,12 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { PmdPatchNotesService, PmdWikiService, PmdWikiVoteValue } from '@singularity/contracts/angular';
-import { WIKI_VOTE_ERROR_CODES, WikiVoteTallySchema } from '@singularity/pmd-contracts';
+import { WIKI_VOTE_ERROR_CODES, WikiVoteTallySchema, pmdPatchNotes, pmdWiki } from '@singularity/pmd-contracts';
 import type { WikiVoteErrorCode, WikiVoteTally, WikiVoteValue } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
 import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import type { PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 
@@ -53,9 +54,9 @@ export const WIKI_VOTE_REFUSAL_KEYS: Readonly<Record<WikiVoteRefusal, string>> =
 
 /**
  * Thumbs up / down on the wiki (#4263, complaint 3), against the contract's
- * `PUT|DELETE …/vote` routes, through the generated client
- * (`PmdWikiService` for a comment, `PmdPatchNotesService` for a note) and
- * `pmdCall`, with the session renewed once on a 401.
+ * `PUT|DELETE …/vote` routes, through their route definitions
+ * (`pmdWiki` for a comment, `pmdPatchNotes` for a note) and `pmdCall`, with
+ * the session renewed once on a 401.
  *
  * **Server-authoritative.** Both writes answer the target's tally as it
  * stands after the write, counting the viewer's own vote, and that tally is
@@ -69,8 +70,7 @@ export const WIKI_VOTE_REFUSAL_KEYS: Readonly<Record<WikiVoteRefusal, string>> =
 @Injectable({ providedIn: 'root' })
 export class WikiVotesService {
     private readonly auth = inject(PmdAuthService);
-    private readonly wiki = inject(PmdWikiService);
-    private readonly patchNotes = inject(PmdPatchNotesService);
+    private readonly http = inject(HttpClient);
 
     /** Does this player have an account to vote with? A guest cannot. */
     get signedIn(): boolean {
@@ -79,11 +79,11 @@ export class WikiVotesService {
 
     /** Cast a vote, or change it: a second `PUT` replaces the first. */
     cast(target: WikiVoteTarget, value: WikiVoteValue): Promise<WikiVoteWrite> {
-        const pmdCastWikiVote = { value: WIRE_VOTE[value] };
+        const body = { value };
         return this.write(
             target.kind === 'comment'
-                ? ctx => this.wiki.pmdVoteOnWikiComment({ id: target.id, pmdCastWikiVote }, 'response', false, { context: ctx })
-                : ctx => this.patchNotes.pmdVoteOnPatchNote({ tag: target.tag, pmdCastWikiVote }, 'response', false, { context: ctx }),
+                ? pmdRouteSend(this.http, pmdWiki.pmdVoteOnWikiComment, { params: { id: target.id }, body })
+                : pmdRouteSend(this.http, pmdPatchNotes.pmdVoteOnPatchNote, { params: { tag: target.tag }, body }),
         );
     }
 
@@ -91,8 +91,8 @@ export class WikiVotesService {
     remove(target: WikiVoteTarget): Promise<WikiVoteWrite> {
         return this.write(
             target.kind === 'comment'
-                ? ctx => this.wiki.pmdRemoveWikiCommentVote({ id: target.id }, 'response', false, { context: ctx })
-                : ctx => this.patchNotes.pmdRemovePatchNoteVote({ tag: target.tag }, 'response', false, { context: ctx }),
+                ? pmdRouteSend(this.http, pmdWiki.pmdRemoveWikiCommentVote, { params: { id: target.id } })
+                : pmdRouteSend(this.http, pmdPatchNotes.pmdRemovePatchNoteVote, { params: { tag: target.tag } }),
         );
     }
 
@@ -108,12 +108,6 @@ export class WikiVotesService {
         return result.ok ? { ok: true, tally: result.data } : { ok: false, reason: refusalOf(result) };
     }
 }
-
-/** A vote as the generated client spells it. */
-const WIRE_VOTE: Readonly<Record<WikiVoteValue, PmdWikiVoteValue>> = {
-    up: PmdWikiVoteValue.Up,
-    down: PmdWikiVoteValue.Down,
-};
 
 /**
  * What the server just refused with.

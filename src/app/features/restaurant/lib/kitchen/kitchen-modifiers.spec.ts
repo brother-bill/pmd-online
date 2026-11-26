@@ -417,9 +417,17 @@ describe('day 9 — Off the Menu (§14)', () => {
     it('asks for a dish the café can cook but did not list, for ×2 — and falls back to the menu after 15 s', () => {
         const menu = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
         expect(offMenuCandidates('diner', [], menu, ['dream_juice', 'apple_slices'])).toEqual(['dream_juice']);
-        let s = openOn(9, { keep: true, dishes: ['apple_slices', 'oran_stew', 'sitrus_sizzle', 'dream_juice'] });
+        const dishes = ['apple_slices', 'oran_stew', 'sitrus_sizzle', 'dream_juice'];
+        // A fifth of the groups ask, each by its own seeded draw, so a solo
+        // day's dozen or so may hold none (this suite's seed, since the day
+        // lost 30 s): over five runs some ask and most do not.
+        const runs = [0, 1, 2, 3, 4].map(n => openOn(9, { keep: true, dishes, seed: SEED + n }));
+        const arrivals = runs.flatMap(day => day.schedule);
+        const asked = arrivals.filter(a => a.request === 'dream_juice').length;
+        expect(asked).toBeGreaterThan(0);
+        expect(asked).toBeLessThan(arrivals.length / 2);
+        let s = runs[0];
         expect(s.run!.today!.request).toBe('dream_juice');
-        expect(s.schedule.some(a => a.request === 'dream_juice')).toBe(true);
         // Its crates came with it.
         expect(gridOf(s).stations.some(st => st.crate === 'nectar')).toBe(true);
 

@@ -6,6 +6,7 @@ import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { camp3dPieceModelId } from '../../lib/camp-model-ids';
 import { roomFrame } from '../../scenes/room-frame';
 import { flowerPoseFor } from '../../config/flower-pose.config';
+import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -118,9 +119,9 @@ describe('home3dModelSpots — flower beds', () => {
         expect(home3dModelKey(damp)).toBe(home3dModelKey(bloomed));
     });
 
-    it('leaves every other floor and rug piece without a model', () => {
+    it('leaves every truly flat floor and rug piece without a model', () => {
         const flat = Object.values(FURNITURE_REGISTRY).find(def =>
-            (def.layer === 'floor' || def.layer === 'rug') && !flowerSpeciesOf(def.id) && roomModelId(def.id) === null);
+            (def.layer === 'floor' || def.layer === 'rug') && !flowerSpeciesOf(def.id) && roomModelId(def.id) === null && flatModelAsk(def) === null);
         expect(flat).toBeDefined();
         const layout = room({ instanceId: 'rug', furnitureId: flat!.id, x: 1, y: 1, rot: 0, layer: flat!.layer });
         expect(home3dModelSpots(layout, getFurnitureDef, DAY)).toEqual([]);

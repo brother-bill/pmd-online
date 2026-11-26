@@ -41,7 +41,7 @@ import type { FlowerColour, FlowerSpeciesRow, FlowerStage } from './flower-speci
  * ## Art
  *
  * A colour is drawn as a TINT, `FLOWER_COLOUR_TINT`, never as its own
- * texture. The art order's stage strips (`docs/handoffs/2026-11-18-flower-art-order.md`,
+ * texture. The art order's stage strips (`docs/art/orders/2026-11-18-flower-art-order.md`,
  * on every row as `stageStrip`) split white petals from an untinted stem,
  * and the 2D garden draws them (`features/home/lib/flower-strip.ts`), so the
  * tint reaches the petals alone. A bed whose strips have not loaded falls

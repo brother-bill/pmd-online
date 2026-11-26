@@ -1,4 +1,4 @@
-import type { Locator, Page, Route, TestInfo } from '@playwright/test';
+import type { BrowserContext, Locator, Page, Route, TestInfo } from '@playwright/test';
 import {
     CreateListingSchema,
     CreateParcelSchema,
@@ -27,12 +27,13 @@ import {
 } from '@singularity/pmd-contracts';
 import { test, expect } from '../helpers/fixtures';
 import { assetsReachable, openApp, playFromMenu } from '../helpers/boot';
+import { mirrorAssets } from '../helpers/asset-mirror';
 import { nextFrame } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
 
 /**
  * Pelipper's Trade Post, by keyboard only (doc 24 §6.3, §8; the redesign's
- * audit is `docs/review/trade-post-redesign/README.md`): the wallet line in
+ * audit is `records/review/trade-post-redesign/README.md`): the wallet line in
  * the header, a Market buy whose confirmation restates the good, the price
  * and the seller, a listing at Your stall with the quantity and the price
  * stepped and the fee shown before it is confirmed, and a parcel to a
@@ -64,6 +65,14 @@ import EN from '../../public/i18n/en.json';
  * user hint that makes the player signed in before it answers), and the
  * shared `{ game }` page booted as a guest, who gets the sign-in state on
  * three of the five counters.
+ *
+ * One journey, three serial tests on one page: the boot and the Post's open
+ * are `beforeAll`'s, and each counter's leg is a test that starts where the
+ * last one left focus. As one test it was a cold boot plus ~150 keyboard
+ * round trips in 90s, and it ran out of it on a loaded runner with every
+ * assertion passing (nightly 45476858159; ~0.5s a round trip on a box at
+ * load 11 on 4 CPUs). A leg leans on the one before, so a failure skips the
+ * rest, which is what a journey should do.
  */
 
 const M = EN.story.market;
@@ -286,204 +295,233 @@ async function attachShots(page: Page, testInfo: TestInfo, state: string): Promi
     }
 }
 
-test('the Trade Post by keyboard: wallet, a Market buy, a stall listing and a parcel to a friend', async ({ page }, testInfo) => {
-    await page.addInitScript(([key, id]) => {
-        localStorage.setItem(key, JSON.stringify({ id }));
-    }, [LAST_USER_HINT_KEY, ME.userId] as const);
-    // A desktop-sized window for the journey; the Market's shelf is also
-    // counted at 1280x720 below, where it showed two listings a page until
-    // the short window folded the subtitle and the search hint.
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    const { writes } = await stubPost(page);
-    await openApp(page);
-    test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-    await playFromMenu(page);
+test.describe('the Trade Post by keyboard', () => {
+    test.describe.configure({ mode: 'serial' });
 
-    await page.evaluate(() => (window as unknown as { __pmdTestApi: { openHubStation(station: string): void } }).__pmdTestApi.openHubStation('post'));
-    const dialog = page.getByRole('dialog', { name: M.title });
-    await expect(dialog).toBeVisible();
+    let context: BrowserContext;
+    let page: Page;
+    let writes: string[];
+    let dialog: Locator;
+
+    test.beforeAll(async ({ browser }) => {
+        // A desktop-sized window for the journey; the Market's shelf is also
+        // counted at 1280x720 below, where it showed two listings a page until
+        // the short window folded the subtitle and the search hint.
+        context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+        await mirrorAssets(context);
+        await context.addInitScript(([key, id]) => {
+            localStorage.setItem(key, JSON.stringify({ id }));
+        }, [LAST_USER_HINT_KEY, ME.userId] as const);
+        page = await context.newPage();
+        ({ writes } = await stubPost(page));
+        await openApp(page);
+        if (!(await assetsReachable(page))) {
+            await context.close();
+            test.skip(true, 'game asset CDN unreachable here');
+            return;
+        }
+        await playFromMenu(page);
+        await page.evaluate(() => (window as unknown as { __pmdTestApi: { openHubStation(station: string): void } }).__pmdTestApi.openHubStation('post'));
+        dialog = page.getByRole('dialog', { name: M.title });
+        await expect(dialog).toBeVisible();
+    });
+
+    test.afterAll(async () => {
+        await context?.close();
+    });
+
     const tab = (name: string) => dialog.getByRole('tab', { name, exact: true });
     const wallet = (amount: number) => dialog.getByRole('status').filter({ hasText: fill(M.wallet.line, { amount }) });
-    const cell = (good: string, price: number, seller: string) => fill(M.cell.label, { good, price, seller });
+    const cell = (good: string, cost: number, seller: string) => fill(M.cell.label, { good, price: cost, seller });
     const notice = (text: string) => dialog.getByText(text, { exact: true });
 
-    // ── the header: the Post wallet, in words that say what it is ──
-    await expect(wallet(1840)).toBeVisible();
-    await expect(wallet(1840)).toContainText(M.wallet.apart);
-
-    // ── Market: the shelf, by arrows; Enter opens the pane on Buy ──
-    const listings = dialog.getByRole('grid', { name: M.grid.label });
-    await expect(listings.getByRole('button')).toHaveCount(4);
-    // A laptop's 1280x720: all four on one page too, two rows of two beside
-    // the pane (market-shelf-room.spec.ts has the arithmetic). Counted, not
-    // walked: the journey goes on at its own size.
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await nextFrame(page);
-    await nextFrame(page);
-    await expect(listings.getByRole('button')).toHaveCount(4);
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await nextFrame(page);
-    await expect(listings.getByRole('button')).toHaveCount(4);
-    await attachShots(page, testInfo, 'market');
-    await pressUntilFocused(page, 'Tab', listings, 'the Market shelf');
-    await expect(focused(page)).toHaveAttribute('aria-label', cell('Reviver Seed ×1', 700, FRIEND.teamName));
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await expect(focused(page)).toHaveAttribute('aria-label', cell('Max Elixir ×2', 960, M.seller.anonymous));
-    await page.keyboard.press('ArrowLeft');
-    await expect(focused(page)).toHaveAttribute('aria-label', cell('Oran Berry ×10', 600, LANTURN.name));
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('button', { name: fill(M.buy.action, { price: 600, good: 'Oran Berry ×10' }), exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    const buyPrompt = page.getByRole('alertdialog', { name: M.buy.confirm.title });
-    // The confirmation restates the trade: the good, the seller, the price, and the wallet after it.
-    await expect(buyPrompt).toContainText(
-        fill(M.buy.confirm.body, { good: 'Oran Berry ×10', seller: LANTURN.name, total: 600, after: 1240 }),
-    );
-    await answerYes(page, buyPrompt, M.action.buy);
-    await expect(notice(fill(M.buy.ok, { good: 'Oran Berry ×10' }))).toBeVisible();
-    await expect(wallet(1240)).toBeVisible();
-    expect(writes).toEqual(['buy 102']);
-
-    // ── Your stall: E is the next counter, from wherever focus is ──
-    await page.keyboard.press('e');
-    await expect(tab(M.tabs.stall)).toHaveAttribute('aria-selected', 'true');
-    const yourListings = dialog.getByRole('button', { name: M.list.listings, exact: true });
-    const listNew = dialog.getByRole('button', { name: M.stall.mode.new, exact: true });
-    await pressUntilFocused(page, 'Tab', yourListings, 'the stall toolbar');
-    await page.keyboard.press('ArrowRight');
-    await expect(listNew).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(listNew).toHaveAttribute('aria-pressed', 'true');
-
-    // Pick the Heal Seed stack, two tiles along. The Vault's four stacks are
-    // on the shelf first, so Tab lands on a tile and not on the empty line.
-    // At 1920x1080 all four are on one page, two rows of two beside the pane,
-    // and the pane shows the first stack's description whole: main had one
-    // row ("Page 1 / 2") and cut the description off at the pane's foot.
-    // stall-shelf-room.spec.ts has the arithmetic.
+    /** Heal Seed ×39 at Kecleon's price (clamped to the bounds) plus one: the stall leg's listing, which the parcel leg's write log repeats. */
     const heal = priceBoundsFor('heal_seed')!;
-    const picks = dialog.getByRole('grid', { name: M.stall.grid.picks });
-    await expect(picks.getByRole('button')).toHaveCount(4);
-    const description = dialog.locator('.panel .panel-desc');
-    await expect(description).toBeVisible();
-    expect(
-        await description.evaluate(line => {
-            const region = line.closest('.panel-body')!.getBoundingClientRect();
-            const box = line.getBoundingClientRect();
-            return box.top >= region.top - 0.5 && box.bottom <= region.bottom + 0.5;
-        }),
-        'the description sits inside the pane, unclipped',
-    ).toBe(true);
-    // A laptop's 1280x720: at least one full row. Counted, not walked: the
-    // journey goes on at its own size.
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await nextFrame(page);
-    await nextFrame(page);
-    await expect.poll(() => picks.getByRole('button').count()).toBeGreaterThanOrEqual(2);
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await nextFrame(page);
-    await expect(picks.getByRole('button')).toHaveCount(4);
-    await page.keyboard.press('Tab');
-    await expect(focused(page)).toHaveAttribute('aria-label', fill(M.stall.pick.cell, { good: 'Reviver Seed ×2', ...priceBoundsFor('reviver_seed')! }));
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-    await expect(focused(page)).toHaveAttribute('aria-label', fill(M.stall.pick.cell, { good: 'Heal Seed ×40', ...heal }));
-    await page.keyboard.press('Enter');
-
-    // How many: starts at the whole stack; one fewer.
-    const howMany = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
-    await expect(howMany).toBeFocused();
-    await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 40, max: 40 }));
-    await page.keyboard.press('ArrowDown');
-    await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 39, max: 40 }));
-
-    // Enter goes on to the price, which starts at Kecleon's; one more.
+    const qty = 39;
     const startPrice = Math.min(heal.max, Math.max(heal.min, importAskFor(tradeRuleFor('heal_seed')!)));
     const price = startPrice + 1;
-    const qty = 39;
-    const total = price * qty;
-    const fee = listingFeeFor(price, qty);
-    const tax = saleTaxFor(total);
-    await page.keyboard.press('Enter');
-    const asking = dialog.getByRole('spinbutton', { name: M.list.price.label, exact: true });
-    await expect(asking).toBeFocused();
-    await expect(asking).toHaveAttribute('aria-valuenow', String(startPrice));
-    await page.keyboard.press('ArrowUp');
-    await expect(asking).toHaveAttribute('aria-valuenow', String(price));
 
-    // The fee and what a sale pays are on the form, before anything is confirmed.
-    await expect(notice(fill(M.list.fee, { fee }))).toBeVisible();
-    await expect(notice(fill(M.list.proceeds, { total, tax, net: total - tax }))).toBeVisible();
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('button', { name: fill(M.list.button, { total }), exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    const listPrompt = page.getByRole('alertdialog', { name: M.list.confirm.title });
-    await expect(listPrompt).toContainText(
-        fillUpTo(M.list.confirm.body, 'expires', { good: `Heal Seed ×${qty}`, price, total, fee, tax, net: total - tax }),
-    );
-    await answerYes(page, listPrompt, M.action.list);
-    await expect(notice(fill(M.list.ok, { good: `Heal Seed ×${qty}`, price: total }))).toBeVisible();
-    // Listed: the stall shows its listings again, with focus on the new one.
-    await expect(yourListings).toHaveAttribute('aria-pressed', 'true');
-    await expect(focused(page)).toHaveAttribute('aria-label', new RegExp(`^Heal Seed ×${qty}, ${total} Poké\\. For sale · ends `));
-    await expect(wallet(1240 - fee)).toBeVisible();
-    expect(writes).toEqual(['buy 102', `list ${qty} heal_seed at ${price}`]);
+    test('the wallet line and a Market buy', async () => {
+        // ── the header: the Post wallet, in words that say what it is ──
+        await expect(wallet(1840)).toBeVisible();
+        await expect(wallet(1840)).toContainText(M.wallet.apart);
 
-    // ── Parcels: three counters along ──
-    for (const name of [M.tabs.vault, M.tabs.imports, M.tabs.parcels]) {
+        // ── Market: the shelf, by arrows; Enter opens the pane on Buy ──
+        const listings = dialog.getByRole('grid', { name: M.grid.label });
+        await expect(listings.getByRole('button')).toHaveCount(4);
+        // A laptop's 1280x720: all four on one page too, two rows of two beside
+        // the pane (market-shelf-room.spec.ts has the arithmetic). Counted, not
+        // walked: the journey goes on at its own size.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await nextFrame(page);
+        await nextFrame(page);
+        await expect(listings.getByRole('button')).toHaveCount(4);
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await nextFrame(page);
+        await expect(listings.getByRole('button')).toHaveCount(4);
+        await attachShots(page, test.info(), 'market');
+        await pressUntilFocused(page, 'Tab', listings, 'the Market shelf');
+        await expect(focused(page)).toHaveAttribute('aria-label', cell('Reviver Seed ×1', 700, FRIEND.teamName));
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await expect(focused(page)).toHaveAttribute('aria-label', cell('Max Elixir ×2', 960, M.seller.anonymous));
+        await page.keyboard.press('ArrowLeft');
+        await expect(focused(page)).toHaveAttribute('aria-label', cell('Oran Berry ×10', 600, LANTURN.name));
+        await page.keyboard.press('Enter');
+        await expect(dialog.getByRole('button', { name: fill(M.buy.action, { price: 600, good: 'Oran Berry ×10' }), exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+        const buyPrompt = page.getByRole('alertdialog', { name: M.buy.confirm.title });
+        // The confirmation restates the trade: the good, the seller, the price, and the wallet after it.
+        await expect(buyPrompt).toContainText(
+            fill(M.buy.confirm.body, { good: 'Oran Berry ×10', seller: LANTURN.name, total: 600, after: 1240 }),
+        );
+        await answerYes(page, buyPrompt, M.action.buy);
+        await expect(notice(fill(M.buy.ok, { good: 'Oran Berry ×10' }))).toBeVisible();
+        await expect(wallet(1240)).toBeVisible();
+        expect(writes).toEqual(['buy 102']);
+
+    });
+
+    test('a listing at Your stall, the fee shown before it is confirmed', async () => {
+        // ── Your stall: E is the next counter, from wherever focus is ──
         await page.keyboard.press('e');
-        await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
-    }
-    // The Inbox names the friend who sent a gift: the friends list is in.
-    const inbox = dialog.getByRole('grid', { name: M.parcels.grid.inbox });
-    await expect(inbox.getByRole('button', { name: new RegExp(`^Parcel from ${FRIEND.teamName}\\.`) })).toBeVisible();
-    const inboxToggle = dialog.getByRole('button', { name: M.parcels.mode.inbox, exact: true });
-    const sendToggle = dialog.getByRole('button', { name: M.parcels.mode.send, exact: true });
-    const sentToggle = dialog.getByRole('button', { name: M.parcels.mode.sent, exact: true });
-    await pressUntilFocused(page, 'Tab', inboxToggle, 'the Parcels toolbar');
-    await pressUntilFocused(page, 'ArrowRight', sendToggle, 'Send a parcel', 2);
-    await page.keyboard.press('Enter');
-    await expect(sendToggle).toHaveAttribute('aria-pressed', 'true');
+        await expect(tab(M.tabs.stall)).toHaveAttribute('aria-selected', 'true');
+        const yourListings = dialog.getByRole('button', { name: M.list.listings, exact: true });
+        const listNew = dialog.getByRole('button', { name: M.stall.mode.new, exact: true });
+        await pressUntilFocused(page, 'Tab', yourListings, 'the stall toolbar');
+        await page.keyboard.press('ArrowRight');
+        await expect(listNew).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(listNew).toHaveAttribute('aria-pressed', 'true');
 
-    // Step 1, the good: the Reviver Seeds, and one more than the one it starts at.
-    await expect(dialog.getByRole('grid', { name: M.parcels.grid.goods }).getByRole('button')).toHaveCount(4);
-    await page.keyboard.press('Tab');
-    await expect(focused(page)).toHaveAttribute('aria-label', 'Reviver Seed ×2');
-    await page.keyboard.press('Enter');
-    const parcelQty = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
-    await expect(parcelQty).toBeFocused();
-    await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 1, max: 2 }));
-    await page.keyboard.press('ArrowUp');
-    await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 2, max: 2 }));
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('button', { name: fill(M.parcels.nextAria, { good: 'Reviver Seed ×2' }), exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
+        // Pick the Heal Seed stack, two tiles along. The Vault's four stacks are
+        // on the shelf first, so Tab lands on a tile and not on the empty line.
+        // At 1920x1080 all four are on one page, two rows of two beside the pane,
+        // and the pane shows the first stack's description whole: main had one
+        // row ("Page 1 / 2") and cut the description off at the pane's foot.
+        // stall-shelf-room.spec.ts has the arithmetic.
+        const picks = dialog.getByRole('grid', { name: M.stall.grid.picks });
+        await expect(picks.getByRole('button')).toHaveCount(4);
+        const description = dialog.locator('.panel .panel-desc');
+        await expect(description).toBeVisible();
+        expect(
+            await description.evaluate(line => {
+                const region = line.closest('.panel-body')!.getBoundingClientRect();
+                const box = line.getBoundingClientRect();
+                return box.top >= region.top - 0.5 && box.bottom <= region.bottom + 0.5;
+            }),
+            'the description sits inside the pane, unclipped',
+        ).toBe(true);
+        // A laptop's 1280x720: at least one full row. Counted, not walked: the
+        // journey goes on at its own size.
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await nextFrame(page);
+        await nextFrame(page);
+        await expect.poll(() => picks.getByRole('button').count()).toBeGreaterThanOrEqual(2);
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await nextFrame(page);
+        await expect(picks.getByRole('button')).toHaveCount(4);
+        await page.keyboard.press('Tab');
+        await expect(focused(page)).toHaveAttribute('aria-label', fill(M.stall.pick.cell, { good: 'Reviver Seed ×2', ...priceBoundsFor('reviver_seed')! }));
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await expect(focused(page)).toHaveAttribute('aria-label', fill(M.stall.pick.cell, { good: 'Heal Seed ×40', ...heal }));
+        await page.keyboard.press('Enter');
 
-    // Step 2, who: the friends list first, the friend's tile under the cursor.
-    await expect(focused(page)).toHaveAttribute('aria-label', fill(M.parcels.friend.cell, { who: FRIEND.teamName, id: FRIEND.userId }));
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('button', { name: fill(M.parcels.choose, { who: FRIEND.teamName }), exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
+        // How many: starts at the whole stack; one fewer.
+        const howMany = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
+        await expect(howMany).toBeFocused();
+        await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 40, max: 40 }));
+        await page.keyboard.press('ArrowDown');
+        await expect(howMany).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 39, max: 40 }));
 
-    // Step 3, review: the sentence, then Send asks once more.
-    const parcelGood = { good: 'Reviver Seed ×2', who: FRIEND.teamName };
-    await expect(notice(fill(M.parcels.review.line, parcelGood))).toBeVisible();
-    await expect(dialog.getByRole('button', { name: fill(M.parcels.sendAria, parcelGood), exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    const sendPrompt = page.getByRole('alertdialog', { name: M.parcels.confirm.title });
-    await expect(sendPrompt).toContainText(fillUpTo(M.parcels.confirm.gift, 'expires', parcelGood));
-    await answerYes(page, sendPrompt, M.parcels.send);
-    await expect(notice(M.parcels.ok)).toBeVisible();
-    expect(writes).toEqual(['buy 102', `list ${qty} heal_seed at ${price}`, `parcel to ${FRIEND.userId}: 2 reviver_seed`]);
+        // Enter goes on to the price, which starts at Kecleon's; one more.
+        const total = price * qty;
+        const fee = listingFeeFor(price, qty);
+        const tax = saleTaxFor(total);
+        await page.keyboard.press('Enter');
+        const asking = dialog.getByRole('spinbutton', { name: M.list.price.label, exact: true });
+        await expect(asking).toBeFocused();
+        await expect(asking).toHaveAttribute('aria-valuenow', String(startPrice));
+        await page.keyboard.press('ArrowUp');
+        await expect(asking).toHaveAttribute('aria-valuenow', String(price));
 
-    // Sent: the new parcel's tile, focused, names the friend and the good.
-    await expect(sentToggle).toHaveAttribute('aria-pressed', 'true');
-    const sentTile = focused(page);
-    await expect(sentTile).toHaveAttribute(
-        'aria-label',
-        new RegExp(`^Parcel to ${FRIEND.teamName}\\. You give Reviver Seed ×2 and ask for nothing\\. Waiting, until `),
-    );
-    await expect(sentTile).toContainText(FRIEND.teamName);
-    await attachShots(page, testInfo, 'parcels-sent');
+        // The fee and what a sale pays are on the form, before anything is confirmed.
+        await expect(notice(fill(M.list.fee, { fee }))).toBeVisible();
+        await expect(notice(fill(M.list.proceeds, { total, tax, net: total - tax }))).toBeVisible();
+        await page.keyboard.press('Enter');
+        await expect(dialog.getByRole('button', { name: fill(M.list.button, { total }), exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+        const listPrompt = page.getByRole('alertdialog', { name: M.list.confirm.title });
+        await expect(listPrompt).toContainText(
+            fillUpTo(M.list.confirm.body, 'expires', { good: `Heal Seed ×${qty}`, price, total, fee, tax, net: total - tax }),
+        );
+        await answerYes(page, listPrompt, M.action.list);
+        await expect(notice(fill(M.list.ok, { good: `Heal Seed ×${qty}`, price: total }))).toBeVisible();
+        // Listed: the stall shows its listings again, with focus on the new one.
+        await expect(yourListings).toHaveAttribute('aria-pressed', 'true');
+        await expect(focused(page)).toHaveAttribute('aria-label', new RegExp(`^Heal Seed ×${qty}, ${total} Poké\\. For sale · ends `));
+        await expect(wallet(1240 - fee)).toBeVisible();
+        expect(writes).toEqual(['buy 102', `list ${qty} heal_seed at ${price}`]);
+
+    });
+
+    test('a parcel to a friend, which the Sent shelf names', async () => {
+        // ── Parcels: three counters along ──
+        for (const name of [M.tabs.vault, M.tabs.imports, M.tabs.parcels]) {
+            await page.keyboard.press('e');
+            await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+        }
+        // The Inbox names the friend who sent a gift: the friends list is in.
+        const inbox = dialog.getByRole('grid', { name: M.parcels.grid.inbox });
+        await expect(inbox.getByRole('button', { name: new RegExp(`^Parcel from ${FRIEND.teamName}\\.`) })).toBeVisible();
+        const inboxToggle = dialog.getByRole('button', { name: M.parcels.mode.inbox, exact: true });
+        const sendToggle = dialog.getByRole('button', { name: M.parcels.mode.send, exact: true });
+        const sentToggle = dialog.getByRole('button', { name: M.parcels.mode.sent, exact: true });
+        await pressUntilFocused(page, 'Tab', inboxToggle, 'the Parcels toolbar');
+        await pressUntilFocused(page, 'ArrowRight', sendToggle, 'Send a parcel', 2);
+        await page.keyboard.press('Enter');
+        await expect(sendToggle).toHaveAttribute('aria-pressed', 'true');
+
+        // Step 1, the good: the Reviver Seeds, and one more than the one it starts at.
+        await expect(dialog.getByRole('grid', { name: M.parcels.grid.goods }).getByRole('button')).toHaveCount(4);
+        await page.keyboard.press('Tab');
+        await expect(focused(page)).toHaveAttribute('aria-label', 'Reviver Seed ×2');
+        await page.keyboard.press('Enter');
+        const parcelQty = dialog.getByRole('spinbutton', { name: M.list.qty.label, exact: true });
+        await expect(parcelQty).toBeFocused();
+        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 1, max: 2 }));
+        await page.keyboard.press('ArrowUp');
+        await expect(parcelQty).toHaveAttribute('aria-valuetext', fill(M.list.qty.valuetext, { count: 2, max: 2 }));
+        await page.keyboard.press('Enter');
+        await expect(dialog.getByRole('button', { name: fill(M.parcels.nextAria, { good: 'Reviver Seed ×2' }), exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+
+        // Step 2, who: the friends list first, the friend's tile under the cursor.
+        await expect(focused(page)).toHaveAttribute('aria-label', fill(M.parcels.friend.cell, { who: FRIEND.teamName, id: FRIEND.userId }));
+        await page.keyboard.press('Enter');
+        await expect(dialog.getByRole('button', { name: fill(M.parcels.choose, { who: FRIEND.teamName }), exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+
+        // Step 3, review: the sentence, then Send asks once more.
+        const parcelGood = { good: 'Reviver Seed ×2', who: FRIEND.teamName };
+        await expect(notice(fill(M.parcels.review.line, parcelGood))).toBeVisible();
+        await expect(dialog.getByRole('button', { name: fill(M.parcels.sendAria, parcelGood), exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+        const sendPrompt = page.getByRole('alertdialog', { name: M.parcels.confirm.title });
+        await expect(sendPrompt).toContainText(fillUpTo(M.parcels.confirm.gift, 'expires', parcelGood));
+        await answerYes(page, sendPrompt, M.parcels.send);
+        await expect(notice(M.parcels.ok)).toBeVisible();
+        expect(writes).toEqual(['buy 102', `list ${qty} heal_seed at ${price}`, `parcel to ${FRIEND.userId}: 2 reviver_seed`]);
+
+        // Sent: the new parcel's tile, focused, names the friend and the good.
+        await expect(sentToggle).toHaveAttribute('aria-pressed', 'true');
+        const sentTile = focused(page);
+        await expect(sentTile).toHaveAttribute(
+            'aria-label',
+            new RegExp(`^Parcel to ${FRIEND.teamName}\\. You give Reviver Seed ×2 and ask for nothing\\. Waiting, until `),
+        );
+        await expect(sentTile).toContainText(FRIEND.teamName);
+        await attachShots(page, test.info(), 'parcels-sent');
+    });
 });

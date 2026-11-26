@@ -3,7 +3,8 @@
         "target": "es2023",
         "lib": [
             "es2023",
-            "dom"
+            "dom",
+            "dom.iterable"
         ],
         "module": "esnext",
         "moduleResolution": "bundler",
@@ -17,37 +18,28 @@
         "useUnknownInCatchVariables": false,
         "skipLibCheck": true,
         "esModuleInterop": true,
-        "baseUrl": "../../..",
+        "baseUrl": "..",
         "paths": {
-            "@singularity/contracts": [
-                "libs/contracts/src/index.ts"
-            ],
-            "@singularity/contracts/angular": [
-                "libs/contracts/generated/angular/index.ts"
-            ],
-            "@singularity/contracts/category-keys": [
-                "libs/contracts/src/category-keys.ts"
-            ],
-            "@singularity/contracts/assistant-tools": [
-                "libs/contracts/src/assistant-tools.ts"
-            ],
             "@singularity/pmd-contracts": [
-                "libs/pmd-contracts/src/index.ts"
+                "libs/pmd-shared/pmd-contracts/src/index.ts"
+            ],
+            "@singularity/http-contract": [
+                "libs/kit/http-contract/src/index.ts"
+            ],
+            "@singularity/auth-contract": [
+                "libs/kit/auth-contract/src/index.ts"
             ],
             "@singularity/ngx-auth": [
-                "libs/ngx-auth/src/index.ts"
+                "libs/kit/ngx-auth/src/index.ts"
             ],
             "@singularity/ngx-ui": [
-                "libs/ngx-ui/src/index.ts"
+                "libs/kit/ngx-ui/src/index.ts"
             ],
             "@singularity/ngx-ui/styles": [
-                "libs/ngx-ui/src/lib/styles/index.scss"
+                "libs/kit/ngx-ui/src/lib/styles/index.scss"
             ],
             "@singularity/ngx-utils": [
-                "libs/ngx-utils/src/index.ts"
-            ],
-            "@singularity/contracts/analytics-events": [
-                "libs/contracts/src/analytics-events.ts"
+                "libs/kit/ngx-utils/src/index.ts"
             ]
         },
         "experimentalDecorators": true
@@ -55,6 +47,7 @@
     "include": [
         "*.ts",
         "assets/*.ts",
+        "lib/*.ts",
         "../e2e/reporters/*.ts"
     ]
 }

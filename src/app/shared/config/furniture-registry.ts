@@ -247,8 +247,21 @@ export interface FurnitureDef extends ObjectConfig {
     rotations: 1 | 2 | 4;
     /** Rugs and mats: the player walks over them (door-path rule cares). */
     walkable?: boolean;
-    /** A surface piece holds this many `layer: 'surface'` items on top. */
+    /**
+     * A surface piece holds this many `layer: 'surface'` items on top: a
+     * surface row, or a `perch` row set on the top. A shelf counts its top
+     * only, never the shelves inside its art.
+     */
     surfaceSlots?: number;
+    /**
+     * Small decor that may also stand on a host's top (#4859): an `object`
+     * row that is placed either on the floor, as itself, or on a table, a
+     * counter or a shelf with a free slot (`layer: 'surface'` on the
+     * placement, under the surface rules). The row's own `layer` stays
+     * `object`; only a placement says where one stands. Set from `PERCH_ROWS`
+     * below, never by hand on a row.
+     */
+    perch?: true;
     /**
      * doc 26 minigame id — this object is a game table. It IS the row's verb:
      * a `table` implies `play` (`interactVerbOf`), which opens the Play
@@ -346,10 +359,42 @@ const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
     floor_tiles: 'some', logs_stacked: 'some', flowers_town_1: 'some', flowers_town_2: 'some',
     flowers_tropical_1: 'some', flowers_tropical_3: 'some', flowers_tropical_5: 'some',
     weeds: 'some', weeds_clover: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
-    extra_fireplace_tools: 'some', toys_blocks: 'some',
+    extra_fireplace_tools: 'some', toys_blocks: 'some', burrow_curtains: 'some',
+    ember_drapes: 'some', ember_photo_frames: 'some',
     // "Cosmos" is singular as well as plural: a cosmos.
     flowers_cosmos_1: 'a', flowers_cosmos_2: 'a', flowers_cosmos_wild: 'a',
 };
+
+/**
+ * The rows that may stand on a host's top as well as on the floor (#4859,
+ * `FurnitureDef.perch`). The owner's rule (Q5): by default, 1×1 decor or
+ * small object rows with a model that are not seating, garden pieces or
+ * stations. Read that way, and also leaving out a row with a walk-up verb
+ * and a row that is itself a host: dolls, trophies, globes, plush and toys,
+ * table lamps, vases and small pots, and the little things a top is for (a
+ * cocoa, a present, a basket). `furniture-registry.spec.ts` holds every row
+ * here to that rule.
+ */
+const PERCH_ROWS: ReadonlySet<string> = new Set([
+    // Dolls and plush.
+    'doll_bulbasaur', 'doll_charmander', 'doll_squirtle', 'doll_eevee', 'doll_jigglypuff', 'doll_togepi',
+    'doll_psyduck', 'doll_mudkip', 'toys_plush',
+    // Trophies.
+    'trophy_bronze', 'trophy_silver', 'trophy_gold', 'trophy_diamond', 'trophy_master',
+    // Globes, toys and ornaments.
+    'explorer_globe', 'extra_globe_blue', 'toys_blocks', 'toys_train', 'festival_daruma', 'bath_rubber_duck',
+    // Table lamps and candlesticks.
+    'lamp', 'glass_lamp', 'beach_shell_lamp', 'cottage_acorn_lamp', 'pokeball_lamp', 'tech_lava_lamp',
+    'spooky_ghost_lamp', 'spooky_candelabra',
+    // Vases and small pots.
+    'clay_vase', 'extra_succulent', 'cafe_herb_pot',
+    // The little things a top is for.
+    'winter_cocoa', 'winter_present', 'woven_basket', 'cottage_honey_pot', 'berry_basket_blue',
+    'berry_basket_red', 'spooky_pumpkin',
+]);
+
+/** The ids `PERCH_ROWS` names, for the spec that holds each to the owner's rule. */
+export const PERCH_ROW_IDS: readonly string[] = [...PERCH_ROWS];
 
 /** The label and, when it has one, the declared article of a row. */
 function naming(id: string): Pick<FurnitureDef, 'label' | 'article'> {
@@ -460,7 +505,7 @@ const LABELS: Record<string, string> = {
     explorer_bag: 'Explorer Bag', explorer_compass: 'Brass Compass',
     explorer_globe: 'Globe', explorer_map: 'Treasure Map', explorer_poster: 'Wanted Poster',
     explorer_scrolls: 'Scroll Basket',
-    extra_armchair_leather: 'Leather Armchair', extra_bookcase_tall: 'Tall Bookcase',
+    extra_armchair_leather: 'Upholstered Armchair', extra_bookcase_tall: 'Tall Bookcase',
     extra_crates: 'Stacked Crates', extra_desk_writing: 'Writing Desk',
     extra_dresser_small: 'Small Dresser', extra_fireplace_small: 'Small Fireplace',
     extra_fireplace_tools: 'Fireplace Tools', extra_globe_blue: 'Blue Globe',
@@ -537,10 +582,41 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
-    // Flower craft pieces (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md):
+    // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
     wreath_flower: 'Flower Wreath', wreath_ribbon: 'Ribbon Wreath',
+    // Hearthside Kitchen (docs/art/furniture-sets-2026-11/art-order/hearth.json).
+    hearth_chimney_hood: 'Chimney Hood', hearth_sink: 'Kitchen Sink',
+    hearth_counter_drawers: 'Drawer Module', hearth_counter_corner: 'Corner Module',
+    hearth_work_table: 'Work Table', hearth_cupboard: 'Kitchen Cupboard',
+    hearth_wall_cabinet: 'Wall Cabinet', hearth_spice_shelf: 'Spice Shelf',
+    hearth_pot_rack: 'Pot Rack', hearth_chair: 'Kitchen Chair',
+    hearth_hanging_lamp: 'Hanging Lamp', hearth_rag_rug: 'Rag Rug',
+    hearth_cutting_board: 'Cutting Board', hearth_crock_set: 'Crock Set',
+    // Brookstone Washroom (docs/art/furniture-sets-2026-11/art-order/brook.json).
+    brook_tub_screen: 'Tub Screen', brook_water_heater: 'Water Heater',
+    brook_stone_stool: 'Stone Stool', brook_linen_cupboard: 'Linen Cupboard',
+    brook_bench: 'Bath Bench', brook_wall_shelf: 'Wall Shelf',
+    brook_frosted_window: 'Frosted Window', brook_sconce: 'Globe Sconce',
+    brook_bath_mat: 'Bath Mat', brook_soap_dish: 'Soap Dish',
+    // Chartroom Study (docs/art/furniture-sets-2026-11/art-order/chart.json).
+    chart_captain_chair: "Captain's Chair", chart_map_table: 'Map Table',
+    chart_map_chest: 'Map Chest', chart_bookcase_corner: 'Corner Bookcase',
+    chart_ship_lantern: "Ship's Lantern", chart_compass_rug: 'Compass Rug',
+    chart_spyglass: 'Spyglass', chart_inkstand: 'Inkstand',
+    // Snug Burrow (docs/art/furniture-sets-2026-11/art-order/burrow.json).
+    burrow_nightstand: 'Nightstand', burrow_bed_bench: 'Foot Bench',
+    burrow_headboard_shelf: 'Headboard Shelf', burrow_peg_rail: 'Peg Rail',
+    burrow_chair: 'Bedroom Chair', burrow_floor_cushion: 'Quilted Cushion',
+    burrow_wall_sconce: 'Wall Sconce', burrow_curtains: 'Curtains',
+    burrow_bedside_clock: 'Bedside Clock', burrow_book_stack: 'Book Stack',
+    // Emberglow Parlor (docs/art/furniture-sets-2026-11/art-order/ember.json).
+    ember_chimney_breast: 'Chimney Breast', ember_log_hoop: 'Log Hoop',
+    ember_side_table: 'Side Table', ember_floor_cushion: 'Tufted Cushion',
+    ember_piano_bench: 'Piano Bench', ember_floor_lamp: 'Floor Lamp',
+    ember_sconce: 'Candle Sconce', ember_drapes: 'Drapes',
+    ember_photo_frames: 'Photo Frames',
 };
 
 /** A starter tent's stand-in fill: its species' color. */
@@ -576,6 +652,7 @@ type FurnitureRow = Omit<
     | 'baseTexture'
     | 'placeholder'
     | 'animated'
+    | 'perch'
 >;
 
 /** Real CDN props (`objects/<Name>.<Flip|None>.png`), live-checked doc 22 §8. */
@@ -588,6 +665,7 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
         frameType: ObjectFrameType.Single,
         baseTexture,
         ...rest,
+        ...(PERCH_ROWS.has(id) ? { perch: true as const } : {}),
     };
 }
 
@@ -2903,6 +2981,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         layer: 'object',
         rotations: 2,
+        // Its top holds small decor (#4859); the shelves inside are art, not slots.
+        surfaceSlots: 1,
         interact: 'read',
         category: 'storage',
         size: 'medium',
@@ -4326,7 +4406,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Cloth.None',
     }),
 
-    // ─── crafting v2 (doc 53 §15, docs/handoffs/2026-11-18-crafting-art-order.md) ───
+    // ─── crafting v2 (doc 53 §15, docs/art/orders/2026-11-18-crafting-art-order.md) ───
     // The art order's 32 pieces plus the extra Eevee statue, all PixelLab,
     // cropped to their content. Each is drawn near 2/3 of its source and
     // scaled into the footprint its width fits: up to 34px wide is one cell
@@ -4696,6 +4776,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 1,
+        // A shelf counts its top only (#4859): one slot a cell.
+        surfaceSlots: 2,
         category: 'storage',
         size: 'small',
         source: 'craft',
@@ -4825,7 +4907,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
 
     // ─── flower craft pieces (2026-11-18) ───
-    // docs/handoffs/2026-11-18-flower-craft-art.md: a bouquet and a wreath in
+    // docs/art/orders/2026-11-18-flower-craft-art.md: a bouquet and a wreath in
     // two looks each, made from picked blooms (`bloom_<colour>`). There are
     // no variants in this table, so each look is its own row and recipe. All
     // four are PixelLab 32×32 frames drawn at half size on one cell. The
@@ -4877,6 +4959,704 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xf09ac0,
         itemTexture: 'Flower_Wreath.None',
+    }),
+
+    // ─── Hearthside Kitchen (2026-11-24) ───
+    // The approved set's fourteen NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/hearth.json; the set is `hearth` in `FURNITURE_SETS`). Every
+    // base module of the counter run (`kitchen_counter`, the sink, the
+    // drawers, the corner and the work table) is 21 px to its River Stone
+    // top, so any order of them reads as one counter; the wall cabinet and
+    // the pot rack hang on one line above it. PixelLab sheets, Tripo models.
+    prop('hearth_chimney_hood', 'Hearth_Chimney_Hood.None', {
+        art: { w: 32, h: 34 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x857d77,
+        itemTexture: 'Mat_Stone.None',
+    }),
+    prop('hearth_sink', 'Hearth_Sink.None', {
+        art: { w: 32, h: 24 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        category: 'tables',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xa56240,
+        itemTexture: 'Stone_White.None',
+    }),
+    prop('hearth_counter_drawers', 'Hearth_Counter_Drawers.None', {
+        art: { w: 16, h: 21 },
+        boxTop: 8,
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 1,
+        interact: 'chest',
+        category: 'storage',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('hearth_counter_corner', 'Hearth_Counter_Corner.None', {
+        art: { w: 16, h: 21 },
+        boxTop: 8,
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('hearth_work_table', 'Hearth_Work_Table.None', {
+        art: { w: 32, h: 21 },
+        boxTop: 10.5,
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 2,
+        category: 'tables',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xd49d66,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('hearth_cupboard', 'Hearth_Cupboard.None', {
+        art: { w: 16, h: 34 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'chest',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xa56240,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('hearth_wall_cabinet', 'Hearth_Wall_Cabinet.None', {
+        art: { w: 32, h: 16 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('hearth_spice_shelf', 'Hearth_Spice_Shelf.None', {
+        art: { w: 16, h: 14 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xd49d66,
+        itemTexture: 'Bottle_Gray.None',
+    }),
+    prop('hearth_pot_rack', 'Hearth_Pot_Rack.None', {
+        art: { w: 32, h: 14 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x2c2829,
+        itemTexture: 'Mat_Iron_Ingot.None',
+    }),
+    prop('hearth_chair', 'Hearth_Chair.None', {
+        art: { w: 16, h: 22 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Scarf_Green.None',
+    }),
+    prop('hearth_hanging_lamp', 'Hearth_Hanging_Lamp.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        emissive: { color: 0xffcf7a, radius: 16, lift: 0.6, flicker: true },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('hearth_rag_rug', 'Hearth_Rag_Rug.None', {
+        art: { w: 48, h: 14 },
+        footprint: { w: 3, h: 1 },
+        layer: 'rug',
+        rotations: 2,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x3f6548,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('hearth_cutting_board', 'Hearth_Cutting_Board.None', {
+        art: { w: 16, h: 8 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xd49d66,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('hearth_crock_set', 'Hearth_Crock_Set.None', {
+        art: { w: 16, h: 12 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x857d77,
+        itemTexture: 'Mat_Clay.None',
+    }),
+    // ─── Brookstone Washroom (2026-11-24) ───
+    // The approved set's ten NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/brook.json; the set is `brook` in `FURNITURE_SETS`). Honey
+    // Pine slats over River Stone feet, brass fittings: the tub screen is the
+    // tub's length and stands flush behind it, the linen cupboard stands at
+    // the sink cabinet's depth beside it, and the wall shelf hangs on the
+    // mirror's top line. PixelLab sheets, Tripo models.
+    prop('brook_tub_screen', 'Brook_Tub_Screen.None', {
+        art: { w: 32, h: 26 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        category: 'statues',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xd49d66,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('brook_water_heater', 'Brook_Water_Heater.None', {
+        art: { w: 16, h: 30 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        emissive: { color: 0xff9a3c, radius: 14, lift: 0.2, flicker: true },
+        category: 'tables',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xebb061,
+        itemTexture: 'Mat_Iron_Ingot.None',
+    }),
+    prop('brook_stone_stool', 'Brook_Stone_Stool.None', {
+        art: { w: 16, h: 12 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        interact: 'sit',
+        category: 'seating',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x857d77,
+        itemTexture: 'Mat_Stone.None',
+    }),
+    prop('brook_linen_cupboard', 'Brook_Linen_Cupboard.None', {
+        art: { w: 16, h: 30 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'chest',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xd49d66,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('brook_bench', 'Brook_Bench.None', {
+        art: { w: 32, h: 14 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xd49d66,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('brook_wall_shelf', 'Brook_Wall_Shelf.None', {
+        art: { w: 32, h: 12 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xd49d66,
+        itemTexture: 'Bottle_Gray.None',
+    }),
+    prop('brook_frosted_window', 'Brook_Frosted_Window.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xf0eeec,
+        itemTexture: 'Orb_White.None',
+    }),
+    prop('brook_sconce', 'Brook_Sconce.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        emissive: { color: 0xfff0d8, radius: 16, lift: 0.6 },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('brook_bath_mat', 'Brook_Bath_Mat.None', {
+        art: { w: 32, h: 16 },
+        feet: 1.5,
+        footprint: { w: 2, h: 1 },
+        layer: 'rug',
+        rotations: 2,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x3f6548,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('brook_soap_dish', 'Brook_Soap_Dish.None', {
+        art: { w: 16, h: 8 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x857d77,
+        itemTexture: 'Stone_White.None',
+    }),
+
+    // ─── Chartroom Study (2026-11-24) ───
+    // The approved set's eight NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/chart.json; the set is `chart` in `FURNITURE_SETS`). Hearth
+    // Walnut with brass corner caps on every case and table, a compass-rose
+    // inlay (the rug, the map table, the map chest) and Berry Red seats; the
+    // corner bookcase stands at `bookcase_wide`'s 26 px top line, so the two
+    // close a wall corner. PixelLab sheets, Tripo models.
+    prop('chart_captain_chair', 'Chart_Captain_Chair.None', {
+        art: { w: 16, h: 20 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Stone_Red.None',
+    }),
+    prop('chart_map_table', 'Chart_Map_Table.None', {
+        art: { w: 32, h: 22 },
+        // Its picture is 22 px on a two-row footprint, so the 2D room repeats the map's last
+        // plain parchment row (source row 13, frame to frame) to carry the top over the
+        // second row; the compass rose above it stays as drawn.
+        floorTop: { x: 2, y: 13, w: 44, h: 1 },
+        footprint: { w: 2, h: 2 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 2,
+        category: 'tables',
+        size: 'large',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0x513126,
+        itemTexture: 'Mat_Paper.None',
+    }),
+    prop('chart_map_chest', 'Chart_Map_Chest.None', {
+        art: { w: 32, h: 18 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 2,
+        interact: 'chest',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('chart_bookcase_corner', 'Chart_Bookcase_Corner.None', {
+        art: { w: 16, h: 26 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        // Its top holds small decor (#4859); the shelves inside are art, not slots.
+        surfaceSlots: 1,
+        interact: 'read',
+        category: 'storage',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x513126,
+        itemTexture: 'Disc_Blue.None',
+    }),
+    prop('chart_ship_lantern', 'Chart_Ship_Lantern.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        emissive: { color: 0xffcf7a, radius: 16, lift: 0.6, flicker: true },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('chart_compass_rug', 'Chart_Compass_Rug.None', {
+        art: { w: 48, h: 32 },
+        footprint: { w: 3, h: 2 },
+        layer: 'rug',
+        rotations: 2,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x972627,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('chart_spyglass', 'Chart_Spyglass.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xebb061,
+        itemTexture: 'Gummi_Gold.None',
+    }),
+    prop('chart_inkstand', 'Chart_Inkstand.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x513126,
+        itemTexture: 'Mat_Paper.None',
+    }),
+
+    // ─── Snug Burrow (2026-11-24) ───
+    // The approved set's ten NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/burrow.json; the set is `burrow` in `FURNITURE_SETS`). The
+    // nightstand and the foot bench meet `bed_double`'s 14 px rail, so the bed
+    // wall reads as one piece; the headboard shelf hangs at the headboard's
+    // top line and the curtains frame `window`'s two cells. Rounded arch tops,
+    // Lake Blue quilting and one brass knob. PixelLab sheets, Tripo models
+    // (the curtains are a thin wall panel, no model).
+    prop('burrow_nightstand', 'Burrow_Nightstand.None', {
+        art: { w: 16, h: 18 },
+        boxTop: 9.5,
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        surfaceSlots: 1,
+        interact: 'chest',
+        category: 'storage',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('burrow_bed_bench', 'Burrow_Bed_Bench.None', {
+        art: { w: 32, h: 14 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'medium',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x457bbc,
+        itemTexture: 'Mat_Wool.None',
+    }),
+    prop('burrow_headboard_shelf', 'Burrow_Headboard_Shelf.None', {
+        art: { w: 32, h: 12 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('burrow_peg_rail', 'Burrow_Peg_Rail.None', {
+        art: { w: 32, h: 12 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'storage',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xa56240,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('burrow_chair', 'Burrow_Chair.None', {
+        art: { w: 16, h: 22 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xa56240,
+        itemTexture: 'Disc_Blue.None',
+    }),
+    prop('burrow_floor_cushion', 'Burrow_Floor_Cushion.None', {
+        art: { w: 16, h: 8 },
+        footprint: { w: 1, h: 1 },
+        layer: 'rug',
+        rotations: 1,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x457bbc,
+        itemTexture: 'Mat_Wool.None',
+    }),
+    prop('burrow_wall_sconce', 'Burrow_Wall_Sconce.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        emissive: { color: 0xffe0a0, radius: 16, lift: 0.6 },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('burrow_curtains', 'Burrow_Curtains.None', {
+        art: { w: 32, h: 26 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xf4e3d0,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('burrow_bedside_clock', 'Burrow_Bedside_Clock.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Gummi_Gold.None',
+    }),
+    prop('burrow_book_stack', 'Burrow_Book_Stack.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x457bbc,
+        itemTexture: 'Mat_Paper.None',
+    }),
+
+    // ─── Emberglow Parlor (2026-11-24) ───
+    // The approved set's nine NEW rows (docs/art/furniture-sets-2026-11,
+    // art-order/ember.json; the set is `ember` in `FURNITURE_SETS`). Berry
+    // Red tufted upholstery with brass studs on Hearth Walnut legs and frames,
+    // and a River Stone hearth: the chimney breast is `fireplace`'s width and
+    // rises flush above its mantel, the side table stands at the sofa arm's
+    // height and the piano bench at the keyboard's. PixelLab sheets, Tripo
+    // models (the drapes are a thin wall panel, their picture as their 3D art).
+    prop('ember_chimney_breast', 'Ember_Chimney_Breast.None', {
+        art: { w: 32, h: 40 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x857d77,
+        itemTexture: 'Mat_Stone.None',
+    }),
+    prop('ember_log_hoop', 'Ember_Log_Hoop.None', {
+        art: { w: 16, h: 18 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        category: 'statues',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xebb061,
+        itemTexture: 'Rock_Brown.None',
+    }),
+    prop('ember_side_table', 'Ember_Side_Table.None', {
+        art: { w: 16, h: 14 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        surfaceSlots: 1,
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0x513126,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('ember_floor_cushion', 'Ember_Floor_Cushion.None', {
+        art: { w: 16, h: 8 },
+        footprint: { w: 1, h: 1 },
+        layer: 'rug',
+        rotations: 1,
+        walkable: true,
+        category: 'rugs',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x972627,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('ember_piano_bench', 'Ember_Piano_Bench.None', {
+        art: { w: 32, h: 12 },
+        footprint: { w: 2, h: 1 },
+        layer: 'object',
+        rotations: 4,
+        interact: 'sit',
+        category: 'seating',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0x513126,
+        itemTexture: 'Mat_Plank.None',
+    }),
+    prop('ember_floor_lamp', 'Ember_Floor_Lamp.None', {
+        art: { w: 16, h: 30 },
+        footprint: { w: 1, h: 1 },
+        layer: 'object',
+        rotations: 1,
+        // Its pleated linen shade, at the top of a tall brass stem: steady, as `lamp`'s.
+        emissive: { color: 0xffe0a0, radius: 20, lift: 0.85 },
+        category: 'tables',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('ember_sconce', 'Ember_Sconce.None', {
+        art: { w: 16, h: 16 },
+        footprint: { w: 1, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        // Two candles on a brass plate: they flicker at dusk (art-order/ember.json).
+        emissive: { color: 0xffcf7a, radius: 16, lift: 0.7, flicker: true },
+        category: 'wall-art',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 5,
+        tint: 0xebb061,
+        itemTexture: 'Orb_Yellow.None',
+    }),
+    prop('ember_drapes', 'Ember_Drapes.None', {
+        art: { w: 32, h: 30 },
+        footprint: { w: 2, h: 1 },
+        layer: 'wall',
+        rotations: 1,
+        category: 'wall-art',
+        size: 'small',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0x972627,
+        itemTexture: 'Mat_Cloth.None',
+    }),
+    prop('ember_photo_frames', 'Ember_Photo_Frames.None', {
+        art: { w: 16, h: 10 },
+        footprint: { w: 1, h: 1 },
+        layer: 'surface',
+        rotations: 1,
+        category: 'tables',
+        size: 'decor',
+        source: 'craft',
+        shopWeight: 0,
+        tint: 0xebb061,
+        itemTexture: 'Gummi_Gold.None',
     }),
 ];
 

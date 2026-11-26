@@ -106,7 +106,7 @@ describe('home-visit dialog accessible name', () => {
 
 /**
  * The Friends tab (doc 19 §4) against the REAL FriendsService and the REAL
- * FriendPlotsService (My deeds), both through the generated client: a small
+ * FriendPlotsService (My deeds), both over the app's HttpClient: a small
  * api-time answers `/pmd/friends*` (the canonical lists, the canonical
  * routes, real 204s), `/pmd/plots` and `/pmd/homes/…/plots`
  * (`startPmdApiServer`). A test that holds a request stops it and answers
@@ -271,7 +271,7 @@ describe('home-visit dialog Friends tab', () => {
     });
 
     describe('My deeds', () => {
-        /** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+        /** The home routes' base in a spec: `apiBase()`, the environment's `/api`. */
         const plotsBase = '/api/pmd';
         let answer: { resolve: (value: boolean) => void };
         let confirm: ReturnType<typeof vi.spyOn>;

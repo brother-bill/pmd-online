@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { CAMP_3D_LIGHTS, CAMP_LIGHT_POOL_MAX } from '../../config/camp-3d-lights.config';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { GRAPHICS } from '../../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
-import { campFireAlive } from './camp-3d-fire';
+import { campFireAlive } from './camp-3d-fire-host';
 import { burnsAsCampFire, Camp3dLights, campLightPool, campLightStrength, type Camp3dLampSource } from './camp-3d-lights';
 import { campTimeBlend } from './camp-time-of-day';
 
@@ -51,7 +52,7 @@ describe('campLightPool — the point lights a tier affords', () => {
     });
 
     it('reads a Custom row by its own tier and cover: High with the cover under the fire\'s glows', () => {
-        const thin = withGraphicsControl(graphicsPreset('high'), 'foliageDensity', CAMP_3D.fire.fromDensity - 0.05);
+        const thin = withGraphicsControl(graphicsPreset('high'), 'foliageDensity', CAMP_3D_VFX.fire.fromDensity - 0.05);
         expect(campLightPool(thin)).toBe(0);
         // A row whose textures are the high tier's (the Texture quality control sets the tier).
         const rich = withGraphicsControl(graphicsPreset('medium'), 'textureSize', GRAPHICS.presets.ultra.textureSize);
@@ -195,7 +196,7 @@ describe('Camp3dLights — the glow tiers', () => {
         // Operator screenshots 2026-11-19: three lanterns' pools were far
         // brighter than anything else in the night scene.
         const peak = CAMP_3D_LIGHTS.glow.glowAlpha * (1 + BALANCE.furnitureLight3d.flickerAmount);
-        expect(peak).toBeLessThan(CAMP_3D.fire.glow.opacity);
+        expect(peak).toBeLessThan(CAMP_3D_VFX.fire.glow.opacity);
         const lights = new Camp3dLights();
         lights.applyGraphics(GRAPHICS.presets.software);
         lights.setSources([lamp('lantern', 0, { light: { color: 0xffffff, intensity: 0.9, distance: 2, decay: 1, lift: 0.35, flicker: true } })]);
@@ -205,7 +206,7 @@ describe('Camp3dLights — the glow tiers', () => {
             const colour = new THREE.Color();
             lights.glowMesh.getColorAt(0, colour);
             // A white lamp's instance colour is its level: never past the fire's glow.
-            expect(Math.max(colour.r, colour.g, colour.b)).toBeLessThan(CAMP_3D.fire.glow.opacity);
+            expect(Math.max(colour.r, colour.g, colour.b)).toBeLessThan(CAMP_3D_VFX.fire.glow.opacity);
         }
         lights.dispose();
     });

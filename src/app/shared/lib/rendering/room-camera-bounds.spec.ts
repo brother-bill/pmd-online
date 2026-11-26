@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomCameraBounds, sameWorldRect } from './room-camera-bounds';
+import { clampCenterToRoom, roomCameraBounds, sameWorldRect } from './room-camera-bounds';
 
 // The memory room and the treasure room: 13×9 tiles of 24 px.
 const ROOM = { x: 0, y: 0, width: 13 * 24, height: 9 * 24 };
@@ -44,5 +44,25 @@ describe('sameWorldRect', () => {
         expect(sameWorldRect({ ...ROOM }, { ...ROOM, x: 1 })).toBe(false);
         expect(sameWorldRect(undefined, { ...ROOM })).toBe(false);
         expect(sameWorldRect(undefined, undefined)).toBe(false);
+    });
+});
+
+describe('clampCenterToRoom', () => {
+    // A boss painting, 432 x 352, at (36, 28).
+    const PAINTING = { x: 36, y: 28, width: 432, height: 352 };
+    const VIEW = { width: 1920, height: 1080, zoom: 5 };
+
+    it('leaves a centre the view already fits round alone', () => {
+        expect(clampCenterToRoom({ x: 252, y: 204 }, PAINTING, VIEW)).toEqual({ x: 252, y: 204 });
+    });
+
+    it('holds the view against the edge it would cross, as Phaser will once the bounds are back', () => {
+        // 384 x 216 of view: half is 192 x 108.
+        expect(clampCenterToRoom({ x: 40, y: 380 }, PAINTING, VIEW)).toEqual({ x: 36 + 192, y: 28 + 352 - 108 });
+    });
+
+    it('centres an axis the view is wider than', () => {
+        const wide = { width: 2640, height: 1080, zoom: 5 };
+        expect(clampCenterToRoom({ x: 40, y: 204 }, PAINTING, wide).x).toBeCloseTo(36 + 216, 0);
     });
 });

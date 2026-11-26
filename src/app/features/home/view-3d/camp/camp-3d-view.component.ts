@@ -45,7 +45,6 @@ import { View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view
 import { DECORATE_BLOCK_KEYS } from '../../lib/decorate-entry';
 import { View3dPinchHintComponent } from '../../ui/view-3d-hint/view-3d-pinch-hint.component';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
-import { documentLabelEmPx, signAimed, signLabelFade } from '../../ui/view-3d-hint/view-3d-label-placement';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { HOME_3D_WALK } from '../../config/home-3d-walk.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -57,7 +56,6 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { activeGamepad } from '../../../../shared/lib/input/gamepad-poll';
 import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-loader.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
-import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { previewModelRegistry, storedModelPreview } from '../../../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
 import type { Home3dSheetLookup } from '../home/home-3d-art';
@@ -83,7 +81,6 @@ import {
     type Home3dPointerPick,
 } from '../home/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
-import { camp3dLotSigns, CAMP_3D_LOT_SIGN_CHIP_LIFT } from './camp-3d-lot-signs';
 import {
     CAMP_3D_CAMERA_COMMANDS,
     Camp3dControls,
@@ -98,8 +95,9 @@ import {
 import { campTimeAtTime, campTimeBlend, type CampTimeBlend, type CampTimeOfDay } from './camp-time-of-day';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
+import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
-import { labelFootY, promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
@@ -113,19 +111,19 @@ export const CAMP_3D_SCENE_FACTORY = new InjectionToken<(canvas: HTMLCanvasEleme
     'CAMP_3D_SCENE_FACTORY',
     { providedIn: 'root', factory: () => (canvas, options) => new Camp3dScene(canvas, options) },
 );
+/**
+ * The bushes' and shrubs' builds (`camp-3d-crowns.ts`): a chunk of their own,
+ * asked for beside the heightmap, so the view's chunk stays under
+ * `CAMP_3D.maxGzipBytes`. A token so a spec hands in the module itself.
+ */
+export const CAMP_3D_CROWNS = new InjectionToken<() => Promise<CampCrowns>>(
+    'CAMP_3D_CROWNS',
+    { providedIn: 'root', factory: () => () => import('./camp-3d-crowns').then(chunk => chunk.CAMP_CROWNS) },
+);
 export const CAMP_3D_HEIGHTFIELD = new InjectionToken<(terrain: TerrainId) => Promise<CampHeightfield>>(
     'CAMP_3D_HEIGHTFIELD',
     { providedIn: 'root', factory: () => terrain => loadCampHeightfield(campHeightmapUrl(terrain)) },
 );
-
-/** A friend-plot slot sign's words, over its top on the canvas, whole CSS px, and how much of them shows (`signLabelFade`). */
-interface SignChip {
-    readonly slot: number;
-    readonly text: string;
-    readonly x: number;
-    readonly y: number;
-    readonly fade: number;
-}
 
 /** A chat line floated over its speaker, split into runs for the ink rule. */
 interface ChatChip {
@@ -167,10 +165,10 @@ let decorateReasonIds = 0;
  * The prompt and the chat lines are DOM chips projected over the canvas
  * from the frame, `aria-hidden`: the 2D text has no live region either, the
  * chat log already reads the lines, and the canvas's name says the prompt.
- * The prompt and the slot signs are `app-view-3d-label`, the room's too: a
- * HUD panel with the key drawn for the player's device. A sign's words show
- * only while the leader is near it, fading with distance, and step aside
- * while the prompt names it (`signLabelFade`, `signAimed`).
+ * The prompt is `app-view-3d-label`, the room's too: a HUD panel with the
+ * key drawn for the player's device. The camp has one signpost, the road
+ * sign, whose menu lists the friend-plot slots (owner 2026-11-24), so no
+ * sign words float over the camp.
  *
  * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
  * cast is in the frame and the scene draws it, and while the director's
@@ -322,9 +320,6 @@ let decorateReasonIds = 0;
                 [attr.aria-label]="description()"
                 aria-describedby="camp3d-controls"></canvas>
         }
-        @for (sign of signChips(); track sign.slot) {
-            <app-view-3d-label class="sign-chip" kind="sign" [text]="sign.text" [x]="sign.x" [y]="sign.y" [fade]="sign.fade" />
-        }
         @if (!toolbar.anchor() && nameChip(); as name) {
             <app-view-3d-label class="name-chip" kind="name" [text]="name.text" [x]="name.x" [y]="name.y" inPane />
         }
@@ -452,6 +447,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
     private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
+    private readonly loadCrowns = inject(CAMP_3D_CROWNS);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     /**
      * Editing, the camera as a page owner that turns nothing (the room
@@ -531,14 +527,10 @@ export class Camp3dViewComponent implements OnInit {
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Chat lines over their speakers. Set only when one moves or changes. */
     protected readonly chatChips = signal<readonly ChatChip[]>([]);
-    /** The friend-plot slot signs' words over them (`camp3dLotSigns`). Set only when one moves, changes, comes or goes. */
-    protected readonly signChips = signal<readonly SignChip[]>([]);
     /** A story's emotion glyphs over their bodies (`PlotFrame.emotes`). Set only when one moves, comes or goes. */
     protected readonly emoteChips = signal<readonly EmoteChip[]>([]);
     /** The chips' font, read once: what an emoji run's shift is measured in. */
     private chipFontFamily: string | null = null;
-    /** One label em in CSS px, and the canvas size and text size it was read at (`labelEmPx`). */
-    private labelEm: { key: string; px: number } | null = null;
     private readonly walkPosition = signal('');
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
@@ -844,10 +836,12 @@ export class Camp3dViewComponent implements OnInit {
         }
         let field: CampHeightfield;
         let gardenDay: string | undefined;
+        let crowns: CampCrowns;
         try {
-            [field, gardenDay] = await Promise.all([
+            [field, gardenDay, crowns] = await Promise.all([
                 this.loadField(facts.terrainId),
                 this.garden.today().catch(() => undefined),
+                this.loadCrowns(),
             ]);
         } catch (error) {
             this.crashReports.reportRejection('camp-3d/heightmap')(error);
@@ -867,6 +861,7 @@ export class Camp3dViewComponent implements OnInit {
             this.scene = this.createScene(canvas, {
                 source,
                 field,
+                crowns,
                 resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                 sheets: key => this.sheets.get('objects', key),
                 // A watering's drops and splash: the sheets the 2D plot plays.
@@ -1143,7 +1138,6 @@ export class Camp3dViewComponent implements OnInit {
             this.walkPosition.set('');
             this.promptChip.set(null);
             if (this.chatChips().length) this.chatChips.set([]);
-            if (this.signChips().length) this.signChips.set([]);
             if (this.emoteChips().length) this.emoteChips.set([]);
             return;
         }
@@ -1196,7 +1190,6 @@ export class Camp3dViewComponent implements OnInit {
         const same = current.length === chips.length && current.every((chip, i) =>
             chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
         if (!same) this.chatChips.set(chips);
-        this.updateSignChips(scene, frame, promptText, width, height);
         this.updateEmoteChips(scene, frame, width, height);
     }
 
@@ -1209,39 +1202,6 @@ export class Camp3dViewComponent implements OnInit {
         }
         const current = this.emoteChips();
         if (!sameEmoteChips(current, chips)) this.emoteChips.set(chips);
-    }
-
-    /**
-     * Each standing slot sign's words over its top, where the camera drew
-     * it this frame, in whole px; a sign behind the lens has none. The label
-     * is the frame's, so a slot sold under the open view says so at once.
-     */
-    private updateSignChips(scene: Camp3dScene, frame: PlotFrame, prompt: string | null, width: number, height: number): void {
-        const chips: SignChip[] = [];
-        let head: { x: number; y: number } | null | undefined;
-        for (const sign of camp3dLotSigns(this.facts, frame)) {
-            // Near the leader only, and stepping aside while the prompt names it.
-            const cells = Math.hypot(sign.x - frame.leader.x, sign.y - frame.leader.y) / CELL_PX;
-            const fade = signAimed(prompt, sign.label) ? 0 : signLabelFade(cells);
-            if (fade <= 0) continue;
-            const at = scene.plotToCanvas(sign.x, sign.y, CAMP_3D_LOT_SIGN_CHIP_LIFT, width, height);
-            if (!at) continue;
-            head ??= scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
-            const y = labelFootY(at, head, this.labelEmPx() * HOME_3D_WALK.labelLeaderClearanceEm);
-            chips.push({ slot: sign.slot, text: sign.label, x: Math.round(at.x), y: Math.round(y), fade });
-        }
-        const current = this.signChips();
-        const same = current.length === chips.length && current.every((chip, i) =>
-            chip.slot === chips[i].slot && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y && chip.fade === chips[i].fade);
-        if (!same) this.signChips.set(chips);
-    }
-
-    /** One label em, CSS px (`documentLabelEmPx`), read again only when the canvas or the text size changes. */
-    private labelEmPx(): number {
-        const canvas = this.canvas().nativeElement;
-        const key = `${canvas.clientWidth}x${canvas.clientHeight}@${this.ui.scale()}`;
-        if (this.labelEm?.key !== key) this.labelEm = { key, px: documentLabelEmPx(this.host.nativeElement.ownerDocument, this.ui.scale()) };
-        return this.labelEm.px;
     }
 
     private chipFont(): string {
@@ -1298,157 +1258,27 @@ export class Camp3dViewComponent implements OnInit {
     }
 
     /**
-     * `__pmdTestApi.camp3d`: what the live renderer drew, the camera's stop,
-     * and a bench — for the e2e seam and the PR's numbers. The bench is
-     * doc 58 §1.7's: fps, buffer px, draw calls, live textures and the
-     * window's peak JS heap, taken with Phaser stepping headless beside the
-     * camp (as the walk runs) or, with `phaserParked`, asleep; the result
-     * says which, and at what quality, so a pasted row stands on its own.
-     * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile.
+     * `__pmdTestApi.camp3d`, where the test API is on: its whole body is the
+     * probe's chunk (`installCampProbe` in `camp-3d-probe.ts`, a dynamic
+     * import no player fetches), so it costs the camp's chunk nothing
+     * (`camp-3d-chunk.spec.ts`; moved 2026-11-25 to pay for the pieces'
+     * contact shadows, #4819). It appears once that chunk lands; the
+     * returned call takes it down, or stops it going up.
      */
-    private signOnCanvas(): { x: number; y: number } | null {
-        const sign = this.facts?.sign;
-        const canvas = this.canvas().nativeElement;
-        if (!sign || !canvas || !this.scene) return null;
-        const rect = canvas.getBoundingClientRect();
-        return this.scene.plotToCanvas(sign.x, sign.y, 0.5, rect.width, rect.height);
-    }
-
     private installProbe(): () => void {
-        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
-        if (!api) return () => undefined;
-        const benchPark = new PhaserLoopPark();
-        const probe = {
-            state: () => ({
-                frames: this.scene?.frameCount() ?? 0,
-                quality: qualityOfPreset(this.graphics.preset()),
-                graphics: {
-                    mode: this.graphics.mode(),
-                    preset: this.graphics.preset(),
-                    settings: this.scene?.currentGraphics ?? null,
-                    limits: this.scene?.currentLimits ?? null,
-                },
-                models: this.scene?.modelStats() ?? null,
-                /** The GPU string Auto read (SwiftShader under CI's `--disable-gpu`). */
-                gpu: this.scene?.gpuRenderer() ?? null,
-                interrupted: this.interrupted,
-                terrain: this.facts?.terrainId ?? null,
-                timeOfDay: this.scene?.timeOfDay ?? null,
-                /** How much of each row the light is: the town clock's blend, or a pin's row whole. */
-                timeBlend: this.scene?.timeBlend ?? null,
-                camera: this.scene?.cameraState() ?? null,
-                stop: this.scene?.stageCamera.stop ?? null,
-                /**
-                 * What the plot turns its walker's keys by (`Camp3dWalkService.inputYaw`,
-                 * doc 77 §6, W1): the azimuth the last drawn frame reported, so a walk
-                 * that wants grid-aligned keys waits for 0 here, not for `stop`.
-                 */
-                inputYaw: this.walk.inputYaw(),
-                dist: this.scene?.stageCamera.goal.dist ?? null,
-                prompt: this.promptChip()?.text ?? null,
-                counts: this.scene?.counts() ?? null,
-                /**
-                 * The facts the camp was built from (`PlotFacts`): its yard and
-                 * the grid's top-left among them, so a spec can hold a grown
-                 * yard's pieces to where they stood (#4606). One key: the
-                 * chunk is capped (`camp-3d-chunk.spec.ts`).
-                 */
-                facts: this.facts,
-                /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
-                signOnCanvas: this.signOnCanvas(),
-                /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */
-                editing: this.editing(),
-                /**
-                 * Editing, what the editor layer draws (`Camp3dScene.editorDrawn`:
-                 * the cursor, its verdict, the ghost, the highlight and the
-                 * see-through), the store's cursor cell, the piece a pointer
-                 * points at, the name chip's words and where the piece
-                 * toolbar stands (client px, null with no bar); null walking.
-                 */
-                editor: this.editing()
-                    ? {
-                        drawn: this.scene?.editorDrawn() ?? null,
-                        cursor: this.editor.cursor(),
-                        pointed: this.pointedPiece(),
-                        name: this.nameChip()?.text ?? null,
-                        toolbar: this.toolbar.anchor(),
-                    }
-                    : null,
-            }),
-            /**
-             * Editing, where yard cell (x, y)'s centre is on screen, client px
-             * (`Camp3dScene.cellToClient`), so a spec clicks the yard as a
-             * player does; null walking, with no camp, or off the yard.
-             */
-            cellToClient: (x: number, y: number) => {
-                const scene = this.scene;
-                if (!this.editing() || !scene) return null;
-                return scene.cellToClient(this.canvas().nativeElement.getBoundingClientRect(), { x, y });
+        if (!(window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi) return () => undefined;
+        let uninstall: (() => void) | null = null;
+        let gone = false;
+        void import('./camp-3d-probe').then(
+            chunk => {
+                // Its members, private here, are read there by name (`CampProbeView`).
+                if (!gone) uninstall = chunk.installCampProbe(this as unknown as Parameters<typeof chunk.installCampProbe>[0]);
             },
-            /**
-             * Walking, where plot px (x, y) on the ground is on screen, client
-             * px (`Camp3dScene.plotToCanvas`), so a spec clicks the camp to walk
-             * there as a player does; null editing, with no camp, or off the lens.
-             */
-            plotToClient: (x: number, y: number) => {
-                const scene = this.scene;
-                if (this.editing() || !scene) return null;
-                const rect = this.canvasRect();
-                // Projected straight onto the client box, so the full view's zoom is already in it.
-                const at = scene.plotToCanvas(x, y, 0, rect.width, rect.height);
-                return at ? { x: rect.left + at.x, y: rect.top + at.y } : null;
-            },
-            /**
-             * Every drawn Pokémon against the house, world units
-             * (`Camp3dScene.walkerClearance`): the house's box, each body's
-             * feet, reach and depth, and `clear` when no part of it is inside
-             * the house (owner 2026-11-21). Null with no scene.
-             */
-            walkerClearance: () => this.scene?.walkerClearance() ?? null,
-            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
-            bench: async (ms = 500, phaserParked = false) => {
-                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
-                try {
-                    const bench = await (this.scene?.bench(ms) ?? Promise.resolve(null));
-                    const preset = this.graphics.preset();
-                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', preset, quality: qualityOfPreset(preset) };
-                } finally {
-                    benchPark.wake();
-                }
-            },
-            /**
-             * Hold the camp's drawing to `fps` frames a second, or lift the
-             * hold with 0 (`Camp3dScene.pace`); false with no camp drawing.
-             * Auto judges none of a paced view's frames: its run stops
-             * here and begins again from the lifted pace, as on a fresh
-             * view, so a probe's rate is never taken for the device's.
-             */
-            pace: (fps: number): boolean => {
-                const scene = this.scene;
-                if (!scene || this.interrupted) return false;
-                const wasPaced = scene.paced;
-                scene.pace(fps);
-                if (scene.paced) this.autoRun.stop();
-                else if (wasPaced) this.autoRun.begin(scene.gpuRenderer());
-                return true;
-            },
-            /**
-             * Pin a quality (or 'auto') as Settings → Video would: Full is the
-             * High preset, Light the Low one. The phone probe benches both in one boot.
-             */
-            setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
-            /** Pin one preset (or 'auto', the software row under SwiftShader), as Settings → Video does: the flat-piece probe's sweep. */
-            setPreset: (preset: GraphicsChoicePreset | 'auto') => this.graphics.setMode(preset),
-            /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
-            setTimeOfDay: (time: CampTimeOfDay | null) => {
-                this.pinnedTime = time;
-                this.scene?.setTimeOfDay(this.timeOfDay());
-            },
-        };
-        api['camp3d'] = probe;
+            () => undefined,
+        );
         return () => {
-            benchPark.wake();
-            if (api['camp3d'] === probe) delete api['camp3d'];
+            gone = true;
+            uninstall?.();
         };
     }
 }

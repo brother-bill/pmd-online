@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
-import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
+import { PERCH_RULES, footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { home3dFurnitureArt, type Home3dSheetLookup } from './home-3d-art';
 import {
     home3dEditorCursorState,
@@ -122,6 +122,18 @@ describe('home3dEditorCursorState', () => {
         expect(free?.ghost?.item?.heading).toBe(120);
         const quarter = home3dEditorCursorState(reads({ heldDef: TABLE, rot: 1, heldHeading: 90 }), NO_SHEETS);
         expect(quarter?.ghost?.item).not.toHaveProperty('heading');
+    });
+
+    it('stands a perch row on the top it is aimed at, and on the floor beside it (#4859)', () => {
+        const table: PlacedItem = { instanceId: 'table-9', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+        const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [table] };
+        const doll = getFurnitureDef('doll_eevee')!;
+        const onTop = home3dEditorCursorState(reads({ room, heldDef: doll, cursor: { x: 3, y: 3 } }), NO_SHEETS);
+        expect(onTop?.ghost?.item).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
+        expect(onTop?.ghost?.piece).toMatchObject({ kind: 'card', surface: true });
+        const beside = home3dEditorCursorState(reads({ room, heldDef: doll, cursor: { x: 5, y: 3 } }), NO_SHEETS);
+        expect(beside?.ghost?.item?.layer).toBe('object');
+        expect(beside?.ghost?.piece).toMatchObject({ kind: 'card', surface: false });
     });
 
     it('reads no verdict as a fit', () => {

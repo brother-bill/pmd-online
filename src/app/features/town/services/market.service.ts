@@ -1,7 +1,5 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import type { HttpContext } from '@angular/common/http';
-import { PmdMarketService } from '@singularity/contracts/angular';
-import type { PmdCreateListing, PmdCreateParcel, PmdImportTrade, PmdWithdraw } from '@singularity/contracts/angular';
 import {
     MARKET_ERROR_CODES,
     CreateListingSchema,
@@ -16,6 +14,7 @@ import {
     WithdrawSchema,
     WithdrawalSchema,
     WithdrawalsSchema,
+    pmdMarket,
 } from '@singularity/pmd-contracts';
 import type {
     CreateListingRequest,
@@ -29,12 +28,14 @@ import type {
     VaultResponse,
     Withdrawal,
 } from '@singularity/pmd-contracts';
+import type { z } from 'zod';
 import { MARKET } from '../../../shared/config/balance.config';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../../../core/services/pmd-read/pmd-read.service';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { parsedBy } from '../../../shared/lib/http/pmd-request';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
@@ -157,8 +158,8 @@ function emptyVault(): VaultResponse {
 export class MarketService {
     private readonly auth = inject(PmdAuthService);
     private readonly reads = inject(PmdReadService);
-    /** The generated client for every Trade Post route (`@singularity/contracts/angular`). */
-    private readonly api = inject(PmdMarketService);
+    /** Every Trade Post route, through its route definition (`pmdRouteSend`). */
+    private readonly http = inject(HttpClient);
     readonly rateLimited = this.reads.rateLimited.asReadonly();
 
     /** Last page the server actually served — the offline face (doc 19 §7). */
@@ -197,8 +198,8 @@ export class MarketService {
      * the courier being delayed and does.
      *
      * `path` is the route the call POSTs to, which names the attempt (and
-     * the console lines); `send` makes that call through the generated
-     * client, passing the key as its `idempotencyKey`.
+     * the console lines); `send` makes that call through its route
+     * definition, passing the key as its `Idempotency-Key` header.
      */
     private async request<T>(
         path: string,
@@ -272,28 +273,24 @@ export class MarketService {
      * here rather than at the server — and, more to the point, the only fields
      * that can reach the wire are the ones the contract names.
      *
-     * `send` is handed what the schema accepted, typed as the generated
-     * client's model of the same body (its enums are the contract's literals).
+     * `send` is handed what the schema accepted, typed as the schema's
+     * output (the route's body is the same schema, so it is what the route
+     * takes).
      */
-    private post<T, B>(
+    private post<T, S extends z.ZodType>(
         path: string,
-        schema: { safeParse(input: unknown): { success: boolean; data?: unknown } },
+        schema: S,
         payload: unknown,
         parse: (body: unknown) => T | null,
-        send: (body: B, idempotencyKey: string) => PmdCallSend,
+        send: (body: z.output<S>, idempotencyKey: string) => PmdCallSend,
     ): Promise<T | null> {
         const checked = schema.safeParse(payload);
         if (!checked.success) {
             console.warn(`[Market] refusing to send a ${path} body the contract rejects`);
             return Promise.resolve(null);
         }
-        const body = checked.data as B;
+        const body = checked.data;
         return this.request(path, key => send(body, key), parse, body);
-    }
-
-    /** The generated client's options for one call on `context`. */
-    private static on(context: HttpContext): { context: HttpContext } {
-        return { context };
     }
 
     /** Signed in? The dialog shows the bulletin-board "sign in" affordance when not. */
@@ -321,20 +318,16 @@ export class MarketService {
         if (query.kind) params.set('kind', query.kind);
         if (query.itemId) params.set('itemId', query.itemId);
         if (query.species) params.set('species', query.species);
-        const send: PmdCallSend = ctx =>
-            this.api.pmdBrowseMarket(
-                {
-                    limit: MARKET.pageSize,
-                    sort: query.sort ?? 'newest',
-                    cursor: query.cursor || undefined,
-                    kind: query.kind || undefined,
-                    itemId: query.itemId || undefined,
-                    species: query.species || undefined,
-                },
-                'response',
-                false,
-                MarketService.on(ctx),
-            );
+        const send = pmdRouteSend(this.http, pmdMarket.pmdBrowseMarket, {
+            query: {
+                limit: String(MARKET.pageSize),
+                sort: query.sort ?? 'newest',
+                cursor: query.cursor || undefined,
+                kind: query.kind || undefined,
+                itemId: query.itemId || undefined,
+                species: query.species || undefined,
+            },
+        });
         const { data: page, source } = await this.read(`/pmd/market?${params}`, send, parseMarketPage);
         if (page) {
             this.cachedPage.set(page);
@@ -346,8 +339,8 @@ export class MarketService {
 
     /** Buy a listing. Null = refused/offline; the caller narrates, never throws. */
     async buy(listingId: number): Promise<Listing | null> {
-        return this.command(`/pmd/market/listings/${listingId}/buy`, parseListing, idempotencyKey => ctx =>
-            this.api.pmdBuyListing({ id: listingId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.command(`/pmd/market/listings/${listingId}/buy`, parseListing, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdBuyListing, { params: { id: String(listingId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
@@ -357,7 +350,7 @@ export class MarketService {
     async myListings(): Promise<MarketResult<MarketPage>> {
         const { data: page, source } = await this.read(
             '/pmd/market/mine',
-            ctx => this.api.pmdListMyListings({}, 'response', false, MarketService.on(ctx)),
+            pmdRouteSend(this.http, pmdMarket.pmdListMyListings, {}),
             parseMarketPage,
         );
         return page ? { data: page, source } : { data: emptyPage(), source: 'local' };
@@ -369,14 +362,14 @@ export class MarketService {
      * quantity and a price. By construction it cannot carry save contents.
      */
     async list(request: CreateListingRequest): Promise<Listing | null> {
-        return this.post('/pmd/market/listings', CreateListingSchema, request, parseListing, (body: PmdCreateListing, idempotencyKey) => ctx =>
-            this.api.pmdCreateListing({ pmdCreateListing: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.post('/pmd/market/listings', CreateListingSchema, request, parseListing, (body, idempotencyKey) =>
+            pmdRouteSend(this.http, pmdMarket.pmdCreateListing, { body }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
     async cancelListing(listingId: number): Promise<Listing | null> {
-        return this.command(`/pmd/market/listings/${listingId}/cancel`, parseListing, idempotencyKey => ctx =>
-            this.api.pmdCancelListing({ id: listingId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.command(`/pmd/market/listings/${listingId}/cancel`, parseListing, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdCancelListing, { params: { id: String(listingId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
@@ -386,7 +379,7 @@ export class MarketService {
     async vault(): Promise<MarketResult<VaultResponse>> {
         const { data: result, source } = await this.read(
             '/pmd/vault',
-            ctx => this.api.pmdGetVault('response', false, MarketService.on(ctx)),
+            pmdRouteSend(this.http, pmdMarket.pmdGetVault, {}),
             parseVault,
         );
         return result
@@ -416,8 +409,8 @@ export class MarketService {
     }
 
     private withdraw(payload: unknown): Promise<Withdrawal | null> {
-        return this.post('/pmd/vault/withdraw', WithdrawSchema, payload, parseWithdrawal, (body: PmdWithdraw, idempotencyKey) => ctx =>
-            this.api.pmdWithdrawFromVault({ pmdWithdraw: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.post('/pmd/vault/withdraw', WithdrawSchema, payload, parseWithdrawal, (body, idempotencyKey) =>
+            pmdRouteSend(this.http, pmdMarket.pmdWithdrawFromVault, { body }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
@@ -435,8 +428,8 @@ export class MarketService {
     async ackWithdrawal(withdrawalId: number): Promise<WithdrawalAck> {
         const path = `/pmd/vault/withdrawals/${withdrawalId}/ack`;
         for (let attempt = 1; ; attempt++) {
-            const acked = await this.command(path, parseAck, idempotencyKey => ctx =>
-                this.api.pmdAckWithdrawal({ id: withdrawalId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+            const acked = await this.command(path, parseAck, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdAckWithdrawal, { params: { id: String(withdrawalId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
             );
             if (acked) return { acked: true };
             const refusal = this.refusal();
@@ -458,7 +451,7 @@ export class MarketService {
     async pendingWithdrawals(): Promise<Withdrawal[]> {
         const { data } = await this.read(
             '/pmd/vault/withdrawals',
-            ctx => this.api.pmdListUnackedWithdrawals('response', false, MarketService.on(ctx)),
+            pmdRouteSend(this.http, pmdMarket.pmdListUnackedWithdrawals, {}),
             body => {
                 const parsed = WithdrawalsSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
@@ -473,7 +466,7 @@ export class MarketService {
     async imports(): Promise<MarketResult<ImportStockResponse>> {
         const { data: stall, source } = await this.read(
             '/pmd/import',
-            ctx => this.api.pmdGetImportStock('response', false, MarketService.on(ctx)),
+            pmdRouteSend(this.http, pmdMarket.pmdGetImportStock, {}),
             body => {
                 const parsed = ImportStockSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
@@ -486,15 +479,15 @@ export class MarketService {
 
     /** Buy from the brothers; the goods land in the Vault, never in the bag. */
     async buyImport(itemId: string, qty: number): Promise<VaultResponse | null> {
-        return this.post('/pmd/import/buy', ImportTradeSchema, { itemId, qty }, parseVault, (body: PmdImportTrade, idempotencyKey) => ctx =>
-            this.api.pmdBuyFromImportStall({ pmdImportTrade: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.post('/pmd/import/buy', ImportTradeSchema, { itemId, qty }, parseVault, (body, idempotencyKey) =>
+            pmdRouteSend(this.http, pmdMarket.pmdBuyFromImportStall, { body }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
     /** Sell VAULT items to the brothers (never a bag stack). */
     async sellImport(itemId: string, qty: number): Promise<VaultResponse | null> {
-        return this.post('/pmd/import/sell', ImportTradeSchema, { itemId, qty }, parseVault, (body: PmdImportTrade, idempotencyKey) => ctx =>
-            this.api.pmdSellToImportStall({ pmdImportTrade: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.post('/pmd/import/sell', ImportTradeSchema, { itemId, qty }, parseVault, (body, idempotencyKey) =>
+            pmdRouteSend(this.http, pmdMarket.pmdSellToImportStall, { body }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
@@ -504,7 +497,7 @@ export class MarketService {
     async parcels(): Promise<MarketResult<{ inbox: Parcel[]; outbox: Parcel[] }>> {
         const { data: list, source } = await this.read(
             '/pmd/parcels',
-            ctx => this.api.pmdListParcels('response', false, MarketService.on(ctx)),
+            pmdRouteSend(this.http, pmdMarket.pmdListParcels, {}),
             body => {
                 const parsed = ParcelsSchema.safeParse(body);
                 return parsed.success ? parsed.data : null;
@@ -517,28 +510,28 @@ export class MarketService {
 
     /** Lodge a parcel: vault rows out of MY vault, addressed by player id. */
     async compose(request: CreateParcelRequest): Promise<Parcel | null> {
-        return this.post('/pmd/parcels', CreateParcelSchema, request, parseParcel, (body: PmdCreateParcel, idempotencyKey) => ctx =>
-            this.api.pmdLodgeParcel({ pmdCreateParcel: body, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.post('/pmd/parcels', CreateParcelSchema, request, parseParcel, (body, idempotencyKey) =>
+            pmdRouteSend(this.http, pmdMarket.pmdLodgeParcel, { body }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
     /** Accept an incoming parcel — the goods move into MY Vault, not the save. */
     async acceptParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/accept`, parseParcel, idempotencyKey => ctx =>
-            this.api.pmdAcceptParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.command(`/pmd/parcels/${parcelId}/accept`, parseParcel, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdAcceptParcel, { params: { id: String(parcelId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
     async declineParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/decline`, parseParcel, idempotencyKey => ctx =>
-            this.api.pmdDeclineParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.command(`/pmd/parcels/${parcelId}/decline`, parseParcel, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdDeclineParcel, { params: { id: String(parcelId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 
     /** The sender's side of declining: pull a lodged parcel back. */
     async cancelParcel(parcelId: number): Promise<Parcel | null> {
-        return this.command(`/pmd/parcels/${parcelId}/cancel`, parseParcel, idempotencyKey => ctx =>
-            this.api.pmdCancelParcel({ id: parcelId, idempotencyKey }, 'response', false, MarketService.on(ctx)),
+        return this.command(`/pmd/parcels/${parcelId}/cancel`, parseParcel, idempotencyKey =>
+            pmdRouteSend(this.http, pmdMarket.pmdCancelParcel, { params: { id: String(parcelId) } }, { headers: { 'Idempotency-Key': idempotencyKey } }),
         );
     }
 

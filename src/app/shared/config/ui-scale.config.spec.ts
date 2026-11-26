@@ -1009,7 +1009,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
     const MENU_SCSS = read(
         'src/app/shared/components/menu/menu-overlay/menu-overlay.component.scss',
     );
-    const LIB_MENU_SCSS = read('../../libs/ngx-ui/src/lib/styles/components/_game-menu.scss');
+    const LIB_MENU_SCSS = read('libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss');
 
     /** One captured number out of a stylesheet, or a failing expectation. */
     const number1 = (source: string, pattern: RegExp, what: string): number => {
@@ -1399,7 +1399,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
     it('states the menu row’s target size in CSS px and converts, once', () => {
         // The bug this replaced was a fixed 62 design px row that cleared 24
         // CSS px at one viewport by 0.2px. The token is the lib's own
-        // extension point (libs/ngx-ui .../_game-menu.scss) rather than a
+        // extension point (libs/kit/ngx-ui .../_game-menu.scss) rather than a
         // descendant selector reaching into the component, and it divides by
         // --ui-scale rather than restating a magnification of its own.
         expect(LIB_MENU_SCSS).toMatch(

@@ -69,7 +69,7 @@ function loaderBarrier(fake: ReturnType<typeof fakePhaserScene>, events: EventEm
 }
 
 
-function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false) {
+function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false, world?: object) {
     TestBed.configureTestingModule({ providers: [
         { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
     ] });
@@ -99,7 +99,7 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
             createCursorKeys: () => ({ up: key, down: key, left: key, right: key }),
             addKey: () => key,
         } },
-        physics: { add: { existing: (sprite: object) => Object.assign(sprite, { body: {
+        physics: { world, add: { existing: (sprite: object) => Object.assign(sprite, { body: {
             setSize: vi.fn(), setOffset: vi.fn(), setCollideWorldBounds: vi.fn(), setVelocity: vi.fn(),
         } }) } },
     });
@@ -402,6 +402,32 @@ describe('HubWorldPlayer sprint', () => {
         expect(BALANCE.walkerRunLegsTimeScale).toBe(
             BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond,
         );
+    });
+
+    it('scales both paces by paceScale, keeping the ratio and the legs (the Stadium draws it ×3)', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.player.paceScale = 3;
+        f.key.isDown = true;
+
+        f.events.emit('update');
+        const walk = lastSpeed(f);
+        expect(walk).toBeCloseTo(BALANCE.walkerWalkPxPerSecond * 3, 6);
+        expect(f.player.pacePxPerSecond).toBeCloseTo(walk, 6);
+
+        shift('keydown');
+        f.events.emit('update');
+        const sprint = lastSpeed(f);
+        expect(sprint).toBeCloseTo(BALANCE.walkerRunPxPerSecond * 3, 6);
+        expect(f.player.pacePxPerSecond).toBeCloseTo(sprint, 6);
+        // The same sprint: the same ratio, and the same leg speed.
+        expect(sprint / walk).toBeCloseTo(BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenLastCalledWith('up-left', BALANCE.walkerRunLegsTimeScale);
+
+        f.key.isDown = false;
+        f.events.emit('update');
+        expect(f.player.pacePxPerSecond).toBe(0);
     });
 
     it('follows a remap, and does not move at all while UI owns input', async () => {
@@ -708,6 +734,83 @@ describe('HubWorldPlayer click walk', () => {
         f.events.emit('update', 16, 16);
         expect(locked.cancel).toHaveBeenCalledTimes(1);
         expect(locked.steer).not.toHaveBeenCalled();
+    });
+
+    /** Arcade's world as the player sees it: fixed 60 Hz steps, and 'worldstep' after each. */
+    function arcadeWorld() {
+        return Object.assign(new EventEmitter(), { fixedStep: true, fps: 60 });
+    }
+
+    /** The body moved `dx, dy` by this frame's steps, which Arcade writes to the sprite only in 'postupdate'. */
+    function bodyMoved(f: ReturnType<typeof mount>, dx: number, dy: number): void {
+        Object.assign(f.player.sprite.body as object, { prevFrame: { x: 100, y: 100 }, position: { x: 100 + dx, y: 100 + dy } });
+    }
+
+    it('steers from where the body stands now, sized to one physics step, not the frame', async () => {
+        const world = arcadeWorld();
+        const f = mount(false, undefined, undefined, false, world);
+        await initialized(f);
+        const walk = steerer();
+        f.player.autoWalk = walk;
+        bodyMoved(f, 6, -2);
+        // A slow frame (100ms) still spends the velocity one 1/60 s step at a time.
+        f.events.emit('update', 1000, 100);
+        expect(walk.steer).toHaveBeenCalledWith(
+            { x: f.player.sprite.x + 6, y: f.player.sprite.y - 2 },
+            BALANCE.walkerWalkPxPerSecond / 60,
+            1000,
+        );
+    });
+
+    it('shortens a physics step that would carry the walker past the point it walks at, and lands on it', async () => {
+        const world = arcadeWorld();
+        const f = mount(false, undefined, undefined, false, world);
+        await initialized(f);
+        const speed = BALANCE.walkerWalkPxPerSecond;
+        const step = 1 / 60;
+        const x0 = f.player.sprite.x;
+        const y0 = f.player.sprite.y;
+        // Aim half a step to the right of where the body will stand.
+        const walk = { ...steerer(), aim: { x: x0 + 10 + (speed * step) / 2, y: y0 } };
+        f.player.autoWalk = walk;
+        bodyMoved(f, 0, 0);
+        f.events.emit('update', 0, 16);
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        setVelocity.mockClear();
+
+        // Next frame, a step lands the body 10px on: half a step short of the aim.
+        bodyMoved(f, 10, 0);
+        world.emit('worldstep', step);
+        const [vx, vy] = setVelocity.mock.lastCall as [number, number];
+        expect(vx * step).toBeCloseTo((speed * step) / 2, 6);
+        expect(vy).toBeCloseTo(0, 6);
+
+        // On it: the remaining steps of the frame stand still.
+        bodyMoved(f, 10 + (speed * step) / 2, 0);
+        world.emit('worldstep', step);
+        expect(setVelocity.mock.lastCall).toEqual([0, 0]);
+    });
+
+    it('leaves a physics step alone when it falls short of the aim, or the velocity is not a click walk\'s', async () => {
+        const world = arcadeWorld();
+        const f = mount(false, undefined, undefined, false, world);
+        await initialized(f);
+        const walk = { ...steerer(), aim: { x: f.player.sprite.x + 200, y: f.player.sprite.y } };
+        f.player.autoWalk = walk;
+        bodyMoved(f, 0, 0);
+        f.events.emit('update', 0, 16);
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        setVelocity.mockClear();
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity).not.toHaveBeenCalled();
+
+        // A held key took over: its velocity is never shortened.
+        walk.aim = { x: f.player.sprite.x + 0.5, y: f.player.sprite.y };
+        f.key.isDown = true;
+        f.events.emit('update', 16, 16);
+        setVelocity.mockClear();
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity).not.toHaveBeenCalled();
     });
 
     it('stands still once the walk has ended', async () => {

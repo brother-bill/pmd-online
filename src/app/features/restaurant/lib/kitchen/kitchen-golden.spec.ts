@@ -108,29 +108,37 @@ const SETUP = {
  * so `cells` (parallel to the station list) hash differently from the first
  * tick. The service PLAYED the same: the same score to the last tally field
  * and the same closing tick. Only the hashes moved.
+ *
+ * Re-pinned by the shorter day (owner 2026-11-26: "at least 30 seconds
+ * less"): every blueprint's service is 3:30, not 4:00, and its star ladder
+ * came down 6/7 with it (the Diner's 300 / 700 / 1200 → 255 / 600 / 1030).
+ * Last orders fall 30 s sooner, so the schedule differs from the first group
+ * and every hash with it. The doors close on tick 5090 (5994): 13 served
+ * (15), 1 lost (4), takings 1055 (1381), tips 211 (250), thirteen buses
+ * (fifteen) and no burn (one). Still 3★: 1055 clears the new 1030.
  */
 const GOLDEN = {
-    tick: 5994,
-    hash: 1784321777,
+    tick: 5090,
+    hash: 1161043071,
     score: {
-        takings: 1381,
-        tips: 250,
-        combo: 10,
+        takings: 1055,
+        tips: 211,
+        combo: 15,
         bestCombo: 15,
-        served: 15,
-        lost: 4,
-        burnt: 1,
-        perDish: { oran_stew: 11, apple_slices: 3, sitrus_sizzle: 1 },
+        served: 13,
+        lost: 1,
+        burnt: 0,
+        perDish: { oran_stew: 8, apple_slices: 3, sitrus_sizzle: 2 },
         stars: 3,
         tally: {
-            species: { Sunflora: 3, Wooloo: 2, Wurmple: 4, Fomantis: 3, Cutiefly: 1 },
+            species: { Sunflora: 3, Wooloo: 3, Fomantis: 3, Wurmple: 3, Cutiefly: 1 },
             strokes: 0,
-            bussed: 15,
+            bussed: 13,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 4215413238, 2000: 2604748873, 3000: 251892382, 4000: 1265908509, 5000: 631678769 },
+    hashes: { 1000: 898135443, 2000: 3416534794, 3000: 2987622067, 4000: 4044842106, 5000: 388035042 },
 };
 
 interface Played {

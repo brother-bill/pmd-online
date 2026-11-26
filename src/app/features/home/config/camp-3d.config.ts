@@ -137,6 +137,37 @@ export const CAMP_3D = {
         maxDistance: 15,
     },
     /**
+     * The opening shot (owner 2026-11-24, option B of the door ticket): the
+     * camp opens on one picture that holds the leader and the front of the
+     * player's home together, zoomed out as needed up to the camera's
+     * `maxDistance`, and hands back to the usual follow at the leader's
+     * first step (`camp3dOpeningShot`, `StageSetCamera.openOn`). Where the
+     * start framing round the leader already holds both, there is no cut.
+     *
+     * - `leaderHeight`: how tall the leader's billboard is held to be, world
+     *   units, so its head is in the shot as well as its feet.
+     * - `doorstep`: how far in front of the door line the shot holds the
+     *   ground, world units (two yard cells), so the path to the door shows.
+     * - `firstStep`: how far (world units) the leader's feet move before
+     *   the shot hands back: a step, not a settle of the frame.
+     * - `pivotSamples` and `pivotSlack`: the shot's pivot is searched along
+     *   the view's depth, this many places over the points' depth and this
+     *   far past each end (world units), for the one that needs the least
+     *   distance.
+     * - `acrossSamples` and `acrossSlack`: and across it, this many places
+     *   this far either side of the points' middle (world units), for a lens
+     *   with no tree between it and the door (the Canyon, 2026-11-24).
+     */
+    opening: {
+        leaderHeight: 1.2,
+        doorstep: 1,
+        firstStep: 0.05,
+        pivotSamples: 81,
+        pivotSlack: 3,
+        acrossSamples: 9,
+        acrossSlack: 3,
+    },
+    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
@@ -170,39 +201,23 @@ export const CAMP_3D = {
         detailFromDensity: 0.5,
     },
     /**
-     * The campfire's fire (`CampFire`, owner 2026-11-04): the slice's,
-     * value for value, scaled by `scale` from its 1.35-unit ring to the
-     * camp's 0.8 one. `fromDensity`: lit (point light, flames, embers,
-     * smoke) from this much ground cover up: Medium (0.6) and higher; Low
-     * (0.35) shows the glow alone. Ground cover is the video setting that
-     * already says "this device can afford the extra draws", so a Custom
-     * slider set below it puts the fire out with the grass. `timeFactor`: the light by time of day;
-     * the night's was raised from 1.5 when the night's floor lifted the
-     * moonlight (2026-11-20), so at the ring the fire still lights the
-     * ground at least as much as the whole night does, and its pool reads.
-     * `baseLift`: the flames' base over the ground, on the ring's logs.
-     */
-    fire: {
-        scale: 0.6,
-        fromDensity: 0.5,
-        baseLift: 0.08,
-        timeFactor: { day: 0.6, golden: 1, night: 2.2 },
-        light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
-        flames: { count: 46, size: 0.32, rise: 0.75, speed: 1.3, spread: 0.06, radius: 0.16 },
-        embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
-        smoke: { count: 16, size: 0.6, rise: 3.2, speed: 0.12, spread: 0.5, radius: 0.12, lift: 0.5 },
-        glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
-    },
-    /**
      * The look (ticket #3338): the camp vertical slice's lighting, sky, fog
      * and tone, value for value (`docs/art/camp-3d-tripo-pilot/README.md`
      * on the pilot branch, "Vertical slice: technique + settings").
      * Colours are sRGB hex; azimuth is degrees from +x toward +z.
-     * `actorTint` is the camp's own (the slice has no sprites): it grades
-     * the unlit snowfall. The actors' billboards were drawn unlit under it
-     * until 2026-11-19; they are lit by the rows' own sun and sky now, as
-     * a standing card is (`card-lighting.ts`), so the night that dims a
-     * model dims a Pokémon beside it by the same amount.
+     * `grade` is the row's time-of-day grade after the tone curve
+     * (`shared/lib/three/stage-grade.ts`, doc 79 §13): a tint (a hue held
+     * to luminance 1, so it never moves the brightness the exposure sets),
+     * a saturation and a lift (the sRGB colour black is drawn as). It is in
+     * the curve, so it reaches every program the camp draws: the lit
+     * ground and models, the unlit sky, water, fire and snow, the actors'
+     * billboards, the particles and the glows, on every preset. It took
+     * the place of `actorTint` (2026-11-26), which graded only the unlit
+     * snow and the particles; the actors are lit by the rows' own sun and
+     * sky, as a standing card is (`card-lighting.ts`), so the night that
+     * dims a model dims a Pokémon beside it by the same amount. Day is
+     * left ungraded; golden hour warms and richens, with warm blacks; the
+     * night cools and grays, with blue blacks.
      *
      * The rows are blended on the town's clock (`timeCurve`): colours mix in
      * sRGB, so a half-way dusk is as deep as it looks half way, and the
@@ -245,13 +260,15 @@ export const CAMP_3D = {
                 sun: 0xfff1dc, sunIntensity: 3.0, elevationDeg: 52, azimuthDeg: 200,
                 hemiSky: 0xc8daf6, hemiGround: 0x9a8560, hemiIntensity: 1.6,
                 horizon: 0xc6d8ea, zenith: 0x6f9fd8, sunGlow: 0x6a5a40, exposure: 1.0,
-                rim: 0xfff2d8, rimStrength: 0.25, actorTint: 0xffffff,
+                rim: 0xfff2d8, rimStrength: 0.25,
+                grade: { tint: 0xffffff, saturation: 1, lift: 0x000000 },
             },
             golden: {
                 sun: 0xffad62, sunIntensity: 3.4, elevationDeg: 24, azimuthDeg: 195,
                 hemiSky: 0xc8c4dc, hemiGround: 0xa87a4a, hemiIntensity: 1.7,
                 horizon: 0xe2c6a8, zenith: 0x7ea2d0, sunGlow: 0xffa050, exposure: 1.12,
-                rim: 0xffa860, rimStrength: 0.7, actorTint: 0xffe8d4,
+                rim: 0xffa860, rimStrength: 0.7,
+                grade: { tint: 0xfff0e0, saturation: 1.04, lift: 0x0c0705 },
             },
             // The directional light is the moon here: cool and high. It and
             // the fill hold the night's floor (the look's doc above).
@@ -259,7 +276,8 @@ export const CAMP_3D = {
                 sun: 0x9db4ff, sunIntensity: 2.0, elevationDeg: 56, azimuthDeg: 150,
                 hemiSky: 0x6c88c8, hemiGround: 0x4c5674, hemiIntensity: 1.6,
                 horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
-                rim: 0x7890ff, rimStrength: 0.5, actorTint: 0x8c9ad0,
+                rim: 0x7890ff, rimStrength: 0.5,
+                grade: { tint: 0xe0e8ff, saturation: 0.88, lift: 0x020308 },
             },
         },
         /**
@@ -299,8 +317,17 @@ export const CAMP_3D = {
         },
         /** Linear fog: from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw`. */
         fog: { nearCap: 26, nearOfDraw: 0.42, farOfDraw: 1.1 },
-        /** The rim/back light on foliage: `rim × k × fresnel^power × albedo`. */
+        /**
+         * The rim/back light on foliage: `rim × k × fresnel^power × albedo`,
+         * times how far the light stands behind the plant from the lens:
+         * whole there, `rimFront` of it with the light at the lens's back,
+         * and less in the sun's shadow (#4819's fidelity pass, doc 67
+         * §14.11). At the camp's camera that is about 0.7 of the old rim at
+         * golden hour (the low sun behind the wood), 0.45 by day and 0.4
+         * under the moon, where the models beside the trees show none.
+         */
         rimPower: 2.4,
+        rimFront: 0.4,
         /**
          * The same rim on what has no normals worth a fresnel: the edge of
          * a sprite or a standing card that faces the light, one texel wide
@@ -432,10 +459,28 @@ export const CAMP_3D = {
     groundDetail: {
         fadeFrom: 16,
         fadeTo: 30,
-        grainScale: [2.3, 7],
+        grainScale: [2.3, 7, 22],
         edgeJitter: 0.35,
         /** The bump's strength (desktop tiers only), in slope per unit of grain. */
         bump: 0.06,
+        /**
+         * The grit (#4819's fidelity pass, doc 67 §14.11): the third octave,
+         * `grainScale[2]` cells a unit, on every tier. The material audit
+         * (`docs/implementation/3d-look/model-materials.md`) measured the ground's
+         * colour at 4 samples a unit beside models at 360 px a unit and up
+         * (the phone tier), so the models stand crisp on a ground that went
+         * soft a few px from the lens. At the camera's start distance a
+         * unit is about 135 px of a 720p frame and 200 of a 1080p one, so 22
+         * cells a unit is 6 to 9 px a cell there: as fine as the screen
+         * shows. It fades out wherever a cell falls under `gritPx` px (gone
+         * at half that), so it never shimmers. `grit` is its share of each
+         * surface's brightness (`pebbles`: the lighter specks bare ground
+         * shows where it peaks); `chroma` how far the grain moves the
+         * colour's saturation (±half), as a painted texture's varies.
+         */
+        gritPx: 3,
+        grit: { grass: 0.14, dirt: 0.24, pebbles: 0.09, rock: 0.2, sand: 0.12 },
+        chroma: 0.3,
     },
     /**
      * Tilled soil under every flower and crop bed (`camp-3d-garden.ts`): its
@@ -463,16 +508,15 @@ export const CAMP_3D = {
         /**
          * The shore, camp-side only (the lake's water is untouched): the bed
          * (the biome's sand, eased to `nightShore` by night) shows through
-         * the water `shoreTint` of the way over `shoreDepth`,
-         * the surface fades in over `softEdge` of depth instead of stopping
-         * at the contour, past `fullDepth` the deep water darkens toward
-         * `deepShade` by twice it, and the foam laps in a broken band out to
-         * `lapDepth`.
+         * the water `shoreTint` of the way over `shoreDepth`, past
+         * `fullDepth` the deep water darkens toward `deepShade` by twice it,
+         * the foam line lies at `foamDepth` and the foam laps in a broken
+         * band out to `lapDepth`. The soft edge, the wet band and the foam
+         * line's width are `CAMP_3D_WATER.shore`'s (`camp-3d-water.config.ts`).
          */
         nightShore: 0x2c3035,
         shoreDepth: 0.12,
         shoreTint: 0.5,
-        softEdge: 0.03,
         deepShade: 0.7,
         lapDepth: 0.14,
         waveAmp: 0.15,
@@ -558,44 +602,41 @@ export const CAMP_3D = {
      * seventeen Tripo blooms already ship): every camp whose biome row
      * lists kinds (`CampBiome.cover.wildFlowers`: all but the bare Snow, the
      * Forest first, the other five on 2026-11-23) grows those MODELS, the
-     * star heads gone, in small drifts of one species, from the camp's own seed.
+     * star heads gone, as a few single plants, from the camp's own seed.
      *
-     * - **Where.** `colonies` colonies, each `colonyDrifts` drifts (min,
-     *   spread) within `colonyRadius` of its seed, mixed kinds side by side
-     *   as a meadow grows them (operator review 2026-11-23: denser,
-     *   "clustered naturally rather than evenly scattered"). A colony's seed
-     *   lies in the camp `inCamp` of the time, else up to `offEdge` units
-     *   off it, where the blade lawn is thick (`blades.falloff`), and keeps
-     *   to the lawn's meadows: kept `meadowFloor` of the time in the open,
-     *   always in a meadow's heart (`lawnLush`). A drift is `plants.min` to
-     *   `plants.min + plants.spread` plants of ONE species within `radius`
-     *   of its seed, at least `gap` apart. Every plant stands on the lawn's
-     *   ground (`grassGround`), clear of every keep-out (the yard's grid,
-     *   the paths, the ways off, Sudowoodo's stall), never where the lawn's
-     *   tall-wisp weight passes `wisps` (flowers grow in the open lawn, not
-     *   in the long grass), and `stationClear` off every walk-up and arrival
-     *   point, sign and slot sign (`campFlowerKeepOut`: a sign's half-width,
-     *   a bloom's and a margin; operator review 2026-11-23, bellflowers on
-     *   the plot-sale signs and at the arrival). A biome's water kind (the
-     *   lotus) floats in `waterDrifts` drifts of `waterPlants` on its water,
-     *   where the ground lies `depth.min` to `depth.max` under the surface:
-     *   the shallows, never the dry bank. A biome's shore kinds (the
-     *   Spring's lilies) grow in `shoreDrifts` drifts on the lawn at the
-     *   water's edge: dry ground with water within `shoreWithin` units. A
-     *   camp's own row may keep its colonies to painted beds (`areas`, the
-     *   Garden's) and set its own counts and sizes (`scatter`: a tended
-     *   bed's dense drifts, a dry camp's sparse clumps). No plant stands
-     *   in a hedge row's bush: `hedgeClear` past each bush's reach.
+     * - **Where** (owner 2026-11-23, part of #4818: the drifts of PR 1778
+     *   and PR 1782 "look very ugly and out of place, those types of
+     *   flowers need to be planted or should be sparse"). A few SINGLE
+     *   plants a camp, never a drift: `singles` on the meadow, `shoreSingles`
+     *   of a biome's shore kinds (the Spring's lilies) on the dry lawn with
+     *   water within `shoreWithin` units, and `waterSingles` of its water
+     *   kind (the lotus) afloat where the ground lies `depth.min` to
+     *   `depth.max` under the surface: the shallows, never the dry bank.
+     *   Every plant stands alone, at least `spacing` units from any other.
+     *   A meadow single lies in the camp `inCamp` of the time, else up to
+     *   `offEdge` units off it, on the lawn's ground (`grassGround`), clear
+     *   of every keep-out (the yard's grid, the paths, the ways off,
+     *   Sudowoodo's stall), never where the lawn's tall-wisp weight passes
+     *   `wisps` (flowers grow in the open lawn, not in the long grass), and
+     *   `stationClear` off every walk-up and arrival point, sign and slot
+     *   sign (`campFlowerKeepOut`: a sign's half-width, a bloom's and a
+     *   margin; operator review 2026-11-23, bellflowers on the plot-sale
+     *   signs and at the arrival). A camp's own row may keep its singles to
+     *   painted beds (`areas`, the Garden's) and set its own counts
+     *   (`scatter`). The kinds go every kind once, then by weight
+     *   (`singleKinds`), so a row with no more kinds than singles shows
+     *   every kind. No plant stands in a hedge row's bush: `hedgeClear`
+     *   past each bush's reach.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
      *   lifted by the meadow and the patch there; a seed stalk is meant to
      *   stand over it). So a bloom clears the lawn round it however tall
      *   that grows. A floating one is `floatWidth` across.
-     * - **Colour.** A drift wears one of its kind's colours
-     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), each plant's
-     *   turned by up to `jitter.hue` (± half) and lit by `jitter.light`
-     *   (± half); the stem takes `jitter.stem` of lightness.
+     * - **Colour.** A plant wears one of its kind's colours
+     *   (`FLOWER_COLOUR_TINT`, on the model's white petals), turned by up
+     *   to `jitter.hue` (± half) and lit by `jitter.light` (± half); the
+     *   stem takes `jitter.stem` of lightness.
      * - **Cost.** Every model at its PHONE tier (about 1,200 to 1,400
      *   triangles a plant, measured 2026-11-23): at camp zoom a bloom is a
      *   few dozen pixels tall and the desktop tier's 4,500 read no better.
@@ -603,29 +644,28 @@ export const CAMP_3D = {
      *   kind; none cast a shadow, none in the AO pass. Shown from
      *   `fromDensity` of foliage density up (`grass.fromDensity`, which the
      *   spec holds equal): Medium, High and Ultra. Low and the software row
-     *   draw none and fetch none. A setting keeps its density's share of
-     *   the DRIFTS, whole (`keptAtShare`), and never more than
-     *   `triangleBudget` times its density, read off the files that landed.
+     *   draw none and fetch none. Every setting that shows them draws every
+     *   single (2026-11-24: thinning a few by density dropped a camp's one
+     *   plant of a kind first, and saved a few thousand triangles), never
+     *   more than `triangleBudget`, read off the files that landed. The
+     *   budget is the measured need of the heaviest camp, rounded up
+     *   (2026-11-24: the Cliff's four singles, 9,068 triangles, so 10,000;
+     *   it was 300,000 times the density for the drifts); the room it gave
+     *   back is what the ground-foliage tickets pay from.
      * - **Wind.** The lawn's (`stylize`'s `field`) at `wind` of its bend,
      *   weighted from 0 at the foot to 1 at the top; a floating bloom rides
      *   still. Reduce Motion holds them.
      */
     wildFlowers: {
-        colonies: 26,
-        colonyDrifts: { min: 2, spread: 2 },
-        colonyRadius: 2,
+        singles: 5,
+        spacing: 3,
         inCamp: 0.65,
-        meadowFloor: 0.3,
         offEdge: 6,
-        plants: { min: 2, spread: 3 },
-        radius: 0.7,
-        gap: 0.28,
         wisps: 0.5,
         stationClear: 1.4,
-        waterDrifts: 3,
-        waterPlants: { min: 2, spread: 2 },
+        waterSingles: 1,
         depth: { min: 0.06, max: 0.4 },
-        shoreDrifts: 6,
+        shoreSingles: 2,
         shoreWithin: 1.4,
         hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
@@ -633,7 +673,7 @@ export const CAMP_3D = {
         floatWidth: { min: 0.32, spread: 0.12 },
         jitter: { hue: 0.03, light: 0.16, stem: 0.14 },
         fromDensity: 0.5,
-        triangleBudget: 300_000,
+        triangleBudget: 10_000,
         wind: 0.45,
         /** The most kinds a camp lists, meadow, water and shore together: `worldCalls` counts two draws each. */
         maxKinds: 5,
@@ -751,10 +791,14 @@ export const CAMP_3D = {
         tone: { scale: 0.21, sunlit: [1.2, 1.1, 0.82], deep: [0.74, 0.85, 0.92] },
         dry: { share: 0.008, patch: 0.08, scale: 0.09, colour: 0xd2bd72 },
         jitter: { hue: 0.04, light: 0.2 },
-        rootSat: 0.6,
-        rootDark: 0.78,
-        tipLight: 1.35,
-        tipWarm: [1.1, 1.04, 0.82],
+        // #4819's fidelity pass (doc 67 §14.11): the root less grayed and the tip
+        // less washed (were 0.6, 0.78, 1.35 and [1.1, 1.04, 0.82]), so a blade's
+        // mean saturation is the ground grass's own and the grass models'
+        // (0.63 to 0.66, from 0.49 to 0.52) at the same luminance (± 0.02).
+        rootSat: 0.85,
+        rootDark: 0.74,
+        tipLight: 1.2,
+        tipWarm: [1.08, 1.03, 0.72],
         rib: 0.16,
         back: 0.7,
         fade: { from: 5, to: 15 },
@@ -856,6 +900,13 @@ export const CAMP_3D = {
      * none. 2026-11-23 (#4720 fault 1): −2 shadow at Full, the fullest
      * yard's two floor pieces (rugs, mats, flower rows) no longer cast the
      * sun's shadow: they lie on the ground and take its shadow instead.
+     * 2026-11-25 (#4819): every standing thing lies on a blob over its drawn
+     * footprint, the house, the road sign, Sudowoodo's stand and the pickups'
+     * models among them, and the yard's blob draw is still ONE instanced
+     * draw however many stand (the case lays 15 in it: the yard's ten
+     * standing pieces, the house, the sign and the three pickups; its two
+     * flower beds lie on the ground and take none);
+     * the spec counts both. No pass changed.
      */
     drawBudget: {
         full: { main: 77, shadow: 42, ao: 18 },
@@ -866,13 +917,14 @@ export const CAMP_3D = {
      * model stands (`CampWildFlowers`), held EXACTLY by the same spec on
      * models of the shipped files' shape (a stem, and heads of petals and
      * a centre): one call per MATERIAL of a file a kind (its petals, its
-     * stem), however many plants or heads, so its five kinds are ten. None
+     * stem), however many plants or heads, so its four kinds are eight. None
      * casts the sun's shadow and GTAO sees none. Light draws none (none
      * below `wildFlowers.fromDensity`, and none fetched). The heads and stems
-     * they replace were two; recorded 2026-11-23.
+     * they replace were two; recorded 2026-11-23 at ten (five kinds), and
+     * 2026-11-24 at eight, when the singles took the windflower off the row.
      */
     wildFlowerDrawBudget: {
-        full: { main: 10, shadow: 0, ao: 0 },
+        full: { main: 8, shadow: 0, ao: 0 },
         light: { main: 0, shadow: 0, ao: 0 },
     },
     /**
@@ -964,7 +1016,44 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
+     * Measured 176,037 B (2026-11-25, the headroom ticket: 2,945 B under
+     * `main`'s 178,982 B by the spec's own measure, 3,163 B under this
+     * ceiling. The hover outline's hull and ring, `ObjectOutline`, about
+     * 2.1 KB, left for the editor's chunk, which the camp asks for after
+     * its first drawn frame, long before a walk reaches a prompt; it now
+     * stands in `object-outline-rings.ts`, a file of its own, because a
+     * bundler puts a whole file in one chunk and the props still read
+     * `isOutlineMesh` from `object-outline.ts`. The dig target, the
+     * watering and the emote particles, about 0.8 KB, followed it into that
+     * chunk. The next heaviest code the first frame never runs: the
+     * editor mode's surface rules, `home-3d-editor-surface.ts`, ~0.9 KB,
+     * and the pointer verbs, `home-3d-input.ts`, ~0.9 KB, both read in
+     * step by the view's own signals, so neither is a cheap move; the
+     * Spring's light column, ~0.4 KB, which every exit's shaft builds on);
+     * 179,194 B (2026-11-25: the opening shot on the leader and
+     * the home's front, owner 2026-11-24, option B of the door ticket: the
+     * scene's hookup and `StageSetCamera.openOn`, its math in
+     * `lib/camp-opening-shot.ts`. `main` measured 179,096 B that morning
+     * and the branch 179,818 B; paid for by `camp3dEditorDistance` leaving
+     * for the editor's chunk as `Camp3dEditor.fitDistance`, which only a
+     * standing editor asks for. #1862's small decor then grew the measured
+     * home folders under it, and the yard fit's one call is what kept it
+     * under, 6 B under the ceiling. 178,719 B once #1864's haze and height
+     * mist merged beside it, which paid for themselves and more by moving
+     * the Snow's snowfall into a chunk of its own);
+     * 178,523 B (2026-11-24: the shared stage light rig,
+     * `shared/lib/three/stage-look.ts`, which `CampLook` now composes,
+     * parent #4819. +400 B over `main`'s 178,123 B that day. It was 406 B
+     * over this ceiling on the older base it was written on, and the owner
+     * chose to raise it a step then. On this base it fits, so the step
+     * stays at 175 KB, and the payback is #4882); 177,818 B (2026-11-24: the fires' flames, embers and smoke
+     * and their shaders left for the effects chunk, `camp-3d-vfx.ts`, asked
+     * for when a setting first lights a standing fire; the fire's light,
+     * glow and flicker stay here in `camp-3d-fire-host.ts`. −751 B under
+     * `main`'s 178,569 B that day, which the decorating fit rule and the
+     * shader ground cover had grown from 176,889 B; still the 175 KB step,
+     * so #4858's water, fire, smoke and chimney work grows in that chunk,
+     * not this one); 176,889 B (2026-11-23: the tuft lawn's code gone, unreachable
      * once every camp with grass grew blades, with the blades' exact ground
      * test's `CampWorld.dirtClearance` in: −880 B under `main`'s 177,769 B
      * after the procedural flower heads went, #1782); 176,300 B (2026-11-23: the lazy lawn and the scene's choice

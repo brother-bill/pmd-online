@@ -2,11 +2,11 @@ import type { HttpRequest } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import { FRIEND_PLOT_CONFIG, PutFriendPlotLayoutRequestSchema } from '@singularity/pmd-contracts';
 import { FakeHomeSave } from '../../../../testing/home-editor-fakes';
 import { startPmdApiServer, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { FRIEND_PLOT_LOT } from '../config/friend-plots';
-import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, PERCH_RULES } from '../../../shared/lib/home-layout/placement';
 import type { PlotEditTarget } from '../lib/plot-edit-gate';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -31,7 +31,7 @@ import { PlotLoansService } from './plot-loans.service';
  * freeze on a revoke (with Pack up still working), and the live hint.
  */
 
-/** `PmdHomeService`'s base in a spec: the test providers' `/api`. */
+/** The home routes' base in a spec: `apiBase()`, the environment's `/api`. */
 const base = '/api/pmd';
 const ME = 5, HOST = 328, SLOT = 1;
 const card = (userId: number) => ({
@@ -42,11 +42,17 @@ const piece = (furnitureId: string, x: number, y: number, n = x) =>
 
 /** api-time's row for my deed, and its rules for a layout PUT. */
 class FakePlotServer {
-    placed: ReturnType<typeof piece>[] = [];
+    placed: Record<string, unknown>[] = [];
     version = 3;
+    /**
+     * Store a PUT as api-time does: its body through the contract's request
+     * schema (the route's DTO), which strips every field the schema does not
+     * name. Off by default, where the body is stored as sent.
+     */
+    asApiTime = false;
     mayDecorate = true;
     owner: number | null = ME;
-    readonly puts: { placed: unknown[]; baseVersion: number }[] = [];
+    readonly puts: { placed: Record<string, unknown>[]; baseVersion: number }[] = [];
     /** Every request that reached it, in order. */
     readonly sent: HttpRequest<unknown>[] = [];
 
@@ -54,12 +60,12 @@ class FakePlotServer {
         const path = request.urlWithParams.replace(base, '');
         if (request.method === 'PUT' && path === `/homes/${HOST}/plots/${SLOT}/layout`) {
             // As it went over the wire.
-            const body = JSON.parse(String(request.serializeBody())) as { placed: ReturnType<typeof piece>[]; baseVersion: number };
+            const body = JSON.parse(String(request.serializeBody())) as { placed: Record<string, unknown>[]; baseVersion: number };
             this.puts.push(body);
             if (this.owner !== ME) return { status: 403, body: { message: 'not-plot-owner' } };
             if (!this.mayDecorate && body.placed.length > 0) return { status: 403, body: { message: 'decoration-forbidden' } };
             if (body.baseVersion !== this.version) return { status: 409, body: { message: 'version-conflict' } };
-            this.placed = body.placed;
+            this.placed = this.asApiTime ? PutFriendPlotLayoutRequestSchema.parse(body).placed : body.placed;
             this.version++;
             return { status: 204 };
         }
@@ -396,5 +402,50 @@ describe('revoked (doc 22 §6.4)', () => {
         expect(await store.place()).toBe(false);
         expect(store.open()).toBe(false);
         expect(lastLine(store)).toBe('story.home.plots.outcome.not-plot-owner');
+    });
+});
+
+describe('a piece on a table\'s top in my lot (#4876)', () => {
+    const table = { ...piece('plank_table', 1, 2), instanceId: 'plank_table-1' };
+    /** A vase on the plank table's top, as the editor writes it. */
+    const vase = { instanceId: 'clay_vase-1', furnitureId: 'clay_vase', x: 1, y: 2, rot: 0, layer: 'surface', rules: PERCH_RULES };
+    const lot = (store: HomeEditorStore) => store.rooms()[0].placed;
+
+    it('set on the top, it survives the layout PUT, api-time\'s copy and the read back, stamp and all', async () => {
+        const { store, server } = setup({ plank_table: 1, clay_vase: 1, crate: 1 });
+        server.asApiTime = true;
+        server.placed = [table];
+        await standInMyLot(store);
+        expect(await store.openEditor()).toBe(true);
+        store.select('clay_vase');
+        store.setCursor({ x: 1, y: 2 });
+        expect(store.heldOnTop()).toBe(true);
+        expect(await store.place()).toBe(true);
+        // As sent, as api-time stored it, and as the lot reads it back.
+        expect(server.puts.at(-1)!.placed).toContainEqual(expect.objectContaining({ ...vase, instanceId: expect.any(String) }));
+        const stored = server.placed.find(row => row['furnitureId'] === 'clay_vase');
+        expect(stored).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
+        expect(lot(store).find(item => item.furnitureId === 'clay_vase')).toMatchObject({ x: 1, y: 2, layer: 'surface', rules: PERCH_RULES });
+
+        // The next save carries it again, untouched, and it stays on the top.
+        store.select('crate');
+        store.setCursor({ x: 5, y: 5 });
+        expect(await store.place()).toBe(true);
+        expect(server.placed.find(row => row['furnitureId'] === 'clay_vase')).toEqual(stored);
+        expect(lot(store).find(item => item.furnitureId === 'clay_vase')).toMatchObject({ layer: 'surface', rules: PERCH_RULES });
+    });
+
+    it('a vase stored on the top before the stamp rode the wire is read on the top, and the next save stamps it', async () => {
+        const { store, server } = setup({ plank_table: 1, clay_vase: 1, crate: 1 });
+        server.asApiTime = true;
+        const { rules: _dropped, ...legacy } = vase;
+        server.placed = [table, legacy];
+        await standInMyLot(store);
+        expect(await store.openEditor()).toBe(true);
+        expect(lot(store)).toContainEqual(vase);
+        store.select('crate');
+        store.setCursor({ x: 5, y: 5 });
+        expect(await store.place()).toBe(true);
+        expect(server.placed).toContainEqual(vase);
     });
 });

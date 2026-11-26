@@ -19,7 +19,7 @@
  *
  * Run:
  *   pnpm run audit:sleep-anims                 # markdown to stdout
- *   pnpm run audit:sleep-anims -- --out docs/audit/2026-10-07-sleep-animations.md
+ *   pnpm run audit:sleep-anims -- --out "$(node scripts/lib/records-dir.cjs audit/2026-10-07-sleep-animations.md)"
  */
 import { writeFileSync } from 'node:fs';
 import { Dex } from '@pkmn/dex';
@@ -28,8 +28,9 @@ import { SLEEP_POSE_ANIMATIONS } from '../src/app/shared/config/sprite-animation
 import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon-spawn-tables.generated.ts';
 import { MISSING_SPRITE_DEX_NOS } from '../src/app/shared/config/sprite-coverage.ts';
 import { variantTraits } from '../src/app/shared/lib/sprites/sprite-variant.ts';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(/\/+$/, '');
+const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
 const CONCURRENCY = 25;
 const RETRIES = 2;

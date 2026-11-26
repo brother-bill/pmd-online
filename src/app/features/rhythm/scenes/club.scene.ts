@@ -62,6 +62,18 @@ import { RhythmService } from '../services/rhythm.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { nearestWithin } from '../../../core/scenes/district-kit/district-map';
+import { ClickWalk, isWalkPress, suppressCanvasContextMenu } from '../../../core/scenes/district-kit/click-walk';
+import type { ClickWalkEnd, ClickWalkTarget } from '../../../core/scenes/district-kit/click-walk';
+import { hideClickWalkMarker, showClickWalkMarker } from '../../../core/scenes/district-kit/click-walk-marker';
+import type { StageGround } from '../../../shared/lib/cutscene-stage/stage-ground';
+import { angleToDir8 } from '../../../shared/lib/grid/grid-util';
+import {
+    clubCounterCollider,
+    clubGround,
+    clubTargetInReach,
+    pickClubClickTarget,
+    type ClubClickCandidate,
+} from './club-click-walk';
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { buildColliders } from '../../../core/scenes/district-kit/district-plumbing';
 import { installDistrictPhysics } from '../../../core/scenes/district-kit/district-physics';
@@ -155,6 +167,8 @@ const DEPTH = {
     /** The way out, painted into the floor at the front-left. */
     doorway: 3.5,
     reflection: 4,
+    /** Where a click walk ends (`click-walk-marker.ts`): on the floor, over its mirrors. */
+    clickMarker: 4.5,
     barBack: 5,
     barkeepShadow: 6,
     barkeep: 7,
@@ -226,6 +240,13 @@ interface ClubTarget extends MapPoint {
     key: string;
     params?: Record<string, string | number>;
     act: () => void | Promise<void>;
+}
+
+/** A live, shown sprite's drawn box, for a click to hit; null for none. */
+function spriteBox(sprite: Phaser.GameObjects.Sprite | null): ClubClickCandidate['box'] {
+    if (!sprite?.active || !sprite.visible || typeof sprite.getBounds !== 'function') return null;
+    const bounds = sprite.getBounds();
+    return { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height };
 }
 
 /** A sprite and the upside-down copy of it in the polished floor. */
@@ -347,6 +368,12 @@ interface Reflection {
  *   its left/right keys and its pad edges are gone — two input models
  *   fighting over the arrow keys is how a walker stops being able to walk.
  * - Depth is `sortClubActor`, the districts' feet-sort. See `DEPTH`.
+ * - Movement is the square's (owner 2026-11-26: "it would be nice if
+ *   movement controls are the same in the hub world and in the cafe and
+ *   dance stadium"): the sprint is the walker's own at the square's pace in
+ *   body lengths (`HubWorldPlayer.paceScale`), and a click or a tap walks,
+ *   up to a walk-up first, through the outdoor maps' `ClickWalk`
+ *   (`club-click-walk.ts`). Neither does anything during a song.
  *
  * What it does NOT have, and does not need: a tilemap, a following camera (the
  * room is one screen at zoom 1) or exit zones.
@@ -481,6 +508,19 @@ export class ClubScene extends BaseScene {
      */
     player?: HubWorldPlayer;
 
+    /**
+     * Click (or tap) to walk (`club-click-walk.ts`): the walk under way, the
+     * floor it walks over (built on first use each visit), the ring where a
+     * ground click ends, and whether the pointing hand is up over a target.
+     */
+    private clickWalkState?: ClickWalk;
+    private clickGround?: StageGround;
+    private clickMarker?: Phaser.GameObjects.Graphics;
+    private clickCursorShown = false;
+    /** The two walk-ups with a body to click: the star and the talking barfly. */
+    private starSprite: Phaser.GameObjects.Sprite | null = null;
+    private barflySprite: Phaser.GameObjects.Sprite | null = null;
+
     /** Walk-up targets, the one prompt over them, and which one it is on. */
     private targets: ClubTarget[] = [];
     private nearestTarget: ClubTarget | null = null;
@@ -589,6 +629,7 @@ export class ClubScene extends BaseScene {
             isActive: () => this.scene.isActive(),
         });
         void this.buildPlayer();
+        this.installClickWalk();
 
         // The FIRST thing on the wire, before the walker's own sheet has even
         // been asked for: "I am in the club now." Everything else this scene
@@ -758,6 +799,13 @@ export class ClubScene extends BaseScene {
         this.targets = [];
         this.nearestTarget = null;
         this.interactPrompt = null;
+        this.clickWalkState?.cancel();
+        this.hideClickMarker();
+        if (this.clickCursorShown) this.input?.setDefaultCursor?.('');
+        this.clickCursorShown = false;
+        this.clickGround = undefined;
+        this.starSprite = null;
+        this.barflySprite = null;
         this.controlsText = null;
         this.controlsPanel = null;
         this.controlsHit = null;
@@ -1189,6 +1237,7 @@ export class ClubScene extends BaseScene {
             // polished floor is below it. A mirror image of somebody who is
             // not standing on the mirror is the tell that it is a trick.
             this.star = star.driver;
+            this.starSprite = star.sprite;
             this.playDance(star.driver, danceRow);
             this.nameplate(STAGE_CX, FLOOR_Y - 210, 'story.rhythm.club.star');
             this.starLobbyLabel = addReadableWorldText(this, 1, STAGE_CX, FLOOR_Y - 182, '', 18, {
@@ -1252,6 +1301,7 @@ export class ClubScene extends BaseScene {
             });
             if (!this.visitActive(visit)) return;
             if (!sitter) continue;
+            if (i === CLUB_BARFLY_TALK.seat) this.barflySprite = sitter.sprite;
             // `Sit` where the sheet has it, `Idle` where it does not — the
             // driver's own degrade, not a second one here.
             if (sitter.driver.hasAnimationInManifest('Sit')) sitter.driver.playNamed('Sit', 'up');
@@ -1310,6 +1360,12 @@ export class ClubScene extends BaseScene {
             'intended-only',
         ]) as HubWorldPlayer;
         this.player = player;
+        // The square's pace in body lengths: this room draws the body at
+        // ×`CLUB_WALK.scale` under a zoom-1 camera, where the square draws it
+        // at ×1 under zoom 3 (`HubWorldPlayer.paceScale`).
+        player.paceScale = CLUB_WALK.scale;
+        // Click (or tap) to walk steers it whenever no key or stick is held.
+        player.autoWalk = this.clickWalk;
 
         // The sheet is a CDN fetch; `HubWorldPlayer` builds its sprites when
         // it lands. Await that load itself, never a number of seconds: a
@@ -1350,15 +1406,8 @@ export class ClubScene extends BaseScene {
         // The one piece of scenery inside the walk box. Everything else you
         // must not walk into (booth, plinth, back wall) is already above the
         // box's top edge — see `CLUB_WALK`.
-        const counter = buildColliders(this, [
-            {
-                kind: 'rect',
-                x: CLUB_BAR.x - 10,
-                y: CLUB_BAR.y - 30,
-                w: CLUB_BAR.width + 20,
-                h: CLUB_BAR.height + 30,
-            },
-        ]);
+        // The click walk's floor reads the same rect (`clubCounterCollider`).
+        const counter = buildColliders(this, [clubCounterCollider(CLUB_BAR)]);
         this.physics.add.collider(player.sprite, counter);
 
         // An open dialog owns input — Phaser reads key STATE, so only a gate
@@ -2167,7 +2216,7 @@ export class ClubScene extends BaseScene {
         }
         prompt
             .setText(
-                this.inputDevice.prompt(
+                this.inputDevice.worldPrompt(
                     this.trans.instant(nearest.key, nearest.params),
                     ['E'],
                     [LibGamepadButton.X],
@@ -2201,6 +2250,154 @@ export class ClubScene extends BaseScene {
     private async activate(): Promise<void> {
         if (!this.canInteract()) return;
         await this.nearestTarget?.act();
+    }
+
+    // ------------------------------------------- click to walk (the square's)
+
+    /** The walk under way, if any (`ClickWalk`, the outdoor maps' own). */
+    private get clickWalk(): ClickWalk {
+        return (this.clickWalkState ??= new ClickWalk());
+    }
+
+    /**
+     * Every visit: a left or right click, or a tap, on the canvas walks, as
+     * on every outdoor map (`DistrictScene.installClickWalk`). Phaser drops a
+     * scene's input listeners at its shutdown, so these are this visit's own.
+     * A press on something interactive drawn in the room (the controls
+     * card's chip) is that thing's, never a walk.
+     */
+    private installClickWalk(): void {
+        this.clickWalk.cancel();
+        suppressCanvasContextMenu(this.game?.canvas);
+        this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) => {
+            if (over.length > 0 || !isWalkPress(pointer, this.game?.canvas)) return;
+            this.clickWalkTo(this.pointerWorld(pointer));
+        });
+        this.input.on('pointermove', (pointer: Phaser.Input.Pointer, over: readonly unknown[] = []) =>
+            this.updateClickCursor(pointer, over.length > 0));
+    }
+
+    /** Where in the room a pointer is, through the camera (hold-to-zoom moves it). */
+    private pointerWorld(pointer: Phaser.Input.Pointer): MapPoint {
+        const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        return { x: point.x, y: point.y };
+    }
+
+    /**
+     * Whether a press may start a walk now: never during a song (the
+     * highway owns the room, `canInteract`), nor while a dialog or the menu
+     * owns input, nor before the walker has a body. Keys and the stick are
+     * refused by the same gates (`HubWorldPlayer.update`).
+     */
+    private clickWalkAllowed(): boolean {
+        const player = this.player;
+        return this.canInteract() && !!player?.isReady() && !player.inputLocked && !player.isUiCaptured?.();
+    }
+
+    /**
+     * A press at `at`. On a walk-up (the star, the bar, the barfly, the
+     * doorway): walk up to it, then use it (`onClickWalkEnd`). On bare floor:
+     * walk there, round the counter, or to the nearest spot a body can stand
+     * on. Replaces a walk under way. False when the press was refused.
+     */
+    clickWalkTo(at: MapPoint): boolean {
+        if (!this.clickWalkAllowed()) return false;
+        const sprite = this.player!.sprite;
+        const from = { x: sprite.x, y: sprite.y };
+        const ground = (this.clickGround ??= clubGround(
+            { width: this.scale.width, height: this.scale.height },
+            clubWalkBounds(CLUB_WALK, CLUB_WALK.scale),
+            [clubCounterCollider(CLUB_BAR)],
+            from,
+            CLUB_WALK.scale,
+        ));
+        const target = this.clickTargetAt(at);
+        if (target) {
+            this.hideClickMarker();
+            this.clickWalk.start(ground, from, target.point, {
+                target,
+                onEnd: end => this.onClickWalkEnd(target, end),
+            });
+            return true;
+        }
+        const goal = this.clickWalk.start(ground, from, at, {
+            onEnd: () => this.hideClickMarker(),
+            onCancel: () => this.hideClickMarker(),
+        });
+        this.showClickMarker(goal);
+        return true;
+    }
+
+    /** The walk-up a press at `at` is on, or null for bare floor (`pickClubClickTarget`). */
+    private clickTargetAt(at: MapPoint): ClickWalkTarget | null {
+        const point = (id: ClubTarget['id']) => {
+            const target = this.targets.find(candidate => candidate.id === id);
+            return target ? { x: target.x, y: target.y } : null;
+        };
+        const candidate = (id: ClubTarget['id'], box: ClubClickCandidate['box']): ClubClickCandidate[] => {
+            const at = point(id);
+            return at ? [{ id, point: at, box }] : [];
+        };
+        const bodies = [
+            ...candidate('barfly', spriteBox(this.barflySprite)),
+            ...candidate('dance', spriteBox(this.starSprite)),
+        ];
+        // The counter with its keeper over it, and the doorway's steps.
+        const areas = [
+            ...candidate('bar', {
+                left: CLUB_BAR.x,
+                top: CLUB_BAR.y - 130,
+                right: CLUB_BAR.x + CLUB_BAR.width,
+                bottom: CLUB_BAR.y + CLUB_BAR.height,
+            }),
+            ...candidate('leave', {
+                left: DOOR.x - DOOR.halfWidth - 14,
+                top: DOOR.y - 26,
+                right: DOOR.x + DOOR.halfWidth + 14,
+                bottom: this.scale.height,
+            }),
+        ];
+        return pickClubClickTarget(at, bodies, areas, CLUB_WALK.scale);
+    }
+
+    /**
+     * A click walk to a walk-up is over. Where `[E]` would use it (the room's
+     * own reach): face it and use it. Anything else leaves the walker
+     * standing where it stopped, as outdoors.
+     */
+    private onClickWalkEnd(clicked: ClickWalkTarget, end: ClickWalkEnd): void {
+        if (end === 'stuck') return;
+        const sprite = this.player?.sprite;
+        const target = this.targets.find(candidate => candidate.id === clicked.key);
+        if (!sprite || !target || !clubTargetInReach(sprite, target, CLUB_WALK.scale)) return;
+        if (target.x !== sprite.x || target.y !== sprite.y) {
+            this.player!.face(angleToDir8(Math.atan2(target.y - sprite.y, target.x - sprite.x)));
+        }
+        if (this.canInteract()) void target.act();
+    }
+
+    /** The pointing hand over a walk-up, so a player can see it is there to click. */
+    private updateClickCursor(pointer: Phaser.Input.Pointer, overInteractive: boolean): void {
+        // An interactive object (the chip) brings its own hand cursor.
+        const over = !overInteractive && this.clickWalkAllowed() && this.clickTargetAt(this.pointerWorld(pointer)) !== null;
+        if (over === this.clickCursorShown) return;
+        this.clickCursorShown = over;
+        this.input.setDefaultCursor(over ? 'pointer' : '');
+    }
+
+    private showClickMarker(at: MapPoint): void {
+        this.hideClickMarker();
+        this.clickMarker = showClickWalkMarker(this, at, {
+            depth: DEPTH.clickMarker,
+            scale: CLUB_WALK.scale,
+            reducedMotion: this.reducedMotion,
+        });
+    }
+
+    private hideClickMarker(): void {
+        const marker = this.clickMarker;
+        this.clickMarker = undefined;
+        hideClickWalkMarker(this, marker);
     }
 
     // --------------------------------------------------------- the barkeep

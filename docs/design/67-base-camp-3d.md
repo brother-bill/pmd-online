@@ -986,9 +986,8 @@ the row existed.
   (the slice's "Prop tiers": 45k/15k/4k triangles, ×0.3 with `--small`;
   2048/1024/512 textures with its unsharp mask) and encodes the textures as
   KTX2 (or `--textures webp` at the slice's qualities), then writes
-  `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) `upload [--live]` hands the staging folder to
-  the asset pipeline's `upload.sh models`; it is a dry run without `--live`.
-  The tools live in their own prefix (the script's header), not in the
+  `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) Publishing the staged tiers is the operator's step,
+  in the private asset-publishing runbook. The tools live in their own prefix (the script's header), not in the
   workspace.
 - **The camp and the home room read it.** The room applies the row and the
   caps live, as the camp does (`Home3dScene.setGraphics` / `setLimits`): the
@@ -1223,8 +1222,8 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 | — | #3531 | this job | Settings → Video (presets, Auto, Advanced, caps), the tier manifest and fallback, live tier swap, prefetch, `models:tiers` (§9.1) |
 | — | #3519 | — | Authored scenery: 15 `scenery_*` slots (placeholder), `CAMP_SCENERY` for the Forest, `CampScenery`, the forest's keep-out, the dev/e2e model preview, and the map's PMDO phantom walls removed with their guard (§5.1, §5.2) |
 
-Handoffs: `docs/archive/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
-the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
+Handoffs: `records/archive/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
+the superproject's `records/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
 
 ## §13 Found while writing
 
@@ -1253,6 +1252,14 @@ _Added 2026-11-04 (branch `feat/camp-3d-all-camps`). The owner's request:
 West-road camps, as the Forest has it. The camps are `CAMPS` in
 `terrain-registry.ts`; home zones, the hub, regions and dungeons are out of
 scope._
+
+_Updated 2026-11-25 for the look review (#4818). The as-built sections below
+record each camp as it shipped on 2026-11-04 and 05. Since then the review
+has changed four things on every camp: the bushes and shrubs grow as clumps,
+the Garden's hedges are natural hedges rather than rows of one bush, the
+wild flowers are a few single plants rather than drifts, and a shader ground
+cover grows with the blade lawn. Each place below that those changes
+overtake says so, and §14.10 describes them._
 
 ### 14.1 The biome table
 
@@ -1333,6 +1340,13 @@ What it took, in order. **This is the checklist for every next camp.**
    2.2 (bushes too; a rock's mesh reaches ~1.85 of its scale) and, with the bushes, out of the lens by `viewClear` 9; 520 ferns, 140 bushes, 6
    flower patches; 70 % of the grass; a cooler sky and a darker bounce off
    the rock.
+   - **Since #4818 (§14.10):** the bushes and shrubs grow as up to 30
+     clumps on the ring's inner edge and by its boulders, none on the
+     camera's side of the ring. The ferns are thinned to 30 % and the rocks
+     to 40 % in the lens's lane, and to 70 % and 80 % elsewhere. The flower
+     patches draw nothing now: the wild flowers are three singles
+     (bellflowers and an orchid). The lawn grows moss-dark clover and small
+     ferns at the foot of the walls as ground cover.
    - **Review notes** (first screenshot pass, fixed in the row above): the
      Forest's tree density put full-size conifers on the north ring, a
      boulder stood in front of the lens by the south trail, and the
@@ -1427,7 +1441,9 @@ a Tripo prompt, its reference redraw from the painting, then `models:tiers`.
      (owner, 2026-11-05: the West-road camps are the only base grounds).
    - Biome: oaks only (big, round), hedges as dense bushes along the path,
      the meadow's flowers at high density in the painting's pink, white,
-     blue and yellow, gray boulders.
+     blue and yellow, gray boulders. (The plan as written. Since #4818 the
+     hedges are natural hedges and the flowers six singles in the beds,
+     §14.6 and §14.10.)
    - New code: the light beam (shared with the Spring).
    - Models: `scenery_gracidea_stump` (a giant old tree stump, roots
      spreading, pink-and-white Gracidea growing on its flat top, ~3 units),
@@ -1515,6 +1531,13 @@ The third camp in the pilot, and the first with water inside the camp. The
    10 pale flower patches (white, teal, lilac); 85 % of the grass in a bluer
    green; no west pond; a lower rim (9); a cool, misty look (a blue-green
    bounce, a paler horizon) with the fog drawn in (`nearCap` 16).
+   - **Since #4818 (§14.10):** the bushes and shrubs grow as up to 38
+     clumps round the ledge, the pool's edge and the side banks, never in
+     the water. The ferns are thinned to 35 % in the lens's lane and 80 %
+     elsewhere. The flower patches draw nothing now: the wild flowers are
+     two hyacinths in the meadow, two lilies on the pool's shore and one
+     lotus on the water. The lawn grows clover, with white specks only along
+     the pool's edge, as ground cover.
    - **New: water inside the camp** (`world.pools`). One pool,
      `spring-pool`, a box over the painting's pool (x 168..432, y 96..312)
      at level 104. `campWorld` turns each pool into a `CampWaterBody` in
@@ -1615,7 +1638,10 @@ The fourth camp in the pilot, and the first with its own models placed
      - `forest.clear` covers the whole painting, so no tree grows inside the camp. The painting has none. In review 1, a bank conifer filled the lens at the spawn. The near band is thinned to 0.06.
    - **Rocks:**
      - There are 160 snow-capped rocks. `cover.capColour` replaces the moss with the cap.
-     - There are 60 dark bushes on the bank.
+     - There are 60 dark bushes on the bank. Since #4818 they and the
+       shrubs grow as up to 14 frosted clumps on the drifts and the slopes
+       just off them, and the field stays bare (§14.10). The Snow has no
+       lawn, so it grows no ground cover and no wild flowers.
      - There is no west pond, and the rim is low (13).
    - **Look:**
      - The look is cold and bright: a white sun (exposure 0.82 by day).
@@ -1714,25 +1740,46 @@ path was made to work with the house's boxes in.
    `camp-heightfield.spec.ts` has a `garden` row (408×672, ≥3,000 walk
    cells).
 4. **Biome row** (`GARDEN`): big round oaks only, in the wood and the
-   plateau's two corners; the hedges as rows of dense bushes on their
-   walls (`hedgeBushes`, drawn on every setting, the software row
-   included, because they are the path's walls; each bush stands its
-   radius + 16 px off the reached ground). On the software row each hedge
-   bush is an opaque mound in the bush palette (`solidBush`, one draw):
-   the leaf cards' cut-out overdraw on 134 bushes near the lens was most
-   of that row's frame (§14.9); flowers seeded straight into
-   the painting's meadows (`flowerAreas`, weighted by area, never on the
-   path) in its pink, white, blue and yellow; gray rocks; the light column
-   over the stump (y 98); the Forest's warm light. Hedge yaw is a golden
-   angle per bush, so the hedges never shift the scatter's random stream
-   and Low draws the same scatter as High.
+   plateau's two corners; gray rocks; the light column over the stump
+   (y 98); the Forest's warm light.
+   - **The hedges** stand on the path's walls, drawn on every setting, the
+     software row included, because they are the path's walls. As built
+     (2026-11-05) each was a row of one dense bush repeated along the wall
+     (`hedgeBushes`, 134 of them, each its radius + 16 px off the reached
+     ground). The owner found them "so odd ... straight lined ... cluttered"
+     (#4818), so since 2026-11-25 each row is a natural hedge
+     (`hedgePlants`, `camp-3d-hedge.ts`, in the crowns' lazy chunk):
+     overlapping palette bushes of all three builds, 0.85 to 1.6 of the
+     row's scale wide and 0.75 to 1.35 of their width tall, unbroken from
+     the row's first point to its last. No plant reaches nearer the path
+     than the old row's bush did on the line. A bigger plant stands back
+     into the meadow (`CampBiomeHedge.meadow` names that side), and the
+     step between two plants is a random share of their leafy cores, so
+     they always overlap. Four rows, 95 plants (128 before), each row from
+     its own seed, so the hedges never shift the cover's random stream.
+     Five specimen shrubs stand alone in the meadows behind the side
+     hedges (`CampBiomeHedge.specimens`, from Medium up).
+   - On the software row each hedge plant is an opaque mound in the bush
+     palette (`solidBush`, the `hedge-solid` draw): the leaf cards'
+     cut-out overdraw on 134 bushes near the lens was most of that row's
+     frame (§14.9).
+   - **The flowers**, as built, were drifts seeded straight into the
+     painting's meadows (`flowerAreas`, weighted by area, never on the
+     path) in its pink, white, blue and yellow. Since #4818 the drifts draw
+     nothing (their draws are still spent, so the cover stands where it
+     did) and the Garden grows six single bloom plants in the same beds
+     (`wildFlowers.areas`): tulips, pansies, a rose and a hyacinth, kept
+     off the hedges' whole depth and the specimens (§14.10). The lawn grows
+     clover all through it and white daisy specks as ground cover.
 5. **Scenery** (5): the Gracidea stump on its plateau (hero), the
    plateau's boulders, a boulder at the clearing's edge, two meadow
    boulders.
 6. **Pickups:** `fallen-branch` (194,560, wood) and `tall-grass`
    (212,620, plant fiber), both on the path south of the door.
 7. **Specs:** the biome spec's "the Garden's own world" (hedges on every
-   preset, under the keep-out; flowers only in areas); the pilot lists.
+   preset, under the keep-out; flowers only in areas; since #4818 every
+   hedge line covered end to end, the hedge natural, the specimens from
+   Medium up); the pilot lists.
 8. **e2e:** "walks the Garden in 3D": the real Left arrow from (204,320)
    stops at the west hedge (x in [160,184)), a pickup, J back to 2D.
 
@@ -1862,7 +1909,9 @@ zoomed out, on an otherwise idle box:
 - **The Garden's cost was its hedges.** On a narrow path, 134 leaf-card
   bushes sit close to the lens, and their cut-out overdraw cost about
   6 fps. As opaque mounds (`solidBush`, 80 triangles each) they cost
-  about 1.
+  about 1. (The natural hedges of #4818 are 95 plants, still mounds on
+  that row. The table above predates them and the singles, and was not
+  re-benched for them.)
 - **Not changed:** drawing the sky last, so the depth test skips covered
   pixels, bought nothing on SwiftShader. It was tried and reverted.
 
@@ -1871,7 +1920,8 @@ and night, a turn, zoomed out, and Low and the software row, each beside
 the real 2D camp. The shots are `garden-r*`, `cliff-r*` and `canyon-r*`.
 - **Garden:**
   - r1: the hedges read as beads (fixed with denser, smaller bushes), and
-    the flowers were too sparse (now seeded in the meadows).
+    the flowers were too sparse (now seeded in the meadows). Both were
+    redone in the look review: natural hedges and six singles (§14.10).
   - r2: the path reads as itself between its hedges, with the stump under
     its light and the boulders in the meadows.
   - r3: the software row's mounds.
@@ -1890,10 +1940,287 @@ the real 2D camp. The shots are `garden-r*`, `cliff-r*` and `canyon-r*`.
     rocks all read clear.
 - **Seen, not changed:** the flower model's heads are small and dark
   beside the painting's pastel meadows. That model is shared with the
-  Forest, so it belongs to its own pass.
+  Forest, so it belongs to its own pass. (Gone since: every camp's wild
+  flowers are the bloom models, a few singles a camp, §14.10.)
 
 **Bars every camp is held to** (the owner's): no clipped or floating piece,
 nothing on a path, a door or the yard (the biome spec's footprint check and
 §5.1's scenery rules), no invisible wall (§5.2), the §9 fps bar at Low,
 Medium, High and the software row, accessibility parity (§10), and three
 reviews of the screenshots before anyone is shown them.
+
+### 14.10 The look review: clumps, hedges, single flowers and ground cover (#4818, 2026-11-23 to 25)
+
+The owner's brief (#4818, 2026-11-23): the camps should read as natural
+ground, not as scattered props. Shrubs grow as natural clumps, not single
+bushes spread evenly over the lawn. Wild flowers are a few single plants,
+not a carpet of flower models. Ground foliage is drawn by a shader that
+matches the blade grass, so the ground cover and the lawn read as one
+surface. Each change was its own ticket with before and after pictures at
+the High preset. The review's index, and the whole set of seven camps
+before and after, is `records/handoffs/camp-3d-look/README.md`.
+
+**The bushes and shrubs, as clumps** (`cover.clumps`, `CampBiomeClumps`;
+`camp-3d-clumps.ts`, in the crowns' lazy chunk). A camp no longer scatters
+its `cover.bushes` and `cover.shrubs`. It seeds clumps: each seed at a
+tree's foot, by a rock, on the bank's inner edge, on the camp's rim or at
+the water's edge (`anchors`, weighted per camp), within `within` of the
+camp's edge and at least `gap` from every other seed, so there is open
+ground between clumps. Round each seed stand two to six plants (per camp):
+a big lead plant and smaller ones within `radius`, overlapping but never on
+top of one another, each a palette bush or, `shrubShare` of the time, a
+shrub. A clump that keeps fewer than its minimum is dropped whole, so no
+bush stands alone, and the clumps are ordered nearest the camp first, so a
+setting that draws a share keeps the ones in view. The same ground rules
+hold as for the scatter: wild ground only, off the dirt, the water, a
+river's bed and every keep-out, out of the lens's lane (`viewClear`), and
+nothing within half a walker's sprite of the reached ground. The clumps
+draw from a stream of their own, and the cover stream still spends the old
+bushes' draws, so the ferns and rocks stand where they stood and are only
+thinned (`thin`, by place order).
+
+| Camp | Clumps (at most), plants each | Seeded at | Bushes, shrubs at High, before → after |
+|---|---|---|---|
+| Forest | 36, 2 to 6 | the trees' feet, the rim, the bank's edge | 203 → 75, 101 → 43 |
+| Garden | 22, 2 to 5 | the wood's edge, the plateau's bank | 176 → 119 (the hedges in), 84 → 41 |
+| Cliff | 7, 2 to 3, small and squat (`size` 0.8, `height` 0.6) | the pines, the rocks, the ridge's bank; never toward the drop | 13 → 3, 24 → 7 |
+| Cave Stop | 30, 2 to 6 | the ring's inner edge and its boulders, within 6 units of the camp | 115 → 47, 58 → 24 |
+| Canyon | 14, 2 to 4 | the red rocks and the river's banks (`shore`) | 48 → 8, 41 → 16 |
+| Spring | 38, 2 to 6 | the ledge and the pool's edge (`shore`), the side banks | 122 → 61, 75 → 55 |
+| Snow | 14, 2 to 4 | the drifts and the slopes just off them; the field bare | 47 → 17, 41 → 10 |
+
+The counts are `CampFoliage.counts()` on a new player's yard, with the
+camp's own keep-outs. No preset of any camp draws more meshes, bushes,
+shrubs, ferns or rocks than before. (The built game's own count in a
+start shot differs from these by a few plants either way, the Forest's 68
+bushes and 40 shrubs, the Cliff's 5 and 8: the live camp's keep-outs are
+not exactly the spec's. The review's pictures carry the live counts.)
+
+**The Garden's hedges** are natural hedges now, not rows of one bush; §14.6
+describes them.
+
+**The wild flowers, as a few singles** (`cover.wildFlowers`,
+`CampBiomeWildFlowers`, `scatterWildFlowers`). The procedural flower
+patches are retired: nothing is drawn of them, but their draws from the
+cover stream are still spent (`spendRetiredFlowerDraws`), so every fern,
+bush and rock after them stands where it did. The bloom-model drifts that
+replaced them looked "very ugly and out of place" to the owner, so each
+camp now grows a few single plants of two to four kinds, each at least 3
+units from any other (`CAMP_3D.wildFlowers.spacing`), on the open lawn,
+never in the long grass, off every keep-out, sign and hedge. Medium, High
+and Ultra draw every single (never thinned by density, which dropped a
+camp's only plant of a kind first). Low and the software row draw none and
+fetch none. The budget is 10,000 triangles (`triangleBudget`, the Cliff's
+four singles at 9,068), where it was 300,000 times the density for the
+drifts.
+
+| Camp | Kinds | Plants at High, drifts → singles |
+|---|---|---|
+| Forest | daisy, poppy, bellflower; a lotus on the pond | 191 → 6 |
+| Garden | tulip, pansy, rose, hyacinth, in its beds behind the hedges | 180 → 6 |
+| Spring | hyacinth; lilies on the pool's shore; a lotus on the pool | 145 → 5 |
+| Cliff | windflower, lavender | 84 → 4 |
+| Cave Stop | bellflower, orchid | 25 → 3 |
+| Canyon | sunflower, poppy | 41 → 4 |
+| Snow | none | 0 → 0 |
+
+**The ground foliage, a shader ground cover with the blade lawn**
+(`camp-3d-ground-cover.ts`, its own lazy chunk; every number and each
+camp's row in `config/camp-ground-cover.config.ts`). Two instanced draws of
+leaf cards, built the way the blades are and drawn on the blades' own
+patched Lambert (`camp-3d-field-shader.ts`), so the lights, fog, shadow
+map, back-light, wind and distance fade are the lawn's: a low draw of
+clover rosettes and fallen leaves (12 triangles a plant) and a tall draw of
+small ferns and wildflower specks (30 triangles). The outline of each is
+cut in the fragment shader. It grows off the lawn's own ground reading,
+within its reach and clear of every keep-out, at the lawn's share
+(`grass.share`), so a thinner lawn grows a thinner cover. Each camp grows
+only the kinds its look names (`look.draws` sets how much of each draw):
+
+| Camp | Its ground cover | Plants at High (low / tall draw), triangles |
+|---|---|---|
+| Forest | clover in the lawn, fallen leaves in the wood, small ferns, white, yellow and blue specks | 8,500 / 2,210, 168,300 |
+| Garden | clover all through the lawn (`floor` 0.9), white daisy specks | 8,500 / 884, 128,520 |
+| Spring | clover, white specks only along the pool's edge (`speck.water`) | 7,225 / 274, 94,920 |
+| Cave Stop | moss-dark clover, small ferns at the foot of the walls | 5,950 / 928, 99,240 |
+| Cliff | heather specks over the open lawn, dry lichen lying on it | 2,125 / 1,105, 58,650 |
+| Canyon | straw lying over the open ground (`litter.narrow`), a few yellow specks | 2,720 / 176, 37,920 |
+| Snow | none (no lawn) | none |
+
+Low and the software row draw none on every camp. The draw budget is
+`groundCoverDrawBudget`: two more main draws at Full, none in the shadow
+map or the AO pass, none at Light. The cover and the wild flowers share
+one budget (`camp-3d-ground-cover.spec.ts`): at every preset the cover's
+most plus the flowers' whole 10,000 stays within the drifts' old cap of
+300,000 triangles times the foliage density. The heaviest case, the Forest
+at Ultra, is 198,000 + 10,000 = 208,000 against 300,000, so no camp draws
+more triangles than it did before the review.
+
+**The blade lawn is unchanged** by the review: each camp's blade count in
+the start shot is the same before and after (Forest and Garden 244,800,
+Spring 208,080, Cave Stop 171,360, Cliff 122,400, Canyon 85,952, Snow
+none).
+
+**Pictures.** Every camp's start shot at day and golden hour, before and
+after, and the Garden's and the Forest's farthest zoom, with what each shot
+drew (bushes, shrubs, wild flowers, ground cover, blades), are in the
+review's index, `records/handoffs/camp-3d-look/README.md` ("After"). They are
+SwiftShader pictures from the fleet box, and its list for retaking them on
+a real GPU is there too.
+
+### 14.11 The fidelity pass on the shared systems (#4819, 2026-11-26)
+
+A sibling ticket of #4819 (doc 79), on the Forest as the reference: the
+camp-wide systems brought in step with the yard and scenery models by the
+material audit's numbers (`docs/implementation/3d-look/model-materials.md` and its
+JSON). Each biome's own rows (`camp-biome.config.ts`) are the next ticket's;
+`camp-3d-foliage-albedo.spec.ts` is the band they can be held to. The
+pictures and the measures are in `records/handoffs/camp-3d-look/fidelity.md`.
+
+| system | the audit's number | before | after |
+|---|---|---|---|
+| ground near detail | the ground's color 4 samples a unit; models 360 px a unit and up (phone tier) | grain at 2.3 and 7 cells a unit | a grit octave at 22 cells a unit on every tier, faded where a cell falls under 3 px; the grain moves saturation too; pebbles on bare ground |
+| oak canopies | Forest leafy models: sRGB luminance 0.22–0.39, saturation 0.49–0.86 | 0.36–0.44, 0.50–0.59 | 0.29–0.35, 0.60–0.70 |
+| conifers | the same | 0.38–0.47, 0.44–0.53 | 0.29–0.36, 0.58–0.72 |
+| fern (cover) | `scenery_fern` 0.32, 0.76 | 0.59, 0.42 | 0.35, 0.66 |
+| bushes, shrubs | the same band | 0.28–0.37, 0.54–0.63 | unchanged (already in it) |
+| blades | grass models' saturation 0.75; the ground grass's 0.61–0.65 | 0.49–0.52 over a blade | 0.63–0.66, luminance within 0.02 |
+| foliage rim | the models show none | every silhouette alike, in shade too | a back light: whole with the key behind the plant, `rimFront` 0.4 in front, dimmed in shadow |
+| sky, fog | — | — | unchanged (below) |
+
+- **The ground's luminance is kept.** The ticket names the audit's density
+  and saturation numbers. No model is ground, and the ground's grasses
+  already sit in the models' saturation band (0.61 and 0.65), so the
+  reviewed ground keeps its colors. What darkens the yard pieces against
+  it is doc 79's rank 1 (the toe) and the albedo (#4820).
+- **The trees move in luminance as well,** because they have twins among
+  the models (`scenery_conifer_a` beside a procedural conifer). Each hex is
+  the old one with its chroma about its luminance raised (oaks × 1.22,
+  conifers × 1.42) and its value lowered (× 0.80, × 0.76): every hue and
+  each palette's dark-to-light order stay.
+- **The rim** was light added on every silhouette whatever side the sun or
+  moon stood on, and in shade: the night's blue conifers glowed. It now
+  follows the key as the blades' back light does (`directLight`, already
+  shadowed). At the camp's camera the low golden sun stands behind the wood
+  (about 0.7 of the old rim), the day's high sun nearly overhead (0.45),
+  the moon at the lens's side (0.4). The lake sets its rim to black, so its
+  tufts are untouched.
+- **Sky and fog: measured, not changed.** The camera's pitch keeps the
+  horizon out of every framing, start and farthest zoom, so the sky reaches
+  the picture only in the pond's reflection. The fog starts at
+  `min(26, draw × 0.42)` × the hour's `near` (26 at High, 18.9 at Low, 16
+  at Low's golden hour). From the farthest zoom the north bank's hero models
+  stand about 24 units off, so the fog reaches them only on Low and the
+  software row, and there it fogs the models and the procedural plants by
+  the same chunk. Neither has a gap to close against the models; their
+  colors are the biome rows' and the atmosphere file's.
+- **Cost.** No draw call, program or pass was added (`drawBudget` and
+  `camp-3d-scene.spec.ts` unchanged). The ground's fragment takes one more
+  noise tap near the lens on every tier, and the foliage rim a dot product
+  and a divide. The chunk spec stays under its 175 KB cap.
+
+### 14.12 Each camp's look rows under the shared rig and grade (#4819, 2026-11-26)
+
+The sibling of §14.11 for each biome's own rows (`camp-biome.config.ts`,
+`look.times`): the light tuned so a camp's models, ground and sprites read
+as one place at day, golden hour and night. Judged by numbers, not
+pictures (owner, 2026-11-26). `camp-3d-look-rows.spec.ts` computes them
+and holds them. Two High day frames were taken after, the Canyon's and the
+Garden's (the two camps whose rows changed most), into
+`records/captures/camp-3d-look-rows/`; no before set.
+
+**How it is measured.** Nothing renders. As the night's floor does
+(§14 above, `camp-3d-look.spec.ts`), each surface is three's Lambert from
+the look's real lights, through ACES at the row's exposure and its grade,
+its luminance encoded (0–255):
+
+- the **ground**: the lawn's albedo (grassA and grassB mixed), facing up,
+  taking the whole key;
+- a **model**: the mean albedo of the camp's own `CAMP_SCENERY` models
+  (the material audit's sRGB luminance, piece by piece), lit as a round
+  model seen from the camera at its start (the fill by its visible face's
+  mean normal, the key by `cardPhase`);
+- a **sprite**: the same gray, lit as `cardLight` lights a billboard (the
+  card's normal leaned up 0.6, the key by the same phase).
+
+The hour moves the whole picture; the **relation** is what has to hold.
+The table's "drift" is ln(model ÷ ground) at golden hour and at night
+against the day's, in percent (and the same for the sprite). The Forest is
+the reference (#4852's pass): its sprites fall 10.5% by night, so the band
+is 12% for every camp.
+
+**What was wrong.** A bright floor sits in ACES's shoulder by day and hardly
+darkens by night, while the models stand in its toe and fall with the
+light. So on the Garden, the Cliff and the Canyon, which all carried the
+Forest's day and night rows (the Garden all three), the models dropped 15
+to 20% further behind the ground by night than by day. The Snow's field
+did the same (−12.6%). The Spring went the other way at golden hour: the
+Forest's orange sun darkens a blue-green lawn more than its models, which
+stood out of it by 13%. By day the bright lawns lost a fifth of their
+color in the shoulder (saturation 0.79 to 0.81 of their own, the Forest
+0.92), and under the moon the Canyon's straw kept 0.43 of its color.
+
+| camp | exposure, day / golden / night | lawn by day (0–255) | drift at golden, model / sprite | drift at night, model / sprite | lawn's color, day / night | house at night |
+|---|---|---|---|---|---|---|
+| Forest | 1.0 / 1.12 / 1.25 (unchanged) | 172.8 | +6.0 / +7.7 | −8.5 / −10.5 | 0.92 / 0.75 | 63.4 |
+| Cave Stop | unchanged | 165.0 | +7.6 / +9.2 → +6.4 / +9.0 | −2.8 / −6.9 → −3.9 / −7.1 | 0.88 / 0.88 | 63.3 |
+| Spring | unchanged | 155.9 | +10.3 / **+13.3** → +5.9 / +9.6 | +2.4 / −2.7 → +1.0 / −2.9 | 0.95 / 1.29 | 63.9 |
+| Snow | 0.82 → **0.78** / 0.92 / 1.2 | 205.8 → 203.3 | −2.5 / −0.1 → −0.4 / +1.9 | **−12.6** / **−12.2** → −10.5 / −10.2 | (white) | 62.6 |
+| Garden | 1.0 → **0.9** / 1.12 / 1.25 → **1.3** | 192.2 → 186.1 | 0.0 / +1.9 → +5.5 / +7.3 | **−14.7** / **−16.5** → −4.2 / −9.1 | 0.80 → 0.84 / 0.65 → 0.63 | 63.4 → 66.0 |
+| Cliff | 1.0 → **0.9** / 1.12 / 1.25 → **1.3** | 198.2 → 192.4 | −2.4 / +0.1 → +1.1 / +4.7 | **−15.0** / **−16.3** → −7.0 / −9.9 | 0.79 → 0.84 / 0.63 → 0.62 | 63.3 → 65.9 |
+| Canyon | 1.0 → **0.86** / 1.12 / 1.25 → **1.3** | 202.1 → 194.2 | −2.5 / −0.8 → +5.2 / +7.1 | **−18.3** / **−19.8** → −4.8 / −9.5 | 0.81 → 0.88 / **0.43** → 0.52 | 63.3 → 67.7 |
+
+Bold is outside the spec's bands (12% of drift, a lawn under 200 with over
+0.82 of its color by day and at least half under the moon). The house is
+the night's floor model (mid-gray roof and darkest wall, 60–90).
+
+**What changed, camp by camp.**
+
+- **Garden** (its own rows now, the Forest's golden hour kept): day
+  exposure 0.9 and a green bounce off the lawn (`hemiGround` 0x8a8c58 for
+  the Forest's brown 0x9a8560); night exposure 1.3 and a moonlit lawn's
+  bounce (0x5a6c7a).
+- **Cliff:** day exposure 0.9 and a sand-and-lawn bounce (0xa29470); night
+  exposure 1.3 and bounce 0x60687a. Its grades unchanged.
+- **Canyon:** day exposure 0.86 (the brightest floor) and a sandstone
+  bounce (0xa8885c); at night exposure 1.3, a less blue moon (0xaab8f4)
+  and sky (0x7488c4) over a warm dusty bounce (0x6c6a7a), and the night's
+  grade saturation 0.88 → 0.96, so the straw keeps its color. The moonlight on
+  the ground is still 2.5 times as blue as red (the Forest's 3.2, the
+  spec's floor 1.5).
+- **Snow:** day exposure 0.82 → 0.78, nothing else. Its night has no
+  room: a brighter bounce or exposure takes its dusk past three quarters of
+  golden hour's light (`camp-3d-biome.spec.ts`), and trading sky for bounce
+  or moon for fill darkens the models faster than the field in the toe.
+  Holding the day lower is the lever left, and it keeps more of the
+  field's shading, which is what its exposure was for.
+- **Spring:** golden sun 0xffad62 → 0xffc286 (a paler gold, the mist's),
+  and the day's bounce 0x4e6a5c → 0x5c7a68.
+- **Cave Stop:** the day's bounce 0x6e6a58 → 0x7a7660 (a little lighter,
+  still darker than the Forest's). It was in band; this evens its golden
+  hour against its day.
+- **Forest:** unchanged, the reference (`look.times` is still
+  `CAMP_3D.look.times`, held by the spec).
+
+**Measured, not changed.**
+
+- **By day the three bright camps' models stand a little darker against
+  their ground** (model ÷ ground: Garden 0.299 → 0.283, Cliff 0.389 →
+  0.376, Canyon 0.293 → 0.271), the price of a lawn that keeps its
+  color. All three stay at or above the Forest's 0.285.
+- **The night's floor** holds everywhere (every house 62.6 to 67.7; the
+  three opened nights rose 2.6 to 4.4). Dusk stays deeper than the night
+  by more than 3 and under three quarters of golden hour's light in every
+  camp.
+- **Fog:** §14.11's reading stands: the fog reaches the models only from
+  the farthest zoom on Low and the software row, and there it fogs models
+  and plants alike. No row's fog changed.
+- **Rim:** no row's rim changed. Since #4852 the rim follows the key and
+  its shadow, so it moves with the sun and moon these rows set; the numbers
+  above are surface means, which the rim, a silhouette's edge, does not
+  reach.
+- **Cost:** none. Every change is a uniform or a light's value; no draw,
+  program or pass.
+- `camp-3d-look-recorded.json` was re-recorded: the Forest is bit for bit
+  the same, and in each other camp only the keys its rows set moved, with
+  `meanLight`, which follows them.

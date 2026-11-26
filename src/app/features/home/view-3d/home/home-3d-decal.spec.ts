@@ -119,7 +119,8 @@ describe('a floor piece in the room (#4720 fault 1)', () => {
             for (const key of ['magFilter', 'minFilter', 'generateMipmaps', 'anisotropy'] as const) expect(map[key], key).toBe(boards[key]);
             // Premultiplied, so a mip level never averages a cut-out texel's black into the edge.
             expect(map.premultiplyAlpha).toBe(true);
-            expect(r.surfaceSampling()).toMatchObject({ decals: 1, decalAnisotropy: r.surfaceSampling().anisotropy });
+            // Two copies: the rug's and the painting's, a wall panel sampled by the same rule (`home-3d-panel.spec.ts`).
+            expect(r.surfaceSampling()).toMatchObject({ decals: 2, decalAnisotropy: r.surfaceSampling().anisotropy });
         } finally {
             r.dispose();
         }
@@ -202,7 +203,8 @@ describe('a floor piece in the room (#4720 fault 1)', () => {
             expect(copyDisposed).toHaveBeenCalledOnce();
             expect(aoDisposed).not.toHaveBeenCalled();
             expect(sourceDisposed).not.toHaveBeenCalled();
-            expect(r.surfaceSampling().decals).toBe(0);
+            // The painting's panel keeps its own.
+            expect(r.surfaceSampling().decals).toBe(1);
         } finally {
             r.dispose();
         }
@@ -224,23 +226,6 @@ describe('a floor piece in the room (#4720 fault 1)', () => {
             expect(isCrispDecal(blanket.material)).toBe(true);
             // Flat grass carries no occlusion map, so neither does the blanket on it.
             expect(blanket.material.aoMap).toBeNull();
-        } finally {
-            r.dispose();
-        }
-    });
-
-    it('leaves a wall picture as it was: the registry\'s own picture, flat, no shadow map (ticket 5\'s)', async () => {
-        const r = room();
-        try {
-            await settle();
-            const painting = meshOf(r, PAINTING.instanceId);
-            expect(painting.name.startsWith('home-3d-wall')).toBe(true);
-            expect(isCrispDecal(painting.material)).toBe(false);
-            expect(painting.material.map!.magFilter).toBe(THREE.NearestFilter);
-            expect(painting.material.map!.premultiplyAlpha).toBe(false);
-            expect(painting.receiveShadow).toBe(false);
-            expect(painting.castShadow).toBe(false);
-            expect(painting.geometry).toBeInstanceOf(THREE.PlaneGeometry);
         } finally {
             r.dispose();
         }

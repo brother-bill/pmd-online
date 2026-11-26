@@ -1,10 +1,11 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import type { MinecraftAccountLinkState } from '@singularity/contracts';
-import { MinecraftAccountLinkService } from '@singularity/contracts/angular';
+import { minecraftAccountLink, type MinecraftAccountLinkState } from '@singularity/pmd-contracts';
 import { copyText } from '@singularity/ngx-ui';
 import { MINECRAFT_LINK } from '../../../shared/config/balance.config';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
+import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -68,8 +69,8 @@ type Outcome = Answer | 'offline' | 'no-session' | 'stale';
  *    offers a new code instead.
  *
  * Provided by the row component, not in root: the code is component-owned.
- * Through the generated client (`MinecraftAccountLinkService`, `pmdCall`),
- * with the game's cookie session. api-time answers every route here with
+ * Through pmd-contracts' route definitions (`minecraftAccountLink`, sent by
+ * `pmdRouteSend` through `pmdCall`), with the game's cookie session. api-time answers every route here with
  * `Cache-Control: no-store`, so the poll needs no cache mode of its own
  * (an XHR could not set one). The bearer build bound the challenge to a
  * hash of its access token and asked for one with the challenge's life still on it;
@@ -82,7 +83,7 @@ export class MinecraftLinkStore {
     private readonly auth = inject(PmdAuthService);
     private readonly document = inject(DOCUMENT);
     private readonly crashReports = inject(CrashReportService);
-    private readonly links = inject(MinecraftAccountLinkService);
+    private readonly http = inject(HttpClient);
 
     /** Bumped to disown every request in flight (account switch, a write, the dialog closing). */
     private generation = 0;
@@ -145,7 +146,7 @@ export class MinecraftLinkStore {
         this.stopPoll();
         this.reading = true;
         this.failed.set(false);
-        this.send(context => this.links.getMinecraftAccountLink('response', false, { context })).then(outcome => {
+        this.send(pmdRouteSend(this.http, minecraftAccountLink.getMinecraftAccountLink, {})).then(outcome => {
             if (outcome === 'stale') return;
             this.settle(outcome, false, body => {
                 const state = parseMinecraftLinkState(body);
@@ -165,11 +166,9 @@ export class MinecraftLinkStore {
         this.dropChallenge();
         // A UUID in any secure context; outside one the `__Host-` cookie
         // cannot be set either, and the server's 400 reads as unavailable.
-        const minecraftAccountLinkStartRequest = { idempotencyKey: mintId() };
-        const outcome = await this.send(context =>
-            this.links.startMinecraftAccountLinkChallenge(
-                { minecraftAccountLinkStartRequest }, 'response', false, { context },
-            ),
+        const body = { idempotencyKey: mintId() };
+        const outcome = await this.send(
+            pmdRouteSend(this.http, minecraftAccountLink.startMinecraftAccountLinkChallenge, { body }),
         );
         if (outcome === 'stale') return false;
         let started = false;
@@ -202,7 +201,7 @@ export class MinecraftLinkStore {
         this.beginWrite();
         this.dropChallenge();
         await this.write(
-            context => this.links.cancelMinecraftAccountLinkChallenge('response', false, { context }),
+            pmdRouteSend(this.http, minecraftAccountLink.cancelMinecraftAccountLinkChallenge, {}),
             'cancelled',
         );
     }
@@ -214,23 +213,15 @@ export class MinecraftLinkStore {
         const pending = challenge?.pendingConfirmation;
         if (!challenge || !pending) return;
         this.beginWrite();
-        const minecraftAccountLinkConfirmRequest = {
-            challengeId: challenge.challengeId,
-            confirmationId: pending.confirmationId,
-        };
-        await this.write(
-            context => this.links.confirmMinecraftAccountLink(
-                { minecraftAccountLinkConfirmRequest }, 'response', false, { context },
-            ),
-            'linked',
-        );
+        const body = { challengeId: challenge.challengeId, confirmationId: pending.confirmationId };
+        await this.write(pmdRouteSend(this.http, minecraftAccountLink.confirmMinecraftAccountLink, { body }), 'linked');
     }
 
     /** Remove the link. The row asks "are you sure" first. */
     async unlink(): Promise<void> {
         if (this.phase() !== 'linked' || this.blocked()) return;
         this.beginWrite();
-        await this.write(context => this.links.unlinkMinecraftAccount('response', false, { context }), 'unlinked');
+        await this.write(pmdRouteSend(this.http, minecraftAccountLink.unlinkMinecraftAccount, {}), 'unlinked');
     }
 
     async copy(): Promise<void> {
@@ -264,7 +255,7 @@ export class MinecraftLinkStore {
     }
 
     /**
-     * One call through the generated client, bounded by
+     * One call to an account-link route, bounded by
      * `MINECRAFT_LINK.requestTimeoutMs` over the whole call, the session
      * renewal after a 401 included. An answer to a request this store has
      * disowned meanwhile is `stale`, whatever it says.

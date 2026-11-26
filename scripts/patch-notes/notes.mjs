@@ -123,7 +123,7 @@ export function checkNote(file, { fields, body }) {
                 `date ${fields.date} does not match the tag's ${tag[1]}-${tag[2]}-${tag[3]}`,
             );
         }
-        // pmd-online's history was rewritten on 2026-10-17 (docs/reference/history-scrub): every sha
+        // pmd-online's history was rewritten on 2026-10-17 (records/reference/history-scrub): every sha
         // changed but the tags kept their names, so a monthly tag's sha7 names the commit as it was.
         const named = fields.sha7Source === 'singularity' ? fields.singularitySha : (fields.pmdShaBeforeScrub ?? fields.pmdSha);
         if (typeof named === 'string' && named.slice(0, 7) !== tag[4]) {

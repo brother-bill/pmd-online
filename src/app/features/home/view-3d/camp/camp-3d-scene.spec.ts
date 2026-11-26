@@ -5,6 +5,9 @@ import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource } from '../
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
+import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
+import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { CAMP_GROUND_COVER_ROWS, groundCoverDrawBudget, type CampGroundCoverRow } from '../../config/camp-ground-cover.config';
 import { campPickupsFor } from '../../../../shared/config/camp/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../../../shared/config/home.config';
@@ -26,12 +29,18 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
+import { camp3dEditorDistance } from './camp-3d-editor';
+import * as Camp3dVfxChunk from './camp-3d-vfx';
+import * as Camp3dFallsChunk from './camp-3d-falls';
+import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type { CardRimUniforms } from './camp-3d-materials';
-import { Camp3dScene, camp3dEditorDistance, type Camp3dSceneOptions } from './camp-3d-scene';
+import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { CAMP_CROWNS } from './camp-3d-crowns';
+import { STAGE_GRADE, STAGE_GRADE_UNIFORM } from '../../../../shared/lib/three/stage-grade';
 
 /** A post chain with no GPU: what the scene asked of it. */
 function fakePost() {
@@ -97,6 +106,21 @@ class HeadlessCamp3dScene extends Camp3dScene {
 
     /** The editor's chunk, already here: the editor's specs read its layer at once. */
     protected override editorChunk: typeof Camp3dEditorChunk | null = Camp3dEditorChunk;
+
+    /** The effects chunk, the module itself: no lazy load a spec could leave in flight. A spec awaits `vfxSettled`. */
+    protected override loadVfx(): Promise<typeof Camp3dVfxChunk> {
+        return Promise.resolve(Camp3dVfxChunk);
+    }
+
+    /** The Spring's falls, the module itself, for the same reason. A spec awaits `fallsSettled`. */
+    protected override loadFalls(): Promise<typeof Camp3dFallsChunk> {
+        return Promise.resolve(Camp3dFallsChunk);
+    }
+
+    /** The Snow's snowfall, the module itself, for the same reason. A spec awaits `snowfallSettled`. */
+    protected override loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
+        return Promise.resolve(Camp3dSnowfallChunk);
+    }
 }
 
 /** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
@@ -228,6 +252,7 @@ function build(over: Partial<Camp3dSceneOptions> & { yard?: RoomLayout | null; f
     const options: Camp3dSceneOptions = {
         source,
         field: campTestField(),
+        crowns: CAMP_CROWNS,
         resolveAssetUrl: path => path,
         sheets,
         defs,
@@ -262,7 +287,8 @@ describe('Camp3dScene — build and dispose', () => {
         expect(scene.counts()).toMatchObject({ pieces: 16, house: true, sign: true, pickups: 0, models: 0, actors: 3, actorsShown: 3 });
         expect(scene.counts().foliage.nearTrees).toBeGreaterThan(0);
         const gpu = HeadlessCamp3dScene.gpu;
-        expect(gpu.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+        // The rig's graded curve (`stage-grade.ts`): ACES and the time of day's grade.
+        expect(gpu.toneMapping).toBe(THREE.CustomToneMapping);
         expect(scene.timeOfDay).toBe('golden');
         expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.golden.exposure);
         expect(three.fog).toBeInstanceOf(THREE.Fog);
@@ -337,7 +363,7 @@ describe('Camp3dScene — build and dispose', () => {
         const canvas = document.createElement('canvas');
         const onContextLost = vi.fn();
         const scene = new HeadlessCamp3dScene(canvas, {
-            source: { facts: () => facts(), frame: plotFrame }, field: campTestField(), resolveAssetUrl: path => path,
+            source: { facts: () => facts(), frame: plotFrame }, field: campTestField(), crowns: CAMP_CROWNS, resolveAssetUrl: path => path,
             sheets, defs, onContextLost, onFrameError: vi.fn(), ...SLIVER,
         });
         const event = new Event('webglcontextlost', { cancelable: true });
@@ -414,9 +440,15 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader', async () => {
-        const { scene, options } = build();
+    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
+        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
+        let x = 26;
+        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 1);
+        expect(scene.stageCamera.inOpening).toBe(true);
+        x = 28;
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -429,6 +461,40 @@ describe('Camp3dScene — on the heightfield', () => {
         expect((lens.z - feet.z) / Math.sin(pitch)).toBeCloseTo(up, 6);
         expect(up).toBeGreaterThanOrEqual(CAMP_3D.cameraClear.arm.minLength - 1e-6);
         expect(up).toBeLessThanOrEqual(startDistance + 1e-6);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
+    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
+        const { scene, options } = build();
+        await run(scene, 3);
+        const camera = scene.stageCamera;
+        expect(camera.inOpening).toBe(true);
+        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
+        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+        // Between the leader and the house, not on the leader.
+        const feet = options.field.toWorld(28, 300);
+        const door = options.field.toWorld(144, 136);
+        expect(camera.pivot.x).toBeGreaterThan(feet.x);
+        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        scene.dispose();
+    });
+
+    it('has no cut where there is no home to show', async () => {
+        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
+        await run(scene, 3);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        scene.dispose();
+    });
+
+    it('hands back to the follow on a zoom, as on a step', async () => {
+        const { scene } = build();
+        await run(scene, 2);
+        const shot = scene.stageCamera.step(0, null).dist;
+        scene.stageCamera.zoomStep(1);
+        expect(scene.stageCamera.inOpening).toBe(false);
+        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
         scene.dispose();
     });
 });
@@ -485,8 +551,8 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         };
         const { scene, three } = build({ yard: many, graphics: graphicsPreset('low') });
         await run(scene);
-        // Thirty-six pieces and the road sign.
-        expect(scene.counts().shadows).toBe(37);
+        // Thirty-six pieces, the house and the road sign (#4819).
+        expect(scene.counts().shadows).toBe(38);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
         expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls);
         scene.dispose();
@@ -611,14 +677,28 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await run(scene);
         // Every slot's answer in: a placeholder waits out of the scene until then.
         await scene.propsSettled();
-        // …and the Forest's blades, their own chunk.
+        // …and the Forest's blades and its ground cover, their own chunks.
         await scene.grassSettled();
         const counts = scene.counts();
         expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
+        // Every standing thing's contact shadow is ONE instanced draw (#4819): 15 blobs, the yard's
+        // ten standing pieces (its two flower beds lie on the ground), the house, the road sign and
+        // the three pickups.
+        const blobDraws = three.getObjectsByProperty('name', 'camp-3d-shadows');
+        expect(blobDraws).toHaveLength(1);
+        expect(blobDraws[0]).toBeInstanceOf(THREE.InstancedMesh);
+        expect(counts.shadows).toBe((blobDraws[0] as THREE.InstancedMesh).count);
+        expect(counts.shadows).toBe(15);
+        expect(fullest.placed.filter(piece => piece.layer === 'object')).toHaveLength(10);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
         for (const quality of ['full', 'light'] as const) {
             scene.setGraphics(graphicsForQuality(quality));
-            expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual(CAMP_3D.drawBudget[quality]);
+            // The Forest grows the ground cover (`CAMP_GROUND_COVER_ROWS`): its own budget on top.
+            const budget = CAMP_3D.drawBudget[quality];
+            const cover = groundCoverDrawBudget[quality];
+            expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual({
+                main: budget.main + cover.main, shadow: budget.shadow + cover.shadow, ao: budget.ao + cover.ao,
+            });
         }
         scene.dispose();
     });
@@ -641,8 +721,9 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             await vi.waitFor(() => expect(scene.counts().scenery).toEqual({ placed: 30, shown: shown[quality], models: 30, kinds: 15 }));
             const budget = CAMP_3D.drawBudget[quality];
             const scenery = CAMP_3D.sceneryDrawBudget[quality];
+            const cover = groundCoverDrawBudget[quality];
             expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual({
-                main: budget.main + scenery.main, shadow: budget.shadow + scenery.shadow, ao: budget.ao + scenery.ao,
+                main: budget.main + scenery.main + cover.main, shadow: budget.shadow + scenery.shadow + cover.shadow, ao: budget.ao + scenery.ao + cover.ao,
             });
         }
         // One call a kind, never one a piece.
@@ -693,6 +774,102 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
+    it('keeps a fire\'s effects to their own budget on top once their chunk lands: three draws at Full (flame, embers, smoke), none at Light', async () => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        // Motion on: reduced motion shows the flames alone (`camp-3d-vfx.spec.ts`).
+        const { scene, three } = build({ yard, graphics: graphicsForQuality('full'), reducedMotion: false });
+        await run(scene);
+        await scene.vfxSettled();
+        expect(scene.counts().fires).toBe(1);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            const settings = graphicsForQuality(quality);
+            scene.setGraphics(settings);
+            const fire = { main: 0, shadow: 0, ao: 0 };
+            three.getObjectByName('camp-3d-fire')!.traverseVisible(object => {
+                // Every draw under the fire but its glow (a sprite, the camp chunk's): the flame's mesh and the points.
+                if (!(object instanceof THREE.Points || object instanceof THREE.Mesh)) return;
+                fire.main++;
+                if (settings.shadowMapSize > 0 && object.castShadow) fire.shadow++;
+                if (settings.ambientOcclusion && !hidden.includes(object)) fire.ao++;
+            });
+            expect(fire, quality).toEqual(CAMP_3D_VFX.drawBudget[quality]);
+        }
+        scene.dispose();
+    });
+
+    it('keeps the chimney\'s smoke to its own budget on top once the chunk lands: one draw at Full on a house with a flue, none at Light', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [] };
+        const tent = { structure: 'tent' as const, intended: 'tent_phanpy' as const, sheet: 'Tent.Flip', w: 80, h: 80, door: { x: 144, y: 136 } };
+        const { scene, three } = build({
+            source: { facts: () => ({ ...facts(yard), house: tent }), frame: plotFrame },
+            graphics: graphicsForQuality('full'),
+            reducedMotion: false,
+            models: { registry: registryWith('house_tent_phanpy'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await scene.propsSettled();
+        await scene.vfxSettled();
+        tick!(16 * 4);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            const settings = graphicsForQuality(quality);
+            scene.setGraphics(settings);
+            tick!(16 * 5);
+            const chimney = { main: 0, shadow: 0, ao: 0 };
+            three.getObjectByName('camp-3d-chimney-smoke')!.traverseVisible(object => {
+                if (!(object instanceof THREE.Mesh)) return;
+                chimney.main++;
+                if (settings.shadowMapSize > 0 && object.castShadow) chimney.shadow++;
+                if (settings.ambientOcclusion && !hidden.includes(object)) chimney.ao++;
+            });
+            expect(chimney, quality).toEqual(CAMP_3D_VFX.drawBudget.chimney[quality]);
+        }
+        scene.dispose();
+    });
+
+    it('asks for no effects chunk on Low or the software row; the first setting that lights the fire asks once', async () => {
+        const load = vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadVfx(): Promise<unknown> }, 'loadVfx');
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.vfxSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-fire-flames')).toBeUndefined();
+        scene.setGraphics(graphicsPreset('medium'));
+        scene.setGraphics(graphicsPreset('high'));
+        await scene.vfxSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(three.getObjectByName('camp-3d-fire-flames')).toBeDefined();
+        scene.dispose();
+    });
+
+    it('stands a fire\'s light and glow at once, and its particles join it when the chunk lands without recompiling a lit program', async () => {
+        let land: (chunk: typeof Camp3dVfxChunk) => void = () => undefined;
+        vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadVfx(): Promise<unknown> }, 'loadVfx')
+            .mockImplementation(() => new Promise(resolve => { land = resolve; }));
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('explorer_campfire_set', 2, 3)] };
+        const { scene, three } = build({ yard, graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        const fire = three.getObjectByName('camp-3d-fire')!;
+        expect(fire.children.some(child => child instanceof THREE.PointLight && child.visible)).toBe(true);
+        expect(fire.getObjectByName('camp-3d-fire-glow')).toBeDefined();
+        expect(fire.getObjectByName('camp-3d-fire-flames')).toBeUndefined();
+        const lights = pointLightCount(three);
+        const ground = three.getObjectByName('camp-3d-ground') as THREE.Mesh;
+        const version = (ground.material as THREE.Material).version;
+        land(Camp3dVfxChunk);
+        await scene.vfxSettled();
+        tick!(64);
+        expect(fire.getObjectByName('camp-3d-fire-flames')!.visible).toBe(true);
+        // No light came with the chunk, so no lit program was built again.
+        expect(pointLightCount(three)).toEqual(lights);
+        expect((ground.material as THREE.Material).version).toBe(version);
+        scene.dispose();
+    });
+
     it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
@@ -702,7 +879,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         await scene.grassSettled();
         // The Forest's lawn is single blades (owner 2026-11-23): the blades and their short under-layer, where its tufts were one draw a variant.
         const grass = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
-        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+        // …and beside them the Forest's ground cover (`CampCoveredLawn`), its own two draws.
+        expect(grass.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
         expect(scene.counts().grass).toBeGreaterThan(0);
         expect(grass.every(mesh => mesh.visible)).toBe(true);
         // Casting nothing into the shadow map, and kept from the AO pass.
@@ -755,12 +933,183 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         load.mockRestore();
     });
 
+    it('grows the Forest\'s ground cover beside the lawn on Full only: two draws, casting nothing, kept from AO, counted apart', async () => {
+        const { scene, three } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 1);
+        await scene.grassSettled();
+        // No lawn, no cover: nothing asked for, nothing counted.
+        expect(scene.counts().groundCover).toBeUndefined();
+        scene.setGraphics(graphicsForQuality('full'));
+        await scene.grassSettled();
+        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        const cover = lawn.filter(mesh => mesh.name.startsWith('camp-3d-ground-cover:'));
+        expect(cover.map(mesh => mesh.name)).toEqual(['camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
+        expect(cover.every(mesh => mesh.visible)).toBe(true);
+        const counts = scene.counts();
+        expect(counts.groundCover).toBeGreaterThan(0);
+        // The lawn's count is the blades' alone: each cover draw's plants are its own.
+        const blades = lawn.filter(mesh => mesh.name.startsWith('camp-3d-grass:'));
+        const drawn = (meshes: THREE.Mesh[]) => meshes.reduce((sum, mesh) => sum + (mesh.visible ? (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount : 0), 0);
+        expect([counts.grass, counts.groundCover]).toEqual([drawn(blades), drawn(cover)]);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const mesh of cover) {
+            expect(mesh.castShadow).toBe(false);
+            expect(hidden).toContain(mesh);
+        }
+        scene.setGraphics(graphicsForQuality('light'));
+        expect([scene.counts().groundCover, cover.some(mesh => mesh.visible)]).toEqual([0, false]);
+        scene.dispose();
+    });
+
+    it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
+        // Every camp with a lawn grows it now (the Snow, the one row off, has no lawn), so the Garden's row is turned off for this case.
+        const rows = CAMP_GROUND_COVER_ROWS as Record<string, CampGroundCoverRow>;
+        const garden = rows['garden'];
+        rows['garden'] = { on: false };
+        try {
+            const { scene, three } = build({
+                graphics: graphicsForQuality('full'),
+                source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
+            });
+            await run(scene, 1);
+            await scene.grassSettled();
+            expect((three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[]).map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under']);
+            expect(scene.counts().grass).toBeGreaterThan(0);
+            expect(scene.counts().groundCover).toBeUndefined();
+            scene.dispose();
+        } finally {
+            rows['garden'] = garden;
+        }
+    });
+
+    it('grows the Garden\'s own ground cover beside its lawn: its look\'s clover and specks, no litter or ferns', async () => {
+        const { scene, three } = build({
+            graphics: graphicsForQuality('full'),
+            source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
+        });
+        await run(scene, 1);
+        await scene.grassSettled();
+        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
+        expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
+        expect(scene.counts().groundCover).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
     it('never turns the shadow map on at Light, and Light never loads the post chain', async () => {
         const { scene } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 2);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(false);
         expect(scene.currentGraphics.shadowMapSize).toBe(0);
         expect(HeadlessCamp3dScene.post.render).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
+    const snow = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'snow' as const }), frame: () => ({ ...plotFrame(), terrainId: 'snow' as const }) },
+    };
+    const loadSnowfall = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadSnowfall(): Promise<unknown> }, 'loadSnowfall');
+
+    it('asks for the snowfall once on the Snow, and it falls under the light, setting and viewport standing when it lands', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build({ ...snow, graphics: graphicsPreset('high') });
+        await scene.snowfallSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        const points = three.getObjectByName('camp-3d-snowfall') as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        expect(points).toBeDefined();
+        await run(scene, 1);
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.setTimeOfDay('night');
+        scene.setGraphics(graphicsPreset('low'));
+        expect(scene.counts().snowflakes).toBeGreaterThan(0);
+        scene.dispose();
+    });
+
+    it('asks for none on a camp without snow', async () => {
+        const load = loadSnowfall();
+        const { scene, three } = build();
+        await scene.snowfallSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+
+    it('leaves the camp without snow, and standing, when the chunk fails', async () => {
+        loadSnowfall().mockRejectedValueOnce(new Error('offline'));
+        const { scene, three } = build(snow);
+        await scene.snowfallSettled();
+        await run(scene, 1);
+        expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
+        expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the Spring\'s falls', () => {
+    const spring = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'spring' as const }), frame: () => ({ ...plotFrame(), terrainId: 'spring' as const }) },
+    };
+    const loadFalls = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadFalls(): Promise<unknown> }, 'loadFalls');
+
+    it('asks for no falls chunk on Low or the software row; the first setting that draws them asks once', async () => {
+        const load = loadFalls();
+        const { scene, three } = build({ ...spring, graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        scene.setGraphics(graphicsPreset('software'));
+        await scene.fallsSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-falls')).toBeUndefined();
+        scene.setGraphics(graphicsPreset('medium'));
+        scene.setGraphics(graphicsPreset('high'));
+        await scene.fallsSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(three.getObjectByName('camp-3d-falls')).toBeDefined();
+        scene.dispose();
+    });
+
+    it('asks for none on a camp with no ledge, at any setting', async () => {
+        const load = loadFalls();
+        const { scene } = build({ graphics: graphicsPreset('ultra') });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        expect(load).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+
+    it('draws them only while the ledge model stands and the setting allows: two draws, no shadow, none seen by GTAO', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const { scene, three } = build({
+            ...spring,
+            graphics: graphicsPreset('high'),
+            models: { registry: registryWith('scenery_spring_ledge'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        const group = three.getObjectByName('camp-3d-falls')!;
+        await vi.waitFor(() => expect(scene.counts().scenery.models).toBeGreaterThan(0));
+        expect(group.visible).toBe(true);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        const settings = graphicsPreset('high');
+        expect(passes(group as THREE.Scene, hidden, settings)).toEqual({ main: 2, shadow: 0, ao: 0 });
+        // The scene's clock: still under reduced motion (the spec's default).
+        tick!(5000);
+        for (const mesh of group.children as THREE.Mesh[]) expect((mesh.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(0);
+        scene.setReducedMotion(false);
+        tick!(6000);
+        for (const mesh of group.children as THREE.Mesh[]) expect((mesh.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(6);
+        scene.setGraphics(graphicsPreset('low'));
+        expect(group.visible).toBe(false);
+        scene.dispose();
+        expect(group.parent).toBeNull();
+    });
+
+    it('hides them while the ledge has no model: never a fall over bare ground', async () => {
+        const { scene, three } = build({ ...spring, graphics: graphicsPreset('high'), models: { registry: registryWith(), misses: new Set() } });
+        await run(scene, 1);
+        await scene.fallsSettled();
+        expect(three.getObjectByName('camp-3d-falls')!.visible).toBe(false);
         scene.dispose();
     });
 });
@@ -774,7 +1123,9 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
         const fog = three.fog as THREE.Fog;
-        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42), 130 * 1.1]);
+        // The biome's fog at the draw distance, drawn in to golden hour's haze (the camp's default time).
+        const { near, far } = campAtmosphere('forest').golden;
+        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42) * near, 130 * 1.1 * far]);
         const ultra = scene.counts();
         expect(ultra.grass).toBeGreaterThan(0);
 
@@ -785,7 +1136,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));
-        expect([fog.near, fog.far]).toEqual([45 * 0.42, 45 * 1.1]);
+        expect([fog.near, fog.far]).toEqual([45 * 0.42 * near, 45 * 1.1 * far]);
         const low = scene.counts();
         expect(low.foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.35));
         expect(low.foliage.nearTrees + low.foliage.farTrees).toBeLessThanOrEqual(ultra.foliage.nearTrees + ultra.foliage.farTrees);
@@ -805,6 +1156,23 @@ describe('Camp3dScene — video settings (#3531)', () => {
         // The software row rebuilds the ground; the new one comes up at its own tier's level.
         scene.setGraphics(graphicsPreset('software'));
         expect(detail()).toBe(1);
+        scene.dispose();
+    });
+
+    it('draws the water\'s camp-scale detail from Medium up, live, and keeps Low and the software row at today\'s cost', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        const detailed = () => {
+            const pond = three.getObjectByName('camp-3d-pond') as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+            return 'CAMP_WATER_DETAIL' in pond.material.defines;
+        };
+        expect(detailed()).toBe(false);
+        for (const preset of ['medium', 'high', 'ultra'] as const) {
+            scene.setGraphics(graphicsPreset(preset));
+            expect(detailed(), preset).toBe(true);
+        }
+        scene.setGraphics(graphicsPreset('software'));
+        expect(detailed()).toBe(false);
         scene.dispose();
     });
 
@@ -885,6 +1253,29 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('grades every program it draws by the time of day: each ShaderMaterial includes the tone curve and reads the one grade', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('high'), yard: fullestYard(), frame: fullestFrame });
+        await run(scene, 3);
+        const programs: string[] = [];
+        three.traverse(node => {
+            const materials = ([] as THREE.Material[]).concat((node as THREE.Mesh).material ?? []);
+            for (const material of materials) {
+                const shader = material as THREE.ShaderMaterial;
+                if (!shader.isShaderMaterial) continue;
+                // The hover outline is a UI mark, kept out of the picture's light and its grade (doc 79 §7).
+                if (node.name.startsWith('object-outline')) continue;
+                programs.push(node.name);
+                expect(shader.fragmentShader, node.name).toContain('#include <tonemapping_fragment>');
+                expect(shader.uniforms[STAGE_GRADE_UNIFORM]?.value, node.name).toBe(STAGE_GRADE);
+                expect(shader.toneMapped, node.name).toBe(true);
+            }
+        });
+        // The sky, the pond, the billboards and the fire at the least.
+        expect(programs).toEqual(expect.arrayContaining(['camp-3d-sky', 'camp-3d-pond']));
+        expect(programs.length).toBeGreaterThan(3);
+        scene.dispose();
+    });
+
     it('never loads the post chain at Low', async () => {
         const { scene } = build({ graphics: graphicsPreset('low') });
         const load = vi.spyOn(scene as unknown as { loadPost(): Promise<CampPost> }, 'loadPost');
@@ -960,7 +1351,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
 });
 
 describe('Camp3dScene — the look', () => {
-    it('changes the light, the exposure, the sprites\' tint and the baked billboards with the time of day', async () => {
+    it('changes the light, the exposure, the grade and the baked billboards with the time of day', async () => {
         const { scene, three } = build();
         await run(scene, 1);
         const gpu = HeadlessCamp3dScene.gpu;
@@ -970,10 +1361,12 @@ describe('Camp3dScene — the look', () => {
         expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.night.exposure);
         const hemi = three.children.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
         expect(hemi.intensity).toBe(CAMP_3D.look.times.night.hemiIntensity);
-        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.horizon).getHex());
+        // The fog is the night's haze, not its horizon.
+        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(campAtmosphere('forest').night.haze).getHex());
         expect(gpu.bakes.mock.calls.length).toBe(bakes + CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
-        const internal = scene as unknown as { tint: THREE.Color };
-        expect(internal.tint.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.actorTint).getHex());
+        // The night's grade, in the uniform every program reads: the sprites, the snow and the particles take it there.
+        expect(STAGE_GRADE.lift.getHex()).toBe(CAMP_3D.look.times.night.grade.lift);
+        expect(STAGE_GRADE.saturationOffset).toBeCloseTo(CAMP_3D.look.times.night.grade.saturation - 1, 12);
         // The same time again is nothing to do.
         scene.setTimeOfDay('night');
         expect(gpu.bakes.mock.calls.length).toBe(bakes + 8);
@@ -1549,7 +1942,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
     });
 });
 
-/** A yard lit at night: lanterns, a lantern post, a campfire and an explorer campfire set (which burns). */
+/** A yard lit at night: lanterns, a lantern post, a campfire and an explorer campfire set (both burn, since 2026-11-25 the campfire too). */
 function litYard(): RoomLayout {
     return {
         id: EXTERIOR_ID, w: 6, h: 6, placed: [
@@ -1579,6 +1972,7 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         const { scene, three } = build({ yard, timeOfDay: 'night', graphics: graphicsPreset('high') });
         await run(scene, 2);
         expect(scene.counts().fires).toBe(1);
+        await scene.vfxSettled();
         const fire = three.getObjectByName('camp-3d-fire')!;
         expect(fire.getObjectByName('camp-3d-fire-flames')).toBeDefined();
         // The fire's own light, and no pool light as well.
@@ -1595,9 +1989,10 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         const { scene, three } = build({ yard: litYard(), timeOfDay: 'day', graphics: graphicsPreset('high'), frame: () => ({ ...plotFrame(), garden }) });
         await run(scene, 2);
         const fires = scene.counts().fires;
-        expect(fires).toBe(1);
+        // The placed campfire and the explorer set: every campfire row burns (2026-11-25).
+        expect(fires).toBe(2);
         const atHigh = pointLightCount(three);
-        // The sun is directional; the pool's six and the fire's one are every point light.
+        // The sun is directional; the pool's six and each fire's one are every point light.
         expect(atHigh.all).toBe(6 + fires);
         expect(atHigh.counted).toBe(4 + fires);
         for (const time of ['golden', 'night', 'day'] as const) {
@@ -1924,12 +2319,11 @@ describe('Camp3dScene — no straight-edged quad on the ground outside the edito
                     facts: () => ({
                         ...facts(yard),
                         exits: [{ dir: 'right', trigger: { x: 300, y: 200, w: 8, h: 16 }, path: { x: 260, y: 200, w: 40, h: 16 } }],
-                        lotSigns: [{ slot: 0, x: 240, y: 250, label: 'For sale: plot 1' }],
                     }),
                     frame: plotFrame,
                 };
                 const scene = new HeadlessCamp3dScene(document.createElement('canvas'), {
-                    source, field, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
+                    source, field, crowns: CAMP_CROWNS, resolveAssetUrl: path => path, sheets, defs, gardenDay: DAY,
                     onContextLost: vi.fn(), onFrameError: vi.fn(), reducedMotion: true, ...SLIVER,
                     graphics: graphicsPreset(preset), timeOfDay: time,
                 });

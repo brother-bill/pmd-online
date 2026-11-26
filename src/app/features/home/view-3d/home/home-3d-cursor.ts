@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
+import { contactBlobOver, contactShadowTexture } from '../../../../shared/lib/three/contact-shadows';
 import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { PlacedItem } from '../../../../shared/lib/home-layout/placement';
 import type { Home3dImageArt } from './home-3d-art';
-import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
+import { home3dPictureless, home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
+import { home3dModelBlob } from './home-3d-models';
 import { home3dPieceMesh, home3dTurnKey, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
@@ -128,9 +130,9 @@ export class Home3dCursor {
     private readonly blockedMaterial: THREE.MeshBasicMaterial;
     /** The footprint's fill: one mesh, its material the verdict's. */
     private readonly fill: THREE.Mesh;
-    /** The ghost's soft blob, the room's own (`contactShadowTexture`). */
+    /** The ghost's soft blob, the room's own (`contactShadowTexture`'s footprint falloff, `contactBlobOver`). */
     private readonly shadowUnit = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    private readonly shadowFalloff = contactShadowTexture();
+    private readonly shadowFalloff = contactShadowTexture(HOME_3D.contactShadow.textureSize, 'footprint');
     private readonly shadowMaterial = new THREE.MeshBasicMaterial({
         color: BLACK,
         alphaMap: this.shadowFalloff,
@@ -219,17 +221,10 @@ export class Home3dCursor {
             this.ghostKey = key;
             const ask = ++this.modelAsk;
             if (model) void this.askModel(model, ask);
-            else if (ghost) this.standPicture(ghost.piece, ghost.art);
+            else if (ghost && hasPicture(ghost.piece)) this.standPicture(ghost.piece, ghost.art);
         }
         this.ghostPiece = ghost?.piece ?? null;
         this.placeGhost();
-        const contact = this.ghostPiece && 'shadow' in this.ghostPiece ? this.ghostPiece.shadow : null;
-        this.shadow.visible = contact !== null;
-        if (contact) {
-            this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
-            this.shadow.scale.set(contact.w, 1, contact.d);
-            this.shadow.rotation.y = contact.yaw ?? 0;
-        }
         this.fill.visible = state !== null && this.ghostPiece !== null;
         this.fill.material = state?.valid === false ? this.blockedMaterial : this.fitsMaterial;
         if (state) this.layFill(state.rect);
@@ -326,7 +321,8 @@ export class Home3dCursor {
      * One ask for the ghost's model. Only the latest ask's answer stands. A
      * model takes the ghost's place, see-through in its own copies of the
      * materials; no model (or a failed ask) stands the piece's picture, as
-     * the view stands the placed piece then.
+     * the view stands the placed piece then, or for a `pictureless` floor
+     * or wall piece nothing: the footprint's fill alone.
      */
     private async askModel(model: Home3dGhostModel, ask: number): Promise<void> {
         const stood = await model.stand().catch(() => null);
@@ -336,7 +332,7 @@ export class Home3dCursor {
         if (stood) {
             this.ghostCopies = dressGhostModel(stood);
             this.group.add((this.ghost = stood));
-        } else if (ghost) this.standPicture(ghost.piece, ghost.art);
+        } else if (ghost && hasPicture(ghost.piece)) this.standPicture(ghost.piece, ghost.art);
         this.placeGhost();
     }
 
@@ -344,6 +340,8 @@ export class Home3dCursor {
     private standPicture(piece: Home3dPiece, art: Home3dImageArt | null): void {
         const mesh = home3dPieceMesh(piece, art, this.textures, () => this.ghost === mesh, {
             opacity: HOME_3D.cursor.ghostOpacity,
+            // A wall panel's ghost is the panel, with no wall shade of its own.
+            wall: GHOST_WALL,
         });
         mesh.name = 'home-3d-ghost';
         mesh.renderOrder = 999;
@@ -351,11 +349,27 @@ export class Home3dCursor {
         this.group.add(mesh);
     }
 
-    /** The ghost where the piece in hand would stand now: a model by its view's rule, a picture on the piece's point. */
+    /**
+     * The ghost where the piece in hand would stand now: a model by its
+     * view's rule, a picture on the piece's point. Its contact shadow goes
+     * with it, over its drawn footprint (`contactBlobOver`): under a model,
+     * the model's own (`home3dModelBlob`), as the room lays the placed
+     * piece's; under a picture, the picture's (on its host's top for a
+     * piece on a table).
+     */
     private placeGhost(): void {
         const { ghost, ghostPiece: piece } = this;
         if (ghost && this.ghostCopies) this.liveModel?.place(ghost);
         else if (ghost && piece) ghost.position.set(piece.x, piece.y, piece.z);
+        const picture = piece && 'shadow' in piece ? piece.shadow : null;
+        const footprint = picture && ghost && this.ghostCopies ? home3dModelBlob(ghost) ?? picture : picture;
+        this.shadow.visible = footprint !== null;
+        if (footprint) {
+            const contact = contactBlobOver({ ...footprint, y: footprint.y ?? 0 });
+            this.shadow.position.set(contact.x, contact.y + HOME_3D.floorLift.shadow, contact.z);
+            this.shadow.scale.set(contact.w, 1, contact.d);
+            this.shadow.rotation.y = contact.yaw ?? 0;
+        }
     }
 
     /** Take the ghost down: a model's copies freed (its geometry is the library's), a picture freed whole. */
@@ -468,11 +482,16 @@ function dressGhostModel(model: THREE.Object3D): THREE.Material[] {
     return copies;
 }
 
+/**
+ * The outline's white and black. An editor mark is UI, not a lit surface:
+ * it stays out of the view's tone curve (`toneMapped: false`), so its colours
+ * are the ones written here under the room's ACES and the camp's alike.
+ */
 function cursorMaterial(color: number): THREE.MeshBasicMaterial {
-    return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    return new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 }
 
-/** The footprint's fill: over the room like the outline, see-through, striped when `map` is the hatch. */
+/** The footprint's fill: over the room like the outline, see-through, striped when `map` is the hatch; out of the tone curve as the outline is. */
 function fillMaterial(color: number, opacity: number, map: THREE.Texture | null): THREE.MeshBasicMaterial {
     return new THREE.MeshBasicMaterial({
         color,
@@ -482,6 +501,7 @@ function fillMaterial(color: number, opacity: number, map: THREE.Texture | null)
         depthTest: false,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
     });
 }
 
@@ -501,4 +521,16 @@ function hatchTexture(): THREE.DataTexture {
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     return texture;
+}
+
+/** What a wall panel's ghost hangs on: the panel builder, and no occlusion. */
+const GHOST_WALL: Home3dPanelWall = { build: home3dPanelGeometry };
+
+/**
+ * Does the ghost ever stand as this piece's picture? Not a `pictureless`
+ * floor or wall piece (#4720: it stands as its model or nothing, as the
+ * placed piece does), whose ghost is then only the footprint's fill.
+ */
+function hasPicture(piece: Home3dPiece): boolean {
+    return !home3dPictureless(piece);
 }

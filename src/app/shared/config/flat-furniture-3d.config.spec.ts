@@ -4,7 +4,11 @@ import { cropOf } from './crops.config';
 import {
     FLAT_FURNITURE_3D,
     flatFurniture3d,
+    flatModelAsk,
     flatModelSlot,
+    flatPanelDepth,
+    flatPictureHeld,
+    flatPictureSlanted,
     hiddenIn3d,
     type FlatFurniture3d,
     type FlatFurniture3dKind,
@@ -81,31 +85,48 @@ function idsOf(kind: FlatFurniture3dKind, depth?: string): string[] {
         .map(([id]) => id);
 }
 
+/**
+ * The whole-room sets' rug and wall pieces with a model of their own, shipped with their set
+ * (art-order/hearth.json, art-order/brook.json, art-order/chart.json, art-order/burrow.json,
+ * art-order/ember.json).
+ */
+const ROOM_SET_FLAT_MODELS: readonly string[] = [
+    'hearth_chimney_hood', 'hearth_wall_cabinet', 'hearth_spice_shelf', 'hearth_pot_rack', 'hearth_hanging_lamp',
+    'brook_wall_shelf', 'brook_sconce',
+    'chart_ship_lantern',
+    'burrow_floor_cushion', 'burrow_headboard_shelf', 'burrow_peg_rail', 'burrow_wall_sconce',
+    'ember_floor_cushion', 'ember_chimney_breast', 'ember_sconce',
+];
+
 describe('FLAT_FURNITURE_3D', () => {
     it('holds every floor, rug and wall row that is not a bed, each as its layer allows, and every slot it names exists', () => {
         expect(flatFurnitureProblems(FLAT_FURNITURE_3D, FURNITURE_REGISTRY, MODEL_REGISTRY)).toEqual([]);
     });
 
-    it('is the 52 rows, sorted as the parent plan sorts them', () => {
+    it('is the 73 rows, sorted as the parent plan sorts them', () => {
         const flatRows = Object.values(FURNITURE_REGISTRY).filter(def => FLAT_LAYERS.has(def.layer) && !isGardenRow(def.id));
-        expect(flatRows).toHaveLength(52);
+        expect(flatRows).toHaveLength(73);
         expect(Object.keys(FLAT_FURNITURE_3D).sort()).toEqual(flatRows.map(def => def.id).sort());
         const sorted = (ids: readonly string[]) => [...ids].sort();
         expect(sorted(idsOf('flat'))).toEqual(sorted([
             'tile_compass', 'tile_rescue', 'tile_reset', 'tile_shop', 'tile_switch', 'tile_wonder', 'tile_signal',
-            'floor_tiles', 'rug_round', 'rug_long', 'fiber_mat', 'carpet_gust', 'carpet_tidepool',
+            'floor_tiles', 'rug_round', 'rug_long', 'fiber_mat', 'carpet_gust', 'carpet_tidepool', 'hearth_rag_rug',
+            'brook_bath_mat', 'chart_compass_rug',
         ]));
         expect(sorted(idsOf('model'))).toEqual(sorted([
             'picnic_blanket', 'flowerbed', 'fairy_ring', 'cushion', 'pokeball_cushion', 'yarn_cushion', 'weeds', 'weeds_clover',
             'wall_plant_shelf', 'explorer_bag', 'festival_wind_chime',
+            ...ROOM_SET_FLAT_MODELS,
         ]));
         expect(idsOf('hidden')).toEqual(['carpet_blossom']);
         expect(sorted(idsOf('panel', 'thin'))).toEqual(sorted([
             'wall_calendar', 'explorer_poster', 'explorer_map', 'wall_star_chart', 'banner', 'cloth_banner',
             'wall_guild_tapestry', 'guild_banner_wigglytuff', 'expedition_map_wall', 'festival_fan', 'winter_stocking',
+            'burrow_curtains', 'ember_drapes',
         ]));
         expect(sorted(idsOf('panel', 'framed'))).toEqual(sorted([
             'painting_small', 'painting_large', 'window', 'clock', 'pokeball_clock', 'wall_mirror', 'extra_mirror_gold', 'bidoof_plaque',
+            'brook_frosted_window',
         ]));
         expect(sorted(idsOf('panel', 'relief'))).toEqual(sorted([
             'wall_wreath', 'twig_wreath', 'wreath_flower', 'wreath_ribbon', 'beach_lifebuoy', 'fish_mount', 'tool_rack', 'bath_towel_rack',
@@ -116,29 +137,44 @@ describe('FLAT_FURNITURE_3D', () => {
         expect(FLAT_FURNITURE_3D['weeds']).toEqual({ kind: 'model', modelId: 'scenery_grass_clump' });
         expect(FLAT_FURNITURE_3D['weeds_clover']).toEqual({ kind: 'model', modelId: 'weeds_clover', meanwhile: 'scenery_grass_clump' });
         const own = Object.entries(FLAT_FURNITURE_3D).filter(([id, entry]) => entry.kind === 'model' && id !== 'weeds');
-        expect(own).toHaveLength(10);
+        expect(own).toHaveLength(25);
         for (const [id, entry] of own) expect(entry, id).toMatchObject({ kind: 'model', modelId: id });
         // Only the clover patch has a meanwhile: the rest hide until their model ships.
         expect(own.filter(([, entry]) => entry.kind === 'model' && entry.meanwhile !== undefined).map(([id]) => id)).toEqual(['weeds_clover']);
     });
 
-    it('keeps the new slots inert: placeholders, outside the room\'s list, and on no row the yard stands a model for', () => {
+    it('keeps the new slots outside the room\'s list, reached only through the table', () => {
         const slots = idsOf('model').flatMap(id => {
             const entry = FLAT_FURNITURE_3D[id];
             return entry.kind === 'model' && entry.modelId === id ? [id] : [];
         });
-        expect(slots).toHaveLength(10);
+        expect(slots).toHaveLength(25);
         for (const id of slots) {
             const row: ModelRow = MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY];
-            expect(row, id).toEqual({ path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'placeholder' });
+            // #4720's slots wait as placeholders; a whole-room set's rug and wall pieces shipped with their set.
+            expect(row, id).toEqual(ROOM_SET_FLAT_MODELS.includes(id)
+                ? { path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'shipped', tiered: true, fitted: true }
+                : { path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'placeholder' });
             expect(ROOM_MODEL_FURNITURE, id).not.toContain(id);
         }
-        // The room and the yard look a slot up for object and surface rows only (`home3dModelSpot`,
-        // `camp3dPieceModelId`): no flat row is one, so no flat row reaches a slot through them.
+        // The room's and the yard's object-row lookups never reach a flat row: it stands only by
+        // `flatModelAsk` (`home3dModelSpot`, `camp3dPieceModelId`), which reads this table.
         for (const id of Object.keys(FLAT_FURNITURE_3D)) {
             const def = FURNITURE_REGISTRY[id];
             expect(['object', 'surface'], id).not.toContain(def.layer);
             expect(hasYardModel(def), id).toBe(false);
+        }
+    });
+
+    it('stretches only the two rows whose art is the 2D view\'s slant, each a truly flat rug', () => {
+        const slanted = Object.keys(FLAT_FURNITURE_3D).filter(id => flatPictureSlanted({ id }));
+        expect(slanted.sort()).toEqual(['fiber_mat', 'rug_round']);
+        for (const id of slanted) {
+            const def = FURNITURE_REGISTRY[id];
+            expect(def.layer, id).toBe('rug');
+            // Shallower than its footprint, which is what the stretch makes good.
+            expect(def.art!.h, id).toBeLessThan(def.footprint.h * 16);
+            expect(def.art!.w, id).toBe(def.footprint.w * 16);
         }
     });
 });
@@ -201,7 +237,7 @@ describe('flatFurnitureProblems — what the completeness check refuses', () => 
     });
 });
 
-describe('flatFurniture3d, flatModelSlot and hiddenIn3d', () => {
+describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', () => {
     const def = (id: string) => ({ id });
     const ship = (registry: FlatFurnitureModelLookup, id: string): FlatFurnitureModelLookup => ({
         ...registry,
@@ -209,7 +245,8 @@ describe('flatFurniture3d, flatModelSlot and hiddenIn3d', () => {
     });
 
     it('reads a flat row\'s entry, and nothing for a standing piece, a bed or an unknown id', () => {
-        expect(flatFurniture3d('rug_round')).toEqual({ kind: 'flat' });
+        expect(flatFurniture3d('rug_long')).toEqual({ kind: 'flat' });
+        expect(flatFurniture3d('rug_round')).toEqual({ kind: 'flat', slanted: true });
         expect(flatFurniture3d('window')).toEqual({ kind: 'panel', depth: 'framed' });
         expect(flatFurniture3d('bench')).toBeNull();
         expect(flatFurniture3d(Object.values(FURNITURE_REGISTRY).find(row => isFlowerRow(row.id))!.id)).toBeNull();
@@ -238,5 +275,47 @@ describe('flatFurniture3d, flatModelSlot and hiddenIn3d', () => {
         expect(hiddenIn3d(def('weeds'))).toBe(false);
         expect(hiddenIn3d(def('weeds_clover'))).toBe(false);
         for (const id of ['rug_round', 'tile_wonder', 'window', 'wall_wreath', 'bench']) expect(hiddenIn3d(def(id)), id).toBe(false);
+    });
+
+    it('asks a floor, rug or wall row\'s standing slot, its own placeholder while nothing stands, and nothing for any other row', () => {
+        const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
+        expect(flatModelAsk(row('weeds'))).toBe('scenery_grass_clump');
+        expect(flatModelAsk(row('weeds_clover'))).toBe('scenery_grass_clump');
+        expect(flatModelAsk(row('weeds_clover'), ship(MODEL_REGISTRY, 'weeds_clover'))).toBe('weeds_clover');
+        // A placeholder: the library makes no request and stands nothing, but a staging registry stands the staged file.
+        expect(flatModelAsk(row('picnic_blanket'))).toBe('picnic_blanket');
+        expect(flatModelAsk(row('cushion'))).toBe('cushion');
+        // A wall row's slot, which only the room stands (on the wall face).
+        for (const id of ['wall_plant_shelf', 'explorer_bag', 'festival_wind_chime']) expect(flatModelAsk(row(id)), id).toBe(id);
+        expect(flatModelAsk(row('explorer_bag'), ship(MODEL_REGISTRY, 'explorer_bag'))).toBe('explorer_bag');
+        for (const id of ['rug_round', 'carpet_blossom', 'window', 'wall_wreath', 'bench']) expect(flatModelAsk(row(id)), id).toBeNull();
+        // A row on another layer, even one the table holds as a model, is never asked.
+        expect(flatModelAsk({ id: 'explorer_bag', layer: 'object' })).toBeNull();
+    });
+
+    it('holds the picture of every floor, rug or wall model row and the hidden one, and of no flat, panel or standing row', () => {
+        const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
+        for (const id of [
+            'picnic_blanket', 'weeds', 'weeds_clover', 'cushion', 'flowerbed', 'fairy_ring', 'carpet_blossom',
+            'wall_plant_shelf', 'explorer_bag', 'festival_wind_chime',
+        ]) {
+            expect(flatPictureHeld(row(id)), id).toBe(true);
+        }
+        for (const id of ['rug_round', 'fiber_mat', 'tile_wonder', 'window', 'wall_wreath', 'banner', 'bench']) {
+            expect(flatPictureHeld(row(id)), id).toBe(false);
+        }
+    });
+
+    it('names a wall panel\'s depth class, and none for any other row', () => {
+        const row = (id: string) => ({ id, layer: FURNITURE_REGISTRY[id].layer });
+        expect(flatPanelDepth(row('banner'))).toBe('thin');
+        expect(flatPanelDepth(row('painting_large'))).toBe('framed');
+        expect(flatPanelDepth(row('wall_mirror'))).toBe('framed');
+        expect(flatPanelDepth(row('wall_wreath'))).toBe('relief');
+        const panels = Object.values(FURNITURE_REGISTRY).filter(def => flatPanelDepth(def) !== null);
+        expect(panels).toHaveLength(30);
+        expect(panels.every(def => def.layer === 'wall')).toBe(true);
+        for (const id of ['explorer_bag', 'rug_round', 'carpet_blossom', 'bench']) expect(flatPanelDepth(row(id)), id).toBeNull();
+        expect(flatPanelDepth({ id: 'banner', layer: 'object' })).toBeNull();
     });
 });

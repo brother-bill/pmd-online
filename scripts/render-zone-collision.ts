@@ -14,7 +14,8 @@
  * - blue: the camp's open water, where only a swimmer stands
  * - cyan: an exit; white cross: the arrival; magenta dot: a station
  *
- * The paintings come off the asset CDN, or from `--paintings <dir>` holding
+ * The paintings come off the asset tree (`ASSET_BASE_URL`, default the
+ * CDN, `scripts/assets/asset-base.ts`), or from `--paintings <dir>` holding
  * `<slug>.png`.
  *
  * Run:
@@ -30,9 +31,10 @@ import { decodePng, type RgbaImage } from '../src/app/shared/lib/wardrobe/wardro
 import { readDistrictMap, type TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 import { safeGroundSurfaces, supportedGroundColliders } from '../src/app/core/scenes/district-kit/district-ground-surfaces.ts';
 import { campGroundOf, campReach, type CampGround } from '../src/app/features/home/lib/camps/camp-layout.ts';
+import { assetBase } from './assets/asset-base.ts';
+import { recordsDir } from './lib/records-dir.cjs';
 
 const ROOT = join(import.meta.dirname, '..');
-const CDN = 'https://assets.tahatime.com/';
 const GAP = 8;
 
 /** The walk geometry a visit stands on, as `camp-layout.spec.ts` builds it. */
@@ -192,15 +194,16 @@ function paintingPath(json: TiledMapJson): string {
     return layer.image;
 }
 
-async function readPainting(slug: string, image: string, dir?: string): Promise<Uint8Array> {
+/** A painting from `dir` when one is given, else from the asset tree at `base`. */
+async function readPainting(slug: string, image: string, dir: string | undefined, base: string): Promise<Uint8Array> {
     if (dir) return readFileSync(join(dir, `${slug}.png`));
-    const response = await fetch(CDN + image);
+    const response = await fetch(`${base}/${image.replace(/^\/+/, '')}`);
     if (!response.ok) throw new Error(`${image}: HTTP ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
 }
 
 export async function run(args: string[]): Promise<void> {
-    let out = resolve(ROOT, 'docs/review/friend-area-collision');
+    let out = recordsDir('review', 'friend-area-collision');
     let paintings: string | undefined;
     let maps = join(ROOT, 'public/maps');
     let suffix = '';
@@ -220,12 +223,14 @@ export async function run(args: string[]): Promise<void> {
         .filter(f => /^zone-.+\.json$/.test(f))
         .map(f => f.slice('zone-'.length, -'.json'.length));
     const chosen = slugs.length ? slugs : all;
+    // Only a run that reads the paintings off a tree names one.
+    const base = paintings ? '' : assetBase({ script: 'render-zone-collision' });
     mkdirSync(out, { recursive: true });
     for (const slug of chosen) {
         const file = join(maps, `zone-${slug}.json`);
         if (!existsSync(file)) throw new Error(`no map for ${slug}`);
         const json = JSON.parse(readFileSync(file, 'utf8')) as TiledMapJson;
-        const painting = decodePng(await readPainting(slug, paintingPath(json), paintings), d => new Uint8Array(inflateSync(d)));
+        const painting = decodePng(await readPainting(slug, paintingPath(json), paintings, base), d => new Uint8Array(inflateSync(d)));
         const ground = zoneGround(json);
         const classes = collisionClasses(ground);
         const share = (k: number) => (100 * classes.filter(c => c === k).length / classes.length).toFixed(0);

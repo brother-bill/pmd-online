@@ -29,11 +29,9 @@ import { PMD_MOVE_DATA } from '../src/app/shared/lib/pokemon-data/pmd-move-data.
 import { PMD_MOVE_OVERRIDES } from '../src/app/shared/lib/pokemon-data/pmd-move-overrides';
 import { getPMDMove } from '../src/app/shared/lib/pokemon-data/pmd-move-adapter';
 import { TYPE_PARTICLE_FALLBACK } from '../src/app/shared/config/type-particle-fallback';
+import { assetBase } from './assets/asset-base.ts';
 
-const ASSET_BASE = (process.env['ASSET_BASE_URL'] ?? 'https://assets.tahatime.com').replace(
-    /\/+$/,
-    '',
-);
+const ASSET_BASE = assetBase();
 
 interface ParticleSheet {
     key: string;

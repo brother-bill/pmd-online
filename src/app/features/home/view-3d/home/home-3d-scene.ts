@@ -27,7 +27,8 @@ import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-l
 import type { PlacementMode } from '../../../../shared/lib/home-snapshot/placement-pose';
 import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
-import { ObjectOutline } from '../../../../shared/lib/three/object-outline';
+import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+import type * as ObjectOutlineChunk from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -39,18 +40,24 @@ import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
 import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import type { StagePost } from '../../../../shared/lib/three/stage-post';
+import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
+import { blendStageGrade, StageLightRig, type StageBlend } from '../../../../shared/lib/three/stage-look';
+import type { StageGradeValue } from '../../../../shared/lib/three/stage-grade';
 import type { Home3dArt } from './home-3d-art';
+import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
+import { home3dWindowLight } from './home-3d-diorama';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
 import { EmoteParticles } from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
-import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots } from './home-3d-models';
+import { home3dModelShapeKey, home3dModelSpot, home3dModelSpots, home3dYardStandsModel } from './home-3d-models';
 import { Home3dRoom, type Home3dModelSource, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
 
@@ -127,6 +134,22 @@ export interface Home3dSceneOptions {
      * Absent: no bed is damp (stage, tint and radiant need no day).
      */
     readonly gardenDay?: string;
+    /**
+     * The hover outline's chunk (`object-outline-rings.ts`, its hull and
+     * ring shaders): asked for once, at the room's first draw, so it is
+     * here before a walk reaches a prompt or the editor's cursor comes up
+     * (`home-3d-chunk.spec.ts`). Absent: the room rings nothing.
+     */
+    readonly loadOutline?: () => Promise<typeof ObjectOutlineChunk>;
+    /**
+     * The post chain's chunk (`stage-post.ts`, the camp's GTAO and bloom,
+     * #4819): asked for only when a setting wants AO (`home3dPostWanted`),
+     * so Low, Medium and the software row never fetch it, and
+     * built at the room's numbers (`HOME_3D.post`). Asked for at the first
+     * draw, and again by a new setting that wants it. Absent: the room draws
+     * straight to the canvas at every preset.
+     */
+    readonly loadPost?: () => Promise<typeof StagePostChunk>;
 }
 
 /** What the room's effects draw now: for a spec and the probe. */
@@ -147,8 +170,50 @@ const WHITE = new THREE.Color(0xffffff);
 /** The clock's answer when there is none: noon, white. */
 const NOON = { tint: 0xffffff, nightStrength: 0, duskMix: 0 } as const;
 
+/** The room's two light rows (`HOME_3D.lighting`): a room is lit from inside, the yard by the town. */
+export type Home3dLightRow = 'indoor' | 'outdoor';
+const LIGHT_ROWS: readonly Home3dLightRow[] = ['indoor', 'outdoor'];
+const INDOOR: StageBlend<Home3dLightRow> = { indoor: 1, outdoor: 0 };
+const OUTDOOR: StageBlend<Home3dLightRow> = { indoor: 0, outdoor: 1 };
+
+/** The hour's grade rows (`HOME_3D.lighting.grade`), in blend order. */
+export type Home3dGradeRow = 'day' | 'dusk' | 'night';
+const HOME_GRADE_ROWS: readonly Home3dGradeRow[] = ['day', 'dusk', 'night'];
+
+/**
+ * How much of each grade row the hour is: the night as it comes in
+ * (`1 - day`), the sunset while it is still day, and the rest of the day.
+ * The shares sum to 1.
+ */
+export function home3dGradeBlend(hour: Pick<Home3dWindowHour, 'day' | 'sunset'>): StageBlend<Home3dGradeRow> {
+    return { day: Math.max(0, hour.day - hour.sunset), dusk: hour.sunset, night: 1 - hour.day };
+}
+
+/**
+ * The room's light rig (doc 79 §6): the fill, the key and the exposure of
+ * `HOME_3D.lighting`'s rows, the key's shadow softness, no fog (the room's
+ * own box is fitted by `home3dKeyShadowFrame`). Added to `scene`.
+ */
+export function home3dLightRig(scene: THREE.Scene): StageLightRig<Home3dLightRow> {
+    const { indoor, outdoor, shadow } = HOME_3D.lighting;
+    return new StageLightRig(scene, { indoor, outdoor }, { order: LIGHT_ROWS, initial: INDOOR, shadow });
+}
+
 /** The placeholder a model load hands back when there is no model: never drawn. */
 const NO_MODEL = new THREE.Object3D();
+
+/**
+ * Does this setting draw the room through the post chain (`stage-post.ts`)?
+ * Wherever it wants AO: High and Ultra, or a Custom row with AO on, where
+ * bloom then follows its own switch. Medium wants bloom alone, and the room
+ * at Medium stays drawn straight, as Low and the software row are: on the
+ * phone model tier its lamps glow rather than cast, so nothing in it clears
+ * the bloom's threshold, and a 4x MSAA half-float target would be paid for
+ * nothing. None of them downloads the chain.
+ */
+export function home3dPostWanted(settings: Pick<GraphicsSettings, 'ambientOcclusion' | 'bloom'>): boolean {
+    return settings.ambientOcclusion;
+}
 
 /**
  * The room's tier for a video preset: `light` on the phone model tier (Low,
@@ -160,11 +225,65 @@ export function home3dQualityOf(settings: Pick<GraphicsSettings, 'modelTier'>): 
     return decalQualityOf(settings);
 }
 
+/**
+ * The fill's ground over its sky, channel by channel (linear), into `out`:
+ * what share of a colour the ground takes when the mood leans both.
+ */
+export function home3dGroundShare(fill: THREE.HemisphereLight, out = new THREE.Color()): THREE.Color {
+    const { color: sky, groundColor: ground } = fill;
+    const share = (g: number, s: number) => (s > 0 ? Math.min(1, g / s) : 0);
+    return out.setRGB(share(ground.r, sky.r), share(ground.g, sky.g), share(ground.b, sky.b));
+}
+
+/** The hour on a room's window light (`HOME_3D.lighting.hour`): for the key, the fill and the shaft. */
+export interface Home3dWindowHour {
+    /** 1 - the town's `nightStrength`: 1 by day, 0 by night. */
+    readonly day: number;
+    /** The town's `duskMix` while it is still day: 1 at its 19:00 dusk, 0 at noon and by night. */
+    readonly sunset: number;
+    /** The key's intensity over the row's: 1 by day, `duskShare` at the sunset, `moonShare` by night. */
+    readonly keyShare: number;
+    /** The fill's intensity over the row's: 1 by day, `duskFill` at the sunset, `nightFill` by night. */
+    readonly fillShare: number;
+}
+
+/** A town frame's hour on the room's window light (`HOME_3D.lighting.hour`). */
+export function home3dWindowHour(frame: { readonly nightStrength: number; readonly duskMix: number }): Home3dWindowHour {
+    const { moonShare, duskShare, duskFill, nightFill } = HOME_3D.lighting.hour;
+    const day = 1 - clamp01(Number.isFinite(frame.nightStrength) ? frame.nightStrength : 0);
+    const sunset = clamp01(Number.isFinite(frame.duskMix) ? frame.duskMix : 0) * day;
+    return {
+        day,
+        sunset,
+        keyShare: (moonShare + (1 - moonShare) * day) * (1 - (1 - duskShare) * sunset),
+        fillShare: (nightFill + (1 - nightFill) * day) * (1 - (1 - duskFill) * sunset),
+    };
+}
+
+const hourColour = new THREE.Color();
+
+/** The window key's colour at `hour`, in place on `colour` (the row's sun): leaned to the sunset's, then to the moon's by night. */
+export function home3dWindowKeyColour(colour: THREE.Color, hour: Home3dWindowHour): THREE.Color {
+    const { dusk, duskColourMix, moon } = HOME_3D.lighting.hour;
+    return colour.lerp(hourColour.set(dusk), duskColourMix * hour.sunset).lerp(hourColour.set(moon), 1 - hour.day);
+}
+
+/**
+ * Toward a room's key, unit length: up the window's shaft indoors
+ * (`home3dWindowLight`, the way its light comes), `keyPosition`'s way in
+ * the yard, which has no window.
+ */
+export function home3dKeyFrom(shell: Home3dShell): THREE.Vector3 {
+    if (!shell.outdoors) return home3dWindowLight(shell).toward;
+    const { keyPosition: from } = HOME_3D.lighting;
+    return new THREE.Vector3(from.x, from.y, from.z).normalize();
+}
+
 /** Where the key light stands and the box its shadow map covers, for one room. */
 export interface Home3dKeyShadowFrame {
     /** The point the key aims at: the middle of the room's box. */
     readonly target: { readonly x: number; readonly y: number; readonly z: number };
-    /** The key, along `HOME_3D.lighting.keyPosition`'s direction from the target. */
+    /** The key, along `home3dKeyFrom`'s direction from the target: the window's, or the yard's sun. */
     readonly position: { readonly x: number; readonly y: number; readonly z: number };
     /** The shadow camera's half extent, and its depth range from the key. */
     readonly halfExtent: number;
@@ -173,26 +292,28 @@ export interface Home3dKeyShadowFrame {
 }
 
 /**
- * The key light's shadow frame for a room: the key keeps the direction it
- * always had (`keyPosition`, towards the room), now aimed at the middle of
- * the room's box rather than the origin, and stands just outside the
- * sphere round that box, which the shadow camera's square and depth cover
- * whole, `shadow.margin` wider. The yard has no wall: its box is the
- * ground and four cells up.
+ * The key light's shadow frame for a room: the key comes the WINDOW's way
+ * in a room (`home3dKeyFrom`: parallel to the line from the opening to its
+ * patch, so its shadows run the shaft's way across the patch) and the
+ * sun's in the yard, aimed at the middle of the room's box, and stands just
+ * outside the sphere round that box, which the shadow camera's square and
+ * depth cover whole, `shadow.margin` wider. Only the direction lights: the
+ * box stays the room's, as tight as before. The yard has no wall: its box
+ * is the ground and four cells up.
  */
 export function home3dKeyShadowFrame(shell: Home3dShell): Home3dKeyShadowFrame {
-    const { keyPosition, shadow } = HOME_3D.lighting;
+    const { shadow } = HOME_3D.lighting;
+    const toward = home3dKeyFrom(shell);
     const { floor } = shell;
     const wall = HOME_3D.wallThickness;
     const height = Math.max(shell.faceHeight, HOME_3D.cellWorld * 4);
     const target = { x: floor.x, y: height / 2, z: floor.z };
     const radius = Math.hypot(floor.w + 2 * wall, floor.d + 2 * wall, height) / 2 + shadow.margin;
-    const length = Math.hypot(keyPosition.x, keyPosition.y, keyPosition.z);
     const distance = radius + 1;
     const position = {
-        x: target.x + (keyPosition.x / length) * distance,
-        y: target.y + (keyPosition.y / length) * distance,
-        z: target.z + (keyPosition.z / length) * distance,
+        x: target.x + toward.x * distance,
+        y: target.y + toward.y * distance,
+        z: target.z + toward.z * distance,
     };
     return { target, position, halfExtent: radius, near: distance - radius - shadow.margin, far: distance + radius };
 }
@@ -208,7 +329,7 @@ export interface Home3dGraphicsState {
 
 /** A resident to stand in the room: who, which coat, which cell. */
 /**
- * The room's actors and its walls (`Home3dScene.actorClearance`), world
+ * The room's actors and its walls (`roomActorClearance` in `home-3d-probe.ts`), world
  * units. A body is clear of the walls when `x - left` and `x + right` lie
  * inside the side walls' faces and it sorts upright with `depthZ` in front
  * of the back wall's face (`e2e/helpers/wall-clearance.ts` judges it).
@@ -239,15 +360,19 @@ export class Home3dScene {
     private readonly stage: ThreeStage<Home3dQuality>;
     private readonly camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
     private readonly pivot = new THREE.Vector3();
-    private readonly tint = new THREE.Color(0xffffff);
-    private readonly ambient = new THREE.AmbientLight();
-    private readonly key = new THREE.DirectionalLight();
+    /** The fill, the key and the exposure (`home3dLightRig`), built with the stage. */
+    private readonly rig: StageLightRig<Home3dLightRow>;
+    /** The rig's key: the window's side indoors, the sun in the yard. */
+    private readonly key: THREE.DirectionalLight;
+    /** The rig's fill, sky over ground. */
+    private readonly fill: THREE.HemisphereLight;
     /** The pieces that give light, and the point lights or glow they give it with. */
     private readonly lamps = new Home3dLamps();
     /** The room's own light, from what is in it (`resolveRoomEffects`): a set's, a rug's or a swatch's, else none. */
     private roomLight: RoomLight | undefined;
     private readonly mood = new THREE.Color();
-    private readonly rim = new THREE.Color(HOME_3D.lighting.moon.rimColour);
+    /** Scratch: the mood at the ground's share of the sky's light, so a lean keeps the fill's split. */
+    private readonly moodGround = new THREE.Color();
     /** When the yard last read the clock; -Infinity forces a read. */
     private lightSampledAt = Number.NEGATIVE_INFINITY;
     private readonly textures: PmdAssetTextures;
@@ -279,8 +404,18 @@ export class Home3dScene {
      * The hover outline (`home3dOutlineTarget`): the highlight's piece while
      * editing, the walk-up prompt's target while walking, ringed in gold as
      * drawn, a model as its model. Nothing stands while nothing is ringed.
+     * Built from its own chunk (`options.loadOutline`, asked for at the
+     * first draw) the first time something is ringed; null until then.
      */
-    private readonly outline = new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
+    private outline: ObjectOutline | null = null;
+    /** The outline's chunk once it landed; null before, or with no loader. */
+    private outlineChunk: typeof ObjectOutlineChunk | null = null;
+    /** Its load, once asked for (`ensureOutline`); null before, or after a failed load. */
+    private outlineLoading: Promise<void> | null = null;
+    /** Was the outline asked to ring something last draw? A new hover after a failed load asks for the chunk again. */
+    private ringing = false;
+    /** Has the first draw asked for the outline's chunk? */
+    private outlineAsked = false;
     /**
      * A loaded billboard joins the scene once, when its sheet lands;
      * `dispose` takes it out. Each stands on a soft contact shadow on the
@@ -336,6 +471,11 @@ export class Home3dScene {
     private maxAnisotropy = 1;
     /** Settings → Video's row (`setGraphics`). */
     private graphics: GraphicsSettings = graphicsPreset('high');
+    /** The post chain (`stage-post.ts`), once a setting has asked for it and its chunk landed (`ensurePost`). */
+    private post: StagePost | null = null;
+    private postLoading = false;
+    /** Has the first draw asked for the post chain (`applyPost`)? A new setting asks again on its own. */
+    private postAsked = false;
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
 
@@ -354,6 +494,7 @@ export class Home3dScene {
         this.stage = new ThreeStage<Home3dQuality>(canvas, {
             camera: this.camera,
             draw: (dt, nowMs) => this.draw(dt, nowMs),
+            render: dt => this.render(dt),
             onFrameError: error => options.onFrameError(error),
             onContextLost: () => options.onContextLost(),
             // The camp's rule: the preset's render scale over the device's
@@ -362,6 +503,11 @@ export class Home3dScene {
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
+        // The fill and the key (no GPU work: lights only), the key's target in
+        // the scene so a room's frame moves it (`aimKey`).
+        this.rig = home3dLightRig(this.stage.scene);
+        this.key = this.rig.key;
+        this.fill = this.rig.fill;
         // The context exists from here: a throw while the room is built
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
@@ -381,13 +527,9 @@ export class Home3dScene {
             }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
-            const { shadow } = HOME_3D.lighting;
-            this.key.shadow.radius = shadow.radius;
-            this.key.shadow.intensity = shadow.intensity;
-            this.key.shadow.bias = shadow.bias;
-            this.key.shadow.normalBias = shadow.normalBias;
-            // The key's target is in the scene, so a room's frame moves it (`aimKey`).
-            this.stage.scene.add(this.ambient, this.key, this.key.target, this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
+            // The graded curve from the first frame: set once, its exposure and grade by each row and hour (`light`).
+            this.rig.applyTo(this.stage.renderer);
+            this.stage.scene.add(this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
@@ -409,6 +551,7 @@ export class Home3dScene {
         } catch (error) {
             this.disposed = true;
             room?.dispose();
+            this.rig.dispose();
             this.lamps.dispose();
             this.models?.dispose();
             this.sprites.dispose();
@@ -492,7 +635,7 @@ export class Home3dScene {
         }
         this.surfaceKey = surfaceKey;
         // The rings come off the room going; the next draw rings the new one's.
-        this.outline.set([]);
+        this.outline?.set([]);
         this.room.dispose();
         this.room = this.buildRoom(layout, art);
         this.room.setHighlight(this.highlight);
@@ -503,23 +646,28 @@ export class Home3dScene {
     }
 
     /**
-     * What the lights are now, for the probe: which world, the colour on the
-     * residents, the room's own light (`LIGHT_TINT`'s name, or null for the
-     * style's), and the lamps.
+     * What the lights are now, for the probe: which world, the fill's sky and
+     * ground, the key, the exposure ACES reads, the hour's grade after the
+     * curve (`home3dGradeBlend`, on every program), the room's own light
+     * (`LIGHT_TINT`'s name, or null for the style's), and the lamps.
      */
     lighting(): {
         readonly outdoors: boolean;
-        readonly ambient: number;
+        readonly fillSky: number;
+        readonly fillGround: number;
         readonly key: number;
-        readonly tint: number;
+        readonly exposure: number;
+        readonly grade: StageGradeValue;
         readonly roomLight: RoomLight | null;
         readonly lamps: Home3dLampState;
     } {
         return {
             outdoors: this.room.shell.outdoors,
-            ambient: this.ambient.color.getHex(),
+            fillSky: this.fill.color.getHex(),
+            fillGround: this.fill.groundColor.getHex(),
             key: this.key.color.getHex(),
-            tint: this.tint.getHex(),
+            exposure: this.stage.renderer.toneMappingExposure,
+            grade: this.rig.grade,
             roomLight: this.roomLight ?? null,
             lamps: this.lamps.state(),
         };
@@ -536,45 +684,61 @@ export class Home3dScene {
     }
 
     /**
-     * Light the room. In a ROOM: its own light — `indoor`'s warm ambient
-     * and key leaned toward the room's tint (`roomTint`, by its alpha times
-     * `moodMix`), so a set, a rug or the structure warms or cools the room as
-     * it does in 2D, the residents graded by that tint as the 2D overlay
-     * grades them, the window's shaft turning from sun to moon, and the key
-     * (from the window's side) taking a cool moonlit rim at night. In the
-     * YARD: the town's light for this instant — a white sun and sky through
-     * the town tint, the sun going out with the night, and the same tint on
-     * the residents and the unlit sign (the 2D plot's actor grade). Either
-     * way the lamps come up as the day goes. Re-read at most once a
-     * `outdoorSampleMs`: the sky moves over minutes, not frames.
+     * Light the room, on the rig's row for its world (`HOME_3D.lighting`):
+     * the fill, the key and ACES's exposure. In a ROOM: the window's light
+     * at the hour (`home3dWindowHour`: the key from sun through the sunset
+     * to moon, falling to `moonShare` by night, the fill with it), and the
+     * shaft and its patch the same; then `indoor`'s warm light leaned
+     * toward the room's tint (`roomTint`, by its alpha times `moodMix`), so
+     * a set, a rug or the structure warms or cools the room as it does in
+     * 2D. By night the lamps carry the room. In the
+     * YARD: the town's light for this instant — `outdoor`'s white sun and
+     * sky through the town tint, the sun going out with the night, and the
+     * same tint on the unlit sign and house (the 2D plot's grade).
+     *
+     * The light is laid ONCE: on the lights, which light every lit surface
+     * and the residents with them (`drawActor` draws them white). The time
+     * of day's grade is the curve's (`HOME_3D.lighting.grade` by the hour),
+     * on every program alike, the unlit effects included: no tint of the
+     * room's own duplicates it. Either way the lamps come up as the day
+     * goes. Re-read at most once a `outdoorSampleMs`: the sky moves over
+     * minutes, not frames.
      */
     private light(nowMs: number): void {
-        const { indoor, outdoor, outdoorSampleMs, moodMix, moon } = HOME_3D.lighting;
+        const { outdoorSampleMs, moodMix } = HOME_3D.lighting;
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
         this.lightSampledAt = nowMs;
         const frame = this.options.outdoorLight?.() ?? NOON;
-        const day = 1 - clamp01(frame.nightStrength);
+        const hour = home3dWindowHour(frame);
+        const { day } = hour;
         this.lamps.setStrength(furnitureLightStrength(day));
-        if (!this.room.shell.outdoors) {
+        const outdoors = this.room.shell.outdoors;
+        this.rig.setBlend(outdoors ? OUTDOOR : INDOOR);
+        // The time of day's grade is the hour's, indoors and out; the curve takes it with the row's exposure.
+        blendStageGrade(HOME_GRADE_ROWS, HOME_3D.lighting.grade, home3dGradeBlend(hour), this.rig.grade);
+        this.rig.applyGrade(this.stage.renderer);
+        if (!outdoors) {
+            // The window's light at the hour: the key's colour and strength, and the fill it throws about.
+            home3dWindowKeyColour(this.key.color, hour);
+            this.key.intensity *= hour.keyShare;
+            this.fill.intensity *= hour.fillShare;
             const tint = this.roomTint(frame);
             this.mood.set(tint.colour);
             const lean = clamp01(tint.alpha * moodMix);
-            this.ambient.color.set(indoor.ambient.colour).lerp(this.mood, lean);
-            this.ambient.intensity = indoor.ambient.intensity;
-            this.key.color.set(indoor.key.colour).lerp(this.mood, lean).lerp(this.rim, moon.rimMix * (1 - day));
-            this.key.intensity = indoor.key.intensity;
-            // The residents, as the 2D overlay lays the tint over them.
-            this.tint.set(0xffffff).lerp(this.mood, clamp01(tint.alpha));
+            // The ground leans to the mood at its own share of the sky's light, so the split holds.
+            home3dGroundShare(this.fill, this.moodGround).multiply(this.mood);
+            this.fill.color.lerp(this.mood, lean);
+            this.fill.groundColor.lerp(this.moodGround, lean);
+            this.key.color.lerp(this.mood, lean);
             this.room.setLightTint(0xffffff);
-            this.room.setDaylight(day);
+            this.room.setDaylight(day, hour.sunset);
             return;
         }
         this.mood.set(frame.tint);
-        this.ambient.color.set(outdoor.ambient.colour).multiply(this.mood);
-        this.ambient.intensity = outdoor.ambient.intensity;
-        this.key.color.set(outdoor.key.colour).multiply(this.mood);
-        this.key.intensity = outdoor.key.intensity * day;
-        this.tint.set(frame.tint);
+        this.fill.color.multiply(this.mood);
+        this.fill.groundColor.multiply(this.mood);
+        this.key.color.multiply(this.mood);
+        this.key.intensity *= day;
         this.room.setLightTint(frame.tint);
         this.room.setDuskMix(frame.duskMix);
     }
@@ -693,9 +857,19 @@ export class Home3dScene {
         };
     }
 
+    /** Read the light again on the next draw rather than at the next `outdoorSampleMs`: a probe pinned the hour. */
+    relight(): void {
+        this.lightSampledAt = Number.NEGATIVE_INFINITY;
+    }
+
     /** The outline's meshes standing now (`ObjectOutline.meshes`), and what they ring: for a spec and the probe. */
     outlined(): { readonly objects: readonly THREE.Object3D[]; readonly meshes: readonly THREE.Mesh[] } {
-        return { objects: this.outline.outlined, meshes: this.outline.meshes() };
+        return { objects: this.outline?.outlined ?? [], meshes: this.outline?.meshes() ?? [] };
+    }
+
+    /** Settles once the outline's chunk landed or failed; at once with none asked for. */
+    outlineSettled(): Promise<void> {
+        return this.outlineLoading ?? Promise.resolve();
     }
 
     /** What the yard's authored house shows now (cell, night share), or null without one — for a spec and the probe. */
@@ -715,6 +889,7 @@ export class Home3dScene {
     resize(width: number, height: number, dpr: number): void {
         const size = this.disposed ? null : this.stage.resize(width, height, dpr);
         if (!size) return;
+        this.sizePost();
         this.cssHeight = size.cssHeight;
         this.camera.aspect = width / Math.max(1, height);
         this.project(width, height);
@@ -748,7 +923,11 @@ export class Home3dScene {
      *   the files nothing stands as are freed;
      * - the room's tier (`home3dQualityOf`): on the phone model tier the
      *   lamps glow rather than cast, and the floor and walls are sampled
-     *   with less anisotropy (`HOME_3D.surfaces.anisotropy`).
+     *   with less anisotropy (`HOME_3D.surfaces.anisotropy`);
+     * - AO and bloom: the post chain (`stage-post.ts` at `HOME_3D.post`)
+     *   wherever the setting wants AO (`home3dPostWanted`), its chunk asked
+     *   for the first time one does; elsewhere the room draws straight to
+     *   the canvas.
      * The room itself is the same at every preset, its contact shadows
      * included: one draw.
      */
@@ -765,6 +944,8 @@ export class Home3dScene {
         }
         this.applyShadows();
         this.stage.refit();
+        this.sizePost();
+        this.applyPost();
         const models = this.models;
         if (tierChanged && models) {
             models.setTier(settings.modelTier);
@@ -787,6 +968,7 @@ export class Home3dScene {
         if (this.disposed) return;
         this.limits = limits;
         this.stage.refit();
+        this.sizePost();
     }
 
     get currentGraphics(): GraphicsSettings {
@@ -821,13 +1003,7 @@ export class Home3dScene {
         const size = this.graphics.shadowMapSize;
         const on = size > 0;
         let changed = this.key.castShadow !== on;
-        this.key.castShadow = on;
-        if (on && this.key.shadow.mapSize.x !== size) {
-            this.key.shadow.mapSize.set(size, size);
-            this.key.shadow.map?.dispose();
-            this.key.shadow.map = null;
-            changed = true;
-        }
+        if (this.rig.setShadowMap(size)) changed = true;
         const shadowMap = this.shadowMap();
         if (shadowMap && shadowMap.enabled !== on) {
             shadowMap.enabled = on;
@@ -912,7 +1088,8 @@ export class Home3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        this.outline.dispose();
+        this.outline?.dispose();
+        this.outline = null;
         this.actors.dispose();
         this.cursor.dispose();
         this.clearAmbience();
@@ -923,9 +1100,102 @@ export class Home3dScene {
         this.models?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
-        this.key.shadow.map?.dispose();
-        this.key.shadow.dispose();
+        this.rig.dispose();
+        this.post?.dispose();
+        this.post = null;
         this.stage.dispose();
+    }
+
+    /** Is this frame drawn through the post chain? Only once it is here, and while the setting wants it (`home3dPostWanted`). */
+    private get postActive(): boolean {
+        return this.post !== null && home3dPostWanted(this.graphics);
+    }
+
+    /** The frame's render (`ThreeStage`'s `render`): through the post chain while it is active, else straight to the canvas. */
+    private render(dt: number): void {
+        // The grade is one uniform per page: this view's, for this draw.
+        this.rig.applyGrade(this.stage.renderer);
+        // At the first draw, as the outline's chunk is: a room never drawn fetches neither.
+        if (!this.postAsked) {
+            this.postAsked = true;
+            this.applyPost();
+        }
+        if (this.post && this.postActive) this.post.render(dt);
+        else this.stage.renderer.render(this.stage.scene, this.camera);
+    }
+
+    /** Ask for the post chain if the setting wants it, and set its passes to the setting's. */
+    private applyPost(): void {
+        if (home3dPostWanted(this.graphics)) this.ensurePost();
+        this.post?.setEffects(this.graphics);
+    }
+
+    /**
+     * Load the post chain once (`options.loadPost`), the first time a setting
+     * asks for it, and build it at the room's numbers. Until it lands, or if
+     * it never does, the room draws straight.
+     */
+    private ensurePost(): void {
+        const load = this.options.loadPost;
+        if (!load || this.post || this.postLoading || this.disposed) return;
+        this.postLoading = true;
+        load().then(chunk => chunk.createStagePost(this.stage.renderer, this.stage.scene, this.camera, {
+            numbers: HOME_3D.post,
+            hiddenFromAo: () => this.hiddenFromAo(),
+            afterOutput: () => this.afterOutput(),
+        })).then(
+            post => {
+                this.postLoading = false;
+                if (this.disposed) {
+                    post.dispose();
+                    return;
+                }
+                this.post = post;
+                post.setEffects(this.graphics);
+                this.sizePost();
+            },
+            () => {
+                this.postLoading = false;
+            },
+        );
+    }
+
+    /** The post chain's targets at the stage's size and pixel ratio, after every resize and refit. */
+    private sizePost(): void {
+        const size = this.stage.size;
+        if (!this.post || !size) return;
+        this.post.setSize(size.cssWidth, size.cssHeight, this.stage.renderer.getPixelRatio());
+    }
+
+    /**
+     * What the AO pass must not see, the camp's rule (`Camp3dScene.hiddenFromAo`):
+     * the room's cut-out cards and decals (`Home3dRoom.hiddenFromAo`) and
+     * the residents' billboards.
+     */
+    private hiddenFromAo(): THREE.Object3D[] {
+        return [...this.room.hiddenFromAo(), ...this.actors.billboards().map(entry => entry.billboard.mesh)];
+    }
+
+    /**
+     * What sits the post chain out, drawn after its output as a straight
+     * render draws it (`StagePostOptions.afterOutput`): what the room blends
+     * over the picture (`Home3dRoom.afterOutput`), the residents' contact
+     * shadows, the lamps' glow, the effects (the dig outline, the emotes,
+     * the ambience), and the editor's marks, whose colors are UI (the
+     * cursor, the hover rings). None of it takes AO or bloom.
+     */
+    private afterOutput(): THREE.Object3D[] {
+        const actorShadows = this.actors.shadowGroup;
+        return [
+            ...this.room.afterOutput(),
+            ...(actorShadows ? [actorShadows] : []),
+            this.lamps.glowMesh,
+            this.digOutline.mesh,
+            this.emoteParticles.group,
+            ...(this.ambience?.flipbook ? [this.ambience.flipbook.mesh] : []),
+            this.cursor.group,
+            ...(this.outline?.meshes() ?? []),
+        ];
     }
 
     /** The projection: the camera's aspect, shifted left by half the inset. */
@@ -1030,13 +1300,14 @@ export class Home3dScene {
      * the room would stand it on at the cursor (`home3dModelSpot`, the
      * garden's day and all), stood and seated by the room's own rules. Null
      * where the room draws the piece as its picture: no slot, no library,
-     * or a yard piece other than a flower bed (`Home3dRoom.syncModels`).
+     * or a yard piece other than a flower bed or a flat row's model
+     * (`Home3dRoom.syncModels`, `home3dYardStandsModel`).
      */
     private ghostModel(item: PlacedItem): Home3dGhostModel | null {
         if (!this.models) return null;
         const room = this.room;
         const spot = home3dModelSpot(this.layout, item, undefined, this.gardenDay);
-        if (!spot || (room.shell.outdoors && !spot.flower)) return null;
+        if (!spot || (room.shell.outdoors && !home3dYardStandsModel(spot))) return null;
         return {
             key: home3dModelShapeKey(spot),
             stand: () => this.modelSource.load(spot.modelId).then(model => (model ? room.standGhostModel(model, spot) : null)),
@@ -1079,8 +1350,7 @@ export class Home3dScene {
     }
 
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
-        if (art.kind === 'atlas') return this.textures.atlasFrame(art.base, art.frame);
-        return art.region ? this.textures.imageRegion(art.image, art.region) : this.textures.image(art.image);
+        return loadHome3dArt(this.textures, art);
     }
 
     private readonly mountActor = async (actor: Home3dActor): Promise<PmdBillboard> => {
@@ -1104,23 +1374,6 @@ export class Home3dScene {
     /** Where an actor's feet are drawn this frame: its x kept inside the walls (`drawActor`), its z the frame's. */
     private drawnFeet(actor: Home3dActor): { x: number; z: number } {
         return { x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z };
-    }
-
-    /**
-     * Every actor's drawn body and the room's walls, world units, for the
-     * probe (`__pmdTestApi.home3d.walkerClearance`, owner 2026-11-21): where
-     * each is drawn, how far its body reaches across, the z its depth stands
-     * on and whether it sorts upright (`PmdBillboard.reach`), and the faces of
-     * the side walls and the back wall. Null with no walls (the yard).
-     */
-    actorClearance(): Home3dActorClearance | null {
-        const { floor, outdoors, wallZ } = this.room.shell;
-        if (outdoors) return null;
-        const actors: Home3dActorClearance['actors'] = [];
-        this.actors.each((actor, billboard) => {
-            if (billboard.mesh.visible) actors.push({ id: actor.id, x: this.drawnX.get(actor.id) ?? actor.anchor.x, z: actor.anchor.z, ...billboard.reach(this.camera) });
-        });
-        return { walls: { left: floor.x - floor.w / 2, right: floor.x + floor.w / 2, back: wallZ }, actors };
     }
 
     /** One mounted actor, this draw: stand it, face it, animate it. */
@@ -1153,6 +1406,20 @@ export class Home3dScene {
         billboard.setAnchor(this.anchor.set(x, 0, actor.anchor.z));
     };
 
+    /** Ask for the outline's chunk (`options.loadOutline`), unless it is here or on its way. */
+    private ensureOutline(): void {
+        const load = this.options.loadOutline;
+        if (!load || this.outlineChunk || this.outlineLoading || this.disposed) return;
+        this.outlineLoading = load().then(
+            chunk => {
+                this.outlineChunk = chunk;
+            },
+            () => {
+                this.outlineLoading = null;
+            },
+        );
+    }
+
     /** What this draw outlines (`home3dOutlineTarget`), as the room draws it: a piece, the yard's house, a slot's sign. */
     private outlineObjects(roomFrame: Home3dRoomFrame | null): THREE.Object3D[] {
         const target = home3dOutlineTarget(this.cursorState !== null, this.highlight, roomFrame?.prompt);
@@ -1184,24 +1451,27 @@ export class Home3dScene {
         this.room.setRocks(home3dRingRocks(roomFrame?.effects, nowMs, this.reducedMotion, this.rocks), pose.az);
         // The dig-up carry's target, on the floor.
         this.digOutline.set(this.layout, roomFrame?.dig);
-        // An emote's particle over its speaker, tinted by the room's light as the ambience is.
+        // An emote's particle over its speaker, the sparkles and the ambience:
+        // their own colours, graded by the time of day in the curve.
         this.emoteParticles.sync(roomFrame?.effects);
-        this.emoteParticles.step(nowMs, this.tint);
-        // The watered beds' sparkles, tinted by the room's light as the ambience is.
-        this.room.garden.step(nowMs, this.tint);
-        // The ambience's frames, tinted by the room's light as 2D's overlay tints them.
-        const flipbook = this.ambience?.flipbook;
-        if (flipbook) {
-            flipbook.setTint(this.tint);
-            flipbook.step(nowMs);
-        }
+        this.emoteParticles.step(nowMs);
+        this.room.garden.step(nowMs);
+        this.ambience?.flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
         const distance = this.camera.position.distanceTo(this.cursorAt);
         const worldPerPx = (2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.cssHeight;
         this.cursor.frame(worldPerPx, pose.az);
         this.seeThrough();
         // The outline rings what is drawn of its subject now, so a model that lands mid-hover is the one ringed.
-        this.outline.set(this.outlineObjects(roomFrame));
+        const ringed = this.outlineObjects(roomFrame);
+        // At the first draw, and again at a new hover if that load failed.
+        if (!this.outlineAsked || (ringed.length > 0 && !this.ringing)) this.ensureOutline();
+        this.outlineAsked = true;
+        this.ringing = ringed.length > 0;
+        if (!this.outline && ringed.length > 0 && this.outlineChunk) {
+            this.outline = new this.outlineChunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'home-3d-outline' });
+        }
+        this.outline?.set(ringed);
         this.options.framed?.(roomFrame);
         const actors = home3dActors(this.layout, roomFrame);
         this.actors.sync(actors, this.mountActor, nowMs);

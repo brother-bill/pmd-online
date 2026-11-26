@@ -1,56 +1,63 @@
 # Authoring floors, walls, objects and decorations
 
-Use the existing path: source art → native-size PNG → category generator →
-staging preview → CDN upload → game registry/map. Start by reusing or editing
-the PMDO art; generate or draw what that inventory lacks. The worked example
-below replaces the wooden-chair placeholder with a still sprite.
+Use the existing path: source art → native-size PNG → category ingest in the
+asset tools → staging preview in the game → publication (the operator's) →
+game registry or map. Start by reusing or editing the PMDO art; generate or
+draw what that inventory lacks. The worked example below replaces the
+wooden-chair placeholder with a still sprite.
 
 ## Evidence and prerequisites
 
-Researched 2026-09-17. **Repo-verified** below means the file was read in this
-checkout, not that an art batch was generated or uploaded. **Operator-side**
-means documented by this repo, but implemented outside it. **Advice** means
+Researched 2026-09-17, tools section revised 2026-11-25. **Repo-verified**
+below means the file was read in this checkout, not that an art batch was
+generated or published. **Asset tools** means the step runs in
+**pmd-asset-tools**, the separate repository that holds the asset pipeline
+(not public yet), which cannot be read from this checkout. **Advice** means
 an authoring recommendation, not a generator guarantee.
 
-The premise that nothing is documented is partly outdated. Read these first:
+Read these first:
 
-- [Asset pipeline](asset-pipeline.md): generators, staging, ingest, diff and upload.
-- [Asset CDN](asset-cdn.md): URL resolution, staging override, CORS and cache.
+- [Asset pipeline](asset-pipeline.md): the asset tools' commands, staging,
+  the community pack and what the ingest makes of each category.
+- [Asset CDN](asset-cdn.md): URL resolution, the `?assets=` override, CORS
+  and cache.
 - [Decoration objects, §§1 and 3](design/31-decoration-objects.md): inventory,
   palette, prompt workflow and intended art specification.
 - [Town districts, §2](design/32-town-districts.md): painted maps and collision.
-- [September 15 handoff, §4](archive/handoffs/2026-09-15-districts-and-west.md): locations
-  of the operator's custom-art tools.
+- September 15 handoff, §4 (`records/archive/handoffs/2026-09-15-districts-and-west.md`):
+  the custom-art helpers as they were then.
 
-The last handoff locates the asset workspace at `~/pokemon-assets` and says
-it is not a git repo. It was **not available in this documentation checkout**.
-Consequently `custom/PROMPTS.md`, `pixelize.py`, `crop-decor.py`, `sheet.py`,
-`genAtlasV2.js` and the pipeline shell scripts could not be read or run here.
-Their behavior below is attributed to the documents above. Before producing
-art on the operator's machine, read the actual local instructions:
+Producing assets means these commands, run from a pmd-asset-tools checkout
+([asset-pipeline.md](asset-pipeline.md) has the setup and the environment
+variables):
 
 ```bash
-cd ~/pokemon-assets
-cat pipeline/README.md custom/PROMPTS.md
-python3 scripts/sheet/pixelize.py --help
-python3 scripts/sheet/crop-decor.py --help
-python3 scripts/sheet/sheet.py --help
+python3 pipeline/bin/upstream.py fetch        # SpriteCollab and PMDODump at their pinned commits
+pipeline/bin/ingest.sh objects                # one or more categories, into pipeline/staging/
+pipeline/bin/serve-staging.sh                 # staging on http://localhost:8788, to try in the game
+pipeline/bin/diff-cdn.sh objects              # what staging changes on the CDN (needs PMD_ASSETS_CDN_BASE)
+
+# Without staging rights: a pack of your own, served the same way
+uv run --locked pipeline/bin/community-pack objects
+PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh
 ```
 
-Use that README for generator dependencies and authentication. Do not assume
-the app's `pnpm install` installs the external Python/atlas tooling. The
-commands here reuse documented entry points; unknown generator arguments are
-deliberately left to their local help rather than invented.
+The app's `pnpm install` does not install the asset tools or their Python
+and atlas dependencies; pmd-asset-tools' own README covers them. The
+art-cleanup helpers doc 31 and the September handoff describe (a motif
+cropper with a contact sheet, a pixelizer with an Object palette, prompt
+templates for the image generators) were never part of this app. Check
+pmd-asset-tools' README for what it carries today and for each helper's
+arguments, rather than the older docs.
 
 ## What already exists
 
 | Tool or source | Purpose and output | Evidence |
 | --- | --- | --- |
-| `~/pokemon-assets/PMDODump/RawAsset/TileDtef/` + `genAtlasV2.js` | Dungeon art: slice 24px tiles, deduplicate, extrude 1px, pack `tilesets/<Name>/dungeon-atlas.png` and `.json`. Invoke through `pipeline/bin/ingest.sh tilesets`. | Operator-side; asset-pipeline doc |
-| `PMDODump/RawAsset/Tile/` + `scripts/sheet/crop-decor.py` | Crop motifs from painted towns/interiors; `--contact` produces a grid preview, `--box x,y,w,h --name X --bg auto` selects a tile box. Curved perspective often needs cleanup in `custom/wip/`. | Operator-side; doc 31 and handoff |
-| `scripts/sheet/pixelize.py`, `palette.json`, `custom/PROMPTS.md` | Normalize generated art: downsample by area averaging, quantize palette, harden alpha, add a 1px outline. Prompt templates cover Retro Diffusion, PixelLab and Midjourney. | Operator-side; doc 31; current flags/defaults unverified |
-| `scripts/sheet/sheet.py` | Copy PNGs unchanged; emit Phaser atlas JSON and category manifests for objects, icons, backgrounds and beams. `ingest.sh objects` merges `custom/Object/` with dump objects. | Operator-side; handoff; runtime schema verified below |
-| [Legacy character splitter](../scripts/splitSprites/split_sprites.py) and [shell wrapper](../scripts/splitSprites/split_sprites.sh) | Read `AnimData.xml` and animation/offset/shadow PNGs next to the script, crop eight direction rows, extract offsets, then pack `phaser-json-hash` with TexturePacker. Outputs `split_sprites/` and `final_output/`. Requires Pillow and TexturePacker. | Repo-verified; **character format**, not a floor/object converter |
+| PMDODump `RawAsset/TileDtef/` through `pipeline/bin/ingest.sh tilesets` | Dungeon art: slice 24px tiles, deduplicate, extrude 1px, pack `tilesets/<Name>/dungeon-atlas.png` and `.json` | Asset tools; [asset-pipeline.md](asset-pipeline.md) |
+| PMDODump `RawAsset/Object/` and the project's own object art through `pipeline/bin/ingest.sh objects` | Copy PNGs unchanged; emit Phaser atlas JSON and `objects/manifest.json`. The same sheet step makes `icon/`, `bg/` and `beam/` | Asset tools; runtime schema verified below |
+| PMDODump `RawAsset/Tile/` | Painted towns and interiors to crop motifs from. Curved perspective often needs cleanup by hand | Doc 31 and the September handoff |
+| `pipeline/bin/serve-staging.sh` | Serves `pipeline/staging/` (or `PMD_STAGING_DIR`) on port 8788 with `Access-Control-Allow-Origin: *`, for the game's `?assets=` override | Asset tools; [asset-cdn.md](asset-cdn.md#pointing-the-game-somewhere-else-assets) |
 | [Sheet manifest emitter](../scripts/emit-sheet-manifest.ts) | Fetch the **live CDN** `objects`, `icon` or `bg` manifest and write a formatted JSON test fixture. It does not create an atlas or publish a runtime manifest. | Repo-verified |
 | [Map obstacle emitter](../scripts/emit-map-obstacles.ts) | Read a registered map from `public/maps/`, write `src/testing/fixtures/<map>-obstacles.json` using the runtime collider parser. | Repo-verified |
 
@@ -80,9 +87,10 @@ For a new floor/wall family, use an existing TileDtef source as the layout
 template. Replace the appropriate section's art while preserving the other
 sections, slot order and source metadata. Author outside/inside corners,
 edges, narrow passages and isolated tiles, not just a repeatable center.
-Run the existing tileset ingest, then check its generated frame keys against
-the selector. The external generator's custom source configuration must be
-checked locally; there is no repo-verified `custom/TileDtef` import command.
+Run the tileset ingest (`pipeline/bin/ingest.sh tilesets` in the asset
+tools), then check its generated frame keys against the selector. Where the
+asset tools take a custom tileset source is theirs to document; this checkout
+has no verified import command for one.
 
 [DungeonLoaderService](../src/app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service.ts)
 HEAD-checks both `tilesets/<Name>/dungeon-atlas.png` and `.json`, then calls
@@ -151,8 +159,9 @@ null), so exporting a GIF with a frame delay does not wire up animation.
 ### Painted ground maps need matching collision
 
 Painting a wall does not create a collider. Doc 32 describes the original
-PMDO `.rsground` collision as an 8px blocked-cell grid, converted by
-`scripts/sheet/rsground-to-tiled.py` into merged Tiled obstacle rectangles.
+PMDO `.rsground` collision as an 8px blocked-cell grid, converted by an
+operator-side rsground-to-Tiled converter (not in this app) into merged
+Tiled obstacle rectangles.
 Do not coarsen that collision to 24px: it can seal narrow paths.
 
 In this repo, map JSON lives under `public/maps/`; paintings are usually
@@ -189,11 +198,11 @@ and cleanup when estimating cost per usable asset.
 
 | Route | Good for here | Cost | Output-to-game steps |
 | --- | --- | --- | --- |
-| Pixel-focused generation: Retro Diffusion / PixelLab | Missing furniture silhouettes, coordinated variants, tile ideas, short decoration loops | Retro Diffusion documents roughly $0.03 Fast / $0.06 Plus examples and $0.10 tileset generation; its free `check_cost` is authoritative. PixelLab lists Bitforge 32×32 with transparency at an estimated $0.00734/image; this is API usage, not its editor subscription. Allow cleanup time. | Read `PROMPTS.md`; supply a same-family reference and target dimensions; save original and settings; normalize with the existing pixelize tool as needed; fix seams/alpha in an editor; export to the proper source format; ingest and preview. Vendor tile ordering still needs conversion to the PMD template. |
-| General image generation, e.g. Midjourney | Composition/material exploration and source images for manual reduction | Midjourney Basic is $10/month, Standard $30/month. Rerolls use plan capacity. Doc 31 estimates 3–5 rerolls per usable object; this was not benchmarked here. | Use its existing prompt template; download a source PNG into the inbox; crop one object; pixelize to the intended native size with Object palette/hard alpha; redraw details that vanish; then follow the same object or tileset ingest. A pixel-styled render is not a ready atlas. |
+| Pixel-focused generation: Retro Diffusion / PixelLab | Missing furniture silhouettes, coordinated variants, tile ideas, short decoration loops | Retro Diffusion documents roughly $0.03 Fast / $0.06 Plus examples and $0.10 tileset generation; its free `check_cost` is authoritative. PixelLab lists Bitforge 32×32 with transparency at an estimated $0.00734/image; this is API usage, not its editor subscription. Allow cleanup time. | Use doc 31's prompt templates; supply a same-family reference and target dimensions; save original and settings; normalize with a pixelize step as needed; fix seams/alpha in an editor; export to the proper source format; ingest and preview. Vendor tile ordering still needs conversion to the PMD template. |
+| General image generation, e.g. Midjourney | Composition/material exploration and source images for manual reduction | Midjourney Basic is $10/month, Standard $30/month. Rerolls use plan capacity. Doc 31 estimates 3–5 rerolls per usable object; this was not benchmarked here. | Use doc 31's prompt template; download a source PNG into the inbox; crop one object; pixelize to the intended native size with Object palette/hard alpha; redraw details that vanish; then follow the same object or tileset ingest. A pixel-styled render is not a ready atlas. |
 | Tile editors: Aseprite + Tiled | Seam repair, full floor/wall neighbor sets, repeated patterns, collision authoring | Tiled is free/open source. Aseprite is paid; see checkout for the current price. Budget hours for a coherent tileset rather than minutes for one fill tile. | Draw tiles in Aseprite; inspect its 3×3 tiled preview; test terrain transitions in Tiled; arrange PNG cells to the existing TileDtef layout; ingest as `tilesets`. For painted maps, export the edited map JSON and matching paintings, then re-emit collision fixtures. Tiled terrain metadata does not replace the runtime's neighbor rules. |
-| Crop, recolor, upscale/pixelize an existing source | Matching PMDO motifs already in paintings; palette variants of existing props | Existing local scripts have no per-image service charge; time and any source/editor costs remain. Recolors can take minutes; perspective cleanup can take hours. | Use `crop-decor.py --contact` then a selected tile box; clean the crop in `custom/wip/`; preserve a native source. Upscale only a preview with integer nearest-neighbor scaling. For large/blurred sources, reduce once with pixelize, palette-match and hand-repair; export PNG and ingest. Upscaling cannot restore missing source detail. |
-| Hand pixel art: Aseprite or LibreSprite | Precise outlines, bespoke tiny objects, final corners, consistent animation frames | LibreSprite is free/open source; Aseprite requires a purchase. No generation fee. Budget artist time, potentially hours per new prop and longer per family. | Start at final native dimensions with reference palette; draw silhouette, shade, refine outline/alpha; preview at actual scale; export a still or horizontal strip to `custom/Object/`, or populate the TileDtef template; ingest. |
+| Crop, recolor, upscale/pixelize an existing source | Matching PMDO motifs already in paintings; palette variants of existing props | Local tools have no per-image service charge; time and any source/editor costs remain. Recolors can take minutes; perspective cleanup can take hours. | Crop the motif from the painted source (doc 31 describes a contact-sheet cropper); clean the crop in an editor; preserve a native source. Upscale only a preview with integer nearest-neighbor scaling. For large/blurred sources, reduce once with pixelize, palette-match and hand-repair; export PNG and ingest. Upscaling cannot restore missing source detail. |
+| Hand pixel art: Aseprite or LibreSprite | Precise outlines, bespoke tiny objects, final corners, consistent animation frames | LibreSprite is free/open source; Aseprite requires a purchase. No generation fee. Budget artist time, potentially hours per new prop and longer per family. | Start at final native dimensions with reference palette; draw silhouette, shade, refine outline/alpha; preview at actual scale; export a still or horizontal strip to the asset tools' object source, or populate the TileDtef template; ingest. |
 
 Sources: [Retro Diffusion API examples/pricing](https://github.com/Retro-Diffusion/api-examples),
 [PixelLab API models/pricing](https://www.pixellab.ai/pixellab-api),
@@ -203,7 +212,7 @@ Sources: [Retro Diffusion API examples/pricing](https://github.com/Retro-Diffusi
 [LibreSprite](https://github.com/LibreSprite/LibreSprite).
 
 For generation, keep the established `inbox → pixelize → ingest → gallery →
-upload` loop. Use `custom/PROMPTS.md` as the provider-specific template source.
+publish` loop. Doc 31 holds the provider-specific prompt templates.
 Record the subject, reference image, target frame size, footprint/display
 size, palette, light direction, background and animation/seam requirements.
 Save the prompt, model/version, seed where supported, source file and accepted
@@ -211,7 +220,7 @@ export together. This is advice for repeatability, not an existing automatic
 provenance feature for custom art; `versions.lock.json` stamps upstream commits.
 
 An **illustrative art brief**, derived from doc 31 rather than quoted from the
-unavailable PROMPTS.md: “Small wooden chair, PMDO object reference palette,
+prompt templates: “Small wooden chair, PMDO object reference palette,
 top-down three-quarter view matching the town props, warm wood, top-left
 light, one native pixel gray-purple outline, transparent background, no text,
 no baked shadow.” Set dimensions in the tool as well as describing them.
@@ -221,57 +230,59 @@ Always examine the result; a prompt is not a geometry or palette validator.
 ## Worked example: a wooden-chair still
 
 This is a followable operator recipe, **not a claim that this documentation
-change created or uploaded the chair**. It uses the custom-object route
+change created or published the chair**. It uses the custom-object route
 because its ingest and registry seam are documented; no new converter is
-needed. The exact repo commands below were checked against `package.json`.
-External pipeline commands come from the existing runbooks and remain
-unexecuted here.
+needed. `chair_wood` has since been given its art (its row is a `prop` now);
+the steps are the same for any row still on `placeholder`. The repo commands
+below were checked against `package.json`. The asset-tools commands are the
+ones [asset-pipeline.md](asset-pipeline.md) documents and were not run here.
 
 ### 1. Make one file at its actual display size
 
-On the asset machine, read the prerequisites above. In a pixel editor create
+Read the prerequisites above. In a pixel editor create
 a 16×16 transparent canvas for the existing `chair_wood` 1×1 footprint.
 Draw a small wooden chair using the Object reference palette and ≤32 opaque
 colors. Use a one-pixel outline; put its feet at the bottom of the frame;
-omit a ground shadow. Save the editable source in `custom/wip/` and export
-at **100% scale** to:
+omit a ground shadow. Keep the editable source, and export at **100%
+scale** as `Chair_Wood.None.png` into the object source folder that
+`pipeline/bin/ingest.sh objects` reads in pmd-asset-tools (its README names
+the folder).
 
-```text
-~/pokemon-assets/custom/Object/Chair_Wood.None.png
-```
-
-This uses hand art so no unknown pixelize arguments are necessary. A
-generated chair must first go through the existing PROMPTS/pixelize cleanup
-loop and meet the same output dimensions. For a taller chair, explicitly
+This uses hand art, so no pixelize step is needed. A generated chair must
+first go through the prompt and pixelize cleanup loop and meet the same
+output dimensions. For a taller chair, explicitly
 choose its `art` display size and author a matching frame; do not let a
 large square export get silently squeezed into 16×16.
 
 ### 2. Ingest and inspect staging
 
 ```bash
-# Terminal A: operator's asset workspace
-cd ~/pokemon-assets
+# Terminal A: the pmd-asset-tools checkout
 pipeline/bin/ingest.sh objects
-pipeline/bin/serve-staging.sh
+pipeline/bin/serve-staging.sh       # http://localhost:8788
 ```
+
+Without staging rights, `uv run --locked pipeline/bin/community-pack objects`
+and `PMD_STAGING_DIR=out/community-pack pipeline/bin/serve-staging.sh` do the
+same into `out/community-pack/`.
 
 Expect `pipeline/staging/objects/Chair_Wood.None.png`,
 `Chair_Wood.None.json`, and an entry in `objects/manifest.json` with one row,
 one frame per row and 16×16 frame dimensions. Check that its atlas includes
-`Chair_Wood.None_000_000.png`. If absent, inspect the local generator's
-custom-source merge; renaming an app fixture cannot fix a missing atlas.
+`Chair_Wood.None_000_000.png`. If absent, look at the asset tools' object
+ingest, not at this app; renaming an app fixture cannot fix a missing atlas.
 
 ```bash
 # Terminal B: from apps/pmd-online/
 pnpm run dev
 ```
 
-Open `http://localhost:4201/?assets=http://localhost:8788&debug`, then F3 →
+Open `http://localhost:4201/?assets=http://localhost:8788`, then F3 →
 Asset gallery → objects. Staging must contain the other assets needed to
 boot the game too: the override changes the entire asset base, with no
 per-file CDN fallback. Check palette, alpha, size and readability beside
 existing props. The override persists in localStorage; clear it later with
-`http://localhost:4201/?assets=&debug` and reload.
+`http://localhost:4201/?assets=` (or the hub's "Clear and reload").
 
 ### 3. Connect the existing catalog row
 
@@ -290,7 +301,7 @@ The existing label, `story.home.furniture.chair_wood` translations, price
 band, footprint and `sit` verb already exist. No new i18n key or market item
 is needed for this art-only replacement. For a genuinely new catalog row,
 add the label and en/es/ja keys, then run `pnpm run generate:market-items`;
-it writes `../../libs/pmd-contracts/src/market-items.generated.ts` in the
+it writes `../../libs/pmd-shared/pmd-contracts/src/market-items.generated.ts` in the
 superproject, so coordinate that change with its maintainer.
 
 [plot.scene.ts](../src/app/features/home/scenes/plot.scene.ts) loads still furniture
@@ -306,14 +317,14 @@ shadow, mirror behavior, occupancy and approach for sitting. Gallery success
 alone cannot prove placement scale. These are human visual checks; automated
 jobs leave Playwright/e2e to CI.
 
-### 4. Diff, upload, then refresh the fixture
+### 4. Diff, publish, then refresh the fixture
 
-A maintainer diffs the accepted staged result against the CDN and uploads
-it; contributors cannot write to the CDN. The upload is the category's PNG,
-atlas JSON and manifest together, after a review of the whole category diff
-(it can include other staged objects, not only the chair). Uploads never
-delete remote files. Source images are not bundled into the app by
-committing a file under `public/`.
+The operator reviews what staging changes on the CDN
+(`pipeline/bin/diff-cdn.sh objects`, with `PMD_ASSETS_CDN_BASE` set) and
+publishes it. The diff covers the whole category, so it can include other
+staged objects, not only the chair. **Publishing is the operator's private
+step**; contributors cannot write to the CDN. Source images are not bundled
+into the app by committing a file under `public/`.
 
 Both development and production normally use `https://assets.tahatime.com`.
 New image names need no cache purge, but an existing **manifest** changed to
@@ -321,22 +332,20 @@ include one can be stale at the edge until its URL is purged. Expected
 public CORS is `Access-Control-Allow-Origin: *`.
 
 ```bash
-# From apps/pmd-online/, AFTER upload and any manifest cache purge
+# From apps/pmd-online/, AFTER publication and any manifest cache purge
 pnpm run emit:objects-manifest
 pnpm run audit:items
 pnpm run audit:placeholders --write-doc
 pnpm run validate:market-items
-pnpm exec eslint .
-pnpm exec tsc --noEmit -p tsconfig.app.json
-pnpm exec tsc --noEmit -p tsconfig.spec.json
-pnpm exec tsc --noEmit -p tsconfig.editor.json
-pnpm exec tsc --noEmit -p scripts/tsconfig.json
-pnpm exec tsc --noEmit -p e2e/tsconfig.json
+pnpm run lint
+pnpm run typecheck
 pnpm run test
 ```
 
-The manifest emitter is hardcoded to the CDN; `?assets=` does not redirect
-it. Review the fixture diff and the generated doc-31 ledger, then commit
+The manifest emitter reads the CDN unless `ASSET_BASE_URL` names another
+tree ([scripts/README.md](../scripts/README.md#pointing-scripts-at-a-local-asset-folder));
+`?assets=` does not redirect it, and the committed fixture should describe
+the CDN. Review the fixture diff and the generated doc-31 ledger, then commit
 them with the registry change. `audit:items` checks live asset URLs;
 `validate:market-items` confirms this art-only edit did not change the shared
 market contract. If a new story/i18n key was added, also run
@@ -344,6 +353,6 @@ market contract. If a new story/i18n key was added, also run
 `pnpm run validate:content`. Automated jobs leave e2e to CI.
 
 Finally clear the staging override and verify the same chair loads from the
-CDN in the gallery and home. Preserve the editable source in the operator's
-asset workspace as well as the shipped PNG/JSON; a CDN export alone is not a
+CDN in the gallery and home. Preserve the editable source in the
+asset tools' checkout as well as the shipped PNG/JSON; a CDN export alone is not a
 reproducible source asset.

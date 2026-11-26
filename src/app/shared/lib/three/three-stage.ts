@@ -54,6 +54,13 @@ export interface ThreeStageOptions<Q extends string = ThreeQuality> {
      */
     readonly frameDue?: (nowMs: number) => boolean;
     /**
+     * The frame's render, after `draw`, when the owner draws through a chain
+     * of its own (a post chain, `stage-post.ts`), which renders the scene
+     * itself or hands it back to `renderer.render`. Absent, the scene goes
+     * straight to the canvas through `camera`.
+     */
+    readonly render?: (dtSec: number) => void;
+    /**
      * A frame threw. The loop has already stopped (no next frame is asked
      * for), so the owner reports it and takes the same way out as a lost
      * context; called once.
@@ -267,7 +274,8 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         this.lastMs = nowMs;
         for (const sample of this.benches.values()) sample.frames += 1;
         this.options.draw(dt, nowMs);
-        this.renderer.render(this.scene, this.options.camera);
+        if (this.options.render) this.options.render(dt);
+        else this.renderer.render(this.scene, this.options.camera);
         this.frames += 1;
     }
 

@@ -3,9 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import type { ModelManifest } from '../../../../shared/lib/graphics/model-tiers';
+import { applyMaterialGrade, materialGradeFor, materialGradeOf } from '../../../../shared/lib/three/material-grade';
 import type { ModelParser } from '../../../../shared/lib/three/pmd-model-library';
+import { CAMP_3D } from '../../../home/config/camp-3d.config';
+import { sunDirection } from '../../../home/view-3d/camp/camp-3d-look';
+import { MATERIAL_AUDIT } from '../../config/material-audit.config';
 import type { ModelViewerStageDeps } from './model-viewer';
-import { ModelViewerThreeStage, measureModel } from './model-viewer-stage';
+import { albedoMaterialFor, ModelViewerThreeStage, measureModel } from './model-viewer-stage';
 
 /**
  * The model viewer's stage over a headless renderer and a fake CDN, with
@@ -30,6 +34,15 @@ function fakeRenderer() {
         setSize: vi.fn(),
         getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
         info: { render: { calls: 1 } },
+        setRenderTarget: vi.fn(),
+        /** A GL whose read-back writes each row's index (GL's bottom-up order) into red. */
+        getContext: () => ({
+            RGBA: 0x1908,
+            UNSIGNED_BYTE: 0x1401,
+            readPixels: (_x: number, _y: number, width: number, height: number, _format: number, _type: number, out: Uint8Array) => {
+                for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) out[(y * width + x) * 4] = y;
+            },
+        }),
     };
 }
 
@@ -126,6 +139,26 @@ describe('ModelViewerThreeStage', () => {
         expect(shown.facts.size.x).toBeCloseTo(MODEL_REGISTRY.bench.scale, 3);
         expect(shown.facts.room).toBeNull();
         expect(stage.standing).toHaveLength(1);
+        stage.dispose();
+    });
+
+    it('shows a model under the stage material rule, the room fit too: the file\'s metalness 0, roughness 0.9 stands matte (#4819)', async () => {
+        const fetch = cdn({ [desktop('bench')]: 200 });
+        const { stage, files } = build({ fetch, manifest: manifestFor('bench') });
+        files.parse.mockImplementationOnce(async () => new THREE.Group().add(
+            new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.9 })),
+        ));
+        const shown = await stage.show({ id: 'bench', tier: 'desktop', placed: true });
+        expect(shown.kind).toBe('loaded');
+        const materials: THREE.MeshStandardMaterial[] = [];
+        for (const placed of stage.standing) {
+            placed.traverse(child => {
+                const mesh = child as THREE.Mesh;
+                if (mesh.isMesh && (mesh.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) materials.push(mesh.material as THREE.MeshStandardMaterial);
+            });
+        }
+        expect(materials.length).toBeGreaterThan(0);
+        for (const material of materials) expect([material.metalness, material.roughness]).toEqual([0, 1]);
         stage.dispose();
     });
 
@@ -230,6 +263,34 @@ describe('ModelViewerThreeStage', () => {
         expect(renderer.toneMappingExposure).not.toBe(night);
         stage.dispose();
     });
+
+    it('builds its light from the shared stage rig: the same light it set by hand before (#4819)', () => {
+        const { stage, renderer } = build();
+        const drawn: THREE.Scene[] = [];
+        renderer.render.mockImplementation((scene: THREE.Scene) => drawn.push(scene));
+        for (const time of ['day', 'golden', 'night'] as const) {
+            stage.setTime(time);
+            vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now() + 16);
+            const lights = drawn.at(-1)!.children;
+            const hemi = lights.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
+            const sun = lights.find((child): child is THREE.DirectionalLight => child instanceof THREE.DirectionalLight)!;
+            // What `setTime` wrote before the rig: each row's hex, its sun 20 units out, ACES at its exposure.
+            const row = CAMP_3D.look.times[time];
+            expect(hemi.color.equals(new THREE.Color().setHex(row.hemiSky)), time).toBe(true);
+            expect(hemi.groundColor.equals(new THREE.Color().setHex(row.hemiGround)), time).toBe(true);
+            expect(hemi.intensity).toBe(row.hemiIntensity);
+            expect(sun.color.equals(new THREE.Color().setHex(row.sun)), time).toBe(true);
+            expect(sun.intensity).toBe(row.sunIntensity);
+            const before = sunDirection(row.elevationDeg, row.azimuthDeg).multiplyScalar(20);
+            expect(sun.position.distanceTo(before), time).toBeLessThan(1e-12);
+            expect(sun.target.position.toArray()).toEqual([0, 0, 0]);
+            expect(renderer.toneMapping).toBe(THREE.CustomToneMapping); // the rig's graded ACES (stage-grade.ts)
+            expect(renderer.toneMappingExposure).toBe(row.exposure);
+            // One fill and one key: the rig's, never a second set beside them.
+            expect(lights.filter(child => child instanceof THREE.HemisphereLight || child instanceof THREE.DirectionalLight)).toHaveLength(2);
+        }
+        stage.dispose();
+    });
 });
 
 describe('the first view holds the whole model', () => {
@@ -305,6 +366,105 @@ describe('the first view holds the whole model', () => {
         frame();
         expect(inFrame(corners(stage))).toBe(true);
         stage.dispose();
+    });
+});
+
+describe('ModelViewerThreeStage.captureNeutral', () => {
+    const angles = [MATERIAL_AUDIT.angles.threeQuarter, MATERIAL_AUDIT.angles.front];
+
+    async function standing() {
+        const built = build({ fetch: cdn({ [desktop('bench')]: 200 }), manifest: manifestFor('bench') });
+        await built.stage.show({ id: 'bench', tier: 'desktop', placed: false });
+        const mesh = built.stage.standing[0].getObjectByProperty('isMesh', true) as THREE.Mesh;
+        const passes: { background: number | null; material: THREE.Material; toneMapping: THREE.ToneMapping; camera: THREE.Vector3 }[] = [];
+        built.renderer.render.mockImplementation((scene: THREE.Scene, camera: THREE.Camera) => {
+            passes.push({
+                background: scene.background instanceof THREE.Color ? scene.background.getHex() : null,
+                material: mesh.material as THREE.Material,
+                toneMapping: built.renderer.toneMapping,
+                camera: camera.position.clone(),
+            });
+        });
+        return { ...built, mesh, passes };
+    }
+
+    it('shoots each angle lit, then unlit over black and over white', async () => {
+        const { stage, passes } = await standing();
+        const shots = stage.captureNeutral(angles, 8);
+        expect(shots).toHaveLength(2);
+        expect(passes.map(pass => pass.background)).toEqual([
+            MATERIAL_AUDIT.look.background, 0x000000, 0xffffff,
+            MATERIAL_AUDIT.look.background, 0x000000, 0xffffff,
+        ]);
+        expect(passes.every(pass => pass.toneMapping === THREE.NoToneMapping)).toBe(true);
+        for (const shot of shots) {
+            expect([shot.width, shot.height]).toEqual([8, 8]);
+            for (const frame of [shot.lit, shot.albedoOnBlack, shot.albedoOnWhite]) expect(frame).toHaveLength(8 * 8 * 4);
+        }
+        stage.dispose();
+    });
+
+    it('draws the albedo passes with an unlit copy of each material, the same map, and puts the original back', async () => {
+        const { stage, mesh, passes } = await standing();
+        const original = mesh.material as THREE.MeshStandardMaterial;
+        stage.captureNeutral(angles, 8);
+        expect(passes[0].material).toBe(original);
+        const unlit = passes[1].material as THREE.MeshBasicMaterial;
+        expect(unlit).toBeInstanceOf(THREE.MeshBasicMaterial);
+        expect(unlit.map).toBe(original.map);
+        expect(mesh.material).toBe(original);
+        stage.dispose();
+    });
+
+    it('reads rows top down, as an image is', async () => {
+        const { stage } = await standing();
+        const [shot] = stage.captureNeutral(angles, 4);
+        // GL's last row is the image's first.
+        expect([0, 1, 2, 3].map(row => shot.lit[row * 4 * 4])).toEqual([3, 2, 1, 0]);
+        stage.dispose();
+    });
+
+    it('stands the front camera on the model\'s +Z, and the 3/4 one off to its right', async () => {
+        const { stage, passes } = await standing();
+        stage.captureNeutral(angles, 8);
+        const [threeQuarter, front] = [passes[0].camera, passes[3].camera];
+        expect(front.z).toBeGreaterThan(0);
+        expect(Math.abs(front.x)).toBeLessThan(1e-6);
+        expect(threeQuarter.x).toBeGreaterThan(0);
+        expect(threeQuarter.x).toBeCloseTo(threeQuarter.z, 5);
+        expect(threeQuarter.y).toBeGreaterThan(front.y);
+        stage.dispose();
+    });
+
+    it('puts the stage back as it was: its light, grid, tone mapping and buffer', async () => {
+        const { stage, renderer } = await standing();
+        stage.resize(640, 360, 1);
+        renderer.setSize.mockClear();
+        stage.captureNeutral(angles, 8);
+        expect(renderer.toneMapping).toBe(THREE.CustomToneMapping);
+        expect(renderer.setSize).toHaveBeenLastCalledWith(640, 360, false);
+        const grid = (stage as unknown as { ground: THREE.Group }).ground;
+        expect(grid.visible).toBe(true);
+        stage.dispose();
+    });
+
+    it('shoots nothing when nothing stands', () => {
+        const { stage } = build();
+        expect(stage.captureNeutral(angles, 8)).toEqual([]);
+        stage.dispose();
+    });
+});
+
+describe('albedoMaterialFor', () => {
+    it("carries a graded material's grade, so the audit samples what a player sees", () => {
+        const grade = materialGradeFor('table')!;
+        const graded = new THREE.MeshStandardMaterial({ map: new THREE.Texture() });
+        applyMaterialGrade(graded, grade);
+        const albedo = albedoMaterialFor(graded) as THREE.MeshBasicMaterial;
+        expect(albedo).toBeInstanceOf(THREE.MeshBasicMaterial);
+        expect(albedo.map).toBe(graded.map);
+        expect(materialGradeOf(albedo)).toBe(grade);
+        expect(materialGradeOf(albedoMaterialFor(new THREE.MeshStandardMaterial()) as THREE.Material)).toBeNull();
     });
 });
 

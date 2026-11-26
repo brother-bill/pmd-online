@@ -213,7 +213,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         themeTags: recipeThemes([{ itemId: 'plant_fiber', qty: 3 }, { itemId: 'oran_berry', qty: 1 }]),
     },
 
-    // ─── flower crafts (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md) ───
+    // ─── flower crafts (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md) ───
     // Made from picked blooms. An input is one item id, so the v2 handoff's
     // "blooms of any colors" is a fixed mix per look, the colors its art
     // shows; each look of the Bouquet and the Wreath is its own piece and
@@ -513,7 +513,7 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
     wearable('goggles', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'leather', qty: 1 }], []),
     wearable('round-glasses', 'potter', [{ itemId: 'glass', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], []),
     // ─── v2, wired (2026-11-18): the art order's rows ───
-    // docs/handoffs/2026-11-18-crafting-art-order.md, recipe for recipe. Every
+    // docs/art/orders/2026-11-18-crafting-art-order.md, recipe for recipe. Every
     // one is a scroll: the order's story and rank sources (Lugia, Jirachi,
     // Manaphy, Groudon, the trophies, the guild badge) do not exist yet.
 
@@ -742,6 +742,53 @@ export const CRAFT_RECIPES: readonly CraftRecipeDef[] = [
         ['tongs'],
         3,
     ),
+
+    // ─── Hearthside Kitchen (2026-11-24) ───
+    // The set's six crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/hearth.json), each on the station the approved set names.
+    piece('hearth_work_table', 'table', [{ itemId: 'plank', qty: 8 }, { itemId: 'nails', qty: 4 }], ['saw', 'hammer']),
+    piece('hearth_spice_shelf', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 2 }], ['saw']),
+    piece('hearth_cutting_board', 'table', [{ itemId: 'plank', qty: 3 }], ['saw']),
+    piece('hearth_pot_rack', 'anvil', [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'copper_ore', qty: 2 }], ['tongs', 'hammer']),
+    piece('hearth_rag_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
+    piece('hearth_crock_set', 'potter', [{ itemId: 'clay', qty: 3 }], []),
+
+    // ─── Brookstone Washroom (2026-11-24) ───
+    // The set's four NEW crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/brook.json), each on the station the approved set names.
+    piece('brook_stone_stool', 'potter', [{ itemId: 'stone', qty: 6 }, { itemId: 'cloth', qty: 1 }], []),
+    piece('brook_wall_shelf', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'glass', qty: 2 }], ['saw']),
+    piece('brook_bath_mat', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 1 }], ['scissors']),
+    piece('brook_soap_dish', 'potter', [{ itemId: 'clay', qty: 2 }, { itemId: 'plant_fiber', qty: 1 }], []),
+
+    // ─── Chartroom Study (2026-11-24) ───
+    // The set's three crafted NEW pieces (docs/art/furniture-sets-2026-11,
+    // art-order/chart.json), each on the station the approved set names.
+    piece('chart_compass_rug', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
+    piece('chart_spyglass', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'glass', qty: 1 }], ['tongs', 'hammer']),
+    piece('chart_inkstand', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
+
+    // ─── Snug Burrow (2026-11-24) ───
+    // The set's five crafted pieces (docs/art/furniture-sets-2026-11,
+    // art-order/burrow.json), each on the station the approved set names.
+    piece(
+        'burrow_bed_bench',
+        'sewing',
+        [{ itemId: 'plank', qty: 3 }, { itemId: 'cloth', qty: 2 }, { itemId: 'wool_tuft', qty: 2 }],
+        ['saw', 'needle'],
+    ),
+    piece('burrow_peg_rail', 'table', [{ itemId: 'plank', qty: 2 }, { itemId: 'copper_ore', qty: 1 }], ['saw']),
+    piece('burrow_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'string', qty: 1 }], ['needle']),
+    piece('burrow_curtains', 'loom', [{ itemId: 'cloth', qty: 1 }, { itemId: 'string', qty: 1 }], ['scissors']),
+    piece('burrow_book_stack', 'table', [{ itemId: 'paper', qty: 1 }], []),
+
+    // ─── Emberglow Parlor (2026-11-24) ───
+    // The set's four crafted NEW pieces (docs/art/furniture-sets-2026-11,
+    // art-order/ember.json), each on the station the approved set names.
+    piece('ember_log_hoop', 'anvil', [{ itemId: 'copper_ore', qty: 2 }, { itemId: 'wood', qty: 2 }], ['tongs']),
+    piece('ember_floor_cushion', 'sewing', [{ itemId: 'cloth', qty: 1 }, { itemId: 'wool_tuft', qty: 1 }, { itemId: 'dye', qty: 1 }], ['needle']),
+    piece('ember_drapes', 'loom', [{ itemId: 'string', qty: 3 }, { itemId: 'plant_fiber', qty: 4 }, { itemId: 'dye', qty: 2 }], ['scissors']),
+    piece('ember_photo_frames', 'table', [{ itemId: 'plank', qty: 1 }], ['saw']),
 ];
 
 /**

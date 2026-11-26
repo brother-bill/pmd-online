@@ -57,8 +57,12 @@ export type {
     MinimapTrap,
     DownedTeammate,
 } from './dungeon-turn.store';
-export { TurnEngine } from './turn-engine';
-export type { HostStrikeRequest, HostStrikeTicket, PlayerStrike } from './turn-engine';
+// The engine's CLASS is not re-exported, only its type: the dungeon HUD
+// imports this barrel at boot, and esbuild puts a file in a chunk by static
+// reachability, so a value re-export here kept turn-engine.ts (~90 KB) on the
+// boot path after the dungeon scene went lazy (#4924). The scene, its one
+// constructor, imports it from './turn-engine' directly.
+export type { TurnEngine, HostStrikeRequest, HostStrikeTicket, PlayerStrike } from './turn-engine';
 export { CombatResolver } from './combat-resolver';
 export type { CombatResult } from './combat-resolver';
 export { DungeonPathfinder } from './dungeon-pathfinder';
