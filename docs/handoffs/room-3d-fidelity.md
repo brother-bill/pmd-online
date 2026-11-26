@@ -128,11 +128,28 @@ player path today. It was left alone.
 
 ## Checks
 
-See the PR body for the final runs. While iterating:
-`pnpm run test:dir src/app/features/home/view-3d/home` was 40 files and 894
-tests, green. `pnpm run test:dir src/app/features/home/view-3d` was green
-apart from `camp-3d-scene.spec.ts`'s "one draw a kind" test, which timed out
-at 5.7 s under load in the full folder and passed alone.
+From `apps/pmd-online`, on the final tree:
+
+- `pnpm run test:dir src/app/features/home/view-3d/home`: 40 files, 894
+  tests, green. The whole `view-3d` folder was green apart from
+  `camp-3d-scene.spec.ts`'s "one draw a kind" test, which timed out at
+  5.7 s under load and passed alone, and again in the full suite.
+- `pnpm run test` (once): 1,689 files, 31,660 tests passed, 17 skipped,
+  exit 0.
+- `pnpm run typecheck`: exit 0.
+- `pnpm run lint`: exit 0, with 0 errors and the 142 existing warnings.
+  The probe declares its browser and Node globals (`/* global */`), because
+  `docs/**` is linted and `scripts/**/*.cjs` is ignored.
+- `pnpm run lint:spelling`: clean.
+- e2e, on this branch's e2e build (`CI=1 PMD_E2E_WORKERS=1`):
+  `home-3d.spec.ts`, `home-back-room.spec.ts` and `home-friends.spec.ts`
+  ran 19 passed and 1 not run. The run hit Playwright's suite timeout
+  (459 s) before `home-friends`' one test. Run again, `home-friends.spec.ts`
+  and `home-back-room.spec.ts` gave 3 passed. So every test of the three
+  passed, none failed. That build has the floor light at 0.18 (see above),
+  and no spec reads it.
+- Chunks (the chunk specs' own bundles): room 176,329 B of 177,152 B, camp
+  177,021 B of 179,200 B.
 
 ## For doc 79
 
