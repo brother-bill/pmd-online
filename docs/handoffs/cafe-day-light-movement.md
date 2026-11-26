@@ -73,8 +73,9 @@ on one after the other in the evening. Each stove glows warm.
   map is hidden).
 - `__pmdTestApi.restaurantLight(progress | null | 'follow')` reads the light,
   or pins it for a still.
-- Stills: `PMD_E2E_STILLS_DIR=<dir>` on the café e2e writes
-  `cafe-light-{morning,day,evening,night}.png`.
+- Stills: `docs/handoffs/cafe-day-light/cafe-light-{morning,day,evening,night}.png`,
+  taken on day 1 of a Solo run by the café e2e (`PMD_E2E_STILLS_DIR=<dir>`
+  writes them).
 
 ## 3. Kitchen movement
 
@@ -109,7 +110,7 @@ behind `navigator.getGamepads`, headless Chromium with software GL at about
 | keyups 56–73 ms apart | (64 / 62: kept) | kept |
 | keyups 75–96 ms apart (asked 30 / 60) | — | follows the held key |
 | keyups 121–124 ms apart | (140 / 153: diagonal kept, frame-quantized) | follows the held key |
-| stick back to centre via 108° for 10 frames | flicked to the cardinal | diagonal kept |
+| stick back to center via 108° for 10 frames | flicked to the cardinal | diagonal kept |
 | stick spring return (3 frames) | diagonal kept | diagonal kept |
 
 The keyup gaps are the ones the browser stamped, not the ones asked for.

@@ -100,7 +100,7 @@ export interface CafeDaylightOptions {
     readonly height: number;
     /** Each sconce's lamp, world px. */
     readonly sconces: readonly { x: number; y: number }[];
-    /** Each stove's centre, world px. */
+    /** Each stove's center, world px. */
     readonly stoves: readonly { x: number; y: number }[];
     /** The service day's progress now (`cafeDayProgress`), null with none. */
     progress(): number | null;

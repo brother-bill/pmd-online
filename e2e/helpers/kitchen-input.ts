@@ -265,7 +265,7 @@ export async function restoreVirtualPad(page: Page): Promise<void> {
     await page.evaluate(() => (window as unknown as ProbeWindow).__kitchenPad?.restore());
 }
 
-/** Frames from pushing the stick to (x, y) to the first frame the chef is drawn moved; then back to centre. */
+/** Frames from pushing the stick to (x, y) to the first frame the chef is drawn moved; then back to center. */
 export async function stickStartFrames(page: Page, x: number, y: number): Promise<InputLatency> {
     const frames = await page.evaluate(
         ({ x, y }) =>
@@ -292,7 +292,7 @@ export async function stickStartFrames(page: Page, x: number, y: number): Promis
 
 /**
  * Push the stick to (x, y) until the chef is drawn moving on both axes, then
- * let it come back to centre along `path`: one stick position a frame, each
+ * let it come back to center along `path`: one stick position a frame, each
  * held for its `frames`, the last one always (0, 0). Returns the facing the
  * chef is left with.
  */

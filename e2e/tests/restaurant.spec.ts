@@ -166,7 +166,7 @@ const UP_LEFT = 8;
  *   starts it: the movement is never held back.
  * - Only the FACING waits: two keyups closer than the window leave the chef
  *   facing the diagonal, a key held past it turns them to it.
- * - A stick that comes back to centre through a cardinal keeps the diagonal
+ * - A stick that comes back to center through a cardinal keeps the diagonal
  *   facing, slowly (the octant's hysteresis) or quickly (the window).
  *
  * The numbers go to the report as an attachment and the log, before any
@@ -205,7 +205,7 @@ async function measureKitchenMovement(page: Page): Promise<void> {
             await stickStartFrames(page, 1, 0),
             await stickStartFrames(page, -1, 0),
         ];
-        // Down-right, back to centre through 108°: inside the right octant's
+        // Down-right, back to center through 108°: inside the right octant's
         // own 45°, ten frames there — longer than the window.
         slowReturn = await stickReturnFacing(page, 0.7, 0.7, [{ x: 0.45, y: 0.15, frames: 10 }]);
         // Up-left, a spring's quick return: three frames, the last two in the left octant.
@@ -230,8 +230,8 @@ async function measureKitchenMovement(page: Page): Promise<void> {
         const want = r.measuredGapMs < FACING_WINDOW_MS ? r.diagonal : r.held;
         expect.soft(r.face, `keyups ${r.measuredGapMs} ms apart (asked ${r.gapMs})`).toBe(want);
     }
-    expect.soft(slowReturn, 'a stick back to centre through the right octant').toBe(DOWN_RIGHT);
-    expect.soft(quickReturn, 'a stick springing back to centre').toBe(UP_LEFT);
+    expect.soft(slowReturn, 'a stick back to center through the right octant').toBe(DOWN_RIGHT);
+    expect.soft(quickReturn, 'a stick springing back to center').toBe(UP_LEFT);
 }
 
 interface CafeLight {

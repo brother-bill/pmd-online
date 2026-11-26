@@ -6,7 +6,7 @@ import { rgbOf } from '../../../../shared/lib/lighting/light-map';
 import { BUBBLE_DEPTH } from '../customers/customer-bubbles';
 import { CAFE_LIGHT_DEPTH, cafeAmbient, cafeDayProgress, cafeLightMinute } from './cafe-daylight';
 
-/** WCAG relative luminance of an sRGB colour given as 0..1 channels. */
+/** WCAG relative luminance of an sRGB color given as 0..1 channels. */
 function luminance({ r, g, b }: { r: number; g: number; b: number }): number {
     const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
