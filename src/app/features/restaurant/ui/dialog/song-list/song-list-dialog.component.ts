@@ -9,6 +9,8 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { HeadChefMarkComponent } from '../../head-chef/head-chef-mark.component';
 import type { SongChoice, SongRow } from '../../../scenes/radio/cafe-song';
 import { choiceOf } from '../../../scenes/radio/cafe-song';
@@ -50,30 +52,45 @@ export interface SongListDialogData {
     selector: 'app-song-list-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HeadChefMarkComponent, LibGameButtonDirective, LibGameMenuComponent, PmdDialogFrameComponent],
+    imports: [
+        HeadChefMarkComponent,
+        LibGameButtonDirective,
+        LibGameMenuComponent,
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.restaurant.songs.title')">
+        <app-pmd-dialog-frame [label]="t('story.restaurant.songs.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.songs.title') }}</h2>
             <p class="chef">
                 <app-head-chef-mark class="toque" />
                 <span>{{ chefLine() }}</span>
             </p>
-            <!-- The list owns the arrows (the dialog's row walk stands down, and
-                 forwards the d-pad to it as arrow keys), so the pad has ONE
-                 route here: the dialog's d-pad, A and B, never also the
-                 menu's own pad actions, which would move it twice. -->
-            <div class="songs" data-pmd-arrow-owner>
-                <lib-game-menu
-                    [options]="options()"
-                    [ariaLabel]="t('story.restaurant.songs.list')"
-                    [chosenIndex]="chosen()"
-                    [gamepadEnabled]="false"
-                    [(activeIndex)]="active"
-                    (selected)="onSelected($event)"
-                    (back)="close()" />
-            </div>
-            <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+            <!-- Only the rows scroll (scroll="child"): the head chef line above
+                 and the notice below stay on screen however far down the
+                 cursor is. The list owns the arrows (the dialog's row walk
+                 stands down, and forwards the d-pad to it as arrow keys), so
+                 the pad has ONE route here: the dialog's d-pad, A and B,
+                 never also the menu's own pad actions, which would move it
+                 twice. -->
+            <app-pmd-scroll-shell fill>
+                <div class="songs" appPmdDialogScroll data-pmd-arrow-owner>
+                    <lib-game-menu
+                        [options]="options()"
+                        [ariaLabel]="t('story.restaurant.songs.list')"
+                        [chosenIndex]="chosen()"
+                        [gamepadEnabled]="false"
+                        [(activeIndex)]="active"
+                        (selected)="onSelected($event)"
+                        (back)="close()" />
+                </div>
+            </app-pmd-scroll-shell>
+            <!-- The notice shares the footer row with Close, so it is on screen
+                 however short the screen (a landscape phone at a large UI
+                 size has no height left for a line of its own). -->
             <div class="actions" pmdDialogFooter>
+                <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
                 <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
                     {{ t('story.restaurant.songs.close') }}
                 </button>
@@ -83,10 +100,26 @@ export interface SongListDialogData {
     styles: [
         `
             /* Screen space (a CDK pane): type in rem (the player's own font size), explicit line-heights. */
+            /* Height: the frame's own room cap, so a short screen gives the list
+               every line it can. */
             app-pmd-dialog-frame {
                 width: 440px;
                 max-width: calc(94vw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(82dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+            /* The frame body is a flex column that does not scroll here
+               (scroll="child"): the head chef line keeps its own height and
+               the list's shell (fill) takes what is left. */
+            .chef {
+                flex: 0 0 auto;
+            }
+            /* No panel border inside the list: the menu's default 20px band
+               is room for a 9-slice this dialog does not draw, and it stood
+               as an empty strip under the head chef line and after the last
+               row (the frame's own padding already frames the rows). */
+            .songs {
+                min-height: 0;
+                overflow-y: auto;
+                --lib-game-menu-border-width: 0;
             }
             .chef {
                 display: flex;
@@ -99,17 +132,22 @@ export interface SongListDialogData {
             .toque {
                 font-size: 1.125rem;
             }
+            .actions {
+                display: flex;
+                flex: 0 1 auto;
+                align-items: center;
+                gap: 12px;
+            }
             .notice {
-                min-height: 1.3em;
-                margin: 8px 0 0;
+                flex: 1 1 auto;
+                min-width: 0;
+                margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.3;
                 color: var(--pmd-gold, #f8d030);
             }
-            .actions {
-                display: flex;
-                flex: 0 1 auto;
-                justify-content: flex-end;
+            .close {
+                flex: 0 0 auto;
             }
         `,
     ],
