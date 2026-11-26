@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
@@ -256,6 +258,8 @@ async function captureCafeLight(page: Page): Promise<void> {
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const body = await page.screenshot();
         await test.info().attach(`cafe-light-${name}.png`, { body, contentType: 'image/png' });
+        // The PR's stills: kept on a pass too when asked for.
+        if (process.env['PMD_E2E_STILLS_DIR']) writeFileSync(join(process.env['PMD_E2E_STILLS_DIR'], `cafe-light-${name}.png`), body);
         seen.push((await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight())) as CafeLight);
         expect(light).not.toBeNull();
     }
