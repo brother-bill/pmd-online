@@ -349,8 +349,8 @@ export const HOME_3D = {
          */
         grade: {
             day: { tint: 0xffffff, saturation: 1, lift: 0x000000 },
-            dusk: { tint: 0xffe8d4, saturation: 1.05, lift: 0x0a0604 },
-            night: { tint: 0xd4dcff, saturation: 0.88, lift: 0x05070e },
+            dusk: { tint: 0xfff0e0, saturation: 1.03, lift: 0x0a0604 },
+            night: { tint: 0xd4dcff, saturation: 0.92, lift: 0x05070e },
         },
     },
     /**

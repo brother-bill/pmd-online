@@ -268,7 +268,7 @@ export const CAMP_3D = {
                 hemiSky: 0xc8c4dc, hemiGround: 0xa87a4a, hemiIntensity: 1.7,
                 horizon: 0xe2c6a8, zenith: 0x7ea2d0, sunGlow: 0xffa050, exposure: 1.12,
                 rim: 0xffa860, rimStrength: 0.7,
-                grade: { tint: 0xffe6cc, saturation: 1.08, lift: 0x0c0705 },
+                grade: { tint: 0xfff0e0, saturation: 1.04, lift: 0x0c0705 },
             },
             // The directional light is the moon here: cool and high. It and
             // the fill hold the night's floor (the look's doc above).
@@ -277,7 +277,7 @@ export const CAMP_3D = {
                 hemiSky: 0x6c88c8, hemiGround: 0x4c5674, hemiIntensity: 1.6,
                 horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
                 rim: 0x7890ff, rimStrength: 0.5,
-                grade: { tint: 0xe0e8ff, saturation: 0.82, lift: 0x020308 },
+                grade: { tint: 0xe0e8ff, saturation: 0.88, lift: 0x020308 },
             },
         },
         /**
