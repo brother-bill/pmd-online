@@ -7,6 +7,7 @@ import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/dis
 import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { HUB_BGM } from '../../../../shared/config/music-registry';
+import { SQUARE_SPAWN_DEFAULT } from '../../config/town-arrivals';
 import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';
 
 /**
@@ -589,7 +590,7 @@ export const HUB_DESCRIPTOR: DistrictDescriptor = {
     presence: 'hub',
     stationsOnMap: false,
     /** First visit, and anything with no road behind it: the square's middle. */
-    spawnDefault: { x: 300, y: 300 },
+    spawnDefault: SQUARE_SPAWN_DEFAULT,
     spawns: {
         ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor])),
         // No map names this point, so the fallback below always answers (a

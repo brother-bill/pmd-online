@@ -49,9 +49,10 @@ import { join } from 'node:path';
 import { reachGrid } from '../src/testing/station-reach.ts';
 import type { ObstacleFixture } from '../src/testing/station-reach.ts';
 import type { ColliderSpec, MapPoint, TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
-import { HUB_DESCRIPTOR } from '../src/app/features/town/scenes/hub-world/square-stations.ts';
-import { NORTH_DESCRIPTOR } from '../src/app/features/town/scenes/district/guild-grounds-stations.ts';
-import { SOUTH_DESCRIPTOR } from '../src/app/features/town/scenes/district/landing-stations.ts';
+// The arrivals, not the descriptors: a descriptor module reaches Phaser's
+// browser build (its lighting, its world art), which dies under Node on
+// `window`. `town-arrivals.ts` is the data the descriptors read themselves.
+import { NORTH_HUB_SPAWN, SOUTH_HUB_SPAWN, SQUARE_SPAWN_DEFAULT } from '../src/app/features/town/config/town-arrivals.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -66,10 +67,11 @@ const ROOT = join(import.meta.dirname, '..');
 const MAPS: { name: string; fixture: string; map: string; spawn: string | MapPoint }[] = [
     // The square ships no Stations layer; its spawn is the descriptor's own
     // point rather than a marker name. The districts name theirs, and both
-    // come off the shipped descriptor so a re-pointed arrival moves the flood.
-    { name: 'square', fixture: 'hub', map: 'square.json', spawn: HUB_DESCRIPTOR.spawnDefault },
-    { name: 'north', fixture: 'north', map: 'north.json', spawn: NORTH_DESCRIPTOR.spawns!['hub'] },
-    { name: 'south', fixture: 'south', map: 'south.json', spawn: SOUTH_DESCRIPTOR.spawns!['hub'] },
+    // come off the constants the shipped descriptors read, so a re-pointed
+    // arrival moves the flood.
+    { name: 'square', fixture: 'hub', map: 'square.json', spawn: SQUARE_SPAWN_DEFAULT },
+    { name: 'north', fixture: 'north', map: 'north.json', spawn: NORTH_HUB_SPAWN },
+    { name: 'south', fixture: 'south', map: 'south.json', spawn: SOUTH_HUB_SPAWN },
     { name: 'forest', fixture: 'forest', map: 'forest.json', spawn: 'spawn' },
     { name: 'canyon', fixture: 'canyon', map: 'canyon.json', spawn: 'spawn' },
     { name: 'cliff', fixture: 'cliff', map: 'cliff.json', spawn: 'spawn' },
