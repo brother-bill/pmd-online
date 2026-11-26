@@ -29,6 +29,7 @@ import {
     readWithLeaderDamageNumber,
 } from '../helpers/readable-text';
 import { waitForSceneRevealed } from '../helpers/scene-reveal';
+import { BOX_TOLERANCE_PX, SCALE_TOLERANCE, settledLayout, type Layout } from '../helpers/settled-layout';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
@@ -160,70 +161,6 @@ const MOST_ZOOMED_OUT = BALANCE.dungeonZoom.min;
 
 // NOTE: page.evaluate callbacks serialize into the browser — everything they
 // use is defined inside them, never in Node scope.
-
-/** The layout facts both probes read, in real CSS px. */
-const READ_LAYOUT = () => {
-    const rect = (selector: string) => {
-        const el = document.querySelector(selector);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { width: r.width, height: r.height };
-    };
-    const root = getComputedStyle(document.documentElement);
-    const widget = document.querySelector('app-chat-widget');
-    return {
-        canvas: rect('#game-container canvas'),
-        overlay: rect('.overlay-wrapper'),
-        uiScale: root.getPropertyValue('--ui-scale'),
-        uiMagnification: root.getPropertyValue('--ui-magnification'),
-        chatFontPx: widget ? Number.parseFloat(getComputedStyle(widget).fontSize) : null,
-    };
-};
-
-type Layout = ReturnType<typeof READ_LAYOUT>;
-
-/** How far a published property may sit from the model: float noise only. */
-const SCALE_TOLERANCE = 0.005;
-
-/** Canvas vs design box: two measurement paths, one CSS px of rounding each. */
-const BOX_TOLERANCE_PX = 2;
-
-/**
- * Wait until the page has published the model for the container it actually
- * has — after a boot or a resize, the ResizeObserver lands a frame or more
- * after the layout does — and hand back that settled layout.
- *
- * Settled includes the design box having followed the canvas. The model's
- * magnification alone cannot tell: from 1920x947 (a 2190-wide game) to
- * 2560x1440 it is the same number before and after, and for about a frame
- * the canvas is already 2560x1440 while the design box is still the old
- * game's 2920x1440 (nightly run 40990525072 measured exactly that frame).
- */
-async function settledLayout(page: Page, viewport: { width: number }): Promise<Layout> {
-    let layout = await page.evaluate(READ_LAYOUT);
-    await expect
-        .poll(
-            async () => {
-                layout = await page.evaluate(READ_LAYOUT);
-                if (!layout.canvas || !layout.uiMagnification) return 'nothing published yet';
-                if (Math.abs(layout.canvas.width - viewport.width) > BOX_TOLERANCE_PX) {
-                    return `canvas still ${layout.canvas.width}px wide`;
-                }
-                if (!layout.overlay || !boxesAgree(layout.canvas, layout.overlay, BOX_TOLERANCE_PX)) {
-                    return `design box ${JSON.stringify(layout.overlay)} has not followed canvas ${JSON.stringify(layout.canvas)}`;
-                }
-                const model = computeUiScaleVars(layout.canvas.width, layout.canvas.height);
-                const expected = Number.parseFloat(model['--ui-magnification']);
-                const published = parseCssPixels(layout.uiMagnification);
-                return Math.abs(published - expected) / expected <= SCALE_TOLERANCE
-                    ? 'settled'
-                    : `--ui-magnification ${published}, model ${expected}`;
-            },
-            { message: 'the page never published the model for its container', timeout: 15_000 },
-        )
-        .toBe('settled');
-    return layout;
-}
 
 /** The model's properties agree with the page, and the two boxes are one. */
 function expectModelHonoured(layout: Layout): void {
