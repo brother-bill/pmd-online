@@ -5369,6 +5369,14 @@ export const BALANCE = {
         /** Chef seats at the lobby table (Overcooked's number, §1.2). */
         maxChefs: 4,
         /**
+         * A chat bubble over a chef during a service lasts at most this long
+         * (owner 2026-11-26: bubbles in the café "must not cover tickets,
+         * doneness arcs or prompts"), not the town's reading-time 6–12 s
+         * (`chatBubbleMinMs`). The line stays in the chat log; between
+         * services the town's timing holds.
+         */
+        chatBubbleServiceMaxMs: 4000,
+        /**
          * Zosma café guests one service remembers (doc 75 §3.5): the relay's
          * book holds 12 open orders, so a four-minute service never comes
          * near it; it bounds a snapshot's `guests` against a forged one.

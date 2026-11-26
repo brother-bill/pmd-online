@@ -5,6 +5,7 @@ import {
     RESTAURANT_RADIO_TRACKS,
     RESTAURANT_RECORD_TRACKS,
     RESTAURANT_RESULTS_STING,
+    RESTAURANT_RETIRED_RADIO_TRACKS,
 } from '../../../../shared/config/music-registry';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 
@@ -40,16 +41,30 @@ export const RESTAURANT_LOST_STING_SECONDS = 3;
  * A playlist entry is a string off the wire, so only a track this registry
  * knows is ever played; anything else falls back to today's track rather
  * than asking the CDN for whatever a peer wrote.
+ *
+ * `pick` is the head chef's song between services (`cafe-song.ts`), which a
+ * service with no dial (a one-day service, the tutorial, the Zosma café's)
+ * plays instead of day 1's track. A run has its dial, and the dial wins.
  */
-export function radioTrack(state: Pick<KitchenState, 'phase' | 'run' | 'radio'>): string {
+export function radioTrack(state: Pick<KitchenState, 'phase' | 'run' | 'radio'>, pick = ''): string {
     if (state.phase === 'ended' || state.phase === 'over') {
         return state.run?.status === 'lost' ? RESTAURANT_LOST_STING : RESTAURANT_RESULTS_STING;
     }
     const radio = state.radio;
     const picked = radio && radio.at > 0 ? radio.playlist[radio.at - 1] : undefined;
     if (picked !== undefined && isRadioTrack(picked)) return picked;
+    if (!radio && pick !== '' && isRadioTrack(pick)) return pick;
     if (state.phase === 'planning') return RESTAURANT_LOBBY_BGM;
     return dayTrack(state.run?.day ?? 1);
+}
+
+/**
+ * What the café plays between services: the head chef's pick when it is a
+ * track the radio knows, the café's own theme otherwise (`''`, an older
+ * peer, a pick this build does not ship).
+ */
+export function lobbyTrack(pick: string): string {
+    return pick !== '' && isRadioTrack(pick) ? pick : RESTAURANT_LOBBY_BGM;
 }
 
 /** Day N's own track (1-based); a day past the table wraps rather than going silent. */
@@ -63,12 +78,13 @@ const RADIO_TRACKS: ReadonlySet<string> = new Set([
     ...RESTAURANT_DAY_TRACKS,
     ...RESTAURANT_RADIO_TRACKS,
     ...RESTAURANT_RECORD_TRACKS,
+    ...RESTAURANT_RETIRED_RADIO_TRACKS,
     RESTAURANT_LOBBY_BGM,
 ]);
 
 /**
- * A track the radio may play: a day track, one off the radio's shelf, an
- * earnable record, or the café's own theme. A peer on an older build does
+ * A track the radio may play: a day track, one off the radio's shelf (or
+ * the shelf before its rework), an earnable record, or the café's own theme. A peer on an older build does
  * not know a newer shelf's ids, so it plays today's track for them instead.
  */
 export function isRadioTrack(track: string): boolean {
@@ -112,9 +128,41 @@ export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'explorers_of_sky/1-45-at-the-end-of-the-day': 'story.restaurant.radio.track.endOfTheDay',
     'blue_rescue_team/1-24-makuhita-dojo': 'story.restaurant.radio.track.makuhitaDojo',
     'custom/stadium-rave': 'story.restaurant.radio.track.stadiumRave',
-    // The radio's own shelf (`RESTAURANT_RADIO_TRACKS`).
-    'explorers_of_sky/1-1-pokemon-exploration-team-theme': 'story.restaurant.radio.track.explorationTeamTheme',
+    // The radio's own shelf (`RESTAURANT_RADIO_TRACKS`). A tune more than
+    // one game ships names the game it is from.
     'explorers_of_sky/1-3-welcome-to-the-world-of-pokemon': 'story.restaurant.radio.track.welcomeToTheWorld',
+    'blue_rescue_team/1-9-happiness': 'story.restaurant.radio.track.happiness',
+    'explorers_of_sky/1-5-beach-cave': 'story.restaurant.radio.track.beachCave',
+    'blue_rescue_team/1-7-tiny-woods': 'story.restaurant.radio.track.tinyWoodsRt',
+    'explorers_of_sky/1-29-apple-woods': 'story.restaurant.radio.track.appleWoods',
+    'explorers_of_sky/1-12-drenched-bluff': 'story.restaurant.radio.track.drenchedBluff',
+    'explorers_of_sky/1-55-treeshroud-forest': 'story.restaurant.radio.track.treeshroudForest',
+    'explorers_of_sky/1-43-crystal-cave': 'story.restaurant.radio.track.crystalCave',
+    'explorers_of_sky/1-44-crystal-crossing': 'story.restaurant.radio.track.crystalCrossing',
+    'explorers_of_sky/1-89-miracle-sea': 'story.restaurant.radio.track.miracleSea',
+    'explorers_of_sky/1-40-northern-desert': 'story.restaurant.radio.track.northernDesert',
+    'explorers_of_sky/1-30-craggy-coast': 'story.restaurant.radio.track.craggyCoast',
+    'explorers_of_sky/1-32-mt-horn': 'story.restaurant.radio.track.mtHorn',
+    'blue_rescue_team/1-30-great-canyon': 'story.restaurant.radio.track.greatCanyonRt',
+    'blue_rescue_team/1-39-frosty-forest': 'story.restaurant.radio.track.frostyForestRt',
+    'blue_rescue_team/1-28-mt-thunder': 'story.restaurant.radio.track.mtThunderRt',
+    'blue_rescue_team/1-34-mt-blaze': 'story.restaurant.radio.track.mtBlazeRt',
+    'blue_rescue_team/1-58-buried-relic': 'story.restaurant.radio.track.buriedRelicRt',
+    'rescue_team_dx/1-82-oddity-cave-gates-to-infinity-medley': 'story.restaurant.radio.track.oddityCaveMedley',
+    'explorers_of_sky/1-58-hidden-land': 'story.restaurant.radio.track.hiddenLand',
+    'explorers_of_sky/1-61-time-gear': 'story.restaurant.radio.track.timeGear',
+    'explorers_of_sky/1-62-through-the-sea-of-time': 'story.restaurant.radio.track.seaOfTime',
+    'explorers_of_sky/1-64-temporal-tower': 'story.restaurant.radio.track.temporalTower',
+    'blue_rescue_team/1-48-sky-tower': 'story.restaurant.radio.track.skyTowerRt',
+    'rescue_team_dx/1-55-rayquaza-s-domain': 'story.restaurant.radio.track.rayquazasDomain',
+    'explorers_of_sky/1-19-boss-battle': 'story.restaurant.radio.track.bossBattleEos',
+    'blue_rescue_team/1-50-defy-the-legends-versus-legendary': 'story.restaurant.radio.track.defyTheLegendsRt',
+    'explorers_of_sky/1-68-dialga-s-fight-to-the-finish': 'story.restaurant.radio.track.dialgasFight',
+    'explorers_of_sky/1-70-don-t-ever-forget': 'story.restaurant.radio.track.dontEverForget',
+    'blue_rescue_team/1-54-time-of-reunion': 'story.restaurant.radio.track.timeOfReunion',
+    'explorers_of_sky/1-76-ending-theme': 'story.restaurant.radio.track.endingThemeEos',
+    'explorers_of_sky/1-1-pokemon-exploration-team-theme': 'story.restaurant.radio.track.explorationTeamTheme',
+    // The shelf before 2026-11-26 (`RESTAURANT_RETIRED_RADIO_TRACKS`): saved runs still play it.
     'explorers_of_sky/1-9-guildmaster-wigglytuff': 'story.restaurant.radio.track.guildmasterWigglytuff',
     'explorers_of_sky/1-79-do-your-best-as-always': 'story.restaurant.radio.track.doYourBest',
     'explorers_of_sky/1-83-sky-peak-prairie': 'story.restaurant.radio.track.skyPeakPrairie',
@@ -125,7 +173,6 @@ export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'explorers_of_sky/1-133-proud-accomplishment': 'story.restaurant.radio.track.proudAccomplishment',
     'explorers_of_sky/1-136-in-the-morning-sun': 'story.restaurant.radio.track.inTheMorningSun',
     'explorers_of_sky/1-137-a-new-world': 'story.restaurant.radio.track.aNewWorld',
-    'blue_rescue_team/1-9-happiness': 'story.restaurant.radio.track.happiness',
     'blue_rescue_team/1-19-friend-area-swamp': 'story.restaurant.radio.track.friendAreaSwampRt',
     'blue_rescue_team/1-23-friend-area-lab': 'story.restaurant.radio.track.friendAreaLabRt',
     'blue_rescue_team/1-55-friend-area-oceanic': 'story.restaurant.radio.track.friendAreaOceanicRt',

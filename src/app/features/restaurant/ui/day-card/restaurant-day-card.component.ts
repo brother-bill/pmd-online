@@ -95,17 +95,24 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 align-items: center;
                 gap: 12px;
             }
+            /* The same icon as the HUD's day badge, boxed the same way: the
+               square in em of the glyph (40px at its 24px), the glyph centered
+               and anything a fallback face draws past its em box clipped,
+               so it never overflows the border (owner 2026-11-26). */
             .icon {
                 display: inline-grid;
                 place-items: center;
-                width: 40px;
-                height: 40px;
+                box-sizing: border-box;
+                width: 1.667em;
+                height: 1.667em;
                 flex: none;
+                overflow: hidden;
                 border: 2px solid var(--pmd-gold, #f8d030);
                 border-radius: 6px;
                 color: var(--pmd-gold, #f8d030);
                 font-size: 24px;
                 line-height: 1.2;
+                text-align: center;
             }
             .cafe-name {
                 font-size: 12px;

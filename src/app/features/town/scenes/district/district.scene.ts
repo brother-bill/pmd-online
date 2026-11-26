@@ -3021,6 +3021,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** This map's chat layer, mounted per visit; torn down by its own shutdown hook. */
     private mountChatLayer(): void {
         this.chatLayer = mountSceneChat({
+            ...this.chatLayerTuning(),
             scene: this,
             body: key => this.chatBody(key),
             textSizeWorldPx: 8,
@@ -3031,6 +3032,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
+    }
+
+    /**
+     * A map's own say over its bubbles: their depth (61, over the town's
+     * prompts, unless a map draws UI of its own below that) and a lifetime
+     * per line (`undefined` keeps the reading time). The café puts them
+     * under its kitchen marks and shortens them during a service.
+     */
+    protected chatLayerTuning(): { depth?: number; lifetimeMs?: (text: string) => number | undefined } {
+        return {};
     }
 
     /**

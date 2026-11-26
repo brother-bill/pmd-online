@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { inject } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
@@ -10,7 +10,7 @@ import { districtCacheKey } from '../../../core/scenes/district-kit/district-des
 import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 import { TableProp } from '../../../core/scenes/hub-props/table-prop';
 import { INTERIOR_DEPTHS } from '../../home/scenes/interior-set';
-import { districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
+import { DISTRICT_DEPTHS, districtPropDepth } from '../../../core/scenes/district-kit/district-plumbing';
 import { queueKitchenSfx } from '../config/kitchen-sfx.config';
 import {
     CAFE_ATLAS,
@@ -129,7 +129,16 @@ import { RestaurantTutorialCoachStore } from '../ui/tutorial-coach/restaurant-tu
 import { createRadioLayer } from './radio';
 import { createCosmeticsLayer } from './cosmetics';
 import { createFxLayer } from './fx';
-import { runPlaylist } from './radio/radio-track';
+import { lobbyTrack, runPlaylist } from './radio/radio-track';
+import { chatBubbleLifetimeMs } from '../../multiplayer/lib/chat/chat-bubbles';
+import { CafeSongDirector } from './radio/cafe-song-director';
+import type { RadioSongs } from './radio';
+import {
+    SongListDialogComponent,
+    type SongListDialogData,
+    type SongListView,
+} from '../ui/dialog/song-list/song-list-dialog.component';
+import type { SceneChatBody } from '../../multiplayer/lib/chat/scene-chat-layer';
 import { createDayCoachLayer, createModifiersLayer } from './modifiers';
 import {
     DEFAULT_PALETTE_DUNGEON,
@@ -156,6 +165,13 @@ import { CafeCamera } from './room/cafe-camera';
 import { playCafeLoop } from './room/cafe-anim';
 import type { RestaurantLayout, RestaurantPalette, RestaurantStationKey } from './restaurant-map';
 import { ZOSMA_COUNTER_KEY, ZOSMA_COUNTER_LABEL_KEY } from './restaurant-map';
+
+/** The radio's walk-up between services (owner 2026-11-26): the song list. */
+const RADIO_WALKUP_KEY = 'cafe-radio';
+/** How near the set its walk-up offers itself: a chef standing beside it, never across the room. */
+const RADIO_REACH_PX = 30;
+/** Chat bubbles in the café: over the chefs, under the kitchen's prompts and rings (`stationLabel - 1`). */
+const CHAT_BUBBLE_DEPTH = DISTRICT_DEPTHS.stationLabel - 2;
 import { ZosmaCafeService } from '../services/zosma-cafe.service';
 import { ZosmaCafePromptsService } from '../services/zosma-cafe-prompts.service';
 import { ZosmaCafeMealService } from '../services/zosma-cafe-meal.service';
@@ -228,6 +244,12 @@ export interface RestaurantStateSnapshot {
     bot: { on: boolean; attached: boolean; states: number; pressed: number; crew: string[] };
     /** The chef's table this client sits at (doc 45 §3.8): seats in order, who hosts it, a live card. */
     lobby: { seats: string[]; ready: boolean[]; host: string; proposed: boolean } | null;
+    /**
+     * The café's song (owner 2026-11-26): who the head chef is, their pick
+     * between services, the track the music is on, and whether the song list
+     * is open.
+     */
+    song: { headChef: string; isHeadChef: boolean; pick: string; playing: string | null; listOpen: boolean };
     blueprintId: string;
     palette: string;
     chefs: KitchenState['chefs'];
@@ -523,6 +545,12 @@ export class RestaurantScene extends DistrictScene {
     private pauseClosedAt = 0;
     /** The room while nobody is cooking: the idle crowd and Spinda's rounds (owner 2026-11-06). */
     private ambience?: CafeAmbience;
+    /** Who picks the song and what plays (`radio/cafe-song-director.ts`), per visit. */
+    private songs?: CafeSongDirector;
+    /** The song list, while it is open, and the live view it reads. */
+    private songListRef?: DialogRef<unknown, SongListDialogComponent>;
+    private readonly songView = signal<SongListView>({ rows: [], chosen: -1, headChef: { self: true, name: '' } });
+    private songViewKey = '';
     /** The Zosma café's counter board and its sign line, while a café exists (`syncZosmaCounter`). */
     private zosmaBoard?: Phaser.GameObjects.Graphics;
     private zosmaSign?: Phaser.GameObjects.Text;
@@ -598,6 +626,9 @@ export class RestaurantScene extends DistrictScene {
         this.padStartWasDown = false;
         this.pauseClosedAt = 0;
         this.ambience = undefined;
+        this.songs = undefined;
+        this.songListRef = undefined;
+        this.songViewKey = '';
         this.zosmaBoard = undefined;
         this.zosmaSign = undefined;
         this.zosmaSignText = '';
@@ -710,8 +741,10 @@ export class RestaurantScene extends DistrictScene {
         // A hidden tab is the session's (§3.2): a party host hands off, solo
         // pauses — and a solo pause the day card or the menu holds stays held.
         this.ambience = this.createAmbience();
+        this.songs = this.createSongs();
         const tick = (_time: number, delta: number) => {
             this.tickService();
+            this.followSong();
             this.syncZosmaCounter();
             this.notePadActivity();
             this.ambience?.update(delta, this.roomMode());
@@ -779,6 +812,131 @@ export class RestaurantScene extends DistrictScene {
             },
             busy: () => this.dialogBusy || this.cutsceneActive || this.isUiCaptured(),
         });
+    }
+
+    // ─── the song (owner 2026-11-26: the head chef picks it for everyone) ───
+
+    private createSongs(): CafeSongDirector {
+        return new CafeSongDirector({
+            selfId: () => this.session.selfId,
+            peersHere: () => this.cafePartyPeers(),
+            // A watcher's link has no state until its snapshot; the scene
+            // holds a link only once it has one.
+            kitchen: () => this.kitchen ?? null,
+            publish: pick => this.session.updateLocalStatus({ cs: pick }),
+            music: this.musicService,
+            earnedRecords: () => this.records.record().records ?? [],
+        });
+    }
+
+    /**
+     * The party standing in the café, ours excluded — during a service too,
+     * when `peersHere` draws nobody. Presence's own records, so a teammate's
+     * `cs` is read where it was sent; a stranger in a world is not part of
+     * the party's café song.
+     */
+    private cafePartyPeers(): PeerPresence[] {
+        if (!this.session.isActive()) return [];
+        const self = this.session.selfId;
+        return this.session.peers().filter(peer => peer.peerId !== self && peer.location === this.descriptor.presence);
+    }
+
+    /** What the radio layer reads off the director. */
+    private radioSongs(): RadioSongs {
+        return {
+            lobbyTrack: () => this.songs?.lobbyTrack() ?? lobbyTrack(''),
+            servicePick: () => this.songs?.servicePick() ?? '',
+        };
+    }
+
+    /** Once a frame: the director's turn, and the open list kept true to the room. */
+    private followSong(): void {
+        const songs = this.songs;
+        if (!songs) return;
+        songs.update();
+        const ref = this.songListRef;
+        if (!ref) return;
+        // A day's results (or a run's end) take the room: the list gives way.
+        if (this.kitchen?.ended) {
+            ref.close();
+            return;
+        }
+        this.refreshSongView();
+    }
+
+    /** Re-derive the list's view, setting the signal only when something it shows changed. */
+    private refreshSongView(force = false): void {
+        const songs = this.songs;
+        if (!songs) return;
+        const snap = songs.snapshot();
+        const name = snap.isHeadChef ? '' : this.headChefName(snap.headChef);
+        const key = `${snap.headChef}|${name}|${snap.chosen}|${snap.rows.map(row => row.id).join(',')}`;
+        if (!force && key === this.songViewKey) return;
+        this.songViewKey = key;
+        this.songView.set({ rows: snap.rows, chosen: snap.chosen, headChef: { self: snap.isHeadChef, name } });
+    }
+
+    private headChefName(peer: string): string {
+        return this.session.peers().find(entry => entry.peerId === peer)?.name ?? peer.slice(0, 6);
+    }
+
+    /**
+     * The song list: from the radio (its walk-up between services, the
+     * chef's press on it during one), the planning panel and the chef's
+     * table. Everyone may open it; only the head chef's picks land.
+     * A service runs on under it, solo too: a pick is a host input that
+     * lands on the next tick, so the room plays it while the list is still
+     * open (the solo pause is a press away for a chef who wants to stop).
+     */
+    async openSongList(options: { over?: boolean } = {}): Promise<void> {
+        if (!this.songs || this.songListRef || !this.scene.isActive()) return;
+        const kitchen = this.kitchen;
+        // Between services it is one walk-up among the others, unless a
+        // dialog that already holds the room (the chef's table) opens it.
+        const lobby = !kitchen && options.over !== true;
+        if (lobby && this.dialogBusy) return;
+        this.refreshSongView(true);
+        if (lobby) this.dialogBusy = true;
+        const ref = this.dialogService.open<SongListDialogComponent, SongListDialogData>(SongListDialogComponent, {
+            data: {
+                view: this.songView.asReadonly(),
+                choose: choice => this.songs?.choose(choice) ?? false,
+            },
+        });
+        this.songListRef = ref;
+        try {
+            await firstValueFrom(ref.closed);
+        } finally {
+            if (this.songListRef === ref) this.songListRef = undefined;
+            if (lobby) this.dialogBusy = false;
+        }
+    }
+
+    /**
+     * Chat bubbles over the chefs during a service (owner 2026-11-26): the
+     * walker and the ghosts are put away then, and the room is the kitchen's
+     * bodies. Between services, the district's walker and ghosts.
+     */
+    protected override chatBody(key: string): SceneChatBody | null {
+        const kitchen = this.kitchen;
+        if (!kitchen) return super.chatBody(key);
+        const index = key === 'self' ? kitchen.self : kitchen.state.chefs.findIndex(chef => chef.peer === key);
+        if (index < 0) return null;
+        const sprite = this.view?.spriteOf(index) ?? null;
+        return sprite ? { sprite, driver: this.view?.driverOf(index) ?? null } : null;
+    }
+
+    /**
+     * Under the kitchen's own marks (prompts, doneness rings and order
+     * bubbles sit at `stationLabel` and over), and short in a service, so a
+     * line never hides what a chef is cooking.
+     */
+    protected override chatLayerTuning(): { depth?: number; lifetimeMs?: (text: string) => number | undefined } {
+        return {
+            depth: CHAT_BUBBLE_DEPTH,
+            lifetimeMs: text =>
+                this.kitchen ? Math.min(BALANCE.restaurant.chatBubbleServiceMaxMs, chatBubbleLifetimeMs(text)) : undefined,
+        };
     }
 
     /** Which room the ambience is in: the lobby, between two days, or a shift (`CafeRoomMode`). */
@@ -985,6 +1143,10 @@ export class RestaurantScene extends DistrictScene {
 
     protected override async openStation(key: string): Promise<void> {
         if (this.inService) return;
+        if (key === RADIO_WALKUP_KEY) {
+            await this.openSongList();
+            return;
+        }
         if (key === ZOSMA_COUNTER_KEY) {
             await this.openZosmaCounter();
             return;
@@ -1138,6 +1300,7 @@ export class RestaurantScene extends DistrictScene {
                     blueprintId: this.blueprintId,
                     palette: this.palette.dungeonId,
                     run: this.runFacts(record),
+                    openSongs: () => void this.openSongList({ over: true }),
                 },
             },
         );
@@ -1229,12 +1392,20 @@ export class RestaurantScene extends DistrictScene {
      */
     protected override promptTargets() {
         if (this.kitchen) return [];
-        const targets = super.promptTargets();
+        const radio = this.layout.kinds.indexOf('radio');
+        const targets = [
+            ...super.promptTargets(),
+            // The radio's song list between services: a walk-up right at the
+            // set (`RADIO_REACH_PX`), so arriving by a door beside it never
+            // offers it.
+            ...(radio >= 0 ? [{ key: RADIO_WALKUP_KEY, ...cellCentre(this.layout.w, radio), reachPx: RADIO_REACH_PX }] : []),
+        ];
         if (this.zosmaCafe.cafe() === null) return targets;
         return [...targets, { key: ZOSMA_COUNTER_KEY, ...this.layout.zosmaCounter }];
     }
 
     protected override promptLabel(key: string): string {
+        if (key === RADIO_WALKUP_KEY) return this.storyText('story.restaurant.radio.name');
         return key === ZOSMA_COUNTER_KEY ? this.storyText(ZOSMA_COUNTER_LABEL_KEY) : super.promptLabel(key);
     }
 
@@ -1471,6 +1642,8 @@ export class RestaurantScene extends DistrictScene {
 
     /** Service mode on a live link: the machine owns the room, drawn and published from its state. */
     private async enterService(kitchen: KitchenLink, serviceKey: string, tutorial: boolean): Promise<void> {
+        // Before the link is the room's: the pick the café had between services.
+        this.songs?.serviceStarting();
         this.kitchen = kitchen;
         if (this.autopilot) this.attachAutopilot();
         this.resetMoveFilter();
@@ -1496,7 +1669,7 @@ export class RestaurantScene extends DistrictScene {
         // stove, the potted plants — whatever a chef collides with is drawn.
         this.roomKinds = grid.kinds;
         this.drawRoom();
-        this.radio = createRadioLayer(context, this.musicService);
+        this.radio = createRadioLayer(context, this.musicService, this.radioSongs());
         this.layers = this.buildLayers(kitchen, context, this.radio);
         await this.mountChefs(kitchen.state);
     }
@@ -1593,7 +1766,7 @@ export class RestaurantScene extends DistrictScene {
         this.layerSelf = self;
         const context = this.layerContext(kitchen, grid);
         for (const layer of this.layers) if (layer !== this.radio) layer.destroy();
-        this.layers = this.buildLayers(kitchen, context, this.radio ?? createRadioLayer(context, this.musicService));
+        this.layers = this.buildLayers(kitchen, context, this.radio ?? createRadioLayer(context, this.musicService, this.radioSongs()));
     }
 
     /** What a chef wears in the wardrobe (doc 45 §16.7): the walker's own for this client, presence for a peer. */
@@ -1606,6 +1779,14 @@ export class RestaurantScene extends DistrictScene {
     /** One of the local chef's intents, as if pressed (`__pmdTestApi.restaurantIntent`). */
     submitIntent(intent: KitchenIntent): boolean {
         if (!this.kitchen || this.kitchen.ended) return false;
+        // The radio is the head chef's song list now (owner 2026-11-26), not
+        // a dial any chef turns: the press opens the list, and never goes out
+        // as an `ia`. (An older build's chef still turns it; every client
+        // reduces that the same.)
+        if (intent.kind === 'ia' && gridOf(this.kitchen.state).stations.some(s => s.kind === 'radio' && s.c === intent.c)) {
+            void this.openSongList();
+            return true;
+        }
         this.kitchen.submit(intent);
         for (const layer of this.layers) layer.submitted?.(intent);
         return true;
@@ -2253,6 +2434,13 @@ export class RestaurantScene extends DistrictScene {
                       proposed: this.lobby.proposal() !== null,
                   }
                 : null,
+            song: {
+                headChef: this.songs?.headChef() ?? '',
+                isHeadChef: this.songs?.isHeadChef() ?? false,
+                pick: this.songs?.pick() ?? '',
+                playing: this.musicService.current(),
+                listOpen: this.songListRef !== undefined,
+            },
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
@@ -2480,6 +2668,10 @@ export class RestaurantScene extends DistrictScene {
     protected override onShutdown(): void {
         this.ambience?.destroy();
         this.ambience = undefined;
+        this.songListRef?.close();
+        this.songListRef = undefined;
+        this.songs?.destroy();
+        this.songs = undefined;
         this.hud.clear();
         // The store outlives the café: the next room decides its camera afresh.
         this.hud.setCompact(false);

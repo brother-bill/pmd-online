@@ -1925,6 +1925,38 @@ intent, with reliability and reach already solved, so no new wire kind is
 added. A 1 s cooldown in the machine stops two chefs spinning the dial in
 the same second.
 
+**The head chef picks the song (owner 2026-11-26).** The radio is a song
+list now, not a dial any chef spins: a press on the set (its walk-up between
+services, `ia` on its cell during one), the planning panel's Radio tab and
+the chef's table's *Song list* button open `SongListDialogComponent`, and
+only the head chef's pick lands; anyone else is told "Only the head chef can
+change the song". The head chef is the existing host, never a second
+election: the kitchen session's host while a service runs (§3.6's migration
+when they leave), and between services `electHost` over the party standing
+in the café, so there is exactly one whenever anyone is there.
+`scenes/radio/cafe-song.ts` holds the rules and `cafe-song-director.ts` the
+frame-to-frame state.
+
+- **In a run** the pick is the dial: the head chef's `radio { at }` host
+  input, which every build applies in any phase. A run that opens on "the
+  day's own song" after a pick between services is tuned to that pick by its
+  host, once.
+- **Between services, and in a service with no dial** (one-day, tutorial,
+  the Zosma café's) it rides party presence: `PeerPresence.cs`, the song a
+  client hears as a pick, and the café plays the head chef's. Every client
+  echoes what it hears, so a new head chef carries the song on. An older
+  build drops the key (presence is parsed by its own keys) and plays the
+  café's own theme; a newer build's track it does not ship falls back the
+  same way (`isRadioTrack`).
+- A new client never sends the old `ia` turn; an older client's turn is
+  still reduced the same on every client.
+
+**The shelf** (`RESTAURANT_RADIO_TRACKS`) was reworked the same day around
+the series' best-known tracks (main themes, famous dungeon, boss and
+legendary themes, the endings), calm first. The shelf before it stays a
+track the radio may play (`RESTAURANT_RETIRED_RADIO_TRACKS`), because a
+saved run's checkpoint carries its old playlist.
+
 Adding the radio cell to the three blueprints **changes station indices**,
 so R10 re-pins `kitchen-golden.spec.ts` in the same commit and says why,
 which is the golden's own documented rule for a deliberate rules change.

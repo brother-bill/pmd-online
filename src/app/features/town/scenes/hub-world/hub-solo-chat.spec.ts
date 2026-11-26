@@ -61,7 +61,8 @@ describe('every town map hangs a line over its speaker, crisply', () => {
     });
 
     it('shows a CHAT_BUBBLE and glues it to that anchor every frame', () => {
-        expect(layer).toMatch(/this\.bubbles\.show\(speakerId, text\)/);
+        // A room may shorten a line's life (the café during a service), never drop it.
+        expect(layer).toMatch(/this\.bubbles\.show\(speakerId, text\b/);
         expect(layer).toMatch(/scene\.events\.on\('postupdate', follow\)/);
         expect(layer).toMatch(/scene\.events\.off\('postupdate', follow\)/);
     });

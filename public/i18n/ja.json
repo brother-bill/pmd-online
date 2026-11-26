@@ -6401,6 +6401,35 @@
                     "friendAreaDeepSeaCurrentDx": "ともだちエリア・深海の潮流（救助隊DX）",
                     "friendAreaStratosLookoutDx": "ともだちエリア・成層圏の見晴らし台（救助隊DX）",
                     "friendAreaEnclosedIslandDx": "ともだちエリア・閉ざされた島（救助隊DX）",
+                    "beachCave": "海岸の洞窟",
+                    "tinyWoodsRt": "ちいさなもり（救助隊）",
+                    "appleWoods": "リンゴの森",
+                    "drenchedBluff": "しめった岩場",
+                    "treeshroudForest": "キザキの森",
+                    "crystalCave": "水晶の洞窟",
+                    "crystalCrossing": "水晶の湖",
+                    "miracleSea": "ミラクルの海",
+                    "northernDesert": "北の砂漠",
+                    "craggyCoast": "でこぼこ岩場",
+                    "mtHorn": "ツノ山",
+                    "greatCanyonRt": "だいけいこく（救助隊）",
+                    "frostyForestRt": "こおりのもり（救助隊）",
+                    "mtThunderRt": "かみなりやま（救助隊）",
+                    "mtBlazeRt": "ほのおのやま（救助隊）",
+                    "buriedRelicRt": "うもれた遺跡（救助隊）",
+                    "oddityCaveMedley": "ふしぎな洞窟（マグナゲートメドレー）",
+                    "hiddenLand": "幻の大地",
+                    "timeGear": "時の歯車",
+                    "seaOfTime": "時の海を越えて",
+                    "temporalTower": "時限の塔",
+                    "skyTowerRt": "天空の塔（救助隊）",
+                    "rayquazasDomain": "レックウザの領域",
+                    "bossBattleEos": "ボスバトル！（空の探検隊）",
+                    "defyTheLegendsRt": "伝説に挑む（救助隊）",
+                    "dialgasFight": "ディアルガとの決戦！",
+                    "dontEverForget": "ずっと忘れない…",
+                    "timeOfReunion": "再会のとき",
+                    "endingThemeEos": "エンディングテーマ（空の探検隊）",
                     "unknown": "ある曲"
                 }
             },
@@ -6465,7 +6494,8 @@
                 "menu": "メニュー（ポーズ）",
                 "glance": "へや ぜんたいを 見る",
                 "showOrder": "{{table}}番テーブルの ちゅうもん",
-                "ordersShort": "ちゅうもん"
+                "ordersShort": "ちゅうもん",
+                "headChef": "料理長"
             },
             "results": {
                 "title": "営業終了：{{layout}}",
@@ -6823,7 +6853,7 @@
                     }
                 },
                 "radio": {
-                    "how": "あしたの きょくを えらぼう。ダイヤルは どの コックでも まわせます。",
+                    "how": "カフェのみんなが聞く曲を選びます。変えられるのは料理長だけです。",
                     "today": "その ひの きょく"
                 },
                 "piece": {
@@ -6933,6 +6963,17 @@
                 "burnt": "黒焦げ",
                 "batter": "生地",
                 "burntCakes": "黒焦げ"
+            },
+            "songs": {
+                "title": "曲のリスト",
+                "open": "曲のリスト",
+                "list": "曲",
+                "cafeOwn": "パッチールのカフェ（お店の曲）",
+                "headChef": "料理長：{{name}}",
+                "headChefYou": "あなたが料理長です。カフェのみんなが聞く曲を選びましょう。",
+                "onlyHeadChef": "曲を変えられるのは料理長だけです。",
+                "nowPlaying": "みんなに流れている曲：{{title}}",
+                "close": "閉じる"
             }
         },
         "rescue_code": {

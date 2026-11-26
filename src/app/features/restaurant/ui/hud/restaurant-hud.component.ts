@@ -6,6 +6,7 @@ import { RestaurantRecordsService } from '../../services/restaurant-records.serv
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { CAFE_NAME_DEFAULT_KEY } from '../../lib/kitchen/cafe-sign';
 import { RestaurantDayBadgeComponent } from '../day-card/restaurant-day-badge.component';
+import { HeadChefMarkComponent } from '../head-chef/head-chef-mark.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
 import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
 import { RestaurantAnnouncerComponent } from '../announcer/restaurant-announcer.component';
@@ -64,7 +65,7 @@ import type { HudText } from './restaurant-hud.model';
 @Component({
     selector: 'app-restaurant-hud',
     standalone: true,
-    imports: [LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
+    imports: [HeadChefMarkComponent, LibGameButtonDirective, RestaurantAnnouncerComponent, RestaurantDayBadgeComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[style.--cafe-frame]': 'frameUrl("hud_frame")',
@@ -251,7 +252,7 @@ import type { HudText } from './restaurant-hud.model';
                                 <li class="chip" [class.self]="chef.self" [class.parked]="chef.parked">
                                     <span class="name">{{ chef.self ? t({ key: 'story.restaurant.hud.you' }) : chef.name }}</span>
                                     @if (chef.host && chefs().length > 1) {
-                                        <span class="tag">{{ t({ key: 'story.restaurant.hud.host' }) }}</span>
+                                        <span class="tag head-chef"><app-head-chef-mark />{{ t({ key: 'story.restaurant.hud.headChef' }) }}</span>
                                     }
                                     @if (chef.parked) {
                                         <span class="tag">{{ t({ key: 'story.restaurant.hud.parked' }) }}</span>
@@ -708,6 +709,12 @@ import type { HudText } from './restaurant-hud.model';
                 padding: 0 8px;
                 background: var(--cafe-red);
                 color: var(--cafe-cream);
+            }
+            /* The head chef's toque by the words, in em off the tag's own font. */
+            .tag.head-chef {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.3em;
             }
             .held {
                 font-size: calc(12px * var(--ui-font-scale, 1));
