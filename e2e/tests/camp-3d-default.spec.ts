@@ -89,15 +89,17 @@ async function leaveForTheSquare(page: Page): Promise<void> {
 test('a capable device with nothing chosen arrives on the camp in 3D, its house standing when the curtain lifts', async ({ game }, testInfo) => {
     const { page } = game;
     await game.skipWithoutAssets();
-    // The curtain holds for the house's model only so long
-    // (`HOME_3D_WALK.firstFrameSettleMs`, 2.5s) and then lifts anyway: a
-    // model on a slow line lands after it, by design. The CDN's first fetch
-    // of the file on a CI runner is not this test's subject, and it is what
-    // ran past the hold in nightly run 45476858159. So one arrival goes
-    // first, with its house's model let in, and the walk home: the file is
-    // then on this worker's disk mirror (`asset-mirror-core.ts`). The
-    // arrival under test is a fresh view, which fetches and builds the model
-    // again and still has to hold the curtain until it stands.
+    // The curtain holds for the house's model with no limit of its own
+    // (`Camp3dWalkService.holdFirstFrame`'s `required`), within the curtain's
+    // own time limit (`HOME_3D_WALK.campDoorHoldMs`). Until Build Site Images
+    // run 45897801567 it lifted at 2.5s or at the door's 6s, and under load
+    // it lifted onto a camp with the house still held out. The CDN's first
+    // fetch of the file on a CI runner is still not this test's subject
+    // (nightly run 45476858159), so one arrival goes first, with its house's
+    // model let in, and the walk home: the file is then on this worker's
+    // disk mirror (`asset-mirror-core.ts`). The arrival under test is a
+    // fresh view, which fetches and builds the model again and has to hold
+    // the curtain until it stands.
     await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.clear());
     await arriveOnSnow(page);
     await campDrawing(page);
