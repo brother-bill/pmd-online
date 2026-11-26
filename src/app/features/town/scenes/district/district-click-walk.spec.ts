@@ -301,9 +301,15 @@ describe('what a click never does', () => {
         expect(depart).toHaveBeenCalledTimes(1);
     });
 
-    it('is off on the plot and in the café, whose canvas presses mean something else', () => {
+    it('is off on the plot, whose canvas presses mean something else', () => {
         expect(Reflect.get(PlotScene.prototype, 'clickWalkEnabled').call({})).toBe(false);
-        expect(Reflect.get(RestaurantScene.prototype, 'clickWalkEnabled').call({})).toBe(false);
         expect(Reflect.get(GuildGroundsScene.prototype, 'clickWalkEnabled').call({})).toBe(true);
+    });
+
+    it('walks the café between services, and leaves a press during one to the kitchen (owner 2026-11-26)', () => {
+        expect(Reflect.get(RestaurantScene.prototype, 'clickWalkEnabled').call({})).toBe(true);
+        const allowed = Reflect.get(RestaurantScene.prototype, 'clickWalkAllowed') as (this: object) => boolean;
+        // During a service the chef walks to a press (`kitchen-click.ts`), not the hidden walker.
+        expect(allowed.call({ kitchen: {} })).toBe(false);
     });
 });
