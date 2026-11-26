@@ -68,7 +68,7 @@ player path today. It was left alone.
 
 | file | change |
 |---|---|
-| `home-3d-diorama.ts` | `home3dDressingColour(colour, trim)`: the wood's HSL lightness kept, its hue and saturation moved as far as the style's trim stands from the house's (`BALANCE.homeInterior.styles`). The house's own trim returns the colour unchanged. `buildHome3dDiorama` takes the style's trim (absent means the house's wood), and the wood batch tones every piece but the back door's leaf, panels and knob and the doormat (`BatchFinish.own`). The window's frame stands `window.reveal` out of the face; the cross bars stay by the glass. |
+| `home-3d-diorama.ts` | `home3dDressingColour`: the wood's HSL lightness kept, its hue and saturation moved as far as the style's trim stands from the house's (`BALANCE.homeInterior.styles`). The house's own trim returns the color unchanged. `buildHome3dDiorama` takes the style's trim (absent means the house's wood), and the wood batch tones every piece but the back door's leaf, panels and knob and the doormat (`BatchFinish.own`). The window's frame stands `window.reveal` out of the face; the cross bars stay by the glass. |
 | `home-3d-room.ts` | Hands the style's trim to the dressing. A surface's picture is drawn at its `albedo` (`material.color.setScalar`) instead of white. |
 | `home-3d-art.ts` | `Home3dSurfaceArt.albedo` (optional, absent means 1). |
 | `home-3d-view.component.ts` | `artFor`: a style's own floor and wall take `HOME_3D.surfaces.styleAlbedo[style]`; a player's swatch is drawn at 1. |

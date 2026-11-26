@@ -477,7 +477,7 @@ describe('the room fidelity pass (#4819): the style\'s own material, the window\
     it('builds the house\'s dressing exactly as before, and the dome\'s with no warm wood left but the door, its knob and the mat', () => {
         expect(woodColours()).toEqual(woodColours(styles.house.trim));
         const own = HOME_3D.diorama;
-        const keeps = new Set([own.backDoor.leafColour, own.backDoor.panelColour, own.backDoor.knob.colour, own.door.mat.colour, own.door.mat.borderColour]);
+        const keeps = new Set<number>([own.backDoor.leafColour, own.backDoor.panelColour, own.backDoor.knob.colour, own.door.mat.colour, own.door.mat.borderColour]);
         const warm = [...woodColours(styles.dome.trim)].filter(hex => hsl(hex).s > 0.1);
         expect(warm.length).toBeGreaterThan(0);
         expect(warm.every(hex => keeps.has(hex))).toBe(true);
