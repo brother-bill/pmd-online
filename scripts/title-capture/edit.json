@@ -222,6 +222,20 @@
                     "ms": 60
                 }
             ],
+            "stillSteps": [
+                {
+                    "key": "ArrowUp",
+                    "frames": 7
+                },
+                {
+                    "key": "ArrowRight",
+                    "frames": 2
+                },
+                {
+                    "key": "ArrowDown",
+                    "frames": 3
+                }
+            ],
             "pieces": [
                 {
                     "id": "stove",

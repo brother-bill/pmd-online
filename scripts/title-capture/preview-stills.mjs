@@ -35,7 +35,9 @@ const TIER = Number(opt('tier', '4'));
 const t0 = Date.now();
 const log = msg => console.log(`+${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${msg}`);
 
-export const HIGH_GRAPHICS = `localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'high' }));`;
+/** High, as the owner's stills are judged. `PREVIEW_GRAPHICS='{"bloom":false}'` shoots High with those controls changed: for telling which effect a fault is, never for a still that is shown. */
+const GRAPHICS_OVERRIDE = process.env.PREVIEW_GRAPHICS ? JSON.parse(process.env.PREVIEW_GRAPHICS) : null;
+export const HIGH_GRAPHICS = `localStorage.setItem('pmd:graphics', JSON.stringify(${JSON.stringify(GRAPHICS_OVERRIDE ? { v: 1, mode: 'custom', custom: GRAPHICS_OVERRIDE } : { v: 1, mode: 'high' })}));`;
 export const TERRAINS = ['forest', 'cliff', 'cavestop', 'snow', 'canyon', 'spring', 'garden'];
 
 /** Clean plate for the 3D camp: its chrome hidden, the canvas kept. */
@@ -291,16 +293,35 @@ async function still(url, chromium, mode) {
     try {
         if (mode === 'room') {
             const { page } = await stageRoom(browser, url, EDIT.shots.home, log);
-            for (const step of EDIT.shots.home.stillWalk ?? [{ key: 'ArrowUp', ms: 650 }]) {
-                await page.keyboard.down(step.key);
-                await sleep(step.ms);
-                await page.keyboard.up(step.key);
+            // The leader walks in from the door and turns back to the camera, every step on a stopped clock (as
+            // `holdStride`): a key held on the real clock under a software rasterizer walked it the length of the
+            // room into the hearth. `stillSteps`: [{ key, frames }], 4 px a frame; the last is the stride in the picture.
+            const pos = () => page.evaluate(() => ({ me: window.__pmdTestApi.playerPos(), facing: window.__pmdTestApi.playerFacing?.() }));
+            log(`   room: leader in at ${JSON.stringify(await pos())}`);
+            await page.evaluate(() => window.__tcClock.freeze());
+            for (let i = 0; i < 12; i++) {
+                await page.evaluate(() => window.__tcClock.advance(34));
+                await sleep(300);
             }
-            await sleep(1500);
-            // The room view has no frame pacing: freeze the clock so the software rasterizer stops drawing and the screenshot can land.
-            await page.evaluate(() => { window.__tcClock.freeze(); window.__tcClock.advance(34); });
-            await sleep(1500);
+            const steps = EDIT.shots.home.stillSteps ?? [{ key: 'ArrowUp', frames: 20 }, { key: 'ArrowDown', frames: 3 }];
+            for (const [i, step] of steps.entries()) {
+                await page.keyboard.down(step.key);
+                for (let f = 0; f < step.frames; f++) {
+                    await page.evaluate(() => window.__tcClock.advance(34));
+                    await sleep(300);
+                }
+                // the last key stays down: the picture is mid-stride
+                if (i < steps.length - 1) {
+                    await page.keyboard.up(step.key);
+                    await page.evaluate(() => window.__tcClock.advance(34));
+                    await sleep(300);
+                }
+                log(`   room: ${step.key} x${step.frames} -> ${JSON.stringify(await pos())}`);
+            }
+            await sleep(2500);
             await page.screenshot({ path: join(OUT, `room-${tag}.png`), timeout: 240_000 });
+            await page.keyboard.up(steps[steps.length - 1].key);
+            await page.evaluate(() => window.__tcClock.thaw());
         } else {
             // `--times golden,day` shoots the staged camp at each; `--angles home,pond` adds the view turned one
             // stop and stepped to the pond's side of the yard: camp-<tag>[-pond]-<time>.png.
