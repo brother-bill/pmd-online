@@ -115,7 +115,7 @@ export function clearRun(grid: Pick<KitchenGridView, 'w' | 'way'>, x: number, y:
  * have moved the chef. `sprint` holds Shift with the keys, or the pad's Ⓑ
  * (button 1) with the stick.
  */
-export async function chefPace(page: Page, input: PaceInput, sprint: boolean, ticks = 4): Promise<ChefPace> {
+export async function chefPace(page: Page, input: PaceInput, sprint: boolean, ticks = 3): Promise<ChefPace> {
     const grid = await kitchenGrid(page);
     const chef = await page.evaluate(() => {
         const s = (window as unknown as PaceWindow).__pmdTestApi.restaurantState();

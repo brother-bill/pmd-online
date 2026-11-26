@@ -367,6 +367,39 @@ describe('restaurant sync — the run (§16.6)', () => {
         step(50);
         expect(solo.current()!.tick).toBe(5);
     });
+
+    it('a walking chef\'s predicted spot (what a click walk steers by) gains a full step every tick, never held back by the draw\'s smoothing', () => {
+        let now = 0;
+        const solo = new KitchenSession({
+            transport: new LoopbackKitchenTransport('me'),
+            clock: () => now,
+            setup: { ...setup(30), chefs: [{ peer: 'me', species: '0025' }], countdownSeconds: 0 },
+        });
+        // Stand the chef in the middle of the Diner's open floor, (18, 3), before the first tick,
+        // then walk left, read as a frame-paced scene reads: ten cells of floor ahead.
+        const at = solo.current()!.chefs[0];
+        at.x = 18 * BALANCE.restaurant.cellUnits + BALANCE.restaurant.cellUnits / 2;
+        at.y = 3 * BALANCE.restaurant.cellUnits + BALANCE.restaurant.cellUnits / 2;
+        solo.start();
+        const start = { x: at.x, y: at.y };
+        solo.move(7);
+        const seen: { t: number; x: number }[] = [];
+        for (let frame = 0; frame < 30; frame++) {
+            now += 16;
+            solo.tick();
+            seen.push({ t: now, x: solo.predictedOwnChef()!.x });
+        }
+        const moved = seen.filter((sample, i) => i > 0 && sample.x !== seen[i - 1].x);
+        expect(start.x - seen[seen.length - 1].x).toBeGreaterThan(0);
+        // Every change is whole walk steps (two when the lead grows a tick), and none is ever backwards.
+        for (let i = 1; i < seen.length; i++) {
+            const step = seen[i - 1].x - seen[i].x;
+            expect(step).toBeGreaterThanOrEqual(0);
+            expect(step % BALANCE.restaurant.chefSpeedStraight).toBe(0);
+        }
+        // It never stands still longer than a machine tick (50 ms) and a frame.
+        for (let i = 1; i < moved.length; i++) expect(moved[i].t - moved[i - 1].t).toBeLessThanOrEqual(50 + 16);
+    });
 });
 
 describe('restaurant sync — a run between days (§13.2, §16.6)', () => {

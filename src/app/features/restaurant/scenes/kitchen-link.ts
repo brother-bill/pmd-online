@@ -149,15 +149,15 @@ export class KitchenLink {
 
     /**
      * Where the local chef will stand once its sent moves land, machine units
-     * (the session's own-chef prediction, §3.5): what a click walk steers
-     * from. Null while watching.
+     * (the session's own-chef prediction, §3.5, without the draw's
+     * smoothing): what a click walk steers from. Null while watching.
      */
     ownChef(): { x: number; y: number } | null {
         if (!this.live) {
             const chef = this.finalState?.chefs[this.finalSelf];
             return chef ? { x: chef.x, y: chef.y } : null;
         }
-        return this.service.ownChef();
+        return this.service.predictedOwnChef();
     }
 
     /** One of the local chef's intents, as a press would. */

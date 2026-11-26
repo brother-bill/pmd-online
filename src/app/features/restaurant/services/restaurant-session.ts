@@ -551,6 +551,19 @@ export class KitchenSession {
      * answer by less than a cell (beyond a cell it snaps).
      */
     ownChef(): { x: number; y: number } | null {
+        const predicted = this.predictedOwnChef();
+        return predicted ? this.withCorrection(predicted, this.clock()) : null;
+    }
+
+    /**
+     * Where our chef WILL stand once every move we sent has landed: the
+     * authoritative position replayed over the unacked ticks (§3.5), with
+     * none of the draw's smoothing. A click walk steers off this
+     * (`kitchen-click.ts`): `ownChef`'s correction re-bases on every frame,
+     * and in steady motion it held the position back and stalled it, so a
+     * walk along open floor read as stuck (e2e, 2026-11-26).
+     */
+    predictedOwnChef(): { x: number; y: number } | null {
         const me = this.me;
         if (!this.state || me < 0) return null;
         const lead = this.lead();
@@ -573,7 +586,7 @@ export class KitchenSession {
             }
             this.predicted = { key, ...next };
         }
-        return this.withCorrection(this.predicted, this.clock());
+        return { x: this.predicted.x, y: this.predicted.y };
     }
 
     stats(): KitchenSessionStats {

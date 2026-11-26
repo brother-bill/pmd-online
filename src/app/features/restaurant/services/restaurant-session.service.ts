@@ -260,6 +260,11 @@ export class RestaurantSessionService {
         return this.session?.ownChef() ?? null;
     }
 
+    /** Where our chef will stand once its sent moves land, unsmoothed (`KitchenSession.predictedOwnChef`). */
+    predictedOwnChef(): { x: number; y: number } | null {
+        return this.session?.predictedOwnChef() ?? null;
+    }
+
     private transport(solo: boolean): KitchenTransport {
         if (solo) return new LoopbackKitchenTransport(this.party.selfId);
         this.partyTransport ??= new PartyKitchenTransport(this.party);
