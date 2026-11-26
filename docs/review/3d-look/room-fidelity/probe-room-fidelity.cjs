@@ -1,3 +1,4 @@
+/* global window, document, console, process, require, __dirname, setTimeout, Image, Buffer */
 /**
  * The room fidelity pass's probe (#4819, the room's fidelity ticket):
  * captures and a material audit of the 3D room in every home style that has
