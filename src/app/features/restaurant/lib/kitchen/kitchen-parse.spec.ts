@@ -49,6 +49,8 @@ describe('kitchen-parse — intents and frames', () => {
             { kind: 'mv', d: 0, x: 0, y: 0 },
             { kind: 'mv', d: 8, x: 6000, y: 3000 },
             { kind: 'mv', d: 3, x: 0, y: 0, f: 4 },
+            { kind: 'mv', d: 3, x: 0, y: 0, r: 1 },
+            { kind: 'mv', d: 2, x: 0, y: 0, f: 1, r: 1 },
             { kind: 'ia', c: 25 },
             { kind: 'wk', on: 1, c: 37 },
             { kind: 'wk', on: 0, c: 37 },
@@ -69,6 +71,10 @@ describe('kitchen-parse — intents and frames', () => {
             { kind: 'mv', d: 3, x: 0, y: 0, f: 0 },
             { kind: 'mv', d: 3, x: 0, y: 0, f: 9 },
             { kind: 'mv', d: 3, x: 0, y: 0, f: '4' },
+            // A sprint is 1 or absent, and a stop is never one.
+            { kind: 'mv', d: 3, x: 0, y: 0, r: 0 },
+            { kind: 'mv', d: 3, x: 0, y: 0, r: true },
+            { kind: 'mv', d: 0, x: 0, y: 0, r: 1 },
             { kind: 'ia', c: -1 },
             { kind: 'ia', c: 24 * 14 },
             { kind: 'ia', c: '25' },
@@ -170,6 +176,9 @@ describe('kitchen-parse — intents and frames', () => {
         expect(parseCkHello({})).toEqual({});
         expect(parseCkHello({ run: 'ck7', s: 3, q: 9 })).toEqual({ run: 'ck7', s: 3, q: 9 });
         expect(parseCkHello({ run: 7 })).toBeNull();
+        // The sprint capability: 1, or an older build (anything else reads as none).
+        expect(parseCkHello({ run: 'ck7', sp: 1 })).toEqual({ run: 'ck7', sp: 1 });
+        expect(parseCkHello({ run: 'ck7', sp: true })).toEqual({ run: 'ck7' });
         expect(parseCkHello(null)).toBeNull();
         expect(parseCkBye({})).toEqual({});
         expect(parseCkBye({ run: 'ck7' })).toEqual({ run: 'ck7' });
@@ -268,6 +277,20 @@ describe('kitchen-parse — snapshots', () => {
         refuses(s => (s['score'].perDish = { rare_candy: 1 }));
         refuses(s => (s['seen'] = { 5: 1 }));
         refuses(s => (s['nextArrival'] = 10_000));
+    });
+
+    it("round-trips a sprinting chef, and refuses a sprint that is not 1 or a standing chef's", () => {
+        let s = initKitchen({ ...SETUP, countdownSeconds: 1 });
+        while (s.phase !== 'service') s = stepKitchen(s, []);
+        s = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'mv', d: 3, x: 0, y: 0, r: 1 } }]);
+        expect(s.chefs[0].run).toBe(1);
+        expect(parseKitchenState(wire(s))).toEqual(s);
+        const copy = wire(s) as Record<string, any>;
+        copy['chefs'][0].run = 2;
+        expect(parseKitchenState(copy)).toBeNull();
+        const standing = wire(s) as Record<string, any>;
+        standing['chefs'][0].move = 0;
+        expect(parseKitchenState(standing)).toBeNull();
     });
 
     it('refuses dangling, duplicated or cyclic item references — the reducer trusts them', () => {

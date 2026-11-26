@@ -368,6 +368,75 @@ describe('kitchen machine — movement', () => {
         ]);
     });
 
+    it('a sprint (`mv.r`) walks at the walker\'s own ratio, 1.5×, straight and diagonal, with Running Shoes too', () => {
+        expect(R.chefSprintMult).toBe(BALANCE.walkerRunPxPerSecond / BALANCE.walkerWalkPxPerSecond);
+        expect(R.chefSprintMult).toBe(1.5);
+        for (const appliances of [[], ['running_shoes']]) {
+            const s = quiet({ appliances });
+            stand(s, 0, 4, 3);
+            const x0 = s.chefs[0].x;
+            const y0 = s.chefs[0].y;
+            const walk = stepKitchen(s, [mv(0, 3)]).chefs[0].x - x0;
+            const right = stepKitchen(s, [press(0, { kind: 'mv', d: 3, x: 0, y: 0, r: 1 })]);
+            expect(right.chefs[0].run).toBe(1);
+            expect(right.chefs[0].x - x0, appliances.join()).toBe(Math.floor(walk * R.chefSprintMult));
+            const diagWalk = stepKitchen(s, [mv(0, 4)]).chefs[0].x - x0;
+            const diag = stepKitchen(s, [press(0, { kind: 'mv', d: 4, x: 0, y: 0, r: 1 })]);
+            expect([diag.chefs[0].x - x0, diag.chefs[0].y - y0], appliances.join()).toEqual([
+                Math.floor(diagWalk * R.chefSprintMult),
+                Math.floor(diagWalk * R.chefSprintMult),
+            ]);
+        }
+    });
+
+    it('a stop ends a sprint, and so does a walk without `r`; a service nobody sprints in never carries the field', () => {
+        const s = quiet();
+        stand(s, 0, 4, 3);
+        const sprinting = stepKitchen(s, [press(0, { kind: 'mv', d: 3, x: 0, y: 0, r: 1 })]);
+        expect(sprinting.chefs[0].run).toBe(1);
+        const walking = stepKitchen(sprinting, [mv(0, 3)]);
+        expect('run' in walking.chefs[0]).toBe(false);
+        expect(walking.chefs[0].x - sprinting.chefs[0].x).toBe(R.chefSpeedStraight);
+        const again = stepKitchen(walking, [press(0, { kind: 'mv', d: 3, x: 0, y: 0, r: 1 })]);
+        expect('run' in stepKitchen(again, [mv(0, 0)]).chefs[0]).toBe(false);
+        // Never a key at all on a plain walk: the hash of such a state is the one it always had.
+        expect('run' in run(s, 4, [mv(0, 3)]).chefs[0]).toBe(false);
+    });
+
+    it('a sprint is two half-steps: it still slips onto a gap\'s lane and stops flush at a counter, from any offset', () => {
+        for (const appliances of [[], ['running_shoes']]) {
+            const s = quiet({ appliances });
+            stand(s, 0, 5, 6);
+            s.chefs[0].x += 100;
+            const down = run(s, 12, [press(0, { kind: 'mv', d: 5, x: 0, y: 0, r: 1 })]);
+            // Through the gap: in its lane (a half-step's slip may leave it a few units off centre).
+            expect(Math.abs(down.chefs[0].x - (5 * U + U / 2)), appliances.join()).toBeLessThanOrEqual(U / 2 - R.chefHalfBody);
+            expect(down.chefs[0].y, appliances.join()).toBe(11 * U - R.chefHalfBody);
+        }
+        const top = Math.floor(Math.floor(R.chefSpeedStraight * R.upgrades.running_shoes.speedMult) * R.chefSprintMult);
+        for (let off = 0; off < top; off += 7) {
+            const s = quiet({ appliances: ['running_shoes'] });
+            stand(s, 0, 11, 3);
+            s.chefs[0].y += off;
+            const up = run(s, 12, [press(0, { kind: 'mv', d: 1, x: 0, y: 0, r: 1 })]);
+            expect(up.chefs[0].y).toBe(2 * U + R.chefHalfBody);
+        }
+    });
+
+    it('a diagonal sprint along a wall still drops into a one-cell gap (every half-step is inside its window)', () => {
+        // Down-right along the counter row's top edge from (2,4): the gap at
+        // x 10–13 is under the chef on some tick, as it is for a walk.
+        for (const appliances of [[], ['running_shoes']]) {
+            for (let off = 0; off < 160; off += 9) {
+                const s = quiet({ appliances });
+                stand(s, 0, 2, 4);
+                s.chefs[0].x += off;
+                const through = run(s, 40, [press(0, { kind: 'mv', d: 4, x: 0, y: 0, r: 1 })]);
+                expect(through.chefs[0].y, `${appliances.join()} +${off}`).toBeGreaterThan(5 * U);
+            }
+        }
+    });
+
     it('stops flush against a wall, and slides along it on a diagonal', () => {
         const s = quiet();
         stand(s, 0, 1, 3);

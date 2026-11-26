@@ -343,6 +343,8 @@ export class StationsView {
          * faced station's name then goes over the chip, not under it.
          */
         labelsAbove?: (cell: number) => number | null,
+        /** The station under the mouse, which a click would use (`KitchenPointer.hover`); -1 for none. */
+        hover = -1,
     ): void {
         for (const g of this.rows.values()) g.clear();
         for (const g of this.carried.values()) g.clear();
@@ -365,6 +367,7 @@ export class StationsView {
         this.drawCrateCalls(called, target);
         state.chefs.forEach((chef, index) => this.drawCarried(state, prev, alpha, index));
         this.drawTarget(state, target, reach, labelsAbove?.(target) ?? null);
+        this.drawHover(state, hover, target);
 
         this.images.end();
         this.counts.end();
@@ -548,6 +551,19 @@ export class StationsView {
             this.ui.lineStyle(2, COLOURS.bonk, 1);
             this.ui.lineBetween(x - 4, y - 4, x + 4, y + 4).lineBetween(x + 4, y - 4, x - 4, y + 4);
         }
+    }
+
+    /**
+     * The station a click would use (owner 2026-11-26, click to walk): the
+     * faced station's own corners, fainter, so the mouse shows what it is on
+     * before the press. The faced station already has them at full strength.
+     */
+    private drawHover(state: KitchenState, hover: number, target: number): void {
+        const grid = this.ctx.grid;
+        if (hover < 0 || hover === target || !isStationCell(grid, hover)) return;
+        if (state.phase === 'ended' || state.phase === 'countdown') return;
+        this.ui.lineStyle(1, COLOURS.target, 0.5);
+        this.corners((hover % grid.w) * PX, Math.floor(hover / grid.w) * PX);
     }
 
     /**

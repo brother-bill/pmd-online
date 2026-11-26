@@ -234,7 +234,8 @@ export async function diagonalReleaseFacing(
 
 /**
  * A virtual pad: `navigator.getGamepads()` answers one connected,
- * standard-mapping pad whose left stick the test moves. `restoreVirtualPad`
+ * standard-mapping pad whose left stick and buttons the test moves
+ * (`kitchen-click.ts` holds its Ⓑ for a sprint). `restoreVirtualPad`
  * puts the browser's own back.
  */
 export async function installVirtualPad(page: Page): Promise<void> {
