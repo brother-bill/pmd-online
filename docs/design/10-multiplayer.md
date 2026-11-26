@@ -3,7 +3,7 @@
 _Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
 2026-07 reconciliations were added by automated jobs against shipped code._
 
-> **Reconciled 2026-09-21** ([audit](../audit/2026-09-21-docs-passthrough.md)).
+> **Reconciled 2026-09-21** (audit (`records/audit/2026-09-21-docs-passthrough.md`)).
 > §1 and §3 are the ORIGINAL 2026-07 plan and are **superseded by §2.1 rule
 > 4b** — combat is danger-scoped and derived, not a room lock with
 > `combatStart`/`combatEnd` events. §4's peer-drop and §5's revive text now
@@ -481,7 +481,7 @@ host ordered the displaced player a free step they never asked for.
   The floor now has one outbox and one watermark; the former per-kind
   claim/defeat/faint/stairs/trap retry loops are gone. Table and dojo-lobby
   delivery remain outside this floor implementation. Measurements are in
-  `docs/audit/2026-09-25-coop-intent-delivery.md`.
+  `records/audit/2026-09-25-coop-intent-delivery.md`.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
 

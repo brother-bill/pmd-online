@@ -1428,7 +1428,7 @@ least six and two kinds of thing:
   discovery (§2.1) still teaches themed scrolls on clears.
 
 **New art** for statues, decorations, cosmetics and power-ups was ordered in
-`docs/handoffs/2026-11-18-crafting-art-order.md` and is now wired: 51 craft-only
+`docs/art/orders/2026-11-18-crafting-art-order.md` and is now wired: 51 craft-only
 furniture rows (its 33 pieces, the sixteen starter tents, the juice press and
 the signal tile), stone, paper and dye, eight power-ups, ten Wardrobe looks and
 72 recipes, 206 in all and 198 from scrolls. Its story and rank learn sources

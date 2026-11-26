@@ -487,7 +487,7 @@ recomputed at about two thirds of its new size.
 
 ![Snug Burrow board](set-burrow.png)
 
-- **Shipped (2026-11-24):** the ten NEW rows, nine models, names in en, es and ja, the `burrow` row at the end of `FURNITURE_SETS` and the Wares catalog flags (`docs/handoffs/2026-11-24-furniture-set-burrow.md`). The Wares counter rolls the new pieces once api-time is redeployed on the matching pmd-contracts.
+- **Shipped (2026-11-24):** the ten NEW rows, nine models, names in en, es and ja, the `burrow` row at the end of `FURNITURE_SETS` and the Wares catalog flags (`records/handoffs/2026-11-24-furniture-set-burrow.md`). The Wares counter rolls the new pieces once api-time is redeployed on the matching pmd-contracts.
 - **Set id and prefix:** `burrow`; new rows are `burrow_…`. Existing rows keep their ids (they are saved in players' rooms).
 - **Room:** bedroom. **Pieces:** 22: 4 existing as is, 8 existing after a remap or re-texture, 10 NEW.
 - **Materials:** Orchard Oak `#a56240`, Village Linen `#f4e3d0`, Lake Blue `#457bbc`, Lantern Brass `#ebb061`.
@@ -529,7 +529,7 @@ recomputed at about two thirds of its new size.
 
 ![Hearthside Kitchen board](set-hearth.png)
 
-- **Shipped (2026-11-24, #4838):** the fourteen NEW rows, thirteen models, names, the `hearth` set row and the Wares catalog flags (`docs/handoffs/2026-11-24-furniture-set-hearth.md`).
+- **Shipped (2026-11-24, #4838):** the fourteen NEW rows, thirteen models, names, the `hearth` set row and the Wares catalog flags (`records/handoffs/2026-11-24-furniture-set-hearth.md`).
 - **Set id and prefix:** `hearth`; new rows are `hearth_…`. Existing rows keep their ids (they are saved in players' rooms).
 - **Room:** kitchen. **Pieces:** 22: 3 existing as is, 5 existing after a remap or re-texture, 14 NEW.
 - **Materials:** Orchard Oak `#a56240`, Honey Pine `#d49d66`, Kettle Black `#2c2829`, Enamel White `#f0eeec`, River Stone `#857d77`, Lantern Brass `#ebb061`, Meadow Green `#3f6548`.

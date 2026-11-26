@@ -8,8 +8,9 @@ to each other and scaled correctly/realistically."
 This is one standard for every 3D model, in the camp and the room alike.
 The numbers are in `src/app/features/home/config/model-scale.config.ts`.
 The check is `src/app/features/home/lib/model-scale.spec.ts`. The
-measurements and the review sheet are in
-[`docs/review/3d-look/scale/`](../review/3d-look/scale/README.md).
+measurements are in
+[`docs/implementation/3d-look/model-scale.md`](../implementation/3d-look/model-scale.md),
+and the review sheets in the records (`records/review/3d-look/scale/`).
 
 ## 1. The ruler: the leader as both views draw it
 

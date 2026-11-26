@@ -466,7 +466,7 @@ export const CAMP_3D = {
         /**
          * The grit (#4819's fidelity pass, doc 67 §14.11): the third octave,
          * `grainScale[2]` cells a unit, on every tier. The material audit
-         * (`docs/review/3d-look/model-materials.md`) measured the ground's
+         * (`docs/implementation/3d-look/model-materials.md`) measured the ground's
          * colour at 4 samples a unit beside models at 360 px a unit and up
          * (the phone tier), so the models stand crisp on a ground that went
          * soft a few px from the lens. At the camera's start distance a

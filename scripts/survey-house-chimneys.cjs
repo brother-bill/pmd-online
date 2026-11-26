@@ -1,7 +1,7 @@
 /**
  * Look for chimneys on the camp's house models (the chimney smoke ticket,
  * 2026-11-25; the table is `src/app/features/home/config/camp-house-chimneys.config.ts`,
- * the findings `docs/handoffs/camp-3d-look/chimneys.md`). Evidence only:
+ * the findings `records/handoffs/camp-3d-look/chimneys.md`). Evidence only:
  * nothing is asserted and nothing is written into the app.
  *
  * No export marks a chimney, so a person looks. For every model a camp

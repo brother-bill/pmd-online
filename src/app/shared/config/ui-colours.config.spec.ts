@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DHUD_LOG_DANGER, DHUD_LOG_FOE, DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
 /**
- * The guard for the UI-audit colour sweep (docs/audit/2026-09-11-ui-chrome.md
+ * The guard for the UI-audit colour sweep (records/audit/2026-09-11-ui-chrome.md
  * #6 and #9). Two rules, each of which drifted back after being fixed once:
  *
  * - The status accents have ONE spelling each: `--pmd-info` / `--pmd-ok` /

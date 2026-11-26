@@ -32,7 +32,7 @@ import type { PlacedItem, RoomLayout } from '../app/shared/lib/home-layout/place
  * (`FURNITURE_3D_FIT_AUDIT`) unless its fit row carries an `exception`, and
  * checks these numbers against the room's own stand (`home3dStandModel`);
  * `pnpm run audit:furniture-fit -- --write` writes them into
- * `docs/review/3d-look/furniture-fit.md`. The yard stands a fitted model on
+ * `docs/implementation/3d-look/furniture-fit.md`. The yard stands a fitted model on
  * the same spot plan, so rot 0 in a room away from its walls is both views.
  */
 export const FURNITURE_3D_FIT_AUDIT = {
@@ -232,7 +232,7 @@ export function furnitureFitAudit(registry: Readonly<Record<string, ModelRow>> =
 }
 
 // ---------------------------------------------------------------------------
-// The review file's generated section (`docs/review/3d-look/furniture-fit.md`)
+// The review file's generated section (`docs/implementation/3d-look/furniture-fit.md`)
 // ---------------------------------------------------------------------------
 
 /** The markers around the review file's generated section. */

@@ -8,7 +8,7 @@ import { HOME_3D_WALK } from '../config/home-3d-walk.config';
  * Every one ends the same way: the 2D view, one notice, and no 3D again
  * this session until the player toggles (owner 2026-11-19: 2D is the last
  * resort, and only that). The reason is for the console line and the
- * handoff table (`docs/handoffs/view-3d-fallback.md`), never for the player.
+ * handoff table (`records/handoffs/view-3d-fallback.md`), never for the player.
  *
  *  - `chunk`: the lazy 3D chunk did not download (offline, a stale deploy's
  *    404): the host's `@defer` reached `@error`.

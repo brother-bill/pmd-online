@@ -3,7 +3,7 @@
  * every camp, before and after each look ticket, so the owner compares
  * pictures and not descriptions. Evidence only: nothing is asserted and
  * nothing the game draws changes. The review's index is
- * `docs/handoffs/camp-3d-look/README.md`.
+ * `records/handoffs/camp-3d-look/README.md`.
  *
  * Boots a BUILT app with the High video preset (`pmd:graphics`) and the camp
  * renderer in 3D (`pmd:camp-renderer-v2`). Each camp gets its own browser

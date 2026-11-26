@@ -3,7 +3,7 @@
  * furniture row with a shipped model, stood at rot 0 by the one fit rule
  * from its measured box (`src/testing/furniture-3d-fit-audit.ts`, which
  * `furniture-3d-fit-audit.spec.ts` also reads), written into the generated
- * section of `docs/review/3d-look/furniture-fit.md`. Offline: the boxes come
+ * section of `docs/implementation/3d-look/furniture-fit.md`. Offline: the boxes come
  * from `furniture-model-bounds.generated.ts` (`measure:furniture-models`).
  *
  * Run (from apps/pmd-online):
@@ -22,7 +22,7 @@ import { FURNITURE_MODEL_BOUNDS_MEASURED } from '../src/app/features/home/config
 import { furnitureFitAudit, renderFurnitureFitReview, spliceFurnitureFitReview } from '../src/testing/furniture-3d-fit-audit.ts';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const FURNITURE_FIT_REVIEW_FILE = join(APP_ROOT, 'docs/review/3d-look/furniture-fit.md');
+export const FURNITURE_FIT_REVIEW_FILE = join(APP_ROOT, 'docs/implementation/3d-look/furniture-fit.md');
 
 function main(): void {
     const write = process.argv.includes('--write');

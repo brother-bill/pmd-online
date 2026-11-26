@@ -8,7 +8,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
 
 /**
  * The painted hazards of the volcano and high-ground friend areas (#2613),
- * held solid (`docs/handoffs/home-zones-fire-heights.md`). Authored in
+ * held solid (`records/handoffs/home-zones-fire-heights.md`). Authored in
  * 2026-10 for a base to stand on; since 2026-11-05 Friend Areas only (doc
  * 65), walked by the zone scene. Each map names here the
  * places a walker must never stand — lava, a vent, a cliff edge, a boulder,

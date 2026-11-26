@@ -189,10 +189,10 @@ describe('the same piece is the same size in the room and the yard', () => {
     });
 });
 
-describe('docs/review/3d-look/scale/README.md', () => {
+describe('docs/implementation/3d-look/model-scale.md', () => {
     // Specs are bundled for the browser but execute in Node, so reach process via globalThis.
     const root = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-    const doc = readFileSync(join(root, 'docs/review/3d-look/scale/README.md'), 'utf8');
+    const doc = readFileSync(join(root, 'docs/implementation/3d-look/model-scale.md'), 'utf8');
 
     it('carries the audit as it stands (`pnpm run audit:model-scale -- --write` after a class, a fit row, a piece or a box changes)', () => {
         expect(modelScaleReviewSection(doc)).toBe(renderModelScaleReview(audit, { furniture: FURNITURE_MODEL_BOUNDS_MEASURED, camp: CAMP_MODEL_BOUNDS_MEASURED }));

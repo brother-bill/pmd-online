@@ -33,7 +33,7 @@ import EN from '../../public/i18n/en.json';
 
 /**
  * Pelipper's Trade Post, by keyboard only (doc 24 §6.3, §8; the redesign's
- * audit is `docs/review/trade-post-redesign/README.md`): the wallet line in
+ * audit is `records/review/trade-post-redesign/README.md`): the wallet line in
  * the header, a Market buy whose confirmation restates the good, the price
  * and the seller, a listing at Your stall with the quantity and the price
  * stepped and the fee shown before it is confirmed, and a parcel to a

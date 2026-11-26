@@ -10,7 +10,7 @@
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
  *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
- *   node scripts/capture-boss-arenas.cjs http://localhost:4201 docs/review/boss-arena-framing after
+ *   node scripts/capture-boss-arenas.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/boss-arena-framing)" after
  *
  * The third argument is the file prefix (`before` / `after`). One file per
  * arena and shot: `<prefix>-<arena>-<shot>.png`, shots `scene-16x9`,
@@ -25,11 +25,12 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const { chromium } = require('playwright');
 const { bootToHub, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
-const OUT = process.argv[3] || 'docs/review/boss-arena-framing';
+const OUT = process.argv[3] || recordsDir('review', 'boss-arena-framing');
 const PREFIX = process.argv[4] || 'after';
 
 /** One dungeon per painting (`BOSS_ARENAS`), each with the e2e's boss seed. */

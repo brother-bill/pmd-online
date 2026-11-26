@@ -252,7 +252,7 @@ from the moment it joins, whether anyone else is in the room or not.
 `docs/audit/probe-party-connect.mjs --allocations` measured it against a
 local coturn 4.6.1, with the two phase A URLs and one TURN username per page,
 read from coturn's own log every 5 s over a 90 s hold (past one offer
-re-make). Evidence: `docs/audit/2026-09-30-turn-allocations.json`.
+re-make). Evidence: `records/audit/2026-09-30-turn-allocations.json`.
 
 | Party | Allocations per client, peak = steady | Open peer connections per client |
 |---|---|---|

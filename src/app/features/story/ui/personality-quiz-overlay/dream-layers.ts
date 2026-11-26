@@ -4,7 +4,7 @@
  * They replaced `feature/personality-quiz/dream{back,front}loop.png` on
  * 2026-10-13: nobody could say where those two strips came from, and the
  * owner's rule for an asset with no known source is to replace it before the
- * beta (docs/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
+ * beta (records/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
  * Each layer keeps what the old strip measured: its image size (so the
  * overlay's percentage scroll moves at the same speed), its ground colour,
  * and its glow. The glow is one vertical stack of shades, white-to-red with

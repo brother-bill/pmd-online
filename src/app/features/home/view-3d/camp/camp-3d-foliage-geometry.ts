@@ -86,7 +86,7 @@ export function palette(hexes: readonly [number, number, number]): Palette {
 /**
  * The Forest's tree palettes, in step with the scenery models they stand
  * among (#4819's fidelity pass, doc 67 §14.11). The material audit
- * (`docs/review/3d-look/model-materials.json`, desktop tier) puts the
+ * (`docs/implementation/3d-look/model-materials.json`, desktop tier) puts the
  * Forest's leafy models (`scenery_conifer_a`, `_conifer_c`, `_pine_small`,
  * `_bush_round`, `_bush_leafy`, `_fern`, `_grass_clump`, `_flower_bush`) at
  * a mean sRGB luminance of 0.22 to 0.39 and a saturation of 0.49 to 0.86;

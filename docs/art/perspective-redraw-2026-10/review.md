@@ -6,7 +6,7 @@ candidates and 24 directional images. The game needs four directions for
 Driftwood and two for each stump; the fitted candidate set contains 142
 fronts and three strips, with raw outputs retained.
 
-[The labeled review sheet](review.png) shows the first geometry-passing
+The labeled review sheet (`records/captures/art/perspective-redraw-2026-10/review.png`) shows the first geometry-passing
 options for each piece, or failing options when none pass. The full call
 sheets are in [contact-sheets](contact-sheets/). [shortlist.json](shortlist.json)
 names each proposed file; [the scores](candidates/scores.json) explain every
@@ -93,8 +93,8 @@ use frame 0 in 3D. Furniture IDs, sets, interaction verbs and saved placement
 footprints remain unchanged. Seven fronts become four-way boxes; seven
 remain cards, and three use turnaround strips.
 
-[Before/after comparison sheets](acceptance/comparison-01.png) continue in
-[part 2](acceptance/comparison-02.png) and [part 3](acceptance/comparison-03.png).
+Before/after comparison sheets (`records/captures/art/perspective-redraw-2026-10/acceptance/comparison-01.png`) continue in
+part 2 (`records/captures/art/perspective-redraw-2026-10/acceptance/comparison-02.png`) and part 3 (`records/captures/art/perspective-redraw-2026-10/acceptance/comparison-03.png`).
 The winter candidate is labeled rejected. The accepted raw captures are in
 [acceptance/after](acceptance/after); baseline captures are in
 [acceptance/before](acceptance/before).

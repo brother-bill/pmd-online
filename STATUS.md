@@ -22,7 +22,7 @@ landed 2026-09-29 → 2026-10-12). Before that, 2026-09-28 (status
 passthrough: design-doc boxes ticked with file evidence, known gaps
 re-checked against the code, and the 2026-09-28 landings below). The
 previous passthrough is
-[`docs/audit/2026-09-21-docs-passthrough.md`](docs/audit/2026-09-21-docs-passthrough.md).
+`records/audit/2026-09-21-docs-passthrough.md`.
 
 The original 12-document design plan (`docs/design/`, M0–M9) is **fully
 implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
@@ -66,7 +66,7 @@ within a week. Check the last CI run.
 | Layer | Tech | Purpose |
 |-------|------|---------|
 | UI / HUD | Angular 21 (signals, OnPush) | Overlays, menus, dialogs, status panels |
-| Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — [doc 47 §14](docs/archive/design/47-phaser-4-upgrade.md)) | Sprites, animation, particles, camera |
+| Game Engine | Phaser 4 (4.2.1, exact pin in `package.json`; upgraded from 3.90.0 on 2026-09-25, PR #380 — doc 47 §14 (`records/archive/design/47-phaser-4-upgrade.md`)) | Sprites, animation, particles, camera |
 | Pokemon Data | @pkmn/dex + @pkmn/data | Species, moves, types, abilities (all gens) |
 | Damage Calc | `@smogon/calc/dist/adaptable` (`pmd-damage.ts:7`, the data-free entry since #813; generations come from our own `pmdGenerations`) | Mainline damage engine, PMD-adjusted |
 | State | NgRx Signal Store | Turn state, inventory, weather, explored tiles |
@@ -484,7 +484,7 @@ exists.
   `intent-seen.ts`, `floor-sync.service.ts:62-63`), the dojo lobby since
   #466 (`features/multiplayer/services/spar-lobby-link.ts`), and the Play Yard table
   channel since 2026-09-28 (`TableHost.receive` in `seq-table.ts`, the outbox
-  in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
+  in `table-session.service.ts`). Finding: audit F6 (`records/audit/2026-09-11-p2p-plumbing.md`);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
 - **The P2P party room has one two-player e2e** (corrected 2026-11-14;
   this line used to say it had none). `e2e/tests/dojo-seal.spec.ts` pairs
@@ -502,7 +502,7 @@ exists.
   - Cross-Eyed and Transformed stay unbuilt — nothing in this game produces
     them, so doc 30 §1.1 counts them as deliberately omitted, not missing.
   - Rhythm chart tempo (the generator's sub-harmonic, 83.35 BPM —
-    [nine-bullets handoff](docs/archive/handoffs/2026-09-20-nine-bullets.md)): known;
+    nine-bullets handoff (`records/archive/handoffs/2026-09-20-nine-bullets.md`)): known;
     do not hand-edit the chart JSON.
   - Raid scaling for mixed-level parties (the entry below; there is no
     entry gate either).
@@ -518,7 +518,7 @@ exists.
   of Tiny Woods (`dungeon-select-dialog.component.ts:1504`) and nothing
   stops an under-leveled team walking in; the in-game guide says so
   (`features/wiki/wiki.content.ts:989`, `:1827`).
-  [Doc 18](docs/archive/design/18-raid-balance.md) measures the gap and lays out
+  Doc 18 (`records/archive/design/18-raid-balance.md`) measures the gap and lays out
   three options; its recommendation was built (#207) and reverted (#239).
   > Owner decision (2026-09-28): **not now — stability first.** A / B / C
   > are not to be built and doc 18 stays as analysis for later. (The

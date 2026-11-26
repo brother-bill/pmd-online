@@ -250,7 +250,7 @@ with an Object-only build for furniture (ticket D5 makes that the default).
 "Much more robust flower growing", in the Animal Crossing spirit. Rules in
 `shared/lib/garden/garden-tend.ts` and `garden-tools.ts`, all seeded on the
 plot (never `gameplayRng`), every number in `BALANCE.gardenV2`. Decisions and
-the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
+the wiring still to do: `records/handoffs/2026-11-18-flower-growing-v2.md`.
 
 - **A species is one row** (`flower-species.config.ts`): colors, its 27-row
   table, hybrid, beds and seed stock, seed and Wild rows, how its first seed
@@ -277,15 +277,15 @@ the wiring still to do: `docs/handoffs/2026-11-18-flower-growing-v2.md`.
 - Art: twelve new breeds, the 2D stage strips (base plus white petals, five
   frames) and 19 models in place of 85 (shared seed and sprout, one bloom a
   species, bud and wilted posed in code):
-  `docs/handoffs/2026-11-18-flower-art-order.md`. All of it landed on
+  `docs/art/orders/2026-11-18-flower-art-order.md`. All of it landed on
   2026-11-18 and is wired as data: 17 species rows (pink and green are new
   colors), each new breed's two stock beds and Wild row on its base strip,
   the 19 models shipped, the bloom, Compost, Lucky Clover and Honey items,
   the Copper and Gold cans (garden shelf and Crafting Table) and the Compost
   recipe. Only the rose and the lavender are sold; the other first seeds
   wait on their systems. Drawing the strips and posing the models is the
-  next ticket (`docs/handoffs/2026-11-18-flowers-v2-data.md`).
-- **Flower crafts** (2026-11-18, `docs/handoffs/2026-11-18-flower-crafts.md`):
+  next ticket (`records/handoffs/2026-11-18-flowers-v2-data.md`).
+- **Flower crafts** (2026-11-18, `records/handoffs/2026-11-18-flower-crafts.md`):
   picked blooms make a Bouquet and a Wreath (two looks each) and the Bloom
   Crown; a Lucky Clover makes a **Lucky Charm**, which nudges every breed
   roll up a little while it is in the bag, under the same cap.

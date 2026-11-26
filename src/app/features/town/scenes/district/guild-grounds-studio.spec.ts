@@ -27,7 +27,7 @@ import { parseSquareV5Contract } from '../hub-world/square-v5-contract';
  * Smeargle's Look Studio on the Guild Grounds' stall row (owner 2026-11-22:
  * "Their booth looks like ampharos … potentially even change the building
  * or move it to the north room as another booth";
- * `docs/handoffs/2026-11-22-smeargle-building.md`, option b).
+ * `records/handoffs/2026-11-22-smeargle-building.md`, option b).
  *
  * The studio is a counter keeper on PMDO's `swap` stall, and `[E]` across
  * the counter is one greeting with his face and then the player's own card,

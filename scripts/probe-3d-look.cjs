@@ -44,7 +44,7 @@
  * the shipped capture at the same view, preset and time.
  *
  *   pnpm run e2e:build && node scripts/e2e-serve.mjs &     # http://127.0.0.1:4201
- *   node scripts/probe-3d-look.cjs http://127.0.0.1:4201 docs/review/3d-look/diagnosis
+ *   node scripts/probe-3d-look.cjs http://127.0.0.1:4201 "$(node scripts/lib/records-dir.cjs review/3d-look/diagnosis)"
  *
  * Writes `<outDir>/results.json` (after every view: a run cut short keeps
  * what it measured), the table to stdout, and JPEG pairs (shipped left,
@@ -59,13 +59,14 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const APP = path.resolve(__dirname, '..');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
 const auto = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4201';
-const OUT = path.resolve(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis'));
+const OUT = path.resolve(process.argv[3] || recordsDir('review', '3d-look', 'diagnosis'));
 const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-3d-look-raw');
 /**
  * Small, because under SwiftShader (4 CPUs, 2026-11-24, fleet box) a capture
@@ -661,12 +662,12 @@ function framesPass(file) {
 }
 
 if (require.main === module && process.argv[2] === '--frames') {
-    framesPass(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
+    framesPass(process.argv[3] || recordsDir('review', '3d-look', 'diagnosis', 'results.json'));
     process.exit(0);
 }
 
 if (require.main === module && process.argv[2] === '--table') {
-    table(process.argv[3] || path.join(APP, 'docs/review/3d-look/diagnosis/results.json'));
+    table(process.argv[3] || recordsDir('review', '3d-look', 'diagnosis', 'results.json'));
     process.exit(0);
 }
 
