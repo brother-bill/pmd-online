@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stageGround } from './stage-ground';
+import { scaledStageGround, stageGround } from './stage-ground';
 import type { GroundCollider, GroundPoint } from './stage-ground';
 
 /**
@@ -97,5 +97,47 @@ describe('stageGround', () => {
         const ground = field(slot);
         expect(ground.standable({ x: 100, y: 170 })).toBe(false);
         expect(ground.lineClear({ x: 100, y: 30 }, { x: 100, y: 170 })).toBe(false);
+    });
+});
+
+/**
+ * A walker drawn ×3 (the Stadium: zoom 1, bodies at `CLUB_WALK.scale`) has a
+ * 48×48 feet box, top on the sprite's y. The scaled ground is the field above
+ * at three times the size, and has to answer the field's answers times three.
+ */
+describe('scaledStageGround', () => {
+    const SCALE = 3;
+    const up = (point: GroundPoint): GroundPoint => ({ x: point.x * SCALE, y: point.y * SCALE });
+    const big = scaledStageGround({
+        width: 200 * SCALE,
+        height: 200 * SCALE,
+        colliders: [{ kind: 'rect', x: 40 * SCALE, y: 90 * SCALE, w: 120 * SCALE, h: 20 * SCALE }],
+        home: up({ x: 100, y: 30 }),
+    }, SCALE);
+    const small = field();
+
+    it('stands the bigger body where the field stands the small one, three times over', () => {
+        for (const spot of [{ x: 100, y: 30 }, { x: 100, y: 74 }, { x: 4, y: 30 }, { x: 100, y: 150 }]) {
+            expect(big.standable(up(spot)), `(${spot.x},${spot.y})`).toBe(small.standable(spot));
+        }
+        // 48 px of feet below y 222 reach into the wall at 270: the body is three times as tall.
+        expect(big.standable({ x: 300, y: 222 })).toBe(false);
+    });
+
+    it('routes round the wall on the same legs, three times as far apart', () => {
+        const from = { x: 100, y: 30 };
+        const to = { x: 100, y: 160 };
+        const legs = big.route(up(from), up(to));
+        expect(legs).toEqual(small.route(from, to).map(up));
+        let at = up(from);
+        for (const leg of legs) {
+            expect(big.lineClear(at, leg)).toBe(true);
+            at = leg;
+        }
+    });
+
+    it('is the plain ground at scale 1', () => {
+        const plain = scaledStageGround({ width: 200, height: 200, colliders: [WALL], home: { x: 100, y: 30 } }, 1);
+        expect(plain.route({ x: 100, y: 30 }, { x: 100, y: 160 })).toEqual(small.route({ x: 100, y: 30 }, { x: 100, y: 160 }));
     });
 });
