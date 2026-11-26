@@ -83,13 +83,28 @@ export function palette(hexes: readonly [number, number, number]): Palette {
     return [new THREE.Color(hexes[0]), new THREE.Color(hexes[1]), new THREE.Color(hexes[2])];
 }
 
+/**
+ * The Forest's tree palettes, in step with the scenery models they stand
+ * among (#4819's fidelity pass, doc 67 §14.11). The material audit
+ * (`docs/review/3d-look/model-materials.json`, desktop tier) puts the
+ * Forest's leafy models (`scenery_conifer_a`, `_conifer_c`, `_pine_small`,
+ * `_bush_round`, `_bush_leafy`, `_fern`, `_grass_clump`, `_flower_bush`) at
+ * a mean sRGB luminance of 0.22 to 0.39 and a saturation of 0.49 to 0.86;
+ * these canopies, leaf texture and shading in, measured 0.36 to 0.47 and
+ * 0.44 to 0.59, lighter and grayer than any of them. Each hex is the old
+ * one with its chroma about its luminance raised (oaks × 1.22, conifers ×
+ * 1.42) and its value lowered (× 0.80, × 0.76), so every hue and every
+ * palette's dark-to-light order stays: now 0.29 to 0.36 and 0.58 to 0.72
+ * (`camp-3d-foliage-albedo.spec.ts` holds the band). The bushes and shrubs
+ * already stood in it and keep theirs.
+ */
 export const OAK_PALETTES: readonly Palette[] = [
-    palette([0x24584a, 0x4f9a3c, 0xb4d65a]), palette([0x2b5a52, 0x5a9c3e, 0xc7d75d]),
-    palette([0x2f4f5c, 0x468a49, 0x98c656]), palette([0x335a3c, 0x6d9f3b, 0xd1cf5a]),
+    palette([0x16493b, 0x367f23, 0x8dae35]), palette([0x1c4a42, 0x408025, 0x9fae37]),
+    palette([0x21404d, 0x2f7232, 0x75a234]), palette([0x244a2d, 0x528221, 0xa9a735]),
 ];
 export const CONIFER_PALETTES: readonly Palette[] = [
-    palette([0x1f4b44, 0x3f7e45, 0x86b24f]), palette([0x2a3f63, 0x3f6a7a, 0x6f9c8a]),
-    palette([0x294b33, 0x5b8a3e, 0xb5c25a]), palette([0x233f4f, 0x3c6f5a, 0x7fae5c]),
+    palette([0x0d3c35, 0x216528, 0x5d8d22]), palette([0x1a3057, 0x255364, 0x497a67]),
+    palette([0x173c22, 0x3b6e1c, 0x899726]), palette([0x133143, 0x215842, 0x578931]),
 ];
 export const BUSH_PALETTES: readonly Palette[] = [
     palette([0x2a5e3c, 0x4b8f3a, 0x86b84c]), palette([0x2c5a48, 0x559a40, 0x9cc455]), palette([0x36603a, 0x5f9a3c, 0xa6c252]),
@@ -505,7 +520,10 @@ export function grassTuft(seed: number, shape: GrassTuftShape = SLICE_TUFT): THR
  * rounded lobe (three triangles), angled forward and a little down. Normals
  * lean out from the crown's heart and up, so the spray shades as one soft
  * mass; dark at the heart to light at the tips, darkest at the foot. The
- * wind weighs the tips (`sway`, t² × 0.3, as before).
+ * wind weighs the tips (`sway`, t² × 0.3, as before). Its greens (linear)
+ * are the Forest's fern model's (`scenery_fern`, sRGB luminance 0.32,
+ * saturation 0.76 in the material audit): 0.35 and 0.66 over the plant,
+ * where they were 0.59 and 0.42, a pale gray-green (#4819's fidelity pass).
  */
 export const FERN = { fronds: 7, pairs: 6, leaflet: 0.13, width: 0.36 } as const;
 
@@ -518,7 +536,7 @@ export function fern(seed: number): THREE.BufferGeometry {
     const up = new THREE.Vector3(0, 1, 0);
     const put = (p: THREE.Vector3, t: number, out: number) => {
         const k = smoothstep(0, 1, t * 0.75 + out * 0.25);
-        c.setRGB(lerp(0.09, 0.3, k), lerp(0.22, 0.52, k), lerp(0.08, 0.15, k));
+        c.setRGB(lerp(0.022, 0.085, k), lerp(0.075, 0.2, k), lerp(0.01, 0.024, k));
         c.multiplyScalar(lerp(0.55, 1, smoothstep(0, 0.14, p.y)));
         n.copy(p).sub(heart).normalize().lerp(up, 0.45).normalize();
         soup.vertex(p, n, c, 0.5, 0.5, t * t * 0.3);

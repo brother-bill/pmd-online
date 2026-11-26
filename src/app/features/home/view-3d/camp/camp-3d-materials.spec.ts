@@ -46,8 +46,12 @@ describe('stylize', () => {
         expect(shader.vertexShader).toContain('windBase += instanceMatrix[3].xyz;');
         // The gust the flower models read on the CPU (`campWindGust`): the same numbers, the slice's own.
         expect(shader.vertexShader).toContain('float gust = 0.65 + 0.35 * sin(uTime * 0.55 + windBase.x * 0.06 + windBase.z * 0.04);');
-        expect(shader.fragmentShader).toContain('outgoingLight += uRim * uRimK * rimFres * diffuseColor.rgb;');
+        expect(shader.fragmentShader).toContain('outgoingLight += uRim * uRimK * rimFres * rimSun * diffuseColor.rgb;');
         expect(shader.fragmentShader).toContain('#include <opaque_fragment>');
+        // The rim answers the light (doc 67 §14.11): the camp's key from behind the plant, its shadow, and `rimFront` from in front.
+        expect(shader.fragmentShader).toContain(`rimSun = mix(${CAMP_3D.look.rimFront.toFixed(3)}, 1.0, max(dot(-normalize(vViewPosition), directLight.direction), 0.0))`);
+        expect(shader.fragmentShader).toContain('dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[NUM_DIR_LIGHTS - 1].color, vec3(1.0)), 1e-4)');
+        expect(shader.fragmentShader.indexOf('rimSun')).toBeGreaterThan(shader.fragmentShader.indexOf('#include <lights_fragment_end>'));
         // One scene's clock, wind and rim, shared by every material it stylizes.
         expect(shader.uniforms['uTime']).toBe(uniforms.uTime);
         expect(shader.uniforms['uWind']).toBe(uniforms.uWind);

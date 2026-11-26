@@ -27,6 +27,17 @@ import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
  * the biome's colours stay the vertex blend's and only vary about it. On
  * the desktop model tiers (`campGroundDetail`) the grain also bumps the
  * light. Past `fadeTo` it is the plain vertex blend again.
+ *
+ * **Grit**, the fidelity pass of #4819 (doc 67 §14.11): a third, finer
+ * octave (`grainScale[2]`) on every tier, so the ground near the lens
+ * carries detail as fine as the screen draws, as the models' textures do
+ * (the material audit: the ground's colour is sampled 4 times a unit, the
+ * models' textures 360 px a unit and up). It fades out by its own screen
+ * footprint wherever a lattice cell falls under `gritPx` px, so it never
+ * shimmers, and by the same distance fade as the grain. On bare ground it
+ * also raises a few lighter pebbles; and the grain moves the colour's
+ * saturation about the vertex blend's as well as its brightness
+ * (`chroma`), as a painted texture's does.
  */
 
 export interface CampGround {
@@ -57,6 +68,9 @@ export function campGroundDetail(settings: Pick<GraphicsSettings, 'modelTier'>):
     return settings.modelTier === 'phone' ? 1 : 2;
 }
 
+const GRIT = CAMP_3D.groundDetail;
+const f = (n: number) => n.toFixed(4);
+
 const VERTEX_PARS = /* glsl */ `
 attribute vec3 aDirtColour;
 attribute vec4 aSurface;
@@ -78,13 +92,17 @@ varying vec3 vDirtColour;
 varying vec4 vSurface;
 varying vec2 vGroundXZ;
 uniform vec2 uGroundFade;
-uniform vec2 uGroundGrain;
+uniform vec3 uGroundGrain;
 uniform float uGroundJitter;
 uniform float uGroundBump;
 ${CAMP_GROUND_NOISE_GLSL}
 const mat2 CG_TURN = mat2(0.8, -0.6, 0.6, 0.8);
+const mat2 CG_TURN_GRIT = mat2(0.6, 0.8, -0.8, 0.6);
 float cgFine(vec2 p) {
     return campGroundNoise(CG_TURN * (p * uGroundGrain.y) + 13.7);
+}
+float cgGrit(vec2 p) {
+    return campGroundNoise(CG_TURN_GRIT * (p * uGroundGrain.z) - 41.3);
 }
 `;
 
@@ -93,11 +111,16 @@ float cgFine(vec2 p) {
 // Outside the branch: a derivative in non-uniform control flow is undefined.
 // Past the fade nothing is left of the detail, so the far hills skip its noise.
 // Grass warms a little where its grain is high: a dry tip, not a new colour.
+// The grit's weight is its lattice's cells per px (outside the branch too):
+// whole above 1/gritPx, none by twice that.
+// The chroma is a saturation about the colour's own luminance, never a hue.
 const FRAGMENT_COLOUR = /* glsl */ `
 float cgNear = 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vViewPosition));
 vec2 cgP = vGroundXZ;
 float cgDirt = vSurface.x;
 float cgSoft = max(fwidth(cgDirt) * 1.5, 0.04);
+vec2 cgGritPx = fwidth(cgP * uGroundGrain.z);
+float cgGritW = cgNear * (1.0 - smoothstep(${f(1 / GRIT.gritPx)}, ${f(2 / GRIT.gritPx)}, max(cgGritPx.x, cgGritPx.y)));
 float cgN1 = 0.5;
 float cgN2 = 0.5;
 if (cgNear > 0.0) {
@@ -116,8 +139,15 @@ if (cgNear > 0.0) {
         + vSurface.y * ((cgN1 - 0.5) * 0.12 + (cgN2 - 0.5) * 0.2)
         + vSurface.z * (cgN2 - 0.5) * 0.08
         - vSurface.w * smoothstep(0.35, 0.75, cgN1) * 0.14;
+    float cgG3 = cgGritW > 0.0 ? (cgGrit(cgP) - 0.5) * cgGritW : 0.0;
+    cgTone += cgGrass * cgG3 * ${f(GRIT.grit.grass)}
+        + cgBare * (cgG3 * ${f(GRIT.grit.dirt)} + smoothstep(0.3, 0.42, cgG3) * ${f(GRIT.grit.pebbles)})
+        + vSurface.y * cgG3 * ${f(GRIT.grit.rock)}
+        + vSurface.z * cgG3 * ${f(GRIT.grit.sand)};
     cgColour *= 1.0 + cgTone * cgNear;
     cgColour.r *= 1.0 + cgGrass * (cgN1 - 0.5) * 0.08 * cgNear;
+    float cgLum = dot(cgColour, vec3(0.2126, 0.7152, 0.0722));
+    cgColour = max(mix(vec3(cgLum), cgColour, 1.0 + ((cgN1 - 0.5) + cgG3 * 0.5) * ${f(GRIT.chroma)} * cgNear * (1.0 - cgOther * 0.5)), 0.0);
 }
 diffuseColor.rgb *= cgColour;
 `;
@@ -144,7 +174,7 @@ export const CAMP_GROUND_ANCHORS = {
 
 export interface CampGroundUniforms {
     readonly uGroundFade: THREE.IUniform<THREE.Vector2>;
-    readonly uGroundGrain: THREE.IUniform<THREE.Vector2>;
+    readonly uGroundGrain: THREE.IUniform<THREE.Vector3>;
     readonly uGroundJitter: THREE.IUniform<number>;
     readonly uGroundBump: THREE.IUniform<number>;
 }
@@ -152,7 +182,7 @@ export interface CampGroundUniforms {
 export function campGroundUniforms(config = CAMP_3D.groundDetail): CampGroundUniforms {
     return {
         uGroundFade: { value: new THREE.Vector2(config.fadeFrom, config.fadeTo) },
-        uGroundGrain: { value: new THREE.Vector2(config.grainScale[0], config.grainScale[1]) },
+        uGroundGrain: { value: new THREE.Vector3(config.grainScale[0], config.grainScale[1], config.grainScale[2]) },
         uGroundJitter: { value: config.edgeJitter },
         uGroundBump: { value: config.bump },
     };
