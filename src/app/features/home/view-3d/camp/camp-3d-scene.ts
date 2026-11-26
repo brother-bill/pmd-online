@@ -1200,6 +1200,11 @@ export class Camp3dScene {
         await this.props.settled();
     }
 
+    /** Resolves once the house has its model's answer (`Camp3dProps.houseSettled`). Never rejects. */
+    houseSettled(): Promise<void> {
+        return this.props.houseSettled();
+    }
+
     /**
      * The biome's light column on its point of the camp: its foot on the
      * water of the pool it stands in, or on the ground; that pool's surface

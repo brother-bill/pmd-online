@@ -542,6 +542,8 @@ export class Camp3dProps {
     private readonly asking = new Set<Promise<void>>();
     /** The placeholders held out of the group meanwhile. */
     private readonly held = new Set<THREE.Object3D>();
+    /** The house's first ask (`houseSettled`): resolved at once for a camp with no house or no model source. */
+    private houseAsk: Promise<void> = Promise.resolve();
     private disposed = false;
     /** The editor's selection highlight (`setPieceLooks`), by instance id, or null: the scene outlines it. */
     private litPiece: string | null = null;
@@ -678,7 +680,7 @@ export class Camp3dProps {
             }
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
             // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
-            this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
+            this.houseAsk = this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
                 // Its front on the door line and its body behind it, on the ground the
                 // plot's walker collides with (`houseColliderBoxes`, owner 2026-11-21):
                 // stood on its middle, half the house was in front of the doorway.
@@ -1498,6 +1500,18 @@ export class Camp3dProps {
      */
     async settled(): Promise<void> {
         while (!this.disposed && this.asking.size > 0) await Promise.all([...this.asking]);
+    }
+
+    /**
+     * Resolves once the house's first ask has its answer: its model
+     * standing, or its placeholder back in the group (`houseHeld` false
+     * either way). Never rejects. The view holds the door's curtain on it
+     * with no time limit of its own (the library bounds each ask), because
+     * a camp whose curtain lifts with the house still held shows no house at
+     * all, and then the house pops in (owner: no pop-in at arrival).
+     */
+    houseSettled(): Promise<void> {
+        return this.houseAsk.then(() => undefined, () => undefined);
     }
 
     /**

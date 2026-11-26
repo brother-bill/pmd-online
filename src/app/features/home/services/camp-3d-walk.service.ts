@@ -139,19 +139,25 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * The view about to start its loop: its first frame is not "drawn" (the
-     * door's curtain stays down, `whenDrawn`) until `until` settles, or
-     * `maxMs` has passed. The camp holds it on its house's and yard's models
-     * (owner 2026-11-05: no 2D house before the 3D one), so the curtain lifts
-     * onto the camp with its house standing.
+     * door's curtain stays down, `whenDrawn`) until `required` has settled
+     * and `until` has too, or `maxMs` has passed, whichever is first. The
+     * camp holds it on its yard's models within the limit (owner 2026-11-05:
+     * no 2D house before the 3D one) and on its house's model with no limit
+     * of its own (`Camp3dProps.houseSettled`: the model library bounds the
+     * ask, and the curtain's own time limit lifts it at the latest). Past the
+     * limit with the house still held the curtain lifted onto a camp with
+     * no house in it, and the house popped in after (Build Site Images run
+     * 45897801567, under load).
      */
-    holdFirstFrame(until: Promise<unknown>, maxMs: number): void {
-        this.firstFrameHold = new Promise<void>(resolve => {
+    holdFirstFrame(until: Promise<unknown>, maxMs: number, required: Promise<unknown> = Promise.resolve()): void {
+        const limited = new Promise<void>(resolve => {
             const timer = setTimeout(resolve, Math.max(0, maxMs));
             void until.then(() => undefined, () => undefined).then(() => {
                 clearTimeout(timer);
                 resolve();
             });
         });
+        this.firstFrameHold = Promise.all([limited, required.then(() => undefined, () => undefined)]).then(() => undefined);
     }
 
     /**

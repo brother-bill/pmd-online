@@ -942,7 +942,9 @@ export class Camp3dViewComponent implements OnInit {
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.
-            this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
+            // The yard waits within the limit; the house is waited for whatever it
+            // takes, as a curtain lifting before it shows a camp with no house.
+            this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs, scene.houseSettled());
         }
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every

@@ -963,6 +963,34 @@ describe('a themed owner\'s house in the 3D camp', () => {
         props.dispose();
     });
 
+    it('houseSettled waits for the house alone: not before its model stands, not for a yard piece still out', async () => {
+        let releaseHouse!: (model: THREE.Object3D) => void;
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) =>
+                id === 'house_h1s10'
+                    ? new Promise(resolve => (releaseHouse = resolve))
+                    // Every other slot (the road sign) never answers: the house's wait is its own.
+                    : new Promise<THREE.Object3D>(() => placeholder),
+        };
+        const props = new Camp3dProps(facts({ yard: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
+        const houseIn = vi.fn();
+        void props.houseSettled().then(houseIn);
+        await settle();
+        expect(props.houseHeld()).toBe(true);
+        expect(houseIn).not.toHaveBeenCalled();
+        releaseHouse(fakeModel(2));
+        await settle();
+        expect(houseIn).toHaveBeenCalledOnce();
+        expect(props.houseHeld()).toBe(false);
+        props.dispose();
+    });
+
+    it('houseSettled resolves at once for a camp with no house', async () => {
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: null }), campTestField(), textures(), { sheets: heroSheets, defs, models: modelSource() });
+        await expect(props.houseSettled()).resolves.toBeUndefined();
+        props.dispose();
+    });
+
     it('a placeholder row stands the hero sheet on its plane, as before the slot had a model', async () => {
         const models = modelSource();
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
