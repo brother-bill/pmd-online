@@ -4,6 +4,7 @@ import { StoryDevStateService } from '../../core/services/dev-state/story-dev-st
 import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
+import { traceWalker, type TracedScene, type WalkerTraceRow } from './walker-trace-hooks';
 import { readDungeonTileClientPoint, type DungeonPointerScene } from './dungeon-pointer-hooks';
 import { readWalkerPace, readWorldClientPoint, type PacedWalker } from './walker-pace-hooks';
 import { isPeerCardScene, readPeerScreenPoint, readPlayerCard } from './player-card-hooks';
@@ -884,6 +885,7 @@ export class TestApiService implements TestApiHookSink {
     private installHooks(): void {
         let clearWaterProposal = () => undefined as void;
         let stadiumSprites: StadiumSpriteDiagnostics | undefined;
+        let walkerTraceStop: (() => WalkerTraceRow[]) | undefined;
         let materialAudit: MaterialAuditSession | undefined;
         let materialAuditGrades = true;
 
@@ -1263,6 +1265,25 @@ export class TestApiService implements TestApiHookSink {
                 const walls = obstacles?.getLength?.() ?? 0;
                 const attached = !!collider?.world && collider.object1 === sprite && collider.object2 === obstacles;
                 return { attached, walls, ready: attached && walls > 0 };
+            },
+
+            /**
+             * Record the live walker's sprite and body every physics step
+             * and postupdate until `traceWalkerStop()` (`walker-trace-hooks.ts`):
+             * what a walk that went through a wall did between its start and
+             * its end. False with no scene; a second start replaces the first.
+             */
+            traceWalkerStart: () => {
+                walkerTraceStop?.();
+                const scene = this.scenes.getCurrentScene() as unknown as TracedScene | undefined;
+                if (!scene) return false;
+                walkerTraceStop = traceWalker(scene);
+                return true;
+            },
+            traceWalkerStop: (): WalkerTraceRow[] => {
+                const rows = walkerTraceStop?.() ?? [];
+                walkerTraceStop = undefined;
+                return rows;
             },
 
             placeWalker: (x: number, y: number) => {
