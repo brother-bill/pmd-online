@@ -5,6 +5,7 @@ import type { LightingProfile, WindowSeed } from '../../../../shared/lib/lightin
 import { DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { SOUTH_BGM } from '../../../../shared/config/music-registry';
+import { SOUTH_HUB_SPAWN } from '../../config/town-arrivals';
 
 /**
  * Who stands on the Landing (doc 32 §3, H3) — as data.
@@ -181,7 +182,7 @@ export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
     spawnFacings: { hub: 'down' },
     spawns: {
         // Down the square's south road → in at the top of the beach path.
-        hub: 'entrance_north',
+        hub: SOUTH_HUB_SPAWN,
         // PMDO's other two roads lead nowhere yet (doc 32 §6 parks the canyon
         // riverside and the cliff picnic maps, both E–W corridors), and their
         // markers are deliberately NOT listed here: `entrance_west` and

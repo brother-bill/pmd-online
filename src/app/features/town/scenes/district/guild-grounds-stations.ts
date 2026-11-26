@@ -3,6 +3,7 @@ import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/di
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_BGM } from '../../../../shared/config/music-registry';
+import { NORTH_HUB_SPAWN } from '../../config/town-arrivals';
 
 /**
  * Who stands on the Guild Grounds (doc 32 §3, H2) — as data.
@@ -541,7 +542,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
     },
     spawns: {
         // Up the square's north road → in at the carved south opening.
-        hub: 'spawn-south',
+        hub: NORTH_HUB_SPAWN,
         // PMDO's other two roads lead nowhere yet (doc 32 §6 parks the
         // canyon and cliff maps), and their markers are deliberately NOT
         // listed here: `entrance_west` and `entrance_north` now sit inside
