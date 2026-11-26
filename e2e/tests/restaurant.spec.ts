@@ -10,6 +10,7 @@ import {
     installKitchenProbe,
     installVirtualPad,
     keyStartFrames,
+    pressPadButton,
     type InputLatency,
     restoreVirtualPad,
     stickReturnFacing,
@@ -73,6 +74,9 @@ interface CafeView {
     tick: number;
     run: { day: number } | null;
     chefs: ChefView[];
+    radioAt: number | null;
+    layout: { rows: readonly string[] } | null;
+    song: { headChef: string; isHeadChef: boolean; pick: string; playing: string | null; listOpen: boolean };
 }
 
 /**
@@ -275,6 +279,130 @@ async function captureCafeLight(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight('follow'));
 }
 
+/** Standard-mapping pad buttons (`LibGamepadButton`): A, B, d-pad down. */
+const PAD_A = 0;
+const PAD_B = 1;
+const PAD_DOWN = 13;
+/** Bubbles in the café draw under the kitchen's prompts and rings (`stationLabel` 50, prompts at 49). */
+const KITCHEN_UI_DEPTH = 49;
+
+interface BubbleView {
+    speakerId: string;
+    metrics: { depth: number } | null;
+}
+
+/** The index of the song-list row that has focus, or -1. */
+function focusedRow(list: Locator): Promise<number> {
+    return list.evaluate(root => Array.from(root.querySelectorAll('[role="option"]')).indexOf(document.activeElement as Element));
+}
+
+/**
+ * The head chef's song list between services (owner 2026-11-26): alone in
+ * the café the player is its head chef, the radio's walk-up opens the list,
+ * and real keys, then a virtual pad, move, pick and close it. What the room
+ * plays is read off the music service (`restaurantState().song.playing`).
+ * Returns the song picked last.
+ */
+async function songListBetweenServices(page: Page): Promise<string> {
+    const before = (await cafe(page))!.song;
+    expect(before.isHeadChef, 'alone in the café, the player is its head chef').toBe(true);
+    expect(before.pick).toBe('');
+    await page.evaluate(() => {
+        void (window as any).__pmdTestApi.openDistrictStation('cafe-radio');
+    });
+    const list = page.locator('app-song-list-dialog');
+    await expect(list).toBeVisible();
+    await expect(list.getByText("You're the head chef", { exact: false })).toBeVisible();
+    const rows = list.getByRole('option');
+    // The cursor starts on what plays: the café's own song, and focus is on it, ringed.
+    await expect(rows.first()).toBeFocused();
+    await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
+
+    // Real keys: two down, Enter.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(2)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await cafe(page))!.song.pick, { message: 'Enter picked no song' }).not.toBe('');
+    const byKeys = (await cafe(page))!.song.pick;
+    await expect.poll(async () => (await cafe(page))!.song.playing, { message: 'the room never played the pick' }).toBe(byKeys);
+    await expect(list.locator('.notice')).toContainText('Playing for everyone');
+
+    // A virtual pad: the d-pad down, A, then B to close.
+    await installVirtualPad(page);
+    try {
+        const from = await focusedRow(list);
+        await pressPadButton(page, PAD_DOWN);
+        await expect.poll(() => focusedRow(list), { message: 'the d-pad did not move the cursor' }).toBeGreaterThan(from);
+        const at = await focusedRow(list);
+        await pressPadButton(page, PAD_A);
+        await expect(rows.nth(at)).toHaveAttribute('aria-selected', 'true');
+        await expect.poll(async () => (await cafe(page))!.song.pick, { message: 'A picked no new song' }).not.toBe(byKeys);
+        await pressPadButton(page, PAD_B);
+        await expect(list).toBeHidden();
+    } finally {
+        await restoreVirtualPad(page);
+    }
+    const picked = (await cafe(page))!.song;
+    expect(picked.listOpen).toBe(false);
+    await expect.poll(async () => (await cafe(page))!.song.playing).toBe(picked.pick);
+
+    // A Quick Chat line bubbles over the walker here too.
+    await expect
+        .poll(() => page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            if (api.chatReady()) api.sendChat('context.wait');
+            return (api.chatBubbles() as BubbleView[]).some(bubble => bubble.speakerId === 'self');
+        }), { message: 'no chat bubble over the walker in the café' })
+        .toBe(true);
+    return picked.pick;
+}
+
+/**
+ * The song list during the Solo run's first day: the run took the pick the
+ * café had onto its dial, the chef's press on the radio opens the list
+ * (`ia` on the radio's cell, the intent E sends there), and real keys pick
+ * the next stop, which plays at once, and close it with the day still
+ * running. A chat line then bubbles over the chef, under the kitchen's marks.
+ */
+async function songListInService(page: Page, lobbyPick: string): Promise<void> {
+    await expect
+        .poll(async () => (await cafe(page))!.song.playing, { message: 'the run did not carry the café\'s pick' })
+        .toBe(lobbyPick);
+    const view = (await cafe(page))!;
+    const carried = view.radioAt!;
+    expect(carried, 'the dial stands on the carried pick').toBeGreaterThan(0);
+    const rows = view.layout!.rows;
+    const y = rows.findIndex(row => row.includes('M'));
+    const radioCell = y * rows[0].length + rows[y].indexOf('M');
+    expect(await page.evaluate((c: number) => (window as any).__pmdTestApi.restaurantIntent({ kind: 'ia', c }), radioCell)).toBe(true);
+    const list = page.locator('app-song-list-dialog');
+    await expect(list).toBeVisible();
+    const options = list.getByRole('option');
+    await expect(options.nth(carried)).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await cafe(page))!.radioAt, { message: 'Enter did not turn the dial' }).toBe(carried + 1);
+    await expect.poll(async () => (await cafe(page))!.song.playing).not.toBe(lobbyPick);
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(page.locator('app-restaurant-pause')).toBeHidden();
+    expect((await cafe(page))!.phase).toMatch(/^(service|lastOrders)$/);
+
+    await expect
+        .poll(() => page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            if (api.chatReady()) api.sendChat('context.wait');
+            return (api.chatBubbles() as BubbleView[]).find(bubble => bubble.speakerId === 'self')?.metrics?.depth ?? null;
+        }), { message: 'no chat bubble over the chef during the service' })
+        .not.toBeNull();
+    const depth = await page.evaluate(
+        () => ((window as any).__pmdTestApi.chatBubbles() as BubbleView[]).find(bubble => bubble.speakerId === 'self')?.metrics?.depth ?? null,
+    );
+    expect(depth!, 'the bubble draws over the prompts and rings').toBeLessThan(KITCHEN_UI_DEPTH);
+}
+
 async function click(button: Locator): Promise<void> {
     await expect(button).toBeVisible();
     await button.click();
@@ -357,6 +485,9 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await readStory(page);
         await waitForPlayerControl(page, 30_000);
 
+        // ── the head chef's song, between services (owner 2026-11-26) ──
+        const lobbyPick = await songListBetweenServices(page);
+
         // ── Solo (§12): the kitchen is open now, and the chef's table is the lobby ──
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('chef-table');
@@ -385,6 +516,7 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await expect.poll(async () => (await cafe(page))?.phase, { timeout: 15_000 }).toBe('service');
         await measureKitchenMovement(page);
         await captureCafeLight(page);
+        await songListInService(page, lobbyPick);
 
         // A real Escape, through Phaser's listener, is the solo pause (the
         // scene ignores the Escape that closed a dialog, so press until it opens).

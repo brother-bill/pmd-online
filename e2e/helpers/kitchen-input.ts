@@ -21,7 +21,7 @@ import type { Page } from '@playwright/test';
 
 interface ProbeWindow {
     __kitchenProbe?: KitchenProbe;
-    __kitchenPad?: { axes: number[]; restore(): void };
+    __kitchenPad?: { axes: number[]; buttons: { pressed: boolean; touched: boolean; value: number }[]; restore(): void };
     __pmdTestApi: {
         playerPos(): { x: number; y: number } | null;
         restaurantState(): { self: number; chefs: { move: number; face: number }[] } | null;
@@ -244,21 +244,56 @@ export async function installVirtualPad(page: Page): Promise<void> {
         const axes = [0, 0, 0, 0];
         const own = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
         const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
-        Object.defineProperty(navigator, 'getGamepads', {
-            configurable: true,
-            value: () => [
-                { id: 'e2e-virtual-pad', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: [...axes], buttons },
-            ],
+        const pad = () => ({
+            id: 'e2e-virtual-pad', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: [...axes], buttons,
         });
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad()] });
+        // A real connect or disconnect event carries its pad: Phaser's
+        // gamepad plugin reads `event.gamepad.index` off it on its next update.
+        const padEvent = (type: string) => Object.assign(new Event(type), { gamepad: { ...pad(), connected: type === 'gamepadconnected' } });
         w.__kitchenPad = {
             axes,
+            buttons,
             restore: () => {
                 if (own) Object.defineProperty(navigator, 'getGamepads', own);
                 else delete (navigator as unknown as Record<string, unknown>)['getGamepads'];
                 delete w.__kitchenPad;
+                window.dispatchEvent(padEvent('gamepaddisconnected'));
             },
         };
+        // The UI's pad service polls only while a pad is connected, and the
+        // real API tells it with this event: so does the virtual pad.
+        window.dispatchEvent(padEvent('gamepadconnected'));
     });
+}
+
+/**
+ * Press and let go of one pad button on the virtual pad (standard mapping:
+ * 0 A, 1 B, 12 d-pad up, 13 d-pad down), holding it for `frames` animation
+ * frames each way so every poller (the UI's `LibGamepadService`, Phaser's
+ * `activeGamepad`) sees the press and the release on frames of their own.
+ */
+export async function pressPadButton(page: Page, index: number, frames = 3): Promise<void> {
+    await page.evaluate(
+        ({ index, frames }) =>
+            new Promise<void>(resolve => {
+                const pad = (window as unknown as ProbeWindow).__kitchenPad;
+                if (!pad) throw new Error('installVirtualPad first');
+                const set = (down: boolean) => {
+                    pad.buttons[index].pressed = down;
+                    pad.buttons[index].touched = down;
+                    pad.buttons[index].value = down ? 1 : 0;
+                };
+                const wait = (n: number, then: () => void) =>
+                    n <= 0 ? then() : requestAnimationFrame(() => wait(n - 1, then));
+                set(true);
+                wait(frames, () => {
+                    set(false);
+                    wait(frames, resolve);
+                });
+            }),
+        { index, frames },
+    );
 }
 
 export async function restoreVirtualPad(page: Page): Promise<void> {

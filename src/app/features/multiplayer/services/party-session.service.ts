@@ -411,6 +411,15 @@ export interface PeerPresence {
      */
     wid?: string;
     /**
+     * The song this peer hears Spinda's Café playing as somebody's pick (a
+     * music registry track id; '' for none, or outside the café). Read only
+     * off the café's HEAD CHEF (`features/restaurant/scenes/radio/cafe-song.ts`),
+     * and only a track the receiver's radio knows is ever played. Party only,
+     * never a `WORLD_PRESENCE_KEYS` entry; absent on older peers, whose café
+     * plays its own theme.
+     */
+    cs?: string;
+    /**
      * The party tag (doc 50 §7a.3). WORLD presence only — a stranger's party,
      * three hex digits, cosmetic; never read for membership.
      */
@@ -492,6 +501,8 @@ interface PresencePayload {
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
     wid: string;
+    /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
+    cs: string;
 }
 
 /**
@@ -774,6 +785,7 @@ export class PartySessionService {
         dsv: 1,
         fs: 0,
         wid: '',
+        cs: '',
     };
 
     constructor() {
@@ -2439,6 +2451,7 @@ export class PartySessionService {
                 | 'rc'
                 | 'vf'
                 | 'fs'
+                | 'cs'
             >
         >,
     ): void {

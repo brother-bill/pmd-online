@@ -144,22 +144,70 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
 ];
 
 /**
- * The radio's own shelf (#4264 item 12): about two dozen café-fitting tracks
- * on every run's playlist, after the ten day tracks and before the earned
- * records. They are never a day's track, so `dayTrack` and the record quests
- * do not move; they are only something to turn the dial to.
+ * The radio's own shelf: the series' best-known tracks, on every run's
+ * playlist after the ten day tracks and before the earned records, and the
+ * head chef's song list between services. They are never a day's track, so
+ * `dayTrack` and the record quests do not move.
  *
- * Picked from what the CDN already ships (every one is a row of
- * `public/asset-attribution/audio.json`): town, calm and upbeat themes. Left
- * out on purpose: boss and tense dungeon themes; any track the game already
- * plays somewhere (a town or camp bed, a dungeon, a story cue such as
- * Heartwarming or Goodnight), so the radio never plays the room next door;
- * and a second arrangement of a record (DX's Makuhita Dojo), which would
- * give away a prize for free. Ordered by game, then by track number.
+ * Reworked 2026-11-26 (owner: "can we pick more popular songs from the
+ * Mystery Dungeon series?"): the main themes, the famous dungeon, boss and
+ * legendary themes and the ending themes, from what the CDN already ships
+ * (every one is a row of `public/asset-attribution/audio.json`). Dungeon and
+ * boss themes are welcome now even where a dungeon plays them too; still
+ * left out: the town's own beds (`HUB_BGM`, `PLOT_BGM`, `NORTH_BGM`,
+ * `SOUTH_BGM`, the camps), a day track, a record or a second arrangement of
+ * one (DX's Makuhita Dojo), which would give away a prize for free.
+ *
+ * In a café order: the calm towns and first dungeons, then the climbs, then
+ * the big legendary and boss themes, and the endings with the main theme to
+ * close the dial.
  */
 export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
-    'explorers_of_sky/1-1-pokemon-exploration-team-theme',
+    // Calm: a welcome, and the first dungeons.
     'explorers_of_sky/1-3-welcome-to-the-world-of-pokemon',
+    'blue_rescue_team/1-9-happiness',
+    'explorers_of_sky/1-5-beach-cave',
+    'blue_rescue_team/1-7-tiny-woods',
+    'explorers_of_sky/1-29-apple-woods',
+    'explorers_of_sky/1-12-drenched-bluff',
+    'explorers_of_sky/1-55-treeshroud-forest',
+    'explorers_of_sky/1-43-crystal-cave',
+    'explorers_of_sky/1-44-crystal-crossing',
+    'explorers_of_sky/1-89-miracle-sea',
+    // The climbs.
+    'explorers_of_sky/1-40-northern-desert',
+    'explorers_of_sky/1-30-craggy-coast',
+    'explorers_of_sky/1-32-mt-horn',
+    'blue_rescue_team/1-30-great-canyon',
+    'blue_rescue_team/1-39-frosty-forest',
+    'blue_rescue_team/1-28-mt-thunder',
+    'blue_rescue_team/1-34-mt-blaze',
+    'blue_rescue_team/1-58-buried-relic',
+    'rescue_team_dx/1-82-oddity-cave-gates-to-infinity-medley',
+    // The big themes.
+    'explorers_of_sky/1-58-hidden-land',
+    'explorers_of_sky/1-61-time-gear',
+    'explorers_of_sky/1-62-through-the-sea-of-time',
+    'explorers_of_sky/1-64-temporal-tower',
+    'blue_rescue_team/1-48-sky-tower',
+    'rescue_team_dx/1-55-rayquaza-s-domain',
+    'explorers_of_sky/1-19-boss-battle',
+    'blue_rescue_team/1-50-defy-the-legends-versus-legendary',
+    'explorers_of_sky/1-68-dialga-s-fight-to-the-finish',
+    // The endings, and the main theme.
+    'explorers_of_sky/1-70-don-t-ever-forget',
+    'blue_rescue_team/1-54-time-of-reunion',
+    'explorers_of_sky/1-76-ending-theme',
+    'explorers_of_sky/1-1-pokemon-exploration-team-theme',
+];
+
+/**
+ * The shelf before 2026-11-26, off every new playlist but still a track the
+ * radio may play: a run saved before the rework carries them in its
+ * checkpoint's playlist, and a peer on an older build still sends them.
+ * Without this they would fall back to today's track on Continue.
+ */
+export const RESTAURANT_RETIRED_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-9-guildmaster-wigglytuff',
     'explorers_of_sky/1-79-do-your-best-as-always',
     'explorers_of_sky/1-83-sky-peak-prairie',
@@ -170,7 +218,6 @@ export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-133-proud-accomplishment',
     'explorers_of_sky/1-136-in-the-morning-sun',
     'explorers_of_sky/1-137-a-new-world',
-    'blue_rescue_team/1-9-happiness',
     'blue_rescue_team/1-19-friend-area-swamp',
     'blue_rescue_team/1-23-friend-area-lab',
     'blue_rescue_team/1-55-friend-area-oceanic',

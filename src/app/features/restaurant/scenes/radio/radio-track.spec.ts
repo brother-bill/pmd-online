@@ -14,7 +14,15 @@ import {
     RESTAURANT_RADIO_TRACKS,
     RESTAURANT_RECORD_TRACKS,
     RESTAURANT_RESULTS_STING,
+    RESTAURANT_RETIRED_RADIO_TRACKS,
     SOUTH_BGM,
+    CANYON_BGM,
+    CAVESTOP_BGM,
+    CLIFF_BGM,
+    FOREST_BGM,
+    GARDEN_BGM,
+    SNOW_BGM,
+    SPRING_BGM,
     musicTrackPath,
 } from '../../../../shared/config/music-registry';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
@@ -29,6 +37,7 @@ import {
     RESTAURANT_LOST_STING,
     dayTrack,
     isRadioTrack,
+    lobbyTrack,
     radioTitleKey,
     radioTrack,
     runPlaylist,
@@ -167,6 +176,31 @@ describe('radioTrack — the café music is state (§16.1)', () => {
         expect(isRadioTrack(RESTAURANT_LOST_STING)).toBe(false);
     });
 
+    it('a service with no dial plays the head chef\'s pick; a run\'s dial wins over it', () => {
+        const one = initKitchen({ seed: 1, blueprintId: 'diner', menu: MENU, chefs: DUO, countdownSeconds: 0 });
+        expect(radioTrack(one, RESTAURANT_RADIO_TRACKS[3])).toBe(RESTAURANT_RADIO_TRACKS[3]);
+        expect(radioTrack(one, 'https://example.invalid/x')).toBe(dayTrack(1));
+        expect(radioTrack({ ...one, phase: 'ended' }, RESTAURANT_RADIO_TRACKS[3])).toBe(RESTAURANT_RESULTS_STING);
+        const run = planning(2);
+        expect(radioTrack(run, RESTAURANT_RADIO_TRACKS[3])).toBe(RESTAURANT_LOBBY_BGM);
+        run.radio!.at = 1;
+        expect(radioTrack(run, RESTAURANT_RADIO_TRACKS[3])).toBe(RESTAURANT_DAY_TRACKS[0]);
+    });
+
+    it('between services the café plays the head chef\'s pick, or its own theme', () => {
+        expect(lobbyTrack('')).toBe(RESTAURANT_LOBBY_BGM);
+        expect(lobbyTrack(RESTAURANT_RADIO_TRACKS[0])).toBe(RESTAURANT_RADIO_TRACKS[0]);
+        expect(lobbyTrack('nope/1-1-x')).toBe(RESTAURANT_LOBBY_BGM);
+    });
+
+    it('a run saved before the shelf\'s rework still plays its old shelf', () => {
+        const s = planning(2, [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RETIRED_RADIO_TRACKS]);
+        s.radio!.at = RESTAURANT_DAY_TRACKS.length + 1;
+        expect(radioTrack(s)).toBe(RESTAURANT_RETIRED_RADIO_TRACKS[0]);
+        for (const track of RESTAURANT_RETIRED_RADIO_TRACKS) expect(isRadioTrack(track), track).toBe(true);
+        for (const track of RESTAURANT_RETIRED_RADIO_TRACKS) expect(RESTAURANT_RADIO_TRACKS).not.toContain(track);
+    });
+
     it('a playlist entry the registry does not know is never played', () => {
         const s = planning(2, ['https://example.invalid/x', ...runPlaylist()]);
         s.radio!.at = 1;
@@ -209,9 +243,11 @@ describe('the restaurant rows (§16.1)', () => {
         expect(radioTrack(joiner!)).toBe(CLUB_BGM);
     });
 
-    it('about two dozen shelf tracks: distinct, shipped, none a day track, record or the room\'s own', () => {
-        expect(RESTAURANT_RADIO_TRACKS.length).toBeGreaterThanOrEqual(20);
-        expect(RESTAURANT_RADIO_TRACKS.length).toBeLessThanOrEqual(28);
+    it('about thirty shelf tracks: distinct, shipped, none a day track, record, town bed or the room\'s own', () => {
+        expect(RESTAURANT_RADIO_TRACKS.length).toBeGreaterThanOrEqual(28);
+        // Room for the records under playlistMax, and a couple more.
+        expect(RESTAURANT_DAY_TRACKS.length + RESTAURANT_RADIO_TRACKS.length + RESTAURANT_RECORD_TRACKS.length)
+            .toBeLessThanOrEqual(R.run.playlistMax - 2);
         expect(new Set(RESTAURANT_RADIO_TRACKS).size).toBe(RESTAURANT_RADIO_TRACKS.length);
         const shipped = new Set(AUDIO.assets.filter(a => a.kind === 'music').map(a => a.path));
         const elsewhere = [
@@ -223,6 +259,16 @@ describe('the restaurant rows (§16.1)', () => {
             PLOT_BGM,
             NORTH_BGM,
             SOUTH_BGM,
+            FOREST_BGM,
+            CANYON_BGM,
+            CLIFF_BGM,
+            SNOW_BGM,
+            GARDEN_BGM,
+            SPRING_BGM,
+            CAVESTOP_BGM,
+            // A second arrangement of a record would give the prize away.
+            'rescue_team_dx/1-18-makuhita-dojo',
+            'explorers_of_sky/2-2-on-the-beach-at-dusk-alternate-arrangement-unused',
         ];
         for (const track of RESTAURANT_RADIO_TRACKS) {
             expect(shipped.has(musicTrackPath(track)), track).toBe(true);
@@ -238,6 +284,7 @@ describe('the restaurant rows (§16.1)', () => {
         const tracks = [
             ...RESTAURANT_DAY_TRACKS,
             ...RESTAURANT_RADIO_TRACKS,
+            ...RESTAURANT_RETIRED_RADIO_TRACKS,
             ...RESTAURANT_RECORD_TRACKS,
             RESTAURANT_LOBBY_BGM,
             RESTAURANT_RESULTS_STING,
