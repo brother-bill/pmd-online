@@ -9,6 +9,8 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { HeadChefMarkComponent } from '../../head-chef/head-chef-mark.component';
 import type { SongChoice, SongRow } from '../../../scenes/radio/cafe-song';
 import { choiceOf } from '../../../scenes/radio/cafe-song';
@@ -50,28 +52,40 @@ export interface SongListDialogData {
     selector: 'app-song-list-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HeadChefMarkComponent, LibGameButtonDirective, LibGameMenuComponent, PmdDialogFrameComponent],
+    imports: [
+        HeadChefMarkComponent,
+        LibGameButtonDirective,
+        LibGameMenuComponent,
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.restaurant.songs.title')">
+        <app-pmd-dialog-frame [label]="t('story.restaurant.songs.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.songs.title') }}</h2>
             <p class="chef">
                 <app-head-chef-mark class="toque" />
                 <span>{{ chefLine() }}</span>
             </p>
-            <!-- The list owns the arrows (the dialog's row walk stands down, and
-                 forwards the d-pad to it as arrow keys), so the pad has ONE
-                 route here: the dialog's d-pad, A and B, never also the
-                 menu's own pad actions, which would move it twice. -->
-            <div class="songs" data-pmd-arrow-owner>
-                <lib-game-menu
-                    [options]="options()"
-                    [ariaLabel]="t('story.restaurant.songs.list')"
-                    [chosenIndex]="chosen()"
-                    [gamepadEnabled]="false"
-                    [(activeIndex)]="active"
-                    (selected)="onSelected($event)"
-                    (back)="close()" />
-            </div>
+            <!-- Only the rows scroll (scroll="child"): the head chef line above
+                 and the notice below stay on screen however far down the
+                 cursor is. The list owns the arrows (the dialog's row walk
+                 stands down, and forwards the d-pad to it as arrow keys), so
+                 the pad has ONE route here: the dialog's d-pad, A and B,
+                 never also the menu's own pad actions, which would move it
+                 twice. -->
+            <app-pmd-scroll-shell fill>
+                <div class="songs" appPmdDialogScroll data-pmd-arrow-owner>
+                    <lib-game-menu
+                        [options]="options()"
+                        [ariaLabel]="t('story.restaurant.songs.list')"
+                        [chosenIndex]="chosen()"
+                        [gamepadEnabled]="false"
+                        [(activeIndex)]="active"
+                        (selected)="onSelected($event)"
+                        (back)="close()" />
+                </div>
+            </app-pmd-scroll-shell>
             <p class="notice" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
@@ -87,6 +101,17 @@ export interface SongListDialogData {
                 width: 440px;
                 max-width: calc(94vw * var(--ui-dialog-zoom-inv, 0.3333));
                 max-height: calc(82dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+            /* The frame body is a flex column that does not scroll here
+               (scroll="child"): the head chef line and the notice keep their
+               own height, and the list's shell (fill) takes what is left. */
+            .chef,
+            .notice {
+                flex: 0 0 auto;
+            }
+            .songs {
+                min-height: 0;
+                overflow-y: auto;
             }
             .chef {
                 display: flex;
