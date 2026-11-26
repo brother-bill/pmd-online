@@ -1,0 +1,719 @@
+{
+ "camp": {
+  "ids": [
+   "barrel-1",
+   "crate-2",
+   "logs_small-3"
+  ],
+  "models": {
+   "tier": "phone",
+   "files": [
+    {
+     "id": "barrel",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/barrel.phone.glb",
+     "bytes": 112164
+    },
+    {
+     "id": "sign_crossroads",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/sign_crossroads.phone.glb",
+     "bytes": 128624
+    },
+    {
+     "id": "campfire",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/campfire.phone.glb",
+     "bytes": 190892
+    },
+    {
+     "id": "crate",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/crate.phone.glb",
+     "bytes": 101840
+    },
+    {
+     "id": "house_house",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/house_house.phone.glb",
+     "bytes": 165652
+    },
+    {
+     "id": "logs_small",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/logs_small.phone.glb",
+     "bytes": 86408
+    },
+    {
+     "id": "sudowoodo_stand",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/sudowoodo_stand.phone.glb",
+     "bytes": 146432
+    },
+    {
+     "id": "pickup_wood",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/pickup_wood.phone.glb",
+     "bytes": 75608
+    },
+    {
+     "id": "pickup_twigs",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/pickup_twigs.phone.glb",
+     "bytes": 100968
+    },
+    {
+     "id": "pickup_plant_fiber",
+     "tier": "phone",
+     "url": "https://assets.tahatime.com/models/pickup_plant_fiber.phone.glb",
+     "bytes": 114416
+    }
+   ]
+  },
+  "counts": {
+   "pieces": 4,
+   "shadows": 10,
+   "house": true,
+   "sign": true,
+   "signLit": true,
+   "unlitPieces": 0,
+   "houseHeld": false,
+   "pickups": 3,
+   "models": 10,
+   "modelMeshes": 10,
+   "fires": 1,
+   "actors": 2,
+   "actorsShown": 2,
+   "foliage": {
+    "nearTrees": 0,
+    "farTrees": 260,
+    "ferns": 26,
+    "bushes": 10,
+    "shrubs": 5,
+    "rocks": 35,
+    "contacts": 0
+   },
+   "grass": 0,
+   "wildFlowers": 0,
+   "scenery": {
+    "placed": 30,
+    "shown": 0,
+    "models": 0,
+    "kinds": 0
+   },
+   "snowflakes": 0,
+   "lamps": {
+    "mode": "glow",
+    "strength": 1,
+    "lights": [],
+    "glows": 1,
+    "pool": 0
+   },
+   "damp": 0
+  },
+  "presets": {
+   "high": {
+    "preset": {
+     "preset": "high",
+     "mode": "high",
+     "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+     "settings": {
+      "modelTier": "desktop",
+      "textureSize": 1024,
+      "shadowMapSize": 2048,
+      "ambientOcclusion": true,
+      "bloom": true,
+      "foliageDensity": 0.85,
+      "drawDistance": 90,
+      "renderScale": 1,
+      "impostorFrom": 40,
+      "groundStepScale": 1,
+      "coverShare": 1,
+      "thinTreesFrom": 0,
+      "farTreeShare": 1
+     }
+    },
+    "masks": {
+     "pieces": {
+      "barrel": 1262,
+      "crate": 1765,
+      "logs_small": 0
+     },
+     "sprite": 948,
+     "cellPx": 34.5
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 69.2,
+         "S": 0.681,
+         "ringL": 178.9,
+         "ringS": 0.448,
+         "ratio": 0.387,
+         "dS": 0.233,
+         "foot": 0.327,
+         "contact": 0.784
+        },
+        "crate": {
+         "L": 88.1,
+         "S": 0.605,
+         "ringL": 188.8,
+         "ringS": 0.411,
+         "ratio": 0.467,
+         "dS": 0.195,
+         "foot": 0.404,
+         "contact": 0.893
+        },
+        "logs_small": {
+         "L": null,
+         "S": null,
+         "ringL": 98,
+         "ringS": 0.473,
+         "ratio": null,
+         "dS": null,
+         "foot": null,
+         "contact": null
+        }
+       },
+       "sprite": {
+        "L": 103.1,
+        "S": 0.725,
+        "ratio": 0.576,
+        "vsModel": 1.49
+       },
+       "spread": 0.399
+      },
+      "switches": {}
+     },
+     "golden": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 51.4,
+         "S": 0.808,
+         "ringL": 123,
+         "ringS": 0.694,
+         "ratio": 0.418,
+         "dS": 0.114,
+         "foot": 0.398,
+         "contact": 0.828
+        },
+        "crate": {
+         "L": 73.1,
+         "S": 0.714,
+         "ringL": 151.9,
+         "ringS": 0.636,
+         "ratio": 0.481,
+         "dS": 0.078,
+         "foot": 0.434,
+         "contact": 0.988
+        },
+        "logs_small": {
+         "L": null,
+         "S": null,
+         "ringL": 91.9,
+         "ringS": 0.561,
+         "ratio": null,
+         "dS": null,
+         "foot": null,
+         "contact": null
+        }
+       },
+       "sprite": {
+        "L": 79.8,
+        "S": 0.823,
+        "ratio": 0.649,
+        "vsModel": 1.553
+       },
+       "spread": 0.441
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 66.8,
+         "S": 0.53,
+         "ringL": 142.6,
+         "ringS": 0.279,
+         "ratio": 0.469,
+         "dS": 0.251,
+         "foot": 0.498,
+         "contact": 0.828
+        },
+        "crate": {
+         "L": 113.8,
+         "S": 0.511,
+         "ringL": 184.4,
+         "ringS": 0.246,
+         "ratio": 0.617,
+         "dS": 0.265,
+         "foot": 0.619,
+         "contact": 1
+        },
+        "logs_small": {
+         "L": null,
+         "S": null,
+         "ringL": 115.3,
+         "ringS": 0.358,
+         "ratio": null,
+         "dS": null,
+         "foot": null,
+         "contact": null
+        }
+       },
+       "sprite": {
+        "L": 82.2,
+        "S": 0.586,
+        "ratio": 0.576,
+        "vsModel": 1.23
+       },
+       "spread": 0.275
+      },
+      "switches": {}
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "preset": "low",
+     "mode": "low",
+     "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+     "settings": {
+      "modelTier": "phone",
+      "textureSize": 512,
+      "shadowMapSize": 0,
+      "ambientOcclusion": false,
+      "bloom": false,
+      "foliageDensity": 0.35,
+      "drawDistance": 45,
+      "renderScale": 0.75,
+      "impostorFrom": 22,
+      "groundStepScale": 1,
+      "coverShare": 1,
+      "thinTreesFrom": 0,
+      "farTreeShare": 1
+     }
+    },
+    "masks": {
+     "pieces": {
+      "barrel": 1239,
+      "crate": 1689,
+      "logs_small": 774
+     },
+     "sprite": 1846,
+     "cellPx": 34.5
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 69.2,
+         "S": 0.672,
+         "ringL": 181.7,
+         "ringS": 0.435,
+         "ratio": 0.381,
+         "dS": 0.237,
+         "foot": 0.341,
+         "contact": 0.767
+        },
+        "crate": {
+         "L": 71.5,
+         "S": 0.749,
+         "ringL": 184.4,
+         "ringS": 0.422,
+         "ratio": 0.388,
+         "dS": 0.327,
+         "foot": 0.316,
+         "contact": 0.972
+        },
+        "logs_small": {
+         "L": 128.9,
+         "S": 0.527,
+         "ringL": 168.2,
+         "ringS": 0.394,
+         "ratio": 0.766,
+         "dS": 0.133,
+         "foot": 0.672,
+         "contact": 1.012
+        }
+       },
+       "sprite": {
+        "L": 88,
+        "S": 0.715,
+        "ratio": 0.484,
+        "vsModel": 1.272
+       },
+       "spread": 0.699
+      },
+      "switches": {}
+     },
+     "golden": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 57.2,
+         "S": 0.806,
+         "ringL": 146.8,
+         "ringS": 0.701,
+         "ratio": 0.39,
+         "dS": 0.106,
+         "foot": 0.367,
+         "contact": 0.776
+        },
+        "crate": {
+         "L": 61.8,
+         "S": 0.865,
+         "ringL": 158.6,
+         "ringS": 0.708,
+         "ratio": 0.39,
+         "dS": 0.157,
+         "foot": 0.348,
+         "contact": 0.967
+        },
+        "logs_small": {
+         "L": 114.2,
+         "S": 0.69,
+         "ringL": 153.4,
+         "ringS": 0.631,
+         "ratio": 0.745,
+         "dS": 0.059,
+         "foot": 0.681,
+         "contact": 1.106
+        }
+       },
+       "sprite": {
+        "L": 82.7,
+        "S": 0.811,
+        "ratio": 0.563,
+        "vsModel": 1.445
+       },
+       "spread": 0.647
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "barrel": {
+         "L": 39.5,
+         "S": 0.355,
+         "ringL": 121.9,
+         "ringS": 0.109,
+         "ratio": 0.324,
+         "dS": 0.246,
+         "foot": 0.302,
+         "contact": 0.767
+        },
+        "crate": {
+         "L": 40.5,
+         "S": 0.38,
+         "ringL": 144.5,
+         "ringS": 0.174,
+         "ratio": 0.281,
+         "dS": 0.206,
+         "foot": 0.258,
+         "contact": 0.943
+        },
+        "logs_small": {
+         "L": 87.4,
+         "S": 0.21,
+         "ringL": 143.3,
+         "ringS": 0.225,
+         "ratio": 0.61,
+         "dS": -0.015,
+         "foot": 0.463,
+         "contact": 1.241
+        }
+       },
+       "sprite": {
+        "L": 58.7,
+        "S": 0.568,
+        "ratio": 0.481,
+        "vsModel": 1.485
+       },
+       "spread": 0.776
+      },
+      "switches": {}
+     }
+    }
+   }
+  }
+ },
+ "house": {
+  "ids": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "modelled": [
+   "crate-4",
+   "plant_leafy-5",
+   "chest_open-6"
+  ],
+  "lighting": {
+   "outdoors": false,
+   "fillSky": 15522240,
+   "fillGround": 11773329,
+   "key": 11053792,
+   "exposure": 0.7,
+   "grade": {
+    "tintOffset": {
+     "isColor": true,
+     "r": -0.09068582016325011,
+     "g": -0.01152013815137265,
+     "b": 0.3811496976810078
+    },
+    "saturationOffset": -0.07999999999999996,
+    "lift": {
+     "isColor": true,
+     "r": 0.0015176349176470587,
+     "g": 0.0021246888847058823,
+     "b": 0.004391442035325718
+    }
+   },
+   "roomLight": null,
+   "lamps": {
+    "mode": "glow",
+    "strength": 1,
+    "lights": [],
+    "glows": 0,
+    "pool": 0
+   }
+  },
+  "roomId": "main",
+  "presets": {
+   "high": {
+    "preset": {
+     "graphics": {
+      "quality": "full",
+      "modelTier": "desktop",
+      "shadowMapSize": 2048,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "full"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1813,
+      "plant_leafy": 1000,
+      "chest_open": 6922
+     },
+     "sprite": 1056,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 89.1,
+         "S": 0.818,
+         "ringL": 143.4,
+         "ringS": 0.678,
+         "ratio": 0.621,
+         "dS": 0.14,
+         "foot": 0.468,
+         "contact": 0.958
+        },
+        "plant_leafy": {
+         "L": 74.1,
+         "S": 0.945,
+         "ringL": 142.1,
+         "ringS": 0.678,
+         "ratio": 0.522,
+         "dS": 0.267,
+         "foot": 0.625,
+         "contact": 0.791
+        },
+        "chest_open": {
+         "L": 86.4,
+         "S": 0.518,
+         "ringL": 145,
+         "ringS": 0.673,
+         "ratio": 0.596,
+         "dS": -0.155,
+         "foot": 0.696,
+         "contact": 0.772
+        }
+       },
+       "sprite": {
+        "L": 103.9,
+        "S": 0.688,
+        "ratio": 0.725,
+        "vsModel": 1.166
+       },
+       "spread": 0.329
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 64.5,
+         "S": 0.657,
+         "ringL": 101.8,
+         "ringS": 0.511,
+         "ratio": 0.634,
+         "dS": 0.146,
+         "foot": 0.46,
+         "contact": 0.996
+        },
+        "plant_leafy": {
+         "L": 53.5,
+         "S": 0.696,
+         "ringL": 102.1,
+         "ringS": 0.547,
+         "ratio": 0.524,
+         "dS": 0.15,
+         "foot": 0.661,
+         "contact": 0.788
+        },
+        "chest_open": {
+         "L": 58.9,
+         "S": 0.311,
+         "ringL": 102.6,
+         "ringS": 0.543,
+         "ratio": 0.574,
+         "dS": -0.232,
+         "foot": 0.671,
+         "contact": 0.766
+        }
+       },
+       "sprite": {
+        "L": 84.1,
+        "S": 0.684,
+        "ratio": 0.826,
+        "vsModel": 1.304
+       },
+       "spread": 0.456
+      },
+      "switches": {}
+     }
+    }
+   },
+   "low": {
+    "preset": {
+     "graphics": {
+      "quality": "light",
+      "modelTier": "phone",
+      "shadowMapSize": 0,
+      "devicePixelRatioCap": 2
+     },
+     "quality": "light"
+    },
+    "masks": {
+     "pieces": {
+      "crate": 1707,
+      "plant_leafy": 1083,
+      "chest_open": 7100
+     },
+     "sprite": 2028,
+     "cellPx": 35.7
+    },
+    "times": {
+     "day": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 84.8,
+         "S": 0.824,
+         "ringL": 149.9,
+         "ringS": 0.663,
+         "ratio": 0.565,
+         "dS": 0.161,
+         "foot": 0.536,
+         "contact": 0.986
+        },
+        "plant_leafy": {
+         "L": 80.5,
+         "S": 0.933,
+         "ringL": 145.6,
+         "ringS": 0.671,
+         "ratio": 0.553,
+         "dS": 0.261,
+         "foot": 0.755,
+         "contact": 0.696
+        },
+        "chest_open": {
+         "L": 87,
+         "S": 0.498,
+         "ringL": 144.8,
+         "ringS": 0.672,
+         "ratio": 0.601,
+         "dS": -0.174,
+         "foot": 0.754,
+         "contact": 0.656
+        }
+       },
+       "sprite": {
+        "L": 97.8,
+        "S": 0.727,
+        "ratio": 0.652,
+        "vsModel": 1.154
+       },
+       "spread": 0.165
+      },
+      "switches": {}
+     },
+     "night": {
+      "shipped": {
+       "pieces": {
+        "crate": {
+         "L": 60.6,
+         "S": 0.662,
+         "ringL": 102.9,
+         "ringS": 0.5,
+         "ratio": 0.588,
+         "dS": 0.162,
+         "foot": 0.522,
+         "contact": 1.029
+        },
+        "plant_leafy": {
+         "L": 57.5,
+         "S": 0.704,
+         "ringL": 103.1,
+         "ringS": 0.541,
+         "ratio": 0.558,
+         "dS": 0.163,
+         "foot": 0.793,
+         "contact": 0.712
+        },
+        "chest_open": {
+         "L": 57.6,
+         "S": 0.295,
+         "ringL": 102.5,
+         "ringS": 0.543,
+         "ratio": 0.562,
+         "dS": -0.248,
+         "foot": 0.703,
+         "contact": 0.675
+        }
+       },
+       "sprite": {
+        "L": 78.1,
+        "S": 0.656,
+        "ratio": 0.758,
+        "vsModel": 1.288
+       },
+       "spread": 0.307
+      },
+      "switches": {}
+     }
+    }
+   }
+  }
+ },
+ "base": "http://127.0.0.1:4204",
+ "date": "2026-11-26T03:05:52.523Z",
+ "viewport": {
+  "width": 640,
+  "height": 360
+ },
+ "plan": []
+}
