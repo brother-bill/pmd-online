@@ -652,10 +652,13 @@ const CAVESTOP: CampBiome = {
         // A cooler, deeper sky over the hollow and a darker bounce off the
         // rock; golden hour warm, but grayer than the Forest's over the slate.
         // Graded the same way: a cool, slightly gray day, a muted golden hour
-        // and a gray night with deep blue blacks in the hollow.
+        // and a gray night with deep blue blacks in the hollow. The day's
+        // bounce is the lit grass's, a little less dark than the slate's
+        // (#4819's look rows, doc 67 §14.12): its models held a darker day than
+        // golden hour against the ground.
         times: {
             day: {
-                ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf,
+                ...CAMP_3D.look.times.day, hemiGround: 0x7a7660, horizon: 0xbcd0d4, zenith: 0x5f93cf,
                 grade: { tint: 0xf8fbff, saturation: 0.96, lift: 0x020304 },
             },
             golden: {
@@ -773,14 +776,18 @@ const SPRING: CampBiome = {
         // Cool and misty: a blue-green bounce off the teal, a paler horizon,
         // the fog closer; golden hour a pale warm mist, still green underfoot.
         // The grade keeps the mist: a faint teal over the day with soft
-        // blacks, a pale golden hour, a teal-blue night.
+        // blacks, a pale golden hour, a teal-blue night. Its golden sun is a
+        // paler gold than the Forest's: the Forest's orange darkened the
+        // blue-green lawn more than its models, so they stood out of it at
+        // golden hour as at no other hour. By day the bounce is the lit
+        // lawn's, a little lighter (#4819's look rows, doc 67 §14.12).
         times: {
             day: {
-                ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8,
+                ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x5c7a68, horizon: 0xbcd6da, zenith: 0x5e98c8,
                 grade: { tint: 0xf2fff8, saturation: 0.97, lift: 0x030806 },
             },
             golden: {
-                ...CAMP_3D.look.times.golden, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4,
+                ...CAMP_3D.look.times.golden, sun: 0xffc286, hemiGround: 0x6a6a4e, horizon: 0xd0c6b4,
                 grade: { tint: 0xfff4e6, saturation: 1.02, lift: 0x0a0a07 },
             },
             night: {
@@ -881,13 +888,18 @@ const SNOW: CampBiome = {
         // hour is a rose alpenglow. The grade: a cold day, a rose golden
         // hour, and a gray night with no lift, whose blue is the moon's own
         // (the snow's dusk sits closest to its night: a bluer grade or a
-        // lift would lift the night past it, `camp-3d-look.spec.ts`).
+        // lift would lift the night past it, `camp-3d-look.spec.ts`). The
+        // day is held a little lower again (0.82 to 0.78, #4819's look rows,
+        // doc 67 §14.12): the moonlit field sits in the curve's shoulder and
+        // hardly darkens, so the models fell further behind it by night than
+        // in any other camp. The night itself has no room: a brighter bounce
+        // or exposure takes its dusk past three quarters of golden hour's.
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
                 sun: 0xf6f8ff, sunIntensity: 2.6, elevationDeg: 42,
                 hemiSky: 0xd4e4fa, hemiGround: 0xa8b8cc, horizon: 0xdce6f0, zenith: 0x6f9edc, sunGlow: 0x5a6070,
-                exposure: 0.82, rim: 0xe6f0ff, rimStrength: 0.3,
+                exposure: 0.78, rim: 0xe6f0ff, rimStrength: 0.3,
                 grade: { tint: 0xf6f8ff, saturation: 0.98, lift: 0x000000 },
             },
             golden: {
@@ -1035,7 +1047,16 @@ const GARDEN: CampBiome = {
         glowRadius: 1.6,
     },
     look: {
-        times: CAMP_3D.look.times,
+        // The Forest's warm light over a brighter lawn (#4819's look rows,
+        // doc 67 §14.12). The day is held down, as the Snow's is, so the lit
+        // lawn stays out of the curve's shoulder and keeps its green; the
+        // bounce is the lawn's own green, by day and under the moon; the
+        // night opens a little, so the models keep their place on the lawn.
+        times: {
+            day: { ...CAMP_3D.look.times.day, hemiGround: 0x8a8c58, exposure: 0.9 },
+            golden: CAMP_3D.look.times.golden,
+            night: { ...CAMP_3D.look.times.night, hemiGround: 0x5a6c7a, exposure: 1.3 },
+        },
         fog: CAMP_3D.look.fog,
     },
 };
@@ -1147,15 +1168,20 @@ const CLIFF: CampBiome = {
     look: {
         // High and open: a clear blue sky, the haze pushed far out. The
         // grade is the clearest: a richer day, the Forest's golden hour, a
-        // crisp night that keeps more of its colour.
+        // crisp night that keeps more of its colour. Over the pale ledge the
+        // day is held down and the night opened a little, and the bounce is
+        // the sand's and the lawn's (#4819's look rows, doc 67 §14.12).
         times: {
             day: {
                 ...CAMP_3D.look.times.day,
-                horizon: 0xcfe4f6, zenith: 0x4f8ee0,
+                hemiGround: 0xa29470, exposure: 0.9, horizon: 0xcfe4f6, zenith: 0x4f8ee0,
                 grade: { tint: 0xffffff, saturation: 1.04, lift: 0x000000 },
             },
             golden: { ...CAMP_3D.look.times.golden, grade: { tint: 0xfff0e0, saturation: 1.05, lift: 0x0a0605 } },
-            night: { ...CAMP_3D.look.times.night, grade: { tint: 0xe0e8ff, saturation: 0.9, lift: 0x020308 } },
+            night: {
+                ...CAMP_3D.look.times.night, hemiGround: 0x60687a, exposure: 1.3,
+                grade: { tint: 0xe0e8ff, saturation: 0.9, lift: 0x020308 },
+            },
         },
         fog: { nearCap: 40, nearOfDraw: 0.6, farOfDraw: 1.3 },
     },
@@ -1277,16 +1303,23 @@ const CANYON: CampBiome = {
         // A warm dry light, a pale hot sky; golden hour the reddest of the
         // camps, its bounce off the sandstone. The grade: a warm day, the
         // warmest and richest golden hour, a night still warm in its blacks.
+        // Over the bright floor (#4819's look rows, doc 67 §14.12) the day is
+        // held down, the bounce is the sandstone's at every hour, and the
+        // moon and its sky are less blue and the night's grade a little
+        // richer, so the straw stays straw under the moon.
         times: {
             day: {
-                ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8,
+                ...CAMP_3D.look.times.day, hemiGround: 0xa8885c, exposure: 0.86, horizon: 0xf0e2c4, zenith: 0x6a9ad8,
                 grade: { tint: 0xfffaf2, saturation: 1.03, lift: 0x040200 },
             },
             golden: {
                 ...CAMP_3D.look.times.golden, sun: 0xffa458, hemiGround: 0xb47a48, horizon: 0xeec09a,
                 grade: { tint: 0xffe8d0, saturation: 1.06, lift: 0x100804 },
             },
-            night: { ...CAMP_3D.look.times.night, grade: { tint: 0xe4e8ff, saturation: 0.88, lift: 0x030307 } },
+            night: {
+                ...CAMP_3D.look.times.night, sun: 0xaab8f4, hemiSky: 0x7488c4, hemiGround: 0x6c6a7a, exposure: 1.3,
+                grade: { tint: 0xe4e8ff, saturation: 0.96, lift: 0x030307 },
+            },
         },
         fog: CAMP_3D.look.fog,
     },

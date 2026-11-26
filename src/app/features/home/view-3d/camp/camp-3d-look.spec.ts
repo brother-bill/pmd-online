@@ -363,6 +363,13 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
  * `CampLook.actorTint` is gone (the grade in the tone curve took its place),
  * so its key came out of every row and nothing else changed. The grade is
  * checked on its own (`camp-3d-grade.spec.ts`).
+ *
+ * Re-recorded on 2026-11-26 for #4819's look rows (doc 67 §14.12): six
+ * camps' rows re-graded on purpose. A key-by-key comparison with the file
+ * before showed the Forest unchanged, and in the others only the keys those
+ * rows set moved (`hemiGround`, `exposure`, the Spring's golden and the
+ * Canyon's night `sun`, the Canyon's night `hemiSky`) and `meanLight`,
+ * which follows them. `camp-3d-look-rows.spec.ts` holds what they are for.
  */
 describe('CampLook — the values recorded before the stage rig moved out', () => {
     const LOOK_SNAPSHOT_STATES: readonly { readonly name: string; readonly time: CampTimeOfDay | CampTimeBlend }[] = [

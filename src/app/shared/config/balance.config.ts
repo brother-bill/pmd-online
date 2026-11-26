@@ -4869,7 +4869,8 @@ export const BALANCE = {
     },
     /**
      * Click (or tap) to walk on every outdoor map (owner 2026-11-20,
-     * `click-walk.ts`): a click on the ground paths the walker there over
+     * `click-walk.ts`) and the Stadium floor (2026-11-26,
+     * `club-click-walk.ts`): a click on the ground paths the walker there over
      * the map's collision; a click on a keeper, a townsfolk, a sign or a road
      * walks up to it first and then does what `[E]` does there.
      */
@@ -4960,7 +4961,9 @@ export const BALANCE = {
     /**
      * `HubWorldPlayer`'s sprint pace — hold Sprint (`INPUT_ACTIONS.SPRINT`:
      * Shift / B / pad Ⓑ by default, remappable in Controls) — world px a
-     * second. Towns, the square, the plot and the club all walk on it.
+     * second. Towns, the square, the plot and the club all walk on it (the
+     * club times `CLUB_WALK.scale`, the scale it draws the body at:
+     * `HubWorldPlayer.paceScale`, so it is the same pace in body lengths).
      */
     walkerRunPxPerSecond: WALKER_RUN_PX_PER_SECOND,
     /**
