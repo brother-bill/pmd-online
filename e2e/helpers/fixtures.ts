@@ -124,6 +124,23 @@ const RECYCLE_AFTER_TESTS = 12;
  */
 const BOOT_TIMEOUT_MS = 120_000;
 
+/**
+ * `PMD_E2E_CPU_THROTTLE=<rate>`: slow the shared page's renderer by that
+ * factor (CDP `Emulation.setCPUThrottlingRate`) from the warm reset on, so a
+ * flake that only a slow runner shows can be reproduced on a fast box, and a
+ * fix proved against it (kecleon-brothers' alcove walk failed 1 run in 10 at
+ * 4, 2026-11-26). Applied AFTER the boot on purpose: at 3 or more the boot's
+ * own sprite loads time out, which measures the boot, not the test. Unset
+ * (the default, and CI) it does nothing.
+ */
+async function throttleCpu(page: Page): Promise<void> {
+    const rate = Number(process.env['PMD_E2E_CPU_THROTTLE'] ?? '');
+    if (!Number.isFinite(rate) || rate <= 1) return;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    await cdp.detach();
+}
+
 export interface GameFixture {
     /** The shared page, standing in the square with a fresh save. */
     readonly page: Page;
@@ -461,6 +478,7 @@ export const test = base.extend<
             if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
                 await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
             }
+            await throttleCpu(workerGame.page);
             await workerGame.lifecycle.prepare(resetOptions ?? {}, resetOptions === undefined);
             await use(workerGame);
         } finally {
