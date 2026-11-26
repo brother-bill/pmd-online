@@ -258,3 +258,92 @@ test('unknown subpaths retain ordinary package resolution', t => {
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout.trim(), 'ordinary-unknown');
 });
+
+/** The resolver's SOURCES map, read from its text (importing it would register its hooks here). */
+function resolverSources() {
+    const body = text('scripts/ts-extension-resolver.mjs').split('const SOURCES = new Map([')[1].split('].map(')[0];
+    return new Map([...body.matchAll(/\['(@singularity\/[^']+)', '\.\.\/([^']+)'\]/g)].map(m => [m[1], m[2]]));
+}
+
+/** Every package name pnpm-workspace.yaml installs from this root. */
+function workspacePackages() {
+    const workspace = text('pnpm-workspace.yaml');
+    const dirs = [...workspace.split(/^packages:\n/m)[1].matchAll(/^\s+- '([^']+)'/gm)].map(m => m[1]);
+    return new Set(dirs.map(dir => read(join(dir, 'package.json')).name));
+}
+
+/**
+ * The bare specifiers a module graph loads AT RUN TIME, starting from `entry`
+ * and following relative imports. Node's type stripping drops only a whole
+ * `import type` / `export type` declaration (`import { type X }` still loads
+ * its module), so those are the only ones skipped.
+ */
+function runtimeBareImports(entry) {
+    const bare = new Map();
+    const seen = new Set();
+    const visit = file => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+        const specifiers = [];
+        const walk = node => {
+            if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) specifiers.push(node.moduleSpecifier.text);
+            else if (ts.isExportDeclaration(node) && node.moduleSpecifier && !node.isTypeOnly) specifiers.push(node.moduleSpecifier.text);
+            else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
+                specifiers.push(node.arguments[0].text);
+            }
+            ts.forEachChild(node, walk);
+        };
+        walk(source);
+        for (const specifier of specifiers) {
+            if (!/^\.{1,2}\//.test(specifier)) {
+                if (!bare.has(specifier)) bare.set(specifier, relative(APP, file));
+                continue;
+            }
+            const base = resolve(dirname(file), specifier);
+            const target = [base, `${base}.ts`, join(base, 'index.ts')].find(candidate => ts.sys.fileExists(candidate));
+            if (target && /\.ts$/.test(target)) visit(target);
+        }
+    };
+    visit(entry);
+    return bare;
+}
+
+/**
+ * pmd-online's own root builds no library dist, so a workspace package a
+ * mapped library imports must be mapped to source as well: otherwise Node
+ * follows its `exports` to a dist that is not there (bump run 45795480266:
+ * pmd-contracts -> @singularity/http-contract/dist/index.js, in
+ * validate:content). A new import in pmd-contracts (or any mapped library)
+ * of an unmapped workspace package fails here, before the bump gate.
+ */
+test('the script resolver maps every workspace package its mapped libraries load', () => {
+    const sources = resolverSources();
+    const workspace = workspacePackages();
+    assert.ok(sources.has('@singularity/pmd-contracts'), 'pmd-contracts is mapped');
+    const packageOf = specifier => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+    const reached = new Map();
+    for (const [name, path] of sources) {
+        const entry = join(APP, path);
+        assert.ok(ts.sys.fileExists(entry), `${name} -> ${path} is on disk`);
+        for (const [specifier, from] of runtimeBareImports(entry)) {
+            if (workspace.has(packageOf(specifier)) && !reached.has(specifier)) reached.set(specifier, from);
+        }
+    }
+    // pmd-contracts' routes are built with http-contract: the case that held the bump.
+    assert.ok(reached.has('@singularity/http-contract'), [...reached.keys()].join(', '));
+    for (const [specifier, from] of reached) {
+        assert.ok(sources.has(specifier), `${from} imports ${specifier}, which ts-extension-resolver.mjs's SOURCES does not map to source`);
+    }
+});
+
+test('a mapped library loads a mapped dependency from source when its dist was never built', t => {
+    const f = fixture(t);
+    f.put('node_modules/@singularity/http-contract/package.json', { type: 'module', exports: { '.': './dist/index.js' } });
+    f.put('libs/pmd-shared/pmd-contracts/src/index.ts', "import { route } from '@singularity/http-contract'; export const value = route;");
+    f.put('libs/kit/http-contract/src/index.ts', "export { route } from './route';");
+    f.put('libs/kit/http-contract/src/route.ts', "export const route = 'http-contract-source';");
+    const result = f.run("import { value } from '@singularity/pmd-contracts'; console.log(value);");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'http-contract-source');
+});
