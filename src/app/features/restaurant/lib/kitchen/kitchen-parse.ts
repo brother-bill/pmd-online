@@ -219,9 +219,18 @@ export function parseKitchenIntent(raw: unknown): KitchenIntent | null {
             const x = int(raw['x'], 0, MAX_X);
             const y = int(raw['y'], 0, MAX_Y);
             if (d === null || x === null || y === null) return null;
-            if (raw['f'] === undefined) return { kind: 'mv', d, x, y };
-            const f = dir(raw['f']);
-            return f === null || f === 0 ? null : { kind: 'mv', d, x, y, f };
+            const intent: KitchenIntent & { kind: 'mv' } = { kind: 'mv', d, x, y };
+            if (raw['f'] !== undefined) {
+                const f = dir(raw['f']);
+                if (f === null || f === 0) return null;
+                intent.f = f;
+            }
+            // A sprint is a walk's (`r: 1`); a stop that claims one is malformed.
+            if (raw['r'] !== undefined) {
+                if (raw['r'] !== 1 || d === 0) return null;
+                intent.r = 1;
+            }
+            return intent;
         }
         case 'ia': {
             const c = cell(raw['c']);
@@ -383,6 +392,8 @@ export function parseCkHello(raw: unknown): CkHelloPayload | null {
     if (run !== undefined) out.run = run;
     if (s !== undefined) out.s = s;
     if (q !== undefined) out.q = q;
+    // A capability, not a promise: anything but 1 reads as an older build.
+    if (raw['sp'] === 1) out.sp = 1;
     return out;
 }
 
@@ -711,14 +722,17 @@ function parseChef(raw: unknown, cells: number): ChefState | null {
     const parked = flag(raw['parked']);
     const bonk = int(raw['bonk'], 0, MAX_SEQ);
     const stroke = optional(raw['stroke'], parseStroke);
+    // Sprinting is a walk's: present only as 1, and only on a moving chef.
+    const run = raw['run'] === undefined ? undefined : raw['run'] === 1 && move !== 0 ? 1 : null;
     if (
         peer === null || species === null || x === null || y === null || face === null ||
         move === null || held === null || work === null || parked === null || bonk === null ||
-        bad(stroke)
+        bad(stroke) || run === null
     ) {
         return null;
     }
     const chef: ChefState = { peer, species, x, y, face, move, held, work, parked, bonk };
+    if (run === 1) chef.run = 1;
     // A knife is only ever in the hand of a chef at a board.
     if (stroke !== undefined) {
         if (work < 0) return null;

@@ -16,6 +16,15 @@ import {
     stickStartFrames,
     waitChefRested,
 } from '../helpers/kitchen-input';
+import {
+    cellClientPoint,
+    chefPace,
+    kitchenGrid,
+    tap,
+    waitChefHolding,
+    walkerPace,
+    type ChefPace,
+} from '../helpers/kitchen-click';
 
 /**
  * Spinda's Café, door to door (doc 45 §8.4) — the café's ONE browser test.
@@ -52,6 +61,13 @@ import {
  * never served: the pause's *Leave* is what a player presses mid-day, and
  * it leaves through the same `departTo` the door does — the door's own walk
  * is `station-reach.ts`'s, not a browser's.
+ *
+ * - movement is the square's (owner 2026-11-26, movement parity): Sprint
+ *   (a real Shift, and a pad's Ⓑ) runs the walker at the Guild Grounds'
+ *   pace in the lobby and the chef at the walker's own ratio on shift; a
+ *   real mouse click on the chef's table walks the walker up to it and uses
+ *   it; on shift a real click on the steak crate walks the chef there and
+ *   takes a steak, and real taps put it on a counter and take it back.
  *
  * Nothing here moves on a timer: the chef is walked by `mv` intents and
  * judged by the machine's own tick (`chefStopped`); the service is waited
@@ -275,6 +291,79 @@ async function captureCafeLight(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight('follow'));
 }
 
+/** Where on the page the lobby's walk-up `key` stands (`__pmdTestApi.districtStations()`), for a real click. */
+async function lobbyStationPoint(page: Page, key: string): Promise<[number, number]> {
+    const point = await page.evaluate((want: string) => {
+        const api = (window as any).__pmdTestApi;
+        const station = api.districtStations()?.stations.find((s: { key: string }) => s.key === want);
+        return station ? api.worldClientPoint(station.x, station.y) : null;
+    }, key);
+    expect(point?.onCanvas, `the ${key} is on the canvas`).toBe(true);
+    return [point.x, point.y];
+}
+
+/**
+ * Movement parity on shift (owner 2026-11-26), day 1 of the Solo run.
+ *
+ * - Sprint: the chef's pace with a real Shift, and with the virtual pad's Ⓑ,
+ *   over the machine's own ticks, against its walk: the walker's ratio
+ *   (`chefSprintMult`).
+ * - Click: a real left click on the steak crate (day 1 cooks steak alone)
+ *   walks the chef across the kitchen and takes a steak, as E would there.
+ * - Tap: a real tap on a free counter puts it down, and a tap on that
+ *   counter takes it back.
+ */
+async function sprintAndClickOnShift(page: Page): Promise<void> {
+    const pace: Record<string, ChefPace> = {};
+    pace['keys walk'] = await chefPace(page, { keys: 'ArrowRight' }, false);
+    pace['keys sprint'] = await chefPace(page, { keys: 'ArrowLeft' }, true);
+    await installVirtualPad(page);
+    try {
+        pace['pad walk'] = await chefPace(page, { stick: 1 }, false);
+        pace['pad sprint'] = await chefPace(page, { stick: -1 }, true);
+    } finally {
+        await restoreVirtualPad(page);
+    }
+    console.log(`[cafe-sprint] chef units/tick: ${JSON.stringify(pace)}`);
+
+    const grid = await kitchenGrid(page);
+    const crate = grid.stations.find(s => s.kind === 'crate' && s.crate === 'steak');
+    expect(crate, "day 1's steak crate").toBeDefined();
+    const point = await cellClientPoint(page, grid, [crate!.c], 'the steak crate');
+    const before = (await cafe(page))!.chefs[0];
+    expect(before.held).toBe(-1);
+    await page.mouse.click(point.x, point.y);
+    await waitChefHolding(page, true, 'a click on the steak crate');
+    const took = (await cafe(page))!.chefs[0];
+    console.log(`[cafe-click] click walked the chef from (${before.x},${before.y}) to (${took.x},${took.y}) facing ${took.face}`);
+    expect(Math.hypot(took.x - before.x, took.y - before.y), 'the click walked the chef there').toBeGreaterThan(U);
+    expect(Math.max(Math.abs(Math.floor(took.x / U) - (crate!.c % grid.w)), Math.abs(Math.floor(took.y / U) - Math.floor(crate!.c / grid.w)))).toBeLessThanOrEqual(1);
+
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        const free = grid.stations.filter(s => s.kind === 'counter' && s.holds.length === 0).map(s => s.c);
+        const counter = await cellClientPoint(page, grid, free, 'a free counter', true);
+        await tap(cdp, counter);
+        await waitChefHolding(page, false, 'a tap on a free counter');
+        expect((await kitchenGrid(page)).stations.find(s => s.c === counter.cell)!.holds).toHaveLength(1);
+        await tap(cdp, counter);
+        await waitChefHolding(page, true, 'a tap on the counter with the steak on it');
+        expect((await kitchenGrid(page)).stations.find(s => s.c === counter.cell)!.holds).toHaveLength(0);
+    } finally {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+        await cdp.detach();
+    }
+
+    // The walker's ratio, on the machine's integer table (`chefMoveSpeed` × `chefSprintMult`).
+    for (const how of ['keys', 'pad']) {
+        expect.soft(pace[`${how} sprint`].sprinting, `${how}: the machine ran the chef`).toBe(true);
+        expect.soft(pace[`${how} walk`].sprinting, `${how}: a walk is a walk`).toBe(false);
+        expect.soft(pace[`${how} walk`].unitsPerTick, `${how}: the walk`).toBe(128);
+        expect.soft(pace[`${how} sprint`].unitsPerTick, `${how}: the sprint`).toBe(192);
+    }
+}
+
 async function click(button: Locator): Promise<void> {
     await expect(button).toBeVisible();
     await button.click();
@@ -293,6 +382,11 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.restaurant'));
         await enterNorth(page);
         await waitForPlayerControl(page, 30_000);
+        // The Guild Grounds' walk and sprint: the pace the café must match.
+        // A key held before the walker exists is never seen down: stand first.
+        await requirePlayerPos(page, 'the Guild Grounds');
+        await waitForPlayerControl(page, 30_000);
+        const grounds = { walk: await walkerPace(page, 'ArrowLeft', false), sprint: await walkerPace(page, 'ArrowRight', true) };
 
         // ── in through the door ──
         // Not awaited: the handler resolves after the transition it starts.
@@ -312,14 +406,21 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await expect(title).toBeHidden();
         await waitForPlayerControl(page, 30_000);
 
+        // ── the lobby moves like the grounds: the same walk and sprint, in body widths ──
+        const room = { walk: await walkerPace(page, 'ArrowRight', false), sprint: await walkerPace(page, 'ArrowLeft', true) };
+        console.log(`[cafe-sprint] walker: grounds ${JSON.stringify(grounds)}; café lobby ${JSON.stringify(room)}`);
+        expect(room.sprint.bodyWidthsPerSecond).toBeCloseTo(grounds.sprint.bodyWidthsPerSecond, 6);
+        expect(room.walk.bodyWidthsPerSecond).toBeCloseTo(grounds.walk.bodyWidthsPerSecond, 6);
+        expect(room.sprint.pxPerSecond / room.walk.pxPerSecond).toBeCloseTo(grounds.sprint.pxPerSecond / grounds.walk.pxPerSecond, 6);
+
         // ── Spinda's shift ──
         expect(await page.evaluate(
             (seconds: number) => (window as any).__pmdTestApi.restaurantTutorialSeconds(seconds),
             TUTORIAL_SECONDS,
         )).toBe(true);
-        await page.evaluate(() => {
-            void (window as any).__pmdTestApi.openDistrictStation('chef-table');
-        });
+        // A real click on the chef's table: the walker walks up to it, and it
+        // does what [E] does there (Spinda asks for a hand).
+        await page.mouse.click(...(await lobbyStationPoint(page, 'chef-table')));
         await readStory(page);
         await click(page.getByRole('button', { name: "Let's cook" }));
         // The doors are open: serving, or already on last orders on a slow box.
@@ -384,6 +485,7 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         // ── moving the chef with real keys and a pad (owner 2026-11-26) ──
         await expect.poll(async () => (await cafe(page))?.phase, { timeout: 15_000 }).toBe('service');
         await measureKitchenMovement(page);
+        await sprintAndClickOnShift(page);
         await captureCafeLight(page);
 
         // A real Escape, through Phaser's listener, is the solo pause (the

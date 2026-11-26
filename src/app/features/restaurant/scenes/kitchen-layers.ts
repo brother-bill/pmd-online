@@ -3,6 +3,7 @@ import type { KitchenGrid } from '../lib/kitchen/kitchen-grid';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { KitchenDir, KitchenIntent } from '../lib/kitchen/kitchen-protocol';
 import type { RestaurantLayout } from './restaurant-map';
+import type { KitchenPointer } from './input/kitchen-click-walk';
 
 /**
  * The layers the restaurant scene draws the kitchen in (doc 45 §4.1, §17),
@@ -66,6 +67,13 @@ export interface KitchenLayerContext {
     announceFacing: (name: string | null) => void;
     /** What a press would do there (`stations/prompts/`), for the compact bar; null = nothing. */
     announcePrompt: (prompt: string | null) => void;
+    /**
+     * What clicks and taps pressed (`input/kitchen-click-walk.ts`), and the
+     * station under the pointer: the stations layer's input driver drains
+     * it beside the keys, and its view outlines the hovered station. Absent
+     * where nothing points (a spec's context).
+     */
+    pointer?: KitchenPointer;
 }
 
 export interface KitchenLayer {

@@ -106,6 +106,10 @@ import type { CafeRoomMode } from './ambience/cafe-ambience';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FACING_IDLE, keyVector, moveDirFor, steerFacing, stickDirFor } from './kitchen-move-input';
 import type { FacingLatch } from './kitchen-move-input';
+import { KitchenClickControl } from './kitchen-click';
+import { TOUCH_PAD_ID } from './input/kitchen-bindings';
+import { HeldInputService } from '../../../core/services/input/held-input.service';
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { KitchenView } from './kitchen-view';
 import {
     peerSpriteVariant,
@@ -389,6 +393,17 @@ export class RestaurantScene extends DistrictScene {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
     private readonly kitchenSession = inject(RestaurantSessionService);
+    /** Sprint (`INPUT_ACTIONS.SPRINT`), read as the walker reads it: the player's binding, held. */
+    private readonly heldInput = inject(HeldInputService);
+    /**
+     * Click (or tap) to walk the chef and use a station during a service
+     * (`kitchen-click.ts`, owner 2026-11-26). Between services the café is a
+     * district, and the square's own click walk walks the walker.
+     */
+    private readonly clickControl = new KitchenClickControl(this, {
+        clickableKitchen: () => this.clickableKitchen(),
+        reducedMotion: () => prefersReducedMotion(),
+    });
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly tutorialCoach = inject(RestaurantTutorialCoachStore);
@@ -456,8 +471,8 @@ export class RestaurantScene extends DistrictScene {
     private pilot?: KitchenAutopilot;
     /** The room's light, following the service day (`room/cafe-daylight.ts`). */
     private daylight?: CafeDaylight;
-    /** The move and facing last handed to the kitchen: only a change is sent. */
-    private lastMove: { d: KitchenDir; face: KitchenDir } = { d: 0, face: 0 };
+    /** The move, facing and sprint last handed to the kitchen: only a change is sent. */
+    private lastMove: { d: KitchenDir; face: KitchenDir; run: boolean } = { d: 0, face: 0, run: false };
     /** The move filter's facing latch (`steerFacing`) and the stick's octant (`stickDirFor`). */
     private facing: FacingLatch = FACING_IDLE;
     private stickDir: KitchenDir = 0;
@@ -690,6 +705,7 @@ export class RestaurantScene extends DistrictScene {
     protected override async onDistrictReady(): Promise<void> {
         this.installStationInput();
         this.installMoveKeys();
+        this.clickControl.install();
         this.installPauseKey();
         // A hidden tab is the session's (§3.2): a party host hands off, solo
         // pauses — and a solo pause the day card or the menu holds stays held.
@@ -1330,12 +1346,40 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * No click to walk in the café (`DistrictScene.clickWalkEnabled`): a
-     * press on its canvas is the kitchen board's chop swipe, and between
-     * services the room is a counter's width across.
+     * Click to walk between services, as on every outdoor map (owner
+     * 2026-11-26: "it would be nice if movement controls are the same in the
+     * hub world and in the cafe"): the walker walks the lobby, and up to the
+     * chef's table, the records board or the door. During a service a press
+     * is the kitchen's instead (`kitchen-click.ts`): the chef, not the
+     * hidden walker, walks to it.
      */
-    protected override clickWalkEnabled(): boolean {
-        return false;
+    protected override clickWalkAllowed(): boolean {
+        return !this.kitchen && super.clickWalkAllowed();
+    }
+
+    /**
+     * The service on screen when a click or tap may walk its chef now: a
+     * seated chef, the lights up (never the 3-2-1, nor a closed day), no
+     * dialog or menu holding input, and not while the host's layout editor
+     * reads presses on the room (`planning/`).
+     */
+    private clickableKitchen(): KitchenLink | null {
+        const kitchen = this.kitchen;
+        if (!kitchen || kitchen.watching || kitchen.ended || this.departing) return null;
+        if (kitchen.state.phase === 'countdown') return null;
+        if (this.dialogBusy || this.isUiCaptured() || this.planning.draft() !== null) return null;
+        return kitchen;
+    }
+
+    /**
+     * Sprint held, as the walker reads it (`HubWorldPlayer`): Shift, B or a
+     * pad's Ⓑ by default, the player's own remap otherwise. Not the touch
+     * deck's B, which is the kitchen's Work button (`kitchen-bindings.ts`).
+     */
+    private sprintHeld(): boolean {
+        if (this.isUiCaptured()) return false;
+        const pad = activeGamepad();
+        return this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad?.id === TOUCH_PAD_ID ? null : pad);
     }
 
     // ─── the service ───
@@ -1522,6 +1566,7 @@ export class RestaurantScene extends DistrictScene {
             glance: () => this.hud.compact() && this.hud.glance(),
             announceFacing: name => this.hud.setFacing(name),
             announcePrompt: prompt => this.hud.setFacingPrompt(prompt),
+            pointer: this.clickControl.pointer,
         };
     }
 
@@ -2030,7 +2075,10 @@ export class RestaurantScene extends DistrictScene {
     private readMove(kitchen: KitchenLink): void {
         let dir: KitchenDir = 0;
         // A spectator has no chef to move, and a parked one's `mv` lands nowhere.
-        if (kitchen.watching) return;
+        if (kitchen.watching) {
+            this.clickControl.cancel();
+            return;
+        }
         const now = performance.now();
         let changedAt = now;
         if (!this.isUiCaptured() && this.moveKeys) {
@@ -2057,20 +2105,44 @@ export class RestaurantScene extends DistrictScene {
         } else {
             this.stickDir = 0;
         }
-        for (const layer of this.layers) dir = layer.filterMove?.(dir) ?? dir;
+        const sprint = this.sprintHeld();
+        // A key or the stick takes the chef back from a click walk at once;
+        // with neither held, the walk steers (`kitchen-click.ts`). Its
+        // directions are not keys, so the knife's ↑↓ filter leaves them be:
+        // a walk off a board lets go of the knife, as walking always does.
+        let clicked: ReturnType<KitchenClickControl['steer']> = null;
+        if (dir !== 0) this.clickControl.cancel();
+        else clicked = this.clickControl.steer(kitchen, sprint, now);
+        if (clicked?.kind === 'walk') dir = clicked.dir;
+        else for (const layer of this.layers) dir = layer.filterMove?.(dir) ?? dir;
+        if (clicked?.kind === 'stop' && clicked.face !== 0) {
+            // Arrived at a station: stop facing it. The press that uses it goes
+            // out after this, from the stations layer's input this frame.
+            this.facing = { ...FACING_IDLE, face: clicked.face };
+            this.sendMove(kitchen, 0, clicked.face, false);
+            return;
+        }
         const steer = steerFacing(this.facing, dir, changedAt, now, BALANCE.restaurant.diagonalFacingWindowMs);
         this.facing = steer.state;
-        // `mv` is superseded — only a CHANGE is worth a message (§3.3), and
-        // only this scene's own change: a bot's or the test API's `mv` holds
-        // until the keys say otherwise.
-        if ((dir === this.lastMove.d && steer.face === this.lastMove.face) || kitchen.ended) return;
-        this.lastMove = { d: dir, face: steer.face };
-        kitchen.move(dir, steer.face);
+        this.sendMove(kitchen, dir, steer.face, sprint && dir !== 0);
+    }
+
+    /**
+     * `mv` is superseded — only a CHANGE is worth a message (§3.3), and only
+     * this scene's own change: a bot's or the test API's `mv` holds until the
+     * keys say otherwise.
+     */
+    private sendMove(kitchen: KitchenLink, dir: KitchenDir, face: KitchenDir, run: boolean): void {
+        const last = this.lastMove;
+        if ((dir === last.d && face === last.face && run === last.run) || kitchen.ended) return;
+        this.lastMove = { d: dir, face, run };
+        kitchen.move(dir, face, run);
     }
 
     /** A new service (or none): nothing held, nothing latched. */
     private resetMoveFilter(): void {
-        this.lastMove = { d: 0, face: 0 };
+        this.clickControl.reset();
+        this.lastMove = { d: 0, face: 0, run: false };
         this.facing = FACING_IDLE;
         this.stickDir = 0;
         this.moveSource = 'keys';
@@ -2105,6 +2177,7 @@ export class RestaurantScene extends DistrictScene {
         this.detachAutopilot?.();
         this.detachAutopilot = undefined;
         this.closeDayCard();
+        this.clickControl.reset();
         kitchen.stop();
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
@@ -2200,6 +2273,38 @@ export class RestaurantScene extends DistrictScene {
             lost: state?.score.lost ?? 0,
             customers: state?.customers.length ?? 0,
         });
+    }
+
+    /**
+     * `__pmdTestApi.restaurantGrid()`: the live service's room as a click
+     * sees it (`kitchen-click.ts`), so a spec can put a real press on a
+     * station: the grid's width and height in cells, the room's cell size in
+     * world px, every station with its cell, kind, crate and what it holds,
+     * and where the click walk under way ends (-1 for none). Null with no
+     * service on screen.
+     */
+    debugRestaurantGrid(): {
+        w: number;
+        h: number;
+        cellPx: number;
+        stations: { c: number; kind: string; crate: string; holds: number[] }[];
+        walkGoal: number;
+    } | null {
+        const state = this.kitchen?.state;
+        if (!state) return null;
+        const grid = gridOf(state);
+        return {
+            w: grid.w,
+            h: grid.h,
+            cellPx: ROOM_CELL_PX,
+            stations: grid.stations.map((station, at) => ({
+                c: station.c,
+                kind: station.kind,
+                crate: station.crate,
+                holds: [...(state.cells[at]?.holds ?? [])],
+            })),
+            walkGoal: this.clickControl.goal,
+        };
     }
 
     /** `__pmdTestApi.restaurantIntent()`: untrusted input, parsed like a wire payload. */
@@ -2399,6 +2504,7 @@ export class RestaurantScene extends DistrictScene {
         this.zosmaSign = undefined;
         this.zosmaSignText = '';
         this.moveKeys = undefined;
+        this.clickControl.uninstall();
         super.onShutdown();
     }
 }

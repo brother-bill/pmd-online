@@ -49,6 +49,14 @@ export interface KitchenButtonsFrame {
     strokes?: readonly StrokeDir[];
     /** Wall clock, ms — a stroke's gap is measured on it. */
     nowMs?: number;
+    /** A click or tap used a station (`KitchenPointer.interact`): one Interact, at `aimAt`. */
+    pointerInteract?: boolean;
+    /**
+     * The station a click or tap is pressing (`KitchenPointer`), -1 or absent
+     * for none: the frame's presses aim THERE rather than at the faced cell,
+     * because the turn the walk stopped with lands a tick after them.
+     */
+    aimAt?: number;
 }
 
 export interface KitchenInputResult {
@@ -92,11 +100,12 @@ export class KitchenInputMachine {
         const intents: KitchenIntent[] = [];
         const chef = state.chefs[this.self];
         if (!chef) return { intents, reach: null, target: -1 };
-        const target = facingTarget(grid, chef);
+        const aimed = frame.aimAt ?? -1;
+        const target = aimed >= 0 ? aimed : facingTarget(grid, chef);
         const live = !frame.captured && !chef.parked && state.phase !== 'countdown' && state.phase !== 'ended';
 
         let reach: number | null = null;
-        if (live && (frame.interactKeyPresses > 0 || padEdge)) {
+        if (live && (frame.interactKeyPresses > 0 || padEdge || frame.pointerInteract === true)) {
             intents.push({ kind: 'ia', c: target });
             reach = target;
         }

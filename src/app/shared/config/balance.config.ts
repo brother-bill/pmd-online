@@ -5413,6 +5413,17 @@ export const BALANCE = {
         chefSpeedStraight: CAFE_WALK_UNITS_PER_TICK,
         chefSpeedDiagonal: Math.floor(CAFE_WALK_UNITS_PER_TICK * Math.SQRT1_2),
         /**
+         * A sprinting chef's pace over the walk, DERIVED from the district
+         * walker's own sprint (`walkerRunPxPerSecond / walkerWalkPxPerSecond`,
+         * 1.5), so Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ) moves a
+         * chef exactly as it moves the walker in the square (owner
+         * 2026-11-26, movement parity). A sprinting chef covers that distance
+         * in two half-steps a tick (`moveChefs`), each no longer than a
+         * Running Shoes walk step, so every collision rule written for a
+         * walking step (the gap window, the lane slip) still holds.
+         */
+        chefSprintMult: WALKER_RUN_PX_PER_SECOND / WALKER_WALK_PX_PER_SECOND,
+        /**
          * Half the chef's collision box, units. 64 (an 8 px body in a 16 px
          * cell) lets a body up to 64 off-centre still fit a one-cell gap: a
          * window 129 units wide. That is more than a diagonal tick of travel

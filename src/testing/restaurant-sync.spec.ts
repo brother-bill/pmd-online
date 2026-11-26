@@ -109,6 +109,64 @@ describe('restaurant sync — loss and reordering (§3.4, §3.5)', () => {
     });
 });
 
+describe('restaurant sync — a sprint (`mv.r`, owner 2026-11-26)', () => {
+    /** A chef that sprints right, then left, then stands, on the service's own ticks. */
+    const sprinter = (): ((session: KitchenSession) => void) => session => {
+        const tick = session.current()?.tick ?? 0;
+        if (tick < 60) session.move(3, 3, true);
+        else if (tick < 100) session.move(7, 7, true);
+        else session.move(0);
+    };
+    const sprints = (frames: readonly CkFramePayload[]) =>
+        frames.flatMap(frame => frame.in).filter(i => !isHostInput(i) && i.i.kind === 'mv' && i.i.r === 1).length;
+
+    it('in a room where everyone reads it, a guest\'s sprint reaches the frames and every client agrees', () => {
+        const room = new FakeKitchenRoom({ seed: 3, latencyMs: [30, 60] });
+        const rig = new SyncRig(room);
+        const start = setup(10);
+        rig.add('aaa', { setup: start, hostId: 'aaa' });
+        rig.add('bbb', { setup: start, hostId: 'aaa' }, sprinter());
+        rig.add('ccc', { setup: start, hostId: 'aaa' });
+        const ids = ['aaa', 'bbb', 'ccc'];
+        expect(rig.runUntil(() => (rig.session('aaa').current()?.tick ?? 0) >= 140 && rig.session('bbb').pending === 0, 30_000)).toBe(true);
+        expect(rig.session('bbb').sprintRoom()).toBe(true);
+        const frames = room.framesBy.get('aaa')!;
+        expect(sprints(frames)).toBeGreaterThan(0);
+        expect(rig.runUntil(ended(rig, ids), 20_000 + CLOSING_MS)).toBe(true);
+        const [a, b, c] = hashes(rig, ids);
+        expect([b, c]).toEqual([a, a]);
+        expect(replay(start, room.framesBy.get('aaa')!)).toBe(a);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+    });
+
+    it('with an older build in the room (its hello says nothing of sprints), no frame carries one, and nobody desyncs', () => {
+        const room = new FakeKitchenRoom({ seed: 4, latencyMs: [30, 60] });
+        // `ccc` is an older client: its hellos go out without `sp`.
+        const post = room.post.bind(room);
+        room.post = (from: string, message: KitchenMessage, to?: string) => {
+            if (from === 'ccc' && message.a === 'ckHello') {
+                const { sp: _sprint, ...older } = message.p;
+                return post(from, { a: 'ckHello', p: older }, to);
+            }
+            return post(from, message, to);
+        };
+        const rig = new SyncRig(room);
+        const start = setup(10);
+        rig.add('aaa', { setup: start, hostId: 'aaa' });
+        rig.add('bbb', { setup: start, hostId: 'aaa' }, sprinter());
+        rig.add('ccc', { setup: start, hostId: 'aaa' });
+        const ids = ['aaa', 'bbb', 'ccc'];
+        expect(rig.runUntil(() => (rig.session('aaa').current()?.tick ?? 0) >= 140 && rig.session('bbb').pending === 0, 30_000)).toBe(true);
+        expect(rig.session('aaa').sprintRoom()).toBe(false);
+        expect(rig.session('bbb').sprintRoom()).toBe(false);
+        expect(rig.runUntil(ended(rig, ids), 20_000 + CLOSING_MS)).toBe(true);
+        expect(sprints(room.framesBy.get('aaa')!)).toBe(0);
+        const [a, b, c] = hashes(rig, ids);
+        expect([b, c]).toEqual([a, a]);
+        for (const id of ids) expect(rig.session(id).stats().desyncs).toBe(0);
+    });
+});
+
 describe('restaurant sync — hosts (§3.6)', () => {
     it('the host leaves at tick 1200: the next-lowest continues, says so, and no applied intent is lost', () => {
         const room = new FakeKitchenRoom({ seed: 2, drop: { ckIntent: 0.2, ckFrame: 0.1 } });

@@ -1,0 +1,222 @@
+import { describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { gridOf, initKitchen, stepKitchen } from '../lib/kitchen/kitchen-machine';
+import type { KitchenState } from '../lib/kitchen/kitchen-machine';
+import type { KitchenIntent } from '../lib/kitchen/kitchen-protocol';
+import { KitchenClickControl } from './kitchen-click';
+import type { KitchenLink } from './kitchen-link';
+
+/**
+ * The café scene's click and tap during a service (`kitchen-click.ts`), on a
+ * stand-in scene and service: a real press through the scene's input event,
+ * steered to its end over the real machine, and what it hands the stations
+ * layer (`KitchenPointer`). The path and the steering themselves are
+ * `input/kitchen-click-walk.spec.ts`'s.
+ *
+ * The Diner (`blueprints/diner.json`): the apple crate on (1,1), the boards
+ * (13,1)/(14,1). Cells are 16 room px.
+ */
+
+const U = BALANCE.restaurant.cellUnits;
+const W = 24;
+const at = (x: number, y: number) => y * W + x;
+/** The room px a press lands on for cell (x, y): its middle. */
+const px = (x: number, y: number) => ({ x: x * 16 + 8, y: y * 16 + 8 });
+
+type Handler = (pointer: unknown, over?: unknown[]) => void;
+
+function fakeScene() {
+    const handlers = new Map<string, Handler[]>();
+    const canvas = { addEventListener: () => undefined };
+    const marker = {
+        setDepth: () => marker,
+        fillStyle: () => marker,
+        fillEllipse: () => marker,
+        lineStyle: () => marker,
+        strokeEllipse: () => marker,
+        setPosition: vi.fn(() => marker),
+        destroy: vi.fn(),
+    };
+    const scene = {
+        game: { canvas },
+        input: {
+            on: (event: string, handler: Handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
+            off: (event: string, handler: Handler) => handlers.set(event, (handlers.get(event) ?? []).filter(h => h !== handler)),
+            setDefaultCursor: vi.fn(),
+        },
+        cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } },
+        add: { graphics: vi.fn(() => marker) },
+        tweens: { add: vi.fn(), killTweensOf: vi.fn() },
+    };
+    const fire = (event: string, pointer: object, over: unknown[] = []) => {
+        for (const handler of handlers.get(event) ?? []) handler({ button: 0, downElement: canvas, ...pointer }, over);
+    };
+    return { scene, fire, marker, handlers };
+}
+
+function kitchenAt(x: number, y: number, face = 5): KitchenState {
+    const s = initKitchen({
+        seed: 7,
+        blueprintId: 'diner',
+        menu: ['apple_slices', 'oran_stew', 'sitrus_sizzle'],
+        chefs: [{ peer: 'me', species: '0025' }],
+        countdownSeconds: 0,
+    });
+    s.schedule = [];
+    s.chefs[0].x = x * U + U / 2;
+    s.chefs[0].y = y * U + U / 2;
+    s.chefs[0].face = face as KitchenState['chefs'][0]['face'];
+    return s;
+}
+
+/** A stand-in for the live service: the machine stepped by what the scene would send. */
+function fakeLink(start: KitchenState) {
+    let state = start;
+    let q = 0;
+    const link = {
+        get state() {
+            return state;
+        },
+        ownChef: () => ({ x: state.chefs[0].x, y: state.chefs[0].y }),
+    } as unknown as KitchenLink;
+    const apply = (intents: KitchenIntent[]) => {
+        state = stepKitchen(state, intents.map(i => ({ c: 0, q: ++q, i })));
+    };
+    return { link, apply, get state() { return state; } };
+}
+
+function mount(start: KitchenState, live = true) {
+    const { scene, fire, marker, handlers } = fakeScene();
+    const service = fakeLink(start);
+    let clickable = live;
+    const control = new KitchenClickControl(scene as unknown as Phaser.Scene, {
+        clickableKitchen: () => (clickable ? service.link : null),
+        reducedMotion: () => true,
+    });
+    control.install();
+    return { control, fire, marker, handlers, scene, service, setClickable: (on: boolean) => (clickable = on) };
+}
+
+/** Steer to the end as the scene's move read does, one machine tick a frame. Returns the last step. */
+function steerOut(control: KitchenClickControl, service: ReturnType<typeof fakeLink>) {
+    let held = 0;
+    for (let frame = 0; frame < 400; frame++) {
+        const step = control.steer(service.link, false, frame * 50);
+        if (!step) return null;
+        if (step.kind === 'stop') {
+            service.apply([step.face !== 0 ? { kind: 'mv', d: 0, x: 0, y: 0, f: step.face } : { kind: 'mv', d: 0, x: 0, y: 0 }]);
+            return step;
+        }
+        if (step.dir !== held) {
+            held = step.dir;
+            service.apply([{ kind: 'mv', d: step.dir, x: 0, y: 0 }]);
+        } else {
+            service.apply([]);
+        }
+    }
+    throw new Error('never arrived');
+}
+
+describe('KitchenClickControl', () => {
+    it('a left click on the apple crate walks there, stops facing it, and hands the stations layer one Interact at it', () => {
+        const { control, fire, service } = mount(kitchenAt(10, 3));
+        fire('pointerdown', px(1, 1));
+        expect(control.walking).toBe(true);
+        fire('pointerup', px(1, 1));
+        const end = steerOut(control, service);
+        expect(end).toEqual({ kind: 'stop', face: 1 });
+        expect(service.state.chefs[0].face).toBe(1);
+        expect(control.pointer.take()).toEqual({ interact: true, workPresses: 0, workHeld: false, aimAt: at(1, 1) });
+    });
+
+    it('a tap walks the floor, with the gold ring on the spot until the chef is there', () => {
+        const { control, fire, service, marker, scene } = mount(kitchenAt(10, 3));
+        fire('pointerdown', { ...px(4, 3), wasTouch: true });
+        expect(control.goal).toBe(at(4, 3));
+        expect(scene.add.graphics).toHaveBeenCalledTimes(1);
+        expect(marker.setPosition).toHaveBeenCalledWith(4 * 16 + 8, expect.any(Number));
+        expect(steerOut(control, service)).toEqual({ kind: 'stop', face: 0 });
+        expect(marker.destroy).toHaveBeenCalled();
+        expect(Math.floor(service.state.chefs[0].x / U)).toBe(4);
+        // A floor walk presses nothing.
+        expect(control.pointer.take().aimAt).toBe(-1);
+    });
+
+    it('a press still held on a board with work on it, when the chef gets there, is Work held until it goes up', () => {
+        const start = kitchenAt(10, 3);
+        const grid = gridOf(start);
+        const id = start.nextId++;
+        start.items[id] = { id, kind: 'ing', itemId: 'apple_red', via: [], progress: 0 };
+        start.cells[grid.stationAt[at(13, 1)]].holds = [id];
+        const { control, fire, service } = mount(start);
+        fire('pointerdown', px(13, 1));
+        expect(steerOut(control, service)).toEqual({ kind: 'stop', face: 1 });
+        expect(control.pointer.take()).toEqual({ interact: false, workPresses: 1, workHeld: true, aimAt: at(13, 1) });
+        expect(control.pointer.take()).toMatchObject({ workPresses: 0, workHeld: true, aimAt: at(13, 1) });
+        fire('pointerup', px(13, 1));
+        expect(control.pointer.take()).toMatchObject({ workHeld: false });
+    });
+
+    it('a press on the board the knife is gripped at is a Work press, never a walk', () => {
+        const { control, fire } = mount(kitchenAt(13, 2, 1));
+        control.pointer.gripCell = at(13, 1);
+        fire('pointerdown', px(13, 1));
+        expect(control.walking).toBe(false);
+        expect(control.pointer.take()).toMatchObject({ interact: false, workPresses: 1, workHeld: true, aimAt: at(13, 1) });
+    });
+
+    it('a station already in reach is used at once, with only the turn', () => {
+        const { control, fire, service } = mount(kitchenAt(1, 2, 3));
+        fire('pointerdown', px(1, 1));
+        expect(control.steer(service.link, false, 0)).toEqual({ kind: 'stop', face: 1 });
+        expect(control.pointer.take().interact).toBe(true);
+    });
+
+    it('a second press retargets; a cancel (a key, the stick) drops the walk and its ring', () => {
+        const { control, fire, marker } = mount(kitchenAt(10, 3));
+        fire('pointerdown', px(4, 3));
+        fire('pointerdown', px(18, 3));
+        expect(control.goal).toBe(at(18, 3));
+        control.cancel();
+        expect(control.walking).toBe(false);
+        expect(marker.destroy).toHaveBeenCalled();
+    });
+
+    it('refuses a press while the service takes none (a dialog, the countdown, watching), and drops a walk it was on', () => {
+        const { control, fire, service, setClickable } = mount(kitchenAt(10, 3));
+        setClickable(false);
+        fire('pointerdown', px(4, 3));
+        expect(control.walking).toBe(false);
+        setClickable(true);
+        fire('pointerdown', px(4, 3));
+        setClickable(false);
+        expect(control.steer(service.link, false, 0)).toBeNull();
+        expect(control.walking).toBe(false);
+    });
+
+    it('leaves a press that is not the canvas\'s alone (the HUD, the deck, a drawn button)', () => {
+        const { control, fire } = mount(kitchenAt(10, 3));
+        fire('pointerdown', { ...px(4, 3), downElement: {} });
+        fire('pointerdown', px(4, 3), [{}]);
+        fire('pointerdown', { ...px(4, 3), button: 1 });
+        expect(control.walking).toBe(false);
+    });
+
+    it('the mouse over a station outlines it and shows the pointing hand; a finger does not hover', () => {
+        const { control, fire, scene } = mount(kitchenAt(10, 3));
+        fire('pointermove', px(1, 1));
+        expect(control.pointer.hover).toBe(at(1, 1));
+        expect(scene.input.setDefaultCursor).toHaveBeenLastCalledWith('pointer');
+        fire('pointermove', px(10, 3));
+        expect(control.pointer.hover).toBe(-1);
+        expect(scene.input.setDefaultCursor).toHaveBeenLastCalledWith('');
+        fire('pointermove', { ...px(1, 1), wasTouch: true });
+        expect(control.pointer.hover).toBe(-1);
+    });
+
+    it('uninstall takes its listeners off the scene', () => {
+        const { control, handlers } = mount(kitchenAt(10, 3));
+        control.uninstall();
+        for (const event of ['pointerdown', 'pointermove', 'pointerup', 'pointerupoutside']) expect(handlers.get(event)).toEqual([]);
+    });
+});

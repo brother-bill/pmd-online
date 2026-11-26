@@ -21,7 +21,7 @@ import type { Page } from '@playwright/test';
 
 interface ProbeWindow {
     __kitchenProbe?: KitchenProbe;
-    __kitchenPad?: { axes: number[]; restore(): void };
+    __kitchenPad?: { axes: number[]; buttons: { pressed: boolean; touched: boolean; value: number }[]; restore(): void };
     __pmdTestApi: {
         playerPos(): { x: number; y: number } | null;
         restaurantState(): { self: number; chefs: { move: number; face: number }[] } | null;
@@ -234,7 +234,8 @@ export async function diagonalReleaseFacing(
 
 /**
  * A virtual pad: `navigator.getGamepads()` answers one connected,
- * standard-mapping pad whose left stick the test moves. `restoreVirtualPad`
+ * standard-mapping pad whose left stick and buttons the test moves
+ * (`kitchen-click.ts` holds its Ⓑ for a sprint). `restoreVirtualPad`
  * puts the browser's own back.
  */
 export async function installVirtualPad(page: Page): Promise<void> {
@@ -252,6 +253,7 @@ export async function installVirtualPad(page: Page): Promise<void> {
         });
         w.__kitchenPad = {
             axes,
+            buttons,
             restore: () => {
                 if (own) Object.defineProperty(navigator, 'getGamepads', own);
                 else delete (navigator as unknown as Record<string, unknown>)['getGamepads'];

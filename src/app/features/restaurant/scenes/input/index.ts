@@ -8,6 +8,7 @@ import { KitchenInputMachine } from './kitchen-input';
 import type { KitchenInputResult } from './kitchen-input';
 import { WorkInputReader, moveWhileGripping, readWorkMode } from './work';
 import type { WorkMode } from './work';
+import type { KitchenPointer } from './kitchen-click-walk';
 
 /**
  * The `input/` half of R4 (doc 45 §6.1): the keyboard and the pad, read into
@@ -49,6 +50,8 @@ export class KitchenInputDriver {
         private readonly captured: () => boolean,
         gridW: number,
         mode: WorkMode = readWorkMode(),
+        /** What clicks and taps pressed (`kitchen-click-walk.ts`), drained beside the keys. */
+        private readonly pointer?: KitchenPointer,
     ) {
         this.machine = new KitchenInputMachine(self, mode);
         const keyboard = scene.input.keyboard;
@@ -77,21 +80,25 @@ export class KitchenInputDriver {
         const gamepad = activeGamepad();
         const pad = readKitchenPad(gamepad);
         const work = this.work.read(gamepad);
+        const clicked = this.pointer?.take() ?? { interact: false, workPresses: 0, workHeld: false, aimAt: -1 };
         const result = this.machine.step(
             {
                 interactKeyPresses: this.interactPresses,
                 interactPad: pad.interact,
-                workKey: this.workKey?.isDown ?? false,
+                workKey: (this.workKey?.isDown ?? false) || clicked.workHeld,
                 workPad: pad.work,
                 captured: this.captured(),
-                workPresses: work.workPresses,
+                workPresses: work.workPresses + clicked.workPresses,
                 strokes: work.strokes,
                 nowMs: work.nowMs,
+                pointerInteract: clicked.interact,
+                aimAt: clicked.aimAt,
             },
             state,
             grid,
         );
         this.interactPresses = 0;
+        if (this.pointer) this.pointer.gripCell = this.machine.gripCell();
         for (const intent of result.intents) this.submit(intent);
         return result;
     }

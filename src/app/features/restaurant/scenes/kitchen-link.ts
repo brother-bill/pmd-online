@@ -137,9 +137,22 @@ export class KitchenLink {
         return this.live ? this.service.stats() : this.finalStats;
     }
 
-    /** The held direction, and the facing beside it, when either changes (`mv` is superseded, §3.3). */
-    move(d: KitchenDir, face: KitchenDir = d): void {
-        if (this.live) this.service.move(d, face);
+    /** The held direction, the facing beside it and whether Sprint is held, when any changes (`mv` is superseded, §3.3). */
+    move(d: KitchenDir, face: KitchenDir = d, sprint = false): void {
+        if (this.live) this.service.move(d, face, sprint);
+    }
+
+    /**
+     * Where the local chef will stand once its sent moves land, machine units
+     * (the session's own-chef prediction, §3.5): what a click walk steers
+     * from. Null while watching.
+     */
+    ownChef(): { x: number; y: number } | null {
+        if (!this.live) {
+            const chef = this.finalState?.chefs[this.finalSelf];
+            return chef ? { x: chef.x, y: chef.y } : null;
+        }
+        return this.service.ownChef();
     }
 
     /** One of the local chef's intents, as a press would. */

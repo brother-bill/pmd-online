@@ -51,7 +51,11 @@ export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
  *   2026-11-26). Absent, the chef faces `d`, and a stop keeps its facing. A
  *   stop carries `f` too, because `mv` is superseded: a turn to the key
  *   still held and the stop right after it can share a tick, and only the
- *   stop survives to say which way the chef was left facing.
+ *   stop survives to say which way the chef was left facing. `r: 1` while
+ *   the walk is a SPRINT (owner 2026-11-26: the hub's Sprint, at the
+ *   walker's own ratio, `chefSprintMult`); a stop never carries it. An
+ *   older build's parser drops the field, so the host sends it only into a
+ *   room where every client said it reads it (`CkHelloPayload.sp`).
  * - `ia` is reliable and deduplicated: the cell the player FACED when they
  *   pressed, so a press made a cell ahead of the host's view still hits what
  *   was aimed at. Applied only within reach of the authoritative position.
@@ -66,7 +70,7 @@ export type KitchenDir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
  *   its own kind rather than a field on `wk`.
  */
 export type KitchenIntent =
-    | { kind: 'mv'; d: KitchenDir; x: number; y: number; f?: KitchenDir }
+    | { kind: 'mv'; d: KitchenDir; x: number; y: number; f?: KitchenDir; r?: 1 }
     | { kind: 'ia'; c: number }
     | { kind: 'wk'; on: 0 | 1 | 2; c: number }
     | { kind: 'st'; c: number; d: 1 | 5; g: number };
@@ -198,6 +202,13 @@ export interface CkHelloPayload {
     s?: number;
     /** Its own last intent seq (for re-anchoring, doc 39 §2.7). */
     q?: number;
+    /**
+     * 1: this client's machine reads `mv.r` (a sprinting chef, 2026-11-26).
+     * An older build sends no `sp`, and while one is in the room nobody's
+     * `r` reaches a frame: its reducer would walk a chef every other client
+     * sprints, and desync.
+     */
+    sp?: 1;
 }
 
 /** `ckBye` — leaving the room. */
