@@ -2118,3 +2118,109 @@ pictures and the measures are in `records/handoffs/camp-3d-look/fidelity.md`.
   `camp-3d-scene.spec.ts` unchanged). The ground's fragment takes one more
   noise tap near the lens on every tier, and the foliage rim a dot product
   and a divide. The chunk spec stays under its 175 KB cap.
+
+### 14.12 Each camp's look rows under the shared rig and grade (#4819, 2026-11-26)
+
+The sibling of §14.11 for each biome's own rows (`camp-biome.config.ts`,
+`look.times`): the light tuned so a camp's models, ground and sprites read
+as one place at day, golden hour and night. Judged by numbers, not
+pictures (owner, 2026-11-26). `camp-3d-look-rows.spec.ts` computes them
+and holds them. Two High day frames were taken after, the Canyon's and the
+Garden's (the two camps whose rows changed most), into
+`records/captures/camp-3d-look-rows/`; no before set.
+
+**How it is measured.** Nothing renders. As the night's floor does
+(§14 above, `camp-3d-look.spec.ts`), each surface is three's Lambert from
+the look's real lights, through ACES at the row's exposure and its grade,
+its luminance encoded (0–255):
+
+- the **ground**: the lawn's albedo (grassA and grassB mixed), facing up,
+  taking the whole key;
+- a **model**: the mean albedo of the camp's own `CAMP_SCENERY` models
+  (the material audit's sRGB luminance, piece by piece), lit as a round
+  model seen from the camera at its start (the fill by its visible face's
+  mean normal, the key by `cardPhase`);
+- a **sprite**: the same gray, lit as `cardLight` lights a billboard (the
+  card's normal leaned up 0.6, the key by the same phase).
+
+The hour moves the whole picture; the **relation** is what has to hold.
+The table's "drift" is ln(model ÷ ground) at golden hour and at night
+against the day's, in percent (and the same for the sprite). The Forest is
+the reference (#4852's pass): its sprites fall 10.5% by night, so the band
+is 12% for every camp.
+
+**What was wrong.** A bright floor sits in ACES's shoulder by day and hardly
+darkens by night, while the models stand in its toe and fall with the
+light. So on the Garden, the Cliff and the Canyon, which all carried the
+Forest's day and night rows (the Garden all three), the models dropped 15
+to 20% further behind the ground by night than by day. The Snow's field
+did the same (−12.6%). The Spring went the other way at golden hour: the
+Forest's orange sun darkens a blue-green lawn more than its models, which
+stood out of it by 13%. By day the bright lawns lost a fifth of their
+color in the shoulder (saturation 0.79 to 0.81 of their own, the Forest
+0.92), and under the moon the Canyon's straw kept 0.43 of its color.
+
+| camp | exposure, day / golden / night | lawn by day (0–255) | drift at golden, model / sprite | drift at night, model / sprite | lawn's color, day / night | house at night |
+|---|---|---|---|---|---|---|
+| Forest | 1.0 / 1.12 / 1.25 (unchanged) | 172.8 | +6.0 / +7.7 | −8.5 / −10.5 | 0.92 / 0.75 | 63.4 |
+| Cave Stop | unchanged | 165.0 | +7.6 / +9.2 → +6.4 / +9.0 | −2.8 / −6.9 → −3.9 / −7.1 | 0.88 / 0.88 | 63.3 |
+| Spring | unchanged | 155.9 | +10.3 / **+13.3** → +5.9 / +9.6 | +2.4 / −2.7 → +1.0 / −2.9 | 0.95 / 1.29 | 63.9 |
+| Snow | 0.82 → **0.78** / 0.92 / 1.2 | 205.8 → 203.3 | −2.5 / −0.1 → −0.4 / +1.9 | **−12.6** / **−12.2** → −10.5 / −10.2 | (white) | 62.6 |
+| Garden | 1.0 → **0.9** / 1.12 / 1.25 → **1.3** | 192.2 → 186.1 | 0.0 / +1.9 → +5.5 / +7.3 | **−14.7** / **−16.5** → −4.2 / −9.1 | 0.80 → 0.84 / 0.65 → 0.63 | 63.4 → 66.0 |
+| Cliff | 1.0 → **0.9** / 1.12 / 1.25 → **1.3** | 198.2 → 192.4 | −2.4 / +0.1 → +1.1 / +4.7 | **−15.0** / **−16.3** → −7.0 / −9.9 | 0.79 → 0.84 / 0.63 → 0.62 | 63.3 → 65.9 |
+| Canyon | 1.0 → **0.86** / 1.12 / 1.25 → **1.3** | 202.1 → 194.2 | −2.5 / −0.8 → +5.2 / +7.1 | **−18.3** / **−19.8** → −4.8 / −9.5 | 0.81 → 0.88 / **0.43** → 0.52 | 63.3 → 67.7 |
+
+Bold is outside the spec's bands (12% of drift, a lawn under 200 with over
+0.82 of its color by day and at least half under the moon). The house is
+the night's floor model (mid-gray roof and darkest wall, 60–90).
+
+**What changed, camp by camp.**
+
+- **Garden** (its own rows now, the Forest's golden hour kept): day
+  exposure 0.9 and a green bounce off the lawn (`hemiGround` 0x8a8c58 for
+  the Forest's brown 0x9a8560); night exposure 1.3 and a moonlit lawn's
+  bounce (0x5a6c7a).
+- **Cliff:** day exposure 0.9 and a sand-and-lawn bounce (0xa29470); night
+  exposure 1.3 and bounce 0x60687a. Its grades unchanged.
+- **Canyon:** day exposure 0.86 (the brightest floor) and a sandstone
+  bounce (0xa8885c); at night exposure 1.3, a less blue moon (0xaab8f4)
+  and sky (0x7488c4) over a warm dusty bounce (0x6c6a7a), and the night's
+  grade saturation 0.88 → 0.96, so the straw keeps its color. The moonlight on
+  the ground is still 2.5 times as blue as red (the Forest's 3.2, the
+  spec's floor 1.5).
+- **Snow:** day exposure 0.82 → 0.78, nothing else. Its night has no
+  room: a brighter bounce or exposure takes its dusk past three quarters of
+  golden hour's light (`camp-3d-biome.spec.ts`), and trading sky for bounce
+  or moon for fill darkens the models faster than the field in the toe.
+  Holding the day lower is the lever left, and it keeps more of the
+  field's shading, which is what its exposure was for.
+- **Spring:** golden sun 0xffad62 → 0xffc286 (a paler gold, the mist's),
+  and the day's bounce 0x4e6a5c → 0x5c7a68.
+- **Cave Stop:** the day's bounce 0x6e6a58 → 0x7a7660 (a little lighter,
+  still darker than the Forest's). It was in band; this evens its golden
+  hour against its day.
+- **Forest:** unchanged, the reference (`look.times` is still
+  `CAMP_3D.look.times`, held by the spec).
+
+**Measured, not changed.**
+
+- **By day the three bright camps' models stand a little darker against
+  their ground** (model ÷ ground: Garden 0.299 → 0.283, Cliff 0.389 →
+  0.376, Canyon 0.293 → 0.271), the price of a lawn that keeps its
+  color. All three stay at or above the Forest's 0.285.
+- **The night's floor** holds everywhere (every house 62.6 to 67.7; the
+  three opened nights rose 2.6 to 4.4). Dusk stays deeper than the night
+  by more than 3 and under three quarters of golden hour's light in every
+  camp.
+- **Fog:** §14.11's reading stands: the fog reaches the models only from
+  the farthest zoom on Low and the software row, and there it fogs models
+  and plants alike. No row's fog changed.
+- **Rim:** no row's rim changed. Since #4852 the rim follows the key and
+  its shadow, so it moves with the sun and moon these rows set; the numbers
+  above are surface means, which the rim, a silhouette's edge, does not
+  reach.
+- **Cost:** none. Every change is a uniform or a light's value; no draw,
+  program or pass.
+- `camp-3d-look-recorded.json` was re-recorded: the Forest is bit for bit
+  the same, and in each other camp only the keys its rows set moved, with
+  `meanLight`, which follows them.
