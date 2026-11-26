@@ -23,7 +23,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  *   standable from the arrival.
  *
  * Coordinates are the native painting's px (the review captures and the
- * `--overlay` SVGs are in `docs/handoffs/home-zones-forests/`). A re-cut map
+ * `--overlay` SVGs are in `records/handoffs/home-zones-forests/`). A re-cut map
  * that moves a hazard re-picks its point here, with the painting open.
  */
 

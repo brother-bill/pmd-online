@@ -1,7 +1,7 @@
 /**
  * Audit every shipped 3D model's material response, albedo and texel
  * density against the room and camp surfaces around it (#4819's look
- * review, `docs/review/3d-look/model-materials.md`).
+ * review, `docs/implementation/3d-look/model-materials.md`).
  *
  * For every `status: 'shipped'` row of `MODEL_REGISTRY`, at each tier the
  * CDN's `models/manifest.json` lists for it, it reads:
@@ -57,8 +57,8 @@ import { CELL_PX } from '../src/app/shared/lib/home-draw/furniture-draw.ts';
 
 const CDN = 'https://assets.tahatime.com';
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const REVIEW_FILE = join(APP_ROOT, 'docs/review/3d-look/model-materials.md');
-export const REVIEW_JSON = join(APP_ROOT, 'docs/review/3d-look/model-materials.json');
+export const REVIEW_FILE = join(APP_ROOT, 'docs/implementation/3d-look/model-materials.md');
+export const REVIEW_JSON = join(APP_ROOT, 'docs/implementation/3d-look/model-materials.json');
 /** The review file's generated section sits between these two lines; the reading around it is hand-written. */
 export const TABLE_BEGIN = '<!-- measure:model-materials:begin -->';
 export const TABLE_END = '<!-- measure:model-materials:end -->';

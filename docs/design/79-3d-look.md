@@ -157,7 +157,7 @@ flat-piece probe found on 2026-11-23 that it does not draw its frames in
 time under SwiftShader.
 
 The captures are pairs, shipped on the left and switched on the right:
-`docs/review/3d-look/diagnosis/<view>-<preset>-<time>-<switch>-<state>.jpg`.
+`records/review/3d-look/diagnosis/<view>-<preset>-<time>-<switch>-<state>.jpg`.
 
 ### As shipped
 
@@ -395,7 +395,7 @@ room's renderer (`Home3dScene`) now stands on `StageLightRig` through
   same rise on a mid floor, and less on a light one, which the old pipeline
   lit until it went white.
 
-**What it did to the numbers** (`docs/review/3d-look/room-rig/`, shipped
+**What it did to the numbers** (`records/review/3d-look/room-rig/`, shipped
 captures only, `PROBE_PLAN=shipped`; `results-before.json` is `main` at
 be8aed79f). The crate's L/ring in the house moved from 0.77–0.82 to
 0.63–0.67, toward the camp's 0.31: the dark models now sit in the curve's toe,
@@ -419,7 +419,7 @@ The chunk crossed its cap: 174,791 B → 175,919 B, and `HOME_3D.maxGzipBytes` i
 Added by automated job 6942 (2026-11-25), a sibling ticket of #4819. Rank 5
 asked whether the glTF models answer the light the way the Lambert surfaces
 around them do. It is settled with the material audit's census
-(`docs/review/3d-look/model-materials.md`) and the `modelMaterials` switch
+(`docs/implementation/3d-look/model-materials.md`) and the `modelMaterials` switch
 above.
 
 **The rule: matte, at load.** `PmdModelLibrary` puts every model through
@@ -482,7 +482,7 @@ value. It runs after the library, on the matte material, and touches neither
 factor, so both hold together. The spec loads a jetty through a real library
 with a packed metal-rough map and checks both.
 
-**Captures** (`docs/review/3d-look/model-rule/`, before on the left; the
+**Captures** (`records/review/3d-look/model-rule/`, before on the left; the
 before build is this branch with the `matteModel` call taken out). Taken with
 `probe-3d-look.cjs` (`PROBE_PLAN=shipped`, `PROBE_CAMP_TIMES=day,night`) and
 `capture-lake-scenery.cjs`, under SwiftShader, High and Low. They show the
@@ -542,7 +542,7 @@ four stops, 960×540 under SwiftShader. A piece's ring is the surface it
 stands on: the deck for the fisher's things (the jetty's own mask is not
 left out of their rings, since the deck is the jetty), the land or the
 bank's grass for the beach and bank pieces, and the water beside the deck
-for the jetty. `docs/review/3d-look/lake/`: `results-before.json` (every
+for the jetty. `records/review/3d-look/lake/`: `results-before.json` (every
 switch that applies), `results.json` (after: shipped and `contactShadows`,
 with the benches), and the pairs.
 
@@ -686,7 +686,7 @@ base, under it, and the model hid it.
   states the count: 15 blobs in the budget's case, one instanced draw. No
   pass changed, so `CAMP_3D.drawBudget` stands.
 
-**What it did to the numbers** (`docs/review/3d-look/contact/`, shipped
+**What it did to the numbers** (`records/review/3d-look/contact/`, shipped
 captures, `PROBE_PLAN=shipped`, camp at day, SwiftShader at 640×360; before
 is `main` at fc3c7e09f). `contact` is the floor rows under the foot over
 the ring (below 1, the floor darkens where the piece stands):
@@ -802,7 +802,7 @@ toward the lens, and §3 measured the room's floor only 11% darker at night
   floor's `aoMap`, which takes down only indirect light. The key and the
   patch fall on it whole, so it needed no change.
 
-**Captures** (`docs/review/3d-look/window/`, before on the left, 960×540
+**Captures** (`records/review/3d-look/window/`, before on the left, 960×540
 under SwiftShader, `PROBE_PLAN=shipped PROBE_ROOM_TIMES=day,dusk,night
 PROBE_ROOM_EXTRA='barrel:1:2;lamp:6:5'`). The probe gained the town's
 `dusk` as a pinned hour for the room (`pinnedTownLight('dusk')`) and
@@ -887,7 +887,7 @@ a cause. This section measures it.
   a 4x multisampled target's resolved depth put the crate in front of the
   shaft that falls on it (the room takes no MSAA, as its canvas never had).
 
-**Captures** (`docs/review/3d-look/room-post/`, 640×360 under SwiftShader,
+**Captures** (`records/review/3d-look/room-post/`, 640×360 under SwiftShader,
 `PROBE_VIEWS=house PROBE_PLAN=shipped PROBE_COMPARE=<before raw>`; before
 is `main` at 5bd105d6f). The pairs are `house-high-*-before-after.jpg`
 and `house-low-*-before-after.jpg`. The AO switch on the new build gives
@@ -1012,7 +1012,7 @@ than golden hour's, so the fall from golden hour to night has no rise.
 The Snow's night takes no lift and the faintest tint, its blue the
 moon's own.
 
-**Captures** (`docs/review/3d-look/grade/`, 640×360 under SwiftShader,
+**Captures** (`records/review/3d-look/grade/`, 640×360 under SwiftShader,
 `PROBE_VIEWS=camp,house PROBE_PRESETS=high,low PROBE_PLAN=shipped
 PROBE_COMPARE=<before raw>`; before is `main` at a264f9034). The pairs are
 `camp-{high,low}-{day,golden,night}-before-after.jpg` and
@@ -1047,7 +1047,7 @@ for both builds back to back.
   models and the sprites up toward the ground they stand on. That is the
   direction #4819 wants, and small.
 
-**Bench** (`docs/review/3d-look/grade/bench.json`, the house room under
+**Bench** (`records/review/3d-look/grade/bench.json`, the house room under
 SwiftShader at 640×360, Phaser parked, three 3 s runs a preset, before
 and after alternated twice): Low 42.2 and 42.9 fps before, 42.9 and 40.9
 after; Medium 23.0 and 24.2 before, 24.5 and 23.2 after. The ranges

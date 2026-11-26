@@ -1176,7 +1176,7 @@ const YARD_REVIEW_VIEWPORTS = [
 /**
  * Attach a capture to the report and, with `PMD_REVIEW_DIR` set, write it
  * there too (`gate-event-panel.spec.ts`'s convention): how the operator's
- * local run fills `docs/review/yard-plots/`. A green CI run uploads no
+ * local run fills `records/review/yard-plots/`. A green CI run uploads no
  * report, only a failed one's evidence.
  */
 async function reviewCapture(name: string, body: Buffer): Promise<void> {

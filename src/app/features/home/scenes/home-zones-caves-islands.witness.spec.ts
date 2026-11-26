@@ -13,7 +13,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  * 2026-11-05 they are Friend Areas only (doc 65), walked by the zone scene.
  * What still matters is what each painting SHOWS. These are those
  * facts, one painting at a time, read off the reviewed collision
- * (`docs/handoffs/home-zones-caves-islands.md`): each `solid` point is a
+ * (`records/handoffs/home-zones-caves-islands.md`): each `solid` point is a
  * crystal, a pillar, a shrine, a chasm or open water that no roster body may
  * stand on, and each `ground` point is painted ground beside them that stays
  * walkable — stairs, a tile bridge, a walkway the hue seed lost and the

@@ -582,7 +582,7 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
-    // Flower craft pieces (2026-11-18, docs/handoffs/2026-11-18-flower-craft-art.md):
+    // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
     wreath_flower: 'Flower Wreath', wreath_ribbon: 'Ribbon Wreath',
@@ -4406,7 +4406,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Cloth.None',
     }),
 
-    // ─── crafting v2 (doc 53 §15, docs/handoffs/2026-11-18-crafting-art-order.md) ───
+    // ─── crafting v2 (doc 53 §15, docs/art/orders/2026-11-18-crafting-art-order.md) ───
     // The art order's 32 pieces plus the extra Eevee statue, all PixelLab,
     // cropped to their content. Each is drawn near 2/3 of its source and
     // scaled into the footprint its width fits: up to 34px wide is one cell
@@ -4907,7 +4907,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
 
     // ─── flower craft pieces (2026-11-18) ───
-    // docs/handoffs/2026-11-18-flower-craft-art.md: a bouquet and a wreath in
+    // docs/art/orders/2026-11-18-flower-craft-art.md: a bouquet and a wreath in
     // two looks each, made from picked blooms (`bloom_<colour>`). There are
     // no variants in this table, so each look is its own row and recipe. All
     // four are PixelLab 32×32 frames drawn at half size on one cell. The

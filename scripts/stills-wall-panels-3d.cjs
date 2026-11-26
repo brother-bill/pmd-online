@@ -7,7 +7,7 @@
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online   (or pnpm run e2e:build)
  *   pnpm run e2e:serve &
- *   node scripts/stills-wall-panels-3d.cjs http://localhost:4201 docs/review/wall-panels-3d [label]
+ *   node scripts/stills-wall-panels-3d.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/wall-panels-3d)" [label]
  *
  * Writes `<label>-room.png` and `<label>-room-close.png` at High
  * (`STILLS_PRESET` picks another) under SwiftShader. Not a spec: nothing is

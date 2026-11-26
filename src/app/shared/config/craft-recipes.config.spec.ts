@@ -371,7 +371,7 @@ describe('craft-recipes.config', () => {
     });
 
     it('makes the flower crafts from picked blooms: two looks of each piece, a crown and a charm', () => {
-        // docs/handoffs/2026-11-18-flower-craft-art.md. One recipe per look,
+        // docs/art/orders/2026-11-18-flower-craft-art.md. One recipe per look,
         // each a fixed mix of the colors its art shows.
         const blooms = (recipe: CraftRecipeDef) =>
             recipe.inputs.filter(input => input.itemId.startsWith('bloom_')).reduce((sum, input) => sum + input.qty, 0);
@@ -498,7 +498,7 @@ describe('craft-recipes.config', () => {
         });
 
         it('wires the art order: one recipe a piece, on the station it names, each a scroll for now', () => {
-            // docs/handoffs/2026-11-18-crafting-art-order.md. Its story and
+            // docs/art/orders/2026-11-18-crafting-art-order.md. Its story and
             // rank learn sources (Lugia, Jirachi, Manaphy, Groudon, the five
             // trophies, the guild badge) do not exist yet, so all are scrolls.
             const station = (id: string) => getCraftRecipe(id)?.station;

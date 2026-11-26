@@ -9,7 +9,7 @@
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
  *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
- *   node scripts/capture-menu-chrome.cjs http://localhost:4201 docs/review/menu-chrome after
+ *   node scripts/capture-menu-chrome.cjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/menu-chrome)" after
  *
  * The third argument is the file prefix (`before`, `after`). Sizes:
  * 2560x1440, and a 390x844 portrait phone with touch (where the main menu is
@@ -19,11 +19,12 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const { chromium } = require('playwright');
 const { openApp, playFromMenu, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
-const OUT = process.argv[3] || 'docs/review/menu-chrome';
+const OUT = process.argv[3] || recordsDir('review', 'menu-chrome');
 const PREFIX = process.argv[4] || 'current';
 
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];

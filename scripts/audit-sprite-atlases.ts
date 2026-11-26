@@ -23,7 +23,7 @@
  *   pnpm run audit:sprite-atlases -- --no-images        # JSON vs manifest only
  *   pnpm run audit:sprite-atlases -- --json             # machine-readable
  *   pnpm run audit:sprite-atlases -- --json > run.json      # then render it without re-fetching:
- *   pnpm run audit:sprite-atlases -- --from run.json --out docs/audit/2026-11-14-sprite-atlases.md
+ *   pnpm run audit:sprite-atlases -- --from run.json --out "$(node scripts/lib/records-dir.cjs audit/2026-11-14-sprite-atlases.md)"
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 

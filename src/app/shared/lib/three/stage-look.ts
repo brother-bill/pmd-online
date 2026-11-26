@@ -44,7 +44,7 @@ export interface StageModelMaterial {
 /**
  * Matte, as the room's shell, the camp's ground and the cards are
  * (Lambert): metalness 0, roughness 1. The material audit
- * (`docs/review/3d-look/model-materials.md`) found 1,056 of the set's 1,110
+ * (`docs/implementation/3d-look/model-materials.md`) found 1,056 of the set's 1,110
  * materials at metalness 0 and roughness 0.9 with a color map and nothing
  * else, so the rule moves every model by 0.1 of roughness. What it takes
  * away is the broad key highlight a Standard material still draws at 0.9,

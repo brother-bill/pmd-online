@@ -11,7 +11,7 @@ import { bodyFits, campCell, campGroundOf, campReach, type CampGround, type Camp
  *
  * Each committed `public/maps/zone-<slug>.json` names here a few places a
  * walker must never stand (lava, water, a cliff, a tree, a building) and a
- * few it must, read off the painting in `docs/review/friend-area-collision/`.
+ * few it must, read off the painting in `records/review/friend-area-collision/`.
  * A re-cut layer that opens a hazard, closes the ground it was cut around,
  * or flips the two, fails by name. A new map fails the ledger test until it
  * brings its own row.

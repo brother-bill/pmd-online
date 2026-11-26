@@ -33,7 +33,7 @@ import { home3dHangModel, home3dModelSpot, home3dStandModel } from '../view-3d/h
  * measured box (`FURNITURE_MODEL_BOUNDS`) through the one fit rule: its
  * footprint's fill per axis and its height in its band
  * (`FURNITURE_3D_HEIGHTS.bands`), or an `exception` on its fit row.
- * `docs/review/3d-look/furniture-fit.md` is the table, written by
+ * `docs/implementation/3d-look/furniture-fit.md` is the table, written by
  * `pnpm run audit:furniture-fit -- --write`.
  */
 
@@ -210,10 +210,10 @@ describe('the furniture fit audit: the owner\'s named pieces, fixed by data', ()
     });
 });
 
-describe('docs/review/3d-look/furniture-fit.md', () => {
+describe('docs/implementation/3d-look/furniture-fit.md', () => {
     // Specs are bundled for the browser but execute in Node, so reach process via globalThis.
     const root = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
-    const doc = readFileSync(join(root, 'docs/review/3d-look/furniture-fit.md'), 'utf8');
+    const doc = readFileSync(join(root, 'docs/implementation/3d-look/furniture-fit.md'), 'utf8');
 
     it('carries the audit as it stands (`pnpm run audit:furniture-fit -- --write` after a fit row, band or box changes)', () => {
         expect(furnitureFitReviewSection(doc)).toBe(renderFurnitureFitReview(audit, FURNITURE_MODEL_BOUNDS_MEASURED));

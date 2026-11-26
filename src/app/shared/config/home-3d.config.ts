@@ -441,7 +441,7 @@ export const HOME_3D = {
          * stood at half the floor's brightness where the house's stand at
          * two thirds. Each value brings that picture's mean to about the
          * house's: `(target / mean) ^ 2.2`, measured off the woven faces in
-         * the fidelity pass's audit (`docs/review/3d-look/room-fidelity/`).
+         * the fidelity pass's audit (`records/review/3d-look/room-fidelity/`).
          * A player's own swatch is their choice and is drawn as it is.
          */
         styleAlbedo: {

@@ -65,9 +65,9 @@ is mean R over mean B):
 Run it with `node scripts/probe-colosseum-3d-look.cjs <base> <out>`, print
 the tables with `--table <out>/results.json`, and make side-by-side pairs
 with `--compare <before> <after> <out>`. The committed sets are
-`docs/review/3d-look/colosseum/before/`, built from 96aa88f6e,
-`docs/review/3d-look/colosseum/after/`, and the pairs in
-`docs/review/3d-look/colosseum/pairs/`.
+`records/review/3d-look/colosseum/before/`, built from 96aa88f6e,
+`records/review/3d-look/colosseum/after/`, and the pairs in
+`records/review/3d-look/colosseum/pairs/`.
 
 ## §2 Before: what the code did, and what it measured
 

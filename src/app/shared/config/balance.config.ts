@@ -5013,7 +5013,7 @@ export const BALANCE = {
      * counted here (they are evicted on every entry already), nor is the
      * boot and title art.
      *
-     * Measured 2026-11-04 (docs/audit/2026-11-04-district-texture-budget.md):
+     * Measured 2026-11-04 (records/audit/2026-11-04-district-texture-budget.md):
      * the square holds ~11 MB of its own, the Guild Grounds ~2.4, the
      * Landing ~3.9, a plot ~3.5 (2.4 of it 263 furniture files): ~21 MB for
      * the core loop. A phone keeps all of that, because 16 MB (square + one

@@ -114,7 +114,7 @@ Phaser had booted. Now:
   player prefers reduced motion; the splash then cuts rather than fades.
   The bar fill steps with real progress and is never tweened.
 
-Screenshots: `docs/handoffs/2026-10-13-boot-*.jpg`.
+Screenshots: `records/handoffs/2026-10-13-boot-*.jpg`.
 
 ## §2 The autoplay gate — why there is a "press anything" screen
 

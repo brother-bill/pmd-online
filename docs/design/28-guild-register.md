@@ -102,7 +102,7 @@ _Status: **architecture only** (automated job 3471, #2278). Nothing in this
 section is built, and **every number in it is a design value until ticket 4
 enforces it** — the ticket split, the declared file paths and the decisions
 taken here are in
-[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
+`records/handoffs/wild-recruit-acquisition-protocol.md`.
 This replaces the 2026-09-09 "field report" (`run/start` + `run/end`,
 `PmdRunReport`), which was never built. That design asked the server to
 believe a recruit list posted after the run, anchored on a client
@@ -778,7 +778,7 @@ and *who spars*, both of which are online by nature.
 
 ## Definition of done
 
-- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list. The `recruit` origin is the §3.1 acquisition protocol, split into its own tickets (`docs/handoffs/wild-recruit-acquisition-protocol.md`); the field report, `PmdRunReport` and `dungeon-spawn-sets.generated.ts` are withdrawn
+- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list. The `recruit` origin is the §3.1 acquisition protocol, split into its own tickets (`records/handoffs/wild-recruit-acquisition-protocol.md`); the field report, `PmdRunReport` and `dungeon-spawn-sets.generated.ts` are withdrawn
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
 - [x] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection — shipped
 - [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-shared/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
@@ -794,6 +794,6 @@ and *who spars*, both of which are online by nature.
 
 The wild-recruit acquisition protocol (§3.1) is not part of T7a/T7b: its
 tickets, declared paths and decisions are in
-[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
+`records/handoffs/wild-recruit-acquisition-protocol.md`.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).

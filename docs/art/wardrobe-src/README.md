@@ -13,7 +13,7 @@ neck/pin (Scarf_Red … Choker, Bowtie_Polka, Medal, Necktie, Flower_Lei,
 Clover_Pin, Feather_Pin, Sprout, Cape, Pearl_Necklace, Bell_Collar).
 
 Crafting v2 (2026-11-18) added ten more from the same generator, against the
-style references in `docs/handoffs/2026-11-18-crafting-art-order.md`:
+style references in `docs/art/orders/2026-11-18-crafting-art-order.md`:
 Pecha_Scarf, Defense_Scarf, Power_Band, Special_Band, Zinc_Band, XRay_Specs,
 Insomniscope (each a held item's look only, so its piece id ends in `-look`),
 Guild_Badge, Explorer_Hat and Ribbon_Bow.

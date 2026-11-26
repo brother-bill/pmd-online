@@ -20,7 +20,7 @@
  * so nothing), `models-room.png`.
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online && pnpm run e2e:serve &
- *   node scripts/stills-flat-models-3d.mjs http://localhost:4201 docs/review/flat-pieces-3d
+ *   node scripts/stills-flat-models-3d.mjs http://localhost:4201 "$(node scripts/lib/records-dir.cjs review/flat-pieces-3d)"
  *
  * Not a spec: nothing is asserted (the rules are the unit specs',
  * `flat-pieces-3d.spec.ts`). `PROBE_PRESET` picks the preset (default high).

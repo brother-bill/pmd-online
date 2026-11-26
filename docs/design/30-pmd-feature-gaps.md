@@ -9,7 +9,7 @@ state (verified 2026-07-04)" block in [README.md](README.md), which had gone
 stale: statuses (12), items (~110 defs), IQ skills (54/63), recruitment,
 evolution, mega, raids and the dojo all shipped after it was written._
 
-> **Re-audited 2026-09-21** ([docs passthrough](../audit/2026-09-21-docs-passthrough.md)).
+> **Re-audited 2026-09-21** (docs passthrough (`records/audit/2026-09-21-docs-passthrough.md`)).
 > The 2026-09-14 framing sentence — "traps and weather are genuinely still at
 > 5 each. Doc 17 is the only doc that is accurate about its own subject:
 > 'NOT IMPLEMENTED'" — is **no longer true in either half**: traps are 21 of
@@ -163,7 +163,7 @@ and the scene now queues them from the table rather than a literal list.
 | Hidden stairs, secret room | done | G2, 2026-09-14: seeded per-floor roll (`floorHasHiddenStairs`), adjacency reveal, treasure-room detour (`secret-room/`) |
 | Secret Bazaar | done | G9, 2026-09-21: the hidden-stairs roll now leads to the bazaar OR the room on a seeded coin flip (`BALANCE.secretBazaarChance`, `hiddenStairsDestination`). Five EoS keepers as data (`secret-bazaar.config.ts`), the hall as a builder beside the room's (`secret-bazaar-builder.ts`), the rules as pure logic (`lib/dungeon/secret-bazaar.ts`), the counter as G3's dialog with new copy (`secret-bazaar-dialog/`, importing `COUNTER_STYLES`). `secret-bazaar.spec.ts`. See §1.3.2 |
 | Secondary terrain (water/lava/chasm) generated | done | G2, 2026-09-14: `f_secondary_terrain_generation: true`, density by DL, kind by theme (`secondary-terrain.config.ts`); chasm added to `terrain-traversal.ts` |
-| Darkness / visibility radius | built, OFF | 2026-09-21: `features/dungeon/lib/visibility/` — one pure `visibleTiles` (EoS: 2-tile hall radius on a `dark` floor, the room you stand in lit whole), a render-texture mask over the field, the minimap remembering only what it showed, Z-targeting gated on it, Luminous Orb lifting it. Per-dungeon `DungeonDef.darkness`, and **every one of the 104 rows ships undarkened** (§5 parks the call with the owner) — `docs/handoffs/2026-09-21-darkness-floors.md` proposes which 22 to turn on |
+| Darkness / visibility radius | built, OFF | 2026-09-21: `features/dungeon/lib/visibility/` — one pure `visibleTiles` (EoS: 2-tile hall radius on a `dark` floor, the room you stand in lit whole), a render-texture mask over the field, the minimap remembering only what it showed, Z-targeting gated on it, Luminous Orb lifting it. Per-dungeon `DungeonDef.darkness`, and **every one of the 104 rows ships undarkened** (§5 parks the call with the owner) — `records/handoffs/2026-09-21-darkness-floors.md` proposes which 22 to turn on |
 | Floor turn limit + wind | done | G6, 2026-09-14: `BALANCE.floorTurnLimit` 1000 (EoS), `pitFloorTurnLimit` 500, **0 = no clock** for boss arenas and dojo mats; three warnings at 250/150/50 turns left (`balance.config.ts` `floorWindWarnings`, keys `story.dungeon.wind.*`), log + HUD banner (`dungeon-floor-banner.component.ts`); the eject ends the run through the EXISTING collapse (`setEndReason('defeat')`), host-authoritative in MP (`windEjected`); `floor-turn-limit.spec.ts` |
 | Reinforcements every 55 turns | done | `balance.config.ts:246` |
 | Sealed chambers / keys | done | G9, 2026-09-21: a visible padlocked second staircase (`Locked_Stairs.None`) on `BALANCE.sealedChamberChance` of floors, opened by the Key item, chamber behind it from the secret-room builder at its own footprint. `sealed-chamber.spec.ts`. See §1.3.3 |
@@ -872,5 +872,5 @@ owner".
 Darkness left it the same day, in the only way a parked mechanic can without
 an answer: it is built, it is switched off in the registry, and the decision
 the owner was holding — which floors are dark — is now a one-line edit per
-dungeon with a proposal attached (`docs/handoffs/2026-09-21-darkness-floors.md`,
+dungeon with a proposal attached (`records/handoffs/2026-09-21-darkness-floors.md`,
 `__pmdTestApi.setFloorDarkness()` to see it first).

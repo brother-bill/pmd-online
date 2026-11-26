@@ -3,7 +3,7 @@
  * 2026-11-21: "you can walk on the lava, and not the actual ground, the
  * hitboxes are flipped", Volcanic Pit).
  *
- * Each map fixed by the review in `docs/review/friend-area-collision/` has a
+ * Each map fixed by the review in `records/review/friend-area-collision/` has a
  * RECIPE here, so the new `obstacles` layer is derived from the painting's
  * own colors rather than typed by hand, and the derivation can be read and
  * re-run:
@@ -82,7 +82,7 @@ export interface CollisionRecipe {
 
 /**
  * The recipes. Colors were read off each painting with the palette tool in
- * the review (`docs/review/friend-area-collision/README.md` lists them by
+ * the review (`records/review/friend-area-collision/README.md` lists them by
  * name); rects are in map px.
  */
 export const RECIPES: Readonly<Record<string, CollisionRecipe>> = {

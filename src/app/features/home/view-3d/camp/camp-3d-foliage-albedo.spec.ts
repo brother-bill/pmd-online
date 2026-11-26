@@ -12,7 +12,7 @@ import {
 /**
  * #4819's fidelity pass (doc 67 §14.11): the Forest's procedural plants
  * stand in the scenery models' albedo, by the material audit's own numbers
- * (`docs/review/3d-look/model-materials.json`, read here, never copied).
+ * (`docs/implementation/3d-look/model-materials.json`, read here, never copied).
  * Both are measured the audit's way: mean sRGB luminance (Rec. 709 on the
  * encoded values) and mean HSV saturation, a model over the texels its UVs
  * cover, a plant over its vertices, its leaf cutout's mean grey in.
@@ -28,7 +28,7 @@ interface AuditTexture { readonly coverage: number; readonly meanLuma: number; r
 interface AuditRow { readonly id: string; readonly tiers: { readonly desktop: { readonly materials: readonly { readonly texture?: AuditTexture }[] } } }
 
 function auditRows(): Map<string, AuditRow> {
-    const audit = JSON.parse(readFileSync('docs/review/3d-look/model-materials.json', 'utf8')) as { models: AuditRow[] };
+    const audit = JSON.parse(readFileSync('docs/implementation/3d-look/model-materials.json', 'utf8')) as { models: AuditRow[] };
     return new Map(audit.models.map(row => [row.id, row]));
 }
 
