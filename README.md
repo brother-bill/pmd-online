@@ -49,13 +49,13 @@ without `--recurse-submodules` and `git submodule update --init` fetches them.
 The same commands work where it is developed, as `apps/pmd-online` inside a
 larger monorepo.
 
-With no server behind `/api`, the dev build plays as a guest. The quiz, the
-town, dungeons and the save in the browser all work. Sign-in and the online
-features (cloud saves, friends, the market, rescues) say they cannot reach
-the server, and nothing stops the game. The `/api` calls fail quietly in the
-browser's network tab. Zosma does not appear at all, because the dev build
-sets no `worldUrl`. Parties between two tabs still form, peer to peer, through
-public relays.
+With no server behind `/api`, the dev build plays as a guest. The title
+screen and the town load with no error on screen. The dev server answers
+`/api` reads with the app's own `index.html` and writes with a 404, the game
+takes both as "no server", and the browser console logs the 404. The e2e
+build has no server either, and its tests play Tiny Woods and a save that
+survives a reload. Zosma does not appear at all, because the dev build sets
+no `worldUrl`.
 
 The checks, from this directory:
 
