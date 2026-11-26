@@ -440,7 +440,8 @@ export class KitchenSession {
      */
     move(d: KitchenDir, face: KitchenDir = d): void {
         this.myDir = d;
-        const f = d !== 0 && face !== 0 && face !== d ? face : undefined;
+        // A stop carries the facing too: it supersedes a turn sent in the same tick.
+        const f = face !== 0 && face !== d ? face : undefined;
         if (d === this.lastSentDir && f === this.lastSentFace) return;
         const pos = this.ownChef();
         const x = Math.max(0, Math.round(pos?.x ?? 0));

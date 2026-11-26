@@ -232,6 +232,45 @@ async function measureKitchenMovement(page: Page): Promise<void> {
     expect.soft(quickReturn, 'a stick springing back to centre').toBe(UP_LEFT);
 }
 
+interface CafeLight {
+    phase: string;
+    ambient: number;
+    sconces: number[];
+    lightMap: { visible: boolean; mode: string };
+}
+
+/**
+ * The room's light through the day (owner 2026-11-26), on the real renderer:
+ * the day's progress pinned at morning, noon, evening and night
+ * (`__pmdTestApi.restaurantLight`), a still of each attached to the report,
+ * and the town phase, the ambient and the sconces read back. Then the service
+ * drives it again. The pin is a still's, not a shortcut: the light's
+ * progression on the service clock is `cafe-daylight.spec.ts`'s.
+ */
+async function captureCafeLight(page: Page): Promise<void> {
+    const shots: [string, number][] = [['morning', 0], ['day', 0.3], ['evening', 0.7], ['night', 1]];
+    const seen: CafeLight[] = [];
+    for (const [name, progress] of shots) {
+        const light = (await page.evaluate((p: number) => (window as any).__pmdTestApi.restaurantLight(p), progress)) as CafeLight;
+        // Two frames: the map redraws in the scene's update, the canvas shows it on the next render.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const body = await page.screenshot();
+        await test.info().attach(`cafe-light-${name}.png`, { body, contentType: 'image/png' });
+        seen.push((await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight())) as CafeLight);
+        expect(light).not.toBeNull();
+    }
+    console.log(`[cafe-light] ${JSON.stringify(seen.map(l => ({ phase: l.phase, ambient: l.ambient.toString(16), sconces: l.sconces, map: l.lightMap })))}`);
+    expect(seen.map(l => l.phase)).toEqual(['morning', 'day', 'evening', 'night']);
+    const luma = (c: number) => 0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    expect(luma(seen[3].ambient)).toBeLessThan(luma(seen[2].ambient));
+    expect(luma(seen[2].ambient)).toBeLessThanOrEqual(luma(seen[1].ambient));
+    // The lamps are out by day and lit by night, and the map is drawn at night.
+    expect(seen[1].sconces.every(level => level === 0)).toBe(true);
+    expect(seen[3].sconces.every(level => level > 0)).toBe(true);
+    expect(seen[3].lightMap.visible).toBe(true);
+    await page.evaluate(() => (window as any).__pmdTestApi.restaurantLight('follow'));
+}
+
 async function click(button: Locator): Promise<void> {
     await expect(button).toBeVisible();
     await button.click();
@@ -341,6 +380,7 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         // ── moving the chef with real keys and a pad (owner 2026-11-26) ──
         await expect.poll(async () => (await cafe(page))?.phase, { timeout: 15_000 }).toBe('service');
         await measureKitchenMovement(page);
+        await captureCafeLight(page);
 
         // A real Escape, through Phaser's listener, is the solo pause (the
         // scene ignores the Escape that closed a dialog, so press until it opens).

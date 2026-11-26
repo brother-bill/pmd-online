@@ -346,6 +346,9 @@ describe('kitchen machine — movement', () => {
         expect(walking.chefs[0].face).toBe(4);
         const stopped = stepKitchen(walking, [mv(0, 0)]);
         expect(stopped.chefs[0].face).toBe(4);
+        // A stop with a facing (the turn it superseded in the same tick) turns the chef as it stops.
+        const turned = stepKitchen(walking, [press(0, { kind: 'mv', d: 0, x: 0, y: 0, f: 3 })]);
+        expect([turned.chefs[0].move, turned.chefs[0].face]).toEqual([0, 3]);
         // Without `f`, the chef faces the way they walk.
         expect(stepKitchen(stopped, [mv(0, 3)]).chefs[0].face).toBe(3);
     });
