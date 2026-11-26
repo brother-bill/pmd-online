@@ -141,7 +141,7 @@ carry the server's whole structure (roles, channels, overwrites, AutoMod,
 onboarding): `pnpm discord export|plan|apply <slug>` copies, diffs and applies
 it over REST, matching by id through `servers/<slug>.lock.json`. **Another
 service posts to Discord only through its `POST /api/internal/announce`**
-(bearer `INTERNAL_API_TOKEN`, server + project + kind, the channel from the
+(an internal bearer token, server + project + kind, the channel from the
 server file; `postDiscordAnnouncement` in `@singularity/contracts`), never with
 a bot token or a webhook URL of its own. It is in-cluster only: CI reports to
 api-time's fleet module, which posts for it. **Announcements never ping by
