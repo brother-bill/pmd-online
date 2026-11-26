@@ -103,6 +103,34 @@ describe('SongListDialogComponent', () => {
         expect(rows()[0].getAttribute('aria-selected')).not.toBe('true');
     });
 
+    it('only the rows scroll: the head chef line and the notice sit outside the list\'s scroller, pinned', () => {
+        // jsdom has no layout, so this holds the structure the browser lays
+        // out (cafe-song-party.spec.ts asserts both lines on screen): the
+        // frame hands scrolling to one child, the rows are in it, and the two
+        // lines around it are the body's own fixed rows.
+        const { root, rows } = render({ rows: ROWS, chosen: ROWS.length - 1, headChef: { self: false, name: 'A' } });
+        const frame = root.querySelector('app-pmd-dialog-frame')!;
+        expect(frame.classList.contains('scroll-child')).toBe(true);
+        const regions = root.querySelectorAll('[data-pmd-scroll-region]');
+        expect(regions).toHaveLength(1);
+        const region = regions[0];
+        expect(region.classList.contains('songs')).toBe(true);
+        expect(region.parentElement!.tagName.toLowerCase()).toBe('app-pmd-scroll-shell');
+        expect(rows().every(row => region.contains(row))).toBe(true);
+        const chef = root.querySelector('.chef')!;
+        const notice = root.querySelector('.notice')!;
+        expect(region.contains(chef)).toBe(false);
+        expect(region.contains(notice)).toBe(false);
+        // In reading order around the list: the chef line in the body above
+        // it, the notice in the frame's pinned footer, beside Close.
+        const shell = region.parentElement!;
+        expect(chef.compareDocumentPosition(shell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(shell.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(chef.closest('.frame-body')).not.toBeNull();
+        expect(notice.closest('.frame-foot')).not.toBeNull();
+        expect(notice.parentElement!.querySelector('button.close')).not.toBeNull();
+    });
+
     it('Close leaves', () => {
         const { root, close } = render({ rows: ROWS, chosen: 0, headChef: { self: true, name: '' } });
         root.querySelector<HTMLButtonElement>('button.close')!.click();

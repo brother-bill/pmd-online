@@ -150,8 +150,14 @@ test("the head chef's song plays for everyone in the café", async ({ browser, t
         });
         const chefList = chef.page.locator('app-song-list-dialog');
         await expect(chefList).toBeVisible();
-        await expect(chefList.getByRole('option').first()).toBeFocused();
-        for (let i = 0; i < 4; i++) await chef.page.keyboard.press('ArrowDown');
+        const chefRows = chefList.getByRole('option');
+        await expect(chefRows.first()).toBeFocused();
+        // The last song, so the cook's list opens with its cursor at the far
+        // end: only the rows scroll, so the head chef line stays on screen.
+        await chef.page.keyboard.press('End');
+        await expect(chefRows.last()).toBeFocused();
+        await expect(chefRows.last()).toBeInViewport();
+        await expect(chefList.locator('.chef')).toBeInViewport();
         await chef.page.keyboard.press('Enter');
         await expect.poll(async () => (await song(chef.page))!.pick, { message: 'the head chef picked nothing' }).not.toBe('');
         const picked = (await song(chef.page))!.pick;
@@ -167,10 +173,20 @@ test("the head chef's song plays for everyone in the café", async ({ browser, t
         });
         const cookList = cook.page.locator('app-song-list-dialog');
         await expect(cookList).toBeVisible();
+        // The cursor opens on the song playing, the last row, scrolled into
+        // view inside the list, and the head chef line above it stays put.
+        const cookRows = cookList.getByRole('option');
+        await expect(cookRows.last()).toBeFocused();
+        await expect(cookRows.last()).toBeInViewport();
         await expect(cookList.locator('.chef')).toContainText('Head chef:');
-        await cook.page.keyboard.press('ArrowDown');
+        await expect(cookList.locator('.chef')).toBeInViewport();
+        await cook.page.keyboard.press('ArrowUp');
         await cook.page.keyboard.press('Enter');
+        // The reason is on screen, not only in the live region.
         await expect(cookList.locator('.notice')).toHaveText('Only the head chef can change the song.');
+        await expect(cookList.locator('.notice')).toBeInViewport();
+        await expect(cookList.locator('.chef')).toBeInViewport();
+        await expect(cookRows.nth((await cookRows.count()) - 2)).toBeInViewport();
         expect((await song(cook.page))!.playing).toBe(picked);
         expect((await song(chef.page))!.playing).toBe(picked);
         await cook.page.keyboard.press('Escape');
