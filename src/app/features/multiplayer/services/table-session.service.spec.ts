@@ -253,7 +253,7 @@ describe('TableSessionService — offline tables (doc 26 §2)', () => {
     });
 
     /**
-     * F3 (docs/audit/2026-09-11-p2p-plumbing.md): `tblEvent` has always
+     * F3 (records/audit/2026-09-11-p2p-plumbing.md): `tblEvent` has always
      * checked that the sender is the host; `tblSnap` did not, and a snapshot is
      * adopted WHOLESALE — so any peer could hand us a finished game, complete
      * with a result that `payOut` then records.

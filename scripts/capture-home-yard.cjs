@@ -10,7 +10,7 @@
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi + __pmdLighting
  *   npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent \
  *       --proxy 'http://localhost:4374?' &
- *   node scripts/capture-home-yard.cjs http://localhost:4374 docs/handoffs/<prefix> [terrain]
+ *   node scripts/capture-home-yard.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs)/<prefix>" [terrain]
  *
  * Writes `<prefix>-2d-yard-noon.png`, `<prefix>-2d-yard-night.png`,
  * `<prefix>-2d-cabin.png` and `<prefix>-3d-yard.png`. `terrain` (default

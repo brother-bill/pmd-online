@@ -1222,8 +1222,8 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 | — | #3531 | this job | Settings → Video (presets, Auto, Advanced, caps), the tier manifest and fallback, live tier swap, prefetch, `models:tiers` (§9.1) |
 | — | #3519 | — | Authored scenery: 15 `scenery_*` slots (placeholder), `CAMP_SCENERY` for the Forest, `CampScenery`, the forest's keep-out, the dev/e2e model preview, and the map's PMDO phantom walls removed with their guard (§5.1, §5.2) |
 
-Handoffs: `docs/archive/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
-the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
+Handoffs: `records/archive/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
+the superproject's `records/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
 
 ## §13 Found while writing
 
@@ -1958,7 +1958,7 @@ not a carpet of flower models. Ground foliage is drawn by a shader that
 matches the blade grass, so the ground cover and the lawn read as one
 surface. Each change was its own ticket with before and after pictures at
 the High preset. The review's index, and the whole set of seven camps
-before and after, is `docs/handoffs/camp-3d-look/README.md`.
+before and after, is `records/handoffs/camp-3d-look/README.md`.
 
 **The bushes and shrubs, as clumps** (`cover.clumps`, `CampBiomeClumps`;
 `camp-3d-clumps.ts`, in the crowns' lazy chunk). A camp no longer scatters
@@ -2064,7 +2064,7 @@ none).
 **Pictures.** Every camp's start shot at day and golden hour, before and
 after, and the Garden's and the Forest's farthest zoom, with what each shot
 drew (bushes, shrubs, wild flowers, ground cover, blades), are in the
-review's index, `docs/handoffs/camp-3d-look/README.md` ("After"). They are
+review's index, `records/handoffs/camp-3d-look/README.md` ("After"). They are
 SwiftShader pictures from the fleet box, and its list for retaking them on
 a real GPU is there too.
 
@@ -2072,10 +2072,10 @@ a real GPU is there too.
 
 A sibling ticket of #4819 (doc 79), on the Forest as the reference: the
 camp-wide systems brought in step with the yard and scenery models by the
-material audit's numbers (`docs/review/3d-look/model-materials.md` and its
+material audit's numbers (`docs/implementation/3d-look/model-materials.md` and its
 JSON). Each biome's own rows (`camp-biome.config.ts`) are the next ticket's;
 `camp-3d-foliage-albedo.spec.ts` is the band they can be held to. The
-pictures and the measures are in `docs/handoffs/camp-3d-look/fidelity.md`.
+pictures and the measures are in `records/handoffs/camp-3d-look/fidelity.md`.
 
 | system | the audit's number | before | after |
 |---|---|---|---|

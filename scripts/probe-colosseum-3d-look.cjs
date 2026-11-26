@@ -37,8 +37,8 @@
  *    for warm: how much each part's light tints it.
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online && node scripts/e2e-serve.mjs &
- *   node scripts/probe-colosseum-3d-look.cjs http://127.0.0.1:4201 docs/review/3d-look/colosseum/before
- *   node scripts/probe-colosseum-3d-look.cjs --table docs/review/3d-look/colosseum/before/results.json
+ *   node scripts/probe-colosseum-3d-look.cjs http://127.0.0.1:4201 "$(node scripts/lib/records-dir.cjs review/3d-look/colosseum/before)"
+ *   node scripts/probe-colosseum-3d-look.cjs --table "$(node scripts/lib/records-dir.cjs review/3d-look/colosseum/before/results.json)"
  *   node scripts/probe-colosseum-3d-look.cjs --compare <before raw dir> <after raw dir> <out dir>
  *
  * `PROBE_QUALITIES=full,light` (full is High, light is Low), `PROBE_RAW`
@@ -47,6 +47,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const APP = path.resolve(__dirname, '..');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
@@ -477,7 +478,7 @@ if (process.argv[2] === '--table') {
         return;
     }
     const base = process.argv[2] || 'http://127.0.0.1:4201';
-    const out = path.resolve(process.argv[3] || path.join(APP, 'docs/review/3d-look/colosseum'));
+    const out = path.resolve(process.argv[3] || recordsDir('review', '3d-look', 'colosseum'));
     const raw = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-colosseum-look-raw');
     fs.mkdirSync(out, { recursive: true });
     fs.mkdirSync(raw, { recursive: true });

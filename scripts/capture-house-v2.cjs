@@ -24,9 +24,9 @@
  *   # final ("after"): the combined tree, with the V2 manifest entries on the CDN
  *   pnpm run e2e:build
  *   npx http-server <dist>/browser -p 4374 --silent --proxy 'http://localhost:4374?' &
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/house-v2/before \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/house-v2/before)" \
  *       --build-commit a62ba3d6a --expect legacy
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/house-v2/after \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/house-v2/after)" \
  *       --build-commit <final sha> --expect v2
  *
  * `--expect v2` exits 2, after writing what it saw, when the plot did not draw
@@ -52,7 +52,7 @@
  * names that structure, shot at 12:00 and 23:00 — the visitor draws the
  * host's design, never its own:
  *
- *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/hero-house/pikachu \
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 "$(node scripts/lib/records-dir.cjs handoffs/hero-house/pikachu)" \
  *       --art staged --starter Pikachu --expect hero:Pikachu --visit h1s02 --build-commit <sha>
  *
  * Isolation: a fresh, non-persistent context (its own IndexedDB and storage),

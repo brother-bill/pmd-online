@@ -25,7 +25,7 @@ import type { MapPoint } from '../../../core/scenes/district-kit/district-map';
  * - `ground`: dry ground the walker reaches from the arrival.
  *
  * The collision is `author:zone-collision`'s seed reviewed by hand; the
- * handoff (`docs/handoffs/home-zones-lakes-shores.md`) lists every cell the
+ * handoff (`records/handoffs/home-zones-lakes-shores.md`) lists every cell the
  * review changed and why.
  */
 

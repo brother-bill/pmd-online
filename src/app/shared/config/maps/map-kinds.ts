@@ -3,7 +3,7 @@
  * something else (owner playtest 2026-11-21: "i thought we only did 7 maps
  * for base camps (places where the player can live), and the rest belong to
  * friend areas"). The one table that says so; the audit behind it is
- * `docs/audit/2026-11-21-base-camps-vs-friend-areas.md`.
+ * `records/audit/2026-11-21-base-camps-vs-friend-areas.md`.
  *
  * - **base-camp** — ground a player LIVES on: the base's terrain, its
  *   house, yard and 3D camp view (doc 33 §3, doc 22's 2026-11-05 note, doc

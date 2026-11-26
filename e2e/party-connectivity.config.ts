@@ -14,7 +14,7 @@ refuseE2eInFleetAgentJob();
  * It is not in the ordinary suite (`playwright.config.ts` reads `tests/`),
  * because it depends on the PUBLIC Nostr signalling relays on purpose, and
  * the ordinary suite must not. See the spec's header for the steps and
- * `docs/audit/1406-ios-party.md` for what the runs found.
+ * `records/audit/1406-ios-party.md` for what the runs found.
  *
  * One project per engine pair. Each launches its own two browsers (the spec
  * does not use Playwright's `browser` fixture), so the projects differ only

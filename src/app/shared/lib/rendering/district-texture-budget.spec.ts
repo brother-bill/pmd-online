@@ -18,7 +18,7 @@ const SHUTDOWN = 8;
 
 /**
  * The town's art as the 2026-11-04 probe measured it (MB, RGBA estimate,
- * docs/audit/2026-11-04-district-texture-budget.md), cut down to the keys
+ * records/audit/2026-11-04-district-texture-budget.md), cut down to the keys
  * that carry the weight.
  */
 const SQUARE_ATLAS = 'HubWorldScene-v5:atlas:atlas/square-v5-atlas-61bc2209.png';

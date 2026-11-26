@@ -1668,14 +1668,20 @@ bug, because it hand-rolled its buttons and focus CSS. So:
 
 - **Human sessions:** the user commits and pushes themselves — do not commit
   unless asked.
-- **The handoff note is linted like shipped text.** `pnpm run lint` ends
-  with the American-spelling guard (`scripts/american-spelling/check.mjs`),
-  and it reads every hand-written Markdown file, `docs/handoffs/*.md`
-  included: the owner wants American English everywhere, and docs are not
-  excluded. So:
-  - Write "Behavior (decided)", "centered", "color".
-  - After writing or editing the handoff, run `pnpm run lint:spelling`
-    (a second or two, no cache), or write the note before the final
+- **The handoff is your final message, not a file.** No handoff note is
+  committed: `docs/handoffs/` left this repository on 2026-11-26, with the
+  review and capture folders (`docs/README.md`, "Design records are kept
+  privately"). Say what changed, what was decided and what was checked in
+  the final message and the pull request description. What a later reader
+  of the code needs goes in the design document or a comment.
+- **Docs are linted like shipped text.** `pnpm run lint` ends with the
+  American-spelling guard (`scripts/american-spelling/check.mjs`), and it
+  reads every hand-written Markdown file: the owner wants American English
+  everywhere, and docs are not excluded. So:
+  - Write "Behavior (decided)", "centered", "color", in the final message
+    too.
+  - After writing or editing a document, run `pnpm run lint:spelling`
+    (a second or two, no cache), or write it before the final
     `pnpm run lint`.
   - A hit is `path:line:col  British → American`, and the summary under the
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`

@@ -19,12 +19,12 @@ host-migration state described in §2.2–§2.9. The §2.12 sync chip and
 give-up line (Q1, Q2) landed on 2026-10-07 — see the note at the head of
 §2.12. Move-path collapsing and the Q3 refund remain follow-up scope. Measurements and
 remaining uncertainty are recorded in
-`docs/audit/2026-09-25-coop-intent-delivery.md`.
+`records/audit/2026-09-25-coop-intent-delivery.md`.
 
 Owner brief: *"We need the best multiplayer experience that is in sync."*
 
 Companion reading: [doc 10 §2 / §4](10-multiplayer.md) (authority buckets,
-failure handling) and [audit 2026-09-11 §F6](../audit/2026-09-11-p2p-plumbing.md)
+failure handling) and audit 2026-09-11 §F6 (`records/audit/2026-09-11-p2p-plumbing.md`)
 (*Lost peer→host intents*).
 
 ---

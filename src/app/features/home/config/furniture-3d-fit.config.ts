@@ -51,14 +51,14 @@ export interface Furniture3dFitRow {
      * (`furniture-3d-fit-audit.spec.ts`: the footprint's fill and the
      * height bands, `FURNITURE_3D_HEIGHTS.bands`). The audit fails a model
      * that misses one without it, and a model that carries one and misses
-     * none. `docs/review/3d-look/furniture-fit.md` lists each.
+     * none. `docs/implementation/3d-look/furniture-fit.md` lists each.
      */
     readonly exception?: string;
 }
 
 /*
  * The audit's exceptions share their reasons: one wording a kind of model
- * (`docs/review/3d-look/furniture-fit.md` reads them, grouped).
+ * (`docs/implementation/3d-look/furniture-fit.md` reads them, grouped).
  */
 
 /** A flat or one-sided thing: a board, a flag, a panel. The open cell around it is its shape. */

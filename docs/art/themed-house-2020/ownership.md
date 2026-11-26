@@ -182,8 +182,8 @@ deploy or shared CDN publication; owner deployment hold remains.
 Exact lease:
 
 - `scripts/capture-home-house.cjs`
-- `docs/handoffs/2015-home-house.md`
-- `docs/handoffs/2015-home-house/**`
+- `records/handoffs/2015-home-house.md`
+- `records/handoffs/2015-home-house/**`
 - `docs/art/house-redraw-2015/release-validation.json`
 
 ## Themed handoff boundaries

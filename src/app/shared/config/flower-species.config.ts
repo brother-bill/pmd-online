@@ -325,7 +325,7 @@ const GRACIDEA_TABLE: Record<string, FlowerColour> = {
  *
  * Only `shop` is wired today (the five first species, the rose and the
  * lavender). The other kinds are what the art order's twelve new breeds ask
- * for (`docs/handoffs/2026-11-18-flower-art-order.md`), and each names the
+ * for (`docs/art/orders/2026-11-18-flower-art-order.md`), and each names the
  * system that has to hand the seed out. Until it does, that species is only
  * reachable through a gift, a trade or the Dev tools.
  */
@@ -373,7 +373,7 @@ export interface FlowerSpeciesRow {
     readonly firstSeed: FlowerFirstSeed;
     /**
      * The species' stage strips (the art order's 2D spec,
-     * `docs/handoffs/2026-11-18-flower-art-order.md`, all seventeen live on
+     * `docs/art/orders/2026-11-18-flower-art-order.md`, all seventeen live on
      * the CDN since 2026-11-18): one `base` strip (soil, stem, leaves,
      * outline, drawn as is) and one `petals` strip (white petals, tinted with
      * `FLOWER_COLOUR_TINT`), each five 32×32 frames in `FLOWER_STRIP_FRAMES`

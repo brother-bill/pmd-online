@@ -29,7 +29,7 @@
  * spread over them all); the tables are its `--table`.
  *
  *   node ../../scripts/fleet-e2e-bundle.mjs pmd-online && node scripts/e2e-serve.mjs &
- *   node scripts/probe-lake-look.cjs http://127.0.0.1:4201 docs/review/3d-look/lake
+ *   node scripts/probe-lake-look.cjs http://127.0.0.1:4201 "$(node scripts/lib/records-dir.cjs review/3d-look/lake)"
  *
  * Writes `<outDir>/results.json`, JPEG pairs of each switch at the presets
  * in `PROBE_PAIRS` (default high). Raw PNGs
@@ -45,6 +45,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { recordsDir } = require('./lib/records-dir.cjs');
 const APP = path.resolve(__dirname, '..');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
@@ -54,7 +55,7 @@ const look3d = require('./probe-3d-look.cjs');
 const { round, diffMask, erode, measure, frameDelta, delta, pair } = look3d;
 
 const BASE = process.argv[2] || 'http://127.0.0.1:4201';
-const OUT = path.resolve(process.argv[3] || path.join(APP, 'docs/review/3d-look/lake'));
+const OUT = path.resolve(process.argv[3] || recordsDir('review', '3d-look', 'lake'));
 const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-lake-look-raw');
 const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 960), height: Number(process.env.PROBE_HEIGHT || 540) };
 const SETTLE = Number(process.env.PROBE_SETTLE || 2);
@@ -322,7 +323,7 @@ function saveResults(results) {
 }
 
 if (require.main === module && process.argv[2] === '--table') {
-    look3d.table(process.argv[3] || path.join(APP, 'docs/review/3d-look/lake/results.json'));
+    look3d.table(process.argv[3] || recordsDir('review', '3d-look', 'lake', 'results.json'));
 } else if (require.main === module) (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     fs.mkdirSync(RAW, { recursive: true });

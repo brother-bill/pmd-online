@@ -24,7 +24,7 @@
  *
  * Writes `<outDir>/<label>-ratios.json`, the table to stdout, and the
  * stills (`<label>-camp-day.png`, `<label>-camp-night.png`,
- * `<label>-room.png`, all at High) for `docs/review/flat-pieces-3d/`.
+ * `<label>-room.png`, all at High) for `records/review/flat-pieces-3d/`.
  * Not a spec: nothing is asserted (the rules are the unit specs').
  */
 const fs = require('node:fs');

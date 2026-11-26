@@ -32,6 +32,7 @@ import { readDistrictMap, type TiledMapJson } from '../src/app/core/scenes/distr
 import { safeGroundSurfaces, supportedGroundColliders } from '../src/app/core/scenes/district-kit/district-ground-surfaces.ts';
 import { campGroundOf, campReach, type CampGround } from '../src/app/features/home/lib/camps/camp-layout.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { recordsDir } from './lib/records-dir.cjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const GAP = 8;
@@ -202,7 +203,7 @@ async function readPainting(slug: string, image: string, dir: string | undefined
 }
 
 export async function run(args: string[]): Promise<void> {
-    let out = resolve(ROOT, 'docs/review/friend-area-collision');
+    let out = recordsDir('review', 'friend-area-collision');
     let paintings: string | undefined;
     let maps = join(ROOT, 'public/maps');
     let suffix = '';

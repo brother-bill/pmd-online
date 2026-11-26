@@ -1,5 +1,0 @@
-# Authoritative enemy movement and optimistic guest steps
-
-The September 25 live probe found both reducers agreeing on enemy-0 at (4,25), while the guest's live enemy stayed at (5,24): the guest player had optimistically occupied the ordered enemy destination. Collision mirrors now follow ordered peer positions, and an authoritative enemy move rolls a conflicting unacknowledged guest step back to the guest's committed position. Grid occupancy is committed before sprite warping; a blocked rollback never stacks real entities.
-
-Verified on the combined Phaser 4, reliability, mission and Kecleon baseline: 7,530 unit tests, all 63 browser tests without retries, lint/custom rules and app/spec TypeScript. The real two-client probe used Tiny Woods seed 20260802, one run initiator and 60 seconds of walking. It reached round 23 with 27 comparable samples, 32 in-flight samples skipped and worst sequence gap 10. No same-sequence enemy mismatch or blocked enemy-step error occurred. One refused peer-mirror step was logged; it did not produce replica disagreement. The probe remains a bounded observation, not a claim that every multiplayer scenario is covered.

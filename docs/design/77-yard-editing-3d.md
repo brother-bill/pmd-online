@@ -10,7 +10,7 @@ deed holder's lot is decorated over its camp.
 
 2026-11-19, automated job 6376 (planning ticket #4397). From doc 76 §2.4 rows
 E1–E3 and §4 item 1 (the 3D parity audit, automated job 6370), and the handoff
-`docs/handoffs/2026-11-18-3d-parity-audit.md` item 13. Read from the code;
+`records/handoffs/2026-11-18-3d-parity-audit.md` item 13. Read from the code;
 nothing was run.
 
 All paths are relative to `src/app/features/home/` unless they start with
@@ -168,14 +168,14 @@ shuts down after the room it walked into opened its door
 (`leaveHouse`) no longer closes that door. Before, Decorate, Residents
 and F were sometimes gone in the house.
 
-_Follow-up (2026-11-21, `docs/handoffs/decorate-entry.md`):_ the door is one
+_Follow-up (2026-11-21, `records/handoffs/decorate-entry.md`):_ the door is one
 rule, `decorate-entry.ts`. On the player's own ground Decorate is always in
 the dock: the room opens the editor, and the yard's Decorate walks through
 the house's door and opens the editor on the Yard (the entry is still the
 house's; the walk is the real door). A tent and a frozen lot show it
 `aria-disabled`, and a press says why.
 
-_Follow-up (2026-11-22, `docs/handoffs/decorate-return.md`):_ that walk in
+_Follow-up (2026-11-22, `records/handoffs/decorate-return.md`):_ that walk in
 is the editor's business, not the player's. Closing an editor the yard's
 Decorate opened (Done, the last Back) walks the player back out under the
 curtain, onto the spot they pressed it on, facing as they were, in the
