@@ -2067,3 +2067,54 @@ drew (bushes, shrubs, wild flowers, ground cover, blades), are in the
 review's index, `docs/handoffs/camp-3d-look/README.md` ("After"). They are
 SwiftShader pictures from the fleet box, and its list for retaking them on
 a real GPU is there too.
+
+### 14.11 The fidelity pass on the shared systems (#4819, 2026-11-26)
+
+A sibling ticket of #4819 (doc 79), on the Forest as the reference: the
+camp-wide systems brought in step with the yard and scenery models by the
+material audit's numbers (`docs/review/3d-look/model-materials.md` and its
+JSON). Each biome's own rows (`camp-biome.config.ts`) are the next ticket's;
+`camp-3d-foliage-albedo.spec.ts` is the band they can be held to. The
+pictures and the measures are in `docs/handoffs/camp-3d-look/fidelity.md`.
+
+| system | the audit's number | before | after |
+|---|---|---|---|
+| ground near detail | the ground's color 4 samples a unit; models 360 px a unit and up (phone tier) | grain at 2.3 and 7 cells a unit | a grit octave at 22 cells a unit on every tier, faded where a cell falls under 3 px; the grain moves saturation too; pebbles on bare ground |
+| oak canopies | Forest leafy models: sRGB luminance 0.22–0.39, saturation 0.49–0.86 | 0.36–0.44, 0.50–0.59 | 0.29–0.35, 0.60–0.70 |
+| conifers | the same | 0.38–0.47, 0.44–0.53 | 0.29–0.36, 0.58–0.72 |
+| fern (cover) | `scenery_fern` 0.32, 0.76 | 0.59, 0.42 | 0.35, 0.66 |
+| bushes, shrubs | the same band | 0.28–0.37, 0.54–0.63 | unchanged (already in it) |
+| blades | grass models' saturation 0.75; the ground grass's 0.61–0.65 | 0.49–0.52 over a blade | 0.63–0.66, luminance within 0.02 |
+| foliage rim | the models show none | every silhouette alike, in shade too | a back light: whole with the key behind the plant, `rimFront` 0.4 in front, dimmed in shadow |
+| sky, fog | — | — | unchanged (below) |
+
+- **The ground's luminance is kept.** The ticket names the audit's density
+  and saturation numbers. No model is ground, and the ground's grasses
+  already sit in the models' saturation band (0.61 and 0.65), so the
+  reviewed ground keeps its colors. What darkens the yard pieces against
+  it is doc 79's rank 1 (the toe) and the albedo (#4820).
+- **The trees move in luminance as well,** because they have twins among
+  the models (`scenery_conifer_a` beside a procedural conifer). Each hex is
+  the old one with its chroma about its luminance raised (oaks × 1.22,
+  conifers × 1.42) and its value lowered (× 0.80, × 0.76): every hue and
+  each palette's dark-to-light order stay.
+- **The rim** was light added on every silhouette whatever side the sun or
+  moon stood on, and in shade: the night's blue conifers glowed. It now
+  follows the key as the blades' back light does (`directLight`, already
+  shadowed). At the camp's camera the low golden sun stands behind the wood
+  (about 0.7 of the old rim), the day's high sun nearly overhead (0.45),
+  the moon at the lens's side (0.4). The lake sets its rim to black, so its
+  tufts are untouched.
+- **Sky and fog: measured, not changed.** The camera's pitch keeps the
+  horizon out of every framing, start and farthest zoom, so the sky reaches
+  the picture only in the pond's reflection. The fog starts at
+  `min(26, draw × 0.42)` × the hour's `near` (26 at High, 18.9 at Low, 16
+  at Low's golden hour). From the farthest zoom the north bank's hero models
+  stand about 24 units off, so the fog reaches them only on Low and the
+  software row, and there it fogs the models and the procedural plants by
+  the same chunk. Neither has a gap to close against the models; their
+  colors are the biome rows' and the atmosphere file's.
+- **Cost.** No draw call, program or pass was added (`drawBudget` and
+  `camp-3d-scene.spec.ts` unchanged). The ground's fragment takes one more
+  noise tap near the lens on every tier, and the foliage rim a dot product
+  and a divide. The chunk spec stays under its 175 KB cap.

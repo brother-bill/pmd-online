@@ -314,3 +314,4 @@ outlines and soft light, an operator retakes them on a machine with a GPU:
 - [falls.md](falls.md): the Spring's falls move, with mist and foam at the foot (before-falls/, after-falls/).
 - [fire-followup.md](fire-followup.md): a cluster of fires held warm at night, and the small flames' rows checked by eye (fire-followup/).
 - [chimneys.md](chimneys.md): chimney smoke on a camp house whose model has a flue. Only Phanpy's starter tent has one; no house from tier 1 up does (chimneys/, after-chimneys/).
+- [fidelity.md](fidelity.md): the shared systems against the models (#4819): the ground's grit, the Forest's tree and fern palettes, the blades' shading, a back-lit foliage rim; High, Low and the software row, day and night (fidelity/).
