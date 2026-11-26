@@ -278,7 +278,6 @@ export class Camp3dScene {
     private lensBounds: readonly FoliageBound[] = [];
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
-    private readonly tint = new THREE.Color(0xffffff);
     /** The actors' rim, aimed at the sun or moon every draw (`aimBillboardRim`). */
     private readonly rim: BillboardRim = { color: new THREE.Color(0, 0, 0), step: new THREE.Vector2(0, 1) };
     /** The standing cards' rim, the same light at `CAMP_3D.look.cardRim` (`rimCard`). */
@@ -465,7 +464,8 @@ export class Camp3dScene {
         const built: { dispose(): void }[] = [];
         try {
             this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-            this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            // The rig's graded curve (`stage-grade.ts`), set again with its grade before every draw.
+            this.renderer.toneMapping = THREE.CustomToneMapping;
             this.renderer.shadowMap.type = THREE.PCFShadowMap;
             this.renderer.shadowMap.enabled = false;
 
@@ -1075,10 +1075,9 @@ export class Camp3dScene {
         const look = this.look;
         look.setTime(time);
         const blend = look.blend;
-        this.renderer.toneMappingExposure = look.exposure;
-        // The snow's unlit grade; the actors are lit by the scene's own lights now.
-        this.tint.copy(look.actorTint);
-        this.snowfall?.setTint(this.tint);
+        // The curve's exposure and the time's grade, which every program takes (the snow, the
+        // particles and the actors with the rest): no view-side tint duplicates it.
+        look.rig.applyGrade(this.renderer);
         for (const water of this.waters) water.setLook(look);
         this.falls?.setLook(look);
         this.lightColumn?.setTime(blend);
@@ -1376,7 +1375,6 @@ export class Camp3dScene {
                 if (this.disposed) return;
                 const snow = (this.snowfall = new chunk.CampSnowfall(config));
                 this.scene.add(snow.points);
-                snow.setTint(this.tint);
                 snow.applyGraphics(this.graphics);
                 snow.setViewport(this.viewport.y, this.camera.fov);
             },
@@ -1606,15 +1604,15 @@ export class Camp3dScene {
         const ringed = this.outlineObjects(frame);
         this.outlineLayer(ringed.length > 0)?.set(ringed);
         // The dig-up carry's target, on the ground; a watering's drops and
-        // splash, graded by the camp's light as the snow is.
+        // splash, graded by the time of day in the curve as the snow is.
         const effects = this.walkEffectsLayer(!!frame?.dig || !!frame?.effects?.length);
         effects?.dig.set(frame?.dig);
         effects?.water.sync(frame?.effects);
-        effects?.water.step(nowMs, this.tint);
-        // The watered beds' sparkles, graded by the camp's light as the splash is.
-        this.garden.step(nowMs, this.tint);
+        effects?.water.step(nowMs);
+        // The watered beds' sparkles, graded in the curve as the splash is.
+        this.garden.step(nowMs);
         effects?.emotes.sync(frame?.effects);
-        effects?.emotes.step(nowMs, this.tint);
+        effects?.emotes.step(nowMs);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
@@ -1624,6 +1622,8 @@ export class Camp3dScene {
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
+        // The grade is one uniform per page: this view's, for this draw.
+        this.look.rig.applyGrade(this.renderer);
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
         this.frames += 1;

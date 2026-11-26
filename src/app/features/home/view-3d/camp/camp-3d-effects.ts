@@ -225,8 +225,8 @@ export class Camp3dWater {
         }
     }
 
-    /** Lay this draw's frames at `nowMs`, tinted by the camp's light, a played-out sheet dropped. */
-    step(nowMs: number, tint: THREE.Color): void {
+    /** Lay this draw's frames at `nowMs`, a played-out sheet dropped. The time of day grades them in the curve. */
+    step(nowMs: number, tint?: THREE.Color): void {
         this.player.step(nowMs, tint);
     }
 

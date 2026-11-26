@@ -16,6 +16,7 @@ import { placeOrbitCamera } from '../../../shared/lib/three/orbit-placement';
 import { PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
 import { matteModel } from '../../../shared/lib/three/pmd-model-library';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
+import { stageGradeOf, stageGradeValue, type StageGradeValue } from '../../../shared/lib/three/stage-grade';
 import { CampLook } from './camp/camp-3d-look';
 import { home3dLightRig } from './home/home-3d-scene';
 import { foliageUniforms } from './camp/camp-3d-materials';
@@ -25,8 +26,9 @@ import { CAMP_TIMES } from './camp/camp-time-of-day';
  * A card and a model side by side under ONE light read as one scene
  * (2026-11-19). Nothing here renders: each surface is shaded by three's
  * Lambert term for term (`cardLight`, the diffuse of a `MeshLambertMaterial`
- * and of a `MeshStandardMaterial` alike), through the renderer's tone map
- * and exposure, from the views' REAL light rigs and cameras:
+ * and of a `MeshStandardMaterial` alike), through the renderer's tone map,
+ * exposure and time-of-day grade (`acesFilmic` with the rig's grade, the
+ * graded curve's CPU twin), from the views' REAL light rigs and cameras:
  *
  * - the camp's `CampLook` at each of its rows (day, golden hour, night),
  *   seen from the stage set's camera at each of its azimuth stops;
@@ -68,6 +70,8 @@ interface Rig {
     readonly lights: readonly THREE.Light[];
     /** The renderer's ACES exposure; null for a view with no tone curve, linear then (none left since 2026-11-25). */
     readonly exposure: number | null;
+    /** The time of day's grade after the curve (`stage-grade.ts`), as the view's programs take it. */
+    readonly grade: StageGradeValue;
     readonly camera: THREE.PerspectiveCamera;
 }
 
@@ -78,7 +82,7 @@ interface Rig {
  */
 function shown(light: CardLight, rig: Rig): number {
     const linear = light.unshadowed.clone().add(light.shadowed).multiply(ALBEDO);
-    const mapped = luminance(rig.exposure === null ? linear : acesFilmic(linear, rig.exposure));
+    const mapped = luminance(rig.exposure === null ? linear : acesFilmic(linear, rig.exposure, rig.grade));
     return THREE.ColorManagement.fromWorkingColorSpace(new THREE.Color(mapped, mapped, mapped), THREE.SRGBColorSpace).r;
 }
 
@@ -222,7 +226,7 @@ function standardShown(rig: Rig, material: StandardFactors, lut: (dotNV: number)
         if (dotNL <= 0) continue;
         linear.add(sun.color.clone().multiplyScalar(sun.intensity * dotNL * ggxMultiscatter(material, lut, normal, view, l)));
     }
-    const mapped = luminance(rig.exposure === null ? linear : acesFilmic(linear, rig.exposure));
+    const mapped = luminance(rig.exposure === null ? linear : acesFilmic(linear, rig.exposure, rig.grade));
     return THREE.ColorManagement.fromWorkingColorSpace(new THREE.Color(mapped, mapped, mapped), THREE.SRGBColorSpace).r;
 }
 
@@ -294,7 +298,11 @@ function campRigs(): { rig: Rig; az: number }[] {
             const sun = look.sun.clone();
             sun.target = look.sun.target.clone();
             sun.castShadow = true;
-            out.push({ rig: { name: `camp ${time} az ${az.toFixed(2)}`, lights: [look.hemi.clone(), sun], exposure: look.exposure, camera: stageCamera(CAMP_3D.camera, az) }, az });
+            const grade = stageGradeValue();
+            grade.tintOffset.copy(look.rig.grade.tintOffset);
+            grade.lift.copy(look.rig.grade.lift);
+            grade.saturationOffset = look.rig.grade.saturationOffset;
+            out.push({ rig: { name: `camp ${time} az ${az.toFixed(2)}`, lights: [look.hemi.clone(), sun], exposure: look.exposure, grade, camera: stageCamera(CAMP_3D.camera, az) }, az });
         }
     }
     look.dispose();
@@ -304,7 +312,8 @@ function campRigs(): { rig: Rig; az: number }[] {
 /**
  * The home's two rigs (`home3dLightRig`, `Home3dScene.light`): the room's warm
  * row and the yard's white one, each a hemisphere fill and the key, tone-mapped
- * by ACES at the row's exposure since 2026-11-25.
+ * by ACES at the row's exposure since 2026-11-25, and graded by each of the
+ * hour's rows (`HOME_3D.lighting.grade`) since 2026-11-26.
  */
 function homeRigs(): { rig: Rig; az: number }[] {
     const scene = new THREE.Scene();
@@ -316,7 +325,13 @@ function homeRigs(): { rig: Rig; az: number }[] {
         key.target = rig.key.target.clone();
         const lights = [rig.fill.clone(), key];
         const name = row === 'indoor' ? 'room' : 'yard';
-        return STAGE_SET_CAMERA.stops.map(az => ({ rig: { name: `home ${name} az ${az.toFixed(2)}`, lights, exposure: rig.exposure, camera: stageCamera(undefined, az) }, az }));
+        return (['day', 'dusk', 'night'] as const).flatMap(hour => {
+            const grade = stageGradeOf(HOME_3D.lighting.grade[hour]);
+            return STAGE_SET_CAMERA.stops.map(az => ({
+                rig: { name: `home ${name} ${hour} az ${az.toFixed(2)}`, lights, exposure: rig.exposure, grade, camera: stageCamera(undefined, az) },
+                az,
+            }));
+        });
     });
     rig.dispose();
     return out;

@@ -11,6 +11,7 @@ import {
 } from '../../lib/furniture-light-3d';
 import { home3dSoftPatchTexture } from './home-3d-diorama';
 import { HOME_3D_WORLD_PER_PX, type Home3dDefLookup, type Home3dPiece } from './home-3d-layout';
+import { gradeMaterial } from '../../../../shared/lib/three/stage-grade';
 
 /** One piece that gives light, where its light sits (world units), and what light. */
 export interface Home3dLampSource {
@@ -144,14 +145,16 @@ export class Home3dLamps {
         this.glowMap = home3dSoftPatchTexture();
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.rotateX(-Math.PI / 2);
-        const material = new THREE.MeshBasicMaterial({
+        // Additive, so it takes the time of day's grade without the lift's
+        // offset; a glow kept off the curve (the room's) takes the grade
+        // alone (`stage-grade.ts`).
+        const material = gradeMaterial(new THREE.MeshBasicMaterial({
             color: 0xffffff,
             alphaMap: this.glowMap,
             transparent: true,
             depthWrite: false,
             blending: THREE.AdditiveBlending,
-            toneMapped: glowLook.glowToneMapped ?? true,
-        });
+        }), { additive: true, noCurve: !(glowLook.glowToneMapped ?? true) });
         this.glow = new THREE.InstancedMesh(geometry, material, Math.max(1, glowMax));
         this.glow.name = 'home-3d-lamp-glow';
         // Its instances move with the room; a bounding sphere from the first frame's would cull the rest.

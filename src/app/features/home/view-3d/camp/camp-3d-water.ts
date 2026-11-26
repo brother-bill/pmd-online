@@ -8,6 +8,7 @@ import { WATER_NORMAL_GLSL, WATER_RIPPLES_GLSL, WATER_WAVES_GLSL } from '../../.
 import type { CampLook } from './camp-3d-look';
 import { CAMP_SKY_GLSL, campSkyUniforms } from './camp-3d-sky-glsl';
 import type { CampWaterBody, CampWorld } from './camp-world';
+import { stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
  * The camp's water (ticket #3338): the Lakeside's waves
@@ -231,6 +232,8 @@ export class CampPond {
         }]);
         // `merge` clones values; the texture is shared, not copied.
         this.uniforms['uHeight'].value = this.heights;
+        // The time of day's grade, which its tone mapping chunk applies (stage-grade.ts).
+        Object.assign(this.uniforms, stageGradeUniforms());
         const material = new THREE.ShaderMaterial({
             uniforms: this.uniforms,
             vertexShader: VERTEX,

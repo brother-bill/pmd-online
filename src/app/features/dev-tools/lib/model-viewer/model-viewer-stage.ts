@@ -627,6 +627,8 @@ export class ModelViewerThreeStage implements ModelViewerStage {
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.sun.target.position.set(0, 0, 0);
         this.lamps.step(performance.now(), this.deps.reducedMotion, { x: 0, z: 0 });
+        // The camp's grade for this draw: one uniform per page, whichever view drew last (`stage-grade.ts`).
+        this.rig.applyGrade(this.stage.renderer);
     }
 }
 

@@ -2,6 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
+import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 import { CampFlame, FIRE_COLOURS } from './camp-3d-flame';
 import type { CampFireClock, CampFireParticles } from './camp-3d-fire-host';
 import { CampSmokeColumn } from './camp-3d-smoke';
@@ -77,6 +78,7 @@ void main() {
     vec3 c = vec3(${EMBER}) * ${EMBER_GAIN};
     float a = smoothstep(0.5, 0.1, d) * (1.0 - vLife) * step(0.15, fract(vSeed * 13.0 + uTime * 3.0));
     gl_FragColor = vec4(c * uGain, a);
+    #include <tonemapping_fragment>
 }
 `;
 
@@ -118,7 +120,10 @@ class CampFireParticleSets implements CampFireParticles {
                 uSpread: { value: embers.spread * k },
                 uPx: clock.px,
                 uGain: { value: 1 },
+                ...stageGradeUniforms(),
             },
+            // The time of day's grade, as an additive glow takes it: no curve, no lift offset (stage-grade.ts).
+            defines: stageGradeDefines({ noCurve: true, additive: true }),
             vertexShader: FIRE_VERTEX,
             fragmentShader: FIRE_FRAGMENT,
             transparent: true,
