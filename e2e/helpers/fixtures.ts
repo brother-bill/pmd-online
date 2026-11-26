@@ -137,8 +137,8 @@ async function throttleCpu(page: Page): Promise<void> {
     const rate = Number(process.env['PMD_E2E_CPU_THROTTLE'] ?? '');
     if (!Number.isFinite(rate) || rate <= 1) return;
     const cdp = await page.context().newCDPSession(page);
+    // Left attached: the rate belongs to the session that set it.
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-    await cdp.detach();
 }
 
 export interface GameFixture {
