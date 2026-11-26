@@ -136,51 +136,12 @@ if (process.argv.includes('--help') || process.argv.includes('-h')) {
     process.exit(0);
 }
 
-import { createRequire } from 'node:module';
-
 /**
- * Playwright is hoisted to the SUPERPROJECT's node_modules (pmd-online is a
- * submodule and has none of its own), so a bare `import 'playwright'` resolves
- * only when node happens to be run from the right directory. Try the normal
- * resolution first, then the monorepo root, so this runs from anywhere.
+ * Playwright is pmd-online's own devDependency, so plain resolution finds it
+ * from any working directory, in its own checkout or inside singularity.
+ * Imported here rather than at the top so `--help` above answers without it.
  */
-const { chromium } = await (async () => {
-    const require = createRequire(import.meta.url);
-    const { existsSync, readdirSync } = await import('node:fs');
-    const { join, dirname } = await import('node:path');
-    const { fileURLToPath } = await import('node:url');
-
-    const candidates = ['playwright', '@playwright/test'];
-
-    // pnpm does not hoist, so the package usually exists only inside
-    // `<root>/node_modules/.pnpm/playwright@<version>/node_modules/playwright`.
-    // Walk up for a `.pnpm` store and take whatever version is installed,
-    // rather than pinning one here that a bump would silently break.
-    let dir = dirname(fileURLToPath(import.meta.url));
-    for (let up = 0; up < 6; up++) {
-        const store = join(dir, 'node_modules', '.pnpm');
-        if (existsSync(store)) {
-            for (const entry of readdirSync(store)) {
-                if (/^playwright@/.test(entry)) {
-                    candidates.push(join(store, entry, 'node_modules', 'playwright'));
-                }
-            }
-        }
-        dir = dirname(dir);
-    }
-
-    for (const id of candidates) {
-        try {
-            const mod = require(id);
-            if (mod?.chromium) return mod;
-        } catch {
-            /* try the next candidate */
-        }
-    }
-    throw new Error(
-        'playwright not found — install it, or run this from inside the monorepo checkout',
-    );
-})();
+const { chromium } = await import('playwright');
 
 const argv = process.argv.slice(2);
 const flag = n => argv.includes(`--${n}`);

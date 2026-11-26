@@ -33,7 +33,7 @@ export class FixtureLifecycleError extends Error {
     constructor(
         phase: string,
         state: Record<string, unknown>,
-        readonly cause: unknown,
+        override readonly cause: unknown,
         readonly secondary: readonly unknown[] = [],
     ) {
         super(`[fixtures] ${phase}: ${String(cause)}; state=${JSON.stringify(state)}` +

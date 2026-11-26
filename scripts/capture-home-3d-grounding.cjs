@@ -17,14 +17,12 @@
  *
  * The e2e configuration because the production build has no
  * `__pmdTestApi`. Boots through `@singularity/pmd-capture`'s automation
- * (run `pnpm exec turbo run build --filter=@singularity/pmd-capture` once).
+ * (run `pnpm --filter @singularity/pmd-capture run build` once).
  * Not a spec: the waits are commands to let a model land, nothing is asserted.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const auto = require('@singularity/pmd-capture/automation');
 const BASE = process.argv[2];
 const OUT = process.argv[3];

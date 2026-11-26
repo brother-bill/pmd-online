@@ -31,7 +31,7 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
 /** What `e2e:serve` serves; angular.json's `e2e` configuration writes it. */
-export const E2E_DIST = fileURLToPath(new URL('../../../dist/apps/pmd-online-e2e/browser/', import.meta.url));
+export const E2E_DIST = fileURLToPath(new URL('../dist/apps/pmd-online-e2e/browser/', import.meta.url));
 
 /**
  * How long ng build may run after printing its output location. Writing the
@@ -50,7 +50,7 @@ export const KILL_GRACE_MS = 5_000;
  * which `e2e/tests/community-build.spec.ts` serves on a port of its own.
  */
 export const COMMUNITY_E2E_DIST = fileURLToPath(
-    new URL('../../../dist/apps/pmd-online-community-e2e/browser/', import.meta.url),
+    new URL('../dist/apps/pmd-online-community-e2e/browser/', import.meta.url),
 );
 
 const BUILD = { command: 'ng', args: ['build', '--configuration', 'e2e'] };

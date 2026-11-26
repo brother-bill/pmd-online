@@ -37,7 +37,7 @@ const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 const PANEL = read('src/app/shared/components/overlays/pmd-menu-panel.scss');
 const RAIL = read('src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts');
 const CUE = read('src/app/shared/components/cursor-list/pmd-page-cue.component.ts');
-const LIB_GLYPH = read('../../libs/kit/ngx-ui/src/lib/components/game/lib-game-glyph/lib-game-glyph.component.ts');
+const LIB_GLYPH = read('libs/kit/ngx-ui/src/lib/components/game/lib-game-glyph/lib-game-glyph.component.ts');
 const MENU = read(
     'src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts',
 );
@@ -201,7 +201,7 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(MENU).toMatch(/--lib-game-menu-item-line-height:\s*var\(--pmd-ground-row-line\);/);
         expect(MENU).toMatch(/\.menu-scroll \.menu-item\s*\{[^}]*min-height:\s*var\(--pmd-ground-row-h\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/);
         // The lib applies the token to its rows.
-        expect(read('../../libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss')).toMatch(
+        expect(read('libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss')).toMatch(
             /line-height:\s*var\(--lib-game-menu-item-line-height,\s*normal\)/,
         );
     });

@@ -17,10 +17,7 @@
  * with the composer open (`-open`). No assertions: run it
  * before and after a layout change and look.
  */
-const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const { bootToHub } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';

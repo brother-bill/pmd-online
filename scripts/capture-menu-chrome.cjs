@@ -13,16 +13,13 @@
  *
  * The third argument is the file prefix (`before`, `after`). Sizes:
  * 2560x1440, and a 390x844 portrait phone with touch (where the main menu is
- * a sheet in the band under the canvas). Playwright is a root workspace dep,
- * required by absolute path per the `verify` skill; the boot is
+ * a sheet in the band under the canvas). Playwright is pmd-online's own devDependency; the boot is
  * `@singularity/pmd-capture`'s. Fleet jobs may run this; they may not run
  * `playwright test`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const { openApp, playFromMenu, enterDungeon } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';

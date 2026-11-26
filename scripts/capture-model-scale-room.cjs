@@ -17,12 +17,12 @@
  *   pnpm run e2e:serve &                                  # http://localhost:4201
  *   node scripts/capture-model-scale-room.cjs http://localhost:4201 <out.png>
  *
- * Playwright is a root workspace dependency, required by absolute path; the
+ * Playwright is pmd-online's own devDependency; the
  * boot is `@singularity/pmd-capture`'s (run
- * `pnpm exec turbo run build --filter=@singularity/pmd-capture` once).
+ * `pnpm --filter @singularity/pmd-capture run build` once).
  */
 const path = require('node:path');
-const { chromium } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'));
+const { chromium } = require('playwright');
 const { bootToHub } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';

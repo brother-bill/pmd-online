@@ -11,7 +11,7 @@ import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
 import { allowance } from './eslint-rules/lib-allowlist.mjs';
 import releaseNodeChildrenParser from './eslint-rules/release-node-children-parser.mjs';
-import { libraryBoundaryPatterns } from '../../scripts/eslint/library-boundary.mjs';
+import { libraryBoundaryPatterns } from './scripts/eslint/library-boundary.mjs';
 
 /** One plugin object: ESLint refuses a second definition of `pmd`. */
 const pmd = {
@@ -38,6 +38,9 @@ const config = createAngularConfig({
 // Add ignore patterns for scripts and third-party library forks
 config.push({
     ignores: [
+        // The nested library submodules (libs/kit, libs/pmd-shared): their own
+        // repositories lint them, under their own configs.
+        'libs/**',
         'scripts/**/*.js',
         // Node CLI scripts (run via --experimental-transform-types) live
         // outside the app tsconfig projects, so the typed linter can't parse

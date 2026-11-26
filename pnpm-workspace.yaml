@@ -1,0 +1,122 @@
+# pmd-online's own install root (epic 74).
+#
+# pmd-online installs from here, with its own lockfile, in BOTH layouts: as a
+# checkout of its own (`git clone --recurse-submodules`) and as
+# apps/pmd-online inside singularity, whose pnpm-workspace.yaml negates it
+# (`!apps/pmd-online`). singularity's tooling asks one question to tell the two
+# apart, whether this file exists (scripts/pmd-online-layout.mjs there).
+#
+# The shared libraries it compiles are nested submodules (.gitmodules):
+# libs/kit and libs/pmd-shared, pinned to the commits singularity records. The
+# app reads them from source through tsconfig.json's `paths` (baseUrl "."), so
+# every path is the same string in both layouts. Never edit them here: a
+# library change goes to brother-bill/kit or brother-bill/pmd-shared, and
+# arrives as a pointer bump. singularity's lib-pin-parity.mjs fails the bump
+# gate when libs/pmd-shared differs from singularity's, or when a catalog
+# entry below differs from singularity's.
+packages:
+  - '.'
+  # The libraries the app, its specs, its e2e and its scripts compile. Not
+  # ngx-sky (nothing here renders it) and not a group root, which has no
+  # package.json.
+  - 'libs/kit/ngx-ui'
+  - 'libs/kit/ngx-utils'
+  - 'libs/kit/ngx-auth'
+  - 'libs/kit/http-contract'
+  - 'libs/kit/auth-contract'
+  - 'libs/kit/eslint-config'
+  - 'libs/pmd-shared/pmd-contracts'
+  - 'libs/pmd-shared/pmd-capture'
+
+# pnpm reads its settings from here, never from .npmrc (pnpm 10+). The default
+# `isolated` linker, as in singularity: every package declares what it imports.
+autoInstallPeers: true
+linkWorkspacePackages: true
+preferWorkspacePackages: true
+
+# Installs never rewrite the lockfile unless asked to: `pnpm add` / `pnpm
+# remove`, or `pnpm install --no-frozen-lockfile` after editing a package.json.
+frozenLockfile: true
+
+# zod is a singleton: pmd-contracts' schemas and the app exchange zod types,
+# and two copies make TypeScript report "Two different types with this name
+# exist". Public-hoisting only zod gives it one path (the same exception as
+# singularity's).
+publicHoistPattern:
+  - zod
+
+# The versions the libraries' `catalog:` ranges name, and the app's own. Each
+# entry is the same as singularity's catalog (lib-pin-parity.mjs compares
+# them): the libraries compile against these in both workspaces.
+catalog:
+  '@angular/aria': ^21.2.0
+  '@angular/cdk': ^21.2.0
+  '@angular/common': ^21.2.0
+  '@angular/compiler': ^21.2.0
+  '@angular/core': ^21.2.0
+  '@angular/forms': ^21.2.0
+  '@angular/platform-browser': ^21.2.0
+  '@angular/platform-browser-dynamic': ^21.2.0
+  '@angular/router': ^21.2.0
+  '@angular/service-worker': ^21.2.0
+  '@ngrx/signals': ^21.0.1
+  rxjs: ^7.8.0
+  three: ^0.185.1
+  '@types/three': 0.185.4
+  zod: ^4.0.0
+
+# The overrides of singularity's that reach this graph, with their reasons.
+overrides:
+  # Angular build toolchain held at 21.2.13 (2026-11-02). #1241 floated it to
+  # 21.2.29, which brings esbuild 0.28.1: `ng test` and `ng build` then never
+  # exit (a ref'd esbuild --service child outlives the work) and the unit suite
+  # needs ~2x the memory (peak 9.6 -> 13.8 GiB at 4 workers), so the bump gate
+  # idled to its 45-minute cap and the e2e webServer (`ng build &&
+  # http-server`) never served. Bisected on pmd-online 34931925 (ticket
+  # #3563). Lift together, here and in singularity, once upstream releases a
+  # build that exits.
+  '@angular/build@^21.2.0': 21.2.13
+  '@angular/cli@^21.2.0': 21.2.13
+  # Reached through ngx-ui's Storybook (a library devDependency).
+  '@angular-devkit/build-angular@^21.2.0': 21.2.13
+  # One zod 4 instance (see publicHoistPattern above); `$zod` is the root
+  # package.json's zod.
+  'zod@^4': $zod
+  # rxdb stays on 16.21.1, its last 16.x (operator decision, 2026-11-05):
+  # rxdb 17's free tier caps open collections at 13 and the save opens 15.
+  # 16.21.1 pins firebase 11 (and through it @grpc/grpc-js 1.9.16, HIGH
+  # GHSA-m9gg-hp2v-232j) and ajv 8.17.1 (GHSA-2g4f-4pwh-qvx6) exactly.
+  # firebase is only the replication-firestore plugin's, which nothing here
+  # imports, so it is removed outright; validate-ajv, which the save does use,
+  # takes the patched ajv 8 line. Drop both when rxdb moves past 16.
+  'rxdb>firebase': '-'
+  'rxdb>ajv': ^8.18.0
+  # rxdb's exact ws 8.18.3, floored from the 2026-11-01 dependency audit
+  # (singularity's guidelines/workflow/dependency-audit-2026-11.md).
+  'ws@^8': ^8.21.0
+  # Security floors from singularity's 2026-10-19 image scan and 2026-11-01
+  # audit, for the copies that reach this graph through the Angular CLI and
+  # ngx-ui's Storybook (express 4's path-to-regexp and proxy-addr, node-gyp's
+  # undici, ajv's fast-uri). A floor moves a transitive pin `pnpm update`
+  # would leave alone while it still satisfies its range.
+  lodash: ^4.18.1
+  path-to-regexp: ^8.4.2
+  proxy-addr: ^2.0.8
+  fast-uri: ^3.1.9
+  'undici@^6': ^6.29.1
+
+# Dependency build scripts (pnpm 11): all denied, as in singularity. These
+# ship prebuilt binaries (esbuild, lmdb and @swc/core through optional
+# dependencies; msgpackr-extract, @parcel/watcher and unrs-resolver through
+# prebuilds) or their scripts are no-ops (core-js's banner), so none compiles
+# from source. Flip one to `true` only if it ever fails to resolve a prebuilt
+# binary on the target platform.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+  core-js: false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
+  rxdb: false
+  unrs-resolver: false

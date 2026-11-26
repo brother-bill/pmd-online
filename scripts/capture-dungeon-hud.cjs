@@ -62,17 +62,14 @@
  * 2560x1440) adds a Partner (an AI ally), three statuses beside Poison,
  * weather, an accepted job in this dungeon and two staged teammates
  * (`stagePeer`, whose card fields are hp, maxHp, floor and rank). No assertions: run it on a build of each layout and look.
- * Playwright is a root workspace dep, required by absolute path per the
- * `verify` skill; the boot is `@singularity/pmd-capture`'s, by package
- * resolution (run `pnpm exec turbo run build
- * --filter=@singularity/pmd-capture` once in a fresh checkout). Fleet jobs
+ * Playwright is pmd-online's own devDependency; the boot is `@singularity/pmd-capture`'s, by package
+ * resolution (run `pnpm --filter @singularity/pmd-capture run build` once in a
+ * fresh checkout). Fleet jobs
  * may run this; they may not run `playwright test`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(
-    path.resolve(__dirname, '../../../node_modules/.pnpm/playwright@1.60.0/node_modules/playwright'),
-);
+const { chromium } = require('playwright');
 const { bootToHub, enterDungeon, takeTurn } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4374';
