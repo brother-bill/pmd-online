@@ -211,7 +211,7 @@ describe('KitchenClickControl', () => {
 
     it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
         // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
-        let s = initKitchen({
+        const s = initKitchen({
             seed: 9,
             blueprintId: 'open',
             menu: getBlueprint('open')!.defaultMenu,
