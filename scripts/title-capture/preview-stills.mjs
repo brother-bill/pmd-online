@@ -27,7 +27,7 @@ const opt = (n, d) => {
     return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const OUT = resolve(opt('out', '/tmp/preview-stills'));
-const APP_BUILD = resolve(opt('app', join(APP_DIR, '..', '..', 'dist', 'apps', 'pmd-online-e2e', 'browser')));
+const APP_BUILD = resolve(opt('app', join(APP_DIR, 'dist', 'apps', 'pmd-online-e2e', 'browser')));
 const ONLY = opt('only', '');
 const TIER = Number(opt('tier', '4'));
 

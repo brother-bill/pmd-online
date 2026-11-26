@@ -20,7 +20,7 @@ const arg = (name, fallback) => {
     return i > 0 ? process.argv[i + 1] : fallback;
 };
 const out = resolve(arg('--out', join(process.env.PMD_LOCAL_ASSETS ?? '.', 'video', 'film', 'truth')));
-const dist = resolve(arg('--dist', join(APP_DIR, '..', '..', 'dist', 'apps', 'pmd-online-e2e', 'browser')));
+const dist = resolve(arg('--dist', join(APP_DIR, 'dist', 'apps', 'pmd-online-e2e', 'browser')));
 const CENTER = { x: 504, y: 332 };
 
 mkdirSync(out, { recursive: true });
