@@ -130,7 +130,7 @@ What to look at:
 
 - **The yard's dirt** carries grit and a varied color under the models,
   where it was a smooth wash. The pebbles lift the dirt a little; their
-  share (`groundDetail.grit.pebbles`, 0.18) is the lever if a GPU set reads
+  share (`groundDetail.grit.pebbles`, 0.09, halved at review from 0.18) is the lever if a GPU set reads
   them as too bright.
 - **On Low** (and the software row), which grow no lawn, the grass
   ground itself now carries the grit, where it was one flat green.

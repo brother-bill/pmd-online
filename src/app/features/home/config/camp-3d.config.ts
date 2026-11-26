@@ -479,7 +479,7 @@ export const CAMP_3D = {
          * colour's saturation (±half), as a painted texture's varies.
          */
         gritPx: 3,
-        grit: { grass: 0.14, dirt: 0.24, pebbles: 0.18, rock: 0.2, sand: 0.12 },
+        grit: { grass: 0.14, dirt: 0.24, pebbles: 0.09, rock: 0.2, sand: 0.12 },
         chroma: 0.3,
     },
     /**
