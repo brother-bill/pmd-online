@@ -96,7 +96,7 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | File | `pnpm run` | Writes |
 |---|---|---|
 | [`generate-spawn-tables.ts`](generate-spawn-tables.ts) | `generate:spawn-tables` | Each dungeon's weighted species pool (doc 02 §5) |
-| [`generate-fishing-pools.ts`](generate-fishing-pools.ts) | `generate:fishing-pools` | The pond's fishing pools by tier (doc 27) |
+| [`generate-fishing-pools.ts`](generate-fishing-pools.ts) | `generate:fishing-pools` (accepts `--check`) | The pond's fishing pools by tier (doc 27) |
 | [`generate-mega-stones.ts`](generate-mega-stones.ts) | `generate:mega-stones` | One held item per Mega Stone, inlined into the item registry |
 | [`generate-move-data.ts`](generate-move-data.ts) | `generate:move-data` | Explorers of Sky move PP, accuracy and descriptions |
 | [`generate-recruit-data.ts`](generate-recruit-data.ts) | `generate:recruit-data` | Explorers of Sky recruit rates |
