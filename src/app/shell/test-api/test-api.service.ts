@@ -1243,6 +1243,29 @@ export class TestApiService implements TestApiHookSink {
              * be walkable is `src/testing/station-reach.ts`'s to prove. False
              * with no walker body.
              */
+            /**
+             * Whether the live walker meets the map's walls: the scene's
+             * player collider still belongs to a physics world, joins THIS
+             * visit's walker sprite and an obstacles group with bodies in
+             * it. A walk aimed at walls (`helpers/stall-alcove.ts`) waits on
+             * it before leaning, because a walker with no collider walks
+             * through every wall to the world's corner. Null with no walker.
+             */
+            walkerCollision: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: SceneWalker;
+                    playerCollider?: { world?: unknown; object1?: unknown; object2?: unknown };
+                    obstacles?: { getLength?: () => number };
+                } | undefined;
+                const sprite = liveWalker(scene?.player)?.sprite;
+                if (!sprite) return null;
+                const collider = scene?.playerCollider;
+                const obstacles = scene?.obstacles;
+                const walls = obstacles?.getLength?.() ?? 0;
+                const attached = !!collider?.world && collider.object1 === sprite && collider.object2 === obstacles;
+                return { attached, walls, ready: attached && walls > 0 };
+            },
+
             placeWalker: (x: number, y: number) => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     player?: { sprite?: { body?: { reset?: (x: number, y: number) => void } | null } };
