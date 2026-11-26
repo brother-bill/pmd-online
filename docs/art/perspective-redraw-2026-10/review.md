@@ -8,7 +8,7 @@ fronts and three strips, with raw outputs retained.
 
 The labeled review sheet (`records/captures/art/perspective-redraw-2026-10/review.png`) shows the first geometry-passing
 options for each piece, or failing options when none pass. The full call
-sheets are in [contact-sheets](contact-sheets/). [shortlist.json](shortlist.json)
+sheets are in the records (`records/captures/art/perspective-redraw-2026-10/contact-sheets/`). [shortlist.json](shortlist.json)
 names each proposed file; [the scores](candidates/scores.json) explain every
 pass and failure. This is a geometry shortlist, not acceptance at the stage
 camera. No live key was uploaded or registry row flipped.
