@@ -156,6 +156,12 @@ export interface ChefState {
     face: KitchenDir;
     /** Current movement direction; 0 = standing. */
     move: KitchenDir;
+    /**
+     * Sprinting (`mv.r`, owner 2026-11-26): the walk at `chefSprintMult`.
+     * Absent when walking or standing, never 0, so a service nobody sprints
+     * in hashes exactly as before the field existed.
+     */
+    run?: 1;
     /** Item id in hand, or -1. */
     held: number;
     /** Grid index of the board/sink being worked, or -1. */
@@ -892,6 +898,7 @@ function commitLayout(s: KitchenState, layout: KitchenLayout): void {
         chef.x = at.x;
         chef.y = at.y;
         chef.move = 0;
+        delete chef.run;
     });
 }
 
@@ -1190,6 +1197,7 @@ function applyHostInput(s: KitchenState, grid: KitchenGrid, h: KitchenHostInput)
             if (!chef) return;
             chef.parked = true;
             chef.move = 0;
+            delete chef.run;
             stopWork(s, grid, h.c);
             return;
         }
@@ -1261,6 +1269,9 @@ function applyIntent(s: KitchenState, grid: KitchenGrid, c: number, intent: Kitc
             chef.move = intent.d;
             if (intent.d !== 0) chef.face = intent.f ?? intent.d;
             else if (intent.f !== undefined) chef.face = intent.f;
+            // A stop is never a sprint; a walk is one only while it says so.
+            if (intent.d !== 0 && intent.r === 1) chef.run = 1;
+            else delete chef.run;
             return;
         case 'ia':
             if (s.phase === 'countdown') return;
@@ -1298,22 +1309,36 @@ function moveChefs(s: KitchenState, grid: KitchenGrid): void {
         if (chef.work >= 0) stopWork(s, grid, c);
         const [dx, dy] = DIRS[chef.move];
         let speed = chefMoveSpeed(s.appliances, dx !== 0 && dy !== 0);
+        if (chef.run === 1) speed = Math.floor(speed * R.chefSprintMult);
         if (wet !== 10 && s.puddles!.some(p => p.c === chefCell(grid, chef))) {
             speed = Math.floor((speed * wet) / 10);
         }
-        if (dx !== 0 && dy !== 0) {
-            chef.x = slide(grid, chef.x, chef.y, dx * speed, 'x');
-            chef.y = slide(grid, chef.y, chef.x, dy * speed, 'y');
-        } else if (dx !== 0) {
-            const x = slide(grid, chef.x, chef.y, dx * speed, 'x');
-            if (x !== chef.x) chef.x = x;
-            else chef.y = slipOntoLane(grid, chef.x, chef.y, dx, speed, 'x');
-        } else {
-            const y = slide(grid, chef.y, chef.x, dy * speed, 'y');
-            if (y !== chef.y) chef.y = y;
-            else chef.x = slipOntoLane(grid, chef.y, chef.x, dy, speed, 'y');
+        if (chef.run !== 1) {
+            stepChef(grid, chef, dx, dy, speed);
+            return;
         }
+        // A sprint is two half-steps, each no longer than a walking step, so
+        // it meets every wall and gap a walk would (`chefSprintMult`).
+        const first = Math.floor(speed / 2);
+        stepChef(grid, chef, dx, dy, first);
+        stepChef(grid, chef, dx, dy, speed - first);
     });
+}
+
+/** One step of `speed` units in direction (dx, dy): axis-separated, with the straight press's lane slip. */
+function stepChef(grid: KitchenGrid, chef: ChefState, dx: number, dy: number, speed: number): void {
+    if (dx !== 0 && dy !== 0) {
+        chef.x = slide(grid, chef.x, chef.y, dx * speed, 'x');
+        chef.y = slide(grid, chef.y, chef.x, dy * speed, 'y');
+    } else if (dx !== 0) {
+        const x = slide(grid, chef.x, chef.y, dx * speed, 'x');
+        if (x !== chef.x) chef.x = x;
+        else chef.y = slipOntoLane(grid, chef.x, chef.y, dx, speed, 'x');
+    } else {
+        const y = slide(grid, chef.y, chef.x, dy * speed, 'y');
+        if (y !== chef.y) chef.y = y;
+        else chef.x = slipOntoLane(grid, chef.y, chef.x, dy, speed, 'y');
+    }
 }
 
 /**
@@ -2696,6 +2721,7 @@ function closeService(s: KitchenState, grid: KitchenGrid): void {
     for (const guest of s.guests ?? []) if (guest.st === 'plated') guest.st = 'ate';
     s.chefs.forEach((chef, c) => {
         chef.move = 0;
+        delete chef.run;
         stopWork(s, grid, c);
     });
     s.score.stars = starsFor(s);

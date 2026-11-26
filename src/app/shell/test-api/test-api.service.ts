@@ -3151,6 +3151,21 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * The live service's room as a click sees it (owner 2026-11-26,
+             * click to walk in the kitchen): `{ w, h, cellPx, stations: [{ c,
+             * kind, crate, holds }], walkGoal }`, a station's middle at
+             * `((c % w) + 0.5) * cellPx, (floor(c / w) + 0.5) * cellPx` in
+             * world px, which `worldClientPoint` turns into a real press.
+             * Null with no service on screen.
+             */
+            restaurantGrid: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugRestaurantGrid?: () => unknown;
+                };
+                return scene?.debugRestaurantGrid?.() ?? null;
+            },
+
+            /**
              * The café while nobody is cooking (owner 2026-11-06): how many idle
              * guests are in the room and where Spinda (and so her walk-up)
              * stands now. Null when the café is not the live scene.

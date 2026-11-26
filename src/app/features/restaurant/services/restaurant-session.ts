@@ -202,6 +202,8 @@ export class KitchenSession {
     private readonly yielded = new Set<string>();
     /** Peers who said hello — spectators included, for the last-resort election. */
     private readonly present = new Set<string>();
+    /** Peers whose hello said their machine reads `mv.r` (`CkHelloPayload.sp`): a sprint. */
+    private readonly sprinters = new Set<string>();
     private awaitingSnap = false;
     private lastSnapReqAt = -Infinity;
     private lastHistReqAt = -Infinity;
@@ -229,12 +231,17 @@ export class KitchenSession {
     private outbox: Outbox<KitchenIntent> = createOutbox();
     private sentLog: SentRecord[] = [];
     private myDir: KitchenDir = 0;
+    /** The held walk is a sprint (`mv.r`), as far as this room allows one (`sprintRoom`). */
+    private myRun = false;
     private lastSentDir: KitchenDir = 0;
+    private lastSentRun = false;
     /** The facing that last went out beside `lastSentDir` (`mv.f`), when it was not the direction itself. */
     private lastSentFace: KitchenDir | undefined;
     private readonly localRunner: KitchenRunner;
     private localTick = 0;
     private readonly dirHistory: KitchenDir[] = new Array(DIR_HISTORY).fill(0);
+    /** Beside `dirHistory`: whether that tick's walk was a sprint. */
+    private readonly runHistory: boolean[] = new Array(DIR_HISTORY).fill(false);
     private readonly sentAtTick = new Map<number, number>();
     private leadSamples: number[] = [];
     /** Own seq → wall clock it was submitted at, for `rttMs`. */
@@ -347,11 +354,11 @@ export class KitchenSession {
         this.unsubs.push(this.transport.onPeerLeave(peer => this.depart(peer)));
         this.unsubs.push(
             this.transport.onPeerJoin(peer =>
-                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq, q: this.outbox.seq } }, peer),
+                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq, q: this.outbox.seq, sp: 1 } }, peer),
             ),
         );
         this.localRunner.start();
-        this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq, q: this.outbox.seq } });
+        this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq, q: this.outbox.seq, sp: 1 } });
         if (!this.state) this.requestSnapshot(true);
         else if (this.hostId === this.selfId) this.becomeHost(false);
     }
@@ -377,6 +384,7 @@ export class KitchenSession {
         for (let i = 0; i < local; i++) {
             this.localTick += 1;
             this.dirHistory[this.localTick % DIR_HISTORY] = this.myDir;
+            this.runHistory[this.localTick % DIR_HISTORY] = this.myRun;
         }
 
         if (this.isHost && this.runner) {
@@ -438,15 +446,33 @@ export class KitchenSession {
      * superseded), but every local tick remembers the direction for
      * prediction.
      */
-    move(d: KitchenDir, face: KitchenDir = d): void {
+    move(d: KitchenDir, face: KitchenDir = d, sprint = false): void {
         this.myDir = d;
+        // A stop is never a sprint, and nor is a walk in a room with an older build in it.
+        const run = sprint && d !== 0 && this.sprintRoom();
+        this.myRun = run;
         // A stop carries the facing too: it supersedes a turn sent in the same tick.
         const f = face !== 0 && face !== d ? face : undefined;
-        if (d === this.lastSentDir && f === this.lastSentFace) return;
+        if (d === this.lastSentDir && f === this.lastSentFace && run === this.lastSentRun) return;
         const pos = this.ownChef();
         const x = Math.max(0, Math.round(pos?.x ?? 0));
         const y = Math.max(0, Math.round(pos?.y ?? 0));
-        this.submit(f === undefined ? { kind: 'mv', d, x, y } : { kind: 'mv', d, x, y, f });
+        const intent: KitchenIntent & { kind: 'mv' } = { kind: 'mv', d, x, y };
+        if (f !== undefined) intent.f = f;
+        if (run) intent.r = 1;
+        this.submit(intent);
+    }
+
+    /**
+     * May a walk in this room be a sprint? Only when every client here said
+     * its machine reads `mv.r` (`CkHelloPayload.sp`): an older build drops
+     * the field and would walk the chef every other client sprints. Solo is
+     * a room of one, and always may. The host holds frames to the same rule
+     * (`closeTick`), so a press sent before an older hello arrived is a walk.
+     */
+    sprintRoom(): boolean {
+        for (const peer of this.present) if (peer !== this.selfId && !this.sprinters.has(peer)) return false;
+        return true;
     }
 
     interact(c: number): void {
@@ -494,9 +520,11 @@ export class KitchenSession {
             this.sentAtTick.set(entry.seq, this.localTick);
             this.lastSentDir = intent.d;
             this.lastSentFace = intent.f;
+            this.lastSentRun = intent.r === 1;
             // A press that is not the scene's own (a bot, the test API) is
             // still where our chef is heading: predict from it.
             this.myDir = intent.d;
+            this.myRun = intent.r === 1 && this.sprintRoom();
         }
         this.sentAtMs.set(entry.seq, now);
         if (this.sentAtMs.size > SENT_LOG) this.sentAtMs.delete(this.sentAtMs.keys().next().value!);
@@ -523,6 +551,19 @@ export class KitchenSession {
      * answer by less than a cell (beyond a cell it snaps).
      */
     ownChef(): { x: number; y: number } | null {
+        const predicted = this.predictedOwnChef();
+        return predicted ? this.withCorrection(predicted, this.clock()) : null;
+    }
+
+    /**
+     * Where our chef WILL stand once every move we sent has landed: the
+     * authoritative position replayed over the unacked ticks (§3.5), with
+     * none of the draw's smoothing. A click walk steers off this
+     * (`kitchen-click.ts`): `ownChef`'s correction re-bases on every frame,
+     * and in steady motion it held the position back and stalled it, so a
+     * walk along open floor read as stuck (e2e, 2026-11-26).
+     */
+    predictedOwnChef(): { x: number; y: number } | null {
         const me = this.me;
         if (!this.state || me < 0) return null;
         const lead = this.lead();
@@ -545,7 +586,7 @@ export class KitchenSession {
             }
             this.predicted = { key, ...next };
         }
-        return this.withCorrection(this.predicted, this.clock());
+        return { x: this.predicted.x, y: this.predicted.y };
     }
 
     stats(): KitchenSessionStats {
@@ -582,6 +623,8 @@ export class KitchenSession {
                 this.onFrame(message.p, from);
                 return;
             case 'ckHello':
+                if (message.p.sp === 1) this.sprinters.add(from);
+                else this.sprinters.delete(from);
                 this.onHello(from, message.p.run);
                 return;
             case 'ckBye':
@@ -614,7 +657,7 @@ export class KitchenSession {
             // (§1.2). Answer with the run so they can spectate it; asking is
             // not being here, so it does not count them present.
             if (this.state && framesFlow(this.state)) {
-                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq } }, from);
+                this.transport.send({ a: 'ckHello', p: { run: this.run, s: this.frameSeq, sp: 1 } }, from);
             }
             return;
         }
@@ -915,7 +958,8 @@ export class KitchenSession {
         }
         for (const h of this.hostInputs.splice(0)) inputs.push({ h });
         const room = Math.max(0, MAX_FRAME_INPUTS - inputs.length);
-        inputs.push(...this.inbox.splice(0, room));
+        const sprint = this.sprintRoom();
+        for (const input of this.inbox.splice(0, room)) inputs.push(sprint ? input : walkOnly(input));
 
         const next = stepKitchen(state, inputs);
         this.followRoster(state, next);
@@ -1130,8 +1174,10 @@ export class KitchenSession {
     private predict(me: number, lead: number): { x: number; y: number } {
         let s: KitchenState = { ...this.state!, customers: [], schedule: [], orders: [] };
         for (let k = lead - 1; k >= 0; k--) {
-            const d = this.dirHistory[(((this.localTick - k) % DIR_HISTORY) + DIR_HISTORY) % DIR_HISTORY];
-            s = stepKitchen(s, [{ c: me, q: 0, i: { kind: 'mv', d, x: 0, y: 0 } }]);
+            const at = (((this.localTick - k) % DIR_HISTORY) + DIR_HISTORY) % DIR_HISTORY;
+            const d = this.dirHistory[at];
+            const i: KitchenIntent = d !== 0 && this.runHistory[at] ? { kind: 'mv', d, x: 0, y: 0, r: 1 } : { kind: 'mv', d, x: 0, y: 0 };
+            s = stepKitchen(s, [{ c: me, q: 0, i }]);
         }
         const chef = s.chefs[me];
         return { x: chef.x, y: chef.y };
@@ -1147,4 +1193,11 @@ export class KitchenSession {
         const index = this.state?.assists.speed ?? 0;
         return R.assist.speed[index] ?? 1;
     }
+}
+
+/** A chef's input with any sprint taken off its `mv` (a room with an older build in it, `sprintRoom`). */
+function walkOnly(input: TickInput): TickInput {
+    if (isHostInput(input) || input.i.kind !== 'mv' || input.i.r === undefined) return input;
+    const { r: _sprint, ...walk } = input.i;
+    return { ...input, i: walk };
 }
