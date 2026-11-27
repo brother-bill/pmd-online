@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { ParticleFlipbook, type ParticleFlipbookSheet, type ParticleFlipbookSpot } from './particle-flipbook';
+import { ParticleFlipbook, type ParticleFlipbookOptions, type ParticleFlipbookSheet, type ParticleFlipbookSpot } from './particle-flipbook';
 
 /**
  * A view's 2D particle sheets, played as flipbooks: ONE `ParticleFlipbook` a
@@ -33,6 +33,10 @@ export interface ParticleSheetPlayerOptions {
     readonly loop?: boolean;
     readonly opacity?: number;
     readonly fps?: number;
+    /** Multiplies the sheets' colors (`ParticleFlipbookOptions.brightness`). */
+    readonly brightness?: number;
+    /** Each spot's own frame and opacity over time (`ParticleFlipbookOptions.envelope`). */
+    readonly envelope?: ParticleFlipbookOptions['envelope'];
 }
 
 /** One spot of a sheet: which (the id it was asked under), where, from when, and until when (none: until the next `set`). */
@@ -71,8 +75,10 @@ export class ParticleSheetPlayer {
         void this.options.texture(sheet).then(
             texture => {
                 if (this.disposed) return;
-                const { worldPerPx, loop = false, opacity, fps } = this.options;
-                book.flipbook = new ParticleFlipbook(sheet, texture, { name: this.options.meshName(id, sheet), worldPerPx, loop, opacity, fps });
+                const { worldPerPx, loop = false, opacity, fps, brightness, envelope } = this.options;
+                book.flipbook = new ParticleFlipbook(sheet, texture, {
+                    name: this.options.meshName(id, sheet), worldPerPx, loop, opacity, fps, brightness, envelope,
+                });
                 this.group.add(book.flipbook.mesh);
                 this.handOut();
             },
@@ -114,6 +120,11 @@ export class ParticleSheetPlayer {
         let count = 0;
         for (const [key, book] of this.books) if (id === undefined || key === id) count += book.flipbook?.playing ?? 0;
         return count;
+    }
+
+    /** The share of the opacity each spot drew with on the last `step`, every sheet's in turn: for a spec and the probe. */
+    drawnAlphas(): number[] {
+        return [...this.books.values()].flatMap(book => book.flipbook?.drawnAlphas() ?? []);
     }
 
     /** The flipbooks' meshes: not surfaces, so an AO pass must not see them. */

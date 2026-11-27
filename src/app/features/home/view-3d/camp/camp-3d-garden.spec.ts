@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlotFacts } from '../../services/camp-3d-walk.service';
 import { plotFrame } from '../../scenes/plot-frame';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { WATERING } from '../../lib/watering';
+import { WATERED_SPARKLE_PERIOD_MS, WATERING, wateredSparkleAt, wateredSparklePhaseMs } from '../../lib/watering';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -96,7 +96,7 @@ describe('the watered look (owner #4607)', () => {
         expect(spots[0].y).toBeCloseTo(centre.y + WATERING.sparkleRisePx * field.worldPerPx);
         for (const spot of spots) {
             expect(spot.startedMs).toBeLessThanOrEqual(0);
-            expect(spot.startedMs).toBeGreaterThan(-WATERING.sparklePhaseMs);
+            expect(spot.startedMs).toBeGreaterThan(-WATERED_SPARKLE_PERIOD_MS);
         }
     });
 
@@ -105,7 +105,7 @@ describe('the watered look (owner #4607)', () => {
         expect(camp3dBedSoil(null, FLAT_YARD_ORIGIN, field, DAY)).toEqual([]);
     });
 
-    it('draws the wet colour and one sparkle a watered bed, as ONE looping flipbook stepped on the frame clock', async () => {
+    it('draws the wet colour and one sparkle a watered bed, as ONE flipbook stepped on the frame clock', async () => {
         const source = sparkleSource();
         const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, source);
         const room = yard(flower('wet', 0, watered('sprout')), flower('wet2', 2, watered('bloom')), flower('dry', 4, dry('bud')));
@@ -128,6 +128,10 @@ describe('the watered look (owner #4607)', () => {
         marks.step(1000);
         expect(marks.sparklesDrawn()).toBe(2);
         expect(flipbooks[0].visible).toBe(true);
+        // Each at the opacity of the one envelope 2D draws too, at its own phase.
+        expect(marks.sparkleAlphas()).toEqual(
+            ['wet', 'wet2'].map(id => Math.fround(wateredSparkleAt(1000 + wateredSparklePhaseMs(id)).alpha)),
+        );
 
         // The day rolls: nothing is wet, and the flipbook hides.
         marks.draw(room, FLAT_YARD_ORIGIN, field, '2026-11-05');
@@ -158,6 +162,36 @@ describe('the watered look (owner #4607)', () => {
         marks.step(600);
         expect(marks.sparkleCount()).toBe(1);
         expect(marks.sparklesDrawn()).toBe(1);
+        marks.dispose();
+    });
+
+    it('twinkles: over a whole period at 30 fps no sparkle passes the peak, cuts in, or skips its rest', async () => {
+        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, sparkleSource());
+        marks.draw(yard(flower('wet', 0, watered('bloom')), flower('wet2', 2, watered('seed'))), FLAT_YARD_ORIGIN, field, DAY);
+        await settle();
+        const flipbook = marks.group.getObjectByName('camp-3d-sparkle') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+        // The layer's own opacity is whole: the envelope alone says how much shows.
+        expect(flipbook.material.uniforms['uOpacity'].value).toBe(1);
+        expect(flipbook.material.uniforms['uBrightness'].value).toBe(WATERING.sparkleBrightness3d);
+        let last: number[] | null = null;
+        let peak = 0;
+        let rests = 0;
+        let apart = 0;
+        for (let ms = 5000; ms < 5000 + WATERED_SPARKLE_PERIOD_MS; ms += 1000 / 30) {
+            marks.step(ms);
+            const alphas = marks.sparkleAlphas();
+            expect(alphas).toHaveLength(2);
+            if (last) alphas.forEach((alpha, i) => expect(Math.abs(alpha - last![i])).toBeLessThan(0.12));
+            last = alphas;
+            peak = Math.max(peak, ...alphas);
+            rests += alphas.filter(alpha => alpha === 0).length;
+            if (Math.abs(alphas[0] - alphas[1]) > 0.05) apart++;
+        }
+        expect(peak).toBeLessThanOrEqual(WATERING.sparklePeakAlpha);
+        expect(peak).toBeGreaterThan(WATERING.sparklePeakAlpha * 0.9);
+        // Each rests for more than half its period, and the two are out of step.
+        expect(rests).toBeGreaterThan(2 * 30 * (WATERING.sparklePauseMs / 1000) * 0.9);
+        expect(apart).toBeGreaterThan(0);
         marks.dispose();
     });
 
