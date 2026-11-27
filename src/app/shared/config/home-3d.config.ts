@@ -699,7 +699,10 @@ export const HOME_3D = {
      * headroom under the same 172 KB. 173 KB since the room's fidelity pass
      * (#4819, 2026-11-26: the dressing toned to the style's trim, the
      * window's reveal, a style's surface albedo): `main` measured 176,087 B
-     * just before, 41 B under 172, and 176,329 B after.
+     * just before, 41 B under 172, and 176,329 B after. 174 KB since an
+     * actor's steady size and its light cap (2026-11-27,
+     * `pmd-actor-scale.ts`, `pmd-actor-light.ts`): each fit under 173 alone,
+     * and together with the watered twinkle they measured 177,618 B, 466 B over it.
      */
-    maxGzipBytes: 173 * 1024,
+    maxGzipBytes: 174 * 1024,
 } as const;
