@@ -33,6 +33,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
+import { ActorSteadyScale } from '../../../../shared/lib/three/pmd-actor-scale';
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
@@ -438,6 +439,10 @@ export class Home3dScene {
     private readonly seatBox = new THREE.Box3();
     /** This draw's animation clock, for `drawActor`. */
     private actorClock = 0;
+    /** The one size every actor's sprite is drawn at this draw, whatever its depth (`HOME_3D.actorSteadySize`). */
+    private readonly steady = new ActorSteadyScale(HOME_3D.actorSteadySize);
+    /** Scratch for `actorLift`. */
+    private readonly liftAt = new THREE.Vector3();
     private cssHeight = 1;
     /** The share of the canvas's width, on the right, the room is framed clear of (`setFrameInset`). */
     private inset = 0;
@@ -457,6 +462,7 @@ export class Home3dScene {
             y: 0,
             z: effect.y * HOME_3D_WORLD_PER_PX - (this.layout.h * HOME_3D.cellWorld) / 2,
         }),
+        liftScale: feet => this.actorLift(feet.x, feet.z, 1),
     });
     /**
      * The room's ambience (doc 31 §2.2): which sheet over which room
@@ -1080,6 +1086,17 @@ export class Home3dScene {
         return { x, y, z };
     }
 
+    /**
+     * A height over an actor's feet on the floor at world `x`, `z` (a chat
+     * line's, a story glyph's: `HOME_3D.chatHeadWorld`), as high as the body
+     * is DRAWN there: the actors hold one size whatever their depth
+     * (`ActorSteadyScale`), so a head by the back wall is higher over its
+     * feet than perspective puts it, and one by the front lower.
+     */
+    actorLift(x: number, z: number, lift: number): number {
+        return lift * this.steady.worldScaleAt(this.camera.position.distanceTo(this.liftAt.set(x, 0, z)));
+    }
+
     /** Frame times against wall time, for the probe and the test API. Renderer-only. */
     bench(ms: number): Promise<ThreeStageBench | null> {
         return this.stage.bench(ms);
@@ -1399,6 +1416,9 @@ export class Home3dScene {
             lights: this.lights,
             // Sorted upright, so the back wall never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
+            // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
+            scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
+            scaleHysteresisPx: this.steady.hysteresisPx,
         }, this.bodyWidth, this.anchor);
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
@@ -1438,6 +1458,8 @@ export class Home3dScene {
         const pose = this.options.camera.step(dt, roomFrame);
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
+        // The actors' one size this draw, off the lens as it now stands from its pivot.
+        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y);
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);

@@ -12,6 +12,7 @@ import {
     texelToScreenPx,
     handTexel,
 } from './pmd-billboard-math';
+import { stickyTexelScale, texelScreenPx } from './pmd-actor-scale';
 import { stageGradeUniforms } from './stage-grade';
 import { BILLBOARD_FRAGMENT, BILLBOARD_VERTEX } from './pmd-billboard-shaders';
 import { cardLight, cardLightOf, cardNormal } from './card-lighting';
@@ -23,7 +24,10 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *
  * - **Pixel-snapped, integer scale (D7).** The quad is laid out in whole
  *   drawing-buffer pixels by `BILLBOARD_VERTEX`; the scale is the
- *   perspective size of one texel, rounded (`billboardTexelScale`).
+ *   perspective size of one texel, rounded (`billboardTexelScale`). A stage
+ *   set sizes it by its view's steady distance instead of the sprite's own
+ *   (`BillboardView.scaleDistance`, `pmd-actor-scale.ts`), so a walker's
+ *   size holds while it walks.
  * - **Row from the camera (§5.2).** The Pokemon's world facing is seen from
  *   the camera's heading and the nearest of the eight rows is shown, with
  *   hysteresis so a parked camera never flickers.
@@ -151,6 +155,16 @@ export interface BillboardView {
      * wall behind the feet never cuts its head off. Absent, the flat card.
      */
     readonly upright?: THREE.Vector3;
+    /**
+     * The distance the sprite is SIZED by, world units, in place of its own
+     * distance to the camera: a stage set's steady size
+     * (`ActorSteadyScale.distanceFor`), so walking nearer or farther never
+     * changes the whole scale. Where it stands, its depth and its feet are
+     * still its own. Absent (the lake): its own distance, rounded plainly.
+     */
+    readonly scaleDistance?: number;
+    /** With `scaleDistance`: how far past a rounding boundary the size must go before this sprite's whole scale changes (`stickyTexelScale`). */
+    readonly scaleHysteresisPx?: number;
 }
 
 /** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
@@ -217,6 +231,8 @@ export class PmdBillboard {
     private readonly toCamera = new THREE.Vector3();
     private readonly light = cardLightOf();
     private lit = false;
+    /** Has `update` sized it yet? Before that its scale is no history for `stickyTexelScale`. */
+    private sized = false;
     private disposed = false;
 
     constructor(
@@ -445,12 +461,14 @@ export class PmdBillboard {
             // three uploads with flipY, so image row 0 is v = 1.
             this.uniforms.uUvRect.value.set(rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h);
         }
-        this.uniforms.uPxPerTexel.value = billboardTexelScale(
-            cam,
-            this.uniforms.uAnchor.value,
-            view.viewportPx.y,
-            view.worldPerTexel,
-        );
+        this.uniforms.uPxPerTexel.value = view.scaleDistance === undefined
+            ? billboardTexelScale(cam, this.uniforms.uAnchor.value, view.viewportPx.y, view.worldPerTexel)
+            : stickyTexelScale(
+                texelScreenPx(view.worldPerTexel, view.scaleDistance, THREE.MathUtils.degToRad(cam.fov), view.viewportPx.y),
+                this.sized ? this.uniforms.uPxPerTexel.value : 0,
+                view.scaleHysteresisPx ?? 0,
+            );
+        this.sized = true;
         this.uniforms.uViewport.value.copy(view.viewportPx);
         if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
         else this.uniforms.uUpright.value.w = 0;

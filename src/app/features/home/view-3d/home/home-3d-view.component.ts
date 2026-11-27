@@ -983,7 +983,7 @@ export class Home3dViewComponent {
         // the feet's distance from it (updateSignChip, after this).
         const leaderWorldX = frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
         const leaderWorldZ = frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
-        this.chatPoint.set(leaderWorldX, HOME_3D.chatHeadWorld, leaderWorldZ).project(this.promptCamera);
+        this.chatPoint.set(leaderWorldX, this.headLift(leaderWorldX, leaderWorldZ), leaderWorldZ).project(this.promptCamera);
         const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
         this.leaderSpot = {
             worldX: leaderWorldX,
@@ -1013,6 +1013,15 @@ export class Home3dViewComponent {
     }
 
     /**
+     * How high over feet at world `x`, `z` a head is DRAWN (`HOME_3D.chatHeadWorld`
+     * at the size the scene draws its actors, `Home3dScene.actorLift`): what a
+     * chat line, a glyph and the walker's own label spot hang from.
+     */
+    private headLift(x: number, z: number): number {
+        return this.scene?.actorLift(x, z, HOME_3D.chatHeadWorld) ?? HOME_3D.chatHeadWorld;
+    }
+
+    /**
      * Each chat line over its speaker's head — the walker for 'self', else
      * that ghost — through the prompt's camera. Whole px, and set only when
      * a line or a spot changes, as the prompt chip is.
@@ -1022,11 +1031,9 @@ export class Home3dViewComponent {
         for (const line of frame.chat ?? []) {
             const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
             if (!body) continue;
-            this.chatPoint.set(
-                body.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
-                HOME_3D.chatHeadWorld,
-                body.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
-            ).project(this.promptCamera);
+            const bodyX = body.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
+            const bodyZ = body.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
+            this.chatPoint.set(bodyX, this.headLift(bodyX, bodyZ), bodyZ).project(this.promptCamera);
             const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
             chips.push({
                 speaker: line.speaker,
@@ -1051,11 +1058,9 @@ export class Home3dViewComponent {
     private updateEmoteChips(frame: Home3dRoomFrame, room: { w: number; h: number }, canvas: HTMLCanvasElement): void {
         const chips: EmoteChip[] = [];
         for (const emote of frame.emotes ?? []) {
-            this.chatPoint.set(
-                emote.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
-                HOME_3D.chatHeadWorld,
-                emote.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
-            ).project(this.promptCamera);
+            const emoteX = emote.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2;
+            const emoteZ = emote.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2;
+            this.chatPoint.set(emoteX, this.headLift(emoteX, emoteZ), emoteZ).project(this.promptCamera);
             chips.push({
                 glyph: emote.glyph,
                 color: emote.color,
