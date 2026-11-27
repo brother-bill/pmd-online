@@ -83,6 +83,17 @@ export function v6Beats({ EDIT, FPS, log }) {
         // The starter garden's beds are planted in bloom (a bed placed from
         // the editor is a seed mound until the server clock grows it).
         if (shot.starterGarden) log(`   camp3d: starter garden ${JSON.stringify(await page.evaluate(() => window.__pmdTestApi.plantStarterGarden())).slice(0, 200)}`);
+        // TC_WATER=1: a look check of the watered beds' twinkle, never part of the film.
+        if (process.env.TC_WATER) {
+            log(`   camp3d: garden ${JSON.stringify(await page.evaluate(() => window.__pmdTestApi.plantStarterGarden())).slice(0, 120)}`);
+            const watered = await page.evaluate(async () => {
+                const api = window.__pmdTestApi;
+                const out = [];
+                for (const f of api.gardenState()?.flowers ?? []) out.push(await api.waterFlower('yard', f.instanceId ?? f.id).catch(e => String(e)));
+                return { state: JSON.stringify(api.gardenState()).slice(0, 300), out: JSON.stringify(out).slice(0, 300) };
+            });
+            log(`   camp3d: watered ${JSON.stringify(watered)}`);
+        }
         // A tidied camp: the map's pickups (a log, a leaf bundle) light up
         // whenever the player is near one, so they are gathered first.
         if (shot.takePickups) {

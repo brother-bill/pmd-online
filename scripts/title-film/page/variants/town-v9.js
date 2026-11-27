@@ -33,7 +33,7 @@ const PAN = { from: 11.85, ease: ease.outSine };
 export function v9Inserts() {
     return [
         shot({ id: 'camp3d', at: 1.46, end: 2.5, clip: 'camp3d', clipIn: 0.25, rate: 0.8, from: [0.5, 0.52, 1.0], to: [0.5, 0.5, 1.08], fadeIn: 0.25 }),
-        shot({ id: 'home3d', at: 2.44, end: 3.8, clip: 'home', clipIn: 0.5, from: [0.5, 0.55, 1.2], to: [0.5, 0.55, 1.26] }),
+        shot({ id: 'home3d', at: 2.44, end: 3.8, clip: 'home', clipIn: 1.08, rate: 0.75, from: [0.5, 0.55, 1.12], to: [0.5, 0.55, 1.17] }),
         hundred({ at: 3.3, glyphsAt: 3.9, zoomAt: 5.36, end: 5.9 }),
         bidoof({ at: 5.85, whip: 6.9, end: 7.02 }),
         bossShot({ id: 'sky-tower', at: 6.95, end: 7.68, clip: 'boss-sky-tower', clipIn: 0.9, from: [0.5, 0.44, 1.5], to: [0.5, 0.44, 1.54], fadeIn: 0.1, fx: 'storm', boss: [0.5, 0.28], hit: 7.14 }),
