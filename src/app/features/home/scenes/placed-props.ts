@@ -42,7 +42,7 @@ import {
     flowerSwayMotion,
 } from '../lib/flower-strip-sway';
 import type { FlowerStripSway } from './flower-strip-sway';
-import { WATERING, wateredSparkleFrame } from '../lib/watering';
+import { WATERED_SPARKLE_PERIOD_MS, WATERING, wateredSparkleAt, wateredSparklePhaseMs } from '../lib/watering';
 
 /**
  * Draw ONE placed piece (design doc 31 §2.3, ticket D2).
@@ -132,12 +132,10 @@ export interface PlacedPropOptions {
     flowerSway?: FlowerStripSway;
 }
 
-/** A loaded sparkle sheet: its texture, a frame to size it by, its looping animation's key and how many frames that loop has. */
+/** A loaded sparkle sheet: its texture and its row's frame names, in the sheet's order. */
 export interface SparkleArt {
     texture: string;
-    frame: string;
-    anim: string;
-    frames: number;
+    frames: readonly string[];
 }
 
 /**
@@ -451,10 +449,13 @@ const RADIANT_MARK_NAME = 'garden-radiant';
  *    not, and with no art to wait for: the state is visible even where the
  *    CDN is not. Named `garden-damp`, the probe handle
  *    (`__pmdTestApi.sceneSprites('garden-damp')`).
- *  - **A sparkle**: `WATERING.sparkleParticle` looping gently over the bed,
+ *  - **A sparkle**: `WATERING.sparkleParticle` twinkling over the bed: it
+ *    eases in, fades out and rests (`wateredSparkleAt`, the one envelope
+ *    the 3D views draw too; owner 2026-11-27: "a subtle twinkle and fade"),
  *    started out of step by the bed's id so a row of beds never twinkles as
- *    one. Named `garden-sparkle`. None under Reduce Motion, where the wet
- *    soil alone says it, and none until the sheet has loaded.
+ *    one. Named `garden-sparkle`, and always `visible`: through its pause
+ *    it is at alpha 0, so a probe still finds it. None under Reduce Motion,
+ *    where the wet soil alone says it, and none until the sheet has loaded.
  *
  * A watered bloom (the one that breeds tonight) is sparkle plus bloom. The
  * radiant flower's gold star (`drawRadiantSparkle`) stays a still shape, so
@@ -480,16 +481,35 @@ function drawWateredBed(
             .setDepth(depth - 0.001),
     ];
     const art = options.sparkleArt;
-    if (options.reducedMotion || !art || !scene.textures.exists(art.texture)) return out;
+    if (options.reducedMotion || !art || art.frames.length === 0 || !scene.textures.exists(art.texture)) return out;
     const size = width * WATERING.sparkleScale;
+    const phaseMs = wateredSparklePhaseMs(item.instanceId);
+    const first = wateredSparkleAt(phaseMs, art.frames.length);
     const sparkle = scene.add
-        .sprite(box.x, feetY - WATERING.sparkleRisePx, art.texture, art.frame)
+        .sprite(box.x, feetY - WATERING.sparkleRisePx, art.texture, art.frames[first.frame])
         .setOrigin(0.5)
         .setDisplaySize(size, size)
-        .setAlpha(WATERING.sparkleAlpha)
+        .setAlpha(first.alpha)
         .setName(SPARKLE_NAME)
         .setDepth(depth + 0.001);
-    sparkle.play({ key: art.anim, repeat: -1, frameRate: WATERING.sparkleFps, startFrame: wateredSparkleFrame(item.instanceId, art.frames) });
+    // One counter a bed, on the scene's own clock, read through the shared envelope every frame.
+    let shown = first.frame;
+    const clock = scene.tweens.addCounter({
+        from: 0,
+        to: WATERED_SPARKLE_PERIOD_MS,
+        duration: WATERED_SPARKLE_PERIOD_MS,
+        repeat: -1,
+        onUpdate: tween => {
+            if (!sparkle.active) return;
+            const look = wateredSparkleAt(phaseMs + (tween.getValue() ?? 0), art.frames.length);
+            sparkle.setAlpha(look.alpha);
+            if (look.frame === shown) return;
+            shown = look.frame;
+            // A new frame resets the sprite to the frame's own size: keep the bed's.
+            sparkle.setFrame(art.frames[look.frame]).setDisplaySize(size, size);
+        },
+    });
+    sparkle.once('destroy', () => clock.remove());
     out.push(sparkle);
     return out;
 }

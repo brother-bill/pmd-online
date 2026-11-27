@@ -90,8 +90,14 @@ export const CAMP_3D = {
      *    them (no alpha of their own). Each sheet's frame rests on the ground
      *    under its spot: its centre half a frame over it, then 2D's own lift
      *    above the splash point for a drop (`wateringPlays`'s `dy`).
+     *  - `waterBrightness`: multiplies their colors. The splash sheet's
+     *    whites are a full 1.0, each frame up for a thirtieth of a second;
+     *    at 1.0 they cleared `post.bloom.threshold` and bloomed for that one
+     *    frame, a camera flash over the bed (owner film, 2026-11-27). Held
+     *    under the threshold, the splash stays a drawing of water
+     *    (`camp-3d-effects.spec.ts` pins it below the threshold).
      */
-    effects: { digLinePx: 1.5, digOpacity: 0.95, digLift: 0.005, digStepPx: 8, waterOpacity: 1 },
+    effects: { digLinePx: 1.5, digOpacity: 0.95, digLift: 0.005, digStepPx: 8, waterOpacity: 1, waterBrightness: 0.88 },
     /**
      * The camp's camera (`StageSetCamera`, owner 2026-11-04: "the camera can
      * be positioned better"): the slice's hero shots, lower and closer than

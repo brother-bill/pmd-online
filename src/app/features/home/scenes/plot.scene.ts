@@ -697,7 +697,7 @@ export class PlotScene extends DistrictScene {
      * state anything waits on.
      */
     private gardenDay?: string;
-    /** The watered bed's looping sparkle (`WATERING.sparkleParticle`); null until the sheet lands. */
+    /** The watered bed's twinkling sparkle (`WATERING.sparkleParticle`); null until the sheet lands. */
     private sparkleArt: SparkleArt | null = null;
     /**
      * The strip beds' sway (`flower-strip-sway.ts`): one for the scene's
@@ -2431,7 +2431,8 @@ export class PlotScene extends DistrictScene {
      * Asked of the live `particle/` manifest, so a build whose CDN lacks the
      * sheet requests nothing at all, and a watered bed still shows its wet
      * soil. The loader cuts the sheet's frames and builds its row's
-     * animation (`ParticleLoaderService.animKey`); the bed loops that.
+     * animation (`ParticleLoaderService.animKey`); the bed takes that row's
+     * frames, in order, and twinkles through them (`wateredSparkleAt`).
      */
     private async loadSparkleArt(): Promise<void> {
         const visit = this.stagingGeneration;
@@ -2444,9 +2445,9 @@ export class PlotScene extends DistrictScene {
         if (!this.textures.exists(key)) return;
         const anim = this.particles.animKey(key, sheet.row_directions[0] ?? 'row0');
         if (!this.anims.exists(anim)) return;
-        const frames = this.textures.get(key).getFrameNames();
+        const frames = (this.anims.get(anim)?.frames ?? []).map(frame => String(frame.textureFrame));
         if (frames.length === 0) return;
-        this.sparkleArt = { texture: key, frame: frames[0], anim, frames: Math.max(1, sheet.frames_per_row) };
+        this.sparkleArt = { texture: key, frames };
     }
 
     /**

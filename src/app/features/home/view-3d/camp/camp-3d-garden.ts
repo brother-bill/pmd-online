@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotGardenFrame, PlotPoint } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { WATERING, wateredSparklePhaseMs } from '../../lib/watering';
+import { WATERING, wateredSparkleAt, wateredSparklePhaseMs } from '../../lib/watering';
 import { cropOf } from '../../../../shared/config/crops.config';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { getFurnitureDef } from '../../../../shared/config/furniture-registry';
@@ -31,7 +31,7 @@ import type { CampHeightfield } from './camp-heightfield';
  *  2. **The watered look** (owner #4607: "cant tell if a plant is watered
  *     or not"). A bed that drank on the garden's day, at any stage
  *     (`FlowerLook.damp`), wears darker, wet soil (`CAMP_3D.bedSoil`'s wet
- *     colours) and a gentle sparkle loops over it (`WATERING.sparkleParticle`,
+ *     colours) and a quiet sparkle twinkles over it (`WATERING.sparkleParticle`,
  *     the 2D bed's own sheet, through ONE `ParticleFlipbook` for every bed).
  *     Under Reduce Motion there is no sparkle, and the wet soil alone says it.
  *     A watered bloom (the one that breeds tonight) is sparkle plus bloom.
@@ -199,7 +199,7 @@ diffuseColor.a *= soilEdge;`);
  * Every bed in `soil` that drank today, as its sparkle (THREE-free): the
  * quad's centre `WATERING.sparkleRisePx` over the bed's footprint centre, at
  * the ground's own scale, started out of step by its id
- * (`wateredSparklePhaseMs`, within `WATERING.sparklePhaseMs`) so a row of
+ * (`wateredSparklePhaseMs`, within one twinkle and its pause) so a row of
  * beds never twinkles as one.
  */
 export function camp3dSparkleSpots(soil: readonly Camp3dBedSoil[], worldPerPx: number): Camp3dSparkleSpot[] {
@@ -212,7 +212,7 @@ export function camp3dSparkleSpots(soil: readonly Camp3dBedSoil[], worldPerPx: n
             x: bed.x,
             y: bed.y - SOIL_LIFT + rise,
             z: bed.z,
-            startedMs: -wateredSparklePhaseMs(bed.instanceId, WATERING.sparklePhaseMs),
+            startedMs: -wateredSparklePhaseMs(bed.instanceId),
         }));
 }
 
@@ -287,8 +287,9 @@ export class Camp3dGardenMarks {
             meshName: () => 'camp-3d-sparkle',
             worldPerPx: this.worldPerPx * WATERING.sparkleScale,
             loop: true,
-            opacity: WATERING.sparkleAlpha,
-            fps: WATERING.sparkleFps,
+            // The twinkle every view draws (`wateredSparkleAt`): it eases in and fades, and never cuts.
+            envelope: wateredSparkleAt,
+            brightness: WATERING.sparkleBrightness3d,
         }) : null;
         // Over the soil and the rings, as 2D draws it over the bed.
         if (this.sparkle) this.group.add(this.sparkle.group);
@@ -304,9 +305,14 @@ export class Camp3dGardenMarks {
         return this.reducedMotion ? 0 : this.sparkles.length;
     }
 
-    /** How many sparkles drew on the last `step` (0 until the sheet's picture is in). */
+    /** How many sparkles were laid on the last `step`, one mid-pause among them (0 until the sheet's picture is in). */
     sparklesDrawn(): number {
         return this.sparkle?.playing() ?? 0;
+    }
+
+    /** Each laid sparkle's opacity on the last `step` (`wateredSparkleAt`), for a spec and the probe. */
+    sparkleAlphas(): number[] {
+        return this.sparkle?.drawnAlphas() ?? [];
     }
 
     /** The beds standing on soil now, for a spec and the probe. */
