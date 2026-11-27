@@ -1234,6 +1234,25 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('draws every actor at the view\'s one whole size, wherever each stands (owner 2026-11-27: the walker changed size as it walked)', async () => {
+        const { scene } = build({ graphics: graphicsPreset('high'), yard: fullestYard(), frame: fullestFrame });
+        scene.resize(1280, 720, 1);
+        await run(scene, 3);
+        const internal = scene as unknown as {
+            actors: { billboards(): { actor: { anchor: { x: number; z: number } }; billboard: PmdBillboard }[] };
+            steady: { pxPerTexel: number };
+        };
+        const billboards = internal.actors.billboards();
+        expect(billboards.length).toBeGreaterThan(1);
+        // They do not all stand at one depth…
+        expect(new Set(billboards.map(({ actor }) => actor.anchor.z.toFixed(3))).size).toBeGreaterThan(1);
+        // …and are all drawn at the one scale, a whole number of px a texel.
+        expect(internal.steady.pxPerTexel).toBeGreaterThanOrEqual(1);
+        expect(Number.isInteger(internal.steady.pxPerTexel)).toBe(true);
+        for (const { billboard } of billboards) expect(billboard.pxPerTexel).toBe(internal.steady.pxPerTexel);
+        scene.dispose();
+    });
+
     it('hands the sprites to three\'s own tone mapping and output encoding, so no flag follows the post chain', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('high') });
         await run(scene, 2);
@@ -1496,6 +1515,12 @@ describe('Camp3dScene — what the view reads (B3D-10)', () => {
         expect(scene.plotToCanvas(leader.x, leader.y, 1, 640, 360)!.y).toBeLessThan(at.y);
         // Far behind the camera (it looks from +z): not on the canvas.
         expect(scene.plotToCanvas(leader.x, leader.y + 100_000, 0, 640, 360)).toBeNull();
+        // A head mark's lift follows the size the actors are DRAWN at (one for the view): higher over feet
+        // behind the leader than over feet in front, where perspective alone would draw the body smaller and bigger.
+        const behind = scene.actorLift(leader.x, leader.y - 48, 1);
+        const front = scene.actorLift(leader.x, leader.y + 48, 1);
+        expect(behind).toBeGreaterThan(front);
+        expect(scene.actorLift(leader.x, leader.y, 2)).toBeCloseTo(2 * scene.actorLift(leader.x, leader.y, 1), 9);
         scene.dispose();
     });
 
