@@ -30,6 +30,37 @@ export const HOME_3D = {
      */
     worldPerTexel: 0.5 / 16,
     /**
+     * How much light an actor's sprite takes (`shared/lib/three/pmd-actor-light.ts`;
+     * owner capture 2026-11-27: in the day room the walker turned "a glowing
+     * pale yellow-white with a soft halo"). The room AND the camp read this
+     * one object, for every lit billboard: the leader, the party's ghosts,
+     * the residents, a story's cast.
+     *
+     * A sprite's texels are authored display colors, far brighter than a
+     * model's albedo, and they were multiplied by the scene's light with no
+     * ceiling: 0.85 from the room's day fill alone, 1.09 where the window's
+     * sun reaches, up to 1.28 with a lamp half a unit away (the camp's rows
+     * give 0.21 to 0.48). Bright texels times that, with the window's
+     * additive shaft drawn over them, cleared `post.bloom.threshold` (0.92),
+     * so the sprite bloomed whole.
+     *
+     *  - `knee`: light up to this luminance reaches the sprite unchanged, so
+     *    night, dusk and shade still darken and tint it as before.
+     *  - `cap`: above the knee the light eases toward this and never reaches
+     *    it, and the finished color (rim light included) is held to it. It
+     *    sits 0.12 under both views' bloom thresholds: the room for the
+     *    window's shaft, which is still added over a sprite standing in it
+     *    (about 0.1 through both of its sides at half strength), so a white
+     *    texel there stays under the threshold too
+     *    (`pmd-actor-light.spec.ts`, `home-3d-actor-light.spec.ts`).
+     *
+     * Between them is the sprite's whole response to a bright light: the
+     * room's shade to its window sun is about 6% brighter, never more than
+     * `cap / knee`. Every camp row is under the knee, so the camp's sprites
+     * are lit exactly as they were.
+     */
+    actorLight: { knee: 0.55, cap: 0.8 },
+    /**
      * How high over an actor's feet a chat line hangs in walk mode (doc 23
      * §2): about a standing Pokémon's head, 28 texels. The 2D room's bubble
      * reads the drawn head; a billboard's is this, near enough.
