@@ -495,6 +495,12 @@ export class HubWorldPlayer {
      * Only an axis Arcade says was blocked or touched, and only back to what
      * input asked for: a velocity something else stopped (`Body.reset`, a
      * cutscene) is left alone, and so is a step nothing touched.
+     *
+     * It never carries the walker through a wall: a step still moves at
+     * input's own pace, well inside the overlap Arcade separates in one step.
+     * `HubWorldPlayer.spec.ts` holds that on Phaser's own world at 60, 10, 4
+     * and 1 fps. The forest house the walker went through on slow frames
+     * (walker-wall-clearance) had no collider yet: `PlotScene.onDistrictCreate`.
      */
     private restoreWalledVelocity(): void {
         if (!this.isInitialized) return;

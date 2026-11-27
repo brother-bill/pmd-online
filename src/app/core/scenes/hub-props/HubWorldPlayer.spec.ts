@@ -1,4 +1,6 @@
 import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import type { Scene, Physics } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -881,5 +883,151 @@ describe('HubWorldPlayer click walk', () => {
         f.events.emit('update', 0, 16);
         expect(lastVelocity(f)).toEqual([0, 0]);
         expect(f.player.isMoving).toBe(false);
+    });
+});
+
+/**
+ * The walker on Phaser's OWN Arcade world: its fixed 60Hz steps, its bodies
+ * and its separation, with the walker's real velocity, restore and body fit
+ * between them. Every other spec here runs on a body mock, which cannot say
+ * whether a wall holds. The suite's `phaser` is the shared mock
+ * (`phaser.setup.ts`), and the real bundle cannot boot under jsdom, so the
+ * Arcade sources are loaded by path, as `phaser-gamepad-upstream.spec.ts`
+ * loads the gamepad plugin's.
+ *
+ * A frame is driven in Phaser's order: 'preupdate' (the body fit), the
+ * world's update (all of the frame's steps, then 'worldstep' after each),
+ * the walker's 'update', the world's postUpdate (the body written back to
+ * the sprite), 'postupdate'.
+ */
+describe('HubWorldPlayer on a real Arcade world, at any frame time', () => {
+    interface Box { x: number; y: number; w: number; h: number }
+    interface ArcadeBody {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        position: { set(x: number, y: number): unknown };
+        setSize(w: number, h: number, center?: boolean): unknown;
+    }
+    interface ArcadeWorld {
+        on(event: string, fn: () => void): unknown;
+        add(body: ArcadeBody): unknown;
+        addCollider(a: object, b: object): unknown;
+        update(time: number, delta: number): void;
+        postUpdate(): void;
+    }
+    type BodyClass = new (world: ArcadeWorld, gameObject?: object) => ArcadeBody;
+
+    function arcade(): { World: new (scene: object, config: object) => ArcadeWorld; Body: BodyClass; StaticBody: BodyClass } {
+        const require = createRequire(join(process.cwd(), 'package.json'));
+        const source = (file: string) => require(join(process.cwd(), 'node_modules/phaser/src/physics/arcade', file)) as never;
+        return { World: source('World.js'), Body: source('Body.js'), StaticBody: source('StaticBody.js') };
+    }
+
+    /** A walker standing at sprite (x, y) on a real world with these walls, and the keys it reads. */
+    async function standOn(walls: readonly Box[], x: number, y: number) {
+        const { World, Body, StaticBody } = arcade();
+        const world = new World({ sys: { scale: { width: 640, height: 480 }, events: { on() {}, once() {}, off() {} } } }, { gravity: { x: 0, y: 0 } });
+        const f = mount(false, undefined, undefined, false, world);
+        const keys = {
+            up: Object.assign(new EventEmitter(), { isDown: false }),
+            down: Object.assign(new EventEmitter(), { isDown: false }),
+            left: Object.assign(new EventEmitter(), { isDown: false }),
+            right: Object.assign(new EventEmitter(), { isDown: false }),
+        };
+        // Both swapped before `initialize` reaches them (it awaits the manifest first).
+        Object.assign(f.fake.scene, { input: { keyboard: { createCursorKeys: () => keys, addKey: () => f.key } } });
+        Object.assign((f.fake.scene as unknown as { physics: { add: object } }).physics.add, {
+            existing: (sprite: Record<string, unknown>) => {
+                Object.assign(sprite, { x, y, angle: 0 });
+                const body = new Body(world, sprite);
+                world.add(body);
+                sprite['body'] = body;
+            },
+        });
+        await initialized(f);
+        const statics = walls.map(box => {
+            const wall = new StaticBody(world);
+            world.add(wall);
+            wall.position.set(box.x, box.y);
+            wall.setSize(box.w, box.h, false);
+            world.addCollider(f.player.sprite, wall);
+            return wall;
+        });
+        expect(statics).toHaveLength(walls.length);
+        const body = f.player.sprite.body as unknown as ArcadeBody;
+        // Where the body stood after every step, read after the colliders (and the walker's restore).
+        const steps: Box[] = [];
+        world.on('worldstep', () => steps.push({ x: body.x, y: body.y, w: body.width, h: body.height }));
+        let time = 0;
+        const frame = (deltaMs: number) => {
+            time += deltaMs;
+            f.events.emit('preupdate', time, deltaMs);
+            world.update(time, deltaMs);
+            f.events.emit('update', time, deltaMs);
+            world.postUpdate();
+            f.events.emit('postupdate', time, deltaMs);
+        };
+        return { f, keys, body, steps, frame };
+    }
+
+    /** How far two boxes overlap on their shallower axis, px: 0 when they only touch or stand apart. */
+    const sides = (a: Box, b: Box) => Math.min(
+        Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)),
+        Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)),
+    );
+
+    // A house front like the forest camp's, and an 8px band like its tree rows.
+    const HOUSE: Box = { x: 180, y: 120, w: 96, h: 84 };
+    const BAND: Box = { x: 140, y: 196, w: 176, h: 8 };
+
+    for (const frameMs of [1000 / 60, 100, 250, 1000]) {
+        for (const [name, wall] of [['a house front', HOUSE], ['a thin band', BAND]] as const) {
+            for (const held of [['up'], ['up', 'left'], ['up', 'right']] as const) {
+                it(`${held.join('+')} into ${name} in ${Math.round(frameMs)}ms frames: never in it at any step`, async () => {
+                    // The walker's 16px feet box, its top on the sprite's y, 32px below the wall's face.
+                    const w = await standOn([wall], 228, wall.y + wall.h + 32);
+                    for (const key of held) w.keys[key].isDown = true;
+                    // Two seconds of holding: the walk reaches the wall in a fifth of that.
+                    for (let ms = 0; ms < 2000; ms += frameMs) w.frame(frameMs);
+                    expect(w.steps.length).toBeGreaterThan(100);
+                    for (const at of w.steps) expect(sides(at, wall), `body at (${at.x},${at.y})`).toBe(0);
+                    if (held.length === 1) {
+                        // Stopped on the wall's face, body and sprite.
+                        expect(w.body.y).toBe(wall.y + wall.h);
+                        expect(w.f.player.sprite.y).toBe(wall.y + wall.h);
+                    } else {
+                        // Slid along the face and off its end: round it, never through it.
+                        const off = held[1] === 'left' ? w.body.x + w.body.width <= wall.x : w.body.x >= wall.x + wall.w;
+                        expect(off, `body at (${w.body.x},${w.body.y})`).toBe(true);
+                    }
+                });
+            }
+        }
+    }
+
+    it('up-left along a fence in 250ms frames turns into a 24px mouth the step it opens, instead of sliding past it', async () => {
+        // The Kecleon stall's shape (e2e nightly run 45897384232): a fence
+        // the walker leans on, a 24px mouth at its left end, and more fence
+        // past the mouth. At 4fps a frame is fifteen steps; when a wall
+        // zeroed the upward velocity at the first of them and nothing gave
+        // it back, the walker slid ~28px a frame along the fence and over
+        // the 8px of it where a 16px body fits the mouth, and on to the
+        // world's edge.
+        const fenceRight: Box = { x: 100, y: 120, w: 300, h: 68 };
+        const fenceLeft: Box = { x: 0, y: 120, w: 76, h: 68 };
+        const alcoveBack: Box = { x: 76, y: 112, w: 24, h: 8 };
+        // Leaning on the fence's foot, well right of the mouth.
+        const w = await standOn([fenceRight, fenceLeft, alcoveBack], 208, 188);
+        w.keys.up.isDown = true;
+        w.keys.left.isDown = true;
+        for (let ms = 0; ms < 3000; ms += 250) w.frame(250);
+        for (const at of w.steps) {
+            for (const wall of [fenceRight, fenceLeft, alcoveBack]) expect(sides(at, wall), `body at (${at.x},${at.y})`).toBe(0);
+        }
+        // Up the mouth to the alcove's back, in its corner: never out along the fence.
+        expect(w.body.x).toBe(76);
+        expect(w.body.y).toBe(120);
     });
 });
