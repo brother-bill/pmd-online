@@ -36,7 +36,7 @@ import type { Point } from './walk';
  */
 
 /**
- * Rendered frames a held key may go unanswered before the lean is called
+ * Game frames (`__pmdTestApi.phaserLoop().frame`) a held key may go unanswered before the lean is called
  * blocked from the start. A guard, not a budget: a walker that has the key
  * moves on its first or second frame on any clock.
  */
@@ -50,7 +50,7 @@ const UNMOVED_FRAMES = 30;
  */
 const PARKED_FRAMES = 3;
 
-/** Frames a click walk may go without getting nearer before it is called stuck. */
+/** Game frames a click walk may go without getting nearer before it is called stuck. */
 const CLICK_STUCK_FRAMES = 60;
 
 /** Close enough to a clicked spot to have arrived on it (`BALANCE.clickWalk.arrivePx` is 1.5). */
@@ -63,8 +63,18 @@ interface HoldWindow {
         worldClientPoint(x: number, y: number): { x: number; y: number; onCanvas: boolean } | null;
         frameStats(): Record<string, unknown> | null;
         walkerInput(): Record<string, boolean> | null;
+        phaserLoop(): { running: boolean; frame: number } | null;
     };
-    __holdWalk?: { last: string | null; still: number; moved: boolean; frames: number; best: number; idle: number };
+    __holdWalk?: {
+        last: string | null;
+        still: number;
+        moved: boolean;
+        frames: number;
+        best: number;
+        idle: number;
+        /** The game loop's frame at the last count: only a frame the GAME stepped counts. */
+        frame: number;
+    };
 }
 
 async function diagnostics(page: Page): Promise<string> {
@@ -88,7 +98,7 @@ export async function leanUntilParked(
     const held = typeof keys === 'string' ? [keys] : keys;
     const from = await requirePlayerPos(page, label);
     await page.evaluate(() => {
-        (window as unknown as HoldWindow).__holdWalk = { last: null, still: 0, moved: false, frames: 0, best: 0, idle: 0 };
+        (window as unknown as HoldWindow).__holdWalk = { last: null, still: 0, moved: false, frames: 0, best: 0, idle: 0, frame: -1 };
     });
     try {
         for (const key of held) await page.keyboard.down(key);
@@ -96,6 +106,12 @@ export async function leanUntilParked(
             ({ unmovedFrames, parkedFrames }) => {
                 const w = window as unknown as HoldWindow;
                 const hold = w.__holdWalk!;
+                // Polled on the BROWSER's frames, which can outrun the game's
+                // (several polls between two game steps read one position and
+                // would call a walking body parked): count game frames only.
+                const frame = w.__pmdTestApi.phaserLoop()?.frame ?? -1;
+                if (frame === hold.frame) return false;
+                hold.frame = frame;
                 const at = w.__pmdTestApi.playerPos();
                 const here = at ? `${at.x},${at.y}` : null;
                 hold.frames++;
@@ -135,13 +151,16 @@ export async function clickWalkTo(page: Page, spot: Point, label: string): Promi
         throw new Error(`${label}: (${spot.x},${spot.y}) is ${client ? 'under the HUD' : 'off the camera'}, nothing to click`);
     }
     await page.evaluate(() => {
-        (window as unknown as HoldWindow).__holdWalk = { last: null, still: 0, moved: false, frames: 0, best: Infinity, idle: 0 };
+        (window as unknown as HoldWindow).__holdWalk = { last: null, still: 0, moved: false, frames: 0, best: Infinity, idle: 0, frame: -1 };
     });
     await page.mouse.click(client.x, client.y);
     const handle = await page.waitForFunction(
         ({ x, y, near, stuckFrames }) => {
             const w = window as unknown as HoldWindow;
             const walk = w.__holdWalk!;
+            const frame = w.__pmdTestApi.phaserLoop()?.frame ?? -1;
+            if (frame === walk.frame) return null;
+            walk.frame = frame;
             const at = w.__pmdTestApi.playerPos();
             if (!at) return null;
             const away = Math.hypot(at.x - x, at.y - y);
