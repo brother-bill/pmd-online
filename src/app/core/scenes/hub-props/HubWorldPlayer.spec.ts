@@ -813,6 +813,66 @@ describe('HubWorldPlayer click walk', () => {
         expect(setVelocity).not.toHaveBeenCalled();
     });
 
+    /** What Arcade left on the body after a step: its velocity, and the sides it says it met. */
+    function stepped(f: ReturnType<typeof mount>, velocity: { x: number; y: number }, blocked: Partial<Record<'up' | 'down' | 'left' | 'right', boolean>>): void {
+        const none = !Object.values(blocked).some(Boolean);
+        Object.assign(f.player.sprite.body as object, {
+            velocity,
+            blocked: { none, up: false, down: false, left: false, right: false, ...blocked },
+            touching: { none: true, up: false, down: false, left: false, right: false },
+        });
+    }
+
+    it('gives an axis a wall stopped mid-frame back for the next step, so a slow frame walks like a fast one', async () => {
+        // At 4fps a frame is ~15 physics steps. Up-left along a fence: the
+        // first step meets the fence, Arcade zeroes the upward velocity, and
+        // without this the other steps slid along the fence past any opening
+        // (the Kecleon stall's mouth, e2e nightly run 45897384232).
+        const world = arcadeWorld();
+        const f = mount(false, undefined, undefined, false, world);
+        await initialized(f);
+        f.key.isDown = true; // up-left
+        f.events.emit('update', 0, 16);
+        const [vx, vy] = lastVelocity(f);
+        expect(vx).toBeLessThan(0);
+        expect(vy).toBeLessThan(0);
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        setVelocity.mockClear();
+
+        stepped(f, { x: vx, y: 0 }, { up: true });
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity.mock.lastCall).toEqual([vx, vy]);
+
+        // A step that met nothing is left as it is.
+        setVelocity.mockClear();
+        stepped(f, { x: vx, y: vy }, {});
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity).not.toHaveBeenCalled();
+    });
+
+    it('never gives back a velocity something other than a wall stopped, nor one input no longer asks for', async () => {
+        const world = arcadeWorld();
+        const f = mount(false, undefined, undefined, false, world);
+        await initialized(f);
+        f.key.isDown = true;
+        f.events.emit('update', 0, 16);
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        setVelocity.mockClear();
+
+        // Stopped with no wall met (a `Body.reset`, a cutscene): stays stopped.
+        stepped(f, { x: 0, y: 0 }, {});
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity).not.toHaveBeenCalled();
+
+        // Input taken away: nothing to give back, wall or no wall.
+        f.player.inputLocked = true;
+        f.events.emit('update', 16, 16);
+        setVelocity.mockClear();
+        stepped(f, { x: 0, y: 0 }, { up: true, left: true });
+        world.emit('worldstep', 1 / 60);
+        expect(setVelocity).not.toHaveBeenCalled();
+    });
+
     it('stands still once the walk has ended', async () => {
         const f = mount();
         await initialized(f);
