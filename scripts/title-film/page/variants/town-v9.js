@@ -44,7 +44,7 @@ export function v9Inserts() {
         shot({ id: 'party', at: 9.09, end: 9.76, clip: 'mp-dungeon', clipIn: PARTY_IN, from: [0.42, 0.38, 1.42], to: [0.42, 0.38, 1.48], fadeIn: 0.1 }),
         shot({ id: 'stadium', at: 9.71, end: 10.37, clip: 'stadium', clipIn: 6.0, from: [0.5, 0.52, 1.22], to: [0.5, 0.52, 1.28], fadeIn: 0.08 }),
         shot({ id: 'cafe', at: 10.32, end: 11.1, clip: 'cafe', clipIn: 1.2, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.28], fadeIn: 0.08 }),
-        shot({ id: 'pond', at: 11.05, end: 12.2, clip: 'fishing', clipIn: 0.95, rate: 0.55, from: [0.47, 0.66, 1.5], to: [0.47, 0.665, 1.56], fadeIn: 0.08, fadeOut: 0.32 }),
+        shot({ id: 'pond', at: 11.05, end: 12.2, clip: 'fishing', clipIn: 0.95, from: [0.5, 0.52, 1.14], to: [0.5, 0.52, 1.19], fadeIn: 0.08, fadeOut: 0.32 }),
     ];
 }
 

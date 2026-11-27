@@ -430,6 +430,25 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
         await until(page, () => !!window.__pmdTestApi.fishingState?.(), { label: 'the pond', timeout: 60_000 });
         await sleep(12_000);
+        // Owner 2026-11-27 ("the quality seems low, and on the right edge a
+        // dialog pops up"): the shot was a 1.5x crop of the full view, with
+        // the reel's panel sliding in at its edge. So the lake is filmed
+        // clean, with the pond's bar, log, tools and reel panel off (the
+        // bite's "!" and the catch's leap are drawn in the lake itself), and
+        // the lake's own camera does the zoom, at full resolution.
+        for (let i = 0; i < (EDIT.shots.fishing.zoomIn ?? 0); i++) {
+            await page.getByRole('button', { name: /zoom in/i }).first().click();
+            await sleep(350);
+        }
+        await page.evaluate(() => {
+            const tag = document.createElement('style');
+            tag.id = 'title-capture-clean-lake';
+            tag.textContent =
+                'app-pond-overlay * { visibility: hidden !important; } app-pond-overlay canvas { visibility: visible !important; } app-pond-overlay .bar { display: none !important; }';
+            document.head.appendChild(tag);
+        });
+        await sleep(1500);
+        await page.evaluate(() => window.__pmdTestApi.fishingAutoReel(true));
         const film = await startFilm(page, { fps: FPS });
         await film.seconds(0.8);
         await page.evaluate(() => window.__pmdTestApi.castFishing());
@@ -439,6 +458,9 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         }
         await film.seconds(0.5);
         await page.evaluate(() => window.__pmdTestApi.fishingPress());
+        // The reference controller reels it in; the film runs on through the landing and its leap.
+        const landed = await film.settle(() => ['landed', 'missed'].includes(window.__pmdTestApi.fishingState().phase), { maxFrames: 30 * FPS });
+        console.log(`[fishing] reel ended: ${await page.evaluate(() => window.__pmdTestApi.fishingState().phase)} (settled ${landed})`);
         await film.seconds(EDIT.shots.fishing.catchSeconds);
         return { film, page };
     }
