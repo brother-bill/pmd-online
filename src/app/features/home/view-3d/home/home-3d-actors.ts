@@ -116,7 +116,8 @@ export function home3dUpdateWithin(billboard: PmdBillboard, nowMs: number, view:
     const reach = billboard.drawnHalfWidths(view.camera);
     const fit = home3dScaleWithin(scale, reach.left + reach.right, maxWidth);
     if (fit === scale) return;
-    const distance = Math.max(view.camera.position.distanceTo(anchor), 1e-3);
+    // The distance the first draw was sized by: the view's steady one where it has one.
+    const distance = Math.max(view.scaleDistance ?? view.camera.position.distanceTo(anchor), 1e-3);
     const worldPerScreen = 2 * distance * Math.tan((view.camera.fov * Math.PI) / 360);
     billboard.update(nowMs, { ...view, worldPerTexel: (fit * worldPerScreen) / view.viewportPx.y });
 }

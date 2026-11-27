@@ -9,6 +9,7 @@ import {
 import { billboardCornerDepth } from './pmd-billboard-depth-twin';
 import { snappedFrameOrigin, texelToScreenPx } from './pmd-billboard-math';
 import { cardLight, cardLightOf, cardNormal, luminance } from './card-lighting';
+import { ActorSteadyScale } from './pmd-actor-scale';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 
 /**
@@ -377,6 +378,37 @@ describe('PmdBillboard light and output (2026-11-19: cards and actors in one sce
         billboard.update(32, view);
         expect('PMD_LIT' in material.defines).toBe(false);
         expect(material.version).toBe(version + 2);
+        billboard.dispose();
+    });
+
+    it('sized by its view\'s steady distance, holds one whole scale wherever it stands, feet, shadow and reach at that size', () => {
+        const sheet = fakeSheet();
+        const idle = sheet.animations.get('Idle')!;
+        const billboard = new PmdBillboard({ ...sheet, animations: new Map([['Idle', { ...idle, shadowTexels: 12 }]]) }, { facing: { x: 0, z: -1 } });
+        const fov = THREE.MathUtils.degToRad(camera.fov);
+        const reference = camera.position.length();
+        const steady = new ActorSteadyScale({ depthShare: 0, hysteresisPx: 0.1 });
+        steady.step(view.worldPerTexel, reference, fov, 1080);
+        const own = new Set<number>();
+        const drawn = new Set<number>();
+        for (const z of [-4, -2, 0, 2, 4]) {
+            const feet = new THREE.Vector3(0, 0, z);
+            billboard.setAnchor(feet);
+            const distance = camera.position.distanceTo(feet);
+            // Its own distance: the old rule.
+            billboard.update(0, view);
+            own.add(billboard.pxPerTexel);
+            billboard.update(0, { ...view, scaleDistance: steady.distanceFor(distance), scaleHysteresisPx: steady.hysteresisPx });
+            drawn.add(billboard.pxPerTexel);
+            // The blob and the body's reach are as wide as the sprite is DRAWN there.
+            const worldPerPx = (2 * distance * Math.tan(fov / 2)) / 1080;
+            expect(billboard.shadowWidth(camera, 0.5)).toBeCloseTo(12 * steady.pxPerTexel * worldPerPx, 9);
+            expect(billboard.drawnHalfWidths(camera).left).toBeCloseTo(16 * steady.pxPerTexel * worldPerPx, 9);
+            // …which is its true width times what the view says it is drawn at (a head mark's lift).
+            expect(billboard.shadowWidth(camera, 0.5)).toBeCloseTo(12 * view.worldPerTexel * steady.worldScaleAt(distance), 9);
+        }
+        expect(own.size).toBeGreaterThan(1);
+        expect([...drawn]).toEqual([steady.pxPerTexel]);
         billboard.dispose();
     });
 
