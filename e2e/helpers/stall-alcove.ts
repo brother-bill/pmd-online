@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leanInto, requirePlayerPos, walkTo } from './walk';
@@ -72,7 +73,12 @@ export async function enterStallAlcove(page: Page): Promise<Point> {
         at.x >= ALCOVE_X.min && at.x <= ALCOVE_X.max && at.y < ALCOVE_MOUTH_Y;
     if (!inside || process.env['PMD_E2E_WALKER_TRACE']) {
         await test.info().attach('walker-trace.json', { body: JSON.stringify(trace), contentType: 'application/json' });
-        console.log(`[stall-alcove] ${inside ? 'inside' : 'OUTSIDE'} ${traceSummary(trace)}`);
+        const line = `[stall-alcove] ${inside ? 'inside' : 'OUTSIDE'} ${traceSummary(trace)}`;
+        console.log(line);
+        // A path collects every run's line, passing ones too, which the line
+        // reporter only prints for a failure: a measuring loop reads it.
+        const traceTo = process.env['PMD_E2E_WALKER_TRACE'];
+        if (traceTo?.includes('/')) appendFileSync(traceTo, `${line}\n`);
     }
     // Said in the failure, with the walk's per-step trace attached
     // (`walker-trace.json`, and a summary on the console), because the walk
@@ -121,5 +127,15 @@ function traceSummary(trace: readonly WalkerTraceRow[]): string {
     // back to the sprite, so it is off by that step's own motion.
     const off = trace.find(r => r.k === 'p' && (Math.abs(r.bx - (r.sx - 8)) > 0.5 || Math.abs(r.by - r.sy) > 0.5));
     const show = (r: WalkerTraceRow | undefined) => (r ? JSON.stringify(r) : 'none');
-    return `rows ${trace.length} · first ${show(trace[0])} · first body off its sprite ${show(off)} · last ${show(trace.at(-1))}`;
+    // The most physics steps one frame took: the regime the walk ran in. A
+    // wall zeroing an axis at the first of many steps is what slid the walker
+    // past the mouth, so a run is only evidence about that if this is high.
+    let steps = 0;
+    let maxSteps = 0;
+    for (const r of trace) {
+        if (r.k === 's') maxSteps = Math.max(maxSteps, ++steps);
+        else steps = 0;
+    }
+    return `rows ${trace.length} · max steps in a frame ${maxSteps} · first ${show(trace[0])} · ` +
+        `first body off its sprite ${show(off)} · last ${show(trace.at(-1))}`;
 }
