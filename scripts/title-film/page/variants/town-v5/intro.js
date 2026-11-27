@@ -185,6 +185,13 @@ const WINDOW_IGNITE_SECONDS = 0.4;
 /** Map px. The title's resting centre is (504, 332); the Job Board is at x 839–889. */
 const CAM = { y: 332, open: 330, openSpeed: 30, openRamp: 1.5, board: 600, panFrom: 12.55, panTo: 14.3, rest: 504 };
 
+/**
+ * A cut's own pan to the resting frame (`makeIntroV5`'s `pan`: { from, ease }),
+ * or null for the one above. v9 starts it as the town comes back, already
+ * moving (owner 2026-11-27: the camera sat still for a moment first).
+ */
+let PAN = null;
+
 function camX(t) {
     if (t < 9) {
         // from rest, a sine ramp up to a steady drift east (only 0–3.4 is seen)
@@ -192,8 +199,9 @@ function camX(t) {
         const s = t < r ? v * (t / 2 - (r / (2 * Math.PI)) * Math.sin((Math.PI * t) / r)) : v * (r / 2) + v * (t - r);
         return CAM.open + s;
     }
-    if (t < CAM.panFrom) return CAM.board;
-    return lerp(CAM.board, CAM.rest, ease.inOutSine(clamp((t - CAM.panFrom) / (CAM.panTo - CAM.panFrom))));
+    const from = PAN?.from ?? CAM.panFrom;
+    if (t < from) return CAM.board;
+    return lerp(CAM.board, CAM.rest, (PAN?.ease ?? ease.inOutSine)(clamp((t - from) / (CAM.panTo - from))));
 }
 
 /**
@@ -283,6 +291,7 @@ export class TownV5Intro extends TownV5 {
         await super.build(root);
         const C = this.C;
         const world = this.sprites;
+        if (this.dotAt != null) this.mark.dotAt = this.dotAt;
 
         // the lamps light on the build, half a beat apart, outward from the plaza
         const from = [504, 300];
@@ -404,7 +413,7 @@ export class TownV5Intro extends TownV5 {
         // it breathes on the loop's clock, so the breath runs on through the cut
         const L = this.loop;
         this.mark.update(t, false, (((lt % L) + L) % L) + L);
-        const cu = t - B.chord;
+        const cu = t - (this.dotAt ?? B.chord);
         this.wash.style.opacity = String(0.18 * clamp(spring(cu, 1.4, 0.9)));
         const sw = cu <= 0 ? 0 : ease.outQuart(clamp(cu / 0.36)) * (1 - ease.inOutSine(clamp((cu - 0.36) / 0.55)));
         this.swell.style.opacity = String(0.2 * sw);
@@ -472,10 +481,13 @@ export class TownV5Intro extends TownV5 {
  * The 19 s film: the v5 town under town-final.js's inserts. `inserts` are
  * scene factories `(M, town) => scene`, as town-r3's makeIntro takes them.
  */
-export function makeIntroV5(M, { inserts = [] } = {}) {
+export function makeIntroV5(M, { inserts = [], pan = null, dotAt = null } = {}) {
+    PAN = pan;
     const crowd = makeCrowd(V5_CAST);
     const L = crowd.period;
     const town = new TownV5Intro(M);
+    // When the lamp-dot lights, if not on the chord (v9: the song's last note).
+    town.dotAt = dotAt;
     const since = CAM.panTo - FILM_END; // when the camera rests, on the loop's clock
     const roll = 240; // map px: past the widest view (x 10–920, y 152–512) beyond every path end
     let people;

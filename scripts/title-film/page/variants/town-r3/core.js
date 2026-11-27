@@ -1631,14 +1631,16 @@ export class Wordmark {
         const dotSettle = on;
         this.dotRing.style.opacity = String(dotSettle);
         this.dotUnlit.style.opacity = String(dotSettle);
-        const lit = ease.outQuart(clamp((t - B.chord) / 0.6));
+        // `dotAt`: a cut that lights the dot on another note than the chord sets it (town-v5/intro.js).
+        const chord = this.dotAt ?? B.chord;
+        const lit = ease.outQuart(clamp((t - chord) / 0.6));
         const q = this.q ?? (p => p);
         const breathe = hold > 0 ? 0.95 + 0.05 * Math.cos((2 * Math.PI * hold) / q(2.4)) : 1;
         this.dotLit.style.opacity = String(lit * breathe);
         for (const s of this.spill) s.style.opacity = String(lit * breathe);
         // the halo springs out with the chord (f 1.2, z 0.9) and settles to
         // its title size and strength; the title holds the settled value
-        const cu = t - B.chord;
+        const cu = t - chord;
         const sp = title ? 1 : spring(cu, 1.2, 0.9);
         const settle = title ? 1 : ease.inOutSine(clamp((cu - 0.4) / 1.0));
         const size = sp * lerp(CHORD.haloPeak, CHORD.haloRest, settle);

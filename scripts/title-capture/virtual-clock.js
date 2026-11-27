@@ -190,6 +190,19 @@
             }
             vnow = target;
             for (const id of [...frames.keys()]) runFrame(id);
+            // What those frames asked for "at once" (a zero-delay timer) lands
+            // in this same displayed frame, as it does in a running browser.
+            // Angular's change detection is such a timer: left for the next
+            // advance, a signal set every frame reached the DOM every SECOND
+            // frame, and the Stadium's arrows moved at 15 a second on film.
+            for (let guard = 0; guard < 1000; guard++) {
+                let due = null;
+                for (const [id, t] of timers) {
+                    if (t.due <= target && (due === null || t.due < timers.get(due).due)) due = id;
+                }
+                if (due === null) break;
+                fireTimer(due);
+            }
             return frames.size;
         },
     };

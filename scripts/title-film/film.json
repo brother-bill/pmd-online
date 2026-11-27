@@ -312,10 +312,10 @@
         "v-town-v9": {
             "output": "title-intro-v9",
             "duration": 19.0,
-            "poster": 16.6,
+            "poster": 17.9,
             "ending": {
                 "color": "white",
-                "from": 17.25
+                "from": 17.7
             },
             "bitrate": "2040k",
             "x264Params": "keyint=1140:qcomp=0.2:chroma-qp-offset=-2",
