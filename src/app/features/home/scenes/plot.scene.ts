@@ -1302,6 +1302,16 @@ export class PlotScene extends DistrictScene {
             this.placeLeader(this.anchors.sign.x, this.anchors.sign.y + CELL_PX);
             this.player.face('down');
         }
+        // The house's foot box and the yard's solid pieces stand NOW, with
+        // the walker placed, not first in the yard watcher (`watchYard`).
+        // The walker takes input from here on, and the watcher is an Angular
+        // effect: its first run waits for an app tick after
+        // `onDistrictReady`'s CDN fetches, which on a slow page was seconds.
+        // A walker that leaned on the house in that gap walked through it to
+        // the trees behind (walker-wall-clearance, the forest's y 88). The
+        // watcher's runs rebuild the same boxes, and draw the dressing again
+        // once its shadow art is in.
+        this.refreshPropColliders();
         await this.createStructure(stage);
     }
 
