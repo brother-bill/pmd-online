@@ -144,7 +144,12 @@ test('main: the webServer only serves; the e2e build is a step of its own', () =
     const serve = readFileSync(new URL('./e2e-serve.mjs', import.meta.url), 'utf8');
     // The same check for either build it serves (`--community` is the community spec's).
     assert.match(serve, /if \(checkBuilt\(\{ dist: root, build \}\) !== 0\) return 1;/);
-    assert.match(serve, /before: \[refuseUnservedMethods\]/);
+    // The method gate is on every run; the enforced-CSP run (PMD_E2E_CSP)
+    // puts its report endpoint, the one POST let through, in front of it.
+    assert.match(
+        serve,
+        /before: csp \? \[enforceCsp\(csp, cspReports, log\), refuseUnservedMethods\] : \[refuseUnservedMethods\]/,
+    );
     assert.doesNotMatch(scripts['e2e:serve'], /ng build|e2e:build/);
     assert.match(scripts['e2e:build'], /node scripts\/e2e-build\.mjs$/);
 });

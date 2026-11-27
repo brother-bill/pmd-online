@@ -42,7 +42,7 @@ const ENFORCE_CSP = process.env[E2E_CSP_ENV] === E2E_CSP_ENFORCE;
 
 export default defineConfig({
     testDir: './tests',
-    ...(ENFORCE_CSP ? { globalSetup: './helpers/csp-enforced-run.ts' } : {}),
+    globalSetup: ENFORCE_CSP ? './helpers/csp-enforced-run.ts' : undefined,
     fullyParallel: true,
     forbidOnly: CI,
     // Failures stay red, including diagnostic runs that override retries.

@@ -27,9 +27,8 @@
 // like any refused call. GETs are untouched: a file is served, anything else
 // is index.html through the proxy, as before.
 //
-// The enforced Content-Security-Policy (`PMD_E2E_CSP=enforce`). Production
-// sends its policy Report-Only; with the variable set, this server sends the
-// same policy as `Content-Security-Policy` on every response, as Pages sends
+// The enforced Content-Security-Policy (`PMD_E2E_CSP=enforce`). With the
+// variable set, this server sends production's policy as `Content-Security-Policy` on every response, as Pages sends
 // the `/*` rule's headers (scripts/e2e-csp.mjs makes it from the shipped
 // `_headers`). Its `report-uri` is this server's `/__csp-report`: a POST there
 // is the one POST let through, kept and printed, and a GET returns every

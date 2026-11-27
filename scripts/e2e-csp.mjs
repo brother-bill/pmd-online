@@ -1,14 +1,14 @@
 // The site's Content-Security-Policy, ENFORCED, for the e2e server
 // (`PMD_E2E_CSP=enforce`, `pnpm run test:e2e:smoke:csp`).
 //
-// Production sends the policy Report-Only from the superproject's
-// `deploy/pages/pmd-online/_headers`, and enforcing it is renaming that
-// header (deploy/pages/README.md, "Content-Security-Policy", "Before
-// enforcing" step 3: the smoke tier run against a server that sends the
-// enforced header, so a blocked boot fails a test rather than a player).
-// This module reads the very `_headers` that ships and makes the policy the
-// e2e server sends from it, so the run tests the policy that would be
-// enforced, never a copy of it.
+// Production sends the policy from the superproject's
+// `deploy/pages/pmd-online/_headers`, enforced since 2026-11-27 (it was
+// Report-Only before, and this run was "Before enforcing" step 3 in
+// deploy/pages/README.md, "Content-Security-Policy": the smoke tier against a
+// server that sends the enforced header, so a blocked boot fails a test
+// rather than a player). This module reads the very `_headers` that ships and
+// makes the policy the e2e server sends from it, so the run tests the policy
+// players get, never a copy of it. Run it whenever that policy changes.
 //
 // Two edits, both because this is a test run, not production:
 //   - where reports go. The shipped `report-uri` / `report-to` point at
