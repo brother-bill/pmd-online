@@ -52,6 +52,7 @@ export class FakeCamp3dScene {
     readonly stageCamera = new StageSetCamera({ reducedMotion: true });
     readonly start: Mock<() => void> = vi.fn();
     readonly propsSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
+    readonly houseSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();

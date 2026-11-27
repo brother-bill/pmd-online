@@ -483,6 +483,27 @@ describe('Camp3dWalkService (ticket #3303)', () => {
             park.wake();
         });
 
+        it("waits for what the first frame requires past the limit: the house's model, however long it takes", async () => {
+            const { walk, flush } = setup();
+            walk.attachSource(source());
+            flush();
+            walk.viewReady();
+            let houseIn!: () => void;
+            // The yard never answers (its limit lets it go); the house answers late.
+            walk.holdFirstFrame(new Promise<void>(() => undefined), 20, new Promise<void>(resolve => { houseIn = resolve; }));
+            const drawn = vi.fn();
+            void walk.whenDrawn().then(drawn);
+            const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(drawn).not.toHaveBeenCalled();
+            houseIn();
+            await vi.advanceTimersByTimeAsync(TWO_FRAMES_MS);
+            expect(drawn).toHaveBeenCalledOnce();
+            park.wake();
+        });
+
         it('a first-frame hold never outlasts its time limit', async () => {
             const { walk, flush } = setup();
             walk.attachSource(source());
