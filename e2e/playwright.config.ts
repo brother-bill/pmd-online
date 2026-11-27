@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { refuseE2eInFleetAgentJob } from '../config/fleet-e2e-guard.mjs';
 import { CI_GLOBAL_TIMEOUT_MINUTES } from './reporters/suite-budget-core';
+import { E2E_CSP_ENFORCE, E2E_CSP_ENV } from '../scripts/e2e-csp.mjs';
 
 // Fleet agent jobs leave e2e to CI; see the guard's header.
 refuseE2eInFleetAgentJob();
@@ -31,8 +32,17 @@ const CI = !!process.env['CI'];
  */
 const CI_WORKERS = Number(process.env['PMD_E2E_WORKERS'] ?? '1') || 1;
 
+/**
+ * `PMD_E2E_CSP=enforce` (`pnpm run test:e2e:smoke:csp`): the e2e server sends
+ * the site's Content-Security-Policy enforced (scripts/e2e-serve.mjs), and
+ * the run fails on any violation it reported (helpers/csp-enforced-run.ts).
+ * deploy/pages/README.md, "Before enforcing" step 3.
+ */
+const ENFORCE_CSP = process.env[E2E_CSP_ENV] === E2E_CSP_ENFORCE;
+
 export default defineConfig({
     testDir: './tests',
+    ...(ENFORCE_CSP ? { globalSetup: './helpers/csp-enforced-run.ts' } : {}),
     fullyParallel: true,
     forbidOnly: CI,
     // Failures stay red, including diagnostic runs that override retries.
