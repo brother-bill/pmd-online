@@ -368,11 +368,28 @@ export const CAMP_3D = {
         /** Rim strength per material, times the time of day's. */
         rim: { leaves: 0.55, conifer: 0.4, grass: 0.25, plants: 0.2 },
     },
-    /** Post (lazy, `camp-3d-post.ts`): only when a setting asks for AO or bloom. */
+    /**
+     * Post (lazy, `camp-3d-post.ts`): only when a setting asks for AO or bloom.
+     * - `bloom.maxLuminance`: the most luminance one texel may hand the
+     *   bloom (`shared/lib/three/bloom-prefilter.ts`), linear and before
+     *   exposure, its hue kept. A NaN or an Inf hands it nothing. Owner
+     *   capture 2026-11-27: one rogue pixel in the half-float target came
+     *   out as a white orb for a frame, up to 600 px wide. 4 is over
+     *   everything the camp writes on purpose, so no real highlight's glow
+     *   changes: the sun's glitter on the water is at most about 2.5 (the
+     *   water's own color under 1, plus the key over 3 at golden hour's
+     *   3.4, times `CAMP_3D_WATER.sunPath`'s 0.09 + 1.2), the sky's glow
+     *   round the sun 2.45 in its brightest channel (`look.sky.glow`: 0.55
+     *   + 0.9 of the glow's color over the horizon), a white surface in
+     *   full sun 1.6 ((3.4 + 1.7) / pi), an ember 2 in red (`emberGain`)
+     *   and the flame's root 1.25 (`flameGain`). And it is 4.3 times the
+     *   threshold, so the worst a rogue pixel can do is glow as the
+     *   brightest real highlight does.
+     */
     post: {
         msaaSamples: 4,
         ambientOcclusion: { radius: 0.55, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12, blend: 0.85 },
-        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
+        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92, maxLuminance: 4 },
     },
     /**
      * The world round the camp (`camp-world.ts`), in world units about the

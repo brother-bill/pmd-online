@@ -598,12 +598,18 @@ export const HOME_3D = {
      *   output came out of the multisample resolve nearer than the scene's,
      *   and the window's shaft no longer fell on the crate under it (doc 79
      *   §12).
-     * - `bloom`: the camp's (`CAMP_3D.post`).
+     * - `bloom`: the camp's (`CAMP_3D.post`), its `maxLuminance` too: the
+     *   most luminance one texel may hand the bloom
+     *   (`shared/lib/three/bloom-prefilter.ts`). The room's brightest
+     *   surface is a white one in the window's key under the whole fill,
+     *   about 1.8 ((2.5 + 3.12) / pi, `lighting.indoor`), and its glows,
+     *   shaft and sun patch are drawn after the chain and never bloom, so
+     *   4 changes no highlight here either.
      */
     post: {
         msaaSamples: 0,
         ambientOcclusion: { radius: 0.35, distanceExponent: 1.5, thickness: 0.6, scale: 1.0, samples: 16, blend: 0.7 },
-        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
+        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92, maxLuminance: 4 },
     },
     /**
      * The chunk's budget: three, the shared lib and this view. 157 KB since

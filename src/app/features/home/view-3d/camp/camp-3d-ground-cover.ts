@@ -514,6 +514,11 @@ varying float vCoverFade;
 // its tip, a round petal, the stem whole. Then its colour: darker toward
 // the stalk, a fallen leaf's midrib and edges darker, each card a little
 // lighter or darker than the next; far away, the ground's colour.
+// The color reads the card's own x and y inside their range (`gcAxIn`,
+// `gcTIn`, `shared/lib/three/varying-domain.ts`): a stem keeps every
+// fragment, and under the post chain's MSAA a sample on a card a fraction
+// of a pixel wide is shaded at the pixel's center, past the card. The cut
+// keeps reading them as they are, so an outline is where it was.
 const COVER_COLOUR = /* glsl */ `
 float gcK = floor(vCoverKind + 0.5);
 float gcAx = abs(vCover.x);
@@ -524,10 +529,12 @@ float gcFrond = step(gcAx, clamp(1.1 - gcT, 0.0, 1.0) * clamp(gcT * 6.0, 0.0, 1.
 float gcPetal = step(length(vec2(vCover.x, gcT * 2.0 - 1.0)), 1.0);
 float gcKeep = gcK < 0.5 ? gcHeart : gcK < 1.5 ? gcLeafShape : gcK < 2.5 ? gcFrond : gcK < 3.5 ? gcPetal : 1.0;
 if (gcKeep < 0.5) discard;
+float gcAxIn = min(gcAx, 1.0);
+float gcTIn = clamp(gcT, 0.0, 1.0);
 vec3 gcC = vCoverColour * (0.85 + 0.3 * vCoverLeaf);
-gcC *= gcK < 0.5 || (gcK > 1.5 && gcK < 2.5) ? mix(0.72, 1.08, gcT) : 1.0;
-gcC *= gcK > 0.5 && gcK < 1.5 ? (1.0 - 0.25 * step(gcAx, 0.08)) * (1.0 - 0.2 * gcAx * gcAx) : 1.0;
-gcC *= gcK > 3.5 ? mix(0.7, 1.0, gcT) : 1.0;
+gcC *= gcK < 0.5 || (gcK > 1.5 && gcK < 2.5) ? mix(0.72, 1.08, gcTIn) : 1.0;
+gcC *= gcK > 0.5 && gcK < 1.5 ? (1.0 - 0.25 * step(gcAx, 0.08)) * (1.0 - 0.2 * gcAxIn * gcAxIn) : 1.0;
+gcC *= gcK > 3.5 ? mix(0.7, 1.0, gcTIn) : 1.0;
 diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);
 `;
 
@@ -536,7 +543,7 @@ export function patchGroundCoverShader(shader: LambertShader, uniforms: Pick<Fol
     const vertex = coverVertex();
     const parts: FieldShaderParts = {
         vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'gcAt',
-        fragmentPars: FRAGMENT_PARS, colour: COVER_COLOUR, backAlong: 'vCoverUp',
+        fragmentPars: FRAGMENT_PARS, colour: COVER_COLOUR, backAlong: 'clamp(vCoverUp, 0.0, 1.0)',
     };
     patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus }, parts);
 }

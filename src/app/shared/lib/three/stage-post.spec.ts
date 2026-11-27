@@ -5,8 +5,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { LuminosityHighPassShader } from 'three/addons/shaders/LuminosityHighPassShader.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BLOOM_HIGH_PASS_FRAGMENT, BLOOM_HIGH_PASS_UNIFORMS, BLOOM_MAX_UNIFORM } from './bloom-prefilter';
 import { createStagePost, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type StagePostOptions } from './stage-post';
 
 /**
@@ -21,7 +23,7 @@ import { createStagePost, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type St
 const NUMBERS: StagePostNumbers = {
     msaaSamples: 2,
     ambientOcclusion: { radius: 0.3, distanceExponent: 1.25, thickness: 0.5, scale: 1, samples: 8, blend: 0.6 },
-    bloom: { strength: 0.3, radius: 0.4, threshold: 0.9 },
+    bloom: { strength: 0.3, radius: 0.4, threshold: 0.9, maxLuminance: 3.5 },
 };
 
 /** What the chain asks of a renderer, recorded: its targets, clears, draws and the switches it holds for the after-output draw. */
@@ -78,6 +80,27 @@ describe('createStagePost', () => {
         expect([glow.strength, glow.radius, glow.threshold]).toEqual([0.3, 0.4, 0.9]);
         post.setEffects({ ambientOcclusion: false, bloom: true });
         expect([gtao.enabled, glow.enabled]).toEqual([false, true]);
+        post.dispose();
+    });
+
+    it('hands the bloom a safe texel: its high pass is the prefilter\'s, capped at the view\'s number, on three\'s own uniforms', async () => {
+        const { post, composer } = await build();
+        const glow = composer.passes[2] as UnrealBloomPass;
+        const highPass = glow.materialHighPassFilter;
+        expect(highPass.fragmentShader).toBe(BLOOM_HIGH_PASS_FRAGMENT);
+        expect(highPass.fragmentShader).toContain('texel.rgb = pmdBloomSafe(texel.rgb);');
+        expect(highPass.uniforms[BLOOM_MAX_UNIFORM].value).toBe(NUMBERS.bloom.maxLuminance);
+        // The pass writes its input and threshold into these every frame: the shader still reads them by name.
+        expect(highPass.uniforms).toBe(glow.highPassUniforms);
+        for (const name of BLOOM_HIGH_PASS_UNIFORMS) {
+            expect(highPass.uniforms[name], name).toBeDefined();
+            // And they are three's own names still: a bump that renames one fails here, not as a black bloom.
+            expect(LuminosityHighPassShader.uniforms, name).toHaveProperty(name);
+        }
+        expect(highPass.uniforms['luminosityThreshold'].value).toBe(NUMBERS.bloom.threshold);
+        // The vertex shader stays three's, and it hands over the one varying the fragment reads.
+        expect(highPass.vertexShader).toBe(LuminosityHighPassShader.vertexShader);
+        expect(highPass.vertexShader).toContain('vUv = uv;');
         post.dispose();
     });
 

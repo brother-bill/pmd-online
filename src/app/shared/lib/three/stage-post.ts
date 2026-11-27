@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { Pass } from 'three/addons/postprocessing/Pass.js';
 
+import { BLOOM_HIGH_PASS_FRAGMENT, BLOOM_MAX_UNIFORM } from './bloom-prefilter';
 import { stageGradeUniforms } from './stage-grade';
 
 /**
  * The stage sets' post chain (ticket #3338's, the camp's until #4819 shared
  * it with the room): a multisampled half-float target, GTAO, bloom (only
- * the HDR highlights clear its threshold) and `OutputPass` for the
+ * the HDR highlights clear its threshold, and what it reads is made safe
+ * first, `bloom-prefilter.ts`) and `OutputPass` for the
  * renderer's tone curve (the graded one, `stage-grade.ts`, whose uniform it
  * carries) and sRGB. Its passes are three's addons, loaded
  * here, the first time a view asks for the chain, and a view asks only when
@@ -51,7 +53,17 @@ export interface StagePostNumbers {
         /** How much of the AO is laid over the picture, 0 to 1 (`GTAOPass.blendIntensity`). */
         readonly blend: number;
     };
-    readonly bloom: { readonly strength: number; readonly radius: number; readonly threshold: number };
+    readonly bloom: {
+        readonly strength: number;
+        readonly radius: number;
+        readonly threshold: number;
+        /**
+         * The most luminance one texel may hand the bloom (linear, before
+         * exposure), its hue kept (`bloom-prefilter.ts`): over the brightest
+         * value the view writes on purpose, and a few times `threshold`.
+         */
+        readonly maxLuminance: number;
+    };
 }
 
 export interface StagePostEffects {
@@ -189,6 +201,12 @@ export async function createStagePost(
     composer.addPass(gtao);
 
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), numbers.bloom.strength, numbers.bloom.radius, numbers.bloom.threshold);
+    // What the bloom reads, made safe (`bloom-prefilter.ts`): three's high pass hands a NaN, an Inf or one
+    // pixel a thousand times too bright straight to the blur, which spreads it into a block or an orb.
+    const highPass = bloom.materialHighPassFilter;
+    highPass.uniforms[BLOOM_MAX_UNIFORM] = { value: numbers.bloom.maxLuminance };
+    highPass.fragmentShader = BLOOM_HIGH_PASS_FRAGMENT;
+    highPass.needsUpdate = true;
     composer.addPass(bloom);
     const output = new OutputPass();
     // The curve runs here at High and Ultra: the graded one reads the stage's grade (`stage-grade.ts`).

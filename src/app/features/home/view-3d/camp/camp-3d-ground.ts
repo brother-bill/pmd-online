@@ -5,6 +5,7 @@ import { disposeObject } from '../../../../shared/lib/three/dispose-object';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import type { CampSurface, CampWorld } from './camp-world';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
+import { guardVertexColor, VERTEX_COLOR_MAX } from '../../../../shared/lib/three/varying-domain';
 
 /**
  * The camp's ground as ONE mesh (ticket #3338): the slice's terrain, vertex
@@ -114,10 +115,16 @@ float cgGrit(vec2 p) {
 // The grit's weight is its lattice's cells per px (outside the branch too):
 // whole above 1/gritPx, none by twice that.
 // The chroma is a saturation about the colour's own luminance, never a hue.
+// The shares and both colors are read inside what their vertices hold
+// (`varying-domain.ts`): on a crest a ground triangle is a sliver under the
+// post chain's MSAA, and a share or a color read past its vertices there
+// came out many times over, or under black. `vColor` is guarded where it is
+// declared (`guardVertexColor`).
 const FRAGMENT_COLOUR = /* glsl */ `
 float cgNear = 1.0 - smoothstep(uGroundFade.x, uGroundFade.y, length(vViewPosition));
 vec2 cgP = vGroundXZ;
-float cgDirt = vSurface.x;
+vec4 cgSurface = clamp(vSurface, 0.0, 1.0);
+float cgDirt = cgSurface.x;
 float cgSoft = max(fwidth(cgDirt) * 1.5, 0.04);
 vec2 cgGritPx = fwidth(cgP * uGroundGrain.z);
 float cgGritW = cgNear * (1.0 - smoothstep(${f(1 / GRIT.gritPx)}, ${f(2 / GRIT.gritPx)}, max(cgGritPx.x, cgGritPx.y)));
@@ -129,21 +136,21 @@ if (cgNear > 0.0) {
     float cgCrisp = smoothstep(0.5 - cgSoft, 0.5 + cgSoft, cgDirt + ((cgN1 - 0.5) + (cgN2 - 0.5) * 0.35) * uGroundJitter);
     cgDirt = mix(cgDirt, cgCrisp, cgNear);
 }
-vec3 cgColour = mix(vColor.rgb, vDirtColour, cgDirt);
-float cgOther = min(vSurface.y + vSurface.z + vSurface.w, 1.0);
+vec3 cgColour = mix(vColor.rgb, clamp(vDirtColour, 0.0, ${f(VERTEX_COLOR_MAX)}), cgDirt);
+float cgOther = min(cgSurface.y + cgSurface.z + cgSurface.w, 1.0);
 float cgGrass = (1.0 - cgDirt) * (1.0 - cgOther);
 float cgBare = cgDirt * (1.0 - cgOther);
 if (cgNear > 0.0) {
     float cgTone = cgGrass * ((cgN1 - 0.5) * 0.16 + (cgN2 - 0.5) * 0.08)
         + cgBare * ((cgN2 - 0.5) * 0.18 + (cgN1 - 0.5) * 0.1)
-        + vSurface.y * ((cgN1 - 0.5) * 0.12 + (cgN2 - 0.5) * 0.2)
-        + vSurface.z * (cgN2 - 0.5) * 0.08
-        - vSurface.w * smoothstep(0.35, 0.75, cgN1) * 0.14;
+        + cgSurface.y * ((cgN1 - 0.5) * 0.12 + (cgN2 - 0.5) * 0.2)
+        + cgSurface.z * (cgN2 - 0.5) * 0.08
+        - cgSurface.w * smoothstep(0.35, 0.75, cgN1) * 0.14;
     float cgG3 = cgGritW > 0.0 ? (cgGrit(cgP) - 0.5) * cgGritW : 0.0;
     cgTone += cgGrass * cgG3 * ${f(GRIT.grit.grass)}
         + cgBare * (cgG3 * ${f(GRIT.grit.dirt)} + smoothstep(0.3, 0.42, cgG3) * ${f(GRIT.grit.pebbles)})
-        + vSurface.y * cgG3 * ${f(GRIT.grit.rock)}
-        + vSurface.z * cgG3 * ${f(GRIT.grit.sand)};
+        + cgSurface.y * cgG3 * ${f(GRIT.grit.rock)}
+        + cgSurface.z * cgG3 * ${f(GRIT.grit.sand)};
     cgColour *= 1.0 + cgTone * cgNear;
     cgColour.r *= 1.0 + cgGrass * (cgN1 - 0.5) * 0.08 * cgNear;
     float cgLum = dot(cgColour, vec3(0.2126, 0.7152, 0.0722));
@@ -159,7 +166,7 @@ if (cgNear > 0.0) {
     float cgE = 0.04;
     float cgHx = cgFine(cgP + vec2(cgE, 0.0));
     float cgHz = cgFine(cgP + vec2(0.0, cgE));
-    float cgK = (cgGrass * 0.35 + cgBare * 0.6 + vSurface.y * 0.9 + vSurface.z * 0.25) * cgNear * uGroundBump;
+    float cgK = (cgGrass * 0.35 + cgBare * 0.6 + cgSurface.y * 0.9 + cgSurface.z * 0.25) * cgNear * uGroundBump;
     vec2 cgSlope = vec2(cgHx - cgN2, cgHz - cgN2) / cgE * cgK;
     normal = normalize(normal - mat3(viewMatrix) * vec3(cgSlope.x, 0.0, cgSlope.y));
 }
@@ -198,6 +205,7 @@ export function patchCampGroundShader(shader: { vertexShader: string; fragmentSh
         .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
         .replace('#include <color_fragment>', FRAGMENT_COLOUR)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAGMENT_BUMP}`);
+    shader.fragmentShader = guardVertexColor(shader.fragmentShader);
 }
 
 /** The ground's material: vertex-coloured Lambert, patched, at `level`. */
