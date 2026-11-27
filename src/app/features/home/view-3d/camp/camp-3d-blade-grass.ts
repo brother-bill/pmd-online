@@ -703,14 +703,21 @@ varying float vBladeFade;
 // to straw over its top half and a seed head's spike straw, a little
 // darker; its edges a little darker than its midrib; far away, the
 // ground's colour again.
+// `bgUv` is the blade's own x (-1..1) and y (0..1), read inside that range
+// (`shared/lib/three/varying-domain.ts`): a blade is a strip with a fixed
+// facing, so many stand edge-on to the lens, a fraction of a pixel wide, and
+// under the post chain's MSAA a sample on one is shaded at the pixel's
+// center, where x read in the tens. The rib's `1 - rib * x * x` then scaled
+// the blade's color by minus hundreds, into a half-float target that keeps it.
 function bladeColour(): string {
     const b = CAMP_3D.blades;
     return /* glsl */ `
+vec2 bgUv = clamp(vBlade, vec2(-1.0, 0.0), vec2(1.0));
 float bgL = dot(vBladeColour, vec3(0.2126, 0.7152, 0.0722));
-vec3 bgTip = mix(vBladeColour * vec3(${b.tipWarm.map(f).join(', ')}) * ${f(b.tipLight)}, uBladeDry, vBladeKind.x * smoothstep(0.45, 1.0, vBlade.y));
-bgTip = mix(bgTip, uBladeDry * 0.8, vBladeKind.y * smoothstep(0.45, 0.7, vBlade.y));
-vec3 bgC = mix(mix(vec3(bgL), vBladeColour, ${f(b.rootSat)}) * ${f(b.rootDark)}, bgTip, smoothstep(0.1, 1.0, vBlade.y));
-bgC = mix(vBladeGround, bgC, smoothstep(0.0, 0.3, vBlade.y)) * (1.0 - ${f(b.rib)} * vBlade.x * vBlade.x);
+vec3 bgTip = mix(vBladeColour * vec3(${b.tipWarm.map(f).join(', ')}) * ${f(b.tipLight)}, uBladeDry, vBladeKind.x * smoothstep(0.45, 1.0, bgUv.y));
+bgTip = mix(bgTip, uBladeDry * 0.8, vBladeKind.y * smoothstep(0.45, 0.7, bgUv.y));
+vec3 bgC = mix(mix(vec3(bgL), vBladeColour, ${f(b.rootSat)}) * ${f(b.rootDark)}, bgTip, smoothstep(0.1, 1.0, bgUv.y));
+bgC = mix(vBladeGround, bgC, smoothstep(0.0, 0.3, bgUv.y)) * (1.0 - ${f(b.rib)} * bgUv.x * bgUv.x);
 diffuseColor.rgb *= mix(bgC, vBladeGround, vBladeFade);
 `;
 }
@@ -735,7 +742,7 @@ export function patchBladeShader(
     const vertex = bladeVertex();
     patchFieldShader(shader, { uTime: uniforms.uTime, uWind: uniforms.uWind, uFocus: uniforms.uFocus, uBladeDry: blade.uBladeDry }, {
         vertexPars: vertex.pars, vertexBody: vertex.body, transformed: 'bgAt',
-        fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'vBlade.y',
+        fragmentPars: FRAGMENT_PARS, colour: bladeColour(), backAlong: 'bgUv.y',
     });
 }
 
