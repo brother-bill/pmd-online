@@ -2217,6 +2217,11 @@
                 "close": {
                     "1": "I've decided this bell will ring again. And I haven't forgotten my promise about your memories.",
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
+                },
+                "intro": {
+                    "1": "Sun’s going down. From up here, you can hear the whole town getting ready for bed.",
+                    "2": "Some nights the quiet’s nice. Other nights it feels like it’s waiting for something.",
+                    "3": "…Can I show you something? I don’t show this to just anybody."
                 }
             },
             "articuno": {
@@ -2251,7 +2256,7 @@
             "mew": {
                 "intro": {
                     "1": "An exam! Three questions. Much less sweeping up afterward.",
-                    "2": "My serious cousin in the cave prefers the other kind of examination. I like choices."
+                    "2": "My grumpy cousin in the cave prefers the other kind of exam. It says I'm loud. I'm not loud, I'm ENTHUSIASTIC!"
                 },
                 "offer": {
                     "prompt": "Quiz or fight? Let everyone have a say.",
@@ -2312,6 +2317,11 @@
                         "b": "Steel",
                         "c": "Ghost"
                     }
+                },
+                "ahead": {
+                    "1": "Hint for the road! Up ahead, three beasts are still waiting for a bird that told them to wait. Be nice to them!",
+                    "2": "Past them, the sea has gone gray. Something big is singing to it, all alone.",
+                    "3": "Things keep forgetting themselves lately. …Even I can't make that one funny."
                 }
             },
             "mewtwo": {
@@ -2319,7 +2329,8 @@
                     "1": "Stop. That is close enough.",
                     "2": "I felt you three floors down. A small, loud mind.",
                     "3": "…Loud?",
-                    "4": "Loud, and missing things. Your human memories are gone, yet you still answer to a friend."
+                    "4": "Loud. Though not the loudest. That honor belongs to a certain pink nuisance who giggles.",
+                    "5": "And missing things. Your human memories are gone, yet you still answer to a friend."
                 },
                 "hook": {
                     "1": "You did not come here by accident. You were called. Ask yourself who called you."
@@ -2331,7 +2342,8 @@
                     "1": "Enough. You fight like something that intends to stay.",
                     "2": "Crossing here cost you your memories. Missing is not the same as destroyed.",
                     "3": "Go to the sea. Its [key]Keeper[/key] will show you what remembering together can do.",
-                    "4": "And when you know who called you, come back. I would like to hear it."
+                    "4": "And when you know who called you, come back. I would like to hear it.",
+                    "5": "One more thing. Past this cave, the pink one waits with its questions. It will call me its cousin. I am not its cousin."
                 },
                 "reward": {
                     "1": "Something glints where the Keeper stood… (1,000 Poké)"
@@ -2355,11 +2367,17 @@
                     "2": "I feared losing the sea. Singing alone, I forgot to hear its answer.",
                     "3": "You woke me. Now the water answers, and we sing together.",
                     "4": "Your song has missing verses too. I cannot return your human memories.",
-                    "5": "But you can make new memories while you seek them. Remember with your friend; help the other Keepers do the same.",
+                    "5": "But you can make new memories while you seek them, with your friend beside you.",
                     "6": "The waves are back. Your past is still missing, but I'm still here. We'll find it together. I've decided."
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
+                },
+                "healed": {
+                    "1": "…The sea has its color back. I had forgotten how blue it was.",
+                    "2": "That gray was a [key]graypatch[/key]: a place forgetting its own song. Left alone, it forgets itself away.",
+                    "3": "It is not only the sea. The quiet is spreading, and the other Keepers sing alone, as I did.",
+                    "4": "Find them, little song. Sing with them, and their places will remember too."
                 }
             },
             "graypatch": {
@@ -2367,11 +2385,16 @@
             },
             "wrongness1": {
                 "post": "ESCORT WANTED: Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. Signed, D.",
-                "cancel": "CANCELED: I remember the road home. But where it stood, there's nothing. Sorry for the trouble. Signed, D.",
+                "cancel": "CANCELED: Please don't come. I walked to the old road this morning, and it wasn't there. Not blocked. Not washed out. Just gone. I still remember every step of it. Sorry for the trouble. Signed, D.",
                 "talk": "Talk to your partner",
                 "partner": {
-                    "1": "The road is gone, but someone remembers it. Your lost memories aren't all of you.",
-                    "2": "I promised we'd find your past together. I'm keeping that promise."
+                    "1": "Wait. The road is just… gone? Roads don't stop being places!",
+                    "2": "Team Alakazam said silence spreads. I thought they meant birds. Not a whole road.",
+                    "3": "And form W-4, “in case anything un-happens to you”… I thought that was a joke.",
+                    "4": "I don't know what's going on yet. But we keep our eyes open, and we still find your past. I've decided."
+                },
+                "hero": {
+                    "1": "D remembers a road that isn't there anymore. I'm somewhere real, and I remember none of it."
                 }
             },
             "moltres": {
@@ -4804,11 +4827,10 @@
         },
         "home": {
             "arrival": {
-                "1": "Make yourself at home! It’s a tent. Luxury is a state of mind.",
-                "2": "Town’s down this road, to the right. Try not to conquer it before breakfast.",
+                "1": "Make yourself at home! It isn’t much. Luxury is a state of mind.",
+                "2": "Town’s down this road, to the right.",
                 "3": "Then we take on the world! Mysteries of the universe, your missing memories, the lot.",
-                "4": "The entire universe? Fine. But if my memories are hiding under the bed, we check there first.",
-                "5": "Deal. You, me, and absolutely no sensible limits."
+                "4": "…Hmm. I guess so. …I wouldn’t know where else to start, anyway."
             },
             "closed": {
                 "1": "A grass-grown road runs west out of the square. It ends at a dwelling plot the town has stopped mentioning, and it stays shut until Persian hands over the deed, which he does once the guild has taken your team in. Come back after the induction."
@@ -11664,14 +11686,16 @@
                 "first": {
                     "intro": {
                         "1": "You came through the north wind. It carries everything away, if you let it.",
-                        "2": "I spend my days carrying things back. Water, mostly. Water remembers where it came from, if someone reminds it.",
+                        "2": "I follow it and carry things back. Water, mostly. Water remembers where it came from, if someone reminds it.",
                         "3": "Raikou runs. Entei burns. I clean water no one drinks. We are all waiting for the same wings.",
-                        "4": "Wings of every color…"
+                        "4": "Wings of every color…",
+                        "5": "Lately the springs forget faster than I can remind them. A pool goes still and gray, and stays that way.",
+                        "6": "Still and gray… Like that room on Mt. Thunder, where everything went quiet."
                     },
                     "water": {
                         "1": "The water you carried north for the old Arcanine came back smelling of rain. Thank you."
                     },
-                    "met-raikou": "You've met Raikou. It asked you to run, didn't it.",
+                    "met-raikou": "You've met Raikou. It asked how long you would wait, didn't it.",
                     "met-entei": "And Entei asked you about fire. It always asks about fire.",
                     "challenge": {
                         "1": "When the one who raised us comes back, I want it to find the water clean. Show me you'd carry it home."
@@ -11680,7 +11704,8 @@
                         "1": "…Yes. You'd carry it home.",
                         "2": "If you find the one with wings of every color before we do, will you tell it something for me?",
                         "3": "Tell it all three of us kept our places. Tell it we never stopped.",
-                        "4": "We'll tell it. Promise."
+                        "4": "We'll tell it. Promise.",
+                        "5": "Then go on to the sea. Every stream I clean runs there, and lately the water comes back gray."
                     },
                     "reward": "A trickle of clear water runs past your feet, carrying coins… (1,000 Poké)"
                 },

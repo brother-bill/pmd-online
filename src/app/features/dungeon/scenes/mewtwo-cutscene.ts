@@ -55,7 +55,10 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
         mewtwo('story.act1.mewtwo.intro.1'),
         mewtwo('story.act1.mewtwo.intro.2'),
         script.hero('story.act1.mewtwo.intro.3'),
+        // The disdain for the loud one (#5072 R43): Mew, the act's next
+        // Keeper, who calls Mewtwo its cousin
         mewtwo('story.act1.mewtwo.intro.4'),
+        mewtwo('story.act1.mewtwo.intro.5'),
     ]);
 
     await ctx.say([mewtwo('story.act1.mewtwo.hook.1')]);
@@ -88,12 +91,14 @@ export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTe
     await director.fadeFromWhite(700);
 
     // Trimmed 2026-11-03 (owner: "a bit too much"): one thought per box,
-    // the ledger speech cut, the homework kept
+    // the ledger speech cut, the homework kept. The last box (#5072 R43)
+    // warns the team about Mew, the next Keeper, and disowns the cousin.
     await ctx.say([
         mewtwo('story.act1.mewtwo.outro.1'),
         mewtwo('story.act1.mewtwo.outro.2'),
         mewtwo('story.act1.mewtwo.outro.3'),
         mewtwo('story.act1.mewtwo.outro.4'),
+        mewtwo('story.act1.mewtwo.outro.5'),
     ]);
 
     // A formal grant, not a comedy chest — the money appears where it

@@ -157,11 +157,16 @@ class ReadBoardProbe extends BulletinBoardDialogComponent {
     readCancellation(): Promise<void> { return this.readWrongness(); }
 }
 
-async function readBoard(options: { noPartner?: boolean; ready?: boolean; delayedClose?: boolean; realAuth?: PmdAuthService } = {}) {
+async function readBoard(options: { noPartner?: boolean; hero?: boolean; ready?: boolean; delayedClose?: boolean; realAuth?: PmdAuthService } = {}) {
     const owner = boardOwner(options.realAuth);
-    await owner.collections.pmdProfile.insert({ id: 'main', partnerRosterId: options.noPartner ? undefined : 'buddy' });
+    await owner.collections.pmdProfile.insert({ id: 'main', partnerRosterId: options.noPartner ? undefined : 'buddy',
+        heroRosterId: options.hero ? 'me' : undefined });
     await owner.collections.pmdRoster.insert({ id: 'buddy', species: 'Raichu', dexNo: 26,
         partySlot: -1, recruitedAt: '2026-10-14T00:00:00Z' });
+    if (options.hero) {
+        await owner.collections.pmdRoster.insert({ id: 'me', species: 'Riolu', dexNo: 447,
+            partySlot: 0, recruitedAt: '2026-10-13T00:00:00Z' });
+    }
     const save: SaveService = Object.assign(Object.create(SaveService.prototype), { db: owner.db, profileWrites: Promise.resolve() });
     const boardClosed = new Subject<void>();
     const responseClosed = new Subject<void>();
@@ -200,12 +205,30 @@ describe('an explicitly read canceled-road Partner reaction', () => {
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
         expect(h.dialogRef.close).toHaveBeenCalledTimes(1);
         expect(h.data[0].lines).toEqual([
-            { text: 'story.act1.wrongness1.partner.1', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Worried' } },
-            { text: 'story.act1.wrongness1.partner.2', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Normal' } },
+            { text: 'story.act1.wrongness1.partner.1', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Surprised' } },
+            { text: 'story.act1.wrongness1.partner.2', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Worried' } },
+            { text: 'story.act1.wrongness1.partner.3', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Worried' } },
+            { text: 'story.act1.wrongness1.partner.4', speaker: { dexNo: 26, name: 'i18n:Raichu', emotion: 'Determined' } },
         ]);
         expect(h.cast).not.toHaveBeenCalled(); expect(h.mark).not.toHaveBeenCalled();
         h.response.close(); await reading;
         expect(h.response.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the recorded hero their one line, second, in their own voice (#5072 R42)', async () => {
+        const h = await readBoard({ hero: true });
+        const reading = h.board.readCancellation();
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        expect(h.data[0].lines.map(line => typeof line === 'string' ? line : line.text)).toEqual([
+            'story.act1.wrongness1.partner.1',
+            'story.act1.wrongness1.hero.1',
+            'story.act1.wrongness1.partner.2',
+            'story.act1.wrongness1.partner.3',
+            'story.act1.wrongness1.partner.4',
+        ]);
+        const heroLine = h.data[0].lines[1];
+        expect(typeof heroLine === 'string' ? null : heroLine.speaker).toEqual({ dexNo: 447, name: 'i18n:Riolu', emotion: 'Worried' });
+        h.response.close(); await reading;
     });
 
     it('does not auto-react to an unrelated posting or invent a missing partner', async () => {
