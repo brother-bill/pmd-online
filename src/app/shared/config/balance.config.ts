@@ -1131,10 +1131,12 @@ export const BALANCE = {
          * same white: one continuous wash rather than a cut to black and a
          * second picture popping in. `fadeToWhiteMs` is the DOM layer's
          * plate coming up over the last frames; `titleFadeInMs` is the
-         * title camera fading in from white on the other side.
+         * title camera fading in from white on the other side. Both ride
+         * the shared white-fade curve (`whiteFlash`, owner R9), and were
+         * lengthened from 700 and 900 with it.
          */
-        fadeToWhiteMs: 700,
-        titleFadeInMs: 900,
+        fadeToWhiteMs: 850,
+        titleFadeInMs: 1100,
         /**
          * How long the boot's "press anything" waits before it shows. The
          * gesture handlers are live from the start; this only stops the words
@@ -2287,10 +2289,47 @@ export const BALANCE = {
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
 
-    /** White impact flashes in milliseconds; suppressed under reduced motion. */
+    /**
+     * White impact flashes: each preset is the NOMINAL length in ms that
+     * `whiteFlash` below shapes into the drawn flash (`applyScreenFlash`).
+     */
     screenFlash: {
         explosion: 90,
         monsterHouse: 140,
+    },
+
+    /**
+     * The one white flash, for the whole game (owner R9, 2026-11-28: the
+     * flashes were "a bit too abrupt/jarring"). Every white flash goes
+     * through `white-flash.ts`: the cutscene director's `flashWhite`, the
+     * Keeper `{ flash }` direction and the dungeon's `screenFlash` presets.
+     * A call site still names a nominal length; the flash drawn is:
+     *
+     * - `peak`: the most white it ever puts over the picture (camera alpha).
+     *   Phaser's own flash starts at full white, which was the jolt.
+     * - `riseMs`: the climb to the peak, eased, instead of a cut to it.
+     * - `fadeStretch` × the nominal length, and never under `minFadeMs`: the
+     *   eased fade back out, longer than the nominal so it settles instead
+     *   of snapping off.
+     * - `reducedMotionPeak`: under reduced motion the beat keeps its timing
+     *   and sound but the wash stays this faint, below WCAG 2.3.1's
+     *   general-flash threshold on any background (`white-flash.spec.ts`
+     *   sweeps it against `FLASH_LUMINANCE_LIMIT`).
+     *
+     * Two flashes in a row also start at least a third of a second apart,
+     * whatever gap a call site asks for, so no sequence can reach 2.3.1's
+     * three flashes a second.
+     *
+     * White FADES (the director's `fadeToWhite` / `fadeFromWhite`, the title
+     * wash) keep their lengths and cover fully (the Keeper arrivals swap
+     * sprites under them), on the same eased curve instead of a linear one.
+     */
+    whiteFlash: {
+        peak: 0.5,
+        reducedMotionPeak: 0.08,
+        riseMs: 80,
+        fadeStretch: 1.8,
+        minFadeMs: 240,
     },
 
     /**
