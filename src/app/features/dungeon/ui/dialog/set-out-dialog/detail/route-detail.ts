@@ -1,12 +1,13 @@
 import { getRegion } from '../../../../../../shared/config/regions/regions.config';
 import type { CampaignRouteAct } from '../../../../../story/lib/campaigns/campaign-route';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
-import type { ActRow, RegionVisitRow } from '../set-out-rows';
+import type { ActRow, RegionVisitRow, StoryRunRow } from '../set-out-rows';
 import type { GateDetail, GateKicker } from './gate-detail';
 
 /**
- * The detail pane for the two row kinds `gate-rows.ts` does not have: an
- * act of the story (G5) and a region to visit (R2). Pure, like `gateDetail`.
+ * The detail pane for the row kinds `gate-rows.ts` does not have: an act of
+ * the story (G5), a region to visit (R2) and a story run left for later
+ * (R74). Pure, like `gateDetail`.
  */
 
 const EMPTY = { tiles: [], flags: [], rules: [], storyQuests: [], partyCapNote: null } as const;
@@ -68,5 +69,27 @@ export function visitDetail(t: GateTranslate, row: RegionVisitRow): GateDetail {
                 aria: t('set_out.regions.browse_aria', { region: row.label }),
             },
         },
+    };
+}
+
+/**
+ * A story run left for later (R74): what waits, how deep it is and that it
+ * is solo. In a party the pane says why Enter is off; `actLabel` is the
+ * act's own line ("Act 2 · The Toll").
+ */
+export function storyRunDetail(t: GateTranslate, row: StoryRunRow, actLabel: string): GateDetail {
+    const lines = [
+        row.blocked ? t('set_out.story_run.party') : row.blurb,
+        t('set_out.story_run.floors', { floors: row.floors }),
+        t('set_out.story_run.solo'),
+    ];
+    return {
+        ...EMPTY,
+        kind: 'group',
+        title: row.label,
+        subtitle: actLabel,
+        regionId: null,
+        kickers: [{ key: 'story', text: t('set_out.detail.kicker.story') }],
+        lines,
     };
 }
