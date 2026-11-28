@@ -6141,7 +6141,7 @@ export class DungeonScene extends BaseScene {
             },
             routeHome: async () => {
                 if (!current()) return;
-                const target = await this.ensureScene(Scenes.Plot);
+                const target = await this.ensureCampScene();
                 if (current()) this.transitionToKey(target);
             },
         });

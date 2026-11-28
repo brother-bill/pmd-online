@@ -278,7 +278,7 @@ describe('expedition loot comes home to the bag', () => {
     it('does not hand a replacement account to Plot when target scene registration resolves late', async () => {
         const { scene, owner } = tutorialScene(); expect(owner.admit()).toBe(true); owner.retire();
         let release!: (key: Scenes) => void;
-        scene.ensureScene = vi.fn(() => new Promise<Scenes>(resolve => { release = resolve; }));
+        scene.ensureCampScene = vi.fn(() => new Promise<Scenes>(resolve => { release = resolve; }));
         const route = owner.routeHome();
         scene.auth.accountVersion++; release(Scenes.Plot); await route;
         expect(scene.transitionToKey).not.toHaveBeenCalled();

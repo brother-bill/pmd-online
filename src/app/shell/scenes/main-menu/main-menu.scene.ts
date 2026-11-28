@@ -230,10 +230,7 @@ export class MainMenuScene extends BaseScene {
                 // not past it.
                 nextSceneKey = await this.ensureScene(Scenes.BeachIntro);
             } else if (atHome) {
-                // District exits and party follow handoffs expect the square registered.
-                await this.ensureScene(Scenes.HubWorld);
-                if (!owned()) return;
-                nextSceneKey = await this.ensureScene(Scenes.Plot);
+                nextSceneKey = await this.ensureCampScene();
             } else {
                 nextSceneKey = await this.ensureScene(Scenes.HubWorld);
             }

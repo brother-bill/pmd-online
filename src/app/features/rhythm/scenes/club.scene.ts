@@ -2590,7 +2590,9 @@ export class ClubScene extends BaseScene {
                     (this.raidSchedule.current() ?? this.raidSchedule.localWeek()).raid,
                     key => String(this.trans.instant(key)),
                 ),
-            leaveToFollow: arrival => this.transitionToKey(Scenes.HubWorld, arrival),
+            // `transitionTo`: it constructs the square if this session never built it.
+            leaveToFollow: arrival => void this.transitionTo(Scenes.HubWorld, arrival)
+                .catch(this.crashReports.reportRejection('club/follow-run')),
         });
         void this.runFollow.offer(payload);
     }
