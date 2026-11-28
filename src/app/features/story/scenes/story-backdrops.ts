@@ -142,8 +142,8 @@ export function storyPropTextureKey(prop: StoryProp): string {
     return `story-prop-${STORY_PROPS[prop]}`;
 }
 
-/** Load one image onto `scene` under `key`; true once it is in the cache, false on an error, no joiner or the timeout. */
-function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: number): Promise<boolean> {
+/** Load one image onto `scene` under `key`; true once it is in the cache, false on an error, no joiner or the timeout (the festival lanterns load theirs through it too, `story-lantern-art.ts`). */
+export function loadStoryImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: number): Promise<boolean> {
     const host = scene as unknown as AssetUrlHost;
     if (typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(false);
     if (scene.textures.exists(key)) return Promise.resolve(true);
@@ -172,7 +172,7 @@ function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: nu
 
 /** Load a story prop; never rejects. */
 export function loadStoryProp(scene: Phaser.Scene, prop: StoryProp, timeoutMs = BACKDROP_LOAD_TIMEOUT_MS): Promise<boolean> {
-    return loadImage(scene, storyPropTextureKey(prop), `objects/${STORY_PROPS[prop]}.png`, timeoutMs);
+    return loadStoryImage(scene, storyPropTextureKey(prop), `objects/${STORY_PROPS[prop]}.png`, timeoutMs);
 }
 
 /**

@@ -135,7 +135,7 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../town/scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../town/scenes/hub-world/act4-square-cutscenes';
+import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, type ACT4_SQUARE_VOICES } from '../../../town/scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../town/scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
@@ -2022,7 +2022,12 @@ const ACT3: ScriptSection = {
 };
 
 const A4 = ACT4_SQUARE_LINES;
-const t4 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_SQUARE_CAST);
+/** `ACT4_SQUARE_VOICES`, named as the box names them: the "?" face and this name. */
+const A4_VOICE_NAMES: Readonly<Record<keyof typeof ACT4_SQUARE_VOICES, string>> = { everyone: 'Everyone' };
+const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
+    table(lines, ACT4_SQUARE_CAST).map(line =>
+        Object.hasOwn(A4_VOICE_NAMES, line.speaker) ? { ...line, speaker: A4_VOICE_NAMES[line.speaker as keyof typeof A4_VOICE_NAMES] } : line,
+    );
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_CAST);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);

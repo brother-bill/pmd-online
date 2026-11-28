@@ -27,6 +27,7 @@ import { LakesideGrass } from './lakeside-grass';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
+import { LakesideSkyLanterns } from './lakeside-sky-lanterns';
 import type { OrbitPose } from '../../../shared/lib/three/pmd-orbit-camera';
 import { LakesideTackle } from './lakeside-tackle';
 import {
@@ -442,6 +443,8 @@ export class LakesideScene {
     private leaderRoleUntilMs = Infinity;
     private catchBillboard: PmdBillboard | null = null;
     private catchSprite: THREE.Sprite | null = null;
+    /** A Lantern Festival's lanterns in the sky, while its afterglow lasts (`setSkyLanterns`). */
+    private skyLanterns: LakesideSkyLanterns | null = null;
     private catchHopUntilMs = 0;
     /** Bumped per catch shown, so a slow sheet cannot land on the next cast's jetty. */
     private catchToken = 0;
@@ -854,6 +857,29 @@ export class LakesideScene {
     }
 
     /**
+     * The Lantern Festival's lanterns in the sky over the lake, on or off
+     * (`lakeside-sky-lanterns.ts`): the view turns them on while a
+     * festival's afterglow lasts (`festival-afterglow.ts`) and off when it
+     * ends. Built on the first on, freed on the off.
+     */
+    setSkyLanterns(on: boolean): void {
+        if (this.disposed || on === (this.skyLanterns !== null)) return;
+        if (on) {
+            this.skyLanterns = new LakesideSkyLanterns();
+            this.scene.add(this.skyLanterns.group);
+            this.skyLanterns.update(this.clock() / 1000, this.night, this.reducedMotion, this.stage.viewport.y, this.camera.fov);
+        } else {
+            this.skyLanterns?.dispose();
+            this.skyLanterns = null;
+        }
+    }
+
+    /** Are the festival's sky lanterns up? (A probe's and a spec's read.) */
+    skyLanternsShown(): boolean {
+        return this.skyLanterns !== null;
+    }
+
+    /**
      * Free the lake's side — every geometry, material and texture it built
      * — and then the stage: the renderer, and the context itself
      * (`forceContextLoss`), since iOS Safari caps live contexts and reclaims
@@ -868,6 +894,8 @@ export class LakesideScene {
         for (const flyer of this.flyers) flyer.dispose();
         this.flyers.length = 0;
         this.clearCatch();
+        this.skyLanterns?.dispose();
+        this.skyLanterns = null;
         this.tackle.dispose();
         this.sprites.dispose();
         // The dressing's instances and placeholders, then the models' files.
@@ -941,6 +969,7 @@ export class LakesideScene {
         this.reportTacklePose();
         this.layContacts();
         this.catchBillboard?.update(clock, this.spriteView);
+        this.skyLanterns?.update(clock / 1000, this.night, this.reducedMotion, this.stage.viewport.y, this.camera.fov);
         this.skyUniforms.uTime.value = clock / 1000;
         this.grass.step(clock / 1000);
     }

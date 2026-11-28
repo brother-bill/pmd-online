@@ -21,7 +21,7 @@ import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-
 import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
-import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
+import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout, storyGatePoint } from './square-layout';
 import { SQUARE_GATE_ANNOUNCE_KEY, SQUARE_GATE_PROMPT_KEY, SQUARE_GATE_SIGN, squareGateSign } from './square-gate-sign';
 import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey } from '../../../../core/scenes/district-kit/district-exit-signs';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -224,6 +224,7 @@ import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
     CRACKED_BELL_BEAT,
+    OLD_WELL_ART,
     OLD_WELL_LISTED_BEAT,
     OLD_WELL_POINT,
     OLD_WELL_REMEMBERED_BEAT,
@@ -3018,7 +3019,8 @@ export class HubWorldScene extends DistrictScene {
      * Named stage waypoints, resolved from the LIVE map at play time — the
      * station table is re-anchored from the Tiled object layer on create, so
      * scripts survive hub redesigns (the answer to "what if a new shop opens
-     * where the actors used to walk").
+     * where the actors used to walk"). `gate` is where Set Out opens
+     * (`storyGatePoint`): a cast walked to it ends on the gate, not beside it.
      */
     private storyWaypoint(name: 'gate' | 'spawn', dx = 0, dy = 0): StagePoint {
         if (name === 'spawn') {
@@ -3027,7 +3029,7 @@ export class HubWorldScene extends DistrictScene {
                 y: this.descriptor.spawnDefault.y + dy,
             };
         }
-        const point = this.layout.stageGate ?? this.stationAt(name);
+        const point = storyGatePoint(this.layout, this.stationAt(name));
         return { x: (point?.x ?? 300) + dx, y: (point?.y ?? 150) + dy };
     }
 
@@ -3717,7 +3719,8 @@ export class HubWorldScene extends DistrictScene {
             }
             this.oldWell = well;
             // The well's rim: the walker bumps into it rather than through it.
-            this.addSolidRect(oldWellFootprint(well.height));
+            // The art's box, not the image's: the stand-in is scaled into it.
+            this.addSolidRect(oldWellFootprint(OLD_WELL_ART.h));
         } catch (error) {
             this.crashReports.reportRejection('hub/old-well')(error);
         }
