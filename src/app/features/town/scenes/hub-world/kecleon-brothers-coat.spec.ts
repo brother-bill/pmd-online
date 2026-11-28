@@ -18,6 +18,8 @@ import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from './act2-kecleon-dinner';
 import { ACT3_SQUARE_CAST, ACT3_SQUARE_LINES } from './act3-square-cutscenes';
 import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES } from './act4-square-cutscenes';
 import { SQUARE_STATIONS } from './square-stations';
+import { ACT2_SHORE_CAST } from './act2-shore-cutscenes';
+import { KECLEON, KECLEON_STATION } from './jirachi-week-cutscene';
 
 /**
  * Each Kecleon brother speaks with his own face (owner, #5072 R36: "kecleon
@@ -110,6 +112,16 @@ describe('the Kecleon brothers each wear their own coat (#5072 R36)', () => {
             }
         });
     }
+
+    it("the green brother's own scenes stay green: Jirachi's day 2 and A2-3 the weathers", () => {
+        // Day 2 is the green brother wishing his brother's shop would close:
+        // he comes from his own counter, and only he speaks.
+        expect(KECLEON_STATION).toBe('shop');
+        expect(KECLEON).toEqual({ species: KECLEON_SPECIES, dexNo: 352 });
+        const day2 = script().as({ ...KECLEON, name: KECLEON_SPECIES })('day2');
+        expect(day2.speaker && 'variant' in day2.speaker).toBe(false);
+        expect(ACT2_SHORE_CAST.kecleon).toEqual({ species: KECLEON_SPECIES, dexNo: 352 });
+    });
 
     it('passes a cast member coat to the box, and keeps a shiny on top of it', () => {
         const say = castLines(script(), { tmshop: TM_KECLEON_CAST, plain: { species: 'Persian', dexNo: 53 } }, species => species);
