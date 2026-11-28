@@ -89,8 +89,8 @@ function fakeScene(has: readonly string[] = []) {
     const counters: { onUpdate: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
     const tweens = {
         add: vi.fn((config: { targets: Record<string, number>; alpha?: number; level?: number; onComplete?: () => void }) => {
-            if (config.alpha !== undefined) config.targets.alpha = config.alpha;
-            if (config.level !== undefined) config.targets.level = config.level;
+            if (config.alpha !== undefined) config.targets['alpha'] = config.alpha;
+            if (config.level !== undefined) config.targets['level'] = config.level;
             config.onComplete?.();
         }),
         addCounter: vi.fn((config: { onUpdate: () => void }) => {
