@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    COMMUNITY_LINKS,
+    COMMUNITY_LINKS_CONFIG,
+    type CommunityLinks,
+} from '../../../../../shared/config/community-links.config';
+import { MinecraftServerAddressComponent } from './minecraft-server-address.component';
+
+/**
+ * Settings → Minecraft, the server's address: shown with a Copy button and
+ * the edition line, copied in the click, and selected for a manual copy when
+ * the clipboard refuses. Nothing at all without an address.
+ */
+
+type Pack = Record<string, unknown>;
+const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as Pack;
+
+function instant(key: string, params: Record<string, string> = {}): string {
+    const row = key.split('.').reduce<unknown>((node, part) => (node as Pack | undefined)?.[part], en);
+    if (typeof row !== 'string') return key;
+    return row.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => params[name] ?? '');
+}
+
+describe('MinecraftServerAddressComponent', () => {
+    let fixture: ComponentFixture<MinecraftServerAddressComponent>;
+    let announce: ReturnType<typeof vi.fn>;
+    let writeText: ReturnType<typeof vi.fn>;
+
+    function render(links: Partial<CommunityLinks> = {}): HTMLElement {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant, getCurrentLang: () => 'en' } },
+                { provide: COMMUNITY_LINKS, useValue: { ...COMMUNITY_LINKS_CONFIG, ...links } },
+                { provide: LiveAnnouncer, useValue: { announce } },
+            ],
+        });
+        fixture = TestBed.createComponent(MinecraftServerAddressComponent);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    const field = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-testid="settings-minecraft-host"]');
+    const copyButton = (host: HTMLElement) =>
+        host.querySelector<HTMLButtonElement>('[data-testid="settings-minecraft-host-copy"]');
+
+    beforeEach(() => {
+        announce = vi.fn(async () => undefined);
+        writeText = vi.fn(async () => undefined);
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    });
+
+    afterEach(() => {
+        Reflect.deleteProperty(navigator, 'clipboard');
+    });
+
+    it('shows the address as selectable, labeled text with a Copy button and the edition', () => {
+        const host = render();
+        const input = field(host);
+        expect(input?.value).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
+        expect(input?.readOnly).toBe(true);
+        expect(host.querySelector(`label[for="${input?.id}"]`)?.textContent?.trim()).toBe('Server address');
+        expect(copyButton(host)?.textContent?.trim()).toBe('Copy address');
+        expect(copyButton(host)?.classList).toContain('lib-game-btn');
+        expect(host.querySelector('#minecraft-server-edition')?.textContent).toContain(
+            `Java Edition ${COMMUNITY_LINKS_CONFIG.minecraftVersion}`,
+        );
+        expect(input?.getAttribute('aria-describedby')).toBe('minecraft-server-edition');
+    });
+
+    it('copies the address in the click and announces it politely', async () => {
+        const host = render();
+        copyButton(host)?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(writeText).toHaveBeenCalledWith(COMMUNITY_LINKS_CONFIG.minecraftHost);
+        expect(announce).toHaveBeenCalledWith('Address copied.', 'polite');
+        const shown = host.querySelector('.minecraft-host-copied');
+        expect(shown?.textContent?.trim()).toBe('Address copied.');
+        // libCopy already announced it: the shown line is not a second live region.
+        expect(shown?.closest('[aria-live]')).toBeNull();
+    });
+
+    it('selects the address for a manual copy when the clipboard refuses', async () => {
+        writeText.mockRejectedValue(new Error('denied'));
+        const host = render();
+        copyButton(host)?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const input = field(host);
+        expect(document.activeElement).toBe(input);
+        expect(input?.selectionStart).toBe(0);
+        expect(input?.selectionEnd).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost.length);
+        expect(announce).toHaveBeenCalledWith(instant('minecraftLink.server.copyFailed'), 'polite');
+    });
+
+    it('drops the edition line when no version is stated', () => {
+        const host = render({ minecraftVersion: '' });
+        expect(field(host)).not.toBeNull();
+        expect(host.querySelector('#minecraft-server-edition')).toBeNull();
+        expect(field(host)?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('renders nothing without an address', () => {
+        const host = render({ minecraftHost: '' });
+        expect(host.textContent?.trim()).toBe('');
+        expect(host.querySelector('input, button')).toBeNull();
+    });
+});

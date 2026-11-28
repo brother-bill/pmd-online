@@ -1,8 +1,16 @@
 import type { Route } from '@angular/router';
 import { PhaserGameComponent } from './shell/phaser-game/phaser-game.component';
 import { OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
+import { matchStaticPage } from './shell/static-page-handoff/static-page-paths';
 
 export const appRoutes: Route[] = [
+    {
+        // The static pages beside the game (#5123): only a worker from before
+        // them, or a path nginx has no file for, ever brings the game here.
+        matcher: matchStaticPage,
+        loadComponent: () => import('./shell/static-page-handoff/static-page-handoff.component')
+            .then(m => m.StaticPageHandoffComponent),
+    },
     {
         path: 'wiki',
         title: 'Player Wiki | PMD Online',

@@ -13,7 +13,10 @@ import {
     bossFirstMetFlag,
     bossStoryBeatOf,
     bossVisitFor,
+    isGuardianTemplate,
+    GUARDIAN_TEMPLATE,
 } from './boss-encounters.config';
+import { GUARDIAN_TEMPLATE_SLOTS, GUARDIAN_VOICES, guardianVoiceKey } from './guardian-voices.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from './boss-encounters.config';
 import { playLugiaIntro, playLugiaOutro } from '../scenes/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../scenes/mewtwo-cutscene';
@@ -145,6 +148,9 @@ const ACT_3_ROWS = [
     'vast-ice-mountain',
 ];
 
+/** The bosses on the story's path that say the template in their own voice (#5072 R55). */
+const VOICED_ROWS = Object.keys(GUARDIAN_VOICES);
+
 describe('the boss-encounter table', () => {
     it('keys every row on a real dungeon id (or a story run)', () => {
         const ids = new Set([...DUNGEON_REGISTRY.map(d => d.id), ...Object.keys(STORY_RUNS)]);
@@ -152,7 +158,7 @@ describe('the boss-encounter table', () => {
     });
 
     it('lists every Act 1 guardian, so the next first scene has a row to change', () => {
-        expect(Object.keys(BOSS_ENCOUNTERS).sort()).toEqual([...ACT_1, ...ACT_2_ROWS, ...ACT_3_ROWS, ...ACT_4_ROWS].sort());
+        expect(Object.keys(BOSS_ENCOUNTERS).sort()).toEqual([...ACT_1, ...ACT_2_ROWS, ...ACT_3_ROWS, ...VOICED_ROWS, ...ACT_4_ROWS].sort());
     });
 
     it('gives the story bosses their bespoke first scene', () => {
@@ -398,5 +404,69 @@ describe("Act 2's story Keepers (doc 68 §2.3, §2.4)", () => {
 
         // A raid wearing the id never gets the Keeper.
         expect(bossEncounterScript('purity-forest', 'first', { storyGuardian: false, storyBeat: 'act2.celebi' })).toBe(GUARDIAN_TEMPLATE_SHORT);
+    });
+});
+
+/**
+ * #5072 R55 (owner: Heatran "uses the bidoof dialogue which is fine, but
+ * would be nice if it had a subtle twist"; Cobalion and Victini "no plot
+ * elements to mention here?"): the bosses on the story's path with no scene
+ * of their own say the template in their own voice. Same beats, one box of
+ * dots each way, some lines their own, and a plot note before the chest.
+ */
+describe('the template in a boss\'s own voice (#5072 R55)', () => {
+    it('voices the nine story-path bosses that had no scene of their own', () => {
+        expect(VOICED_ROWS.map(id => getDungeonById(id)!.index)).toEqual([28, 33, 37, 38, 39, 40, 41, 42, 45]);
+        for (const [id, voice] of Object.entries(GUARDIAN_VOICES)) expect(getDungeonById(id)!.boss.species, id).toBe(voice.species);
+    });
+
+    it('lists the bosses still on the plain template: the 50 after the story (dungeons 47 to 90, 93 to 98)', () => {
+        const plain = DUNGEON_REGISTRY.filter(d => bossEncounter(d.id).first === GUARDIAN_TEMPLATE_SHORT).map(d => d.index);
+        const postGame = [...Array.from({ length: 44 }, (_, i) => 47 + i), ...Array.from({ length: 6 }, (_, i) => 93 + i)];
+        expect(plain).toEqual(postGame);
+    });
+
+    it.each(VOICED_ROWS)('%s plays its voice on both visits, never the plain template', id => {
+        const row = bossEncounter(id);
+        expect(row.first).toBe(row.revisit);
+        for (const visit of ['first', 'revisit'] as const) {
+            const script = bossEncounterScript(id, visit, { storyGuardian: true });
+            expect(script).not.toBe(GUARDIAN_TEMPLATE_SHORT);
+            expect(isGuardianTemplate(script), 'asks no party question').toBe(true);
+        }
+    });
+
+    it.each(VOICED_ROWS)('%s says its own lines in the template\'s places, and the template\'s everywhere else', async id => {
+        const voice = GUARDIAN_VOICES[id as keyof typeof GUARDIAN_VOICES];
+        const script = bossEncounter(id).first;
+        const said = [...(await linesOf(script.intro, id)), ...(await linesOf(script.outro, id))].join('\n');
+        for (const slot of GUARDIAN_TEMPLATE_SLOTS) {
+            const own = (voice.lines as readonly string[]).includes(slot);
+            expect(said.includes(guardianVoiceKey(id, slot)), `${id} ${slot} voiced`).toBe(own);
+            expect(said.includes(`story.guardian.${slot}`), `${id} ${slot} template`).toBe(!own);
+        }
+        // One box of dots each way, as the short template.
+        expect(said.split('\n').filter(line => /^\.+$/.test(line))).toHaveLength(2);
+    });
+
+    it('says a plot note after the savings line and before the chest', async () => {
+        const said = await linesOf(bossEncounter('northern-desert').first.outro, 'northern-desert');
+        const at = (key: string) => said.findIndex(line => line.includes(key));
+        const savings = at(guardianVoiceKey('northern-desert', 'outro.2')) + 2;
+        expect(said[savings]).toBe('story.guardian.outro.4');
+        expect(said[savings + 1]).toBe(guardianVoiceKey('northern-desert', 'note.1'));
+        expect(said[savings + 2]).toBe(guardianVoiceKey('northern-desert', 'note.2'));
+        expect(at('story.guardian.chest.1')).toBeGreaterThan(savings + 2);
+    });
+
+    it('leaves the plain template, and every raid or pit on a voiced floor, as it was', async () => {
+        const plain = [...(await linesOf(GUARDIAN_TEMPLATE_SHORT.intro, 'craggy-coast')), ...(await linesOf(GUARDIAN_TEMPLATE_SHORT.outro, 'craggy-coast'))];
+        expect(plain.some(line => line.includes('story.guardian.voice.'))).toBe(false);
+        for (const id of VOICED_ROWS) {
+            expect(bossEncounterScript(id, 'first', { storyGuardian: false }), id).toBe(GUARDIAN_TEMPLATE_SHORT);
+        }
+        expect(isGuardianTemplate(GUARDIAN_TEMPLATE)).toBe(true);
+        expect(isGuardianTemplate(GUARDIAN_TEMPLATE_SHORT)).toBe(true);
+        expect(isGuardianTemplate(bossEncounter('western-cave').first)).toBe(false);
     });
 });

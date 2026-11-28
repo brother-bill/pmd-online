@@ -10,6 +10,7 @@ import { parseTableEvent, parseTableSnapshot } from '../../multiplayer/lib/parse
 import { RECIPES } from '../../../shared/config/cafe/recipes.config';
 import { RESTAURANT_DAY_TRACKS, RESTAURANT_RADIO_TRACKS, RESTAURANT_RECORD_TRACKS } from '../../../shared/config/music-registry';
 import { emptyRestaurantRecord } from '../lib/economy/restaurant-records';
+import { RESTAURANT_FAVORITE_TRACKS } from '../scenes/radio/radio-track';
 import { KitchenBot } from '../lib/kitchen/kitchen-bot';
 import type { KitchenSetup } from '../lib/kitchen/kitchen-machine';
 import { initKitchen, stepKitchen } from '../lib/kitchen/kitchen-machine';
@@ -260,7 +261,12 @@ describe('restaurant lobby — every start is a run (doc 45 §13, §17 "Amends R
             level: 2,
             dishes: ['wonder_gummi'],
             blueprints: ['terrace'],
-            playlist: [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS, RESTAURANT_RECORD_TRACKS[0]],
+            playlist: [
+                ...RESTAURANT_DAY_TRACKS,
+                ...RESTAURANT_RADIO_TRACKS,
+                ...RESTAURANT_FAVORITE_TRACKS,
+                RESTAURANT_RECORD_TRACKS[0],
+            ],
         });
     });
 

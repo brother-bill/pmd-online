@@ -36,6 +36,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import type { StoredRestaurantRecord } from '../../../shared/types/records/restaurant';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
+import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
 
@@ -548,8 +549,8 @@ export interface PmdRunState {
 /**
  * Town-feature persistence (doc 19) — one doc, id 'main'. Every field is
  * optional: sibling feature tickets extend it with identity migrations.
- * Local-only until pmd-contracts M-A adds it to the save blob (the blob
- * schema strips unknown keys today — doc 21 §3.6).
+ * Synced as the save blob's opaque `townRecords` (`z.unknown()` in
+ * pmd-contracts), so each record is read through its own tolerant reader.
  */
 export interface PmdTownRecords {
     id: string;
@@ -591,6 +592,12 @@ export interface PmdTownRecords {
      * grown with `learnRecipes`; unknown ids are kept and filtered at display.
      */
     crafting?: PmdCraftingRecord;
+    /**
+     * Active play time per device (#5150, schema v9). Read with
+     * `playtimeRecordOf`, raised with `addPlaytime`, merged with
+     * `mergePlaytime`; other devices' entries are kept.
+     */
+    playtime?: PmdPlaytimeRecord;
     /** Shop refreshes per day (doc 08 §3.1): tracks cost escalation. */
     shopRefreshes?: { dateUtc: string; counts: Partial<Record<'items' | 'tms' | 'megas' | 'wares', number>> };
     /**
@@ -802,6 +809,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v8 added optional `pendingAcquisitions` (doc 28 §3.1.9,
             // the wild-recruit redemption queue). Absent = nothing
             // waiting — identity.
+            // v9 added optional `playtime` (#5150, active seconds per
+            // device). Absent = no play counted yet — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -811,6 +820,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 6: (d: unknown) => d,
                 7: (d: unknown) => d,
                 8: (d: unknown) => d,
+                9: (d: unknown) => d,
             },
         },
         pmdBag: {

@@ -22,8 +22,9 @@ import { StoryStateService } from '../../../story/services/story-state.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
-import { StoryDevService } from './story-dev.service';
+import { StoryDevService, storyBossDungeons } from './story-dev.service';
 import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
+import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 
 /**
@@ -970,5 +971,28 @@ describe('StoryDevService — a story quest, started or set', () => {
         dispose = fixture.dispose;
         expect(await fixture.service.jumpToQuest('no-such-quest', { mode: 'start' })).toBe('no-point');
         expect(fixture.calls).toEqual([]);
+    });
+});
+
+describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55)', () => {
+    let dispose: () => void = () => undefined;
+    afterEach(() => dispose());
+
+    it("lists each voiced boss as a cutscene point that names its voice, where it was a plain clear", () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service } = fixture;
+
+        expect([...storyBossDungeons()].filter(id => id in GUARDIAN_VOICES).sort()).toEqual(Object.keys(GUARDIAN_VOICES).sort());
+        for (const [dungeonId, voice] of Object.entries(GUARDIAN_VOICES)) {
+            const row = service.points().find(point => point.id === `boss:${dungeonId}`);
+            expect(row, dungeonId).toBeDefined();
+            expect(row!.cutscene, dungeonId).toBe(true);
+            expect(row!.title).toBe(`${voice.species} at ${getDungeonById(dungeonId)!.displayName}`);
+            expect(row!.note).toBe(`The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`);
+            expect(service.points().some(point => point.id === `clear:${dungeonId}`), dungeonId).toBe(false);
+        }
+        // A post-game guardian on the plain template is still a clear point.
+        expect(service.points().find(point => point.id === 'clear:craggy-coast')?.cutscene).toBe(false);
     });
 });

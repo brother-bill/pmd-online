@@ -372,6 +372,25 @@ export const BALANCE = {
     lastRunLogLines: 120,
     lastRunLogMaxChars: 48_000,
     lastRunLogPageSize: 10,
+    /**
+     * Active play time (#5150), stored per device on `pmdTownRecords.playtime`
+     * (`shared/lib/records/playtime-records.ts`). Every number the feature
+     * needs lives here, so the counter and the readout add no new ones.
+     */
+    playtime: {
+        /** No input for this long and the clock stops: away from the keys is not play. */
+        idleMs: 120_000,
+        /** How often the counted seconds are written to the save. */
+        flushIntervalMs: 60_000,
+        /** How often the live total signal updates for a readout. */
+        publishIntervalMs: 1_000,
+        /**
+         * Device entries a record keeps. Past it the smallest entries fold
+         * away (`playtime-records.ts`), so a total can under-count but a
+         * repeated merge never counts one device twice.
+         */
+        maxDevices: 32,
+    },
     /** Retained ordered floor events, including combat effects, per client. */
     floorEventHistoryLimit: 2048,
     /** Bound each recovery message and its synchronous validation work. */
@@ -385,6 +404,37 @@ export const BALANCE = {
      * so this covers a few lost messages, not a host that is gone.
      */
     floorResyncTimeoutMs: 10_000,
+    /**
+     * A party's story scene on a dungeon floor, ordered by the floor host
+     * (`scene-sync.ts`, owner report 2026-11-28). Every wait on another
+     * player shows a notice from its first poll; these bound it.
+     */
+    partySceneWait: {
+        /** How often a waiting client re-reads the host's stream and the link. */
+        pollMs: 250,
+        /** The notice offers Return to town after this long. */
+        leaveAfterMs: 45_000,
+        /**
+         * A guest still waiting this long resyncs from the host's snapshot
+         * once, in case the ordered phase was lost with the hash not yet due.
+         */
+        resyncAfterMs: 20_000,
+        /**
+         * Nothing ordered at all after this long is a host that predates the
+         * ordered scene (or none): the guest goes on as before it existed.
+         */
+        legacyHostMs: 15_000,
+        /**
+         * The host holds the fight this long at most for a teammate still
+         * reading; after it, the round's turn clock speaks for them.
+         */
+        readerHoldMs: 60_000,
+        /**
+         * A guest whose phase is AHEAD of the host's (`scenePhaseCheck`) for
+         * this long resyncs from the host's snapshot instead of carrying on.
+         */
+        aheadGraceMs: 3_000,
+    },
     /**
      * How long a floor keeps an expected teammate eligible for host election
      * while they have not arrived yet (doc 51 §3 B). A member standing
@@ -1362,6 +1412,13 @@ export const BALANCE = {
     appUpdate: {
         /** A long session asks for a new deploy this often, and on every return to the tab. */
         checkIntervalMs: 15 * 60_000,
+        /**
+         * A static page the stale worker answered with the game
+         * (`StaticPageHandoffComponent`, #5123) waits this long at most for
+         * the worker to fetch and activate the newest version before its one
+         * reload, which goes ahead either way.
+         */
+        handoffTimeoutMs: 4_000,
     },
 
     /**
@@ -1374,6 +1431,21 @@ export const BALANCE = {
         fadeInMs: 2_500,
         /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
         fadeOutMs: 1_200,
+    },
+
+    /**
+     * The music catalog's picker (`pickTrack` in `music-catalog.ts`,
+     * docs/design/music-catalog.md): how much likelier a track the owner
+     * marked a favorite is than any other track of the same use, and how many
+     * of the most recently played tracks it skips while the use has others.
+     */
+    musicPick: {
+        /** A favorite's weight in a use's draw (owner 2026-11-28: favorites play "more often"). */
+        favoriteWeight: 3,
+        /** Every other track's weight. */
+        otherWeight: 1,
+        /** The last this-many played tracks are skipped while the use has another; the very last always is. */
+        recentWindow: 3,
     },
 
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
@@ -5925,13 +5997,16 @@ export const BALANCE = {
             /**
              * Tracks a run's radio playlist may carry, and the bound every
              * peer's parser holds a playlist to: the ten day tracks, the
-             * radio's own shelf (24) and the earned records (4) make 38
-             * (`radio-track.spec.ts` holds that under this). A fixed number
-             * with room to spare, not the sum: a peer rejects a whole run
-             * setup or snapshot whose playlist is longer than ITS bound, so
-             * every change here is a wire change for mixed-version parties.
+             * radio's own shelf (32), the owner's favorites not already on
+             * it (16) and the earned records (4) make 62 (`radio-track.spec.ts`
+             * holds that under this). A fixed number with room to spare, not
+             * the sum: a peer rejects a whole run setup or snapshot whose
+             * playlist is longer than ITS bound, so every change here is a
+             * wire change for mixed-version parties. Raised from 48 on
+             * 2026-11-28 for the favorites (a build before it cannot join a
+             * run a newer host starts until it updates).
              */
-            playlistMax: 48,
+            playlistMax: 72,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
              * game days, if you never start or join another run first (§16.4).

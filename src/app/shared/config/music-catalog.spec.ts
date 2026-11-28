@@ -1,0 +1,356 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import AUDIO from '../../../../public/asset-attribution/audio.json';
+import { gameplayRng, seedGameplayRng } from '../lib/util/rng';
+import { BALANCE } from './balance.config';
+import { DUNGEON_REGISTRY } from './dungeon-registry';
+import {
+    MUSIC_CATALOG,
+    MUSIC_USES,
+    catalogTrack,
+    favoriteTracks,
+    isRetiredTrack,
+    pickTrack,
+    tracksFor,
+} from './music-catalog';
+import type { MusicUse } from './music-catalog';
+import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
+import { catalogRows } from './music-catalog-rows';
+import * as REGISTRY from './music-registry';
+import { bgmForDungeon, musicTrackPath } from './music-registry';
+import VIBES from './music-vibes.data.json';
+
+/**
+ * The music catalog (docs/design/music-catalog.md): the owner's listening
+ * pass made into scene uses, the picker over them, and the variety rules
+ * that keep the soundtrack from collapsing onto a few tracks.
+ */
+
+interface VibeRow {
+    readonly n: number;
+    readonly id: string;
+    readonly title: string;
+    readonly described: boolean;
+    readonly favorite?: boolean;
+    readonly tags?: readonly string[];
+    readonly vibe?: string;
+    readonly uses?: readonly string[];
+    readonly usesNote?: string;
+    readonly inGame: boolean;
+    readonly retired?: boolean;
+}
+
+const ROWS = (VIBES as { tracks: readonly VibeRow[] }).tracks;
+
+/** How many scenes one track may be the fixed choice of (owner 2026-11-28: "a good variance in song usage"). */
+const MAX_FIXED_SCENES = 3;
+
+/**
+ * Today's tracks over `MAX_FIXED_SCENES`, with the count they stood at on
+ * 2026-11-28 and why. This list ONLY SHRINKS: a track may not climb past its
+ * count, a new track may not join, and a track back at or under the limit
+ * must leave the list. Each one is a theme tag's dungeon track (every
+ * dungeon of that tag with no override plays it) or the guardian cutscene
+ * score; the story-score pass (#5120) is where they get split.
+ */
+const FIXED_CHOICE_ALLOWLIST: Readonly<Record<string, { readonly scenes: number; readonly why: string }>> = {
+    'explorers_of_sky/1-29-apple-woods': { scenes: 11, why: 'THEME_BGM.forest: every forest dungeon without an override' },
+    'explorers_of_sky/1-31-cave-and-side-path': { scenes: 10, why: 'THEME_BGM.cave, also the fallback for an untagged dungeon' },
+    'explorers_of_sky/1-111-fortune-ravine': { scenes: 9, why: 'THEME_BGM.ruin' },
+    'explorers_of_sky/1-129-spacial-cliffs': { scenes: 8, why: 'THEME_BGM.sky' },
+    'explorers_of_sky/1-109-murky-forest': { scenes: 8, why: 'THEME_BGM.spooky' },
+    'explorers_of_sky/1-24-waterfall-cave': { scenes: 7, why: 'THEME_BGM.water' },
+    'explorers_of_sky/1-37-far-amp-plains': { scenes: 6, why: 'THEME_BGM.electric' },
+    'explorers_of_sky/1-34-steam-cave': { scenes: 5, why: 'THEME_BGM.fire' },
+    'explorers_of_sky/1-132-icicle-forest': { scenes: 5, why: 'THEME_BGM.ice' },
+    'explorers_of_sky/1-107-deep-star-cave': { scenes: 5, why: 'THEME_BGM.space' },
+    'explorers_of_sky/1-40-northern-desert': { scenes: 5, why: 'THEME_BGM.desert' },
+    'explorers_of_sky/1-121-boulder-quarry': { scenes: 4, why: 'THEME_BGM.rock' },
+    'explorers_of_sky/1-36-amp-plains': { scenes: 4, why: 'THEME_BGM.meadow' },
+    'explorers_of_sky/1-6-in-the-depths-of-the-pit': {
+        scenes: 7,
+        why: 'BOSS_CUTSCENE_BGM.depths: every guardian encounter opens on it',
+    },
+    'explorers_of_sky/1-68-dialga-s-fight-to-the-finish': {
+        scenes: 6,
+        why: 'BOSS_CUTSCENE_BGM.fight: every guardian encounter fights to it',
+    },
+    'explorers_of_sky/1-15-heartwarming': {
+        scenes: 5,
+        why: 'BOSS_CUTSCENE_BGM.heartwarming (every reconciled guardian) and STORY_BGM.heartwarming (A1-9)',
+    },
+};
+
+/**
+ * Favorites no scene plays yet, as of 2026-11-28 (the jukebox carries them
+ * all, which is not a scene). The story-score ticket (#5120) consumes this
+ * list; it ONLY SHRINKS, and a favorite that gets a scene must leave it.
+ */
+const FAVORITES_WITHOUT_A_SCENE: readonly string[] = [
+    'rescue_team_dx/1-24-friend-area-swamp',
+    'rescue_team_dx/1-30-danger-there-s-trouble',
+    'rescue_team_dx/1-34-great-canyon',
+    'rescue_team_dx/1-37-run-away-fugitives',
+    'rescue_team_dx/1-41-mt-blaze',
+    'rescue_team_dx/1-47-mt-freeze',
+    'rescue_team_dx/1-51-world-calamity',
+    'rescue_team_dx/1-53-sky-tower',
+    'rescue_team_dx/1-71-stormy-sea',
+    'rescue_team_dx/1-72-buried-relic',
+    'explorers_of_sky/1-20-time-gear-remix',
+    'explorers_of_sky/1-62-through-the-sea-of-time',
+    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley',
+    'explorers_of_sky/1-95-palkia-s-onslaught',
+    'explorers_of_sky/1-116-spring-cave',
+    'blue_rescue_team/1-28-mt-thunder',
+    'blue_rescue_team/1-30-great-canyon',
+];
+
+/**
+ * Tracks the game plays that the owner did not describe and that have no
+ * described twin to borrow uses from. They keep playing where they play
+ * (the café's radio); the picker never offers them until the owner tags
+ * them. Only shrinks.
+ */
+const UNDESCRIBED_IN_GAME_WITHOUT_USES: readonly string[] = [
+    'blue_rescue_team/1-9-happiness',
+    'blue_rescue_team/2-2-training-unused-2',
+];
+
+/** `music-registry.ts` exports whose values are per-dungeon tables, counted once per dungeon that plays them. */
+const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM_OVERRIDES']);
+
+/** Story-score tables one slot of which many scenes share, counted once per scene file that names the slot. */
+const SHARED_SCORE_TABLES: Readonly<Record<string, string>> = {
+    BOSS_CUTSCENE_BGM: 'src/app/features/dungeon/scenes',
+};
+
+function sourceFiles(dir: string): string[] {
+    return readdirSync(dir).flatMap(name => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return sourceFiles(path);
+        return name.endsWith('.ts') && !name.endsWith('.spec.ts') ? [path] : [];
+    });
+}
+
+/**
+ * Every scene whose music is a FIXED choice, keyed by track: each scene
+ * constant and story-score slot in `music-registry.ts` is one scene, a
+ * dungeon table is one scene per dungeon that plays its track, and a
+ * guardian slot is one scene per encounter file that names it. The radio's
+ * lists (arrays) are a jukebox, not a scene, and are left out.
+ */
+function fixedChoices(): Map<string, string[]> {
+    const scenes = new Map<string, string[]>();
+    const add = (track: string, scene: string) => scenes.set(track, [...(scenes.get(track) ?? []), scene]);
+    for (const [name, value] of Object.entries(REGISTRY)) {
+        if (PER_DUNGEON_TABLES.has(name) || typeof value === 'function' || typeof value === 'number') continue;
+        if (typeof value === 'string') {
+            add(value, name);
+        } else if (Array.isArray(value)) {
+            expect(name, 'an array export is a jukebox list; a scene table is an object').toMatch(/^RESTAURANT_/);
+        } else {
+            const dir = SHARED_SCORE_TABLES[name];
+            const files = dir ? sourceFiles(join(process.cwd(), dir)).map(path => [path, readFileSync(path, 'utf-8')]) : [];
+            for (const [key, track] of Object.entries(value as Record<string, string>)) {
+                const slot = `${name}.${key}`;
+                const users = files.filter(([, text]) => new RegExp(`\\b${name}\\.${key}\\b`).test(text));
+                if (users.length === 0) add(track, slot);
+                for (const [path] of users) add(track, `${slot} @ ${relative(process.cwd(), path)}`);
+            }
+        }
+    }
+    for (const def of DUNGEON_REGISTRY) add(bgmForDungeon(def), `dungeon:${def.id}`);
+    return scenes;
+}
+
+describe('the music catalog over the owner\'s listening pass', () => {
+    it('the generated table is the listening pass, row for row (run `pnpm run generate:music-catalog`)', () => {
+        expect(MUSIC_CATALOG_ROWS).toEqual(catalogRows(VIBES));
+    });
+
+    it('one row per shipped library track, and every one a file the CDN carries', () => {
+        const shipped = new Set(AUDIO.assets.filter(a => a.kind === 'music').map(a => a.path));
+        expect(MUSIC_CATALOG.length).toBe(shipped.size);
+        for (const track of MUSIC_CATALOG) expect(shipped.has(musicTrackPath(track.id)), track.id).toBe(true);
+    });
+
+    it('every track the owner described has at least one use', () => {
+        const without = ROWS.filter(row => row.described && (row.uses ?? []).length === 0).map(row => `${row.n} ${row.title}`);
+        expect(without).toEqual([]);
+    });
+
+    it('every use has at least three tracks to pick from', () => {
+        for (const use of MUSIC_USES) expect(tracksFor(use).length, use).toBeGreaterThanOrEqual(3);
+    });
+
+    it('a hand change to a derived use says so, and the owner\'s words are left alone', () => {
+        for (const row of ROWS) {
+            if (row.usesNote !== undefined) expect(row.usesNote, `${row.n}`).toMatch(/^(review|by hand|twin): \S/);
+            if (row.described) {
+                expect(Array.isArray(row.tags), `${row.n} tags`).toBe(true);
+                expect(typeof row.vibe, `${row.n} vibe`).toBe('string');
+            }
+        }
+    });
+
+    it('a track neither described nor used is retired, and only those', () => {
+        const retired = ROWS.filter(row => row.retired === true).map(row => row.id);
+        const unused = ROWS.filter(row => !row.described && !row.inGame).map(row => row.id);
+        expect(retired).toEqual(unused);
+        expect(retired.length).toBe(18);
+        for (const id of retired) {
+            expect(isRetiredTrack(id), id).toBe(true);
+            expect(catalogTrack(id)?.uses, id).toEqual([]);
+        }
+    });
+
+    it('an undescribed track the game plays borrows its described twin\'s uses, or is on the owner\'s list', () => {
+        const base = (title: string) => title.replace(/\s+\d+$/, '').replace(/!$/, '').toLowerCase();
+        const described = ROWS.filter(row => row.described);
+        const listed: string[] = [];
+        for (const row of ROWS.filter(r => !r.described && r.inGame)) {
+            const twins = described.filter(other => base(other.title) === base(row.title));
+            if (twins.length === 0) {
+                listed.push(row.id);
+                expect(row.uses ?? [], row.id).toEqual([]);
+                continue;
+            }
+            expect(row.usesNote, row.id).toMatch(/^twin: /);
+            const twinUses = new Set(twins.flatMap(twin => twin.uses ?? []));
+            expect(new Set(row.uses), row.id).toEqual(twinUses);
+        }
+        expect(listed).toEqual([...UNDESCRIBED_IN_GAME_WITHOUT_USES]);
+    });
+
+    it('the favorites are the owner\'s 21 "+1" tracks', () => {
+        const plusOne = ROWS.filter(row => /\+1/.test(row.vibe ?? '')).map(row => row.id);
+        expect(favoriteTracks().map(track => track.id).sort()).toEqual([...plusOne].sort());
+        expect(favoriteTracks().length).toBe(21);
+    });
+});
+
+describe('enforced variety (owner 2026-11-28)', () => {
+    const scenes = fixedChoices();
+
+    it(`no track is the fixed choice of more than ${MAX_FIXED_SCENES} scenes, but the allowlist, which only shrinks`, () => {
+        for (const [track, where] of scenes) {
+            const allowed = FIXED_CHOICE_ALLOWLIST[track];
+            const limit = allowed ? allowed.scenes : MAX_FIXED_SCENES;
+            expect(where.length, `${track}: ${where.join(', ')}`).toBeLessThanOrEqual(limit);
+        }
+        for (const [track, allowed] of Object.entries(FIXED_CHOICE_ALLOWLIST)) {
+            const count = scenes.get(track)?.length ?? 0;
+            expect(count, `${track} is back under the limit: take it off the allowlist`).toBeGreaterThan(MAX_FIXED_SCENES);
+            expect(count, `${track} plays in fewer scenes now: lower its allowlist count to match`).toBe(allowed.scenes);
+            expect(allowed.why, track).not.toBe('');
+        }
+    });
+
+    it('every favorite has a scene, but the ones #5120 is to place, a list that only shrinks', () => {
+        const unplaced = favoriteTracks()
+            .map(track => track.id)
+            .filter(id => !scenes.has(id));
+        expect(unplaced.sort()).toEqual([...FAVORITES_WITHOUT_A_SCENE].sort());
+    });
+
+    it('every library track a scene plays is in the catalog, and none is retired', () => {
+        for (const track of scenes.keys()) {
+            // A screen theme outside the `sound/` library (the quiz's) is not a catalog track.
+            if (track.startsWith('feature/')) continue;
+            expect(catalogTrack(track), track).toBeDefined();
+            expect(isRetiredTrack(track), track).toBe(false);
+        }
+    });
+
+    it('no scene hard-codes a library id: they live in the registry (and the radio\'s title table)', () => {
+        const allowed = new Set([
+            'src/app/shared/config/music-registry.ts',
+            'src/app/shared/config/music-catalog.generated.ts',
+            'src/app/features/restaurant/scenes/radio/radio-track.ts',
+        ]);
+        // A quoted string, not a doc comment's backticked example.
+        const literal = /['"](rescue_team_dx|explorers_of_sky|blue_rescue_team)\/[a-z0-9-]+['"]/;
+        const offenders = sourceFiles(join(process.cwd(), 'src/app'))
+            .map(path => relative(process.cwd(), path))
+            .filter(path => !allowed.has(path) && literal.test(readFileSync(join(process.cwd(), path), 'utf-8')));
+        expect(offenders).toEqual([]);
+    });
+});
+
+describe('pickTrack', () => {
+    const SEEDS = Array.from({ length: 400 }, (_, i) => i * 7919 + 1);
+
+    it('only ever offers a track of that use, never a retired one', () => {
+        for (const use of MUSIC_USES) {
+            const pool = new Set(tracksFor(use).map(track => track.id));
+            for (const track of tracksFor(use)) expect(track.retired, track.id).toBe(false);
+            for (const seed of SEEDS.slice(0, 40)) expect(pool.has(pickTrack(use, { seed })), use).toBe(true);
+        }
+    });
+
+    it('never returns the track that just played', () => {
+        for (const use of MUSIC_USES) {
+            const pool = tracksFor(use).map(track => track.id);
+            for (const last of pool) {
+                for (const seed of SEEDS.slice(0, 20)) expect(pickTrack(use, { avoid: [last], seed }), use).not.toBe(last);
+            }
+            // Even when every track of the use was heard lately.
+            for (const seed of SEEDS.slice(0, 20)) {
+                expect(pickTrack(use, { avoid: pool, seed })).not.toBe(pool[pool.length - 1]);
+            }
+        }
+    });
+
+    it(`skips the last ${BALANCE.musicPick.recentWindow} played while the use has another`, () => {
+        const pool = tracksFor('explore').map(track => track.id);
+        const recent = pool.slice(0, BALANCE.musicPick.recentWindow);
+        for (const seed of SEEDS) expect(recent).not.toContain(pickTrack('explore', { avoid: recent, seed }));
+        // A use of exactly three: the window would empty it, so only the newest is skipped.
+        const night = tracksFor('night').map(track => track.id);
+        expect(night.length).toBe(3);
+        const heard = new Set(SEEDS.map(seed => pickTrack('night', { avoid: night, seed })));
+        expect([...heard].sort()).toEqual(night.slice(0, 2).sort());
+    });
+
+    it('the same seed gives the same track, so a party hears one song', () => {
+        for (const use of MUSIC_USES) {
+            for (const seed of SEEDS.slice(0, 10)) {
+                expect(pickTrack(use, { seed, avoid: ['x'] })).toBe(pickTrack(use, { seed, avoid: ['x'] }));
+            }
+            expect(pickTrack(use, { seed: 'run-42' })).toBe(pickTrack(use, { seed: 'run-42' }));
+        }
+        // …and seeds spread over the use rather than sticking to one track.
+        expect(new Set(SEEDS.map(seed => pickTrack('explore', { seed }))).size).toBeGreaterThan(20);
+    });
+
+    it(`a favorite is about ${BALANCE.musicPick.favoriteWeight}x as likely as another track of its use`, () => {
+        const use: MusicUse = 'explore';
+        const pool = tracksFor(use);
+        expect(pool.some(track => track.favorite)).toBe(true);
+        const counts = new Map<string, number>();
+        const draws = 60_000;
+        for (let seed = 1; seed <= draws; seed++) {
+            const id = pickTrack(use, { seed });
+            counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        const mean = (favorite: boolean) => {
+            const ids = pool.filter(track => track.favorite === favorite).map(track => track.id);
+            return ids.reduce((sum, id) => sum + (counts.get(id) ?? 0), 0) / ids.length;
+        };
+        const ratio = mean(true) / mean(false);
+        const expected = BALANCE.musicPick.favoriteWeight / BALANCE.musicPick.otherWeight;
+        expect(ratio).toBeGreaterThan(expected * 0.85);
+        expect(ratio).toBeLessThan(expected * 1.15);
+    });
+
+    it('never touches the gameplay stream, seeded or not', () => {
+        seedGameplayRng(99);
+        const expected = [gameplayRng(), gameplayRng()];
+        seedGameplayRng(99);
+        pickTrack('danger', { seed: 3 });
+        const first = gameplayRng();
+        pickTrack('danger');
+        expect([first, gameplayRng()]).toEqual(expected);
+    });
+});

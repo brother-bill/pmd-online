@@ -1,6 +1,7 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import type { Act2SquareContext } from './act2-square-cutscenes';
+import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A2-5e "The Kecleon brothers' dinner" (doc 68 §2.7, the second mirror of
@@ -16,7 +17,7 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
 
 export const ACT2_DINNER_CAST = {
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     persian: { species: 'Persian', dexNo: 53 },
 } as const satisfies Record<string, SceneCastMember>;
 
