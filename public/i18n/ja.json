@@ -92,6 +92,16 @@
         "reload": "今すぐ再読み込み",
         "later": "あとで"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "ページが見つかりません | PMD Online",
+            "title": "ページが見つかりません",
+            "body": "このアドレスにはページがありません。Wiki の目次からすべてのページを探せます。すぐにゲームを始めることもできます。",
+            "links": "次の行き先",
+            "wiki": "Wiki の目次",
+            "play": "PMD Online をプレイ"
+        }
+    },
     "dungeon_select": {
         "level_range": "Lv. {{min}}〜{{max}} ・ ボス Lv. {{boss}}",
         "list": "ダンジョンゲート、全{{total}}件",

@@ -92,6 +92,16 @@
         "reload": "Recargar ahora",
         "later": "Más tarde"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "Página no encontrada | PMD Online",
+            "title": "Página no encontrada",
+            "body": "No hay ninguna página en esta dirección. El índice de la wiki recoge todas las páginas, o puedes ir directamente al juego.",
+            "links": "Adónde ir ahora",
+            "wiki": "Índice de la wiki",
+            "play": "Jugar a PMD Online"
+        }
+    },
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",

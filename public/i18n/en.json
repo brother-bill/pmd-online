@@ -92,6 +92,16 @@
         "reload": "Reload now",
         "later": "Later"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "Page not found | PMD Online",
+            "title": "Page not found",
+            "body": "There is no page at this address. The wiki's contents list every page, or you can go straight to the game.",
+            "links": "Where to go next",
+            "wiki": "Wiki contents",
+            "play": "Play PMD Online"
+        }
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {

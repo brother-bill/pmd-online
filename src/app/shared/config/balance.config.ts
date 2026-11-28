@@ -1362,6 +1362,13 @@ export const BALANCE = {
     appUpdate: {
         /** A long session asks for a new deploy this often, and on every return to the tab. */
         checkIntervalMs: 15 * 60_000,
+        /**
+         * A static page the stale worker answered with the game
+         * (`StaticPageHandoffComponent`, #5123) waits this long at most for
+         * the worker to fetch and activate the newest version before its one
+         * reload, which goes ahead either way.
+         */
+        handoffTimeoutMs: 4_000,
     },
 
     /**
