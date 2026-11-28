@@ -702,7 +702,7 @@ export class LandingScene extends DistrictScene {
                         pondPoint: this.stationAt('pond') ?? { x: 252, y: 476 },
                         springPoint: this.stationAt('spring'),
                         playerSprite: this.player.sprite,
-                        playSfx: key => void this.battleSfx.play(key),
+                        playSfx: (key, volume) => void this.battleSfx.play(key, { volume }),
                         restoreCamera: () => this.restoreCameraFollow(),
                         healPond: ms => this.healPond(ms),
                     }),

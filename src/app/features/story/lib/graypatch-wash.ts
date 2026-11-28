@@ -64,6 +64,20 @@ export interface GraypatchWashOptions {
     vignette?: boolean;
     /** Depth of the fallback overlay (filters do not need one). */
     overlayDepth?: number;
+    /**
+     * The reveal cue (`GRAYPATCH_REVEAL_SFX`), fired once as a `heal` starts
+     * giving the color back. Omitted = every heal is silent.
+     */
+    revealCue?: () => void;
+}
+
+export interface GraypatchHealOptions {
+    /**
+     * Give the color back without the reveal cue: the gray only stepping
+     * aside (a leader leaving the memory room before the child is found),
+     * not a place remembering itself.
+     */
+    silent?: boolean;
 }
 
 type FilterList = Phaser.GameObjects.Components.FilterList;
@@ -113,6 +127,7 @@ export class GraypatchWash {
     private readonly region?: GraypatchWashRegion;
     private readonly useVignette: boolean;
     private readonly overlayDepth: number;
+    private readonly revealCue?: () => void;
 
     private colorMatrix?: Phaser.Filters.ColorMatrix;
     private vignette?: Phaser.Filters.Vignette;
@@ -121,6 +136,8 @@ export class GraypatchWash {
     private overlay?: Overlay;
 
     private tween?: Phaser.Tweens.Tween;
+    /** Where the last `wash` was headed: 0 while a heal is under way. */
+    private heading = 0;
     private settlePending?: () => void;
     private destroyed = false;
     private readonly onShutdown = (): void => this.destroy();
@@ -134,6 +151,7 @@ export class GraypatchWash {
         this.region = options.region;
         this.useVignette = options.vignette ?? !options.region;
         this.overlayDepth = options.overlayDepth ?? DEFAULT_OVERLAY_DEPTH;
+        this.revealCue = options.revealCue;
         scene.events?.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown);
     }
 
@@ -158,6 +176,7 @@ export class GraypatchWash {
     wash(amount: number, ms = 350): Promise<void> {
         if (this.destroyed) return Promise.resolve();
         const target = clamp01(amount);
+        this.heading = target;
         this.stopTween();
         if (target > 0) this.mount();
         if (ms <= 0) {
@@ -187,8 +206,14 @@ export class GraypatchWash {
         });
     }
 
-    /** Give the colour back over `ms`, then take every filter down. */
-    heal(ms = 900): Promise<void> {
+    /**
+     * Give the colour back over `ms`, then take every filter down. The reveal
+     * cue fires as the colour starts coming back, unless `silent`, and only
+     * when there is gray on screen to lift: a heal of a clear view, of a
+     * destroyed wash, or of one already healing says nothing.
+     */
+    heal(ms = 900, options: GraypatchHealOptions = {}): Promise<void> {
+        if (!options.silent && this.active && this.heading > 0) this.revealCue?.();
         return this.wash(0, ms);
     }
 

@@ -19,6 +19,13 @@ export interface GraypatchDeps {
     emotePartner(): void;
     /** The single exit line + beat write (fires once, after the hole). */
     onExited(): Promise<void>;
+    /**
+     * The graypatch reveal cue (`GRAYPATCH_REVEAL_SFX`), played as the color
+     * starts coming back when the player walks out of the patch. Leaving by
+     * the stairs while still inside plays nothing: the color comes back with
+     * the next floor, not in front of the player, under the stairs' own sound.
+     */
+    revealCue?(): void;
 }
 
 /**
@@ -110,7 +117,7 @@ export class GraypatchRoom {
 
     private enter(): void {
         this.deps.stopMusic();
-        this.washLayer = new GraypatchWash(this.deps.scene);
+        this.washLayer = new GraypatchWash(this.deps.scene, { revealCue: () => this.deps.revealCue?.() });
         void this.washLayer.wash(ROOM_WASH_AMOUNT, ROOM_WASH_IN_MS);
         this.deps.emotePartner();
     }
