@@ -7,10 +7,12 @@ import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progress
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive } from '../../../story/lib/campaign';
 import { storyBeatEffects, storySittings } from './story-dev-catalog';
+import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
 import {
     beatChain,
     buildStoryTimeline,
     clearPathTo,
+    gateClears,
     stateAfterAll,
     stateBefore,
     stepId,
@@ -166,6 +168,41 @@ describe('buildStoryTimeline (fixture campaigns)', () => {
         expect(timeline.unreached).toEqual([
             { campaignId: 'late', beatId: 'late.boss', reason: "its dungeon 'woods' was cleared before its gate passed" },
         ]);
+    });
+
+    it('clears only the dungeons the story names, never every open one in index order (R59)', () => {
+        // A side dungeon open from the start that no beat, gate or story boss asks for.
+        const unlocked = (snapshot: GateSnapshot) => new Set([...linearUnlocks(snapshot), 'marsh']);
+        const timeline = fixture({ dungeons: [...DUNGEONS, D('marsh', 0)], unlocked });
+        expect(timeline.steps.map(stepId)).toEqual(fixture().steps.map(stepId));
+        expect(timeline.steps.map(stepId)).not.toContain('clear:marsh');
+        // A story boss is met when its door is open (the cave), a plain dungeon only on the way to one.
+        const viaDoor = (snapshot: GateSnapshot) => {
+            const open = new Set(['woods', 'marsh']);
+            if (snapshot.clearedCounts['woods']) open.add('cave');
+            if (snapshot.clearedCounts['marsh']) open.add('peak');
+            if (snapshot.clearedCounts['peak']) open.add('sea');
+            return open;
+        };
+        const detour = fixture({ dungeons: [...DUNGEONS, D('marsh', 5)], unlocked: viaDoor });
+        const ids = detour.steps.map(stepId);
+        expect(ids).toContain('clear:marsh');
+        expect(ids.indexOf('clear:marsh')).toBe(ids.indexOf('beat:main.room') - 1);
+        expect(detour.unreached).toEqual([]);
+    });
+
+    it("never clears a dungeon a beat not due yet lives in while the story's next door is elsewhere", () => {
+        // peak is open from the start and numbered first, but main.room (peak 3F) waits for main.desk.
+        const gated = defineCampaign({
+            ...MAIN,
+            beats: MAIN.beats.map(beat => (beat.id === 'main.room' ? { ...beat, requires: { kind: 'beat', beat: 'main.desk' } } : beat)),
+        });
+        const early = (snapshot: GateSnapshot) => new Set([...linearUnlocks(snapshot), 'peak']);
+        const dungeons = DUNGEONS.map(d => (d.id === 'peak' ? D('peak', 0) : d));
+        const timeline = fixture({ campaigns: [gated, SIDE], dungeons, unlocked: early });
+        expect(timeline.unreached).toEqual([]);
+        const ids = timeline.steps.map(stepId);
+        expect(ids.indexOf('beat:main.room')).toBeGreaterThan(ids.indexOf('beat:main.desk'));
     });
 
     it('stops when the dungeon a beat needs never opens', () => {
@@ -336,6 +373,34 @@ describe('the shipped story line', () => {
             if (before.kind !== 'beat') return;
             expect(sittings[before.beat.id] ?? [], `${stepId(before)} then ${stepId(step)}`).not.toContain(step.beat.id);
         });
+    });
+
+    it('plays only what the story needs: every dungeon on the line is a beat home, a gate clear or a story boss (R59)', () => {
+        const homes = new Set<string>();
+        const gates = new Set<string>();
+        for (const campaign of campaigns) {
+            for (const id of gateClears(campaign.gate)) gates.add(id);
+            for (const id of gateClears(campaign.completionRequires)) gates.add(id);
+            for (const beat of campaign.beats) {
+                if (beat.home.kind === 'boss' || beat.home.kind === 'floor') homes.add(beat.home.dungeonId);
+                for (const id of gateClears(beat.requires)) gates.add(id);
+            }
+        }
+        const bosses = new Set(['frosty-forest', 'mt-blaze', 'buried-relic']);
+        const cleared = timeline.steps.flatMap(step => step.adds.clears);
+        for (const id of cleared) expect(homes.has(id) || gates.has(id) || bosses.has(id), id).toBe(true);
+        // The gap the owner found (#5072 R59): 44 clears of dungeons 47 to 90 between Harrowfield and Apple Woods.
+        const index = (id: string) => DUNGEON_REGISTRY.find(d => d.id === id)!.index;
+        expect(cleared.filter(id => index(id) >= 47 && index(id) <= 90)).toEqual([]);
+        const harrowfield = timeline.steps.findIndex(step => stepId(step) === 'beat:act4.harrowfield');
+        expect(stepId(timeline.steps[harrowfield + 1])).toBe('beat:act4.calyrex');
+    });
+
+    it('walks no long dungeon at full depth: past Act 3, every dungeon on the line is a story descent', () => {
+        const descents = new Set(STORY_DESCENTS.map(d => d.dungeonId));
+        const late = timeline.steps.flatMap(step => step.adds.clears).filter(id => DUNGEON_REGISTRY.find(d => d.id === id)!.index > 46);
+        expect(late.length).toBeGreaterThan(0);
+        for (const id of late) expect(descents.has(id), id).toBe(true);
     });
 
     it('writes the scene-owned flags and deeds on the beats that own them', () => {

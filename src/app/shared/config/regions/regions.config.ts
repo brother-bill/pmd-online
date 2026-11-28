@@ -147,7 +147,7 @@ export interface StoryRoadDef {
     gate: Gate;
     /** The doors along it, in the order the story walks them. */
     dungeonIds: readonly string[];
-    /** A door that needs more than the road itself (Ogerpon's: the three Paths). */
+    /** What each door needs beyond the road itself: its movement (R59), and Ogerpon's the three Paths. */
     alsoNeeds?: Readonly<Record<string, Gate>>;
 }
 
@@ -478,14 +478,36 @@ export const THREADS: readonly ThreadDef[] = [
 
 // ─── Story roads (doc 71 §1) ───
 
+/** Act 4's movement gates, as `act4.campaign.ts` writes them: a door opens with its Keeper. */
+const beat = (id: string): Gate => ({ kind: 'beat', beat: id });
+const ACT4_KING = beat('act4.two-seats');
+const ACT4_CHAINS = beat('act4.hold-it');
+const ACT4_THREE_SNAPPED: Gate = {
+    kind: 'all',
+    of: [beat('act4.okidogi'), beat('act4.munkidori'), beat('act4.fezandipiti')],
+};
+
 /**
  * Alakazam's map (doc 70 A3-7e, doc 71 §1): the road under the mountain,
  * along the edge of the world and down. Drawn once the map is in hand
  * (`act3.map`), and it opens exactly Act 4's eight doors and nothing else in
- * those two regions (doc 71 §17 Q3). Uproar Forest keeps its own rule (the
- * three Paths first), and the Silent Chasm waits for the walk to the gate,
- * the morning after the second festival (doc 71 §16.3): the Chasm's door is
- * what the town walks the team to.
+ * those two regions (doc 71 §17 Q3).
+ *
+ * Each door opens with the movement whose Keeper it holds (R59, doc 71 §1
+ * "The doors"), never all eight at the map: a door is open on the road only
+ * while its run IS the story descent (`story-descents.config.ts`, decided
+ * by the Keeper's beat being due), so the story never walks one of these
+ * 56- to 99-floor dungeons at full depth. Apple Woods and Tiny Meadow open
+ * with Two seats (A4-0a), the three Paths with "Hold it for me" (A4-1c),
+ * Uproar Forest and Crystal Cave Depths once the three chains have snapped
+ * (Uproar Forest also keeps its three Paths cleared), and the Silent Chasm
+ * with the walk to the gate, the morning after the second festival (doc 71
+ * §16.3). Each row matches its Keeper beat's `requires` in
+ * `act4.campaign.ts`; `act4.campaign.spec.ts` holds the two together.
+ *
+ * Full depth is the post-game's: the regions' own travel gates (rank 7 and
+ * 8, or the regions before them), and a door the story opened stays open
+ * once its Keeper has fallen.
  */
 export const STORY_ROADS: readonly StoryRoadDef[] = [
     {
@@ -503,8 +525,17 @@ export const STORY_ROADS: readonly StoryRoadDef[] = [
             'silent-chasm',
         ],
         alsoNeeds: {
-            'uproar-forest': { kind: 'all', of: [cleared('rock-path'), cleared('side-path'), cleared('forest-path')] },
-            'silent-chasm': { kind: 'beat', beat: 'act4.walk' },
+            'apple-woods': ACT4_KING,
+            'tiny-meadow': ACT4_KING,
+            'rock-path': ACT4_CHAINS,
+            'side-path': ACT4_CHAINS,
+            'forest-path': ACT4_CHAINS,
+            'uproar-forest': {
+                kind: 'all',
+                of: [ACT4_THREE_SNAPPED, cleared('rock-path'), cleared('side-path'), cleared('forest-path')],
+            },
+            'crystal-cave-depths': ACT4_THREE_SNAPPED,
+            'silent-chasm': beat('act4.walk'),
         },
     },
 ];

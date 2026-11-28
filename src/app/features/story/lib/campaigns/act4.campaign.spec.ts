@@ -106,25 +106,55 @@ describe('Act 4: The Silent Chasm on the registry (doc 71 §1)', () => {
     });
 });
 
-describe('the map road (doc 71 §1, §17 Q3)', () => {
-    it("opens exactly Act 4's doors at act3.map: the six with no further rule", () => {
-        expect(openedBy({}, { beats: new Set(['act3.map']) })).toEqual(['apple-woods', 'crystal-cave-depths', 'forest-path', 'rock-path', 'side-path', 'tiny-meadow']);
+describe('the map road (doc 71 §1, §17 Q3; R59: each door with its movement)', () => {
+    const KING = ['act3.map', 'act4.two-seats'];
+    const CHAINS = [...KING, 'act4.calyrex', 'act4.hold-it'];
+    const SNAPPED = [...CHAINS, 'act4.okidogi', 'act4.munkidori', 'act4.fezandipiti'];
+    const clearedPaths = Object.fromEntries(PATHS.map(id => [id, 1]));
+
+    it('opens no door at act3.map: the road is drawn, the doors wait for their movements', () => {
+        expect(openedBy({}, { beats: new Set(['act3.map']) })).toEqual([]);
         for (const id of EIGHT) expect(placementFor(id)?.roadId, id).toBe('the-map-road');
     });
 
-    it('opens Uproar Forest only once the three Paths are cleared', () => {
-        const clearedPaths = Object.fromEntries(PATHS.map(id => [id, 1]));
-        expect(opened({ beats: new Set(['act3.map']) }).has('uproar-forest')).toBe(false);
-        expect(opened({ beats: new Set(['act3.map']), clearedCounts: clearedPaths }).has('uproar-forest')).toBe(true);
+    it("opens each door with the movement whose Keeper it holds, and nothing else of the two regions", () => {
+        expect(openedBy({ beats: new Set(['act3.map']) }, { beats: new Set(KING) })).toEqual(['apple-woods', 'tiny-meadow']);
+        expect(openedBy({ beats: new Set(KING) }, { beats: new Set(CHAINS) })).toEqual(['forest-path', 'rock-path', 'side-path']);
+        expect(openedBy({ beats: new Set(CHAINS), clearedCounts: clearedPaths }, { beats: new Set(SNAPPED) })).toEqual([
+            'crystal-cave-depths',
+            'uproar-forest',
+        ]);
+        expect(openedBy({ beats: new Set(SNAPPED), clearedCounts: clearedPaths }, { beats: new Set([...SNAPPED, 'act4.walk']) })).toEqual([
+            'silent-chasm',
+        ]);
+    });
+
+    it('keeps Uproar Forest behind the three Paths cleared as well as their chains', () => {
+        expect(opened({ beats: new Set(SNAPPED) }).has('uproar-forest')).toBe(false);
+        expect(opened({ beats: new Set(SNAPPED), clearedCounts: clearedPaths }).has('uproar-forest')).toBe(true);
     });
 
     it('opens the Silent Chasm only with the walk to the gate', () => {
-        expect(opened({ beats: new Set(['act3.map']) }).has('silent-chasm')).toBe(false);
-        expect(opened({ beats: new Set(['act3.map', 'act4.walk']) }).has('silent-chasm')).toBe(true);
+        expect(opened({ beats: new Set(SNAPPED), clearedCounts: clearedPaths }).has('silent-chasm')).toBe(false);
+        expect(opened({ beats: new Set([...SNAPPED, 'act4.walk']) }).has('silent-chasm')).toBe(true);
+    });
+
+    it("opens a door on the road exactly when its Keeper's beat comes due, so the story's run there is always the descent", () => {
+        // Every movement's save: the door is open by the road iff the Keeper beat is due (or played).
+        const saves = [['act3.map'], KING, CHAINS, SNAPPED, [...SNAPPED, 'act4.ogerpon', 'act4.festival', 'act4.walk']];
+        for (const beats of saves) {
+            const snapshot = { ...emptyGateSnapshot(), beats: new Set(beats), clearedCounts: clearedPaths, witnessed: new Set<string>() };
+            const open = evaluateUnlocks(snapshot).dungeons;
+            const due = new Set(playableBeats(ACT4_CAMPAIGN, { ...snapshot, beats: new Set(['act3.complete', ACT4_TWO_SEATS_AFTER, ...beats]) }).map(b => b.id));
+            for (const descent of STORY_DESCENTS) {
+                const keeperDueOrPlayed = due.has(descent.beat) || beats.includes(descent.beat);
+                expect(open.has(descent.dungeonId), `${descent.dungeonId} at ${beats[beats.length - 1]}`).toBe(keeperDueOrPlayed);
+            }
+        }
     });
 
     it('leaves the rest of the two regions to their own travel gates', () => {
-        const all = opened({ beats: new Set(['act3.map', 'act4.walk']), clearedCounts: Object.fromEntries(PATHS.map(id => [id, 1])) });
+        const all = opened({ beats: new Set([...SNAPPED, 'act4.walk']), clearedCounts: clearedPaths });
         const crownAndEdge = DUNGEON_REGISTRY.filter(d => d.index >= 86).map(d => d.id);
         expect(crownAndEdge.filter(id => all.has(id)).sort()).toEqual([...EIGHT].sort());
     });

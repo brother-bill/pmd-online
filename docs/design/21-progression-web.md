@@ -241,6 +241,38 @@ of it. This is doc 20 §7's consequence class 3, and it costs one `Gate` kind.
 | Cleared = done | Cleared = a source of tokens, recruits, fragments |
 | One route | A spine with genuinely optional branches, and choice of order within an act |
 
+### 2.6 Story roads, and what the story asks for (R59, 2026-11-28)
+
+A **story road** (`STORY_ROADS`, `regions.config.ts`) is a door the campaign
+opens across regions, ahead of their travel gates: it ORs a second way in
+onto each of its dungeons' own gates and owns none of them. The one shipped
+is Act 4's `the-map-road` (doc 71 §1), drawn at `act3.map`. Each of its
+eight doors opens with the movement whose Keeper it holds, because a run of
+an Act 4 dungeon is the story's capped descent only while that Keeper's beat
+is due (doc 68 §3.9, `story-descents.config.ts`). A door open earlier was the
+full depth (56 to 99 floors, levels 89 to 100) with no story in it.
+
+**The main story finishes without the long dungeons** (owner, #5072 R59:
+"we save the longer dungeons for post game/story"). It asks for a dungeon
+only through a beat that lives there or a gate that names its clear. The
+ones it asks for are the 31 required of doc 68 §1 (Acts 1 to 3's 25 at
+their registry depth, the last Vast Ice Mountain, #46, 27 floors; Act 4's
+six as descents), plus the optional beats' dungeons. Past Act 3 it asks
+only for Act 4's eight, each as a 15- to 40-floor descent. Everything else, the 44 dungeons numbered 47
+to 90 and the six numbered 93 to 98 above all, and every Act 4 dungeon
+below its Keeper, is the post-game's, opened by the regions' own travel
+gates (§2.2: the regions before them, or rank).
+
+The dev line (Dev tools → Story → Story browser, `story-timeline.ts`) plays
+exactly that: its simulated player clears the open dungeon a due beat lives
+in, a gate names or a story boss waits in, else a door on the way to one.
+Until R59 it cleared every open dungeon in index order, which put those 44
+dungeons between Harrowfield (point 102) and Apple Woods (point 147), 172
+points in all over 104 dungeons and about 3,000 floors. The line is now 113
+points over 45 dungeons and 745 floors, Harrowfield is point 93 and Calyrex
+point 94, and each point is still exactly the save a player who got there
+by playing would hold (`story-timeline.spec.ts`).
+
 ## §3 Compatibility: untangling `index`
 
 This is the bulk of the engineering, and most of it is about *not* breaking
