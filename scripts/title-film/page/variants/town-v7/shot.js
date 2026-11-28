@@ -61,3 +61,46 @@ export function shot({ id, at, end, clip, clipIn = 0, rate = 1, from, to = from,
         };
     };
 }
+
+function captionStyle(top) {
+    const o = 4;
+    const sh = [];
+    for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o], [0, o + 4], [-o, o + 4], [o, o + 4]]) sh.push(`${dx}px ${dy}px 0 #2A1A33`);
+    return {
+        left: '0',
+        width: `${W}px`,
+        top: `${top}px`,
+        textAlign: 'center',
+        fontSize: '96px',
+        lineHeight: '96px',
+        wordSpacing: '12px',
+        color: '#FFF4DC',
+        textShadow: sh.join(', '),
+        opacity: '0',
+    };
+}
+
+/**
+ * A line of the game's pixel type held over several shots (owner 2026-11-27:
+ * the legendaries should say every generation is in). Listed after the shots
+ * it sits on; it eases in, holds across their cuts, and eases out.
+ */
+export function caption({ id, at, end, text, top = H - 220 }) {
+    return () => {
+        let cap;
+        return {
+            id,
+            at,
+            dur: end - at,
+            async build(root) {
+                cap = el('div', 'pixel abs', root, captionStyle(top));
+                cap.textContent = text;
+            },
+            update(lt) {
+                const a = Math.min(clamp((lt - 0.1) / 0.14), clamp((end - at - lt) / 0.12));
+                cap.style.opacity = String(a);
+                cap.style.transform = `translateY(${(1 - clamp((lt - 0.1) / 0.14)) * 16}px)`;
+            },
+        };
+    };
+}

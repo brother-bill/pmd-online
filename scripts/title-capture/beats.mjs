@@ -427,6 +427,16 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         // 2026-11-23: "cut too abruptly to another fishing camera scene"), so
         // the view is opened and left to settle on the real clock, and the
         // film starts on the resting dock camera.
+        // The lake's sky follows the server clock in New York time, so an evening capture came out at night:
+        // the clock is pinned to early afternoon there, whenever the film is shot.
+        const nyHours = (() => {
+            const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                .format(new Date())
+                .split(':')
+                .map(Number);
+            return h + m / 60;
+        })();
+        await page.evaluate(offsetMs => window.__pmdTestApi.serverClock({ offsetMs, trusted: true }), Math.round((13 - nyHours) * 3_600_000));
         await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
         await until(page, () => !!window.__pmdTestApi.fishingState?.(), { label: 'the pond', timeout: 60_000 });
         await sleep(12_000);
@@ -457,9 +467,17 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
             throw new Error(`no bite in 40s of game time (state ${JSON.stringify(st)})`);
         }
         await film.seconds(0.5);
+        const strikeFrame = film.count;
         await page.evaluate(() => window.__pmdTestApi.fishingPress());
-        // The reference controller reels it in; the film runs on through the landing and its leap.
-        const landed = await film.settle(() => ['landed', 'missed'].includes(window.__pmdTestApi.fishingState().phase), { maxFrames: 30 * FPS });
+        // The reference controller reels it in, ON FILM (owner 2026-11-27: "it seems to stutter when reeling in,
+        // like we skipped ahead": `settle` steps without shooting, so the reel was a hole in the clip and the
+        // water jumped across it). The film runs on through the landing and its leap.
+        let landed = false;
+        for (let i = 0; i < 30 * FPS && !landed; i++) {
+            await film.frames(1);
+            landed = await page.evaluate(() => ['landed', 'missed'].includes(window.__pmdTestApi.fishingState().phase));
+        }
+        console.log(`[fishing] strike at film frame ${strikeFrame}, landed at ${film.count}`);
         console.log(`[fishing] reel ended: ${await page.evaluate(() => window.__pmdTestApi.fishingState().phase)} (settled ${landed})`);
         await film.seconds(EDIT.shots.fishing.catchSeconds);
         return { film, page };
