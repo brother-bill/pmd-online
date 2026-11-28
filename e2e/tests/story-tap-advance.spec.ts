@@ -2,6 +2,7 @@ import type { CDPSession, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { nextFrame } from '../helpers/walk';
 import { awaitStoryLine, lineState } from '../helpers/story-line-state';
+import { plainStoryText } from '../helpers/tutorial-story';
 
 /**
  * A tap or click anywhere on the page reads a story line on, not only one on
@@ -26,6 +27,14 @@ import { awaitStoryLine, lineState } from '../helpers/story-line-state';
  * the line and leaves it up, the second reads on. Every wait is the in-page
  * story-line wait the readers use (`helpers/story-line-state.ts`), no poll.
  *
+ * The second line carries the box's inline markup (#5072 R32): a key term
+ * and a newline. What only a browser shows there is the layout: once the
+ * line has typed, it fills exactly the slot its invisible sizer reserved
+ * (the sizer holds the line without its tags, the mark is underlined rather
+ * than bold, so it cannot wrap wider), and the term is underlined and in a
+ * color of its own. The parsing itself is unit-pinned in
+ * `story-markup.spec.ts` and `story-markup-render.spec.ts`.
+ *
  * Shared page: the phone is a live viewport change with touch emulated in
  * place (`Emulation.setTouchEmulationEnabled`, what Playwright's `hasTouch`
  * sends), as `quiz` and `stadium-exit` do, and the fixture puts the viewport
@@ -37,10 +46,34 @@ test.describe.configure({ mode: 'serial' });
 const CRAWL = 'The tide has turned and the gulls have gone quiet over the cliffs, and somewhere past the ' +
     'rocks a light is blinking out a message nobody on the beach can read, slow and patient, as if whoever ' +
     'sends it has all night';
-const LINES = [`${CRAWL}. First.`, `${CRAWL}. Second.`];
+const LINES = [`${CRAWL}. First.`, `${CRAWL}.\nThe [key]second[/key] line.`];
 
 /** How long one press may take to be answered: `advanceReadyLine`'s bound. */
 const LINE_ANSWER_MS = 10_000;
+
+/**
+ * In the page, once a line has typed: does it fill exactly the slot its
+ * sizer reserved, are its key terms `marks`, and is each one underlined and
+ * in a color other than the line's? 'ok', or what is wrong. Serialised into
+ * the page, so it closes over nothing.
+ */
+function typedLineLayout(marks: string[]): string {
+    const box = document.querySelector('app-story-text-dialog');
+    const typed = box?.querySelector('.story-line:not(.story-line-sizer)');
+    const sizer = box?.querySelector('.story-line-sizer');
+    if (!box || !typed || !sizer) return 'no story line showing';
+    const [shown, reserved] = [typed.getBoundingClientRect().height, sizer.getBoundingClientRect().height];
+    if (Math.abs(shown - reserved) > 0.5) return `the typed line is ${shown}px tall in a slot sized ${reserved}px`;
+    const terms = [...box.querySelectorAll('mark.key-term')];
+    const drawn = terms.map(mark => mark.textContent ?? '');
+    if (JSON.stringify(drawn) !== JSON.stringify(marks)) return `the key terms drawn are ${JSON.stringify(drawn)}`;
+    for (const mark of terms) {
+        const style = getComputedStyle(mark);
+        if (!style.textDecorationLine.includes('underline')) return `"${mark.textContent}" is not underlined`;
+        if (style.color === getComputedStyle(typed).color) return `"${mark.textContent}" is drawn in the line's own color`;
+    }
+    return 'ok';
+}
 
 /** Somewhere to put a finger: a point, and what is under it. */
 interface TapPoint { x: number; y: number; hit: string }
@@ -103,9 +136,9 @@ async function findTapPoint(page: Page, where: 'margin' | 'canvas'): Promise<Tap
  * in-page waits: the box's line captured while it types, then 'typed' (the
  * first tap finished the crawl and the line is still up) and 'answered' (the
  * second read it on). `next`: the line that must follow, or null for the box
- * closing.
+ * closing. `reading`: the line on screen, as handed to the box.
  */
-async function readByTaps(page: Page, tap: () => Promise<void>, next: string | null): Promise<void> {
+async function readByTaps(page: Page, tap: () => Promise<void>, reading: string, next: string | null): Promise<void> {
     const token = `${Date.now()}:${Math.random()}`;
     let captured: string;
     do {
@@ -116,14 +149,17 @@ async function readByTaps(page: Page, tap: () => Promise<void>, next: string | n
     await tap();
     const typed = await page.waitForFunction(lineState, { want: 'typed' as const, shows: null }, { timeout: LINE_ANSWER_MS });
     expect(await typed.jsonValue(), 'the first tap finishes the line and leaves it up').toBe('ready');
+    const box = page.locator('app-story-text-dialog');
+    expect(await box.locator('.story-line-sizer').getAttribute('data-text'), 'the sizer holds the line without its tags').toBe(plainStoryText(reading));
+    const marks = [...reading.matchAll(/\[key\](.*?)\[\/key\]/g)].map(match => match[1]);
+    expect(await page.evaluate(typedLineLayout, marks), 'the typed line fills the slot its sizer reserved').toBe('ok');
 
     await tap();
     await page.waitForFunction(lineState, { want: 'answered' as const, shows: null }, { timeout: LINE_ANSWER_MS });
-    const box = page.locator('app-story-text-dialog');
     if (next === null) {
         await expect(box, 'the second tap on the last line closes the box').toHaveCount(0);
     } else {
-        expect(await box.locator('.story-line-sizer').getAttribute('data-text'), 'the second tap reads on').toBe(next);
+        expect(await box.locator('.story-line-sizer').getAttribute('data-text'), 'the second tap reads on').toBe(plainStoryText(next));
     }
 }
 
@@ -143,10 +179,10 @@ test.describe('a tap anywhere on the page reads a story line on', () => {
         await sayStory(page);
 
         const margin = await findTapPoint(page, 'margin');
-        await readByTaps(page, () => page.mouse.click(margin.x, margin.y), LINES[1]);
+        await readByTaps(page, () => page.mouse.click(margin.x, margin.y), LINES[0], LINES[1]);
 
         const canvas = await findTapPoint(page, 'canvas');
-        await readByTaps(page, () => page.mouse.click(canvas.x, canvas.y), null);
+        await readByTaps(page, () => page.mouse.click(canvas.x, canvas.y), LINES[1], null);
     });
 
     test('phone: a tap outside the canvas, on the deck under the box', async ({ game }) => {
@@ -177,8 +213,8 @@ test.describe('a tap anywhere on the page reads a story line on', () => {
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: outside.x, y: outside.y }] });
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
             };
-            await readByTaps(page, tap, LINES[1]);
-            await readByTaps(page, tap, null);
+            await readByTaps(page, tap, LINES[0], LINES[1]);
+            await readByTaps(page, tap, LINES[1], null);
         } finally {
             await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
             await cdp.detach();

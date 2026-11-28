@@ -733,6 +733,43 @@ inside Phaser scenes by the personality quiz). Rules for story content:
    The wiring is the requirement; translated name tables land later as data.
 6. Plurals follow the repo convention (`_one`/`_other` sibling keys, chosen
    in TS) — no ICU dependency.
+7. **Key terms are marked where the story first names them** (owner,
+   #5072 R32, 2026-11-28). A line may carry the story box's inline markup,
+   parsed in one place (`story-markup.ts`, beside the box):
+   - `[key]…[/key]`: a key term of the plot, drawn in `--pmd-key-term` and
+     underlined (never color alone). Mark the term the first time a player
+     meets it, and, where the same line explains it, the explanation too
+     (the Refrain's "A song a place uses to remember what it is."). Not
+     again after that: a highlight on every mention is no highlight.
+   - `[item]…[/item]`: a special item the line hands over, in the item gold.
+   - a newline (`\n` in the JSON): a line break, kept by the box (a haiku's
+     three lines).
+   Tags do not nest, and a translation marks what its English marks: both
+   are checked on every pack by `validate-story-keys.ts` and
+   `src/app/i18n-keys.spec.ts`. The tags are ASCII and the words between
+   them are the locale's own, so a Japanese line marks its own term
+   (`[key]ともしびギルド[/key]`). Anywhere else that prints a story line
+   (the dev Script reader, the Team Log, an e2e comparison) takes the tags
+   out with `plainStoryText`. The terms marked so far, each where it first
+   appears in story order:
+
+   | Term | Key | Act |
+   |---|---|---|
+   | the Lampkeepers' Guild | `story.act1.guild.forms.1` | 1 |
+   | the Town Charter | `story.square.charter.6` | 1 (square) |
+   | Keeper | `story.act1.mewtwo.outro.3` | 1 |
+   | the Old Well | `story.act2.alakazam.after.1` | 2 |
+   | the wish ("the night I wished") | `story.act2.well.bell.2` | 2 |
+   | Refrain, and what one is | `story.act3.refrain.3` | 3 |
+   | graypatch | `story.act3.nib.open.1` | 3 |
+   | the (Silent) Chasm | `story.act4.{okidogi,munkidori,fezandipiti}.first.pulled` | 4 |
+
+   The Chasm is marked on all three of the Loyal Three's exits, since a
+   player may meet them in any order.
+
+   How it looks in the box (the e2e build, 1280×720), in English and in
+   Japanese: [the Refrain](13-key-terms/en-refrain.png) and
+   [ともしびギルド](13-key-terms/ja-guild.png).
 
 ## §15 Why this works for both audiences
 

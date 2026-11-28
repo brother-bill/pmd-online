@@ -17,7 +17,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { enterBossFloor, HUB_ENTRY_BEATS } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
-import { advanceReadyLine } from '../helpers/tutorial-story';
+import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
 import { ACT1_CAMPAIGN } from '@pmd-app/features/story/lib/campaigns/act1.campaign';
 
 const COPY = EN.story.act1.lugia;
@@ -196,7 +196,8 @@ async function portraitDigest(page: Page, speaker: { name: string; dex: string; 
  * second Enter goes blind. It was a dozen round trips a line and two
  * `ElementHandle.press`es (~0.8s each), twelve lines a run (2026-10-22).
  */
-async function readLine(page: Page, text: string, speaker?: { name: string; dex: string; trait?: string }): Promise<void> {
+async function readLine(page: Page, line: string, speaker?: { name: string; dex: string; trait?: string }): Promise<void> {
+    const text = plainStoryText(line);
     requestedLine = { text, speaker };
     const digest = speaker ? await portraitDigest(page, speaker) : null;
     await expect.poll(() => page.evaluate(lineShown, { text, name: speaker?.name ?? null, digest, sliceMs: 2_000 }), {
@@ -326,7 +327,7 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     // The actual 3-second heal precedes this Partner line. The anonymous
     // graypatch Rectangle has no honest alpha census; retain rendered evidence.
     await expect(page.locator('app-story-text-dialog .story-line-sizer'))
-        .toHaveAttribute('data-text', COPY.aftermath['6']);
+        .toHaveAttribute('data-text', plainStoryText(COPY.aftermath['6']));
     await nativeTimeline?.owner.evaluate(owner => { owner.mark('Partner6-visible'); owner.stop(); })
         .catch(error => timelineErrors.push('Partner6 mark: ' + String(error)));
     await test.info().attach('Lugia healed sea', {
@@ -335,7 +336,7 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     const beforeReward = await money(page);
     await readLine(page, COPY.aftermath['6'], partner);
     await expect(page.locator('app-story-text-dialog .story-line-sizer'))
-        .toHaveAttribute('data-text', COPY.reward['1']);
+        .toHaveAttribute('data-text', plainStoryText(COPY.reward['1']));
     expect(await money(page)).toBe(beforeReward + 1000);
     await readLine(page, COPY.reward['1']);
     await expect.poll(() => page.evaluate(async () => {

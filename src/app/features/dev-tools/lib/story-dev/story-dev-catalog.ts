@@ -22,6 +22,7 @@
 import type { StoryCampaign } from '../../../story/lib/campaign';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
+import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
 export interface StoryBeatDevInfo {
     /** Doc 15's / doc 19's numbering, e.g. 'A1-4'. */
@@ -785,7 +786,7 @@ export interface DialogEntry {
     title: string;
     /** Full keys of its lines, in order. */
     lines: readonly string[];
-    /** The English text of each line, as the pack holds it (placeholders kept). */
+    /** The English text of each line, as the pack holds it (placeholders kept), its markup tags taken out. */
     text: readonly string[];
 }
 
@@ -828,7 +829,8 @@ export function buildDialogCatalog(
                     namespace: namespace.id,
                     title: path.length ? path.join(' › ') : namespace.label,
                     lines: lineKeys.map(line => `${key}.${line}`),
-                    text: lineKeys.map(line => node[line] as string),
+                    // Plain, as the player reads it (the search matches words, not tags).
+                    text: lineKeys.map(line => plainStoryText(node[line] as string)),
                 });
             }
             for (const key of keys) {

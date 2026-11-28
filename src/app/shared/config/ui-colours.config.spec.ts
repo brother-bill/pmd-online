@@ -635,3 +635,41 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         expect(raw('hud-text-shadow')).toBe('1px 1px 0 rgba(0, 0, 0, 0.85)');
     });
 });
+
+/**
+ * The story box's key-term mark (#5072 R32, story-markup.ts's `[key]` tag):
+ * a token of its own, AA on the box's own panel whatever the scene behind
+ * that 0.95 fill is, and an underline as well, so the mark is never color
+ * alone (1.4.1). The typed line and its sizer both keep a newline
+ * (`white-space: pre-line`), which is what lets the slot reserve a haiku's
+ * three lines.
+ */
+describe('story box key terms (#5072 R32)', () => {
+    const BOX = readFileSync(join(SRC, 'app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts'), 'utf8');
+    const css = withoutComments(BOX);
+    const rule = (selector: string) => new RegExp(`\\n\\s*${selector.replace(/[.>]/g, m => `\\${m}`)} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    it('draws a key term in --pmd-key-term and underlined', () => {
+        const keyTerm = rule('.key-term');
+        expect(keyTerm).toMatch(/color: var\(--pmd-key-term\);/);
+        expect(keyTerm).toMatch(/text-decoration: underline;/);
+        expect(keyTerm).not.toMatch(/font-weight/);
+        expect(BOX).toContain('<mark class="key-term">{{ part.text }}</mark>');
+    });
+
+    it('holds --pmd-key-term to 4.5:1 on the box panel over a white and a black scene', () => {
+        const fill = /--pmd-dialog-frame-bg: rgba\(([^)]+)\);/.exec(rule('.story-box'))?.[1].split(',').map(Number);
+        expect(fill, 'the story box names its panel fill').toHaveLength(4);
+        const [r, g, b, a] = fill!;
+        for (const scene of [0, 255]) {
+            const panel = [r, g, b].map(channel => channel * a + scene * (1 - a)) as Rgb;
+            expect(contrast(rgb(token('pmd-key-term')), panel), `over a scene of ${scene}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('keeps a newline on the typed line and its sizer', () => {
+        expect(rule('.story-line')).toMatch(/white-space: pre-line;/);
+        expect(BOX).toMatch(/<p class="story-line">/);
+        expect(BOX).toMatch(/<p class="story-line story-line-sizer"/);
+    });
+});
