@@ -2,7 +2,6 @@
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -10,6 +9,7 @@ import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine 
 import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
 import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A4-4a "Lantern Festival #2" (doc 71 §7): the last night, at Whiscash's
@@ -78,7 +78,7 @@ export const ACT4_FESTIVAL_BANK = {
     tyranitar: { species: 'Tyranitar', dexNo: 248 },
     ogerpon: ACT4_FESTIVAL_CAST.ogerpon,
     ampharos: ACT4_FESTIVAL_CAST.ampharos,
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     kecleon: { species: 'Kecleon', dexNo: 352 },
     latios: { species: 'Latios', dexNo: 381 },
     latias: { species: 'Latias', dexNo: 380 },
@@ -113,9 +113,6 @@ export const ACT4_FESTIVAL_MARKS: Readonly<Record<Act4BankId | 'hero' | 'partner
     partner: A2.partner,
     celebi: A2.celebi,
 };
-
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
 
 /** Who can be turned and reacted over: the bank, the pair, and Whiscash (his station keeper). */
 export type Act4Actor = Act4BankId | 'whiscash' | 'hero' | 'partner';
@@ -576,7 +573,7 @@ async function stageCast(
         const floats = ACT4_FESTIVAL_FLOATERS.includes(id);
         const actor = await stage.spawn(ACT4_FESTIVAL_BANK[id].species, at(id), {
             facing: 'down',
-            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
             ...(floats ? { depth: 41, footing: 'air' as const } : {}),
         });
         if (actor) {

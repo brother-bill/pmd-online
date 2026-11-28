@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../lib/story-script';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 /**
  * The town-scene staging kit for Act 2 and after (doc 68 §0: "cutscenes use
@@ -50,6 +51,11 @@ export interface SceneCastMember {
     dexNo: number;
     /** A proper name ('Nib'); the species' display name otherwise. */
     name?: string;
+    /**
+     * A fixed coat, so the face matches the body the map draws: the purple
+     * Kecleon at the TM counter (`TM_KECLEON_CAST`). Omit for the base coat.
+     */
+    variant?: PortraitCoat;
 }
 
 /** Build a line for one speaker. */
@@ -84,6 +90,7 @@ export function castLines(
                         species: member.species,
                         dexNo: member.dexNo,
                         name: member.name ?? speciesName(member.species),
+                        ...(member.variant ? { variant: member.variant } : {}),
                     })(line.key, line.emotion);
                 }
             }
