@@ -432,6 +432,15 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(scene.scene.restart).not.toHaveBeenCalled();
     });
 
+    it('S-4 follows A1-5 on the line and comes before S-5: the pond waits for its door (the first graypatch)', () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { pointIndex } = fixture;
+
+        expect(pointIndex('square.pond')).toBeGreaterThan(pointIndex('act1.first-graypatch'));
+        expect(pointIndex('square.pond')).toBeLessThan(pointIndex('square.yard'));
+    });
+
     it("S-5: a map beat played at a station walks up to it (the Play Yard's table), as a player sets it off", async () => {
         const fixture = make();
         dispose = fixture.dispose;

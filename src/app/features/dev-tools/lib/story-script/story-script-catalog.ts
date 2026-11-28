@@ -836,7 +836,7 @@ const SQUARE: ScriptSection = {
         {
             id: 'square-pond',
             title: 'Whiscash Pond opens',
-            where: 'The Landing (south road), after Frosty Forest falls (pond-cutscene.ts).',
+            where: 'The Landing (south road), on arrival once the pond is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen (pond-cutscene.ts).',
             beatId: 'square.pond',
             entries: [
                 narrator('story.square.pond.unlock.narrator'),
