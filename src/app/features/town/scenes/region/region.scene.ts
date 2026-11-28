@@ -22,16 +22,51 @@ import {
 } from './region-maps';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { readLongWalkHandOff, type LongWalkHandOff } from './long-walk-handoff';
-import { LONG_WALK_DEX_NOS, playLongWalk, type LongWalkContext } from './skyreach-long-walk-cutscene';
+import { REGION_STORIES, readRegionStoryHandOff, standAtData, type RegionStory, type RegionStoryHandOff } from './region-story-handoff';
+import type { RegionStoryContext } from './region-story-staging';
+import { LONG_WALK_DEX_NOS, playLongWalk } from './skyreach-long-walk-cutscene';
+import { ACT2_LANDING_DEX_NOS } from '../district/act2-landing-cutscenes';
+import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS } from '../district/act2-saltlight-epilogue';
+import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
+import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
+import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
+import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+
+/**
+ * How a region tells one story scene on its map (`RegionScene.regionStory`):
+ * where a failure is reported, the portraits to warm (the pair are added),
+ * and the scene itself, which loads its own cast's animations and resolves
+ * true once told to its last line.
+ */
+export interface RegionStoryTelling {
+    where: string;
+    dexNos: readonly number[];
+    play(ctx: RegionStoryContext): Promise<boolean>;
+}
 
 /**
  * A region's own map (doc 68 §5, doc 69 R2): a district scene whose
  * descriptor and points of interest are `region-maps.ts` data. Everything a
  * town map does (walker, prompt, exits, presence, story host) is
- * `DistrictScene`'s; this adds the region presence filter.
+ * `DistrictScene`'s; this adds the region presence filter, and the story
+ * scenes a town map hands to a region (`region-story-handoff.ts`, R85).
+ *
+ * A hand-off arrival carries its story in the transition data. The region
+ * plays it on that arrival (`regionStory` says how), records the beat once
+ * the scene has ended (`StoryDirectorService.playedBeat`), and, for a scene
+ * that returns, sends the player back to where they stood at home under the
+ * scene's closing fade. A scene that throws, or a visit that ends first,
+ * records nothing and sends nobody anywhere: the player is left on the
+ * region, free to walk, and the home hands the scene off again on its next
+ * entry.
  */
 export abstract class RegionScene extends DistrictScene {
+    protected readonly battleSfx = inject(BattleSfxService);
+    /** The story this arrival carries, taken by `onDistrictCreate`. */
+    private arrivalStory: RegionStoryHandOff | null = null;
+    /** Bumped at every telling and every shutdown: a telling records only while it is still the current one. */
+    private storyVisit = 0;
+
     protected constructor(protected readonly region: RegionMapDef) {
         super(region.descriptor);
     }
@@ -40,20 +75,116 @@ export abstract class RegionScene extends DistrictScene {
         return this.region.pois;
     }
 
+    protected override onInit(data?: object): void {
+        super.onInit(data);
+        this.arrivalStory = readRegionStoryHandOff(data, this.region.descriptor.key);
+    }
+
     /**
      * E / Space / pad X talk to the townsfolk and inspect the props. A map
      * only hears them when it installs them (`installStationInput`), and the
      * region maps shipped without it: the `[E]` prompt showed and every press
      * fell on the floor (owner 2026-11-04). Installed here, before the region's
-     * own staging, so no region can override it away.
+     * own staging, so no region can override it away. The arrival's story
+     * starts once that staging is up.
      */
     protected override async onDistrictCreate(): Promise<void> {
         this.installStationInput();
         await this.onRegionCreate();
+        this.startArrivalStory();
     }
 
     /** This region's own staging (a lamp, a glow); none by default. */
     protected async onRegionCreate(): Promise<void> {}
+
+    /** Tell the story this arrival carries, once. */
+    protected startArrivalStory(): void {
+        const story = this.arrivalStory;
+        this.arrivalStory = null;
+        if (story) void this.tellRegionStory(story);
+    }
+
+    /** How this region tells a story it was handed; null for one it does not tell. */
+    protected regionStory(_story: RegionStory): RegionStoryTelling | null {
+        return null;
+    }
+
+    protected override onShutdown(): void {
+        this.storyVisit++;
+        super.onShutdown();
+    }
+
+    /**
+     * Play a handed-over story on this visit and record its beat: true once
+     * both are done. False with no cast to tell it with, when the visit
+     * ended first, or when it failed (reported). Once it has been told to its
+     * end, a scene that returns sends the player home (even if the record
+     * failed: the scene is over, and the home hands it off again).
+     */
+    protected async tellRegionStory(handOff: RegionStoryHandOff): Promise<boolean> {
+        const telling = this.regionStory(handOff.story);
+        if (!telling) return false;
+        const visit = ++this.storyVisit;
+        const alive = () => visit === this.storyVisit && this.scene.isActive();
+        let told = false;
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !alive()) return false;
+            told = (await this.runStoryScene(
+                script,
+                [...telling.dexNos, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () => telling.play(this.regionStoryContext(script)),
+            )) === true;
+            if (!told || !alive()) return false;
+            await this.storyDirector.playedBeat(handOff.story.beat, alive);
+            return alive();
+        } catch (error) {
+            this.crashReports.reportRejection(telling.where)(error);
+            return false;
+        } finally {
+            if (told && alive()) this.afterRegionStory(handOff);
+        }
+    }
+
+    /**
+     * After a scene told to its end: home under its closing fade. A scene
+     * that returns but was handed no way back (the home had no walker to
+     * read) fades the region back up instead; one that stays (the Long Walk)
+     * has already faded it up itself.
+     */
+    private afterRegionStory({ story, back }: RegionStoryHandOff): void {
+        if (back) {
+            void this.transitionTo(back.scene, standAtData(back)).catch(this.crashReports.reportRejection('region/story-back'));
+            return;
+        }
+        if (REGION_STORIES[story.beat].returns) this.cameras.main.fadeIn(600, 0, 0, 0);
+    }
+
+    /** What a story scene needs from this map, inside `runStoryScene`. */
+    protected regionStoryContext(script: StoryScript): RegionStoryContext {
+        return {
+            scene: this,
+            stage: this.sceneStage!,
+            director: this.sceneDirector!,
+            script,
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            anchor: name => {
+                const at = this.map?.anchors.get(name);
+                return at ? { x: at.x, y: at.y } : null;
+            },
+            reducedMotion: () => this.effectiveReducedMotion(),
+            playSfx: key => void this.battleSfx.play(key),
+            setPlayerVisible: visible => this.setPlayerVisible(visible),
+            standPlayer: (at, facing) => {
+                const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
+                if (!body?.reset || !this.scene.isActive()) return;
+                body.reset(at.x, at.y);
+                this.player.face(facing);
+            },
+            restoreCamera: () => this.restoreCameraFollow(),
+        };
+    }
 
     protected override presenceExtras(): Record<string, string | number> {
         return { zoneId: regionZoneId(this.region.regionId) };
@@ -69,6 +200,9 @@ export abstract class RegionScene extends DistrictScene {
  * Saltlight (doc 68 §2.1): the fishing hamlet under Lanturn's lighthouse.
  * The lamp guttered every night until Ampharos came up the coast road
  * (A2-5e); from then on it burns. Before that it is a weak flicker.
+ *
+ * A2-1a and A2-5e are told here when the Landing hands them over (R85),
+ * then the player goes back to the Landing.
  */
 export class SaltlightScene extends RegionScene {
     private lamp?: Phaser.GameObjects.Arc;
@@ -77,6 +211,15 @@ export class SaltlightScene extends RegionScene {
 
     constructor() {
         super(SALTLIGHT_MAP);
+    }
+
+    /** A2-1a and A2-5e, handed over by the Landing (`saltlight-region-cutscenes.ts`). */
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat === 'act2.saltlight') return { where: 'saltlight/saltlight', dexNos: ACT2_LANDING_DEX_NOS, play: playSaltlightOnMap };
+        if (story.beat === SALTLIGHT_EPILOGUE_BEAT) {
+            return { where: 'saltlight/epilogue', dexNos: ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, play: playSaltlightEpilogueOnMap };
+        }
+        return null;
     }
 
     protected override async onRegionCreate(): Promise<void> {
@@ -121,88 +264,20 @@ export class SaltlightScene extends RegionScene {
  *
  * A3-2b, the Long Walk, is told here (`skyreach-long-walk-cutscene.ts`). The
  * square hands it over with the beat, `night` and `tookEmber` in the
- * transition data (`long-walk-handoff.ts`), and the waystation plays it on
- * that arrival, then records the beat once the scene has ended. A scene
+ * transition data (`region-story-handoff.ts`), and the waystation plays it
+ * on that arrival, then records the beat once the scene has ended. A scene
  * that throws, or a visit that ends first, records nothing, so the next
  * square entry hands it off again. Afterwards the player stays here and
  * walks home down the stair.
  */
 export class SkyreachStepsScene extends RegionScene {
-    private readonly battleSfx = inject(BattleSfxService);
-    /** The Long Walk this arrival carries, taken by `onRegionCreate`. */
-    private arrivalStory: LongWalkHandOff | null = null;
-    /** Bumped at every telling and every shutdown: a telling records only while it is still the current one. */
-    private storyVisit = 0;
-
     constructor() {
         super(SKYREACH_MAP);
     }
 
-    protected override onInit(data?: object): void {
-        super.onInit(data);
-        this.arrivalStory = readLongWalkHandOff(data);
-    }
-
-    protected override async onRegionCreate(): Promise<void> {
-        const story = this.arrivalStory;
-        this.arrivalStory = null;
-        if (story) void this.tellLongWalk(story);
-    }
-
-    protected override onShutdown(): void {
-        this.storyVisit++;
-        super.onShutdown();
-    }
-
-    /**
-     * Play the Long Walk on this visit and record its beat: true once both
-     * are done. False with no cast to tell it with, when the visit ended
-     * first, or when it failed (reported).
-     */
-    protected async tellLongWalk(story: LongWalkHandOff): Promise<boolean> {
-        const visit = ++this.storyVisit;
-        const alive = () => visit === this.storyVisit && this.scene.isActive();
-        try {
-            const script = await this.buildStoryScript();
-            if (!script || !alive()) return false;
-            const told = await this.runStoryScene(
-                script,
-                [...LONG_WALK_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => playLongWalk(this.longWalkContext(script), story),
-            );
-            if (told !== true || !alive()) return false;
-            await this.storyDirector.playedBeat(story.beat, alive);
-            return alive();
-        } catch (error) {
-            this.crashReports.reportRejection('skyreach/long-walk')(error);
-            return false;
-        }
-    }
-
-    /** What the Long Walk needs from this map, inside `runStoryScene`. */
-    private longWalkContext(script: StoryScript): LongWalkContext {
-        return {
-            scene: this,
-            stage: this.sceneStage!,
-            director: this.sceneDirector!,
-            script,
-            speciesName: species => this.storyState.speciesName(species),
-            say: lines => this.sayStory(lines),
-            anchor: name => {
-                const at = this.map?.anchors.get(name);
-                return at ? { x: at.x, y: at.y } : null;
-            },
-            reducedMotion: () => this.effectiveReducedMotion(),
-            playSfx: key => void this.battleSfx.play(key),
-            setPlayerVisible: visible => this.setPlayerVisible(visible),
-            standPlayer: (at, facing) => {
-                const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
-                if (!body?.reset || !this.scene.isActive()) return;
-                body.reset(at.x, at.y);
-                this.player.face(facing);
-            },
-            restoreCamera: () => this.restoreCameraFollow(),
-        };
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat !== ACT3_BEATS.longWalk) return null;
+        return { where: 'skyreach/long-walk', dexNos: LONG_WALK_DEX_NOS, play: ctx => playLongWalk(ctx, story) };
     }
 }
 
@@ -220,10 +295,19 @@ export class ObservatoryScene extends RegionScene {
     }
 }
 
-/** Harrowfield (doc 71 §2): the harvest village and its carrot stone. */
+/**
+ * Harrowfield (doc 71 §2): the harvest village and its carrot stone. A4-1a
+ * is told here when the square hands it over (R85,
+ * `harrowfield-region-cutscene.ts`), then the player goes back to the square.
+ */
 export class HarrowfieldScene extends RegionScene {
     constructor() {
         super(HARROWFIELD_MAP);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat !== ACT4_BEATS.harrowfield) return null;
+        return { where: 'harrowfield/harrowfield', dexNos: ACT4_SQUARE_DEX_NOS, play: playHarrowfieldOnMap };
     }
 }
 

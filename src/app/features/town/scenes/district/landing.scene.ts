@@ -243,7 +243,17 @@ export class LandingScene extends DistrictScene {
      * was, so an arrival that is handed it plays nothing.
      */
     private async raiseArrivalMoment(): Promise<void> {
+        const alive = this.currentVisit();
         const due = await this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key });
+        // Saltlight's two scenes (A2-1a, A2-5e) are told on Saltlight's own
+        // map: the Landing hands them off, and the hamlet plays them, records
+        // the beat and sends the player back here (`SaltlightScene`). They are
+        // told here, over the Saltlight dusk painting, only when the
+        // hamlet's own painting will not load.
+        const beat = due?.beat.id;
+        if ((beat === 'act2.saltlight' || beat === SALTLIGHT_EPILOGUE_BEAT) && alive()) {
+            if (await this.handOffRegionStory({ beat }, alive)) return;
+        }
         if (due && (due.beat.id === 'act2.sea-sound' || due.beat.id === 'act2.saltlight')) {
             await this.playAct2Landing(due);
             return;

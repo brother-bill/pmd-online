@@ -31,8 +31,12 @@ import { jirachiStageClears } from './jirachi-week-cutscene';
  *   The guest ally (doc 71 §15 item 5) is not built, so the scene ends as
  *   doc 71 §3 trims it (Tyranitar stays on the stone) after the map,
  *   without "Come with us".
- * - A4-1a "Harrowfield": over the Harrowfield painting (§15 item 2). The
- *   shrine carrot is the beat having played.
+ * - A4-1a "Harrowfield": since R85 the square hands it to Harrowfield's own
+ *   map (`harrowfield-region-cutscene.ts`, with these lines), which tells it
+ *   and sends the player back; `playHarrowfield` is the telling over the
+ *   Harrowfield painting (§15 item 2) the square falls back to while the
+ *   village's painting will not load. The shrine carrot is the beat having
+ *   played.
  * - A4-1c "Hold it for me": that night, under a night grade, to "At the End
  *   of the Day" (§12). Staged on the square's hill: the pair side by side,
  *   their backs to the camera (`playHoldIt`).
@@ -542,7 +546,7 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
     }
 }
 
-/** A4-1a: Harrowfield, over its painting; the shrine carrot. */
+/** A4-1a: Harrowfield, over its painting; the shrine carrot (the fallback to `playHarrowfieldOnMap`). */
 export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.harrowfield;
     return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield');

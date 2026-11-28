@@ -16,7 +16,7 @@ import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from
  * leaves `overBlack`'s plain black, the one fallback: the lines still play.
  */
 export const STORY_BACKDROPS = {
-    /** A2-1a and the epilogue: Lanturn's lighthouse over the hamlet at dusk. */
+    /** A2-1a and the epilogue, while Saltlight's own map has no painting to stand on (R85): Lanturn's lighthouse over the hamlet at dusk. */
     'saltlight-dusk': 'feature/story/saltlight-dusk.png',
     /** A2-3d, the Clash: the Sealed Coast, storm against sun. */
     'sealed-coast-clash': 'feature/story/sealed-coast-clash.png',
@@ -32,7 +32,7 @@ export const STORY_BACKDROPS = {
     'sky-of-wells': 'feature/story/sky-of-wells.png',
     /** Giratina's world, the inverted graypatch (doc 70 item 11). */
     'inverted-world': 'feature/story/inverted-world.png',
-    /** Act 4: Harrowfield, the harvest village (A4-1a, A4-1c). */
+    /** Act 4: Harrowfield, the harvest village (A4-1a, while Harrowfield's own map has no painting to stand on, R85). */
     harrowfield: 'feature/story/harrowfield.png',
     /** Act 4: Lastlight, the lamp at the end of the road. */
     lastlight: 'feature/story/lastlight.png',

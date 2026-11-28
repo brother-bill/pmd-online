@@ -15,9 +15,11 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
  * - A2-0a "The sea sound": the first visit after Lugia, at dawn. Whiscash
  *   claims credit, Manaphy claims credit, and the Partner says the flat line.
  * - A2-1a "Saltlight": the lighthouse up the coast. The beat's home is the
- *   Landing, where the team looks up the coast from, so the scene is told
- *   there over the `saltlight-dusk` painting (`story-backdrops.ts`), not on
- *   Saltlight's own map (`SaltlightScene`, `region-saltlight`): Lanturn
+ *   Landing, and since R85 the Landing hands it to Saltlight's own map
+ *   (`SaltlightScene`, `saltlight-region-cutscenes.ts`), which tells it with
+ *   these lines and sends the player back. `playSaltlight` is the telling
+ *   over the `saltlight-dusk` painting (`story-backdrops.ts`) that the
+ *   Landing falls back to while Saltlight's painting will not load: Lanturn
  *   lights the lamp at dusk, it goes out by the second bell, and the
  *   beasts' hook is a rainbow over Faraway.
  *
@@ -137,7 +139,7 @@ export async function playSeaSound(ctx: Act2LandingContext): Promise<void> {
     }
 }
 
-/** A2-1a: Saltlight, told from the Landing over the `saltlight-dusk` painting. */
+/** A2-1a: Saltlight, told from the Landing over the `saltlight-dusk` painting (the fallback to `playSaltlightOnMap`). */
 export async function playSaltlight(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_LANDING_LINES.saltlight;

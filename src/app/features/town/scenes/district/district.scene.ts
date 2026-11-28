@@ -181,6 +181,15 @@ import {
 } from '../../../../core/scenes/district-kit/click-walk';
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
+import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import {
+    REGION_STORIES,
+    readStandAt,
+    regionPaintingTextureKey,
+    regionStoryHandOffData,
+    regionStoryPainting,
+    type RegionStory,
+} from '../region/region-story-handoff';
 
 /** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
 const PEER_PROMPT_PREFIX = 'peer:';
@@ -837,10 +846,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.districtLighting = lighting;
             const from = (data as { from?: string } | undefined)?.from;
             this.arrivedFrom = from;
-            const mounted = mountDistrictMap(this, this.descriptor, json, {
-                from,
-                debug: this.debugMarkers,
-            });
+            // The way back from a region story stands the walker where it
+            // stood before the hand-off (`region-story-handoff.ts`).
+            const mounted = standArrivalAt(
+                mountDistrictMap(this, this.descriptor, json, {
+                    from,
+                    debug: this.debugMarkers,
+                }),
+                readStandAt(data),
+            );
             // A subclass may refuse a map that mounted without what it needs
             // (a native home's painting or supports). Admission precedes the
             // map's adoption, the lighting mount, ambience and the walker.
@@ -3462,6 +3476,45 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return fadeCameraToBlack(this.cameras.main, ms, CAMERA_FADE_EVENTS);
     }
 
+    /** True while this visit to the map is the live one (a later visit, or a shutdown, ends it). */
+    protected currentVisit(): () => boolean {
+        const visit = this.lightingVisit.current();
+        return () => visit() && this.scene.isActive();
+    }
+
+    /**
+     * Hand a story scene to the region map it happens on
+     * (`region-story-handoff.ts`, R85): the walker held, this map faded out,
+     * and the region loaded behind the curtain with the scene in its data
+     * and, for a scene that returns, where the walker stands now. The region
+     * plays it on arrival and records the beat; this records nothing.
+     *
+     * False, with nothing done, when the scene waits for the region's
+     * painting (`waitsForPainting`) and it is not in the texture cache within
+     * a story painting's wait: the caller tells the scene over its own
+     * painting, as it did before the regions were walkable. A painting that
+     * loads here is the one the region draws (`queueDistrictAssets` skips a
+     * held texture), so a story never stands on the missing-painting
+     * stand-in. True once handed off, or when this map was left on the way.
+     */
+    protected async handOffRegionStory(story: RegionStory, alive: () => boolean): Promise<boolean> {
+        const row = REGION_STORIES[story.beat];
+        if (row.waitsForPainting) {
+            const painted = await loadStoryImage(this, regionPaintingTextureKey(story.beat), regionStoryPainting(story.beat), BACKDROP_LOAD_TIMEOUT_MS);
+            if (!alive()) return true;
+            if (!painted) return false;
+        }
+        const sprite = this.player?.sprite;
+        const back = row.returns && sprite
+            ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
+            : null;
+        if (this.player) this.player.inputLocked = true;
+        await this.fadeOut(500);
+        if (!alive()) return true;
+        void this.transitionToLazy(row.scene, regionStoryHandOffData({ story, back }));
+        return true;
+    }
+
     /**
      * A CDN path as a URL, through the one joiner (`AssetService`). Public
      * for the story staging kit, which loads a cutscene backdrop on the
@@ -3618,4 +3671,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
 function inRect(at: MapPoint, rect: Readonly<MapRect>): boolean {
     return at.x >= rect.x && at.x <= rect.x + rect.w && at.y >= rect.y && at.y <= rect.y + rect.h;
+}
+
+/**
+ * An arrival with a `standAt` (the way back from a region story) stands
+ * there and faces that way instead of at its spawn, held inside the map.
+ * Any other arrival is the map's own.
+ */
+export function standArrivalAt(
+    mounted: MountedDistrictMap,
+    standAt: { at: MapPoint; facing: Direction8 } | null,
+): MountedDistrictMap {
+    if (!standAt) return mounted;
+    const x = Math.min(Math.max(standAt.at.x, 0), mounted.data.widthPx);
+    const y = Math.min(Math.max(standAt.at.y, 0), mounted.data.heightPx);
+    return { ...mounted, spawn: { x, y }, facing: standAt.facing };
 }

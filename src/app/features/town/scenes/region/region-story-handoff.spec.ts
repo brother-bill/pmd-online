@@ -1,0 +1,401 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { Scenes } from '../../../../shared/enums/scenes';
+import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { MountedDistrictMap } from '../../../../core/scenes/district-kit/district-descriptor';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
+import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
+import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { DistrictScene, standArrivalAt } from '../district/district.scene';
+import { LandingScene } from '../district/landing.scene';
+import { HubWorldScene } from '../hub-world/hub-world.scene';
+import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
+import { regionStoryScript, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
+import { HARROWFIELD_MAP, REGION_MAPS, SALTLIGHT_MAP, SKYREACH_MAP } from './region-maps';
+import { HarrowfieldScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
+import {
+    REGION_STORIES,
+    readRegionStoryHandOff,
+    readStandAt,
+    regionPaintingTextureKey,
+    regionStoryHandOffData,
+    regionStoryPainting,
+    standAtData,
+    type RegionStoryBack,
+    type RegionStoryBeat,
+    type RegionStoryHandOff,
+} from './region-story-handoff';
+import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
+import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
+
+/**
+ * R85: the story scenes a town map hands to the region map they happen on.
+ *
+ * - **The table:** each scene's region, its painting (the region map's own,
+ *   under the region map's own texture key), and its beat's home, which the
+ *   hand-off does not move.
+ * - **The data:** a hand-off and the way back survive the transition, and
+ *   nothing else reads as one.
+ * - **The hand-off** (`DistrictScene.handOffRegionStory`): it waits for the
+ *   region's painting where the home has a painted telling to fall back on,
+ *   and does nothing without it.
+ * - **The homes:** the Landing hands over A2-1a and A2-5e, the square A4-1a,
+ *   and each tells its painted version when the hand-off does not happen.
+ * - **The region:** it tells the scene, records the beat, and sends the
+ *   player back where they stood; a failed scene records nothing and sends
+ *   nobody anywhere.
+ */
+
+const PLAIN_BEATS = ['act2.saltlight', SALTLIGHT_EPILOGUE_BEAT, ACT4_BEATS.harrowfield] as const;
+const BACK: RegionStoryBack = { scene: Scenes.DistrictSouth, at: { x: 312, y: 248 }, facing: 'up-left' };
+
+describe('the region story table', () => {
+    it('tells each scene on its region, and the three that were painted go back home after', () => {
+        expect(REGION_STORIES[ACT3_BEATS.longWalk]).toEqual({ scene: Scenes.RegionSkyreach, returns: false, waitsForPainting: false });
+        expect(REGION_STORIES['act2.saltlight']).toEqual({ scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true });
+        expect(REGION_STORIES[SALTLIGHT_EPILOGUE_BEAT]).toEqual({ scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true });
+        expect(REGION_STORIES[ACT4_BEATS.harrowfield]).toEqual({ scene: Scenes.RegionHarrowfield, returns: true, waitsForPainting: true });
+    });
+
+    it('loads the region map\'s own painting under the region map\'s own texture key', () => {
+        for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
+            const map = REGION_MAPS.find(region => region.descriptor.key === REGION_STORIES[beat].scene)!;
+            expect(regionStoryPainting(beat), beat).toBe(map.descriptor.image);
+            expect(regionPaintingTextureKey(beat), beat).toBe(belowTextureKey(map.descriptor));
+        }
+    });
+
+    it('leaves every beat\'s home where it was: the director still raises it at the town map', () => {
+        const homeOf = (id: string) => BUILT_IN_STORY_CAMPAIGNS.flatMap(campaign => campaign.beats).find(beat => beat.id === id)?.home;
+        expect(homeOf('act2.saltlight')).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
+        expect(homeOf(SALTLIGHT_EPILOGUE_BEAT)).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
+        expect(homeOf(ACT4_BEATS.harrowfield)).toEqual({ kind: 'hub' });
+        expect(homeOf(ACT3_BEATS.longWalk)).toEqual(expect.objectContaining({ kind: 'hub' }));
+    });
+});
+
+describe('the hand-off data', () => {
+    it('carries a story and the way back through the transition, by the gate\'s spawn', () => {
+        for (const beat of PLAIN_BEATS) {
+            const handOff: RegionStoryHandOff = { story: { beat }, back: BACK };
+            const data = regionStoryHandOffData(handOff);
+            expect(data.from).toBe('gate');
+            expect(readRegionStoryHandOff(data, REGION_STORIES[beat].scene)).toEqual(handOff);
+        }
+    });
+
+    it('is read only by the region that tells it, and only in its own shape', () => {
+        const data = regionStoryHandOffData({ story: { beat: 'act2.saltlight' }, back: BACK });
+        expect(readRegionStoryHandOff(data, Scenes.RegionHarrowfield)).toBeNull();
+        expect(readRegionStoryHandOff({ from: 'gate' }, Scenes.RegionSaltlight)).toBeNull();
+        expect(readRegionStoryHandOff({ regionStory: { story: { beat: 'act2.sea-sound' }, back: null } }, Scenes.RegionSaltlight)).toBeNull();
+        const bent = (back: unknown) => ({ regionStory: { story: { beat: 'act2.saltlight' }, back } });
+        expect(readRegionStoryHandOff(bent({ ...BACK, scene: 'Nowhere' }), Scenes.RegionSaltlight)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ ...BACK, facing: 'sideways' }), Scenes.RegionSaltlight)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ ...BACK, at: { x: Number.NaN, y: 1 } }), Scenes.RegionSaltlight)).toBeNull();
+        expect(readRegionStoryHandOff(bent(undefined), Scenes.RegionSaltlight)).toEqual({ story: { beat: 'act2.saltlight' }, back: null });
+    });
+
+    it('stands the way back where the player stood, facing as they were; any other arrival is the map\'s own', () => {
+        expect(readStandAt(standAtData(BACK))).toEqual({ at: BACK.at, facing: BACK.facing });
+        expect(readStandAt({ from: 'gate' })).toBeNull();
+        expect(readStandAt({ standAt: { x: 1, y: 2, facing: 'nowhere' } })).toBeNull();
+        expect(readStandAt(undefined)).toBeNull();
+    });
+
+    it('moves a mounted arrival to the way back\'s point and facing, held inside the map', () => {
+        const mounted = { data: { widthPx: 400, heightPx: 300 }, spawn: { x: 10, y: 20 }, facing: 'down' } as unknown as MountedDistrictMap;
+        expect(standArrivalAt(mounted, null)).toBe(mounted);
+        expect(standArrivalAt(mounted, { at: { x: 120, y: 90 }, facing: 'left' })).toEqual(expect.objectContaining({ spawn: { x: 120, y: 90 }, facing: 'left' }));
+        expect(standArrivalAt(mounted, { at: { x: 900, y: -5 }, facing: 'up' }).spawn).toEqual({ x: 400, y: 0 });
+    });
+});
+
+// ─── the hand-off from a town map ───
+
+/** A town map double with a loader whose painting either arrives or 404s. */
+function townMap(opts: { painting: 'held' | 'arrives' | 'missing'; leave?: 'during-load' | 'during-fade' } = { painting: 'arrives' }) {
+    let active = true;
+    const events: string[] = [];
+    const textures = new Set<string>(opts.painting === 'held' ? [regionPaintingTextureKey('act2.saltlight')] : []);
+    const listeners = new Map<string, ((file: { key?: string }) => void)[]>();
+    const on = (event: string, fn: (file: { key?: string }) => void) => listeners.set(event, [...(listeners.get(event) ?? []), fn]);
+    const load = {
+        once: on,
+        on,
+        off: () => load,
+        isLoading: () => false,
+        start: () => {
+            for (const [event, fns] of listeners) {
+                const key = [...pending][0];
+                if (opts.leave === 'during-load') active = false;
+                if (opts.painting === 'arrives' && event === `filecomplete-image-${key}`) {
+                    textures.add(key);
+                    fns.forEach(fn => fn({ key }));
+                }
+                if (opts.painting === 'missing' && event === 'loaderror') fns.forEach(fn => fn({ key }));
+            }
+        },
+        image: (key: string, url: string) => {
+            events.push(`load:${url}`);
+            pending.add(key);
+        },
+    };
+    const pending = new Set<string>();
+    const player = { inputLocked: false, sprite: { x: 140, y: 96 }, direction: 'left' };
+    const scene = Object.assign(Object.create(DistrictScene.prototype) as object, {
+        scene: { isActive: () => active, key: Scenes.DistrictSouth },
+        textures: { exists: (key: string) => textures.has(key) },
+        load,
+        time: { delayedCall: () => undefined },
+        assetUrl: (path: string) => `cdn/${path}`,
+        player,
+        fadeOut: vi.fn(async () => {
+            events.push('fade-out');
+            if (opts.leave === 'during-fade') active = false;
+        }),
+        transitionToLazy: vi.fn(async (key: string) => void events.push(`hand-off:${key}`)),
+    }) as Record<string, any>;
+    const handOff = (beat: RegionStoryBeat) =>
+        (DistrictScene.prototype as unknown as Record<string, (story: unknown, alive: () => boolean) => Promise<boolean>>)['handOffRegionStory'].call(
+            scene,
+            beat === ACT3_BEATS.longWalk ? { beat, night: false, tookEmber: false } : { beat },
+            () => active,
+        );
+    return { scene, events, player, handOff };
+}
+
+describe('the hand-off from a town map', () => {
+    it('loads the region\'s painting first, then holds the walker, fades, and hands off with where it stood', async () => {
+        const run = townMap({ painting: 'arrives' });
+        expect(await run.handOff('act2.saltlight')).toBe(true);
+        expect(run.events).toEqual([`load:cdn/${SALTLIGHT_MAP.descriptor.image}`, 'fade-out', `hand-off:${Scenes.RegionSaltlight}`]);
+        expect(run.player.inputLocked).toBe(true);
+        const data = run.scene['transitionToLazy'].mock.calls[0][1];
+        expect(readRegionStoryHandOff(data, Scenes.RegionSaltlight)).toEqual({
+            story: { beat: 'act2.saltlight' },
+            back: { scene: Scenes.DistrictSouth, at: { x: 140, y: 96 }, facing: 'left' },
+        });
+    });
+
+    it('does not fetch a painting the game already holds', async () => {
+        const run = townMap({ painting: 'held' });
+        expect(await run.handOff('act2.saltlight')).toBe(true);
+        expect(run.events).toEqual(['fade-out', `hand-off:${Scenes.RegionSaltlight}`]);
+    });
+
+    it('does nothing at all when the painting will not load: the home tells it over its own painting', async () => {
+        const run = townMap({ painting: 'missing' });
+        expect(await run.handOff(ACT4_BEATS.harrowfield)).toBe(false);
+        expect(run.events).toEqual([`load:cdn/${HARROWFIELD_MAP.descriptor.image}`]);
+        expect(run.player.inputLocked).toBe(false);
+        expect(run.scene['transitionToLazy']).not.toHaveBeenCalled();
+    });
+
+    it('hands off nothing when the map was left on the way, and tells nothing either', async () => {
+        const loading = townMap({ painting: 'arrives', leave: 'during-load' });
+        expect(await loading.handOff('act2.saltlight')).toBe(true);
+        expect(loading.scene['fadeOut']).not.toHaveBeenCalled();
+        const fading = townMap({ painting: 'arrives', leave: 'during-fade' });
+        expect(await fading.handOff('act2.saltlight')).toBe(true);
+        expect(fading.scene['transitionToLazy']).not.toHaveBeenCalled();
+    });
+
+    it('hands the Long Walk off without waiting for a painting, and with no way back', async () => {
+        const run = townMap({ painting: 'missing' });
+        expect(await run.handOff(ACT3_BEATS.longWalk)).toBe(true);
+        expect(run.events).toEqual(['fade-out', `hand-off:${Scenes.RegionSkyreach}`]);
+        expect(readRegionStoryHandOff(run.scene['transitionToLazy'].mock.calls[0][1], Scenes.RegionSkyreach)?.back).toBeNull();
+    });
+});
+
+// ─── the homes: the Landing and the square ───
+
+function landing(beat: string, handedOff: boolean) {
+    const due = { campaignId: 'act2', beat: { id: beat }, delivery: 'home' };
+    const scene = Object.assign(Object.create(LandingScene.prototype) as object, {
+        descriptor: { key: Scenes.DistrictSouth },
+        scene: { isActive: () => true },
+        currentVisit: () => () => true,
+        raiseStoryMoment: vi.fn(async () => due),
+        handOffRegionStory: vi.fn(async () => handedOff),
+        playAct2Landing: vi.fn(async () => undefined),
+        playSaltlightEpilogue: vi.fn(async () => undefined),
+        maybePlayPondUnlock: vi.fn(async () => undefined),
+        pondUnlocked: false,
+    }) as Record<string, any>;
+    const arrive = () => (LandingScene.prototype as unknown as Record<string, () => Promise<void>>)['raiseArrivalMoment'].call(scene);
+    return { scene, arrive, due };
+}
+
+describe('the Landing hands Saltlight\'s scenes to Saltlight', () => {
+    it.each(['act2.saltlight', SALTLIGHT_EPILOGUE_BEAT])('%s: handed off, and not told here', async beat => {
+        const run = landing(beat, true);
+        await run.arrive();
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat }, expect.any(Function));
+        expect(run.scene['playAct2Landing']).not.toHaveBeenCalled();
+        expect(run.scene['playSaltlightEpilogue']).not.toHaveBeenCalled();
+    });
+
+    it('tells A2-1a over the Saltlight painting, as before, when the hand-off does not happen', async () => {
+        const run = landing('act2.saltlight', false);
+        await run.arrive();
+        expect(run.scene['playAct2Landing']).toHaveBeenCalledWith(run.due);
+    });
+
+    it('tells A2-5e over the Saltlight painting, as before, when the hand-off does not happen', async () => {
+        const run = landing(SALTLIGHT_EPILOGUE_BEAT, false);
+        await run.arrive();
+        expect(run.scene['playSaltlightEpilogue']).toHaveBeenCalledWith(run.due);
+    });
+
+    it('never hands off the sea sound, which is told on the Landing itself', async () => {
+        const run = landing('act2.sea-sound', true);
+        await run.arrive();
+        expect(run.scene['handOffRegionStory']).not.toHaveBeenCalled();
+        expect(run.scene['playAct2Landing']).toHaveBeenCalledWith(run.due);
+    });
+});
+
+function square(handedOff: boolean) {
+    const due = { campaignId: 'act4', beat: { id: ACT4_BEATS.harrowfield }, delivery: 'home' };
+    const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        hubVisitId: 0,
+        pleaUnanswered: false,
+        crashReports: fakeCrashReports(),
+        db: { saveGeneration: 0 },
+        auth: { accountVersion: 0, isSignedIn: () => false },
+        player: { inputLocked: false, sprite: { x: 0, y: 0 } },
+        scene: { isActive: () => true },
+        session: { isActive: () => false, hasCompany: () => false },
+        progress: { whenLoaded: async () => undefined },
+        buildStoryScript: async () => regionStoryScript(),
+        buildLeaderStandInScript: async () => regionStoryScript(),
+        raiseStoryMoment: vi.fn(async () => due),
+        storyDirector: { played: vi.fn(async () => undefined), playedBeat: vi.fn(async () => undefined) },
+        storyState: {
+            hasBeat: async () => true,
+            cast: async () => regionStoryScript().cast,
+            getChoice: vi.fn(async () => null),
+            markBeat: vi.fn(async () => undefined),
+        },
+        save: { getStoryFlag: async () => true },
+        recordStoryBeat: vi.fn(async () => undefined),
+        handOffRegionStory: vi.fn(async () => handedOff),
+        playAct2Square: vi.fn(async () => undefined),
+    }) as Record<string, any>;
+    const enter = () => (HubWorldScene.prototype as unknown as Record<string, () => Promise<string | null>>)['maybePlayStoryCutscenes'].call(scene);
+    return { scene, enter, due };
+}
+
+describe('the square hands Harrowfield to Harrowfield', () => {
+    it('hands A4-1a off, and neither tells nor records it here', async () => {
+        const run = square(true);
+        expect(await run.enter()).toBe(ACT4_BEATS.harrowfield);
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT4_BEATS.harrowfield }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('tells A4-1a over the Harrowfield painting and records it, as before, when the hand-off does not happen', async () => {
+        const run = square(false);
+        expect(await run.enter()).toBe(ACT4_BEATS.harrowfield);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, ACT4_BEATS.harrowfield);
+    });
+});
+
+// ─── the region tells it, records it, and sends the player home ───
+
+const regionProto = (proto: object) => proto as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
+
+describe('the region tells a handed-over scene', () => {
+    it('Saltlight tells A2-1a and A2-5e; Harrowfield A4-1a; Skyreach the Long Walk; none tells another\'s', () => {
+        const tell = (proto: object, beat: RegionStoryBeat) =>
+            regionProto(proto)['regionStory'].call({}, beat === ACT3_BEATS.longWalk ? { beat, night: false, tookEmber: false } : { beat }) as { where: string; play: unknown } | null;
+        expect(tell(SaltlightScene.prototype, 'act2.saltlight')).toEqual(expect.objectContaining({ where: 'saltlight/saltlight', play: playSaltlightOnMap }));
+        expect(tell(SaltlightScene.prototype, SALTLIGHT_EPILOGUE_BEAT)).toEqual(expect.objectContaining({ where: 'saltlight/epilogue', play: playSaltlightEpilogueOnMap }));
+        expect(tell(HarrowfieldScene.prototype, ACT4_BEATS.harrowfield)).toEqual(expect.objectContaining({ where: 'harrowfield/harrowfield', play: playHarrowfieldOnMap }));
+        expect(tell(SkyreachStepsScene.prototype, ACT3_BEATS.longWalk)).toEqual(expect.objectContaining({ where: 'skyreach/long-walk' }));
+        expect(tell(SaltlightScene.prototype, ACT4_BEATS.harrowfield)).toBeNull();
+        expect(tell(HarrowfieldScene.prototype, 'act2.saltlight')).toBeNull();
+        expect(tell(SkyreachStepsScene.prototype, 'act2.saltlight')).toBeNull();
+    });
+
+    it('takes the story off its own arrival only', () => {
+        const data = regionStoryHandOffData({ story: { beat: 'act2.saltlight' }, back: BACK });
+        const saltlight = { region: SALTLIGHT_MAP } as Record<string, unknown>;
+        regionProto(SaltlightScene.prototype)['onInit'].call(saltlight, data);
+        expect(saltlight['arrivalStory']).toEqual({ story: { beat: 'act2.saltlight' }, back: BACK });
+        const skyreach = { region: SKYREACH_MAP } as Record<string, unknown>;
+        regionProto(SkyreachStepsScene.prototype)['onInit'].call(skyreach, data);
+        expect(skyreach['arrivalStory']).toBeNull();
+    });
+
+    const telling = (opts: { told?: unknown; throws?: boolean; recordThrows?: boolean } = {}) => {
+        const run = regionTellingDouble(SaltlightScene.prototype, {
+            regionStory: () => ({
+                where: 'saltlight/saltlight',
+                dexNos: [171],
+                play: async () => {
+                    if (opts.throws) throw new Error('the scene threw');
+                    return opts.told ?? true;
+                },
+            }),
+        });
+        if (opts.recordThrows) run.playedBeat.mockRejectedValueOnce(new Error('the save is closed'));
+        const tell = (handOff: RegionStoryHandOff) => regionProto(SaltlightScene.prototype)['tellRegionStory'].call(run.scene, handOff) as Promise<boolean>;
+        return { ...run, tell };
+    };
+
+    it('records the beat, then sends the player back where they stood, facing as they were', async () => {
+        const run = telling();
+        expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(true);
+        expect(run.playedBeat).toHaveBeenCalledWith('act2.saltlight', expect.any(Function));
+        expect(run.transitionTo).toHaveBeenCalledWith(Scenes.DistrictSouth, { standAt: { x: 312, y: 248, facing: 'up-left' } });
+        expect(run.playedBeat.mock.invocationCallOrder[0]).toBeLessThan(run.transitionTo.mock.invocationCallOrder[0]);
+        // The pair's portraits are warmed with the scene's own cast.
+        const [, portraits] = (run.scene['runStoryScene'] as ReturnType<typeof vi.fn>).mock.calls[0];
+        expect(portraits).toEqual([171, 25, 133]);
+    });
+
+    it('still sends the player home when the record failed (reported): the scene is over', async () => {
+        const run = telling({ recordThrows: true });
+        expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(false);
+        expect(run.crashReports.wheres()).toEqual(['saltlight/saltlight']);
+        expect(run.transitionTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('records nothing and sends nobody anywhere when the scene throws (reported) or is not told', async () => {
+        const threw = telling({ throws: true });
+        expect(await threw.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(false);
+        expect(threw.crashReports.wheres()).toEqual(['saltlight/saltlight']);
+        const untold = telling({ told: undefined as unknown as boolean });
+        (untold.scene['runStoryScene'] as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+        expect(await untold.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(false);
+        for (const run of [threw, untold]) {
+            expect(run.playedBeat).not.toHaveBeenCalled();
+            expect(run.transitionTo).not.toHaveBeenCalled();
+            expect(run.fadeIn).not.toHaveBeenCalled();
+        }
+    });
+
+    it('fades the region back up for a scene that returns but was handed no way back', async () => {
+        const run = telling();
+        expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: null })).toBe(true);
+        expect(run.transitionTo).not.toHaveBeenCalled();
+        expect(run.fadeIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes nowhere once the visit has ended', async () => {
+        const run = telling();
+        run.scene['runStoryScene'] = vi.fn(async () => {
+            run.leave();
+            return true;
+        });
+        expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(false);
+        expect(run.playedBeat).not.toHaveBeenCalled();
+        expect(run.transitionTo).not.toHaveBeenCalled();
+    });
+});

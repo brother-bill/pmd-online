@@ -17,7 +17,7 @@ import type { StageRunParts } from '../../../../../testing/stage-walk-audit';
 import { playOnRegion, regionAnchor, regionCase, regionGrid, regionSceneFaults } from '../../../../../testing/region-stage-cases';
 import { SKYREACH_MAP } from './region-maps';
 import { SkyreachStepsScene } from './region.scene';
-import { longWalkHandOffData, readLongWalkHandOff, type LongWalkHandOff } from './long-walk-handoff';
+import { readRegionStoryHandOff, regionStoryHandOffData, type LongWalkStory } from './region-story-handoff';
 import {
     CHIME_GLYPH,
     CHIME_TEND,
@@ -66,6 +66,10 @@ const VARIANTS = [
 ] as const;
 
 const text = (line: string | StoryLine) => (typeof line === 'string' ? line : line.text);
+
+/** The Long Walk a waystation arrival carries, as the hand-off reads it. */
+const readLongWalk = (data: unknown) => readRegionStoryHandOff(data, Scenes.RegionSkyreach)?.story ?? null;
+const longWalkData = (story: LongWalkStory) => regionStoryHandOffData({ story, back: null });
 
 /** The keys the scene says, in order, for a variant. */
 function expectedKeys(story: { night: boolean; tookEmber: boolean }): string[] {
@@ -478,7 +482,7 @@ describe('the Long Walk: the square hands it to the waystation', () => {
         const [key, data] = run.scene['transitionToLazy'].mock.calls[0];
         expect(key).toBe(Scenes.RegionSkyreach);
         expect(data.from).toBe('gate');
-        expect(readLongWalkHandOff(data)).toEqual({ beat: ACT3_BEATS.longWalk, night: expect.any(Boolean), tookEmber: true });
+        expect(readLongWalk(data)).toEqual({ beat: ACT3_BEATS.longWalk, night: expect.any(Boolean), tookEmber: true });
         expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
         expect(run.scene['storyDirector'].played).not.toHaveBeenCalled();
         expect(run.scene['storyState'].markBeat).not.toHaveBeenCalled();
@@ -492,7 +496,7 @@ describe('the Long Walk: the square hands it to the waystation', () => {
         const handed = async (now: Date, ember: string | null) => {
             const run = square({ ember, now });
             await run.enter();
-            return readLongWalkHandOff(run.scene['transitionToLazy'].mock.calls[0][1]);
+            return readLongWalk(run.scene['transitionToLazy'].mock.calls[0][1]);
         };
         expect(await handed(day, 'leave')).toEqual({ beat: ACT3_BEATS.longWalk, night: false, tookEmber: false });
         expect(await handed(night, null)).toEqual({ beat: ACT3_BEATS.longWalk, night: true, tookEmber: false });
@@ -506,16 +510,24 @@ describe('the Long Walk: the square hands it to the waystation', () => {
     });
 
     it('carries the scene only in the hand-off\'s own shape', () => {
-        const story: LongWalkHandOff = { beat: ACT3_BEATS.longWalk, night: true, tookEmber: false };
-        expect(readLongWalkHandOff(longWalkHandOffData(story))).toEqual(story);
-        expect(readLongWalkHandOff({ from: 'gate' })).toBeNull();
-        expect(readLongWalkHandOff(undefined)).toBeNull();
-        expect(readLongWalkHandOff({ longWalk: { ...story, beat: 'act3.offer' } })).toBeNull();
-        expect(readLongWalkHandOff({ longWalk: { ...story, night: 'yes' } })).toBeNull();
+        const story: LongWalkStory = { beat: ACT3_BEATS.longWalk, night: true, tookEmber: false };
+        expect(readLongWalk(longWalkData(story))).toEqual(story);
+        expect(readLongWalk({ from: 'gate' })).toBeNull();
+        expect(readLongWalk(undefined)).toBeNull();
+        expect(readLongWalk({ regionStory: { story: { ...story, beat: 'act3.offer' }, back: null } })).toBeNull();
+        expect(readLongWalk({ regionStory: { story: { ...story, night: 'yes' }, back: null } })).toBeNull();
+        // Another region's story is not the waystation's to tell.
+        expect(readLongWalk(regionStoryHandOffData({ story: { beat: 'act2.saltlight' }, back: null }))).toBeNull();
     });
 });
 
 // ─── the waystation records the beat ───
+
+/** `RegionScene.tellRegionStory` on a scene double, for the Long Walk handed over with no way back. */
+function tellOn(scene: object, story: LongWalkStory): Promise<boolean> {
+    const proto = SkyreachStepsScene.prototype as unknown as Record<string, (handOff: unknown) => Promise<boolean>>;
+    return proto['tellRegionStory'].call(scene, { story, back: null });
+}
 
 function waystation(opts: { told?: unknown; throws?: boolean; leave?: boolean; cast?: boolean } = {}) {
     let active = true;
@@ -524,6 +536,7 @@ function waystation(opts: { told?: unknown; throws?: boolean; leave?: boolean; c
     const scene = Object.assign(Object.create(SkyreachStepsScene.prototype) as object, {
         storyVisit: 0,
         arrivalStory: null,
+        region: SKYREACH_MAP,
         crashReports,
         scene: { isActive: () => active },
         buildStoryScript: async () => (opts.cast === false ? null : script()),
@@ -534,11 +547,11 @@ function waystation(opts: { told?: unknown; throws?: boolean; leave?: boolean; c
             return opts.told;
         }),
     }) as unknown as Record<string, any>;
-    const tell = (story: LongWalkHandOff) => (SkyreachStepsScene.prototype as unknown as Record<string, (s: LongWalkHandOff) => Promise<boolean>>)['tellLongWalk'].call(scene, story);
+    const tell = (story: LongWalkStory) => tellOn(scene, story);
     return { scene, tell, playedBeat, crashReports, leave: () => (active = false) };
 }
 
-const STORY: LongWalkHandOff = { beat: ACT3_BEATS.longWalk, night: false, tookEmber: false };
+const STORY: LongWalkStory = { beat: ACT3_BEATS.longWalk, night: false, tookEmber: false };
 
 describe('the Long Walk: the waystation records the beat', () => {
     it('records it once, through the director, after a scene told to its end', async () => {
@@ -580,21 +593,22 @@ describe('the Long Walk: the waystation records the beat', () => {
     it('plays it only on the hand-off\'s arrival, not on an ordinary visit', async () => {
         const handed = waystation({ told: true });
         const tell = vi.fn(async () => true);
-        handed.scene['tellLongWalk'] = tell;
+        handed.scene['tellRegionStory'] = tell;
         const proto = SkyreachStepsScene.prototype as unknown as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
-        // `onInit` reads the data (BaseScene's own onInit does nothing).
-        proto['onInit'].call(handed.scene, longWalkHandOffData(STORY));
-        await proto['onRegionCreate'].call(handed.scene);
-        expect(tell).toHaveBeenCalledWith(STORY);
+        // `onInit` reads the data (BaseScene's own onInit does nothing); the
+        // story starts once the region's own staging is up.
+        proto['onInit'].call(handed.scene, longWalkData(STORY));
+        proto['startArrivalStory'].call(handed.scene);
+        expect(tell).toHaveBeenCalledWith({ story: STORY, back: null });
         // A second create of the same arrival does not tell it twice.
-        await proto['onRegionCreate'].call(handed.scene);
+        proto['startArrivalStory'].call(handed.scene);
         expect(tell).toHaveBeenCalledTimes(1);
 
         const visit = waystation();
         const none = vi.fn(async () => true);
-        visit.scene['tellLongWalk'] = none;
+        visit.scene['tellRegionStory'] = none;
         proto['onInit'].call(visit.scene, { from: 'gate' });
-        await proto['onRegionCreate'].call(visit.scene);
+        proto['startArrivalStory'].call(visit.scene);
         expect(none).not.toHaveBeenCalled();
     });
 
@@ -605,6 +619,7 @@ describe('the Long Walk: the waystation records the beat', () => {
         let active = true;
         const scene = Object.assign(Object.create(SkyreachStepsScene.prototype) as object, {
             storyVisit: 0,
+            region: SKYREACH_MAP,
             crashReports: fakeCrashReports(),
             scene: { isActive: () => active },
             cameras: run.raw.scene.cameras,
@@ -624,7 +639,7 @@ describe('the Long Walk: the waystation records the beat', () => {
             sceneDirector: run.director,
             runStoryScene: vi.fn(async (_script: unknown, _portraits: unknown, play: () => Promise<unknown>) => play()),
         }) as unknown as Record<string, any>;
-        const told = await (SkyreachStepsScene.prototype as unknown as Record<string, (s: LongWalkHandOff) => Promise<boolean>>)['tellLongWalk'].call(scene, STORY);
+        const told = await tellOn(scene, STORY);
         expect(told).toBe(true);
         expect(scene['storyDirector'].playedBeat).toHaveBeenCalledTimes(1);
         expect(run.said).toEqual(expectedKeys(STORY));

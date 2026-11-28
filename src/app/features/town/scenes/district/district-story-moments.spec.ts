@@ -38,6 +38,7 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
     const scene = Object.assign(Object.create(proto), {
         descriptor: { key },
         scene: { isActive: () => true },
+        currentVisit: () => () => true,
         storyDirector: director,
         storyState: {
             hasBeat: async (beat: string) => director.beats.has(beat),
