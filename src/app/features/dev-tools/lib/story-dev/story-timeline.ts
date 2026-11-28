@@ -16,9 +16,13 @@
  *    gate passing) plays first, best first by the director's own order for a
  *    beat met at its home: priority, then campaign order, then declaration
  *    order (`compareCandidates` in `story-director.ts`).
- * 2. With nothing due in town, the player clears the next dungeon: the
- *    lowest-index dungeon the unlock web has open and the save has not
- *    cleared. A beat that lives on one of its floors plays on the way, and a
+ * 2. With nothing due in town, the player clears the next dungeon THE STORY
+ *    NAMES (`nextStoryClear`, R59): the lowest-index open dungeon where a
+ *    due beat lives, a pending beat's or campaign's gate names, or a story
+ *    boss waits, else a door on the way to one of those. Never every open
+ *    dungeon in index order: that walked the 44 dungeons numbered 47 to 90
+ *    between Harrowfield and Apple Woods (points 103 to 146), all at full
+ *    depth, and nothing asks for them. A beat that lives on one of its floors plays on the way, and a
  *    beat that lives at its boss IS the boss fight (that step also records
  *    the clear). A dungeon with a story boss but no beat is a `boss` step,
  *    and any other dungeon a plain `clear`.
@@ -336,16 +340,23 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
     // A beat a played rival excludes (the other dragon) is not pending: it never comes due.
     const pending = () => allBeats.filter(({ beat }) => !sim.beats.has(beat.id) && !isBeatExcluded(beat, snapshotOf(sim)));
 
-    /** Dungeons the pending beats still name: their homes and their gates' clears. */
-    const neededDungeons = (): Set<string> => {
-        const ids = new Set<string>();
+    /** What the pending beats and the unfinished campaigns still ask the dungeons for. */
+    const storyNeeds = (): StoryClearNeeds => {
+        const snapshot = snapshotOf(sim);
+        const dueHomes = new Set<string>();
+        const waitingHomes = new Set<string>();
+        const gates = new Set<string>();
         for (const { campaign, beat } of pending()) {
             const home = beatDungeon(beat);
-            if (home) ids.add(home);
-            for (const id of gateClears(beat.requires)) ids.add(id);
-            for (const id of gateClears(campaign.gate)) ids.add(id);
+            if (home) (isDueNow(campaign, beat, snapshot) ? dueHomes : waitingHomes).add(home);
+            for (const id of gateClears(beat.requires)) gates.add(id);
+            for (const id of gateClears(campaign.gate)) gates.add(id);
         }
-        return ids;
+        for (const campaign of campaigns) {
+            if (!campaign.completionBeat || sim.beats.has(campaign.completionBeat)) continue;
+            for (const id of gateClears(campaign.completionRequires)) gates.add(id);
+        }
+        return { dueHomes, waitingHomes, gates, scenes: storyBosses };
     };
 
     for (let guard = 0; guard < MAX_STEPS; guard++) {
@@ -362,12 +373,12 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
             continue;
         }
         if (pending().length === 0) break;
-        const needed = [...neededDungeons()].filter(id => !sim.clears.has(id));
+        const needs = storyNeeds();
+        const needed = [...needs.dueHomes, ...needs.waitingHomes, ...needs.gates].filter(id => !sim.clears.has(id));
         if (needed.length === 0) break;
 
-        // 2. The next dungeon in the chain.
-        const open = input.unlocked(snapshotOf(sim));
-        const next = dungeons.find(d => open.has(d.id) && !sim.clears.has(d.id));
+        // 2. The next dungeon the story names (or a door on the way to one).
+        const next = nextStoryClear(dungeons, input.unlocked, sim, needs);
         if (!next) break;
 
         const inside = due(beat => beatDungeon(beat) === next.id);
@@ -436,10 +447,63 @@ export function stateAfterAll(timeline: StoryTimeline): StoryPointState {
     return stateBefore(timeline, timeline.steps.length);
 }
 
+/** What the story still asks the dungeons for, as `nextStoryClear` ranks it. */
+interface StoryClearNeeds {
+    /** Homes of beats due now: clearing one plays its beat. */
+    dueHomes: ReadonlySet<string>;
+    /** Homes of beats not due yet: a clear now would pass their boss or floor by. */
+    waitingHomes: ReadonlySet<string>;
+    /** Dungeons a pending beat's, its campaign's or a completion gate names through `cleared`. */
+    gates: ReadonlySet<string>;
+    /**
+     * Dungeons whose first boss visit is a story scene of its own
+     * (`storyBossDungeons`): taken when open, as a player meets them, but
+     * never a reason to keep clearing.
+     */
+    scenes: ReadonlySet<string>;
+}
+
+/**
+ * The dungeon a story player clears next (R59), best first:
+ *
+ * 1. an open dungeon where a due beat lives, a gate names, or a story boss
+ *    waits, lowest index first, skipping one where a beat not due yet
+ *    lives (a clear now would pass its boss or floor by);
+ * 2. an open dungeon whose clear opens a dungeon a beat or gate names (a
+ *    door on the way), under the same rule;
+ * 3. else the lowest-index open dungeon, as the line used to choose every
+ *    time (a web whose next door needs several clears at once).
+ *
+ * Null when nothing is open.
+ */
+function nextStoryClear(
+    dungeons: readonly TimelineDungeon[],
+    unlocked: StoryTimelineInput['unlocked'],
+    sim: SimState,
+    needs: StoryClearNeeds,
+): TimelineDungeon | null {
+    const open = unlocked(snapshotOf(sim));
+    const candidates = dungeons.filter(d => open.has(d.id) && !sim.clears.has(d.id));
+    if (candidates.length === 0) return null;
+    const free = (d: TimelineDungeon) => needs.dueHomes.has(d.id) || !needs.waitingHomes.has(d.id);
+    const named = candidates.find(
+        d => needs.dueHomes.has(d.id) || (free(d) && (needs.gates.has(d.id) || needs.scenes.has(d.id))),
+    );
+    if (named) return named;
+    const wanted = (id: string) => needs.dueHomes.has(id) || needs.waitingHomes.has(id) || needs.gates.has(id);
+    const onTheWay = candidates.find(d => {
+        if (!free(d)) return false;
+        const after = unlocked(snapshotOf({ beats: sim.beats, clears: new Set([...sim.clears, d.id]) }));
+        return [...after].some(id => !open.has(id) && !sim.clears.has(id) && wanted(id));
+    });
+    return onTheWay ?? candidates.find(free) ?? candidates[0];
+}
+
 /**
  * The clears a natural player makes, from `from`, until every id in `targets`
- * is cleared: lowest-index open dungeon first. Null when the web never opens
- * one of them (a door nothing in the registry opens).
+ * is cleared: a target as soon as it is open, else a door on the way to one
+ * (`nextStoryClear`), never every open dungeon in index order. Null when the
+ * web never opens one of them (a door nothing in the registry opens).
  */
 export function clearPathTo(
     targets: readonly string[],
@@ -448,11 +512,11 @@ export function clearPathTo(
 ): string[] | null {
     const dungeons = [...input.dungeons].sort((a, b) => a.index - b.index);
     const sim: SimState = { beats: new Set(from.beats), clears: new Set(from.clears) };
+    const needs: StoryClearNeeds = { dueHomes: new Set(), waitingHomes: new Set(), gates: new Set(targets), scenes: new Set() };
     const path: string[] = [];
     for (let guard = 0; guard <= dungeons.length; guard++) {
         if (targets.every(id => sim.clears.has(id))) return path;
-        const open = input.unlocked(snapshotOf(sim));
-        const next = dungeons.find(d => open.has(d.id) && !sim.clears.has(d.id));
+        const next = nextStoryClear(dungeons, input.unlocked, sim, needs);
         if (!next) return null;
         sim.clears.add(next.id);
         path.push(next.id);
