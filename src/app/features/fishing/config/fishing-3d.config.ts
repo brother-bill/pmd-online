@@ -236,7 +236,7 @@ export const FISHING_3D = {
         swayAmp: 1.4,
         swaySec: 23,
         /** Drawn sizes, world units: the paper, and the glow round it. */
-        paperSize: 1.1,
+        paperSize: 1.4,
         glowSize: 5.5,
         /** The glow's strength by day and at night (it follows the lake's day/night blend). */
         dayGlow: 0.22,

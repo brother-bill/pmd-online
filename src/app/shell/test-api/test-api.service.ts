@@ -2020,6 +2020,17 @@ export class TestApiService implements TestApiHookSink {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             /**
+             * Stamp the game day a clock-anchor beat played on (today's on
+             * `ServerClock` when `day` is absent; null forgets it), as the
+             * director does after the beat plays. With `markStoryBeat`, a
+             * Lantern Festival played today, whose lanterns linger
+             * (`festival-afterglow.ts`):
+             *   await __pmdTestApi.markStoryBeat('act2.jirachi-day-4')
+             *   await __pmdTestApi.setStoryClockDay('act2.jirachi-day-4')
+             */
+            setStoryClockDay: (beat: string, day?: string | null) =>
+                this.storyState.setClockDay(beat, day === undefined ? this.serverClock.gameDay() : day, { overwrite: true }),
+            /**
              * The story browser's "Play" for one beat, headless (needs `?dev`):
              * park the real save in the dev slot, write the state just before
              * `beatId` and travel where it plays, so the real scene code plays

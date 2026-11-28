@@ -154,6 +154,9 @@ export interface LanternWaterOptions {
     glowLevel?: () => number;
 }
 
+/** A layer of the place's light: a sky band, or the pond's glow. */
+type LightLayer = Phaser.GameObjects.Shape | Phaser.GameObjects.Image;
+
 /** One built lantern, as the flicker moves it. */
 interface LitLantern {
     seed: number;
@@ -211,23 +214,32 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
                       .setAlpha(0),
               );
     parts.push(...sky);
-    const pondGlow = opts.pond
-        ? scene.add
-              .ellipse(opts.pond.x, opts.pond.y, opts.pond.radiusX * 2, opts.pond.radiusY * 2, LANTERN_LIGHT.pondColor)
-              .setDepth(depth - 1)
-              .setAlpha(0)
-        : undefined;
+    // The pond's light: the glow's soft falloff stretched over the water,
+    // never a flat oval with an edge (a plain ellipse only where there is no
+    // glow texture, a scene double).
+    const pond = opts.pond;
+    const pondGlow: LightLayer | undefined = !pond
+        ? undefined
+        : glowKey
+          ? scene.add
+                .image(pond.x, pond.y, glowKey)
+                .setDisplaySize(pond.radiusX * 2, pond.radiusY * 2)
+                .setTint(LANTERN_LIGHT.pondColor)
+                .setBlendMode(BLEND_ADD)
+                .setDepth(depth - 1)
+                .setAlpha(0)
+          : scene.add.ellipse(pond.x, pond.y, pond.radiusX * 2, pond.radiusY * 2, LANTERN_LIGHT.pondColor).setDepth(depth - 1).setAlpha(0);
     if (pondGlow) parts.push(pondGlow);
 
     /** Each light layer and the alpha it is at with every expected lantern lit. */
-    const lightLayers = (): [Phaser.GameObjects.Shape, number][] => {
+    const lightLayers = (): [LightLayer, number][] => {
         const share = Math.min(1, states.length / expected);
         return [
-            ...sky.map(band => [band, LANTERN_LIGHT.skyAlpha * share] as [Phaser.GameObjects.Shape, number]),
-            ...(pondGlow ? [[pondGlow, LANTERN_LIGHT.pondAlpha * share] as [Phaser.GameObjects.Shape, number]] : []),
+            ...sky.map(band => [band, LANTERN_LIGHT.skyAlpha * share] as [LightLayer, number]),
+            ...(pondGlow ? [[pondGlow, LANTERN_LIGHT.pondAlpha * share] as [LightLayer, number]] : []),
         ];
     };
-    let lightTargets: [Phaser.GameObjects.Shape, number][] = [];
+    let lightTargets: [LightLayer, number][] = [];
     const raiseLight = (settled: boolean): void => {
         lightTargets = lightLayers();
         for (const [layer, alpha] of lightTargets) {

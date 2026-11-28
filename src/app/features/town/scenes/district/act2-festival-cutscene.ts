@@ -10,7 +10,7 @@ import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
-import { setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { LANTERN, setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
@@ -315,7 +315,8 @@ function blankLantern(side: -1 | 1, at: StagePoint, pond: StagePoint): LanternLa
  */
 export function bankLantern(at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
     const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
-    const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + 2) : at.x;
+    // Its paper's half-width off the boards, so it floats beside the pier, never on its edge.
+    const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + LANTERN.radius) : at.x;
     const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
     return { x, y, drift: { x: (x - pond.x) * 0.12, y: 22 + (index % 3) * 6 } };
 }

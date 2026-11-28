@@ -210,14 +210,18 @@ describe('the festival lanterns: settled on the water (the afterglow)', () => {
         expect(bodies.map(obj => [obj.x, obj.y])).toEqual([[2, 30], [18, 24]]);
         for (const body of bodies) expect(body.depth).toBe(3.5);
         // The pond's light one under the lanterns, and nothing over the view.
-        const pond = objects.find(obj => obj.kind === 'ellipse')!;
-        expect(pond.depth).toBe(2.5);
+        // …a soft glow stretched over the water, never a flat ellipse.
+        const pond = objects.find(obj => obj.depth === 2.5)!;
+        expect(pond.kind).toBe('image');
+        expect(pond.args[0]).toBe(LANTERN_ART.glowTexture);
+        expect(pond.blendMode).toBe(BLEND_ADD);
         expect(pond.alpha).toBeCloseTo(0.22);
-        expect(objects.some(obj => obj.kind === 'rectangle')).toBe(false);
+        expect(objects.some(obj => obj.kind === 'rectangle' || obj.kind === 'ellipse')).toBe(false);
         // Only the bob: no drift, no bloom.
         expect(tweens.length).toBe(2);
         for (const tween of tweens) expect(tween['repeat']).toBe(-1);
-        const glows = objects.filter(obj => obj.args[0] === LANTERN_ART.glowTexture);
+        const glows = objects.filter(obj => obj.args[0] === LANTERN_ART.glowTexture && obj !== pond);
+        expect(glows).toHaveLength(2);
         for (const glow of glows) expect(glow.alpha).toBe(LANTERN.glowAlpha);
         water.destroy();
     });
@@ -227,8 +231,9 @@ describe('the festival lanterns: settled on the water (the afterglow)', () => {
         let level = 0.35;
         const water = setLanterns(scene, { reducedMotion: true, sky: false, glowLevel: () => level, pond: { x: 0, y: 0, radiusX: 10, radiusY: 5 } });
         await water.launch([{ x: 0, y: 0 }], { settled: true });
-        const glow = objects.find(obj => obj.args[0] === LANTERN_ART.glowTexture)!;
-        const pond = objects.find(obj => obj.kind === 'ellipse')!;
+        const pond = objects.find(obj => obj.kind === 'image' && obj.depth !== undefined)!;
+        const glow = objects.find(obj => obj.args[0] === LANTERN_ART.glowTexture && obj !== pond)!;
+        expect(pond.alpha).toBeCloseTo(0.22 * 0.35);
         expect(glow.alpha).toBeCloseTo(LANTERN.glowAlpha * 0.35);
         level = 1;
         emit('update', 0, 16);
