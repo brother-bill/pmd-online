@@ -1,0 +1,67 @@
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { AuthFlowHostService } from '../../../../core/services/auth/auth-flow-host.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
+import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
+import { TransferNoticeBannerComponent } from './transfer-notice-banner.component';
+
+/**
+ * The notice banner's one action: the cloud save paused on a refused
+ * session asks the player to sign in again, and its line carries the button
+ * that does it (`TransferNotice.action`). Every other line keeps Dismiss alone.
+ */
+describe('TransferNoticeBannerComponent', () => {
+    async function setup() {
+        const openSignIn = vi.fn(() => Promise.resolve());
+        await TestBed.configureTestingModule({
+            imports: [TransferNoticeBannerComponent],
+            providers: [
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                { provide: AuthFlowHostService, useValue: { openSignIn } },
+                { provide: BrobotTransferService, useValue: { consumeLinkResult: vi.fn() } },
+                { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+            ],
+        }).compileComponents();
+        const notices = TestBed.inject(TransferNoticeService);
+        const fixture = TestBed.createComponent(TransferNoticeBannerComponent);
+        const root: HTMLElement = fixture.nativeElement;
+        const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('button')].map(b => b.textContent?.trim());
+        const button = (label: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label) ?? null;
+        return { notices, fixture, root, buttons, button, openSignIn };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('a line with the sign-in action carries Sign in beside Dismiss, and Sign in opens the dialog', async () => {
+        const { notices, fixture, root, buttons, button, openSignIn } = await setup();
+        notices.show('transfer.sync.paused', undefined, 'sign-in');
+        fixture.detectChanges();
+
+        expect(root.querySelector('[role="status"]')?.textContent).toContain('transfer.sync.paused');
+        expect(buttons()).toEqual(['transfer.banner.signIn', 'transfer.banner.dismiss']);
+        button('transfer.banner.signIn')?.click();
+        expect(openSignIn).toHaveBeenCalledOnce();
+        // The line stays up behind the dialog: the session that resumes the
+        // save takes it down (`SyncService`), and a player who closes the
+        // dialog comes back to the button.
+        expect(notices.notice()?.key).toBe('transfer.sync.paused');
+    });
+
+    it('a line with no action keeps Dismiss alone', async () => {
+        const { notices, fixture, buttons } = await setup();
+        notices.show('transfer.sync.tooLarge');
+        fixture.detectChanges();
+        expect(buttons()).toEqual(['transfer.banner.dismiss']);
+    });
+
+    it('dismissing by key takes down only that line', async () => {
+        const { notices } = await setup();
+        notices.show('transfer.sync.tooLarge');
+        notices.dismiss('transfer.sync.paused');
+        expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
+        notices.dismiss('transfer.sync.tooLarge');
+        expect(notices.notice()).toBeNull();
+    });
+});

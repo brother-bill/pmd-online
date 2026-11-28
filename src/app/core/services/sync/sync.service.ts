@@ -123,6 +123,11 @@ export interface ForeignSaveOffer {
 export const OTHER_ACCOUNT_NOTICE = 'transfer.sync.otherAccount';
 /** The banner line when this account's own save, put aside here earlier, comes back. */
 export const UNPARKED_NOTICE = 'transfer.sync.unparked';
+/**
+ * The banner line when api-time refuses the save with a 401: the session is
+ * over and could not be renewed. It carries the Sign in button.
+ */
+export const CLOUD_SAVE_PAUSED_NOTICE = 'transfer.sync.paused';
 
 /**
  * How one PUT ended: stored, not stored, refused as superseded and the server
@@ -189,6 +194,23 @@ export type SyncOutcome =
  * answer names the account it is about (`accountId`): a GET answered for
  * another account is no answer. Either way this page stops pushing, owes a
  * reconcile, and asks whose session it holds (`sessionNotOurs`).
+ *
+ * ## …and never again into a session api-time has refused
+ *
+ * A save request answered 401 means the session is over: `pmdRoute` already
+ * tried to renew it once and the renewal was refused (production,
+ * 2026-11-28: `current-user` 401, `refresh` 401, then `PUT /pmd/save` 401
+ * with nothing said to the player). The cloud save then PAUSES
+ * (`cloudSavePaused`). No checkpoint sends anything until the auth state
+ * changes (a new account session, or another tab's change), so a dead
+ * session costs one refused request and one refused renewal, not one of
+ * each per checkpoint. The player is told once, through the notice banner,
+ * with a Sign in button. The local save is never touched: it is the source
+ * of truth, and the session the player signs in to reconciles it as every
+ * new session does, so the newer-wins rule (`decideSyncAction`) and the
+ * restore-or-keep question apply as usual and a newer save on the server is
+ * never pushed over. The notice comes down when that session reaches the
+ * server.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncService {
@@ -271,6 +293,14 @@ export class SyncService {
     /** Has this page already told the player its cloud save cannot be read? */
     private unreadableAnnounced = false;
 
+    private readonly _authPaused = signal(false);
+    /**
+     * Is the cloud save paused because api-time refused the session (a save
+     * request answered 401 after the renewal failed)? Nothing is pushed or
+     * pulled until the auth state changes (`sessionChanged`), which lifts it.
+     */
+    readonly cloudSavePaused = this._authPaused.asReadonly();
+
     /**
      * The session a save answer last said was not ours (`sessionNotOurs`):
      * it has already asked whose the cookies are, so a second such answer
@@ -310,6 +340,10 @@ export class SyncService {
      */
     private sessionChanged(): void {
         this.session++;
+        // The auth state changed, so a refusal of the session before it no
+        // longer stands. The notice stays up until this session reaches the
+        // server (`cloudSaveReached`): a change to signed-out resumes nothing.
+        this._authPaused.set(false);
         if (this.offerOpen()) {
             this._conflict.set(null);
             this._foreign.set(null);
@@ -491,7 +525,9 @@ export class SyncService {
      * immediate checkpoints (run end, logout).
      */
     markDirty(): void {
-        if (this.pushTimer) return;
+        // Paused on a refused session: the session that lifts it reconciles
+        // the whole save, so there is nothing to hold a timer for.
+        if (this.pushTimer || this._authPaused()) return;
         const wait = Math.max(0, this.lastPushAt + PUSH_THROTTLE_MS - Date.now());
         this.pushTimer = setTimeout(() => {
             this.pushTimer = null;
@@ -511,7 +547,7 @@ export class SyncService {
      * pushes (fork) or restores immediately.
      */
     async pushSnapshot(): Promise<boolean> {
-        if (this.offerOpen()) return false;
+        if (this.offerOpen() || this._authPaused()) return false;
         // Never mid-preview (Dev tools → Maps → Map browser): the save
         // on disk may be a previewed map's, and it is put back on Return.
         // The checkpoint is held, not dropped: it runs as the preview ends.
@@ -582,7 +618,7 @@ export class SyncService {
         // Another save slot is backed up only by an api-time that keeps slots
         // (`serverKeepsSlots`); until one has said so, it stays on this device.
         if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return 'failed';
-        if (!this.auth.isSignedIn()) return 'failed';
+        if (!this.auth.isSignedIn() || this._authPaused()) return 'failed';
         try {
             let blob: PmdSaveBlob;
             try {
@@ -612,6 +648,12 @@ export class SyncService {
                 { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
             );
             if (res.status !== null && isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
+            // The session is over and its renewal was refused: nothing was
+            // stored, and nothing is sent again until the auth state changes.
+            if (!res.ok && res.refusal === 'signed-out') {
+                this.pauseForAuth(session);
+                return 'failed';
+            }
             if (!res.ok && res.status === 409) {
                 const refusal = res.body;
                 // Sent under another account's cookies: nothing was stored,
@@ -631,6 +673,7 @@ export class SyncService {
             if (stored) {
                 this.lastPushAt = Date.now();
                 this.tooLargeAnnounced = false;
+                this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
                 this.noteSlotEcho(body);
                 // Pokémon the server left out of what it stored, because
@@ -663,6 +706,32 @@ export class SyncService {
         } catch {
             return 'failed';
         }
+    }
+
+    /**
+     * api-time refused a save request with a 401 for `session`, after
+     * `pmdRoute` had tried to renew it once: the session is over. Pause the
+     * cloud save until the auth state changes (`sessionChanged`), drop the
+     * checkpoint waiting on the throttle, and tell the player, with the Sign
+     * in button. A refusal answered after the session moved is about the old
+     * one, and pauses nothing. The local save is not touched.
+     */
+    private pauseForAuth(session: number): void {
+        if (session !== this.session || this._authPaused()) return;
+        this._authPaused.set(true);
+        if (this.pushTimer) {
+            clearTimeout(this.pushTimer);
+            this.pushTimer = null;
+        }
+        this.notices.show(CLOUD_SAVE_PAUSED_NOTICE, undefined, 'sign-in');
+    }
+
+    /**
+     * The cloud save got through again (a reconcile answered, a push landed):
+     * the paused-save line, if it is still up, no longer says anything true.
+     */
+    private cloudSaveReached(): void {
+        if (!this._authPaused()) this.notices.dismiss(CLOUD_SAVE_PAUSED_NOTICE);
     }
 
     /**
@@ -748,6 +817,7 @@ export class SyncService {
      */
     private async pullServerSave(): Promise<ServerSave | null> {
         if (!this.auth.isSignedIn()) return null;
+        const session = this.session;
         try {
             // Slot 1 asks as it always has, with no query; api-time answers
             // slot 1 by default.
@@ -762,7 +832,12 @@ export class SyncService {
                 // no answer: never read as "no save", which would push.
                 { http: this.http, schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.pullTimeoutMs, session: this.auth },
             );
-            if (!res.ok) return null;
+            if (!res.ok) {
+                // Refused as signed out: the same dead session a refused PUT
+                // finds, and the same pause (`pauseForAuth`).
+                if (res.refusal === 'signed-out') this.pauseForAuth(session);
+                return null;
+            }
             const body = res.data as { blob?: unknown };
             // Another account's save (ticket #4061): the cookies moved under
             // this request. No answer, never a save to weigh or adopt.
@@ -976,6 +1051,7 @@ export class SyncService {
             // the pass is not the one it answered for.
             if (answered && session === this.session) {
                 this.reconciledSession = session;
+                this.cloudSaveReached();
                 // The first answered reconcile makes the save this account's
                 // (a guest's is adopted here). Not while a question is open:
                 // the answer decides whose it is, and a reload before then

@@ -16627,7 +16627,8 @@
             "hint": "Link the Twitch account whose brobot Pokémon you want to bring here. Needs a connection."
         },
         "banner": {
-            "dismiss": "Dismiss"
+            "dismiss": "Dismiss",
+            "signIn": "Sign in"
         },
         "sync": {
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
@@ -16639,7 +16640,8 @@
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
-            "unparked": "Welcome back! This device kept your save while another account used it, and it is back now."
+            "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
+            "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud."
         }
     },
     "minecraftLink": {
