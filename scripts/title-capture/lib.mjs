@@ -176,11 +176,11 @@ const ENTRY_BEATS = ['square.pond', 'act1.awakening'];
 export async function openClient(
     browser,
     url,
-    { starter, name, width = 1920, height = 1080, log, initScript, beats = [] },
+    { starter, name, width = 1920, height = 1080, dpr = 1, log, initScript, beats = [] },
 ) {
     const context = await browser.newContext({
         viewport: { width, height },
-        deviceScaleFactor: 1,
+        deviceScaleFactor: dpr,
     });
     await context.addInitScript({ content: VIRTUAL_CLOCK });
     if (initScript) await context.addInitScript(initScript);
