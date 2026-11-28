@@ -145,6 +145,7 @@
     // - --pmd-panel-frame: the panel's soft blue hairline.
     // - --pmd-panel-header-bg / -text: a title row's separate tone, a white
     //   wash over the panel with the title in gold.
+    // - --pmd-panel-text: the body text a panel draws, white.
     //
     // The black panel this replaces (rgba(0, 0, 0, 0.8), the old
     // --hud-panel-bg) is retired: panel-surface-retired.spec.ts fails if the
@@ -159,6 +160,7 @@
     --pmd-panel-frame: rgba(140, 176, 255, 0.45);
     --pmd-panel-header-bg: rgba(255, 255, 255, 0.08);
     --pmd-panel-header-text: var(--pmd-gold);
+    --pmd-panel-text: #ffffff;
     // The 2px frame the main menu, the rhythm game and the notices wear: its
     // width is in the main menu's height budget (ui-scale.config.spec), and
     // its colour is the panel family's hairline.
@@ -233,7 +235,7 @@
     // white over the panel, not a second fill.
     --dhud-header-bg: var(--pmd-panel-header-bg);
     --dhud-header-text: var(--pmd-panel-header-text);
-    --dhud-text: #ffffff;
+    --dhud-text: var(--pmd-panel-text);
     // Secondary text: a level, a meter's key, a teammate's whereabouts.
     --dhud-text-dim: #c6d0e8;
     // Meters (SC 1.4.11: every fill is 3:1 or better against its track).
@@ -636,6 +638,32 @@ app-colosseum-placement {
     color: #fff;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
     line-height: 1.2;
+}
+
+// THE notice and info card: the same panel surface, one copy (owner R71,
+// 2026-11-28: the Trade Post's "How the Post works" card drew in the light
+// scheme and its "Got it" button vanished, "Need to make more consistent
+// with the rest of the UI for notices/info"). ngx-ui's lib-game-popover
+// falls back to --lib-game-menu-bg and then the system Canvas (white) when
+// nothing names its surface, so every popover in the game is named here,
+// and a plain notice in a dialog (the board's pinned notes) wears
+// .pmd-notice-card. White text and the game button's white-on-wash
+// secondary are held to AA on both gradient ends in ui-colours.config.spec.ts.
+// A wearer keeps its own geometry (radius, shadow, width); never re-declare
+// the fill, the text or the frame in a component, and never a light fill:
+// an accent (a pin, a paper-toned edge) says what kind of note it is.
+lib-game-popover {
+    --lib-game-popover-bg: var(--pmd-panel-surface);
+    --lib-game-popover-color: var(--pmd-panel-text);
+    --lib-game-popover-border-color: var(--pmd-panel-frame);
+    --lib-game-popover-border-width: 1px;
+}
+
+.pmd-notice-card {
+    background: var(--pmd-panel-bg);
+    background: var(--pmd-panel-surface);
+    color: var(--pmd-panel-text);
+    border: 1px solid var(--pmd-panel-frame);
 }
 
 // A `libGameBtn` on that panel, or over the stage itself: the button's

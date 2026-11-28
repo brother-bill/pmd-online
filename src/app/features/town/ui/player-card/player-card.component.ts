@@ -292,15 +292,12 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
             }
 
-            /* The game's navy HUD panel (the dungeon HUD's family and
-               lib-game-action-bar's in the home editor): opaque, so a walk-up
-               prompt or a name tag behind the card never reads through its
-               text (owner 2026-11-20). */
+            /* The game's navy panel, opaque, so a walk-up prompt or a name
+               tag behind the card never reads through its text (owner
+               2026-11-20). Its fill, text and frame are every popover's,
+               declared once in styles.scss (R71); only the geometry is the
+               card's own. */
             .player-card {
-                --lib-game-popover-bg: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
-                --lib-game-popover-color: var(--dhud-text, #fff);
-                --lib-game-popover-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
-                --lib-game-popover-border-width: 1px;
                 --lib-game-popover-radius: 0.45em;
                 --lib-game-popover-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
                 --lib-game-popover-font-family: var(--ui-font-family, inherit);
