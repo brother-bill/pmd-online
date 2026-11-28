@@ -245,7 +245,10 @@ test.describe('from the plea-stage save', () => {
         // Capture actual ordinary money (normally0); do not fabricate a positive
         // earning claim. Nonzero money/replay has real RxDB core coverage.
         await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
-        await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
+        // The floor's Skip is the HUD toolbar's, beside Face (R70): the
+        // floating launcher is the beach's alone and never draws on a floor.
+        await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);
+        await clickInPage(page, 'the HUD Skip tutorial button', page.getByRole('toolbar', { name: 'HUD view' }).getByRole('button', { name: 'Skip tutorial', exact: true }));
         const warning = page.getByRole('alertdialog');
         await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
         await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));

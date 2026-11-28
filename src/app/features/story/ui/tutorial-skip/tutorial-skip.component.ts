@@ -1,6 +1,6 @@
 import { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, inject, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,7 +12,14 @@ import { Scenes } from '../../../../shared/enums/scenes';
 
 const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tutorialSkipBack' } as const;
 
-/** Beach has no world HUD. This is its skip-only menu, never a world-menu gate. */
+/**
+ * Beach has no world HUD. This is its skip-only menu, never a world-menu gate.
+ *
+ * It draws on the beach cold open alone. A tutorial floor offers its skip in
+ * the dungeon HUD's toolbar beside Face, its ground menu and its story box
+ * (R70, owner 2026-11-28: this launcher floated bottom-right over the bar,
+ * nearly invisible over a bright floor), and says a failed skip there too.
+ */
 @Component({
     imports: [LibGameButtonDirective],
     selector: 'app-tutorial-skip',
@@ -22,7 +29,7 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
         '(document:keydown)': 'onKey($event)',
     },
     template: `
-        @if (controls.eligible() && !dialogs.hasOpenDialogs()) {
+        @if (onBeach() && controls.eligible() && !dialogs.hasOpenDialogs()) {
             @if (controls.menuOpen()) {
                 <section class="tutorial-menu" [attr.aria-label]="t('story.tutorial.skip.menu')">
                     <h2>{{ t('story.tutorial.skip.menu') }}</h2>
@@ -38,7 +45,7 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
             @if (controls.failed() && !controls.menuOpen()) {
                 <p class="tutorial-skip-failure" role="status">{{ t('story.tutorial.skip.recoveryFailed') }}</p>
             }
-            <button #launcher type="button" libGameBtn variant="secondary" class="tutorial-skip-launcher"
+            <button #launcher type="button" libGameBtn variant="secondary" class="tutorial-skip-launcher pmd-hud-btn"
                 [disabled]="controls.busy()" (click)="request()">
                 {{ t(controls.busy() ? 'story.tutorial.skip.busy' : 'story.tutorial.skip.label') }}
             </button>
@@ -56,8 +63,13 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
             --skip-right: calc((12px + env(safe-area-inset-right)) / var(--ui-scale, 1));
         }
         button, .tutorial-menu { pointer-events: auto; }
+        /* The HUD family's solid resting look (styles.scss .pmd-hud-btn), the
+           toolbar's font: a bare secondary button was a 10% white wash,
+           unreadable over the bright sand (R70). */
         .tutorial-skip-launcher { position: absolute; right: var(--skip-right);
-            bottom: var(--skip-bottom); max-width: calc(100% - 24px); }
+            bottom: var(--skip-bottom); max-width: calc(100% - 24px); min-height: 44px; padding: 4px 12px;
+            font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+            font-size: calc(14px * var(--ui-font-scale, 1)); line-height: 1.2; }
         .tutorial-menu { position: absolute; right: var(--skip-right); bottom: calc(var(--skip-bottom) + 64px); padding: 12px;
             max-width: calc(100% - 24px); max-height: calc(100% - var(--skip-bottom) - 80px); overflow: auto;
             background: var(--pmd-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
@@ -75,6 +87,8 @@ export class TutorialSkipComponent {
     private readonly pad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly scene = inject(SceneService).currentScene;
+    /** The one scene with no world HUD to carry the skip. */
+    protected readonly onBeach = computed(() => this.scene()?.scene.key === Scenes.BeachIntro);
     private readonly skip = viewChild<ElementRef<HTMLButtonElement>>('skip');
     private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
 
@@ -115,7 +129,7 @@ export class TutorialSkipComponent {
     protected request(): void { void this.controls.request(); }
 
     private ownsBeachInput(): boolean {
-        return this.scene()?.scene.key === Scenes.BeachIntro && this.controls.eligible() &&
+        return this.onBeach() && this.controls.eligible() &&
             !this.controls.busy() && !this.dialogs.hasOpenDialogs();
     }
 
