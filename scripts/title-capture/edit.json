@@ -206,90 +206,102 @@
             "runSeconds": 7.2
         },
         "fishing": {
-            "catchSeconds": 2.4
+            "catchSeconds": 2.0,
+            "zoomIn": 2
         },
         "home": {
-            "seconds": 3.6,
+            "seconds": 4,
+            "tier": 2,
             "swatches": [],
-            "pieces": [
+            "settleMs": 9000,
+            "preButtons": [
+                "Zoom in"
+            ],
+            "stillWalk": [
                 {
-                    "id": "flowerpot_pink",
-                    "x": 1,
-                    "y": 1
-                },
-                {
-                    "id": "plant_tall",
-                    "x": 3,
-                    "y": 1
-                },
-                {
-                    "id": "flowerpot_white",
-                    "x": 5,
-                    "y": 1
-                },
-                {
-                    "id": "cottage_fern",
-                    "x": 8,
-                    "y": 1
-                },
-                {
-                    "id": "plant_tall",
-                    "x": 10,
-                    "y": 1
-                },
-                {
-                    "id": "table",
-                    "x": 5,
-                    "y": 3
-                },
-                {
-                    "id": "teaset",
-                    "x": 6,
-                    "y": 3
-                },
-                {
-                    "id": "chair_wood",
-                    "x": 4,
-                    "y": 3
-                },
-                {
-                    "id": "chair_wood",
-                    "x": 8,
-                    "y": 3
-                },
-                {
-                    "id": "bench",
-                    "x": 2,
-                    "y": 5
-                },
-                {
-                    "id": "berry_basket_red",
-                    "x": 8,
-                    "y": 5
-                },
-                {
-                    "id": "lantern_paper",
-                    "x": 1,
-                    "y": 3
-                },
-                {
-                    "id": "extra_succulent",
-                    "x": 10,
-                    "y": 4
-                },
-                {
-                    "id": "cottage_mushroom_stool",
-                    "x": 10,
-                    "y": 6
-                },
-                {
-                    "id": "barrel",
-                    "x": 1,
-                    "y": 6
+                    "key": "ArrowUp",
+                    "ms": 60
                 }
             ],
-            "settleMs": 4000,
-            "$comment": "2026-11-23 (owner: the dungeon-tile wall and repeating floor are ugly): no swatches, so the house's own plank walls and floor; only pieces with shipped models (no floor beds, which stand as seed mounds, no rugs or wall pieces, which are flat)."
+            "stillSteps": [
+                {
+                    "key": "ArrowUp",
+                    "frames": 7
+                },
+                {
+                    "key": "ArrowRight",
+                    "frames": 2
+                },
+                {
+                    "key": "ArrowDown",
+                    "frames": 3
+                }
+            ],
+            "pieces": [
+                {
+                    "id": "stove",
+                    "x": 0,
+                    "y": 1
+                },
+                {
+                    "id": "kitchen_counter",
+                    "x": 2,
+                    "y": 1
+                },
+                {
+                    "id": "dining_table",
+                    "x": 1,
+                    "y": 3
+                },
+                {
+                    "id": "plant_tall",
+                    "x": 4,
+                    "y": 1
+                },
+                {
+                    "id": "fireplace",
+                    "x": 5,
+                    "y": 1
+                },
+                {
+                    "id": "sofa_cozy",
+                    "x": 8,
+                    "y": 3,
+                    "rot": 1
+                },
+                {
+                    "id": "extra_armchair_leather",
+                    "x": 4,
+                    "y": 3,
+                    "rot": 3
+                },
+                {
+                    "id": "wardrobe_closet",
+                    "x": 7,
+                    "y": 1
+                },
+                {
+                    "id": "extra_side_table_lamp",
+                    "x": 9,
+                    "y": 1
+                },
+                {
+                    "id": "bed_double",
+                    "x": 10,
+                    "y": 1
+                },
+                {
+                    "id": "plant_leafy",
+                    "x": 11,
+                    "y": 4
+                }
+            ],
+            "$comment": "2026-11-23 (owner: v8 room ugly, mismatched plants, a floating pot, no bed or kitchen): the tier-2 plank room in three corners along the back wall, kitchen (stove, counter, dining table), hearth (fireplace, armchair, sofa) and bedroom (wardrobe, lamp table, double bed), two plants, warm woods only, every piece an object-layer model on the floor; the player steps in and stands (the 3D room walker runs on real time, so a walk cannot be stepped on film yet).",
+            "walk": [
+                { "key": null, "seconds": 0.5 },
+                { "key": "ArrowLeft", "seconds": 0.55 },
+                { "key": "ArrowRight", "seconds": 1.7 }
+            ]
         },
         "bosses": {
             "lineBefore": "YOU WILL PAY",
@@ -476,82 +488,77 @@
             ]
         },
         "camp3d": {
-            "terrain": "garden",
+            "terrain": "spring",
             "tier": 4,
+            "timeOfDay": "golden",
+            "settleMs": 25000,
             "pieces": [
+                {
+                    "id": "tent",
+                    "x": 9,
+                    "y": 8
+                },
+                {
+                    "id": "iron_lantern",
+                    "x": 8,
+                    "y": 8
+                },
+                {
+                    "id": "campfire",
+                    "x": 3,
+                    "y": 9
+                },
                 {
                     "id": "cottage_log_stool",
                     "x": 5,
                     "y": 9
                 },
                 {
-                    "id": "garden_lantern_post",
+                    "id": "cottage_log_stool",
                     "x": 3,
-                    "y": 7
-                },
-                {
-                    "id": "market_stall",
-                    "x": 5,
                     "y": 11
                 },
                 {
-                    "id": "fountain_stone",
-                    "x": 6,
-                    "y": 7
-                },
-                {
-                    "id": "garden_sunflower",
-                    "x": 7,
-                    "y": 9
-                },
-                {
-                    "id": "bench",
-                    "x": 3,
-                    "y": 12
-                },
-                {
-                    "id": "statue_pikachu",
-                    "x": 7,
-                    "y": 12
-                },
-                {
-                    "id": "garden_bird_bath",
-                    "x": 4,
-                    "y": 6
-                },
-                {
-                    "id": "garden_wheelbarrow",
-                    "x": 6,
-                    "y": 13
-                },
-                {
-                    "id": "well",
-                    "x": 4,
-                    "y": 4
-                },
-                {
-                    "id": "hammock",
-                    "x": 6,
-                    "y": 4
+                    "id": "logs_small",
+                    "x": 1,
+                    "y": 8
                 }
             ],
-            "settleMs": 25000,
             "preButtons": [
-                "Zoom out"
-            ],
-            "filmButtons": [
+                "Zoom out",
                 "Turn camera right"
             ],
-            "leadSeconds": 0.5,
-            "betweenSeconds": 2.0,
-            "tailSeconds": 1.0,
+            "filmButtons": [],
             "walker": [
-                230,
-                450
+                250,
+                606
             ],
-            "timeOfDay": "day",
-            "starterGarden": true,
-            "$comment": "2026-11-23 (owner: no 2D art among the 3D pieces, a flattering camp): every piece is an object-layer row with a shipped model (no rugs or floor beds, which draw as flat decals), the starter garden planted in bloom, the Garden camp by day."
+            "stillWalker": [
+                318,
+                516
+            ],
+            "stillAngles": {
+                "$comment": "preview-stills.mjs camp --angles: the view turned one stop so the pond and its falls stand clear of the house, the walker stepped to that side of the yard.",
+                "pond": {
+                    "buttons": [
+                        "Turn camera right"
+                    ],
+                    "walker": [
+                        396,
+                        466
+                    ]
+                }
+            },
+            "leadSeconds": 0.3,
+            "walk": [
+                {
+                    "key": "ArrowRight",
+                    "seconds": 1.9
+                }
+            ],
+            "tailSeconds": 0.2,
+            "$comment": "2026-11-23 (owner: v8 Garden camp ugly, cluttered, pieces unrelated): the Spring camp at golden hour, bare but for one log campsite (tent, fire ring, two log stools, a log pile, a lantern), every piece an object-layer model, the door left clear; the player strolls across the clearing in front of the tent.",
+            "takePickups": true
         },
         "colosseum": {
             "bout": 8,

@@ -397,9 +397,11 @@ export class Sprite {
  * frame rate. Drawn into a canvas so a frame swap is one drawImage.
  */
 export class Clip {
-    constructor(parent, film, { dir, fps = 30, frames, w = 1920, h = 1080, cls = 'clip' }) {
+    constructor(parent, film, { dir, fps = 30, frames, w = 1920, h = 1080, cls = 'clip', ext = 'jpg' }) {
         this.film = film;
         this.dir = dir;
+        /** `png` for a cut-out layer (`cast-matte.mjs`): frames with transparency, so each is drawn on a cleared canvas. */
+        this.ext = ext;
         this.fps = fps;
         this.frames = frames;
         this.canvas = el('canvas', cls, parent);
@@ -414,7 +416,7 @@ export class Clip {
         const i = clamp(Math.floor(ct * this.fps), 0, this.frames - 1);
         if (i === this.last) return;
         this.last = i;
-        const url = `${this.dir}/${String(i + 1).padStart(5, '0')}.jpg`;
+        const url = `${this.dir}/${String(i + 1).padStart(5, '0')}.${this.ext}`;
         // Uncached: a decoded 1080p frame is ~8 MB, it is drawn once (the
         // canvas keeps it while the frame repeats), and a cache of them
         // grew a worker by gigabytes over a long cut.
@@ -423,7 +425,9 @@ export class Clip {
                 const img = new Image();
                 img.onload = () =>
                     img.decode().catch(() => {}).then(() => {
+                        if (this.ext !== 'jpg') this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
                         this.ctx.drawImage(img, 0, 0, this.canvas.width, this.canvas.height);
+                        this.onframe?.(img);
                         img.src = '';
                         ok();
                     });

@@ -218,7 +218,10 @@ async function clips() {
             writeFileSync(stamp, sig);
         }
         const frames = readdirSync(dir).filter(x => x.endsWith('.jpg')).length;
-        out[name] = { dir: `/cache/clips/${name}`, frames, fps: 30 };
+        // `cast-matte.mjs`'s cut-outs of this clip's Pokémon, while they are of this very capture.
+        const castStamp = join(CACHE_DIR, 'clips', `${name}-cast`, '.source');
+        const cast = existsSync(castStamp) && readFileSync(castStamp, 'utf-8') === sig;
+        out[name] = { dir: `/cache/clips/${name}`, frames, fps: 30, ...(cast ? { cast: true } : {}) };
         console.log(`  clip ${name}: ${frames} frames`);
     }
     return out;
@@ -299,7 +302,20 @@ async function main() {
     const items = (await pool(ITEMS, 8, async t => ((await fetchTo(`item/${t}.None.png`)) ? t : null))).filter(Boolean);
 
     console.log('square v5');
-    const v5 = await fetchTo(`${SQUARE_V5}/square-v5.json`, { json: true, optional: true });
+    // The contract is authored in the repo (src/testing/fixtures/square-v5.json)
+    // and uploaded to the CDN with a deploy, so between deploys the repo's is
+    // the square the game on main draws. The film takes the repo's whenever
+    // the two differ; its sheets still come from the CDN (a sheet the repo's
+    // contract names that is not there yet fails below, by name).
+    const cdnV5 = await fetchTo(`${SQUARE_V5}/square-v5.json`, { json: true, optional: true });
+    const repoV5File = join(APP_DIR, 'src', 'testing', 'fixtures', 'square-v5.json');
+    const repoV5 = existsSync(repoV5File) ? JSON.parse(readFileSync(repoV5File, 'utf-8')) : null;
+    const sameContract = repoV5 && cdnV5 && JSON.stringify(repoV5) === JSON.stringify(cdnV5);
+    const v5 = repoV5 ?? cdnV5;
+    if (repoV5 && !sameContract) {
+        const changed = cdnV5 ? Object.keys({ ...repoV5, ...cdnV5 }).filter(k => JSON.stringify(repoV5[k]) !== JSON.stringify(cdnV5[k])) : ['(no contract on the CDN)'];
+        console.log(`  the repo's contract differs from the CDN's (${changed.join(', ')}): using the repo's`);
+    }
     if (v5) {
         const files = [
             ...Object.values(v5.layers ?? {}),

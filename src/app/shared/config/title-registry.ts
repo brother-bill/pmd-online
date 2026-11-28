@@ -30,7 +30,7 @@ import { INTRO_BGM, musicTrackPath } from './music-registry';
  * nothing for the build that is live, and the deploy is the switch. The `?v=`
  * query stays; it is harmless and keeps one path shape.
  */
-export const TITLE_INTRO_VIDEO = 'video/title-intro-2026-10-27.1.mp4';
+export const TITLE_INTRO_VIDEO = 'video/title-intro-2026-11-27.1.mp4';
 
 /**
  * The film's length and its song — a contract, not a tuning knob, which is
@@ -63,9 +63,16 @@ export const TITLE_INTRO_SECONDS = 19;
  * one keyframe per title loop). 2026-10-27: the Rescue Team DX songs — the
  * intro re-mixed with the DX intro, the title loop re-rendered to the DX
  * title song's length (`TITLE_SCREEN_LOOP_FRAMES`).
+ *
+ * 2026-11-27 (owner-approved): both re-shot on the current game. The intro
+ * is `v-town-v9`: the town, the 3D camp, the café, the dungeon count, the
+ * three legendaries ("Pokémon from every generation"), a party on a dungeon
+ * floor ("Play with your friends"), Stadium Rave and Whiscash Pond, on the
+ * same song and 19.0 s. The title loop is `v-town-v6-title`, the same
+ * night and length on the current square.
  */
-export const TITLE_FILM_CUT = 'v-town-v5';
-export const TITLE_SCREEN_FILM_CUT = 'v-town-v5-title';
+export const TITLE_FILM_CUT = 'v-town-v9';
+export const TITLE_SCREEN_FILM_CUT = 'v-town-v6-title';
 
 /** The intro song's path under the CDN root — `INTRO_BGM`, resolved the way MusicService resolves it. */
 export function titleIntroSongPath(): string {
@@ -84,7 +91,7 @@ export function titleIntroSongPath(): string {
  * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
  * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-10-27.1';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-11-27.1';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {
@@ -110,9 +117,9 @@ export function titleIntroVideoPath(): string {
  * Same cache-busting rule as the intro: bump the version with every upload,
  * and (since 2026-10-27) name the new keys after it, beside the old ones.
  */
-export const TITLE_SCREEN_VIDEO = 'video/title-screen-2026-10-27.1.mp4';
-export const TITLE_SCREEN_POSTER = 'video/title-screen-2026-10-27.1.jpg';
-export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-27.1';
+export const TITLE_SCREEN_VIDEO = 'video/title-screen-2026-11-27.1.mp4';
+export const TITLE_SCREEN_POSTER = 'video/title-screen-2026-11-27.1.jpg';
+export const TITLE_SCREEN_VIDEO_VERSION = '2026-11-27.1';
 export const TITLE_SCREEN_POSTER_KEY = 'titleScreenPoster';
 
 /**

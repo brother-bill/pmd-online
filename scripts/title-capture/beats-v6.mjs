@@ -19,7 +19,7 @@
  * in 3D.
  */
 
-import { openClient, setHudHidden, sleep, startFilm, until, waitForSquare } from './lib.mjs';
+import { openClient, placePieces, setHudHidden, sleep, startFilm, until, waitForSquare, walkOnFilm } from './lib.mjs';
 
 /** The video preset a player with a GPU gets from Auto. */
 const HIGH_GRAPHICS = `localStorage.setItem('pmd:graphics', JSON.stringify({ v: 1, mode: 'high' }));`;
@@ -77,21 +77,25 @@ export function v6Beats({ EDIT, FPS, log }) {
         // Decorate from the yard walks in and opens the editor on the Yard.
         await page.keyboard.press('f');
         await until(page, () => window.__pmdTestApi.homeEditor.state().open && window.__pmdTestApi.homeEditor.state().roomId === 'yard', { label: 'the yard editor', timeout: 60_000 });
-        for (const p of shot.pieces) {
-            const ok = await page.evaluate(async ([id, x, y]) => {
-                const e = window.__pmdTestApi.homeEditor;
-                e.select(id);
-                e.cursor(x, y);
-                return e.place();
-            }, [p.id, p.x, p.y]);
-            if (!ok) log(`   camp3d: could not place ${p.id} at ${p.x},${p.y}`);
-            await sleep(150);
-        }
+        await placePieces(page, shot.pieces, log, 'camp3d');
         await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
         await sleep(2500);
         // The starter garden's beds are planted in bloom (a bed placed from
         // the editor is a seed mound until the server clock grows it).
         if (shot.starterGarden) log(`   camp3d: starter garden ${JSON.stringify(await page.evaluate(() => window.__pmdTestApi.plantStarterGarden())).slice(0, 200)}`);
+        // A tidied camp: the map's pickups (a log, a leaf bundle) light up
+        // whenever the player is near one, so they are gathered first.
+        if (shot.takePickups) {
+            const ids = await page.evaluate(() => (window.__pmdTestApi.campPickups() ?? []).map(p => p.id));
+            for (const id of ids) {
+                await page.evaluate(i => void window.__pmdTestApi.takeCampPickup(i), id);
+                for (let i = 0; i < 4; i++) {
+                    await sleep(500);
+                    await page.keyboard.press('Enter');
+                }
+            }
+            log(`   camp3d: took ${ids.join(', ')}; left ${JSON.stringify(await page.evaluate(() => (window.__pmdTestApi.campPickups() ?? []).map(p => p.id)))}`);
+        }
         await page.evaluate(() => localStorage.setItem('pmd:camp-renderer-v2', '3d'));
         await page.reload({ waitUntil: 'load' });
         await until(page, () => !!window.__pmdTestApi, { label: 'test api', timeout: 90_000 });
@@ -116,12 +120,16 @@ export function v6Beats({ EDIT, FPS, log }) {
             return { counts: s.counts, camera: s.camera, stop: s.stop, dist: s.dist, timeOfDay: s.timeOfDay, base: window.__pmdTestApi.plotBase(), me: window.__pmdTestApi.playerPos() };
         });
         log(`   camp3d: ${JSON.stringify({ counts: { pieces: st.counts.pieces, models: st.counts.models }, camera: st.camera, base: st.base, me: st.me }).slice(0, 1500)}`);
+        // A still for the owner's preview (preview-stills.mjs): the staged camp, no film.
+        if (shot.stillOnly) return { page, notes: { staged: st } };
         const film = await startFilm(page, { fps: FPS });
         await film.seconds(shot.leadSeconds ?? 0.5);
         for (const name of shot.filmButtons ?? []) {
             await pressViewButton(page, name);
             await film.seconds(shot.betweenSeconds ?? 1.5);
         }
+        // Someone is playing (owner 2026-11-23): the player walks a short path through the take.
+        if (shot.walk) await walkOnFilm(page, film, shot.walk);
         await film.seconds(shot.tailSeconds ?? 1.5);
         return { film, page, notes: { staged: st } };
     }

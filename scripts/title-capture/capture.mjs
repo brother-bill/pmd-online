@@ -43,7 +43,7 @@ const EDIT = JSON.parse(readFileSync(join(HERE, 'edit.json'), 'utf8'));
 const FPS = EDIT.fps;
 const OUT = resolve(opt('out', join(TOP_APP_DIR, 'local-assets', 'video')));
 const CAPTURE = join(OUT, 'capture');
-const APP_BUILD = resolve(opt('app', join(APP_DIR, '..', '..', 'dist', 'apps', 'pmd-online-e2e', 'browser')));
+const APP_BUILD = resolve(opt('app', join(APP_DIR, 'dist', 'apps', 'pmd-online-e2e', 'browser')));
 const RETAKES = Number(opt('retakes', '2'));
 const HEADED = argv.includes('--headed');
 

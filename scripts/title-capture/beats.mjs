@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { nextFrames, openClient, setHudHidden, sleep, startFilm, until } from './lib.mjs';
+import { nextFrames, openClient, setHudHidden, sleep, startFilm, until, walkOnFilm } from './lib.mjs';
 
 export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3 }) {
     const boot = (browser, url, extra = {}) =>
@@ -427,9 +427,38 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
         // 2026-11-23: "cut too abruptly to another fishing camera scene"), so
         // the view is opened and left to settle on the real clock, and the
         // film starts on the resting dock camera.
+        // The lake's sky follows the server clock in New York time, so an evening capture came out at night:
+        // the clock is pinned to early afternoon there, whenever the film is shot.
+        const nyHours = (() => {
+            const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                .format(new Date())
+                .split(':')
+                .map(Number);
+            return h + m / 60;
+        })();
+        await page.evaluate(offsetMs => window.__pmdTestApi.serverClock({ offsetMs, trusted: true }), Math.round((13 - nyHours) * 3_600_000));
         await page.evaluate(() => window.__pmdTestApi.openHubStation('pond'));
         await until(page, () => !!window.__pmdTestApi.fishingState?.(), { label: 'the pond', timeout: 60_000 });
         await sleep(12_000);
+        // Owner 2026-11-27 ("the quality seems low, and on the right edge a
+        // dialog pops up"): the shot was a 1.5x crop of the full view, with
+        // the reel's panel sliding in at its edge. So the lake is filmed
+        // clean, with the pond's bar, log, tools and reel panel off (the
+        // bite's "!" and the catch's leap are drawn in the lake itself), and
+        // the lake's own camera does the zoom, at full resolution.
+        for (let i = 0; i < (EDIT.shots.fishing.zoomIn ?? 0); i++) {
+            await page.getByRole('button', { name: /zoom in/i }).first().click();
+            await sleep(350);
+        }
+        await page.evaluate(() => {
+            const tag = document.createElement('style');
+            tag.id = 'title-capture-clean-lake';
+            tag.textContent =
+                'app-pond-overlay * { visibility: hidden !important; } app-pond-overlay canvas { visibility: visible !important; } app-pond-overlay .bar { display: none !important; }';
+            document.head.appendChild(tag);
+        });
+        await sleep(1500);
+        await page.evaluate(() => window.__pmdTestApi.fishingAutoReel(true));
         const film = await startFilm(page, { fps: FPS });
         await film.seconds(0.8);
         await page.evaluate(() => window.__pmdTestApi.castFishing());
@@ -438,7 +467,18 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
             throw new Error(`no bite in 40s of game time (state ${JSON.stringify(st)})`);
         }
         await film.seconds(0.5);
+        const strikeFrame = film.count;
         await page.evaluate(() => window.__pmdTestApi.fishingPress());
+        // The reference controller reels it in, ON FILM (owner 2026-11-27: "it seems to stutter when reeling in,
+        // like we skipped ahead": `settle` steps without shooting, so the reel was a hole in the clip and the
+        // water jumped across it). The film runs on through the landing and its leap.
+        let landed = false;
+        for (let i = 0; i < 30 * FPS && !landed; i++) {
+            await film.frames(1);
+            landed = await page.evaluate(() => ['landed', 'missed'].includes(window.__pmdTestApi.fishingState().phase));
+        }
+        console.log(`[fishing] strike at film frame ${strikeFrame}, landed at ${film.count}`);
+        console.log(`[fishing] reel ended: ${await page.evaluate(() => window.__pmdTestApi.fishingState().phase)} (settled ${landed})`);
         await film.seconds(EDIT.shots.fishing.catchSeconds);
         return { film, page };
     }
@@ -456,64 +496,23 @@ export function singlePlayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat = 3
      */
     async function home({ browser, url }) {
         const shot = EDIT.shots.home;
-        const { page } = await boot(browser, url);
-        // Swatches go into the bag FIRST: the bag has a cap, and the first
-        // take added the furniture first and silently lost both swatches.
-        await page.evaluate(async ({ pieces, swatches }) => {
-            await window.__pmdTestApi.setHomeTier(2);
-            for (const id of swatches) await window.__pmdTestApi.addToBag(id, 1);
-            for (const id of pieces) await window.__pmdTestApi.addToBag(id, 1);
-        }, { pieces: [...new Set(shot.pieces.map(p => p.id))], swatches: shot.swatches });
-        await setHudHidden(page, true);
-        await page.evaluate(() => window.__pmdTestApi.openPlot());
-        await until(page, () => window.__pmdTestApi.currentScene() === 'PlotScene', { label: 'the plot', timeout: 60_000 });
-        await sleep(2000);
-        await page.evaluate(() => window.__pmdTestApi.homeEditor.open());
-        await sleep(600);
-        await page.evaluate(() => window.__pmdTestApi.homeEditor.inside(true));
-        await sleep(300);
-        for (const id of shot.swatches) {
-            const ok = await page.evaluate(s => window.__pmdTestApi.homeEditor.swatch(s), id);
-            if (!ok) throw new Error(`the editor refused swatch ${id} — is it in the bag, and is the interior selected?`);
-            await sleep(300);
+        // Staged as the owner's preview still is (preview-stills.mjs): the
+        // room dressed in the editor, entered in 3D at the High preset.
+        const { stageRoom } = await import('./preview-stills.mjs');
+        const { page } = await stageRoom(browser, url, shot, log);
+        // A walked take starts at the door (stageRoom hides the "[E] Leave" prompt) and walks in on the film's
+        // own clock; a standing take steps off the door first, in real time.
+        for (const step of shot.walk ? [] : shot.stillWalk ?? [{ key: 'ArrowUp', ms: shot.stepInMs ?? 650 }]) {
+            await page.keyboard.down(step.key);
+            await sleep(step.ms);
+            await page.keyboard.up(step.key);
         }
-        for (const piece of shot.pieces) {
-            const placed = await page.evaluate(
-                async ([id, x, y]) => {
-                    const e = window.__pmdTestApi.homeEditor;
-                    e.select(id);
-                    e.cursor(x, y);
-                    return e.place();
-                },
-                [piece.id, piece.x, piece.y],
-            );
-            if (!placed) log(`   home: could not place ${piece.id} at ${piece.x},${piece.y}`);
-            await sleep(120);
-        }
-        const skin = await page.evaluate(() => {
-            const st = window.__pmdTestApi.homeEditor.state();
-            return { roomId: st.roomId, wallpaper: st.wallpaper?.sheet ?? st.wallpaper, floor: st.floor?.sheet ?? st.floor, placed: st.placed.length };
-        });
-        log(`   home: ${JSON.stringify(skin)}`);
-        await page.evaluate(() => window.__pmdTestApi.homeEditor.close());
-        await sleep(600);
-        let inside = false;
-        for (let i = 0; i < 20 && !inside; i++) {
-            inside = await page.evaluate(() => window.__pmdTestApi.openPlotHouse());
-            if (!inside) await sleep(500);
-        }
-        if (!inside) throw new Error('never got inside the house');
-        // The interior redraws when the animated swatches' sheet strips land
-        // from the CDN, which on a cold profile is seconds after the walls
-        // first paint: give them time before the camera rolls.
-        await sleep(shot.settleMs ?? 6000);
-        // Two steps off the door, so the "[E] Leave" prompt is not in frame.
-        await page.keyboard.down('ArrowUp');
-        await sleep(shot.stepInMs ?? 650);
-        await page.keyboard.up('ArrowUp');
         await sleep(800);
         const film = await startFilm(page, { fps: FPS });
-        await film.seconds(shot.seconds);
+        // `walk` is honored, but the 3D room's walker moves on real time, not the film clock (a held key crosses
+        // the floor in a few film frames), so edit.json leaves it out until the game steps that walker by game time.
+        if (shot.walk) await walkOnFilm(page, film, shot.walk);
+        else await film.seconds(shot.seconds);
         return { film, page };
     }
 

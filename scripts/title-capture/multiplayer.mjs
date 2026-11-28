@@ -82,7 +82,7 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat }) {
         const s = await page.evaluate(() => {
             const api = window.__pmdTestApi;
             const st = api.dungeonState();
-            return { ready: api.playerPromptReady(), me: st.player?.position, moves: st.player?.moves, foes: st.enemies ?? [] };
+            return { ready: api.playerPromptReady(), me: st.player?.position, moves: st.player?.moves, foes: st.enemies ?? [], allies: st.allies ?? [] };
         });
         if (!s.ready || !s.me) return [];
         if (s.foes.length === 0) {
@@ -91,7 +91,19 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat }) {
         }
         const dist = f => Math.max(Math.abs(f.x - s.me.x), Math.abs(f.y - s.me.y));
         const foe = [...s.foes].sort((a, b) => dist(a) - dist(b))[0];
-        const keys = ARROW[`${Math.sign(foe.x - s.me.x)},${Math.sign(foe.y - s.me.y)}`] ?? [];
+        // Step at the foe, or round a teammate standing in the way: walking
+        // into one is refused every turn ("… is in the way"), and the leader
+        // stuttered on the spot for the whole take (owner 2026-11-27).
+        const taken = new Set([...s.allies, ...s.foes].map(e => `${e.x},${e.y}`));
+        const dx = Math.sign(foe.x - s.me.x);
+        const dy = Math.sign(foe.y - s.me.y);
+        const ways = [[dx, dy], ...(dx && dy ? [[dx, 0], [0, dy]] : dx ? [[dx, 1], [dx, -1]] : [[1, dy], [-1, dy]])];
+        const way = dist(foe) <= 1 ? [dx, dy] : ways.find(([x, y]) => !taken.has(`${s.me.x + x},${s.me.y + y}`));
+        if (!way) {
+            await page.evaluate(() => window.__pmdTestApi.waitTurn());
+            return [];
+        }
+        const keys = ARROW[`${way[0]},${way[1]}`] ?? [];
         for (const k of keys) await page.keyboard.down(k);
         return keys.map(k => async () => {
             await page.keyboard.up(k);
@@ -246,6 +258,9 @@ export function multiplayerBeats({ EDIT, FPS, CAPTURE, opt, log, maxOffBeat }) {
         }
         if (!skip.has('dungeon')) {
             await setHudHidden(cam.page, true);
+            // A clear floor: the seeded fog washed the whole shot pale.
+            for (const c of clients) await c.page.evaluate(() => window.__pmdTestApi.clearWeather?.());
+            await sleep(1500);
             await frameFight(cam.page, shot.dungeon.zoom);
             film = await startFilm(cam.page, { fps: FPS, companions });
             await partyFight(film, clients, shot.dungeon.seconds);
