@@ -76,7 +76,9 @@ test('the sitemap keeps every URL of the hand-written seed', async () => {
     const result = await buildSite({ outDir, sitemapSeed: seed });
     assert.deepEqual(result.problems, []);
     const locs = readSitemapLocs(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'));
-    assert.deepEqual(locs, ['https://pmd-online.com/', 'https://pmd-online.com/status.html', 'https://pmd-online.com/wiki/contents/']);
+    // The seed's URLs first, then the generated pages (whichever page modules have landed).
+    assert.deepEqual(locs.slice(0, 2), ['https://pmd-online.com/', 'https://pmd-online.com/status.html']);
+    assert.ok(locs.includes('https://pmd-online.com/wiki/contents/'));
 });
 
 test('modules are found by reading the folder, in name order', async () => {
@@ -125,7 +127,7 @@ test('main: 0 and a summary on a pass, 1 with no build, 2 on a bad argument', as
     const err = sink();
     const outDir = build();
     assert.equal(await main(['--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
-    assert.match(out.text(), /\[site-pages\] .*: 1 page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
+    assert.match(out.text(), /\[site-pages\] .*: \d+ page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
     assert.equal(await main(['--dist', tmp()], { out: out.stream, err: err.stream }), 1);
     assert.match(err.text(), /no build at .* run ng build first/);
     assert.equal(await main(['--nope'], { out: out.stream, err: err.stream }), 2);
