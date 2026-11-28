@@ -73,6 +73,7 @@ import type {
 import { getDojoBout, getDojoRuleset } from '../../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../../shared/config/dojo/dojo.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
+import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { previewLevelSync } from '../../../dungeon/lib/dojo/level-sync';
 import {
     YARD_OPENING_BEAT,
@@ -104,6 +105,14 @@ import { ServerClock } from '../../../../core/services/clock/server-clock.servic
  * the way home (the two roads PMDO drew west and north are closed with log
  * piles, `guild-grounds-pois.ts`).
  */
+/** A café arrival scene's next line, refused because its visit has left the map. */
+class CafeSceneInterrupted extends Error {
+    constructor() {
+        super('the café scene\'s visit left the map');
+        this.name = 'CafeSceneInterrupted';
+    }
+}
+
 export class GuildGroundsScene extends DistrictScene {
     private readonly groundsClock = inject(TownLightingService);
     private readonly colosseumGate = inject(ColosseumGateService);
@@ -312,77 +321,129 @@ export class GuildGroundsScene extends DistrictScene {
         return this.lamps?.report() ?? null;
     }
 
+    /** The café's arrival scenes (`playArrivalStory`): the story browser waits for them. */
+    protected override raisesArrivalStory(): boolean {
+        return true;
+    }
+
     /**
      * Arriving here is a story moment: `hub-enter` at this district (doc 35
-     * §2.1). Nothing plays on arrival — the one beat the registry homes on
-     * this district waits for the Play Yard's table — so the answer is only
-     * held for `openPlayYard`.
+     * §2.1). The answer is held for `openPlayYard` (the registry homes
+     * `square.yard` here, and Munchlax opens it at the yard's table), and two
+     * beats DO play on arrival: Act 2's café visitor (doc 68 §2.4) and Act 3's
+     * Soul Dew coming home to the café (doc 70 A3-3c). The director hands one
+     * beat per moment, so an arrival is at most one of the three.
      */
     private raiseArrivalMoment(): void {
         this.arrivalBeat = this.raiseStoryMoment({
             kind: 'hub-enter',
             where: this.descriptor.key,
         });
-        // The one beat that DOES play on arrival: Act 2's café visitor
-        // (doc 68 §2.4). The director hands one beat per moment, so an
-        // arrival handed the café is never the yard's.
-        void this.arrivalBeat.then(due => (due?.beat.id === CAFE_VISITOR_BEAT ? this.playCafeVisitorBeat(due) : undefined));
-        // …and Act 3's Soul Dew coming home to the café (doc 70 A3-3c).
-        void this.arrivalBeat.then(due => (due?.beat.id === SOUL_DEW_BEAT ? this.playSoulDewBeat(due) : undefined));
+        void this.playArrivalStory(this.arrivalBeat, async due => {
+            if (due?.beat.id === CAFE_VISITOR_BEAT) await this.playCafeVisitorBeat(due);
+            else if (due?.beat.id === SOUL_DEW_BEAT) await this.playSoulDewBeat(due);
+        }).catch(this.crashReports.reportRejection('guild-grounds/arrival'));
+    }
+
+    /**
+     * What a café arrival scene needs to know it was told: whether this
+     * visit still owns the map, and a `say` that refuses once it does not,
+     * so a scene the visit left mid-way stops at its next line instead of
+     * telling the rest over whatever map came next.
+     */
+    private cafeSceneGuard(): { owned: () => boolean; say: (lines: (string | StoryLine)[]) => Promise<StoryTextResult> } {
+        const owned = this.visitOwned();
+        return {
+            owned,
+            say: lines => (owned() ? this.sayStory(lines) : Promise.reject(new CafeSceneInterrupted())),
+        };
+    }
+
+    /**
+     * A café arrival scene that did not reach its last line on this visit:
+     * said once (a warning, deduplicated like any degradation), and its beat
+     * left unplayed, so it is due on the next arrival rather than marked
+     * played unseen, or lost without a word (R80).
+     */
+    private cafeSceneInterrupted(where: string, chapter: string, when: string): void {
+        this.crashReports.captureDegradation(where, `${chapter} did not finish ${when}; its beat stays unplayed`, {
+            scene: this.scene.key,
+        });
     }
 
     /** A3-3c at Spinda's door (`act3-soul-dew-cutscene.ts`). */
     private async playSoulDewBeat(due: DueStoryBeat): Promise<void> {
+        const where = 'guild-grounds/soul-dew';
+        const guard = this.cafeSceneGuard();
         try {
             const script = await this.buildStoryScript();
-            if (!script || !this.scene.isActive()) return;
+            if (!script) return this.cafeSceneInterrupted(where, 'A3-3c', 'with no story cast to tell it');
+            if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
             const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
             const latiasHome = home === 'stay' || home === 'come' ? home : null;
-            await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
-                playSoulDew(
+            const told = await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], async () => {
+                await playSoulDew(
                     {
                         scene: this,
                         director: this.sceneDirector!,
                         script,
                         speciesName: species => this.storyState.speciesName(species),
-                        say: lines => this.sayStory(lines),
+                        say: guard.say,
                         cafeAt: () => this.stationAt(CAFE_STATION),
                         restoreCamera: () => this.restoreCameraFollow(),
                     },
                     { latiasHome },
-                ),
-            );
+                );
+                return true;
+            });
+            if (told !== true) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
+            if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before the map was left');
             await this.recordStoryBeat(due, SOUL_DEW_BEAT);
         } catch (error) {
-            this.crashReports.reportRejection('guild-grounds/soul-dew')(error);
+            if (error instanceof CafeSceneInterrupted) this.cafeSceneInterrupted(where, 'A3-3c', 'before the map was left');
+            else this.crashReports.reportRejection(where)(error);
         }
     }
 
-    /** A2-2a at Spinda's door (`act2-cafe-cutscene.ts`). */
+    /**
+     * A2-2a at Spinda's door (`act2-cafe-cutscene.ts`). Recorded only once
+     * told to its last line on this visit: a scene that never started (the
+     * visit ended first) or was left mid-way is reported and stays due, where
+     * it used to be marked played unseen, or to hang on a map that had gone
+     * and come back on the next arrival without a word (R80).
+     */
     private async playCafeVisitorBeat(due: DueStoryBeat): Promise<void> {
+        const where = 'guild-grounds/cafe-visitor';
+        const guard = this.cafeSceneGuard();
         try {
             const script = await this.buildStoryScript();
-            if (!script || !this.scene.isActive()) return;
-            await this.runStoryScene(
+            if (!script) return this.cafeSceneInterrupted(where, 'A2-2a', 'with no story cast to tell it');
+            if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A2-2a', 'before it started');
+            const told = await this.runStoryScene(
                 script,
                 [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () =>
-                    playCafeVisitor({
+                async () => {
+                    await playCafeVisitor({
                         scene: this,
                         director: this.sceneDirector!,
                         stage: this.sceneStage!,
                         script,
                         speciesName: species => this.storyState.speciesName(species),
-                        say: lines => this.sayStory(lines),
+                        say: guard.say,
                         cafeAt: () => this.stationAt(CAFE_STATION),
                         cafeTableAt: () => this.cafeTableAt(),
                         restoreCamera: () => this.restoreCameraFollow(),
-                    }),
+                    });
+                    return true;
+                },
                 cafeVisitorAnimations(),
             );
+            if (told !== true) return this.cafeSceneInterrupted(where, 'A2-2a', 'before it started');
+            if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A2-2a', 'before the map was left');
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
-            this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
+            if (error instanceof CafeSceneInterrupted) this.cafeSceneInterrupted(where, 'A2-2a', 'before the map was left');
+            else this.crashReports.reportRejection(where)(error);
         }
     }
 

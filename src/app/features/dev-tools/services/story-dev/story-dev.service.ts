@@ -24,6 +24,7 @@ import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.
 import {
     STORY_BEAT_DEV_INFO,
     buildDialogCatalog,
+    prettyId,
     questChain,
     storyBeatEffects,
     storyPointRows,
@@ -114,6 +115,8 @@ export interface StoryDevChangeReport {
 interface Travel {
     label: string;
     go: () => Promise<boolean>;
+    /** The banner's line once it landed (a travel with no write before it). */
+    arrival?: () => ArrivalExpectation | null;
 }
 
 interface ApplyOptions {
@@ -146,6 +149,8 @@ interface LiveScene {
     floorLiveForDebug?: (floor?: number) => boolean;
     /** `BaseScene.rebuildDebugScene`: restart this scene and resolve once the new visit's `onCreate` has settled. */
     rebuildDebugScene?: () => Promise<void>;
+    /** `DistrictScene.arrivalStoryForDebug`: the arrival moment answered and its scene over; the beat it was handed. */
+    arrivalStoryForDebug?: () => { settled: boolean; beat: string | null };
 }
 
 /** Who the dev slot's team is: the real save's leader, nature and Partner when it has them. */
@@ -285,6 +290,8 @@ export class StoryDevService {
 
     /** Set by `cancel()`; read by every bounded wait. Reset when an action begins. */
     private cancelled = false;
+    /** The arrival scene the last `waitForControl` sat through (a beat id), or null. */
+    private arrivalScene: string | null = null;
     private ticker: ReturnType<typeof setInterval> | null = null;
     /** The last jump asked for, for `retry()`. */
     private lastJump: (() => Promise<StoryDevRefusal | null>) | null = null;
@@ -635,7 +642,9 @@ export class StoryDevService {
         try {
             const arrived = await travel.go();
             if (this.cancelled) return this.ended(travel.label, 'cancelled');
-            return arrived ? null : this.ended(travel.label, 'travel');
+            if (!arrived) return this.ended(travel.label, 'travel');
+            this._arrival.set(travel.arrival?.() ?? null);
+            return null;
         } catch (error) {
             this.crashReports.reportRejection('story-dev/travel')(error);
             return this.ended(travel.label, 'failed');
@@ -919,6 +928,17 @@ export class StoryDevService {
     openStationIn(scene: MapPreviewSceneKey, key: string): Promise<StoryDevRefusal | null> {
         return this.travelOnly({
             label: `Opening the ${key} station`,
+            // The map's arrival scene played before the station opened: said,
+            // so a scene the save still owes reads as the save's, not the
+            // station's (R80, Spinda's café on every Guild Grounds row).
+            arrival: () => {
+                const beat = this.arrivalScene;
+                if (!beat) return null;
+                return {
+                    canFire: true,
+                    text: `${this.beatName(beat)} (${beat}) is due on this save, so it played on arrival before the ${key} station opened. Mark it played on the Flags tab to skip it.`,
+                };
+            },
             go: async () => {
                 if (!(await this.enterScene(scene))) return false;
                 if (!(await this.waitForControl())) return false;
@@ -1056,12 +1076,51 @@ export class StoryDevService {
         return this.scenes.getCurrentScene() as unknown as LiveScene | undefined;
     }
 
-    /** The walker is standing and free: no cutscene, no lock, no dialog. */
+    /**
+     * The walker is standing and free: no cutscene, no lock, no dialog, and
+     * the map's arrival story settled (`DistrictScene.arrivalStoryForDebug`).
+     *
+     * The arrival is part of it because the walker is free from a map's first
+     * frame while its arrival moment is still being asked: a station opened
+     * in that gap went under, or over, the scene the arrival then started,
+     * and cut it short (R80: Spinda's café, A2-2a, on every Guild Grounds
+     * station row). A scene the arrival is playing holds the bound open, since
+     * it lasts as long as the reader takes; the strip says which scene it is,
+     * and Cancel still ends the wait.
+     */
     private waitForControl(): Promise<boolean> {
-        return this.waitFor(() => {
+        this.arrivalScene = null;
+        const label = this._progress()?.label;
+        const playing = (): string | null => {
             const scene = this.currentScene();
-            return !!scene?.player && !scene.player.inputLocked && !scene.cutsceneActive && !this.dialogs.hasOpenDialogs();
-        });
+            const arrival = scene?.arrivalStoryForDebug?.();
+            return arrival && !arrival.settled && arrival.beat && scene?.cutsceneActive ? arrival.beat : null;
+        };
+        return this.waitFor(
+            () => {
+                const scene = this.currentScene();
+                const beat = playing();
+                if (beat && beat !== this.arrivalScene) {
+                    this.arrivalScene = beat;
+                    if (label) this.progressTo(`${label}, after ${this.beatName(beat)}: due on this save, it plays on arrival first`, 'travelling');
+                }
+                return (
+                    !!scene?.player &&
+                    !scene.player.inputLocked &&
+                    !scene.cutsceneActive &&
+                    !this.dialogs.hasOpenDialogs() &&
+                    scene.arrivalStoryForDebug?.().settled !== false
+                );
+            },
+            SCENE_WAIT_MS,
+            () => playing() !== null,
+        );
+    }
+
+    /** "A2-2a A legendary customer", or the id prettied when the catalog has no row. */
+    private beatName(beat: string): string {
+        const info = STORY_BEAT_DEV_INFO[beat];
+        return info ? `${info.chapter} ${info.title}` : prettyId(beat);
     }
 
     /** True once `work` settles within `ms`; false at the bound (the work is left to finish on its own). */
@@ -1077,12 +1136,14 @@ export class StoryDevService {
         }
     }
 
-    private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS): Promise<boolean> {
-        const until = Date.now() + ms;
+    /** True once `test` passes within `ms`; while `hold` is true the bound starts over. */
+    private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS, hold?: () => boolean): Promise<boolean> {
+        let until = Date.now() + ms;
         while (Date.now() < until) {
             if (test()) return true;
             if (this.cancelled) return false;
             await new Promise(resolve => setTimeout(resolve, POLL_MS));
+            if (hold?.()) until = Date.now() + ms;
         }
         return test();
     }
