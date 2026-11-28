@@ -151,6 +151,28 @@ for (const square of CASES) {
             expect(opensGate(square, gate), fmt(gate)).toBe(true);
         });
 
+        // A1-2's flash puts the team at the gate, and the walk after it ends on
+        // the gate road: a little way into the square, level with the gate,
+        // where each was asked to stand. Before, it walked 120 px south of the
+        // gate, off the road into the open south-east corner.
+        it('A1-2: Team Alakazam walk in from the gate and stop on the gate road, from every arrival', async () => {
+            const gate = squareGate(square);
+            for (const arrival of square.arrivals) {
+                const { cast } = await playOnSquare(square, arrival, ctx => playTeamAlakazamIntro(ctx as unknown as TeamAlakazamContext));
+                expect(cast.map(actor => actor.species).sort()).toEqual(['Alakazam', 'Charizard', 'Tyranitar']);
+                for (const actor of cast) {
+                    const walk = actor.walks.at(-1)!;
+                    const end = walk.legs.at(-1) ?? walk.from;
+                    const where = `player at ${fmt(arrival)}: ${actor.species} stopped at ${fmt(end)}`;
+                    expect(near(end, walk.asked), `${where}, asked ${fmt(walk.asked)}`).toBe(true);
+                    expect(onGround(squareGrid(square), end), where).toBe(true);
+                    expect(Math.abs(end.y - gate.y), where).toBeLessThanOrEqual(16);
+                    expect(gate.x - end.x, where).toBeGreaterThan(0);
+                    expect(gate.x - end.x, where).toBeLessThanOrEqual(120);
+                }
+            }
+        });
+
         const walkIns: Record<string, (ctx: Record<string, unknown>) => Promise<unknown>> = {
             'A2-0b': ctx => playTeamAlakazamAgain(ctx as unknown as Act2SquareContext),
             'A3-0b': ctx => playRefrain(ctx as unknown as Act2SquareContext),

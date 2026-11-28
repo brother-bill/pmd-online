@@ -95,6 +95,27 @@ export function teamAlakazamAnimations(): CutsceneAnimationDecl {
 }
 
 /**
+ * Where the leader stops after the flash, off "the gate" (`waypoint('gate')`):
+ * on the gate road, a little way into the square, level with the gate.
+ *
+ * Owner R8, point 163. The gate waypoint used to be its own mark 48 px west
+ * and 120 px north of the gate's posts, so a walk 120 px south of it ended
+ * on the road 48 px inside the posts. Since the waypoint moved into the
+ * strip Set Out opens on (`storyGatePoint`), the same 120 px took the team
+ * off the road into the open south-east corner of the square. The strip's
+ * center is 12 px east of the posts on the live square, so 60 px west is
+ * 48 px inside them again, on the strip's own row of the road. The fallback
+ * square has no strip (the waypoint is the gate station) and a narrower
+ * road: 120 px south of it was a wall, so nobody walked, and level with the
+ * gate holds the whole team on the road.
+ * `hub-cutscene-ground.spec.ts` holds all three to the road on both squares.
+ */
+export const TEAM_ALAKAZAM_ROAD_STOP = { dx: -60, dy: 0 } as const;
+
+/** Charizard and Tyranitar's stops either side of the leader's, a step behind him. */
+export const TEAM_ALAKAZAM_FLANK = { dx: 44, dy: -6 } as const;
+
+/**
  * Doc 15 A1-2 `alakazam-intro`: after Tiny Woods falls, the region's famous
  * gold-rank team appears in the square. The townsfolk reacting is what
  * sells the celebrity (a starstruck clerk names them so the player knows
@@ -162,9 +183,9 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     // The team walks into the square — flankers keep pace while the
     // walk-and-talk lands (talking over un-awaited walks)
     ctx.playSting();
-    const square = ctx.waypoint('gate', 0, 120);
-    void muscle?.walkTo({ x: square.x - 44, y: square.y - 6 });
-    void anchor?.walkTo({ x: square.x + 44, y: square.y - 6 });
+    const square = ctx.waypoint('gate', TEAM_ALAKAZAM_ROAD_STOP.dx, TEAM_ALAKAZAM_ROAD_STOP.dy);
+    void muscle?.walkTo({ x: square.x - TEAM_ALAKAZAM_FLANK.dx, y: square.y + TEAM_ALAKAZAM_FLANK.dy });
+    void anchor?.walkTo({ x: square.x + TEAM_ALAKAZAM_FLANK.dx, y: square.y + TEAM_ALAKAZAM_FLANK.dy });
     const leaderWalk = leader.walkTo(square);
     await ctx.say([
         alakazam('story.act1.alakazam.walk.1'),
