@@ -26,6 +26,7 @@ import {
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import { TalkStaging, stageActorTalkBody } from '../../../../shared/lib/cutscene-stage/talk-staging';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../lib/story-script';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
@@ -419,6 +420,21 @@ export class BeachIntroScene extends BaseScene {
             fadeActor: (actor, ms) =>
                 { if (alive()) void this.tweens.add({ targets: [actor.sprite, actor.shadow], alpha: 0, duration: ms }); },
         };
+        // The speaker turns to whoever they talk to (`talk-staging.ts`, owner R2).
+        const talk = new TalkStaging({
+            bodies: () => stage.liveActors().map(actor => stageActorTalkBody(actor)),
+            speaker: () => narrative.currentSpeaker(),
+            hero: () => ({ who: 'hero', species: script.cast.hero.species }),
+        });
+        const stopTalk = this.onFrame('update', () => {
+            try {
+                talk.step();
+            } catch (error) {
+                // Presentation only: a fault stops the turning, never the scene, and is reported once.
+                stopTalk();
+                this.crashReports.reportRejection('beach-intro/talk-staging')(error);
+            }
+        });
         try {
             let pair: BeachPair | null = null;
             if (awoken) {
@@ -440,6 +456,8 @@ export class BeachIntroScene extends BaseScene {
             await leaveBeach(ctx, { pair, parent: plea.parent }, plea.choice);
             return plea.choice;
         } finally {
+            stopTalk();
+            talk.end();
             stage.destroyAll();
             if (this.stage === stage) this.stage = undefined;
         }

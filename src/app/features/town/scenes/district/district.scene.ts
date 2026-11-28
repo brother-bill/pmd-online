@@ -38,6 +38,7 @@ import { StorySayService } from '../../../story/services/story-say.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
+import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -64,6 +65,9 @@ import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene
 import type { DirectorEmote } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
+import { TalkStaging, spriteTalkBody, stageActorTalkBody } from '../../../../shared/lib/cutscene-stage/talk-staging';
+import type { TalkBody } from '../../../../shared/lib/cutscene-stage/talk-staging';
+import { TalkFraming } from './talk-framing';
 import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
@@ -282,6 +286,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private releaseAppearance?: () => void;
 
     protected readonly musicService = inject(MusicService);
+    protected readonly placeSound = inject(AmbienceService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
     private readonly debugTools = inject(DEV_TOOLS);
@@ -602,6 +607,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
+     * Claim the place's ambient bed (`AmbienceService.play`) before the
+     * district's music starts, when it has one: the music is then the bed's
+     * (`placeMusic()`) from the first note. Nothing by default, and no await
+     * either, so every other district's music starts exactly when it did.
+     */
+    protected beforeDistrictMusic(): Promise<void> | void {}
+
+    /**
      * Run the loader mid-`create` for a descriptor resolved too late to ride
      * `preload`, and settle when its assets are actually in the cache.
      *
@@ -823,7 +836,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.releaseViewportFit = undefined;
             this.baseWorldZoom = this.descriptor.zoom;
             this.cameras.main.setZoom(this.baseWorldZoom);
-            this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+            // A place whose ambient bed is up (the Landing's sea, once heard)
+            // plays the bed's music instead of its own track, so the hook
+            // claims it first rather than crossfading over the theme later.
+            const claiming = this.beforeDistrictMusic();
+            if (claiming) {
+                await claiming;
+                if (!alive()) return;
+            }
+            this.musicService.play(this.placeSound.placeMusic() ?? this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
 
             const json = this.mapJson();
             if (!json) {
@@ -2205,9 +2226,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.nearestTarget = nearest?.key ?? null;
         // A player card up hides the prompt: it would draw under the card's
-        // text (owner 2026-11-20, '[E] Milotic' behind the card). What is in
-        // reach is still worked out, so it comes back the frame the card goes.
-        if (nearest && !this.playerCard.isOpen()) {
+        // text (owner 2026-11-20, '[E] Milotic' behind the card). So does a
+        // cutscene, which owns input: its cast can stand where the walker
+        // arrived, and the hall's induction (R84) played under "[E] To Guild
+        // Grounds" because the team comes in on the door. What is in reach
+        // is still worked out, so it comes back the frame either goes (and
+        // a screen reader hears the way out then, not over the scene).
+        if (nearest && !this.playerCard.isOpen() && !this.cutsceneActive) {
             this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {
@@ -3297,6 +3322,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.sceneStage = stage;
         const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
             this.sceneStage === stage && this.sceneDirector === director;
+        // Speakers face whoever they talk to, and stay clear of the box
+        // (`talk-staging.ts`, owner R2/R3); scripts' own turns win.
+        const framing = new TalkFraming(() => this.cameras?.main ?? null, () => this.game.canvas ?? null, this.effectiveReducedMotion);
+        const talk = new TalkStaging({
+            bodies: () => this.talkBodies(stage, script),
+            speaker: () => this.storySay.currentSpeaker(),
+            hero: () => ({ who: 'hero', species: script.cast.hero.species }),
+            onLine: (speaker, addressee) => framing.line(speaker, addressee),
+        });
+        const stopTalk = this.onFrame('update', () => {
+            if (!ownsVisit()) return;
+            try {
+                talk.step();
+                framing.step();
+            } catch (error) {
+                // Presentation only: a fault stops the turning, never the scene, and is reported once.
+                stopTalk();
+                this.crashReports.reportRejection('district/talk-staging')(error);
+            }
+        });
         this.cutsceneActive = true;
         player.inputLocked = true;
         // A scene stages its OWN cast, on the same chairs the tables' sitters
@@ -3345,6 +3390,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // not start its callback on a replacement visit's stage/player.
             return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
+            stopTalk();
+            framing.clear();
+            if (ownsVisit()) talk.end();
             stage.destroyAll();
             director.clearStripes();
             if (ownsVisit()) {
@@ -3359,6 +3407,41 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.restoreCameraFollow();
             }
         }
+    }
+
+    /**
+     * Everyone on this map a story line can be said by (`talk-staging.ts`):
+     * the stage's actors, the walker as the hero, and every station keeper,
+     * who is turned back to the counter when the scene ends.
+     */
+    protected talkBodies(stage: CutsceneStage, script: StoryScript): TalkBody[] {
+        const bodies = stage.liveActors().map(actor => stageActorTalkBody(actor));
+        const walker = this.player;
+        if (walker?.sprite) {
+            bodies.push(spriteTalkBody({
+                sprite: walker.sprite,
+                species: script.cast.hero.species,
+                dexNo: script.cast.hero.dexNo,
+                who: 'hero',
+                facing: () => walker.direction,
+                turn: direction => walker.face(direction),
+                busy: () => walker.driver?.posed ?? false,
+            }));
+        }
+        for (const station of this.districtStations()) {
+            const npc = this.stationNpcs.get(station.key);
+            const driver = npc?.driver;
+            if (!npc || !driver || !station.npcName) continue;
+            bodies.push(spriteTalkBody({
+                sprite: npc.sprite,
+                species: station.npcName,
+                facing: () => driver.facing,
+                turn: direction => driver.setIdle(direction),
+                busy: () => driver.posed || this.tweens.isTweening(npc.sprite),
+                persistent: true,
+            }));
+        }
+        return bodies;
     }
 
     /**

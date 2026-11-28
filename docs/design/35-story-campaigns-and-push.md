@@ -437,8 +437,9 @@ transitions to `Scenes.Plot` (with HubWorld registered for district exits and
 party follow). This grants the tier-0 starter tent and stamps `square.plot`,
 opening the west road using its existing gate. PlotScene stages the recorded
 partner's welcome after the map fades in: the partner walks to the map's east
-exit, points toward town, and the pair agree to explore the world and recover
-the hero's memories. Successful dialogue records `home.arrival`.
+exit, points toward town, and sets out the plan (explore the world, recover
+the hero's memories), which the hero, unsure, goes along with (doc 15, "The
+home welcome"). Successful dialogue records `home.arrival`.
 
 Until the tutorial handoff lands, Persian's existing `square.plot` grant also
 transitions to the plot. Old saves without a grant retain Persian's scene and

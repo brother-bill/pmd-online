@@ -110,6 +110,16 @@ export async function playLugiaOutro(ctx: LugiaCutsceneContext): Promise<void> {
     await director.flashWhite(1);
     music.play(STORY_BGM.heartwarming, { fadeInMs: 1200 });
     await ctx.healGraypatch(3000);
+
+    // ─── 7. What it was, and what comes next (#5072 R45) ───
+    // Lugia, awake and seeing color again, names the graypatch (the act's
+    // first use of the word) and sends the team on to the other Keepers.
+    await ctx.say([
+        lugia('story.act1.lugia.healed.1'),
+        lugia('story.act1.lugia.healed.2'),
+        lugia('story.act1.lugia.healed.3'),
+        lugia('story.act1.lugia.healed.4'),
+    ]);
     await ctx.say([script.partner('story.act1.lugia.aftermath.6')]);
 
     // Quiet reward — no comedy chest in a grief scene (doc 13 §12 rule 7)

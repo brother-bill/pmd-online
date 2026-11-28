@@ -208,7 +208,7 @@ async function readLine(page: Page, line: string, speaker?: { name: string; dex:
 }
 
 test('Lugia is defeated through combat, explains the gray sea and completes Act1', async ({ game }) => {
-    // Two floor builds (the gate's floor, then the arena), twelve story lines
+    // Two floor builds (the gate's floor, then the arena), sixteen story lines
     // each read through the real box with its portrait checked byte for byte,
     // a real fight and the three-second heal: 43s on the operator's box, past
     // 90s on the CI runner, which runs about twice as slow (run 39111310747).
@@ -324,15 +324,17 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     }
     await nativeTimeline?.owner.evaluate(owner => owner.mark('aftermath5-accepted'))
         .catch(error => timelineErrors.push('aftermath5 mark: ' + String(error)));
-    // The actual 3-second heal precedes this Partner line. The anonymous
+    // The actual 3-second heal precedes Lugia's first healed line. The anonymous
     // graypatch Rectangle has no honest alpha census; retain rendered evidence.
     await expect(page.locator('app-story-text-dialog .story-line-sizer'))
-        .toHaveAttribute('data-text', plainStoryText(COPY.aftermath['6']));
-    await nativeTimeline?.owner.evaluate(owner => { owner.mark('Partner6-visible'); owner.stop(); })
-        .catch(error => timelineErrors.push('Partner6 mark: ' + String(error)));
+        .toHaveAttribute('data-text', plainStoryText(COPY.healed['1']));
+    await nativeTimeline?.owner.evaluate(owner => { owner.mark('healed1-visible'); owner.stop(); })
+        .catch(error => timelineErrors.push('healed1 mark: ' + String(error)));
     await test.info().attach('Lugia healed sea', {
         body: await page.screenshot(), contentType: 'image/png',
     });
+    // Lugia names the graypatch and points at the other Keepers (#5072 R45).
+    for (const key of ['1', '2', '3', '4'] as const) await readLine(page, COPY.healed[key], lugia);
     const beforeReward = await money(page);
     await readLine(page, COPY.aftermath['6'], partner);
     await expect(page.locator('app-story-text-dialog .story-line-sizer'))

@@ -70,7 +70,15 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
             dexNo: 249,
             name: 'Lugia',
             emotion: 'Angry',
+            species: 'Lugia',
         });
+    });
+
+    it('speakers say who they are on stage, for talk staging: the species, and the cast id of the pair', () => {
+        const script = new StoryScript(translator({}), cast);
+        expect(script.hero('story.x.1').speaker).toEqual(expect.objectContaining({ who: 'hero', species: cast.hero.species }));
+        expect(script.partner('story.x.1').speaker).toEqual(expect.objectContaining({ who: 'partner', species: cast.partner.species }));
+        expect(script.as({ species: 'Lugia', dexNo: 249, name: 'Lugia' })('story.x.1').speaker).not.toHaveProperty('who');
     });
 
     it('a shiny cast member speaks with the shiny face', () => {
@@ -81,7 +89,7 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
         const script = new StoryScript(translator({}), shiny);
         expect(script.hero('story.x.1').speaker?.variant).toEqual({ shiny: true });
         expect(script.partner('story.x.1', 'Happy').speaker).toEqual({
-            dexNo: 25, name: 'Pikachu', emotion: 'Happy', variant: { shiny: true },
+            dexNo: 25, name: 'Pikachu', emotion: 'Happy', variant: { shiny: true }, species: 'Pikachu', who: 'partner',
         });
         expect(new StoryScript(translator({}), cast).hero('story.x.1').speaker).not.toHaveProperty('variant');
     });

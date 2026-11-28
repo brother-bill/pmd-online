@@ -81,6 +81,14 @@ import {
     yardOpeningAnimations,
 } from '../hub-world/yard-opening-cutscene';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
+import type { StoryScript } from '../../../story/lib/story-script';
+import { guildTourHandOffData, readGuildTourHandOff, type GuildTourHandOff } from './guild-tour-handoff';
+import {
+    GUILD_TOUR_DEX_NOS,
+    playGroundsTour,
+    type GroundsTourPlace,
+    type GuildTourContext,
+} from './guild-tour-cutscene';
 
 /**
  * The Guild Grounds — the town's north district (doc 32 §2–§4, H2).
@@ -152,9 +160,16 @@ export class GuildGroundsScene extends DistrictScene {
      * yard's own table.
      */
     private arrivalBeat: Promise<DueStoryBeat | null> = Promise.resolve(null);
+    /** A1-4's town tour this arrival carries from the square (R84), taken by `onDistrictReady`. */
+    private arrivalTour: GuildTourHandOff | null = null;
 
     constructor() {
         super(NORTH_DESCRIPTOR);
+    }
+
+    protected override onInit(data?: object): void {
+        super.onInit(data);
+        this.arrivalTour = readGuildTourHandOff(data, 'grounds');
     }
 
     protected override onDistrictPreload(): void {
@@ -236,6 +251,8 @@ export class GuildGroundsScene extends DistrictScene {
 
     protected override async onDistrictReady(): Promise<void> {
         const visit = districtArtVisit(this);
+        const tour = this.arrivalTour;
+        this.arrivalTour = null;
         // The column of light the south road out plays (doc 30 §3.3, A5).
         this.installColumnChannel();
         this.mountChatter(this.stationChatterHost(), text =>
@@ -275,7 +292,82 @@ export class GuildGroundsScene extends DistrictScene {
         // fade-in on them would trade a visible delay for a lawn.
         void this.createSetDressing();
 
-        this.raiseArrivalMoment();
+        // The tour is this arrival's story: nothing else is offered over it.
+        if (tour) void this.continueGuildTour();
+        else this.raiseArrivalMoment();
+    }
+
+    // ─── A1-4's town tour, the Guild Grounds' leg (R84) ───
+
+    /**
+     * Ampharos's word on the café, the dojo, the Colosseum and the Play
+     * Yard, then the tree-hut door (`guild-tour-cutscene.ts`), and on into
+     * the hall, where the induction plays and the beat is recorded. Told or
+     * not (no cast, a failure, reported), the tour ends in the hall, as long
+     * as this visit is still the player's; nothing is recorded here.
+     */
+    protected async continueGuildTour(): Promise<void> {
+        const visit = this.debugLifecycleVisit;
+        const alive = () => visit === this.debugLifecycleVisit && this.scene.isActive();
+        try {
+            const script = await this.buildStoryScript();
+            if (script && alive()) {
+                const open = await this.tourPlacesOpen();
+                if (alive()) {
+                    await this.runStoryScene(
+                        script,
+                        [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                        () => playGroundsTour(this.guildTourContext(script), place => open[place]),
+                    );
+                }
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('guild-grounds/guild-tour')(error);
+        }
+        if (!alive()) return;
+        // The camera stays on the door rather than drifting back to the walker under the curtain.
+        this.cameras.main.stopFollow();
+        if (this.player) this.player.inputLocked = true;
+        await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', this.scene.key));
+    }
+
+    /** Which of the tour's places are open: each by its own gate, as its door reads it. */
+    private async tourPlacesOpen(): Promise<Record<GroundsTourPlace, boolean>> {
+        const [cafe, dojo, yard] = await Promise.all([
+            this.isCafeOpen(),
+            this.isDojoUnlocked(),
+            this.featureGates.isRemembered('yard'),
+        ]);
+        // The arena is the dojo's, and only once the Colosseum has launched.
+        return { cafe, dojo, colosseum: dojo && this.colosseumGate.open(), yard };
+    }
+
+    /** What the tour needs from this map, inside `runStoryScene`. */
+    private guildTourContext(script: StoryScript): GuildTourContext {
+        return {
+            scene: this,
+            director: this.sceneDirector!,
+            script,
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            reducedMotion: () => this.effectiveReducedMotion(),
+            placeAt: key => this.tourPlaceAt(key),
+            onward: () => this.tourPlaceAt('guildhall'),
+        };
+    }
+
+    /**
+     * Where a tour stop is: the station as mounted, else its row's point on
+     * the map, so a place with no station up yet (the Colosseum's gate before
+     * the arena launches) is still looked at where it will stand.
+     */
+    private tourPlaceAt(key: string): MapPoint | null {
+        const live = this.stationAt(key);
+        if (live) return live;
+        const row = NORTH_STATIONS.find(station => station.key === key);
+        if (!row) return null;
+        const anchor = this.map.anchors.get(row.anchor);
+        return anchor ? { x: anchor.x, y: anchor.y } : { x: row.x, y: row.y };
     }
 
     /**
@@ -375,30 +467,15 @@ export class GuildGroundsScene extends DistrictScene {
                         speciesName: species => this.storyState.speciesName(species),
                         say: lines => this.sayStory(lines),
                         cafeAt: () => this.stationAt(CAFE_STATION),
-                        cafeTableAt: () => this.cafeTableAt(),
+                        setPlayerVisible: visible => this.setPlayerVisible(visible),
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
-                cafeVisitorAnimations(),
+                cafeVisitorAnimations(script),
             );
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
         }
-    }
-
-    /**
-     * The café's lawn table nearest its door: one of the picnic ground's two
-     * `stump_table` points, which `createSetDressing` also dresses as the
-     * café's seating. Where A2-2a seats Latias.
-     */
-    private cafeTableAt(): MapPoint | null {
-        const door = this.stationAt(CAFE_STATION);
-        const tables = this.map.stations.filter(station => station.name === 'stump_table');
-        if (!door || tables.length === 0) return null;
-        const nearest = tables.reduce((best, table) =>
-            Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
-        );
-        return { x: nearest.x, y: nearest.y };
     }
 
     // ─── the stations (doc 32 §3) ───

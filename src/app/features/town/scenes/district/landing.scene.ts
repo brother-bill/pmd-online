@@ -24,7 +24,6 @@ import { belowTextureKey } from '../../../../core/scenes/district-kit/district-d
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FishingService } from '../../../fishing/services/fishing.service';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
-import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
@@ -112,7 +111,6 @@ export class LandingScene extends DistrictScene {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly battleSfx = inject(BattleSfxService);
-    private readonly ambience = inject(AmbienceService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly sheetLoader = inject(SheetLoaderService);
     /** A festival bubble's words, for a screen reader (`bubbleOver`). */
@@ -236,8 +234,6 @@ export class LandingScene extends DistrictScene {
         // would trade a visible delay for a ripple.
         void this.createSea();
         void this.createSetDressing();
-        // The sea's sound, once its scene has played (owner R21 point 33).
-        void this.startSeaBed();
         // A festival played today still has its lanterns on the water.
         void this.mountFestivalAfterglow();
         // …and the arrival's story moment, whose one beat here (the pond's
@@ -285,8 +281,10 @@ export class LandingScene extends DistrictScene {
             const seaSound = due.beat.id === SEA_SOUND_BEAT;
             const play = seaSound ? playSeaSound : playSaltlight;
             // A2-0a opens on "Waves come in, and go out… You can hear them":
-            // the bed swells in with that line and stays for the visit.
-            if (seaSound) this.ambience.play('landing-sea');
+            // the bed swells in with that line and stays for the visit, the
+            // sea's own track (`AMBIENCE_BGM.landingSea`) taking over from
+            // the harbor theme with it.
+            if (seaSound) this.placeSound.play('landing-sea');
             await this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
                 play({ ...this.act2LandingContext(script), playNightTheme: undefined, restoreTheme: undefined }),
             );
@@ -413,7 +411,8 @@ export class LandingScene extends DistrictScene {
             reducedMotion: () => this.effectiveReducedMotion(),
             restoreCamera: () => this.restoreCameraFollow(),
             playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500, crossfadeMs: 900 }),
-            restoreTheme: () => this.musicService.crossfadeTo(this.descriptor.bgm, 1200),
+            // Back to the place's sound: the sea's track once it is heard, not the harbor theme under it.
+            restoreTheme: () => this.musicService.crossfadeTo(this.placeSound.placeMusic() ?? this.descriptor.bgm, 1200),
             fadeOut: ms => this.fadeOut(ms),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             faceStation: (key, toward) => {
@@ -603,17 +602,20 @@ export class LandingScene extends DistrictScene {
 
     /**
      * The sea's bed (`AmbienceService`, owner R21 point 33), on every visit
-     * from the one where A2-0a played; that scene starts it itself. The
-     * shutdown lets it go.
+     * from the one where A2-0a played; that scene starts it itself. It is
+     * the Landing's sound from then on: the generated wash under the owner's
+     * sea track, claimed before the district's music so the sea's track is
+     * the first note and the harbor theme never starts. The shutdown lets it
+     * go.
      */
-    private async startSeaBed(): Promise<void> {
+    protected override async beforeDistrictMusic(): Promise<void> {
         let heard: boolean;
         try {
             heard = await this.storyState.hasBeat(SEA_SOUND_BEAT);
         } catch {
             return; // an unreadable save keeps the old, quiet Landing
         }
-        if (heard && this.scene.isActive()) this.ambience.play('landing-sea');
+        if (heard && this.scene.isActive()) this.placeSound.play('landing-sea');
     }
 
     /**
@@ -863,7 +865,8 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
-        this.ambience.stop('landing-sea');
+        // The next scene plays its own track: no handing the harbor theme back on the way out.
+        this.placeSound.stop('landing-sea', { handBackMusic: false });
         this.sea?.destroy();
         this.sea = undefined;
         this.ambientNpcs?.destroy();

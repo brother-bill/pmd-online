@@ -147,6 +147,18 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     camera.fadeIn(900, 0, 0, 0);
     await director.wait(1400);
 
+    // The way in (#5072 R41): the evening first, and a quiet that sounds a
+    // little like it is listening, before anything comes out of a pocket.
+    await ctx.say([
+        script.partner('story.act1.bell.intro.1'),
+        script.partner('story.act1.bell.intro.2'),
+    ]);
+    partner?.face('left');
+    await director.wait(400);
+    await ctx.say([script.partner('story.act1.bell.intro.3')]);
+    partner?.face('down');
+    await director.wait(500);
+
     // The bell comes out. No art (a load error or the timeout) leaves the
     // hill without it; the lines that name it still say it.
     const bell = (await ctx.bellArt)

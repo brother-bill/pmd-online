@@ -32,7 +32,7 @@ const BODIES = [
     'playVignetteBell',
     'playCharter',
     'playPlotGrant',
-    'playGuildInduction',
+    'startGuildTour',
 ] as const;
 
 function makeScene(
@@ -258,7 +258,7 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
         expect(bodies).toEqual([]);
     });
 
-    it('plays the induction through the director once A1-3 has played', async () => {
+    it('starts the town tour once A1-3 has played, and records nothing at the desk (R84)', async () => {
         const { scene, director, marked, bodies, crashReports } = makeScene({
             held: ['act1.awakening', 'act1.tutorial', 'act1.alakazam-sighting'],
         });
@@ -267,9 +267,13 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
 
         expect(crashReports.reported).toEqual([]);
 
-        expect(bodies).toEqual(['playGuildInduction']);
-        expect(director.playedIds()).toEqual(['act1.guild-induction']);
+        // The director handed the induction to the desk; the hall records it
+        // once it has played there (`guild-tour.spec.ts`).
+        expect(director.moments).toEqual([{ kind: 'station', where: 'guild' }]);
+        expect(bodies).toEqual(['startGuildTour']);
+        expect(director.playedIds()).toEqual([]);
         expect(marked).toEqual([]);
+        expect(scene['featureGates'].refresh).not.toHaveBeenCalled();
     });
 
     it('hands over the chat badge through the director once the charter has played', async () => {

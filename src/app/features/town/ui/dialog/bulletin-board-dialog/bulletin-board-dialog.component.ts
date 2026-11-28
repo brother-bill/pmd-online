@@ -1321,18 +1321,26 @@ export class BulletinBoardDialogComponent {
             // an existing anchor and never calls cast(), which may backfill one.
             const document = await collections.pmdProfile.findOne('main').exec();
             if (!owns() || !document) return;
-            const partnerId = document.toJSON().partnerRosterId;
+            const { partnerRosterId: partnerId, heroRosterId: heroId } = document.toJSON();
             if (!partnerId) return;
             const roster = await this.save.getRoster();
             if (!owns()) return;
             const partner = roster.find(entry => entry.id === partnerId);
             if (!partner) return;
-            const speaker = { dexNo: partner.dexNo, name: this.storyState.speciesName(partner.species) };
+            // The hero's one line is said only by a recorded hero; with none, the Partner speaks alone.
+            const hero = heroId && heroId !== partnerId ? roster.find(entry => entry.id === heroId) : undefined;
+            const line = (key: string, who: { dexNo: number; species: string }, emotion: string): StoryLine => ({
+                text: String(this.trans.instant(key)),
+                speaker: { dexNo: who.dexNo, name: this.storyState.speciesName(who.species), emotion },
+            });
+            // #5072 R42: the pair are rattled by the post and say what little they know
+            // (Alakazam's "silence spreads", the guild's W-4), without solving it.
             const lines: StoryLine[] = [
-                { text: String(this.trans.instant('story.act1.wrongness1.partner.1')),
-                    speaker: { ...speaker, emotion: 'Worried' } },
-                { text: String(this.trans.instant('story.act1.wrongness1.partner.2')),
-                    speaker: { ...speaker, emotion: 'Normal' } },
+                line('story.act1.wrongness1.partner.1', partner, 'Surprised'),
+                ...(hero ? [line('story.act1.wrongness1.hero.1', hero, 'Worried')] : []),
+                line('story.act1.wrongness1.partner.2', partner, 'Worried'),
+                line('story.act1.wrongness1.partner.3', partner, 'Worried'),
+                line('story.act1.wrongness1.partner.4', partner, 'Determined'),
             ];
             if (!owns()) return;
             // Subscribe before close: CDK destroys the component BEFORE closed emits.

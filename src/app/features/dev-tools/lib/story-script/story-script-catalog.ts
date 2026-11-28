@@ -42,6 +42,7 @@ import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legen
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
+    MEW_AHEAD,
     MEW_FIGHT_OUTRO,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
@@ -57,6 +58,13 @@ import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
+import {
+    GROUNDS_TOUR_STOPS,
+    GUILD_TOUR_CHOICE,
+    SQUARE_TOUR_STOPS,
+    groundsStopLine,
+    type GroundsTourPlace,
+} from '../../../town/scenes/district/guild-tour-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
@@ -287,6 +295,22 @@ const choice = (
     ...(speaker ? { speaker } : {}),
     options: Object.entries(options).map(([id, replies]) => ({ id, key: optionLabelKey(promptKey, id), replies })),
 });
+
+/** The square's tour stops (station keys), as the Script tab names them. */
+const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
+    shop: 'Kecleon shop',
+    bank: "Persian's bank",
+    board: 'job board',
+    gate: 'dungeon gate',
+};
+
+/** The Guild Grounds' tour stops, as the Script tab names them. */
+const GROUNDS_TOUR_PLACE_NAMES: Readonly<Record<GroundsTourPlace, string>> = {
+    cafe: "Spinda's Café",
+    dojo: "Marowak's dojo",
+    colosseum: 'Colosseum',
+    yard: 'Play Yard',
+};
 
 /** 'lightning-field' → 'Lightning Field'. */
 function dungeonName(id: string): string {
@@ -733,7 +757,6 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.home.arrival.2'),
                 partner('story.home.arrival.3'),
                 hero('story.home.arrival.4'),
-                partner('story.home.arrival.5'),
             ],
         },
         {
@@ -781,9 +804,38 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: 'The guild hall, from the guild desk in the square (guild-induction-cutscene.ts).',
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
             beatId: 'act1.guild-induction',
             entries: [
+                stage('At his desk in the square, Ampharos offers to show the team around on the way to the guild.'),
+                choice(GUILD_TOUR_CHOICE.id, GUILD_TOUR_CHOICE.prompt, {
+                    tour: [
+                        as('Ampharos')('story.act1.guild.tour.square.intro'),
+                        ...SQUARE_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${SQUARE_TOUR_STOP_NAMES[stop.station] ?? stop.station}.`),
+                            as('Ampharos')(stop.line),
+                        ]),
+                        stage('The camera goes to the north road.'),
+                        as('Ampharos')('story.act1.guild.tour.square.north'),
+                        partner('story.act1.guild.tour.square.partner'),
+                        stage('The square fades; the Guild Grounds come up at the south gate.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.intro'),
+                        ...GROUNDS_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]}.`),
+                            when(
+                                `the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]} is open`,
+                                [as('Ampharos')(groundsStopLine(stop.place, true))],
+                                [as('Ampharos')(groundsStopLine(stop.place, false))],
+                            ),
+                        ]),
+                        stage('The camera goes to the tree-hut door.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.hall'),
+                        partner('story.act1.guild.tour.grounds.partner'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
+                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                }, 'Ampharos'),
+                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
@@ -1007,7 +1059,12 @@ const ACT1_KEEPERS: ScriptSection = {
             where: 'The square at evening, the first entry after Mt. Blaze falls (vignette-bell-cutscene.ts).',
             beatId: 'act1.vignette-bell',
             entries: [
-                stage('The Partner sits with an old bell.'),
+                stage('The hero and the Partner sit on the hill over town at dusk.'),
+                partner('story.act1.bell.intro.1'),
+                partner('story.act1.bell.intro.2'),
+                stage('The Partner turns to the hero.'),
+                partner('story.act1.bell.intro.3'),
+                stage('An old bell comes out.'),
                 partner('story.act1.bell.1'),
                 partner('story.act1.bell.2'),
                 partner('story.act1.bell.3'),
@@ -1036,13 +1093,16 @@ const ACT1_KEEPERS: ScriptSection = {
         {
             id: 'wrongness-cancelled',
             title: 'The board cancels the job',
-            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner (the board closes first).',
             beatId: 'act1.wrongness-1',
             entries: [
                 choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
                     'story.act1.wrongness1.talk': [
                         partner('story.act1.wrongness1.partner.1'),
+                        hero('story.act1.wrongness1.hero.1'),
                         partner('story.act1.wrongness1.partner.2'),
+                        partner('story.act1.wrongness1.partner.3'),
+                        partner('story.act1.wrongness1.partner.4'),
                     ],
                 }),
             ],
@@ -1058,6 +1118,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.intro.2'),
                 hero('story.act1.mewtwo.intro.3'),
                 as('Mewtwo')('story.act1.mewtwo.intro.4'),
+                as('Mewtwo')('story.act1.mewtwo.intro.5'),
                 as('Mewtwo')('story.act1.mewtwo.hook.1'),
                 stage('Silence, held one breath too long. The fight music starts.'),
                 as('Mewtwo')('story.act1.mewtwo.challenge.1'),
@@ -1066,6 +1127,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.outro.2'),
                 as('Mewtwo')('story.act1.mewtwo.outro.3'),
                 as('Mewtwo')('story.act1.mewtwo.outro.4'),
+                as('Mewtwo')('story.act1.mewtwo.outro.5'),
                 narrator('story.act1.mewtwo.reward.1'),
                 stage('Mewtwo is gone.'),
                 partner('story.act1.mewtwo.after.1'),
@@ -1087,7 +1149,12 @@ const ACT1_KEEPERS: ScriptSection = {
                         'story.act1.mew.offer.quiz': [
                             stage('Three of these questions, drawn by the run seed. One wrong answer ends the quiz.'),
                             ...mewQuiz(),
-                            when('if all three were right', [as('Mew')('story.act1.mew.pass'), narrator('story.act1.mew.gift'), stage('No fight: the floor is passed.')]),
+                            when('if all three were right', [
+                                as('Mew')('story.act1.mew.pass'),
+                                narrator('story.act1.mew.gift'),
+                                ...MEW_AHEAD.map(line => as('Mew')(line.key)),
+                                stage('No fight: the floor is passed.'),
+                            ]),
                         ],
                         'story.act1.mew.offer.fight': [stage('The fight (Mew fight path below).')],
                     },
@@ -1143,6 +1210,10 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Lugia')('story.act1.lugia.aftermath.4'),
                 as('Lugia')('story.act1.lugia.aftermath.5'),
                 stage('The graypatch heals: color floods back into the sea.'),
+                as('Lugia')('story.act1.lugia.healed.1'),
+                as('Lugia')('story.act1.lugia.healed.2'),
+                as('Lugia')('story.act1.lugia.healed.3'),
+                as('Lugia')('story.act1.lugia.healed.4'),
                 partner('story.act1.lugia.aftermath.6'),
                 narrator('story.act1.lugia.reward.1'),
             ],

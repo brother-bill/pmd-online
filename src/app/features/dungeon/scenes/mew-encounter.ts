@@ -3,6 +3,7 @@ import { mixSeed } from '../../../shared/lib/util/rng';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
+import { MEW_AHEAD } from './keeper-scenes.act1';
 
 /** No oath questions: ACT1_CAMPAIGN summons induction, but does not gate dungeon 6 on it. */
 export const MEW_QUESTIONS = [
@@ -90,7 +91,11 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
                 if (!right) { passed = false; break; }
             }
             if (passed) {
-                await ctx.say([mew('story.act1.mew.pass'), script.narrator('story.act1.mew.gift')]);
+                await ctx.say([
+                    mew('story.act1.mew.pass'),
+                    script.narrator('story.act1.mew.gift'),
+                    ...MEW_AHEAD.map(line => mew(line.key, line.emotion)),
+                ]);
                 if (!active()) return;
                 await director.fadeToWhite(450);
                 if (!active()) return;

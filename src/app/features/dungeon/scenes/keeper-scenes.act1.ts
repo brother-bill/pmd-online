@@ -212,6 +212,13 @@ export const SUICUNE_FIRST: KeeperSceneSpec = {
         },
         k('story.keeper.suicune.first.intro.3'),
         partner('story.keeper.suicune.first.intro.4'),
+        // The last of the three beasts carries the act's thread (#5072
+        // R44): the springs going gray is the sea's trouble arriving early.
+        k('story.keeper.suicune.first.intro.5', 'Sad'),
+        {
+            when: { beat: 'act1.first-graypatch' },
+            lines: [partner('story.keeper.suicune.first.intro.6', 'Worried')],
+        },
     ],
     challenge: [k('story.keeper.suicune.first.challenge.1', 'Determined')],
     outro: [
@@ -219,6 +226,8 @@ export const SUICUNE_FIRST: KeeperSceneSpec = {
         k('story.keeper.suicune.first.outro.2'),
         k('story.keeper.suicune.first.outro.3', 'Sad'),
         partner('story.keeper.suicune.first.outro.4', 'Determined'),
+        // Points the team at the finale, the way Mewtwo's outro does.
+        k('story.keeper.suicune.first.outro.5'),
     ],
     reward: { money: 1000, key: 'story.keeper.suicune.first.reward' },
 };
@@ -233,6 +242,17 @@ export const SUICUNE_REVISIT: KeeperSceneSpec = {
 
 // ─── Mew, Buried Relic: the fight path's own outro ───
 
+/**
+ * Mew's look down the road (#5072 R43), said on both of its first-visit
+ * paths: after a passed quiz (`mew-encounter.ts`) and after the fight. The
+ * beasts ahead, Lugia's gray sea, and the one thing Mew will not joke about.
+ */
+export const MEW_AHEAD: readonly KeeperLine[] = [
+    k('story.act1.mew.ahead.1', 'Happy'),
+    k('story.act1.mew.ahead.2'),
+    k('story.act1.mew.ahead.3'),
+];
+
 export const MEW_FIGHT_OUTRO: KeeperSceneSpec = {
     mood: 'playful',
     intro: [],
@@ -240,6 +260,7 @@ export const MEW_FIGHT_OUTRO: KeeperSceneSpec = {
     outro: [
         k('story.keeper.mew.fight.outro.1', 'Happy'),
         k('story.keeper.mew.fight.outro.2'),
+        ...MEW_AHEAD,
         k('story.keeper.mew.fight.outro.3', 'Joyous'),
     ],
     reward: { money: 1000, key: 'story.keeper.mew.fight.reward' },

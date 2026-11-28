@@ -1,0 +1,102 @@
+# Static site pages
+
+Real, crawlable HTML pages on pmd-online.com, written at build time from the
+game's own data beside the app (#5123). nginx serves `<path>/index.html` as a
+file, and the service worker leaves those paths alone (`ngsw-config.json`'s
+`navigationUrls`, `static-page-paths.ts`), so a page here needs nothing from
+the deploy or the app.
+
+```bash
+pnpm run build                         # ng build, the build checks, then this generator and its check
+pnpm run site:pages -- --dist <dir>    # the generator alone, over a build already on disk
+pnpm run test:site-pages               # every spec under this folder (also a step of pnpm run test)
+```
+
+`--dist` is a build's output path (`dist/apps/pmd-online`, whose `browser/`
+is the served root) or the served root itself. Without it, the production
+build's. The e2e and community builds do not run the generator.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `core/build.ts` | The entry: finds the page modules, renders, writes, then checks what it wrote |
+| `core/page.ts` | The page contract (`SitePage`, `SiteContext`) |
+| `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
+| `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
+| `core/layout.ts` | Skip link, header nav, breadcrumbs, `<main>`, footer |
+| `core/sitemap.ts` | `sitemap.xml` |
+| `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
+| `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
+| `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
+| `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
+| `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
+| `pages/<name>/` | One page module each. `pages/contents/` is `/wiki/contents/` |
+
+## Adding a page
+
+A page ticket owns `pages/<name>/**` and never edits `core/`.
+
+1. Make `pages/<name>/page.ts`, exporting `pages(): SitePage[]`. The build
+   reads the `pages/` folder, so there is no list to add it to. Every folder
+   there must have a `page.ts`.
+2. Each `SitePage` has a `path` (`/wiki/<name>/`, lowercase, with the
+   trailing slash), a `title` (10-60 characters), a `description` (70-160),
+   an `h1` and a `body`. All three texts are unique on the site. The title is
+   used as is, so name the game in it where it reads naturally.
+3. Build the body with `html` from `core/html.ts`. Every `${…}` hole is
+   escaped; an `Html` value (another `html` template) passes through, arrays
+   are joined, and `null`/`false` render nothing. `raw()` is for markup you
+   built and vouch for.
+4. Link to another page with `site.link(path, label)`: make `body` a
+   function `site => html\`…\``. It renders an `<a>` only when that page
+   exists, so your page can name a sibling ticket's page before it lands.
+   The game's own URLs a page may link to are `/`, `/wiki` and
+   `/wiki#<section id>` (the in-game wiki's `WIKI_SECTIONS`).
+5. Optional fields:
+   - `parent`: the path of the page above, for the breadcrumbs and their
+     BreadcrumbList. A parent that does not exist yet just ends the trail.
+     Hubs usually sit under `/wiki/contents/`.
+   - `hub: { label, order }`: listed on `/wiki/contents/`, grouped under
+     the nearest hub above it.
+   - `nav: { label, order }`: linked from every page's header. Keep it to a
+     few top-level pages.
+   - `ogType: 'article'`, `image: { url, alt }` (absolute https; the CDN is
+     allowed by the CSP), and `jsonLd` (nodes or `site => nodes`). Use the
+     builders in `core/head.ts`. The core already writes the WebPage node
+     and, with a parent, the BreadcrumbList.
+6. Data comes from the game's own modules: import them with a relative
+   path and the `.ts` extension
+   (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in
+   plain Node under `ts-extension-resolver.mjs`, which
+   `core/data-sources.spec.ts` holds for the modules the page tickets use.
+   Never read the network at build time.
+7. Add `pages/<name>/page.spec.ts` for what your page decides. Run
+   `pnpm run test:site-pages`, then `pnpm run site:pages -- --dist <dir>`
+   over a build (`pnpm run build` once) to run the check on real output.
+
+## What the check fails
+
+`core/check.ts`, after every build, over the files on disk: a title or
+description out of range or repeated; not exactly one h1; no `lang`; a wrong
+canonical or `og:url`; JSON-LD that does not parse, lacks `@context` or
+`@type`, uses a type off the list (WebPage, Article, VideoGame, FAQPage,
+BreadcrumbList, ItemList, CollectionPage) or misses its fields; breadcrumbs
+out of order or over pages that do not exist; an internal link or fragment
+that resolves to nothing; a link that is not https; any script but
+ld+json, or an `on*=` handler; an `<img>` without alt, width and height; a
+`<th>` without scope; a repeated id; a missing footer notice; a page missing
+from the sitemap or a sitemap URL that does not exist; two modules emitting
+one path; the generator writing `index.html`, `ngsw.json`, a script or a
+file in `ngsw.json`'s hashTable; and a page path the built service worker
+would answer with the game.
+
+## The look
+
+The game's colors (`src/brand.config.json`'s `game` block and
+`ui-colours.config.ts`), headings in the game font with Pixel Operator for
+the glyphs it lacks, body text in the system face, and no scripts at all.
+`core/site.css.spec.ts` holds every color to its source and every declared
+pair to WCAG AA. A new color is a `--site-*` property with a row in that
+spec, and a new text or ring color goes on a `contrast:` line in the
+stylesheet's header.
