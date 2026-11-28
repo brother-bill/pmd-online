@@ -36,6 +36,22 @@ export interface StoryRunDef {
      * story tileset ships before its upload, and the run must still build.
      */
     fallbackTileset?: string;
+    /**
+     * The line that says the run is still there to start (R74): the Team
+     * Log's Story page and the gate's Story row, while its beat is due.
+     */
+    waitingKey: string;
+}
+
+/**
+ * A story run its beat still waits on (R74): the square asked, the player
+ * said "later" (or has not gone yet), and the gate's Story tab and the Team
+ * Log list it so it can be started from there. `campaignId` places it under
+ * its act.
+ */
+export interface WaitingStoryRun {
+    readonly runId: string;
+    readonly campaignId: string;
 }
 
 export const RASCAL_CHASE_ID = 'rascal-chase';
@@ -80,6 +96,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
         beat: 'act2.rascal-chase',
         crew: RASCAL_CREW,
         fallbackTileset: 'ConcealedRuins',
+        waitingKey: 'story.square.log.story.waiting.rascal-chase',
     },
     [SKYREACH_BELL_ID]: {
         def: {
@@ -101,6 +118,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
         ],
         beat: 'act3.chime',
         crew: CHIME_CREW,
+        waitingKey: 'story.square.log.story.waiting.skyreach-bell',
     },
 };
 

@@ -32,6 +32,7 @@ import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
+import { RASCAL_CHASE_ID, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -85,6 +86,8 @@ describe('SetOutDialogComponent', () => {
     /** Beats this save has NOT played (every other beat reads as played). */
     let unplayed = new Set<string>();
     let jirachiWeek: JirachiWeekState | null = null;
+    /** Story runs the director says are due (R74); none unless a test says so. */
+    let waitingRuns: WaitingStoryRun[] = [];
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -103,6 +106,7 @@ describe('SetOutDialogComponent', () => {
         heldNudge = null;
         unplayed = new Set();
         jirachiWeek = null;
+        waitingRuns = [];
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         outcomes.set(new Map());
@@ -175,6 +179,7 @@ describe('SetOutDialogComponent', () => {
                         bossBeatAt: async () => null,
                         clockHeldNudge: async () => heldNudge,
                         jirachiWeek: async () => jirachiWeek,
+                        waitingStoryRuns: async () => waitingRuns,
                     },
                 },
                 {
@@ -191,6 +196,7 @@ describe('SetOutDialogComponent', () => {
                     provide: PartySessionService,
                     useValue: {
                         isActive: () => peers.length > 0,
+                        hasCompany: () => peers.length > 0 || inWorld,
                         peers: () => peers,
                         inWorld: () => inWorld,
                         worldRoster: () => [{ id: 'w1', alias: 'Ann' }],
@@ -706,6 +712,64 @@ describe('SetOutDialogComponent', () => {
             expect(pane().querySelector('.tiles')!.textContent).toContain(
                 enText('dungeon_select.info.value.floors_hidden'),
             );
+        });
+    });
+
+    describe('a story run left for later (R74)', () => {
+        /** The night after the heist: Act 2 under way, the chase still due. */
+        function heistNight(): void {
+            unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+            waitingRuns = [{ runId: RASCAL_CHASE_ID, campaignId: CAMPAIGN_ROUTE[1].campaignId }];
+        }
+        const storyRunRow = () => pane().querySelector<HTMLButtonElement>('.place-list button.place[data-kind="story-run"]');
+
+        it('opens on Story with the Back Lanes under Act 2; choosing it and Enter start the story run', async () => {
+            heistNight();
+            const { closed } = await open();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.story.name'));
+            const run = storyRunRow()!;
+            expect(run.textContent).toContain('The Back Lanes');
+            expect(run.textContent).toContain("Team Rascal's trail is still warm.");
+            expect(run.querySelector('.badge.beacon')?.textContent).toContain(enText('set_out.row.beacon'));
+            expect(run.getAttribute('aria-disabled')).toBeNull();
+            // Listed straight under Act 2's header.
+            const items = [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
+            const act2 = items.findIndex(b => b.getAttribute('data-kind') === 'act' && b.textContent?.includes(enInstant('set_out.story.act', { n: 2, name: enText(CAMPAIGN_ROUTE[1].nameKey) })));
+            expect(items[act2 + 1]).toBe(run);
+
+            run.click();
+            await settle();
+            expect(detailTitle()).toBe('The Back Lanes');
+            expect(closed).not.toHaveBeenCalled();
+            expect(enterButton().getAttribute('aria-label')).toBe(enInstant('set_out.footer.enter_aria', { place: 'The Back Lanes' }));
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
+        });
+
+        it('in a party it stays solo: the row says so, is inert, and Enter stays off', async () => {
+            heistNight();
+            peers = [{ peerId: 'p1', species: 'Eevee', level: 20, name: 'Ann' }];
+            const { closed } = await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            const run = storyRunRow()!;
+            expect(run.textContent).toContain(enText('set_out.story_run.party'));
+            expect(run.getAttribute('aria-disabled')).toBe('true');
+            run.click();
+            await settle();
+            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            enterButton().click();
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('nothing due: no story-run row', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(storyRunRow()).toBeNull();
         });
     });
 

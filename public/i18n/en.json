@@ -529,6 +529,11 @@
             "visit_aria": "Visit {{region}}: walk to its map",
             "browse": "Enter a dungeon",
             "browse_aria": "Enter a dungeon in {{region}}: show its places"
+        },
+        "story_run": {
+            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
+            "floors": "Floors: {{floors}}",
+            "solo": "A story run is your team alone: no party, and no rescue requests."
         }
     },
     "world_map": {
@@ -2575,7 +2580,8 @@
                         "1": "Come on!"
                     },
                     "later": {
-                        "1": "…Tomorrow, then. First thing. They won't get far in this."
+                        "1": "…Tomorrow, then. First thing. They won't get far in this.",
+                        "2": "And if tomorrow gets away from us, the back lanes are on the Story tab at the Dungeon Gate."
                     }
                 },
                 "offer": {
@@ -2588,7 +2594,8 @@
                         "1": "Right. Into the lanes."
                     },
                     "later": {
-                        "1": "Okay. Soon, though. Latias needs that back."
+                        "1": "Okay. Soon, though. Latias needs that back.",
+                        "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
                     },
                     "company": {
                         "1": "Team Rascal can wait until it's just us. That chase is ours."
@@ -3011,7 +3018,13 @@
                         "complete": "Complete",
                         "in-progress": "In progress",
                         "locked": "Locked",
-                        "coming-soon": "Coming soon"
+                        "coming-soon": "Coming soon",
+                        "waiting": "Waiting"
+                    },
+                    "waiting": {
+                        "rascal-chase": "Team Rascal's trail is still warm.",
+                        "skyreach-bell": "Chime is still waiting under the bell.",
+                        "where": "Start it from the Story tab at the Dungeon Gate."
                     }
                 }
             },
@@ -13605,7 +13618,8 @@
                     "1": "Then we go up. Both of us."
                 },
                 "later": {
-                    "1": "…Okay. It isn't going anywhere. Neither is the bell."
+                    "1": "…Okay. It isn't going anywhere. Neither is the bell.",
+                    "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
                 },
                 "company": {
                     "1": "This one's just us two. Chime counts heads."

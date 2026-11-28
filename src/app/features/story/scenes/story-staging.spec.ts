@@ -9,6 +9,7 @@ import {
     playRascalChaseOffer,
     type Act2SquareContext,
 } from '../../town/scenes/hub-world/act2-square-cutscenes';
+import { ACT3_SQUARE_LINES } from '../../town/scenes/hub-world/act3-square-cutscenes';
 import { ACT2_LANDING_LINES } from '../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_LINES } from '../../town/scenes/district/act2-cafe-cutscene';
 import { CHIME_GUEST, isStoryGuestLine } from '../../dungeon/scenes/story-guests';
@@ -96,6 +97,16 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
         expect(said[0][0].choice?.id).toBe(RASCAL_CHASE_CHOICE.id);
         expect(said[1].map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.go.map(line => line.key));
         expect(said[3].map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.later.map(line => line.key));
+    });
+
+    it('every "later" ends on where the run waits: the Story tab at the Dungeon Gate (R74)', () => {
+        for (const lines of [ACT2_SQUARE_LINES.heist.later, ACT2_SQUARE_LINES.offer.later, ACT3_SQUARE_LINES.climb.later]) {
+            const last = lines[lines.length - 1];
+            expect(last.who).toBe('partner');
+            const text = String(lookup(last.key));
+            expect(text).toContain('Story tab');
+            expect(text).toContain(String(lookup('story.square.station.gate')));
+        }
     });
 
     it('the chase offer in a party says the company line and asks nothing', async () => {

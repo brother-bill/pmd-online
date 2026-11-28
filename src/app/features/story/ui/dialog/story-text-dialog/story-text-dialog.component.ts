@@ -189,7 +189,10 @@ export type StoryTextResult = Record<string, string>;
  * never grows past `UI_PHONE_STORY_BOX_FRACTION` of the screen's height. A
  * longer line grows the box up to that cap, and past it the frame's body
  * auto-scrolls (`appAutoScrollOverflow`) — the dwell, read, rewind loop the
- * owner asked for wherever text overflows. The boss scene's camera estimates
+ * owner asked for wherever text overflows. A line whose choices are showing
+ * is the exception: the box may then take the room the deck leaves
+ * (`--pmd-story-room-h`, the desktop box's cap), because options scrolled
+ * out of view are not a choice (owner, R72). The boss scene's camera estimates
  * the same box (`estimateStoryBoxCovers`, compact).
  *
  * ## Beside the touch deck
@@ -284,6 +287,7 @@ export type StoryTextResult = Record<string, string>;
         <app-pmd-dialog-frame
             class="story-box"
             [class.compact]="compact()"
+            [class.choosing]="choiceVisible()"
             [label]="t('story.box.label')"
             [closable]="false"
             aria-live="polite"
@@ -366,15 +370,17 @@ export type StoryTextResult = Record<string, string>;
                             }
                         </div>
                         @if (currentChoice()?.party) {
-                            <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
-                            @if (partySeconds() !== null) {
-                                <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
-                            }
-                            @if (partyResult()) {
-                                <p class="party-result">{{ partyResult() }}</p>
-                            } @else if (partyPicked()) {
-                                <p>{{ t('story.box.party-waiting') }}</p>
-                            }
+                            <div class="party-status">
+                                <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
+                                @if (partySeconds() !== null) {
+                                    <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
+                                }
+                                @if (partyResult()) {
+                                    <p class="party-result">{{ partyResult() }}</p>
+                                } @else if (partyPicked()) {
+                                    <p class="party-waiting">{{ t('story.box.party-waiting') }}</p>
+                                }
+                            </div>
                         }
                     } @else if (!idle()) {
                         <!-- data-prompt: this line is a question whose replies
@@ -548,6 +554,18 @@ export type StoryTextResult = Record<string, string>;
                 max-height: calc(min(35dvh, var(--pmd-story-room-h, 100dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* While its options are up, a compact box may take the room the
+               touch deck leaves (the desktop box's own cap), not the 35%:
+               the options are what the line is for, and a choice must be
+               seen without scrolling (owner, R72). Held sideways (844x390)
+               35% of the screen cannot hold the name row, the prompt and
+               two options, and the body scrolled them by 81px, before the
+               party's vote lines under them. Every other line keeps the
+               compact cap above. */
+            .story-box.compact.choosing {
+                max-height: calc(var(--pmd-story-room-h, 100dvh) * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
             .story-body.portrait-compact {
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr);
@@ -715,6 +733,30 @@ export type StoryTextResult = Record<string, string>;
                 margin-top: 10px;
                 border-top: 2px solid rgba(248, 248, 248, 0.35);
                 padding-top: 8px;
+            }
+
+            /* The party's vote readout under the choices ("0 of 1 have
+               chosen", the seconds left, the wait, the result), tight under
+               them (owner, R72). Its lines used to carry the browser's 1em
+               margins above and below, which the column flex parent
+               collapses none of: two or three lines put 64-96px under the
+               choices and pushed the box past its height cap, scrolling the
+               options out of view. They flow as one wrapping row now, so
+               the count and the seconds share a line wherever the box is
+               wide enough (a phone held sideways, a desktop) and stack where
+               it is not. An explicit unitless line height, for screen-space
+               text in a zoomed pane. */
+            .party-status {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 1.5em;
+                row-gap: 2px;
+                margin-top: 4px;
+            }
+
+            .party-status > p {
+                margin: 0;
+                line-height: 1.25;
             }
 
             .choice-option {

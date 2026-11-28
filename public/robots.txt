@@ -1,0 +1,6 @@
+# pmd-online.com: every page may be crawled. Cloudflare may add its own
+# content-signal lines above these; they do not change what is allowed here.
+User-agent: *
+Allow: /
+
+Sitemap: https://pmd-online.com/sitemap.xml
