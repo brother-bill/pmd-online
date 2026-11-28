@@ -33,7 +33,9 @@ const PAN = { from: 11.85, ease: ease.outSine };
 export function v9Inserts() {
     return [
         shot({ id: 'camp3d', at: 1.46, end: 2.5, clip: 'camp3d', clipIn: 0.25, rate: 0.8, from: [0.5, 0.52, 1.0], to: [0.5, 0.5, 1.08], fadeIn: 0.25 }),
-        shot({ id: 'home3d', at: 2.44, end: 3.8, clip: 'home', clipIn: 1.08, rate: 0.75, from: [0.5, 0.55, 1.12], to: [0.5, 0.55, 1.17] }),
+        // Owner 2026-11-27: the house interior is out; the café takes its place after the camp, and the three
+        // long notes (9.10, 10.07, 11.05) each carry one scene: the party, the Stadium, the pond.
+        shot({ id: 'cafe', at: 2.44, end: 3.36, clip: 'cafe', clipIn: 1.1, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.28], fadeIn: 0.25 }),
         hundred({ at: 3.3, glyphsAt: 3.9, zoomAt: 5.36, end: 5.9 }),
         bidoof({ at: 5.85, whip: 6.9, end: 7.02 }),
         bossShot({ id: 'sky-tower', at: 6.95, end: 7.68, clip: 'boss-sky-tower', clipIn: 0.9, from: [0.5, 0.44, 1.5], to: [0.5, 0.44, 1.54], fadeIn: 0.1, fx: 'storm', boss: [0.5, 0.28], hit: 7.14 }),
@@ -41,9 +43,8 @@ export function v9Inserts() {
         bossShot({ id: 'stormy-sea', at: 8.11, end: 9.14, clip: 'boss-stormy-sea', clipIn: 0.4, from: [0.5, 0.44, 1.6], to: [0.5, 0.435, 1.66], fx: 'sea', boss: [0.5, 0.24], hit: 8.2 }),
         // Owner 2026-11-27: the party and the Stadium a little shorter (1.25 beats each), the time given to the café
         // (1.5 beats) and the pond (from the 11.05 note), and the town back a touch sooner.
-        shot({ id: 'party', at: 9.09, end: 9.76, clip: 'mp-dungeon', clipIn: PARTY_IN, from: [0.42, 0.38, 1.42], to: [0.42, 0.38, 1.48], fadeIn: 0.1 }),
-        shot({ id: 'stadium', at: 9.71, end: 10.37, clip: 'stadium', clipIn: 6.0, from: [0.5, 0.52, 1.22], to: [0.5, 0.52, 1.28], fadeIn: 0.08 }),
-        shot({ id: 'cafe', at: 10.32, end: 11.1, clip: 'cafe', clipIn: 1.2, from: [0.5, 0.53, 1.22], to: [0.5, 0.53, 1.28], fadeIn: 0.08 }),
+        shot({ id: 'party', at: 9.09, end: 10.12, clip: 'mp-dungeon', clipIn: PARTY_IN - 0.2, from: [0.42, 0.38, 1.42], to: [0.42, 0.38, 1.5], fadeIn: 0.1, caption: 'Play with your friends' }),
+        shot({ id: 'stadium', at: 10.07, end: 11.1, clip: 'stadium', clipIn: 5.8, from: [0.5, 0.52, 1.22], to: [0.5, 0.52, 1.3], fadeIn: 0.08 }),
         shot({ id: 'pond', at: 11.05, end: 12.2, clip: 'fishing', clipIn: 0.95, from: [0.5, 0.52, 1.14], to: [0.5, 0.52, 1.19], fadeIn: 0.08, fadeOut: 0.32 }),
     ];
 }
