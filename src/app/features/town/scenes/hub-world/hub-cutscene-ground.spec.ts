@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { firstBlock, fmt, near, onGround } from '../../../../../testing/stage-walk-audit';
-import { playOnSquare, SQUARE_CASES, squareGrid, squareSceneFaults } from '../../../../../testing/square-stage-cases';
+import { playOnSquare, SQUARE_CASES, squareGate, squareGrid, squareSceneFaults, squareStationAt } from '../../../../../testing/square-stage-cases';
+import type { SquareCase } from '../../../../../testing/square-stage-cases';
 import type { CutsceneStage, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -23,6 +24,8 @@ import { playJirachiDay } from './jirachi-week-cutscene';
 import type { JirachiWeekContext } from './jirachi-week-cutscene';
 import { playVignetteBell } from './vignette-bell-cutscene';
 import type { VignetteBellContext } from './vignette-bell-cutscene';
+import { gateTriggerHolds } from './square-layout';
+import { gateStepInZone } from './gate-step-in';
 
 /**
  * Every square scene's cast keeps to the square's ground (owner report
@@ -125,6 +128,70 @@ for (const square of CASES) {
     });
 }
 
+/**
+ * "The gate" in a story is where Set Out opens (owner R8, point 163: "Team
+ * Alakazam and other members walking to the gate ... walk up to the top
+ * right of the hub world plaza map rather than to the right where the path
+ * to the dungeon gate is"). On a square with a gate strip that is the strip
+ * (`gateTrigger`, the walker's feet box touching it); on one without, the
+ * gate station's step-in zone (`gate-step-in.ts`, the sprite's point).
+ */
+function opensGate(square: SquareCase, at: StagePoint): boolean {
+    const trigger = square.layout.gateTrigger;
+    if (trigger) return gateTriggerHolds(trigger, { left: at.x - 8, right: at.x + 8, top: at.y, bottom: at.y + 16 });
+    const { enter } = gateStepInZone(squareStationAt(square, 'gate')!);
+    return at.x >= enter.x && at.x <= enter.x + enter.w && at.y >= enter.y && at.y <= enter.y + enter.h;
+}
+
+for (const square of CASES) {
+    describe(`the gate a story walks to is where Set Out opens: ${square.name}`, () => {
+        it('stands the gate waypoint on the ground the flood reaches, inside the gate\'s opening', () => {
+            const gate = squareGate(square);
+            expect(onGround(squareGrid(square), gate), fmt(gate)).toBe(true);
+            expect(opensGate(square, gate), fmt(gate)).toBe(true);
+        });
+
+        // A1-2's flash puts the team at the gate, and the walk after it ends on
+        // the gate road: a little way into the square, level with the gate,
+        // where each was asked to stand. Before, it walked 120 px south of the
+        // gate, off the road into the open south-east corner.
+        it('A1-2: Team Alakazam walk in from the gate and stop on the gate road, from every arrival', async () => {
+            const gate = squareGate(square);
+            for (const arrival of square.arrivals) {
+                const { cast } = await playOnSquare(square, arrival, ctx => playTeamAlakazamIntro(ctx as unknown as TeamAlakazamContext));
+                expect(cast.map(actor => actor.species).sort()).toEqual(['Alakazam', 'Charizard', 'Tyranitar']);
+                for (const actor of cast) {
+                    const walk = actor.walks.at(-1)!;
+                    const end = walk.legs.at(-1) ?? walk.from;
+                    const where = `player at ${fmt(arrival)}: ${actor.species} stopped at ${fmt(end)}`;
+                    expect(near(end, walk.asked), `${where}, asked ${fmt(walk.asked)}`).toBe(true);
+                    expect(onGround(squareGrid(square), end), where).toBe(true);
+                    expect(Math.abs(end.y - gate.y), where).toBeLessThanOrEqual(16);
+                    expect(gate.x - end.x, where).toBeGreaterThan(0);
+                    expect(gate.x - end.x, where).toBeLessThanOrEqual(120);
+                }
+            }
+        });
+
+        const walkIns: Record<string, (ctx: Record<string, unknown>) => Promise<unknown>> = {
+            'A2-0b': ctx => playTeamAlakazamAgain(ctx as unknown as Act2SquareContext),
+            'A3-0b': ctx => playRefrain(ctx as unknown as Act2SquareContext),
+        };
+        for (const [point, play] of Object.entries(walkIns)) {
+            it(`${point}: Alakazam comes in from the gate and leaves into it, from every arrival`, async () => {
+                for (const arrival of square.arrivals) {
+                    const { cast } = await playOnSquare(square, arrival, play);
+                    const leader = cast.find(actor => actor.species === 'Alakazam')!;
+                    const out = leader.walks.at(-1)!;
+                    const end = out.legs.at(-1) ?? out.from;
+                    expect(opensGate(square, leader.spawn), `player at ${fmt(arrival)}: spawned at ${fmt(leader.spawn)}`).toBe(true);
+                    expect(opensGate(square, end), `player at ${fmt(arrival)}: left to ${fmt(end)}`).toBe(true);
+                }
+            });
+        }
+    });
+}
+
 describe('squareSceneFaults: the one call a scene\'s own spec makes', () => {
     for (const square of CASES) {
         it(`holds A2-0b to ${square.name}, as a registered scene's spec would`, async () => {
@@ -150,7 +217,11 @@ describe('the bug this guards: Team Alakazam on the old straight line', () => {
     it('crosses a collider walking from the gate to the player on square v5, and does not on its ground', () => {
         const square = CASES[0];
         const grid = squareGrid(square);
-        const gate = { x: square.layout.stageGate!.x, y: square.layout.stageGate!.y + 24 };
+        // The paving north of the gate's buildings, where A2-0b's leader came
+        // in from until the gate waypoint moved onto the gate's own strip
+        // (owner R8, point 163): 48 px west and 96 px north of the gate.
+        const post = square.layout.stations.find(station => station.key === 'gate')!;
+        const gate = { x: post.x - 48, y: post.y - 96 };
         const player = square.layout.descriptor.spawnDefault;
         // A2-0b's leader: straight to the midpoint, then (what the walk-and-talk
         // reads as) on to the player.

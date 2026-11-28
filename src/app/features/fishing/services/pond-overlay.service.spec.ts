@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
+import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { PondOverlayService } from './pond-overlay.service';
 
 describe('PondOverlayService', () => {
@@ -44,5 +45,15 @@ describe('PondOverlayService', () => {
     it('closing a pond that is not up resolves at once', async () => {
         const pond = service();
         await expect(pond.close()).resolves.toBeUndefined();
+    });
+
+    it('the lake bed is claimed while the pond is up, and let go when it closes (R21 point 33)', async () => {
+        const pond = service();
+        const ambience = TestBed.inject(AmbienceService);
+        const opened = pond.open();
+        expect(ambience.isClaimed('pond-lake')).toBe(true);
+        await pond.close();
+        await opened;
+        expect(ambience.isClaimed('pond-lake')).toBe(false);
     });
 });

@@ -21,7 +21,7 @@ import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-
 import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/district-anim-layer';
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
-import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
+import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout, storyGatePoint } from './square-layout';
 import { SQUARE_GATE_ANNOUNCE_KEY, SQUARE_GATE_PROMPT_KEY, SQUARE_GATE_SIGN, squareGateSign } from './square-gate-sign';
 import { EXIT_ARROWS, exitDirectionKey, exitNameOfPromptKey } from '../../../../core/scenes/district-kit/district-exit-signs';
 import type { ExitSign } from '../../../../core/scenes/district-kit/district-exit-signs';
@@ -65,7 +65,7 @@ import type {
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
-import { isRegionVisit } from '../../services/world-map.service';
+import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { longWalkHandOffData, type LongWalkHandOff } from '../region/long-walk-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
@@ -224,6 +224,7 @@ import type { Rgb } from '../../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
     CRACKED_BELL_BEAT,
+    OLD_WELL_ART,
     OLD_WELL_LISTED_BEAT,
     OLD_WELL_POINT,
     OLD_WELL_REMEMBERED_BEAT,
@@ -3018,7 +3019,8 @@ export class HubWorldScene extends DistrictScene {
      * Named stage waypoints, resolved from the LIVE map at play time — the
      * station table is re-anchored from the Tiled object layer on create, so
      * scripts survive hub redesigns (the answer to "what if a new shop opens
-     * where the actors used to walk").
+     * where the actors used to walk"). `gate` is where Set Out opens
+     * (`storyGatePoint`): a cast walked to it ends on the gate, not beside it.
      */
     private storyWaypoint(name: 'gate' | 'spawn', dx = 0, dy = 0): StagePoint {
         if (name === 'spawn') {
@@ -3027,7 +3029,7 @@ export class HubWorldScene extends DistrictScene {
                 y: this.descriptor.spawnDefault.y + dy,
             };
         }
-        const point = this.layout.stageGate ?? this.stationAt(name);
+        const point = storyGatePoint(this.layout, this.stationAt(name));
         return { x: (point?.x ?? 300) + dx, y: (point?.y ?? 150) + dy };
     }
 
@@ -3639,6 +3641,17 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * A story run started from the gate's Story tab (R74): the Back Lanes
+     * after "Not tonight", the climb after "Not yet". Solo, as from the
+     * square: the gate does not offer it in a party, and a party formed
+     * while the gate closed starts nothing here either.
+     */
+    private async launchStoryRunFromGate(id: string): Promise<void> {
+        if (this.session.isActive() && this.session.hasCompany()) return;
+        await this.launchStoryRun(id);
+    }
+
+    /**
      * A solo story run from the square, through the gate's own handoff
      * (Square → Dungeon). A run of it already parked (a reload, a Rest) is
      * resumed rather than started over (R73): a fresh run's first quicksave
@@ -3717,7 +3730,8 @@ export class HubWorldScene extends DistrictScene {
             }
             this.oldWell = well;
             // The well's rim: the walker bumps into it rather than through it.
-            this.addSolidRect(oldWellFootprint(well.height));
+            // The art's box, not the image's: the stand-in is scaled into it.
+            this.addSolidRect(oldWellFootprint(OLD_WELL_ART.h));
         } catch (error) {
             this.crashReports.reportRejection('hub/old-well')(error);
         }
@@ -4288,6 +4302,11 @@ export class HubWorldScene extends DistrictScene {
             if (isRegionVisit(def)) {
                 if (isRegionSceneKey(def.sceneKey)) void this.transitionToLazy(def.sceneKey, { from: 'gate' });
                 else this.transitionToKey(def.sceneKey, {});
+                return;
+            }
+            // A story run left for later (R74), from the Story tab.
+            if (isStoryRunChoice(def)) {
+                void this.launchStoryRunFromGate(def.runId);
                 return;
             }
             if (def?.id === PIT_ID) {

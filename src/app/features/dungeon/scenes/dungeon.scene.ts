@@ -76,6 +76,7 @@ import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from '../lib/badges/badge-sheets';
+import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
@@ -255,8 +256,10 @@ import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
-import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
-import { FloorEncounter, floorEncounterTile } from './floor-encounter';
+import { GraypatchRoom } from './graypatch-room';
+import { FloorEncounter } from './floor-encounter';
+import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor-placement';
+import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { readKeeperConditions } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
@@ -11547,6 +11550,10 @@ export class DungeonScene extends BaseScene {
 
     /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
     private graypatch?: GraypatchRoom;
+    /** The room the armed patch chose (`graypatchArmed`). */
+    private graypatchPlacement: StoryObjectRoom | null = null;
+    /** The room and tile the last floor encounter pick chose (`floorEncounterPlaced`). */
+    private floorEncounterPlacement: (StoryObjectRoom & { tile: GridPosition }) | null = null;
 
     /** The floor's sky, drawn (doc 17). Built in onCreate, polled in update. */
     private weatherOverlay?: WeatherOverlayLayer;
@@ -11680,19 +11687,12 @@ export class DungeonScene extends BaseScene {
         await this.floorEncounter.arm(due?.beat.id ?? null);
         if (due?.beat.id !== 'act1.first-graypatch') return;
 
-        // The stairs' room when it is not the spawn room: the one every
-        // player heading down walks through (owner playtest 2026-11-03)
-        const room = chooseGraypatchRoom(
-            pos => this.roomIndexAt(pos),
-            spawn,
-            {
-                width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
-                height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
-            },
-            this.dungeonState.getStairLocations()[0] ?? null,
-        );
-        if (room === null) return;
-        console.debug(`[Graypatch] armed on room ${room} (A1-5)`);
+        // The stairs' room, the one every player heading down walks through
+        // (owner playtest 2026-11-03, R81), even when the leader starts in it
+        const placement = this.storyObjectPlacement(spawn);
+        if (!placement) return;
+        const room = placement.room;
+        console.debug(`[Graypatch] armed on room ${room} (A1-5)${placement.spawnRoom ? ', the spawn room' : ''}`);
 
         const patch: GraypatchRoom = new GraypatchRoom(
             {
@@ -11735,36 +11735,68 @@ export class DungeonScene extends BaseScene {
                 },
             },
             room,
+            placement.spawnRoom ? spawn : null,
         );
         this.graypatch = patch;
+        this.graypatchPlacement = placement;
     }
 
     /**
-     * Where a floor encounter stands (`floorEncounterTile`): a walkable,
-     * unoccupied tile of the stairs' room (the generator's seeded spawn
-     * picks the room, so every client of a party agrees), nearest the stairs.
+     * The room a story object stands in on this floor (`storyObjectRoom`,
+     * R81): the room of the generator's real exit, never the first entry of
+     * the stair list (which can be the hidden or the sealed staircase).
+     */
+    private storyObjectPlacement(spawn: GridPosition): StoryObjectRoom | null {
+        return storyObjectRoom(
+            pos => this.roomIndexAt(pos),
+            spawn,
+            { width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X, height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y },
+            this.floorExitTile(),
+        );
+    }
+
+    /** The floor's real exit, from the generator (`floorExit`). */
+    private floorExitTile(): GridPosition | null {
+        const steps = this.dungeonGenerationResult?.generationSteps;
+        const info = steps ? this.last(steps)?.dungeon_generation_info : undefined;
+        return floorExit(info, this.dungeonState.getStairLocations());
+    }
+
+    /**
+     * Where a floor encounter stands (`storyObjectTiles`): a plain tile of
+     * the stairs' room nearest the stairs, read off the generator's tiles
+     * and what the floor seed placed (the sealed stair, the shop), never off
+     * this client's entities, so every client of a party picks the same one.
+     * The party's opening tiles and the ring around them are left out, for
+     * the floor whose stairs share the spawn room. Only if something local
+     * stands on that tile anyway (a carried enemy on a rebuilt floor) does
+     * the next one in the same order take it.
      */
     private floorEncounterTile(): GridPosition | null {
         const steps = this.dungeonGenerationResult?.generationSteps;
-        const info = steps ? this.last(steps)?.dungeon_generation_info : undefined;
-        if (!info || this.secretRoom) return null;
-        const size = { width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X, height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y };
-        const stairs = this.dungeonState.getStairLocations()[0] ?? null;
+        const last = steps ? this.last(steps) : undefined;
+        const info = last?.dungeon_generation_info;
+        if (!last || !info || this.secretRoom) return null;
         const spawn = { x: info.player_spawn_x, y: info.player_spawn_y };
-        const room = chooseGraypatchRoom(pos => this.roomIndexAt(pos), spawn, size, stairs);
-        if (room === null) return null;
-        const data = this.dungeonRenderer?.getDataManager();
-        const candidates: GridPosition[] = [];
-        for (let x = 0; x < size.width; x++) {
-            for (let y = 0; y < size.height; y++) {
-                const tile = data?.getTileAt(x, y);
-                if (!tile || tile.type === 0 || tile.roomIndex !== room) continue;
-                if (this.entityGrid?.getAt({ x, y })) continue;
-                if (x === spawn.x && y === spawn.y) continue;
-                candidates.push({ x, y });
-            }
+        const placement = this.storyObjectPlacement(spawn);
+        if (!placement) return null;
+        const claimed = new Set<string>();
+        for (const at of [...this.dungeonState.getStairLocations(), ...this.dungeonState.getShopTiles(), ...this.dungeonState.getShopDoorTiles()]) {
+            claimed.add(`${at.x},${at.y}`);
         }
-        return floorEncounterTile(candidates, stairs && this.roomIndexAt(stairs) === room ? stairs : null);
+        const seed = this.mpSeededSpawn ?? spawn;
+        // A full party's ring whoever has arrived, as the enemy spawn reserves it
+        const party = [spawn, ...[...reservedSpawnTiles(seed, this.ringWalkable())].map(at => {
+            const [x, y] = at.split(',').map(Number);
+            return { x, y };
+        })];
+        const tiles = storyObjectTiles(last.dungeon_data.list_tiles, placement.room, placement.stairsRoom ? this.floorExitTile() : null, {
+            claimed,
+            party,
+        });
+        const tile = tiles.find(at => !this.entityGrid?.getAt(at)) ?? null;
+        this.floorEncounterPlacement = tile ? { ...placement, tile } : null;
+        return tile;
     }
 
     /**
@@ -11780,6 +11812,7 @@ export class DungeonScene extends BaseScene {
         const carried = engine.getAllEnemies().find(e => e.id === id);
         if (carried) {
             carried.isBoss = true;
+            if (carried instanceof EnemyEntity) carried.showNameplate();
             return true;
         }
         const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
@@ -11797,6 +11830,7 @@ export class DungeonScene extends BaseScene {
         stats.hp = stats.maxHp;
         const enemy = new EnemyEntity(id, def.species, sprite.spriteId, { ...tile }, this, new PMDAnimationDriver(this, manager), stats, moves);
         enemy.isBoss = true;
+        enemy.showNameplate();
         if (!engine.addEnemy(enemy)) {
             enemy.destroy();
             return false;
@@ -11814,7 +11848,9 @@ export class DungeonScene extends BaseScene {
      */
     private declareFloorEncounterAnimations(def: FloorEncounterDef): { keeper: readonly string[] } {
         const needs = keeperSceneAnimations(def.scene, def.species);
-        if (getPMDSpriteInfo(def.species).hasSprite) this.declareCutsceneAnimations(needs.stage, 'Floor encounter animation declaration failed');
+        // A species with no sprite stands as the placeholder (owner R7); the
+        // loader skips the names the placeholder does not have.
+        this.declareCutsceneAnimations(needs.stage, 'Floor encounter animation declaration failed');
         if (needs.hero.length) void this.player?.preloadAnimations(needs.hero);
         if (needs.partner.length) void this.floorEncounterPartner()?.preloadAnimations(needs.partner);
         return { keeper: needs.stage.find(need => need.species === def.species)?.animations ?? [] };
@@ -12165,11 +12201,15 @@ export class DungeonScene extends BaseScene {
         await this.cutsceneStage.ensureLoaded([
             { species, animations: CUTSCENE_WALK_ANIMATIONS },
         ]);
-        return this.cutsceneStage.spawn(
+        const actor = await this.cutsceneStage.spawn(
             species,
             { x: tileToWorld(pos.x), y: tileToWorld(pos.y) },
             { variant },
         );
+        // A species with no sprite stands as the placeholder: its name goes
+        // over it (owner R7), and leaves with the body.
+        if (actor) nameplateIfPlaceholder(this, actor.sprite, species);
+        return actor;
     }
 
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */
@@ -12283,9 +12323,20 @@ export class DungeonScene extends BaseScene {
         return this.turnEngine?.playerAcceptsActions() ?? false;
     }
 
-    /** The A1-5 graypatch room is armed on this floor (`__pmdTestApi.dungeonState().graypatchArmed`). */
-    get graypatchArmed(): boolean {
-        return this.graypatch !== undefined;
+    /**
+     * The A1-5 graypatch room armed on this floor, with the room it chose and
+     * whether that is the stairs' room and the spawn room
+     * (`__pmdTestApi.dungeonState().graypatchArmed`); false when none is.
+     */
+    get graypatchArmed(): false | StoryObjectRoom {
+        return this.graypatch && this.graypatchPlacement ? { ...this.graypatchPlacement } : false;
+    }
+
+    /** Where this floor's story encounter was placed, if one was (`__pmdTestApi.dungeonState().floorEncounter`). */
+    get floorEncounterPlaced(): (StoryObjectRoom & { tile: GridPosition; beat: string; phase: string }) | null {
+        const current = this.floorEncounter.current();
+        const placement = this.floorEncounterPlacement;
+        return current && placement ? { ...placement, tile: { ...placement.tile }, ...current } : null;
     }
 
     changeScene() {

@@ -151,9 +151,10 @@ export function storyPropTextureKey(prop: StoryProp): string {
 /**
  * Load one image onto `scene` under `key` (a strip of `frame`-sized frames
  * when `frame` is given); true once it is in the cache, false on an error,
- * no joiner or the timeout.
+ * no joiner or the timeout (the festival lanterns load theirs through it
+ * too, `story-lantern-art.ts`).
  */
-function loadImage(
+export function loadStoryImage(
     scene: Phaser.Scene,
     key: string,
     path: string,
@@ -199,12 +200,12 @@ export function loadStorySheet(
     frame: { frameWidth: number; frameHeight: number },
     timeoutMs = BACKDROP_LOAD_TIMEOUT_MS,
 ): Promise<boolean> {
-    return loadImage(scene, key, path, timeoutMs, frame);
+    return loadStoryImage(scene, key, path, timeoutMs, frame);
 }
 
 /** Load a story prop; never rejects. */
 export function loadStoryProp(scene: Phaser.Scene, prop: StoryProp, timeoutMs = BACKDROP_LOAD_TIMEOUT_MS): Promise<boolean> {
-    return loadImage(scene, storyPropTextureKey(prop), `objects/${STORY_PROPS[prop]}.png`, timeoutMs);
+    return loadStoryImage(scene, storyPropTextureKey(prop), `objects/${STORY_PROPS[prop]}.png`, timeoutMs);
 }
 
 /**

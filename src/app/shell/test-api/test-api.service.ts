@@ -19,6 +19,7 @@ import { environment } from '../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BossEncounterState } from '../../features/dungeon/scenes/boss-cutscene';
+import type { StoryObjectRoom } from '../../features/dungeon/lib/story-floor-placement';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
@@ -760,6 +761,30 @@ export class TestApiService implements TestApiHookSink {
             }));
     }
 
+    /**
+     * Where this floor put its story objects (R81): the armed graypatch room
+     * and the staged floor encounter, each with its room and whether that is
+     * the stairs' room and the spawn room. Copies, so a caller cannot reach
+     * into the scene.
+     */
+    private storyObjectDiagnostics(): {
+        graypatchArmed: false | StoryObjectRoom;
+        floorEncounter: (StoryObjectRoom & { tile: { x: number; y: number }; beat: string; phase: string }) | null;
+    } {
+        const scene = this.scenes.getCurrentScene() as unknown as
+            | {
+                  graypatchArmed?: false | StoryObjectRoom;
+                  floorEncounterPlaced?: (StoryObjectRoom & { tile: { x: number; y: number }; beat: string; phase: string }) | null;
+              }
+            | undefined;
+        const patch = scene?.graypatchArmed;
+        const encounter = scene?.floorEncounterPlaced;
+        return {
+            graypatchArmed: patch ? { room: patch.room, stairsRoom: patch.stairsRoom, spawnRoom: patch.spawnRoom } : false,
+            floorEncounter: encounter ? { ...encounter, tile: { ...encounter.tile } } : null,
+        };
+    }
+
     /** The live dungeon scene's leader (`DungeonScene.player`), or null off a dungeon floor. */
     private liveDungeonLeader(): { readonly direction: Direction8 } | null {
         const scene = this.scenes.getCurrentScene() as unknown as
@@ -954,11 +979,14 @@ export class TestApiService implements TestApiHookSink {
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
-                // The A1-5 graypatch room is armed on this floor
-                // (`DungeonScene.graypatchArmed`); false off a floor.
-                graypatchArmed:
-                    (this.scenes.getCurrentScene() as unknown as { graypatchArmed?: boolean } | undefined)
-                        ?.graypatchArmed ?? false,
+                // The A1-5 graypatch room armed on this floor, with the room
+                // it chose and whether that is the stairs' room and the spawn
+                // room (`DungeonScene.graypatchArmed`, R81); false when none
+                // is armed or off a floor.
+                graypatchArmed: this.storyObjectDiagnostics().graypatchArmed,
+                // This floor's mid-run story encounter: beat, phase, room and
+                // tile (`DungeonScene.floorEncounterPlaced`); null when none.
+                floorEncounter: this.storyObjectDiagnostics().floorEncounter,
                 turnNumber: this.store.turnNumber(),
                 phase: this.store.phase(),
                 endReason: this.store.endReason(),
@@ -2023,6 +2051,17 @@ export class TestApiService implements TestApiHookSink {
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
+            /**
+             * Stamp the game day a clock-anchor beat played on (today's on
+             * `ServerClock` when `day` is absent; null forgets it), as the
+             * director does after the beat plays. With `markStoryBeat`, a
+             * Lantern Festival played today, whose lanterns linger
+             * (`festival-afterglow.ts`):
+             *   await __pmdTestApi.markStoryBeat('act2.jirachi-day-4')
+             *   await __pmdTestApi.setStoryClockDay('act2.jirachi-day-4')
+             */
+            setStoryClockDay: (beat: string, day?: string | null) =>
+                this.storyState.setClockDay(beat, day === undefined ? this.serverClock.gameDay() : day, { overwrite: true }),
             /**
              * The story browser's "Play" for one beat, headless (needs `?dev`):
              * park the real save in the dev slot, write the state just before

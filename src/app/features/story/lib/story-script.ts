@@ -77,7 +77,11 @@ export class StoryScript {
         return typeof value === 'string' ? value : key;
     }
 
-    /** An unattributed line (no portrait) — dream voices, narration. */
+    /**
+     * An unattributed line (no portrait frame): narration, a stage
+     * direction, a sound. A line somebody SAYS has a speaker, even one with
+     * no face (`voice`).
+     */
     narrator(key: string): StoryLine {
         return { text: this.t(key) };
     }
@@ -107,6 +111,20 @@ export class StoryScript {
         who: StorySpeakerInfo,
     ): (key: string, emotion?: string, extra?: Record<string, string>) => StoryLine {
         return (key, emotion = 'Normal', extra) => this.speak(who, key, emotion, extra);
+    }
+
+    /**
+     * Line builder for a voice with no single face: a crowd saying a word
+     * together ("Everyone"), or a speaker the player cannot see yet who
+     * still gets a name. `nameKey` is the i18n key of the name the box's tag
+     * shows (and a screen reader announces); the face is the "?" portrait.
+     *
+     * Not for narration: a line nobody says (a stage direction, the place
+     * described) stays `narrator`, with no portrait frame at all.
+     */
+    voice(nameKey: string): (key: string, extra?: Record<string, string>) => StoryLine {
+        const name = this.t(nameKey);
+        return (key, extra) => ({ text: this.t(key, extra), speaker: { name } });
     }
 
     /**

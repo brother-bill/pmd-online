@@ -53,6 +53,14 @@ describe('ngsw-config.json', () => {
         }
     });
 
+    it('leaves the social card out of the shell: only link previews fetch it', () => {
+        // /*.png prefetches the icons; og-image.png (1200x630, index.html's
+        // og:image) would ride along into every install without the exclusion.
+        const shell = config.assetGroups.find(group => group.name === 'shell');
+        expect(shell?.resources.files).toContain('/*.png');
+        expect(shell?.resources.files).toContain('!/og-image.png');
+    });
+
     it('lists every script as lazy, for the build to prefetch only the boot closure (audit PMD-04)', () => {
         // A glob cannot name the boot closure (every chunk is chunk-<hash>.js),
         // so scripts/boot-js.mjs moves it into the built ngsw.json's shell

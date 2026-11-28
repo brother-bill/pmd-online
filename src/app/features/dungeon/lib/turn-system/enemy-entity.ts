@@ -16,6 +16,7 @@ import type { DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatS
 import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import { nameplateIfPlaceholder, type SpeciesNameplate } from '../badges/species-nameplate';
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import {
@@ -60,6 +61,8 @@ export class EnemyEntity implements DungeonEntity {
     private pendingIdleListener?: () => void;
     /** Status badges, stat arrows and aggro markers (doc 30 §3.1, A2). */
     private badges?: StatusBadgeRig;
+    /** The species' name over a placeholder body (`showNameplate`). */
+    private nameplate: SpeciesNameplate | null = null;
     /** What the badge row's stage arrows read instead of `stats`; see `showStatStages`. */
     private shownStages: ShownStatStages | null = null;
     /** True while the confusion marker for THIS bout of confusion is spent. */
@@ -514,6 +517,23 @@ export class EnemyEntity implements DungeonEntity {
         this.shownStages = reading;
     }
 
+    /**
+     * Write the species' name over this body when it is drawn as the
+     * placeholder (no sprite on the CDN, owner R7): a boss you cannot
+     * recognize by its art is still named. Nothing for a species with its
+     * own sprite. Idempotent; the label goes with the body.
+     */
+    showNameplate(): void {
+        if (this.nameplate && !this.nameplate.isDestroyed) return;
+        if (!this.sprite?.scene) return;
+        this.nameplate = nameplateIfPlaceholder(this.scene, this.sprite, this.speciesName);
+    }
+
+    /** The name written over this body, or null (specs, the test API). */
+    nameplateText(): string | null {
+        return this.nameplate && !this.nameplate.isDestroyed ? this.nameplate.name : null;
+    }
+
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;
@@ -525,6 +545,8 @@ export class EnemyEntity implements DungeonEntity {
         this.clearPendingIdle();
         this.badges?.destroy();
         this.badges = undefined;
+        this.nameplate?.destroy();
+        this.nameplate = null;
         if (this.sprite?.scene) this.sprite.destroy();
         if (this.shadow?.scene) this.shadow.destroy();
     }

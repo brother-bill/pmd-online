@@ -566,6 +566,10 @@ export class BossFloor {
             boss.isRaidBoss = isRaid;
             boss.isShiny = bossShiny;
             boss.direction = 'down';
+            // A guardian with no sprite on the CDN stands as the Substitute
+            // doll: its name goes over it, so the player knows who they
+            // face (owner R7). Nothing for a guardian with its own art.
+            boss.showNameplate();
             if (!active()) { boss.destroy(); return discard(); }
             grid.add(boss);
             bosses.push(boss);
@@ -771,10 +775,14 @@ export class BossFloor {
         if (!def || !this.host.prewarmCutscene) return;
         const cast = keeperCastOf(def.id);
         this.host.prewarmCutscene({
-            species: [def.boss.species, ...cast.species.filter(species => getPMDSpriteInfo(species).hasSprite)],
+            // A species with no sprite is staged too, as the placeholder
+            // (owner R7), so its body is prewarmed like any other.
+            species: [def.boss.species, ...cast.species],
             // The one-shots its scenes' `{ anim }` directions play, so the
-            // first one is the pose and not the stand-in while it loads.
-            animations: keeperStageAnimationsOf(def.id, def.boss.species).filter(need => getPMDSpriteInfo(need.species).hasSprite),
+            // first one is the pose and not the stand-in while it loads. The
+            // placeholder lacks most of them, and the loader skips what a
+            // sprite does not have (`loadAnimations`).
+            animations: keeperStageAnimationsOf(def.id, def.boss.species),
         });
         const leaderDexNo = this.host.leaderEntry?.dexNo ?? (parseInt(this.host.currentPokemonId, 10) || 1);
         void this.host.buildDungeonStoryScript().then(
@@ -835,10 +843,10 @@ export class BossFloor {
             },
             spawn: async (species, pos) => {
                 if (!isActive()) return null;
-                // A species with no sprite anywhere (Glastrier, 896) would
-                // stand there as the CDN's 0000 debug marker: it speaks
-                // from its portrait instead, with no body on the floor.
-                if (!getPMDSpriteInfo(species).hasSprite) return null;
+                // A species with no sprite anywhere (Glastrier, 896) stands
+                // as the placeholder with its name over it (owner R7: "missing
+                // pokemon sprites should still appear instead of being
+                // invisible"); `spawnCutsceneActor` writes the name.
                 const actor = await this.trackAssets(this.host.spawnCutsceneActor(species, pos));
                 if (!isActive()) { actor?.destroy(); return null; }
                 if (actor) {
@@ -867,13 +875,8 @@ export class BossFloor {
             spawnLoneBoss: async pos => {
                 if (!isActive()) return null;
                 // The same rule as the cast's `spawn`: a guardian with no
-                // sprite anywhere (Okidogi, 1014) speaks from its portrait,
-                // never as the CDN's 0000 placeholder. The scene is still
-                // staged, with no body, and the Keeper's entrance plays on.
-                if (!getPMDSpriteInfo(def.boss.species).hasSprite) {
-                    this.bossSceneStaged(null);
-                    return null;
-                }
+                // sprite anywhere (Okidogi, 1014) stands as the placeholder,
+                // named, and the reveal beat's "!" lands on that body.
                 const lone = await this.trackAssets(this.host.spawnCutsceneActor(def.boss.species, pos));
                 if (!isActive()) { lone?.destroy(); return null; }
                 this.bossSceneStaged(lone);
@@ -901,7 +904,7 @@ export class BossFloor {
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
-                this.host.declareCutsceneAnimations?.(needs.stage.filter(need => getPMDSpriteInfo(need.species).hasSprite));
+                this.host.declareCutsceneAnimations?.(needs.stage);
                 if (needs.hero.length) void player.preloadAnimations(needs.hero);
                 if (needs.partner.length) void this.partnerCutsceneBody()?.preloadAnimations(needs.partner);
             },

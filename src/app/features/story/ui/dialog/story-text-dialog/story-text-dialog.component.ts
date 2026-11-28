@@ -30,10 +30,22 @@ import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/ph
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
 
-/** A speaking character, drawn as a PMD portrait beside the text box. */
+/**
+ * A speaking character, drawn as a PMD portrait beside the text box.
+ *
+ * Every speaker gets the portrait frame. One with no face of its own (a
+ * crowd saying a word together, a voice nobody can see yet) omits `dexNo`
+ * and is drawn with the "?" face, the same one shown when a species' face
+ * fails to load or does not exist (owner R6: "if it needs to be omitted, it
+ * could just be a question mark portrait icon"). `StoryScript.voice` builds
+ * those lines.
+ */
 export interface StorySpeaker {
-    /** National dex number (portrait id, e.g. Bidoof = 399). */
-    dexNo: number;
+    /**
+     * National dex number (portrait id, e.g. Bidoof = 399). Absent for a
+     * voice with no single face, which shows the "?" face.
+     */
+    dexNo?: number;
     /** Portrait trait/emotion (Normal, Angry, Happy, ...). Missing traits fall back. */
     emotion?: string;
     name?: string;
@@ -47,7 +59,15 @@ export interface StorySpeaker {
 
 /** Which face a speaker wears: a shiny after the plain coat is a new speaker. */
 function faceKey(speaker: StorySpeaker): string {
+    if (speaker.dexNo === undefined) return `voice:${speaker.name ?? ''}`;
     return `${speaker.dexNo}${portraitCoatKey(speaker.variant)}`;
+}
+
+/** The portrait id a speaker's face is looked up by, or null for a faceless voice. */
+function portraitIdOf(speaker: StorySpeaker): string | null {
+    // Never 0000: that is SpriteCollab's placeholder Bulbasaur, not "no face".
+    if (speaker.dexNo === undefined || !(speaker.dexNo > 0)) return null;
+    return String(speaker.dexNo).padStart(4, '0');
 }
 
 /** One selectable option of an inline choice (doc 14 §4). */
@@ -169,7 +189,10 @@ export type StoryTextResult = Record<string, string>;
  * never grows past `UI_PHONE_STORY_BOX_FRACTION` of the screen's height. A
  * longer line grows the box up to that cap, and past it the frame's body
  * auto-scrolls (`appAutoScrollOverflow`) — the dwell, read, rewind loop the
- * owner asked for wherever text overflows. The boss scene's camera estimates
+ * owner asked for wherever text overflows. A line whose choices are showing
+ * is the exception: the box may then take the room the deck leaves
+ * (`--pmd-story-room-h`, the desktop box's cap), because options scrolled
+ * out of view are not a choice (owner, R72). The boss scene's camera estimates
  * the same box (`estimateStoryBoxCovers`, compact).
  *
  * ## Beside the touch deck
@@ -264,6 +287,7 @@ export type StoryTextResult = Record<string, string>;
         <app-pmd-dialog-frame
             class="story-box"
             [class.compact]="compact()"
+            [class.choosing]="choiceVisible()"
             [label]="t('story.box.label')"
             [closable]="false"
             aria-live="polite"
@@ -275,12 +299,17 @@ export type StoryTextResult = Record<string, string>;
                 @if (speaker(); as who) {
                     <!-- Painted for as long as someone is speaking, image or no
                          image: this box holding its place IS the fix for the
-                         jarring swap. aria-hidden because the speaker is named
-                         in the line's own text. -->
+                         jarring swap. A speaker with no face (a crowd, an unseen
+                         voice, a face that failed or does not exist) gets the
+                         question-mark face in the same box. aria-hidden: the
+                         face is decoration, and the name is announced by the
+                         visually hidden label beside the line (speaker-sr). -->
                     <div class="portrait-frame" aria-hidden="true">
-                        <div #portraitBox class="portrait">
+                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()">
                             @if (portraitUrl(); as url) {
                                 <img class="portrait-image" [src]="url" [alt]="''" />
+                            } @else if (portraitMissing()) {
+                                <span class="portrait-unknown-glyph">?</span>
                             }
                         </div>
                         @if (who.name; as name) {
@@ -289,6 +318,12 @@ export type StoryTextResult = Record<string, string>;
                     </div>
                 }
                 <div class="story-text">
+                    @if (speaker()?.name; as name) {
+                        <!-- Who says the line, for a screen reader: the face and
+                             its name tag above are aria-hidden. Outside the line
+                             itself, so the typed text stays only the line. -->
+                        <span class="sr-only speaker-sr">{{ t('story.box.speaker', { name }) }}</span>
+                    }
                     @if (badge(); as rank) {
                         <!-- The rank-up ceremony's badge. Sits above the line rather
                              than inside it: the text types out, and a glyph that
@@ -335,15 +370,17 @@ export type StoryTextResult = Record<string, string>;
                             }
                         </div>
                         @if (currentChoice()?.party) {
-                            <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
-                            @if (partySeconds() !== null) {
-                                <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
-                            }
-                            @if (partyResult()) {
-                                <p class="party-result">{{ partyResult() }}</p>
-                            } @else if (partyPicked()) {
-                                <p>{{ t('story.box.party-waiting') }}</p>
-                            }
+                            <div class="party-status">
+                                <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
+                                @if (partySeconds() !== null) {
+                                    <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
+                                }
+                                @if (partyResult()) {
+                                    <p class="party-result">{{ partyResult() }}</p>
+                                } @else if (partyPicked()) {
+                                    <p class="party-waiting">{{ t('story.box.party-waiting') }}</p>
+                                }
+                            </div>
                         }
                     } @else if (!idle()) {
                         <!-- data-prompt: this line is a question whose replies
@@ -517,6 +554,18 @@ export type StoryTextResult = Record<string, string>;
                 max-height: calc(min(35dvh, var(--pmd-story-room-h, 100dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* While its options are up, a compact box may take the room the
+               touch deck leaves (the desktop box's own cap), not the 35%:
+               the options are what the line is for, and a choice must be
+               seen without scrolling (owner, R72). Held sideways (844x390)
+               35% of the screen cannot hold the name row, the prompt and
+               two options, and the body scrolled them by 81px, before the
+               party's vote lines under them. Every other line keeps the
+               compact cap above. */
+            .story-box.compact.choosing {
+                max-height: calc(var(--pmd-story-room-h, 100dvh) * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
             .story-body.portrait-compact {
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr);
@@ -561,6 +610,23 @@ export type StoryTextResult = Record<string, string>;
                 border-radius: 6px;
                 background: rgba(16, 24, 48, 0.95);
                 overflow: hidden;
+            }
+
+            /* The question-mark face: no art, the frame's own fill, and a "?"
+               in the box's ink, sized off the box so a docked or compact
+               face carries a glyph in proportion. Decorative (the frame is
+               aria-hidden). */
+            .portrait-unknown {
+                display: grid;
+                place-items: center;
+            }
+
+            .portrait-unknown-glyph {
+                font-size: calc(var(--story-portrait-size, 80px) * 0.55);
+                line-height: 1;
+                color: #f8f8f8;
+                opacity: 0.85;
+                user-select: none;
             }
 
             .portrait-image {
@@ -669,6 +735,30 @@ export type StoryTextResult = Record<string, string>;
                 padding-top: 8px;
             }
 
+            /* The party's vote readout under the choices ("0 of 1 have
+               chosen", the seconds left, the wait, the result), tight under
+               them (owner, R72). Its lines used to carry the browser's 1em
+               margins above and below, which the column flex parent
+               collapses none of: two or three lines put 64-96px under the
+               choices and pushed the box past its height cap, scrolling the
+               options out of view. They flow as one wrapping row now, so
+               the count and the seconds share a line wherever the box is
+               wide enough (a phone held sideways, a desktop) and stack where
+               it is not. An explicit unitless line height, for screen-space
+               text in a zoomed pane. */
+            .party-status {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 1.5em;
+                row-gap: 2px;
+                margin-top: 4px;
+            }
+
+            .party-status > p {
+                margin: 0;
+                line-height: 1.25;
+            }
+
             .choice-option {
                 display: flex;
                 align-items: center;
@@ -733,6 +823,13 @@ export class StoryTextDialogComponent {
     private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
+    /**
+     * The speaker has no face to show: a faceless voice, or a species whose
+     * face failed or does not exist. The box then draws the "?" face. False
+     * while a face is still on its way (the box stays blank for that, as it
+     * always has, so a slow face never flashes "?" first).
+     */
+    protected readonly portraitMissing = signal(false);
     /** Dex number + coat whose face is currently painted — "did the speaker change?". */
     private shownFace: string | null = null;
 
@@ -781,7 +878,7 @@ export class StoryTextDialogComponent {
         size: STORY_PORTRAIT.size,
     };
     /** The speaker whose run of lines the placement belongs to. */
-    private placementRun: number | null = null;
+    private placementRun: string | null = null;
 
     private readonly currentLine = computed<StoryLine>(() => {
         const raw = this.lines()[this.index()] ?? '';
@@ -1145,7 +1242,8 @@ export class StoryTextDialogComponent {
             this.applyPortraitPlacement(body, this.portraitPlacement);
             return;
         }
-        const run = this.speaker()?.dexNo ?? null;
+        const who = this.speaker();
+        const run = who ? faceKey(who) : null;
         // Leaving the compact box (a phone turned into a tablet's width) is
         // a restart: none of the measurements it was placed by apply.
         if (restart || run !== this.placementRun || this.portraitPlacement.mode === 'compact') {
@@ -1258,12 +1356,20 @@ export class StoryTextDialogComponent {
         const speaker = this.speaker();
         if (!speaker) {
             this.portraitUrl.set(null);
+            this.portraitMissing.set(false);
             this.shownFace = null;
             return;
         }
         const face = faceKey(speaker);
-        if (!this.applyPortraitSync(speaker)) {
-            if (face !== this.shownFace) this.portraitUrl.set(null);
+        if (portraitIdOf(speaker) === null) {
+            // A voice with no single face: the "?" face, at once.
+            this.portraitUrl.set(null);
+            this.portraitMissing.set(true);
+        } else if (!this.applyPortraitSync(speaker)) {
+            if (face !== this.shownFace) {
+                this.portraitUrl.set(null);
+                this.portraitMissing.set(false);
+            }
             void this.loadPortrait();
         }
         this.shownFace = face;
@@ -1276,12 +1382,14 @@ export class StoryTextDialogComponent {
 
     /** True when the face could be shown without waiting on anything. */
     private applyPortraitSync(speaker: StorySpeaker): boolean {
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const id = portraitIdOf(speaker);
+        if (id === null) return false;
         try {
             const face = this.portraits.peekFace(id, speaker.variant, speaker.emotion);
             if (!face) return false;
             if (!this.portraits.isImageCached(id, face.variant, face.trait)) return false;
             this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
+            this.portraitMissing.set(false);
             return true;
         } catch {
             // A loader that cannot answer synchronously is not an error here;
@@ -1292,33 +1400,44 @@ export class StoryTextDialogComponent {
 
     private async loadPortrait(): Promise<void> {
         const speaker = this.speaker();
-        if (!speaker) {
+        const id = speaker ? portraitIdOf(speaker) : null;
+        if (!speaker || id === null) {
             this.portraitUrl.set(null);
+            this.portraitMissing.set(!!speaker);
             return;
         }
         const shownIndex = this.index();
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const lines = this.lines();
+        // Ignore stale loads if the user already advanced past this line (or
+        // a new batch replaced it)
+        const current = (): boolean => this.index() === shownIndex && this.lines() === lines;
         try {
             const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
             if (!face) {
-                if (this.index() === shownIndex) this.portraitUrl.set(null);
+                if (current()) this.showMissingFace();
                 return;
             }
             await this.portraits.preloadTraits(id, face.variant, [face.trait]);
-            // Ignore stale loads if the user already advanced past this line
-            if (this.index() === shownIndex) {
+            if (current()) {
                 this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
+                this.portraitMissing.set(false);
             }
         } catch {
-            if (this.index() === shownIndex) this.portraitUrl.set(null);
+            if (current()) this.showMissingFace();
         }
+    }
+
+    /** No face exists for this speaker, or it failed to load: the "?" face. */
+    private showMissingFace(): void {
+        this.portraitUrl.set(null);
+        this.portraitMissing.set(true);
     }
 
     private async prefetchPortraitAt(index: number): Promise<void> {
         const raw = this.lines()[index];
         const speaker = typeof raw === 'string' ? undefined : raw?.speaker;
-        if (!speaker) return;
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const id = speaker ? portraitIdOf(speaker) : null;
+        if (!speaker || id === null) return;
         try {
             const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
             if (!face) return;

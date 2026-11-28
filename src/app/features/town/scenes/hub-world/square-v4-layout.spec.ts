@@ -94,8 +94,25 @@ describe('the square a contract builds', () => {
         }
     });
 
-    it('the act-1 stage stands inside the gate', () => {
-        expect(v4StageGate(contract())).toEqual({ x: 872, y: 196 });
+    it('stages "the gate" where Set Out opens: the feet box centered in the gate strip (owner R8, point 163)', () => {
+        const trigger = v4GateTrigger(contract());
+        const at = v4StageGate(contract());
+        expect(at).toEqual({ x: 932, y: 296 });
+        expect(layout.stageGate).toEqual(at);
+        // The walker's 16×16 feet box at that sprite position (`walker-body.ts`: its top is `y`).
+        const feet = { left: at.x - 8, right: at.x + 8, top: at.y, bottom: at.y + 16 };
+        expect(gateTriggerHolds(trigger, feet)).toBe(true);
+        expect(feet.left).toBeGreaterThanOrEqual(trigger.x);
+        expect(feet.right).toBeLessThanOrEqual(trigger.x + trigger.w);
+        expect(feet.top).toBeGreaterThanOrEqual(trigger.y);
+        expect(feet.bottom).toBeLessThanOrEqual(trigger.y + trigger.h);
+    });
+
+    it('follows the gate strip when an export moves it', () => {
+        const moved = contract(raw => ((raw['exits'] as Record<string, unknown>)['gate'] = [880, 296, 20, 48]));
+        const trigger = v4GateTrigger(moved);
+        const at = v4StageGate(moved);
+        expect(gateTriggerHolds(trigger, { left: at.x - 8, right: at.x + 8, top: at.y, bottom: at.y + 16 })).toBe(true);
     });
 });
 

@@ -12,6 +12,7 @@
                     "/status.html",
                     "/favicon.ico",
                     "/*.png",
+                    "!/og-image.png",
                     "/*.svg",
                     "/site.webmanifest",
                     "/*.css",

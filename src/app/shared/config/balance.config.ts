@@ -1364,6 +1364,18 @@ export const BALANCE = {
         checkIntervalMs: 15 * 60_000,
     },
 
+    /**
+     * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
+     * Landing, the lake at Whiscash Pond. Each bed's own level is its row in
+     * `ambience-registry.ts`; these are how it comes and goes.
+     */
+    ambience: {
+        /** A bed swells in over this long, ms: on arrival, after a scene, when the pond opens. */
+        fadeInMs: 2_500,
+        /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
+        fadeOutMs: 1_200,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -1866,6 +1878,12 @@ export const BALANCE = {
     statusBadgeGapPx: 2,
     /** Badge row above the sprite centre (the emoji text sat at 18 too). */
     statusBadgeOffsetY: 18,
+    /**
+     * World px the name over a placeholder body asks for (`SpeciesNameplate`,
+     * owner R7): the wait marker's 10, which the readable floor
+     * (`canvasTextMinCssPx`) raises wherever that would read small.
+     */
+    speciesNameplateWorldPx: 10,
     /**
      * Most badges drawn at once. Majors are mutually exclusive, so the row
      * only fills up when volatiles pile on (confusion + yawn + cringe + …);
@@ -5184,6 +5202,14 @@ export const BALANCE = {
      * without re-cutting a map file.
      */
     districtAnimLayerFps: 6,
+    /**
+     * The Lantern Festival's lanterns left on the Landing's pond for the rest
+     * of the festival day (`festival-afterglow.ts`, owner R14 point 30): how
+     * strongly their light shows in full daylight, as a share of its night
+     * strength. The town's own night (`LightingFrame.emissiveStrength`)
+     * carries it the rest of the way, so at dusk the pond lights up again.
+     */
+    festivalAfterglowDayGlow: 0.35,
     /** At run speed (240px/s), each collision step travels at most 4px. */
     districtPhysicsMaxStepMs: 1000 / 60,
     /** Stationary glints fade over a two-second cycle. */
