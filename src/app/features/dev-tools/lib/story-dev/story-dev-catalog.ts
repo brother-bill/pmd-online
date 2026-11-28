@@ -21,6 +21,7 @@
  */
 import type { StoryCampaign } from '../../../story/lib/campaign';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
+import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 
 export interface StoryBeatDevInfo {
@@ -716,14 +717,20 @@ export function storyPointRows(
                 step.kind === 'boss'
                     ? `${bossSpecies(step.dungeonId)} at ${dungeon}`
                     : `${dungeon} (${bossSpecies(step.dungeonId)})`,
-            note:
-                step.kind === 'boss'
-                    ? 'A story boss scene of its own on the first visit (BOSS_ENCOUNTERS).'
-                    : 'The guardian template boss; no story scene.',
+            note: clearNote(step),
             cutscene: step.kind === 'boss',
             dungeonId: step.dungeonId,
         };
     });
+}
+
+/** What a boss or clear point plays on its boss floor. */
+function clearNote(step: Extract<StoryStep, { kind: 'boss' | 'clear' }>): string {
+    if (step.kind === 'clear') return 'The guardian template boss; no story scene.';
+    const voice = guardianVoice(step.dungeonId);
+    return voice
+        ? `The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`
+        : 'A story boss scene of its own on the first visit (BOSS_ENCOUNTERS).';
 }
 
 /** "Same sitting: then A4-5c The unbinding, A4-5d The farewell." */

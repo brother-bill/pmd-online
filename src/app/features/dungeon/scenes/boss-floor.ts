@@ -3,7 +3,7 @@ import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate } from '../config/boss-encounters.config';
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
@@ -1284,7 +1284,7 @@ export class BossFloor {
                 if (!active()) return;
                 try {
                     await script.intro(ctx);
-                    if (script !== GUARDIAN_TEMPLATE && script !== GUARDIAN_TEMPLATE_SHORT && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+                    if (!isGuardianTemplate(script) && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
                 } catch (error) {
                     if (!(error instanceof PartyVoteUnsupportedError) || !active()) throw error;
                     // A newly connected legacy peer plays the original combat encounter.

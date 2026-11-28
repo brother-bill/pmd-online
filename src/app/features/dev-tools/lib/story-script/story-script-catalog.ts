@@ -47,6 +47,8 @@ import {
     ZAPDOS_FIRST,
 } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
+import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
+import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
@@ -488,46 +490,57 @@ function keeperRevisitScenes(): ScriptScene[] {
 
 // ─── the guardian template (boss-cutscene.ts) ───
 
-/** `playBossIntro`: the confrontation every guardian without its own scene plays. */
-function guardianIntro(guardian: string, dots: number): ScriptEntry[] {
+/**
+ * `playBossIntro`: the confrontation every guardian without its own scene
+ * plays, in a boss's own voice when it has one (`guardianLineKey`).
+ */
+function guardianIntro(guardian: string, dots: number, voice: BoundGuardianVoice | null = null): ScriptEntry[] {
     const g = as(guardian);
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
     return [
         stage('The team walks into an empty room. A white flash; the guardian is there.'),
-        g('story.guardian.intro.1'),
-        g('story.guardian.intro.2'),
-        hero('story.guardian.intro.3'),
-        hero('story.guardian.intro.4'),
+        g(line('intro.1')),
+        g(line('intro.2')),
+        hero(line('intro.3')),
+        hero(line('intro.4')),
         stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}). The fight music starts.`),
-        g('story.guardian.snap.1'),
-        hero('story.guardian.snap.2'),
-        hero('story.guardian.snap.3'),
-        g('story.guardian.snap.4'),
-        g('story.guardian.snap.5'),
-        g('story.guardian.snap.6'),
-        g('story.guardian.snap.7'),
+        g(line('snap.1')),
+        hero(line('snap.2')),
+        hero(line('snap.3')),
+        g(line('snap.4')),
+        g(line('snap.5')),
+        g(line('snap.6')),
+        g(line('snap.7')),
         stage('The fight.'),
     ];
 }
 
-/** `playBossOutro` up to the savings: the beaten guardian comes round. */
-function guardianOutroOpening(guardian: string, dots: number): ScriptEntry[] {
+/** `playBossOutro` up to the savings: the beaten guardian comes round, and a voiced one's notes. */
+function guardianOutroOpening(guardian: string, dots: number, voice: BoundGuardianVoice | null = null): ScriptEntry[] {
     const g = as(guardian);
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
+    const notes = GUARDIAN_NOTE_SLOTS.map(slot => guardianLineKey(slot, voice)).filter((key): key is string => key !== null);
     return [
-        hero('story.guardian.outro.1'),
+        hero(line('outro.1')),
         stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}).`),
-        g('story.guardian.outro.2'),
-        hero('story.guardian.outro.3'),
-        g('story.guardian.outro.4'),
+        g(line('outro.2')),
+        hero(line('outro.3')),
+        g(line('outro.4')),
+        ...notes.map(g),
     ];
 }
 
 /** The chest gag: the guardian turns into a golden chest of its life savings. */
-const GUARDIAN_CHEST: ScriptEntry[] = [
-    stage('The guardian turns into a golden chest.'),
-    narrator('story.guardian.chest.1'),
-    narrator('story.guardian.chest.2'),
-    narrator('story.guardian.chest.3'),
-];
+function guardianChest(voice: BoundGuardianVoice | null = null): ScriptEntry[] {
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
+    return [
+        stage('The guardian turns into a golden chest.'),
+        narrator(line('chest.1')),
+        narrator(line('chest.2')),
+        narrator(line('chest.3')),
+    ];
+}
+const GUARDIAN_CHEST = guardianChest();
 
 // ─── Act 1: the opening ───
 
@@ -1218,8 +1231,34 @@ const GUARDIAN_TEMPLATE: ScriptSection = {
             params: { species: 'Guardian' },
             entries: [...guardianIntro('Guardian', 1), ...guardianOutroOpening('Guardian', 1), ...GUARDIAN_CHEST, hero('story.guardian.chest.4')],
         },
+        ...guardianVoiceScenes(),
     ],
 };
+
+/**
+ * The template in a boss's own voice (`GUARDIAN_VOICES`, #5072 R55): the
+ * whole scene as it plays on that boss floor, its own lines in place.
+ */
+function guardianVoiceScenes(): ScriptScene[] {
+    return Object.entries(GUARDIAN_VOICES as Readonly<Record<string, GuardianVoice>>).map(([dungeonId, voice]) => {
+        const bound: BoundGuardianVoice = { dungeonId, voice };
+        return {
+            id: `guardian-voice-${dungeonId}`,
+            title: `${voice.species}: the template, in its own voice`,
+            where:
+                `${dungeonName(dungeonId)} boss floor, every visit (GUARDIAN_VOICES). ` +
+                'One box of dots each way; a raid or the pit there plays the plain template.',
+            dungeonId,
+            params: { species: voice.species },
+            entries: [
+                ...guardianIntro(voice.species, 1, bound),
+                ...guardianOutroOpening(voice.species, 1, bound),
+                ...guardianChest(bound),
+                hero(guardianLineKey('chest.4', bound)),
+            ],
+        };
+    });
+}
 
 // ─── Act 2: The Toll (doc 68 §2) ───
 
