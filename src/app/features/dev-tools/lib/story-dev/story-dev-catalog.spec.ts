@@ -4,6 +4,7 @@ import { STORY_QUESTS } from '../../../story/config/story-quests';
 import {
     DIALOG_NAMESPACES,
     STORY_BEAT_DEV_INFO,
+    STORY_BEAT_TRIGGERS,
     buildDialogCatalog,
     countStoryLines,
     coverageExport,
@@ -12,6 +13,9 @@ import {
     questChain,
 } from './story-dev-catalog';
 import { writtenBeatIds } from './story-timeline';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
+import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
 
 describe('STORY_BEAT_DEV_INFO', () => {
     it('names every beat the campaigns write, and nothing else', () => {
@@ -20,6 +24,32 @@ describe('STORY_BEAT_DEV_INFO', () => {
         const completion = new Set(BUILT_IN_STORY_CAMPAIGNS.map(c => c.completionBeat).filter(Boolean));
         for (const id of written) if (!completion.has(id)) expect(STORY_BEAT_DEV_INFO[id], id).toBeDefined();
         for (const id of Object.keys(STORY_BEAT_DEV_INFO)) expect(written.has(id), id).toBe(true);
+    });
+});
+
+describe('STORY_BEAT_TRIGGERS', () => {
+    const districtBeats = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats).filter(b => b.home.kind === 'district');
+    const stationsOf: Readonly<Record<string, readonly string[]>> = {
+        [Scenes.DistrictNorth]: NORTH_STATIONS.map(s => s.key),
+        [Scenes.DistrictSouth]: SOUTH_STATIONS.map(s => s.key),
+    };
+
+    it('names the trigger of every beat whose home is a map, and of nothing else', () => {
+        for (const beat of districtBeats) expect(STORY_BEAT_TRIGGERS[beat.id], beat.id).toBeDefined();
+        const district = new Set(districtBeats.map(b => b.id));
+        for (const id of Object.keys(STORY_BEAT_TRIGGERS)) expect(district.has(id), id).toBe(true);
+    });
+
+    it("a station row names a station of the beat's own map", () => {
+        for (const beat of districtBeats) {
+            const station = STORY_BEAT_TRIGGERS[beat.id]?.station;
+            if (!station || beat.home.kind !== 'district') continue;
+            expect(stationsOf[beat.home.id] ?? [], beat.id).toContain(station);
+        }
+    });
+
+    it('no row reads like a scene key', () => {
+        for (const [id, row] of Object.entries(STORY_BEAT_TRIGGERS)) expect(row.does, id).not.toMatch(/Scene\b/);
     });
 });
 
