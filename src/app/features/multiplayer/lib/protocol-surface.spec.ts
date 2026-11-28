@@ -89,6 +89,12 @@ const PROTOCOL_KINDS = [
     // client, so nothing about the COUNT travels — only the host's verdict
     // that the run ends now, ordered once so the party collapses together.
     'windEjected',
+    // The party's story scene (owner report 2026-11-28, scene-sync.ts): one
+    // host-only event. Each client still plays a boss scene locally; only
+    // the floor host moves its PHASE (intro, battle, outro, done), so a
+    // guest who skipped the lines never starts a fight, or an outro, the
+    // host is not in. It is in the state hash, so a missed one heals.
+    'scenePhase',
     // Stairs wait (2026-09-22): one intent and one event. A player parked on
     // the stairs is off the combat grid on every client already, but shared
     // state still counted them as a live round participant — so the teammate

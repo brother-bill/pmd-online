@@ -6,6 +6,7 @@ import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounter
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { of } from 'rxjs';
+import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -23,6 +24,7 @@ function bossOf<T extends object>(scene: object, stubs: T = {} as T) {
 function harness({ firstClear = true, raid = false, pit = false, party = true } = {}) {
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         session: { isActive: () => party, supportsPartyVotes: (): boolean => true },
+        floorSync: sceneFloorSync(),
         run: {
             dungeon: () => ({ id: 'western-cave' }),
             partyVotesEnabled: (): boolean => true,

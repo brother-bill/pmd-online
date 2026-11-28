@@ -413,6 +413,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
     private annihilationVictory = false;
+    private annihilationGate: (() => boolean) | null = null;
 
     /**
      * Wild recruitment placement hook (doc 03 §3) — set by the scene, which
@@ -4511,6 +4512,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private checkAnnihilationVictory(): void {
         if (this.annihilationVictory && this.running && this.enemies.length === 0) {
+            if (this.annihilationGate && !this.annihilationGate()) return;
             // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
             const commitClear = () => {
@@ -4768,6 +4770,25 @@ export class TurnEngine implements TurnEngineContext {
 
     setAnnihilationVictory(enabled: boolean): void {
         this.annihilationVictory = enabled;
+    }
+
+    /**
+     * Who may END a fight by annihilation. Null (the default) is this
+     * engine alone. In a party a guest's board empties off the host's
+     * ordered kills, and a board that empties for any other reason (a
+     * roster repair, a lost spawn) is a split, not a win: the boss floor
+     * sets a gate that holds the victory until the floor host's stream has
+     * ordered the outro (`scene-sync.ts`, owner report 2026-11-28). A held
+     * check is not lost: `recheckAnnihilation` runs it again once the gate
+     * may have opened.
+     */
+    setAnnihilationGate(gate: (() => boolean) | null): void {
+        this.annihilationGate = gate;
+    }
+
+    /** Run the annihilation check now: the gate opened, or a running engine started with no enemies left. */
+    recheckAnnihilation(): void {
+        this.checkAnnihilationVictory();
     }
 
     /** No-XP mode (the Marowak Dojo). Off by default — a run always levels. */

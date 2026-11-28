@@ -1149,6 +1149,19 @@ export class TestApiService implements TestApiHookSink {
                 return scene?.bossEncounter?.() ?? null;
             },
 
+            /**
+             * The party's story scene on a boss floor (`scene-sync.ts`): this
+             * client's phase, the host's ordered one, the actors on the board
+             * and the cutscene stage, and the waiting notice. Null off a floor.
+             * Two clients compare these (`boss-scene-party.spec.ts`).
+             */
+            partyScene: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    partyScene?: () => unknown;
+                } | undefined;
+                return scene?.partyScene?.() ?? null;
+            },
+
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
 

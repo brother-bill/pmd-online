@@ -12,6 +12,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyVoteMessage } from '../../multiplayer/lib/party-vote';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -107,6 +108,7 @@ function harness(dungeonId = 'tiny-woods') {
         resyncPlayerGrid: vi.fn(),
         seedFloorSyncEnemies: vi.fn(),
         cutsceneStage: { destroyAll: () => liveActors.clear() },
+        floorSync: sceneFloorSync(),
     });
     const boss = Object.assign(bossFloorOf(scene), {
         bossVisit: Promise.resolve('first'),
@@ -231,10 +233,10 @@ describe('local boss cutscenes', () => {
                 const partyVote = runInInjectionContext(injector, () => new PartyVoteService());
                 Object.assign(h.scene, {
                     partyVote,
-                    floorSync: {
+                    floorSync: sceneFloorSync({
                         floorHostCandidates: vi.fn(() => ['peer-0', 'peer-1']),
                         currentHostId: () => 'peer-0',
-                    },
+                    }),
                     buildDungeonStoryScript: async () => h.ctx.script,
                     saveService: { setStoryFlag: vi.fn(async () => undefined) },
                     storySay: { say: vi.fn(async (lines: StoryLine[]) => {
@@ -441,7 +443,7 @@ describe('boss vote lifecycle', () => {
         Object.assign(h.scene, {
             partyVote: runInInjectionContext(injector, () => new PartyVoteService()),
             buildDungeonStoryScript: async () => h.ctx.script,
-            floorSync: { floorHostCandidates: () => ['peer-0', 'peer-1'], currentHostId: () => 'peer-0' },
+            floorSync: sceneFloorSync({ floorHostCandidates: () => ['peer-0', 'peer-1'], currentHostId: () => 'peer-0' }),
             scene: { isActive: () => true },
         });
         return { ...h, session, leave: () => { active = false; session.onVoteSessionLeave?.(); } };

@@ -16,6 +16,7 @@ import type {
     StrikeRefusal,
 } from './protocol';
 import type { FloorSimState } from './floor-state';
+import type { ScenePhase } from './scene-sync';
 import { fitStrikeMs, fitStrikeOutcome } from './parse';
 import {
     applyEvent,
@@ -1436,6 +1437,11 @@ export class FloorHost {
      */
     windEject(): FloorEvent {
         return this.emit({ kind: 'windEjected' });
+    }
+
+    /** The host moved the party's story scene (`scene-sync.ts`). */
+    scenePhase(sceneId: string, phase: ScenePhase, step: number): FloorEvent {
+        return this.emit({ kind: 'scenePhase', sceneId, phase, step });
     }
 
     /** The host's sim spawned a reinforcement — every peer replicates it. */

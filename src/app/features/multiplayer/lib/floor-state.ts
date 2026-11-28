@@ -5,6 +5,7 @@ import { initialMatchState } from './dojo-match';
 import type { DojoRuleset } from './dojo-ruleset';
 import { teamsForSeats } from './dojo-ruleset';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import { advanceScene, type FloorSceneState } from './scene-sync';
 
 /**
  * Shared floor state — the part of the simulation every peer must agree on.
@@ -330,6 +331,13 @@ export interface FloorSimState {
      * older host runs, so no party has to be all one build.
      */
     combat?: 'host';
+    /**
+     * The party's story scene on this floor, as the floor host ordered it
+     * (`scenePhase`, `scene-sync.ts`). ABSENT until a host orders one, which
+     * is every floor without a scene and every floor an older host runs, so
+     * `floorStateHash` mixes it only when present.
+     */
+    scene?: FloorSceneState;
 }
 
 export function initialFloorState(
@@ -1106,6 +1114,15 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
         case 'itemUsed':
             return spendAction(applyHitsHp(next, body.hits ?? []), body.peerId, body.spd);
 
+        case 'scenePhase': {
+            const scene = advanceScene(next.scene, {
+                sceneId: body.sceneId,
+                phase: body.phase,
+                step: body.step,
+            });
+            return scene === next.scene ? next : { ...next, scene };
+        }
+
         case 'strikeRefused':
             // Nothing was resolved, so nothing changed. The event consumes its
             // seq so the ATTACKER's gate opens on an ordered answer.
@@ -1659,6 +1676,15 @@ export function floorStateHash(state: FloorSimState): number {
     mix(state.floor);
     mix(state.round);
     mix(state.freeMoves ?? 0);
+    // The story scene's phase has to agree: a client in another phase than
+    // the host is a split (owner report 2026-11-28), and this is what makes
+    // it pull the host's snapshot. Mixed only once a host has ordered one,
+    // so every floor without a scene hashes the bytes it always did.
+    if (state.scene) {
+        mixText(state.scene.sceneId);
+        mixText(state.scene.phase);
+        mix(state.scene.step);
+    }
     for (const peerId of Object.keys(state.intentSeen ?? {}).sort()) {
         for (let i = 0; i < peerId.length; i++) mix(peerId.charCodeAt(i));
         mix(state.intentSeen![peerId]);

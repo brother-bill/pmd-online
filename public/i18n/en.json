@@ -6837,6 +6837,13 @@
                 "action-held": "The floor is catching up with the host. Nothing was spent: try again in a moment.",
                 "revive-unanswered": "{{name}}'s revive never reached the host. The {{item}} is back in your bag.",
                 "revive-unanswered-full": "{{name}}'s revive never reached the host, but your bag is too full to take the {{item}} back!"
+            },
+            "scene-wait": {
+                "host": "Waiting for {{names}} to finish the scene…",
+                "readers": "Waiting for {{names}} to finish the scene…",
+                "link": "Lost the link to {{names}}. Reconnecting…",
+                "leave": "Return to town",
+                "someone": "a teammate"
             }
         },
         "settings": {

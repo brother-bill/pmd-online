@@ -386,6 +386,37 @@ export const BALANCE = {
      */
     floorResyncTimeoutMs: 10_000,
     /**
+     * A party's story scene on a dungeon floor, ordered by the floor host
+     * (`scene-sync.ts`, owner report 2026-11-28). Every wait on another
+     * player shows a notice from its first poll; these bound it.
+     */
+    partySceneWait: {
+        /** How often a waiting client re-reads the host's stream and the link. */
+        pollMs: 250,
+        /** The notice offers Return to town after this long. */
+        leaveAfterMs: 45_000,
+        /**
+         * A guest still waiting this long resyncs from the host's snapshot
+         * once, in case the ordered phase was lost with the hash not yet due.
+         */
+        resyncAfterMs: 20_000,
+        /**
+         * Nothing ordered at all after this long is a host that predates the
+         * ordered scene (or none): the guest goes on as before it existed.
+         */
+        legacyHostMs: 15_000,
+        /**
+         * The host holds the fight this long at most for a teammate still
+         * reading; after it, the round's turn clock speaks for them.
+         */
+        readerHoldMs: 60_000,
+        /**
+         * A guest whose phase is AHEAD of the host's (`scenePhaseCheck`) for
+         * this long resyncs from the host's snapshot instead of carrying on.
+         */
+        aheadGraceMs: 3_000,
+    },
+    /**
      * How long a floor keeps an expected teammate eligible for host election
      * while they have not arrived yet (doc 51 §3 B). A member standing
      * anywhere in town but the square is still reading the Follow / Stay

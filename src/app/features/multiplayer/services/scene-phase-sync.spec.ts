@@ -1,0 +1,178 @@
+import { TestBed } from '@angular/core/testing';
+import { floorStateHash, initialFloorState } from '../lib/floor-state';
+import type { FloorSimState } from '../lib/floor-state';
+import { parseFloorEvent, parseFloorSnapshot } from '../lib/parse';
+import type { FloorEvent } from '../lib/protocol';
+import { bossSceneId, type FloorSceneState } from '../lib/scene-sync';
+import { FloorSyncService } from './floor-sync.service';
+import { PartySessionService } from './party-session.service';
+
+/**
+ * The party's story scene rides the floor's ordered stream (owner report
+ * 2026-11-28, `scene-sync.ts`): only the floor host moves it, every client
+ * applies it in order, it is in the state hash, and a client that missed it
+ * resyncs from the host's snapshot instead of carrying on in another phase.
+ *
+ * The transport is faked as in `floor-rejoin.spec.ts`: the sender id is an
+ * argument the transport supplies, never a field inside the payload.
+ */
+
+const SELF = 'mmm-self';
+const LOW = 'aaa-low';
+const HIGH = 'zzz-high';
+const SCENE = bossSceneId(1);
+
+interface FakePresence {
+    peerId: string;
+    floor: number;
+    location: 'dungeon' | 'hub';
+    hp: number;
+    maxHp: number;
+}
+
+class FakeSession {
+    readonly selfId = SELF;
+    presence: FakePresence[] = [];
+    sent: FloorEvent[] = [];
+    snapshotRequests = 0;
+
+    peers = () => this.presence;
+    peersOnFloor = (floor: number) =>
+        this.presence.filter(p => p.location === 'dungeon' && p.floor === floor);
+    broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
+    sendFloorIntent = () => undefined;
+    requestSnapshot = () => void (this.snapshotRequests += 1);
+    sendSnapshot = () => undefined;
+    requestFloorHistory = () => undefined;
+    sendFloorHistoryPage = () => undefined;
+
+    onFloorIntent?: (envelope: unknown, from: string) => void;
+    onFloorEvent?: (event: FloorEvent, from: string) => void;
+    onSnapshot?: (state: FloorSimState, from: string) => void;
+    onSnapshotRequest?: (from: string) => void;
+    onSparArenaState = vi.fn();
+}
+
+const presence = (peerId: string): FakePresence => ({ peerId, floor: 1, location: 'dungeon', hp: 20, maxHp: 20 });
+const scene = (phase: FloorSceneState['phase'], step = 0): FloorSceneState => ({ sceneId: SCENE, phase, step });
+const sceneEvent = (seq: number, phase: FloorSceneState['phase'], step = 0): FloorEvent => ({
+    seq, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase, step },
+});
+
+describe('the party scene on the floor stream (scene-sync.ts)', () => {
+    describe('the reducer, the hash and the wire', () => {
+        it('keeps the scene out of the hash until a host orders one, then holds every client to it', () => {
+            const floor = initialFloorState(1, LOW);
+            const intro = { ...floor, scene: scene('intro', 2) };
+            const battle = { ...floor, scene: scene('battle') };
+            // No scene: the same bytes as before the field existed.
+            expect(floorStateHash({ ...floor })).toBe(floorStateHash(initialFloorState(1, LOW)));
+            // A guest that built the fight while the host is still reading
+            // fails the fingerprint, which is what pulls the snapshot.
+            expect(floorStateHash(intro)).not.toBe(floorStateHash(battle));
+            expect(floorStateHash(intro)).not.toBe(floorStateHash({ ...floor, scene: scene('intro', 3) }));
+        });
+
+        it('parses the event and the snapshot field, and refuses a phase it does not know', () => {
+            expect(parseFloorEvent(sceneEvent(4, 'battle'))).toEqual(sceneEvent(4, 'battle'));
+            expect(parseFloorEvent({ seq: 4, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase: 'victory', step: 0 } }))
+                .toBeNull();
+            expect(parseFloorEvent({ seq: 4, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase: 'intro', step: -1 } }))
+                .toBeNull();
+            const snapshot = { ...initialFloorState(1, LOW), scene: scene('outro', 1) };
+            expect(parseFloorSnapshot(JSON.parse(JSON.stringify(snapshot)))?.scene).toEqual(scene('outro', 1));
+            expect(parseFloorSnapshot(JSON.parse(JSON.stringify(initialFloorState(1, LOW))))?.scene).toBeUndefined();
+            expect(parseFloorSnapshot({ ...JSON.parse(JSON.stringify(snapshot)), scene: { sceneId: SCENE, phase: 'nope', step: 0 } }))
+                .toBeNull();
+        });
+    });
+
+    describe('FloorSyncService', () => {
+        let sync: FloorSyncService;
+        let session: FakeSession;
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            TestBed.configureTestingModule({
+                providers: [{ provide: PartySessionService, useClass: FakeSession }],
+            });
+            sync = TestBed.inject(FloorSyncService);
+            session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+        });
+
+        afterEach(() => {
+            sync.stopFloor();
+            vi.useRealTimers();
+        });
+
+        function startFloor(other: string): void {
+            session.presence = [presence(other)];
+            sync.startFloor(1);
+            sync.seedExpectedPeers([
+                { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+                { peerId: other, pos: { x: 6, y: 5 }, roomIndex: 0 },
+            ]);
+            session.sent = [];
+        }
+
+        it('lets the floor host order the scene, once per move', () => {
+            startFloor(HIGH);
+            expect(sync.isHosting()).toBe(true);
+            const moved = vi.fn();
+            sync.onScenePhase = moved;
+
+            expect(sync.hostAnnounceScenePhase(SCENE, 'intro')).toBe(true);
+            expect(sync.hostAnnounceScenePhase(SCENE, 'intro', 1)).toBe(true);
+            // A repeat, or a step back, is not a move.
+            expect(sync.hostAnnounceScenePhase(SCENE, 'intro', 1)).toBe(false);
+            expect(sync.hostAnnounceScenePhase(SCENE, 'intro', 0)).toBe(false);
+            expect(sync.hostAnnounceScenePhase(SCENE, 'battle')).toBe(true);
+
+            expect(session.sent.map(event => event.body)).toEqual([
+                { kind: 'scenePhase', sceneId: SCENE, phase: 'intro', step: 0 },
+                { kind: 'scenePhase', sceneId: SCENE, phase: 'intro', step: 1 },
+                { kind: 'scenePhase', sceneId: SCENE, phase: 'battle', step: 0 },
+            ]);
+            expect(sync.scene()).toEqual(scene('battle'));
+            expect(moved.mock.calls.map(([s]) => (s as FloorSceneState).phase)).toEqual(['intro', 'intro', 'battle']);
+        });
+
+        it('never lets a guest move the scene: skipping the lines changes nothing on the stream', () => {
+            startFloor(LOW);
+            expect(sync.isHosting()).toBe(false);
+            expect(sync.hostAnnounceScenePhase(SCENE, 'battle')).toBe(false);
+            expect(session.sent).toEqual([]);
+            expect(sync.scene()).toBeNull();
+        });
+
+        it('moves a guest only on the host’s ordered events, in order', () => {
+            startFloor(LOW);
+            const moved = vi.fn();
+            sync.onScenePhase = moved;
+            session.onFloorEvent!(sceneEvent(1, 'intro'), LOW);
+            session.onFloorEvent!(sceneEvent(2, 'intro', 1), LOW);
+            expect(sync.scene()).toEqual(scene('intro', 1));
+            session.onFloorEvent!(sceneEvent(3, 'battle'), LOW);
+            expect(sync.scene()).toEqual(scene('battle'));
+            expect(moved).toHaveBeenCalledTimes(3);
+        });
+
+        it('heals a guest that missed the host’s order from the host’s snapshot (the resync)', async () => {
+            startFloor(LOW);
+            const moved = vi.fn();
+            sync.onScenePhase = moved;
+            session.onFloorEvent!(sceneEvent(1, 'intro'), LOW);
+            moved.mockClear();
+
+            // The guest's phase check found it out of step: it resyncs.
+            const healed = sync.resync();
+            expect(session.snapshotRequests).toBe(1);
+            session.onSnapshot!({ ...initialFloorState(1, LOW), seq: 6, scene: scene('battle') }, LOW);
+
+            await expect(healed).resolves.toBe(true);
+            expect(sync.scene()).toEqual(scene('battle'));
+            // The scene hears the phase the snapshot carried, as it would the event.
+            expect(moved).toHaveBeenCalledWith(scene('battle'));
+        });
+    });
+});
