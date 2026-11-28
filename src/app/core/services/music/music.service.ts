@@ -1,4 +1,4 @@
-import { Injectable, effect, inject } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
 import { musicTrackPath } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
@@ -43,7 +43,22 @@ export class MusicService {
     private readonly graph = inject(AudioGraphService);
 
     private audio: HTMLAudioElement | null = null;
-    private currentTrack: string | null = null;
+    private trackValue: string | null = null;
+    private readonly sounding = signal<string | null>(null);
+    /**
+     * The track playing now, as a signal: what `current()` answers, except
+     * that a track played with `loop: false` reads null once it has ended.
+     * `AmbienceService` ducks a place's loop under any track that is not the
+     * place's own, and lets it back up when a stinger is over.
+     */
+    readonly track = this.sounding.asReadonly();
+    private get currentTrack(): string | null {
+        return this.trackValue;
+    }
+    private set currentTrack(track: string | null) {
+        this.trackValue = track;
+        this.sounding.set(track);
+    }
     /** Tracks warmed by preload(), adopted (and removed) by play(). */
     private readonly preloaded = new Map<string, WarmedTrack>();
     /** Track blocked by the autoplay policy, replayed on first gesture. */
@@ -162,6 +177,15 @@ export class MusicService {
         const el = warmed?.el ?? this.element(track);
         if (el.currentTime > 0) el.currentTime = 0;
         el.loop = opts.loop ?? true;
+        if (!el.loop) {
+            el.addEventListener(
+                'ended',
+                () => {
+                    if (this.audio === el && this.trackValue === track) this.sounding.set(null);
+                },
+                { once: true },
+            );
+        }
         const level = this.levelOf(el);
         level.set(opts.fadeInMs ? 0 : this.volume);
         this.audio = el;

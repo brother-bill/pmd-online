@@ -12,8 +12,8 @@ The picker's numbers and the variety limit are that job's choices._
 | File | What it is |
 |---|---|
 | `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it. The game never does. |
-| `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses and two flags per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
-| `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
+| `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
+| `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
 | `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene. #5120 moves scenes onto the picker. |
 | `BALANCE.musicPick` | The picker's numbers: `favoriteWeight` 3, `otherWeight` 1, `recentWindow` 3. |
 
@@ -37,10 +37,40 @@ The picker's numbers and the variety limit are that job's choices._
 | `sea` | The sea or a coast. |
 | `comedy` | A silly moment, a goofy character. |
 | `festival` | A celebration or a dance. |
+| `ambience` | A track the owner's notes name as ambience: the sound of a place more than a song. Each carries a kind (below). |
 
 A track may serve several uses. Every use has at least three tracks (the
 spec fails otherwise). The thinnest today are `night` and `festival`, three
 each.
+
+## Ambience tracks
+
+The owner's listening pass names fifteen tracks as ambience (2026-11-28, for
+#5114: "ambient sound can use our new music data"). Each has the `ambience`
+use and an `ambience` kind in the JSON, which the generated table carries as
+a fourth field and `MusicTrack.ambience` exposes. `ambienceTracks(kind?)`
+lists them.
+
+| Kind | Tracks (the owner's words) |
+|---|---|
+| `sea` | 69 Southern Island ("water splashing on coast and wind ambience"), 73 Legendary Island ("piano, wind, and coast water splash ambience") |
+| `river` | 75 Healing Forest ("trickling river water ambience") |
+| `underwater` | 74 Deep Sea Current, 76 Seafloor Cave ("underwater ambience") |
+| `wind` | 55 Rayquaza's Domain, 66 Rainbow Peak, 68 Cryptic Cave, 70 Final Island, 78 Stratos Lookout |
+| `fire` | 39 and 40 The Mountain of Fire, 77 Volcanic Pit |
+| `plain` | 155 Temporal Pinnacle, 160 Have to Get Home ("ambient") |
+
+The "dialogue ambience" and "background ambience" notes (58, 105, 109, 112,
+100) describe a song's mood under a scene, not a place's sound, and are not
+ambience tracks.
+
+A place's ambient bed (`ambience-registry.ts`, `AmbienceService`) plays one
+of them as the place's music, in place of the place's own track, with the
+place's generated noise loop under it. The track is a fixed choice and lives
+in `music-registry.ts` (`AMBIENCE_BGM`), so the variety rules count it.
+Today: the Landing once A2-0a has played (69) and Whiscash Pond while it is
+up (75). Under any other music (a theme, a cutscene) the loop ducks to
+`BALANCE.ambience.duckLevel` and comes back up when that music ends.
 
 ## How to pick a song
 

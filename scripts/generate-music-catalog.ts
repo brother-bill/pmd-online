@@ -7,7 +7,8 @@
  * table `music-catalog.ts` reads at run time: one row per library track,
  * its id, its scene uses and two flags (favorite, retired). Titles, tags and
  * the owner's words stay in the JSON, which only specs and tools import, so
- * the game ships a few kilobytes instead of the whole listening pass.
+ * the game ships a few kilobytes instead of the whole listening pass. A
+ * track the owner named as ambience carries its kind as a fourth field.
  *
  * `music-catalog.spec.ts` rebuilds the rows from the JSON with
  * `catalogRows` below and fails when the generated file has drifted.
@@ -33,9 +34,12 @@ const lines = [
     '// Do not edit: change the JSON and run `pnpm run generate:music-catalog`.',
     "import type { MusicCatalogRow } from './music-catalog-rows';",
     '',
-    '/** One row per library track: id, scene uses (space separated), flags (1 favorite, 2 retired). */',
+    '/** One row per library track: id, scene uses (space separated), flags (1 favorite, 2 retired), ambience kind if any. */',
     'export const MUSIC_CATALOG_ROWS: readonly MusicCatalogRow[] = [',
-    ...rows.map(([id, uses, flags]) => `    [${JSON.stringify(id).replace(/"/g, "'")}, '${uses}', ${flags}],`),
+    ...rows.map(([id, uses, flags, ambience]) => {
+        const kind = ambience === undefined ? '' : `, '${ambience}'`;
+        return `    [${JSON.stringify(id).replace(/"/g, "'")}, '${uses}', ${flags}${kind}],`;
+    }),
     '];',
     '',
 ];

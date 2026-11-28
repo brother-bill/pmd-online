@@ -38,6 +38,7 @@ import { StorySayService } from '../../../story/services/story-say.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
+import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -285,6 +286,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private releaseAppearance?: () => void;
 
     protected readonly musicService = inject(MusicService);
+    protected readonly placeSound = inject(AmbienceService);
     protected readonly session = inject(PartySessionService);
     protected readonly hubMenu = inject(HubMenuService);
     private readonly debugTools = inject(DEV_TOOLS);
@@ -605,6 +607,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
+     * Claim the place's ambient bed (`AmbienceService.play`) before the
+     * district's music starts, when it has one: the music is then the bed's
+     * (`placeMusic()`) from the first note. Nothing by default, and no await
+     * either, so every other district's music starts exactly when it did.
+     */
+    protected beforeDistrictMusic(): Promise<void> | void {}
+
+    /**
      * Run the loader mid-`create` for a descriptor resolved too late to ride
      * `preload`, and settle when its assets are actually in the cache.
      *
@@ -826,7 +836,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.releaseViewportFit = undefined;
             this.baseWorldZoom = this.descriptor.zoom;
             this.cameras.main.setZoom(this.baseWorldZoom);
-            this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+            // A place whose ambient bed is up (the Landing's sea, once heard)
+            // plays the bed's music instead of its own track, so the hook
+            // claims it first rather than crossfading over the theme later.
+            const claiming = this.beforeDistrictMusic();
+            if (claiming) {
+                await claiming;
+                if (!alive()) return;
+            }
+            this.musicService.play(this.placeSound.placeMusic() ?? this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
 
             const json = this.mapJson();
             if (!json) {
