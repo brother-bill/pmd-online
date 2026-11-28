@@ -296,10 +296,13 @@ test.describe('personality quiz through the real scenes', () => {
                 timeout: 15_000,
             });
 
-            // The starter reveal (nature + species, 2 lines) plays first —
-            // advance through it (each click completes typing, then advances)
+            // The starter reveal (nature, species, then the line saying the
+            // quiz can be retaken at the tent: 3 lines) plays first. Advance
+            // through it (each click completes typing, then advances), and
+            // keep what the box said for the retake line's check below.
             const reveal = page.locator('app-story-text-dialog .story-box');
             await expect(reveal).toBeVisible({ timeout: 15_000 });
+            const revealSaid: string[] = [];
             for (let i = 0; i < 8; i++) {
                 if ((await reveal.count()) === 0) break;
                 // Each click either finishes the typing or advances the line, so
@@ -307,6 +310,12 @@ test.describe('personality quiz through the real scenes', () => {
                 // box going away. A fixed 350ms was long enough for neither on a
                 // loaded box and wasted on an idle one.
                 const line = await reveal.textContent().catch(() => null);
+                // The sizer carries the whole line while the box types it.
+                const full = await reveal
+                    .locator('.story-line-sizer')
+                    .getAttribute('data-text', { timeout: 1500 })
+                    .catch(() => null);
+                if (full) revealSaid.push(full);
                 await reveal.click({ timeout: 1500 }).catch(() => undefined);
                 await expect
                     .poll(
@@ -317,6 +326,11 @@ test.describe('personality quiz through the real scenes', () => {
                     )
                     .toBeTruthy();
             }
+            // Owner 2026-11-28: the reveal says where the quiz can be taken
+            // again.
+            expect(revealSaid.join('\n')).toMatch(
+                /retake the quiz later at the Quiz Tent on the Guild Grounds/,
+            );
 
             // First quiz continues into the one-time partner pick (doc 13 §2),
             // and the choice is mandatory. That the starter is never offered is

@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService, LibIconComponent, LibToolTipDirective, type LibIconName } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
@@ -58,9 +58,15 @@ import { editorCursorWords } from '../../lib/editor-cursor-words';
 /** The Bag drawer's tabs (#4474 part 3), in the strip's order: Furniture, Sets, Wall & floor. */
 type BagTab = 'palette' | 'sets' | 'swatches';
 
-/** The header's icons, CDN asset keys (the piece toolbar's art). Done's is the 3D surface's too. */
-export const DONE_ICON = 'icon/Editor_Done.None.png';
-const BAG_ICON = 'icon/Editor_Bag.None.png';
+/**
+ * The header's icons, ngx-ui's `lib-icon` names, as the piece toolbar's are
+ * (`piece-toolbar.config.ts`). Done's is the 3D surface's too. Never CDN art:
+ * the `icon/Editor_Done` and `icon/Editor_Bag` sheets these used to name
+ * were never uploaded, so every editor session asked for both and got two
+ * 404s (found 2026-11-28), and the Bag always fell back to its words.
+ */
+export const DONE_ICON: LibIconName = 'check';
+const BAG_ICON: LibIconName = 'shopping_bag';
 
 /** Why the 3D view is off, in words — literal keys, so `i18n-keys.spec.ts` sees each. */
 const VIEW_3D_BLOCK_KEYS: Readonly<Record<Home3dDeviceBlock, string>> = {
@@ -271,9 +277,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         }
                         @if (!docked()) {
                         <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
-                            @if (!brokenIcons().has(DONE_ICON)) {
-                            <img class="action-icon" alt="" [src]="iconUrl(DONE_ICON)" (error)="iconFailed(DONE_ICON)" />
-                            }
+                            <lib-icon class="action-icon" [name]="DONE_ICON" />
                             {{ t('story.home.editor.action.done') }}
                         </button>
                         }
@@ -311,22 +315,17 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         </button>
                         }
                         <!-- The Bag: opens and shuts the drawer. An icon, named
-                             in words (and its words drawn when the icon does
-                             not load); expanded says which. -->
+                             in words (its label and tooltip); expanded says
+                             which. -->
                         <button
                             #bagButton
                             type="button"
                             libGameBtn variant="secondary" class="action bag"
-                            [class.text-only]="brokenIcons().has(BAG_ICON)"
                             [attr.aria-label]="t('story.home.editor.action.bag')"
                             [attr.title]="t('story.home.editor.action.bag')"
                             [attr.aria-expanded]="store.bagOpen()"
                             (click)="toggleBag()">
-                            @if (brokenIcons().has(BAG_ICON)) {
-                            <span aria-hidden="true">{{ t('story.home.editor.action.bag') }}</span>
-                            } @else {
-                            <img class="action-icon" alt="" [src]="iconUrl(BAG_ICON)" (error)="iconFailed(BAG_ICON)" />
-                            }
+                            <lib-icon class="action-icon" [name]="BAG_ICON" />
                         </button>
                         <!-- The one way to the key list (owner playtest
                              2026-10-07: the controls "should be in an options
@@ -859,14 +858,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 gap: 3px;
             }
 
-            /* The Done and Bag icons: the toolbar's pixel art, a line of the
+            /* The Done and Bag icons: the toolbar's glyphs, a line of the
                button's own text tall. */
             .action-icon {
-                width: 1.5em;
-                height: 1.5em;
+                font-size: 1.5em;
                 vertical-align: middle;
-                image-rendering: pixelated;
-                object-fit: contain;
             }
 
             .action.bag {
@@ -1488,7 +1484,6 @@ export class HomeEditorComponent {
     protected readonly DONE_ICON = DONE_ICON;
     protected readonly BAG_ICON = BAG_ICON;
     /** Header icons whose image failed: those buttons show their words alone. */
-    protected readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     /** Whose ground is being decorated, said in the heading the region is named by. */
     protected readonly editorTitle = computed(() => {
         const target = this.store.plotMode() ? this.store.plotTarget() : null;
@@ -2471,14 +2466,6 @@ export class HomeEditorComponent {
     private bagButtonHoldsFocus(): boolean {
         const button = this.bagButton()?.nativeElement;
         return !!button && button === this.host.nativeElement.ownerDocument.activeElement;
-    }
-
-    protected iconUrl(key: string): string {
-        return this.assets.getAssetUrl(key);
-    }
-
-    protected iconFailed(key: string): void {
-        this.brokenIcons.update(keys => (keys.has(key) ? keys : new Set([...keys, key])));
     }
 
     private stripHoldsFocus(): boolean {

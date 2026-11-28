@@ -3108,16 +3108,17 @@ describe('HomeEditorComponent — one Bag drawer (#4474 part 3)', () => {
         const root: HTMLElement = ui.fixture.nativeElement;
         const row = root.querySelector('.frame-head .header-row')!;
         const done = row.querySelector<HTMLButtonElement>('.action.done')!;
-        expect(done.querySelector('img')?.getAttribute('src')).toBe('icon/Editor_Done.None.png');
+        // ngx-ui glyphs, never CDN art: the Editor_* sheets were never uploaded (404s, 2026-11-28).
+        expect(done.querySelector('lib-icon')).not.toBeNull();
+        expect(done.querySelector('img')).toBeNull();
         expect(done.textContent).toContain('story.home.editor.action.done');
         expect(row.querySelector('.rooms [aria-pressed="true"]')).not.toBeNull();
         expect(row.querySelector('.controls-button')).not.toBeNull();
-        // An icon that does not load gives way to the words, never a broken image.
+        // The Bag is an icon named in words: its label and tooltip.
         const bag = bagButton(root);
-        bag.querySelector('img')!.dispatchEvent(new Event('error'));
-        ui.fixture.detectChanges();
+        expect(bag.querySelector('lib-icon')).not.toBeNull();
         expect(bag.querySelector('img')).toBeNull();
-        expect(bag.textContent).toContain('story.home.editor.action.bag');
+        expect(bag.getAttribute('aria-label')).toBe('story.home.editor.action.bag');
         done.click();
         expect(ui.store.open()).toBe(false);
     });

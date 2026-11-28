@@ -1434,7 +1434,8 @@
         },
         "reveal": {
             "nature": "The quiz has spoken... your nature is {{nature}}.",
-            "species": "And so, you wake as... {{species}}! This is who you are now."
+            "species": "And so, you wake as... {{species}}! This is who you are now.",
+            "retake": "Not quite you? You can retake the quiz later at the {{tent}} on the {{place}}."
         }
     },
     "story": {
@@ -7908,7 +7909,8 @@
                     "up": "north",
                     "down": "south"
                 }
-            }
+            },
+            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them."
         },
         "grounds": {
             "road-west": {

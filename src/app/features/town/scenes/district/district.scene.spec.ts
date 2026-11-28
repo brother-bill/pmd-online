@@ -1384,6 +1384,8 @@ function stagingHarness(hooks: {
     ready?: (mounted: MountedDistrictMap) => boolean;
     unavailable?: (isCurrent: () => boolean) => Promise<void>;
     missingMap?: boolean;
+    /** Leave the painting out of the texture cache (a CDN miss, an unpublished map). */
+    paintingMissing?: boolean;
     /** Stage this descriptor over this map instead of the Guild Grounds. */
     district?: { descriptor: DistrictDescriptor; json: unknown };
 } = {}) {
@@ -1401,6 +1403,9 @@ function stagingHarness(hooks: {
     const resizeListeners = new Set<() => void>();
     const descriptor = { ...(hooks.district?.descriptor ?? NORTH_DESCRIPTOR), ambience: {} } as DistrictDescriptor;
     const json = hooks.district?.json ?? north;
+    // The painting loaded, as it does when the CDN has it.
+    if (descriptor.image && !hooks.paintingMissing) fixture.textures.addImage(belowTextureKey(descriptor), 640, 480);
+    const crashReports = { captureDegradation: vi.fn(), reportRejection: () => () => {}, captureException: vi.fn() };
     const scene: DistrictScene = Object.assign(Object.create(DistrictScene.prototype), fixture, {
         descriptor,
         lightingVisit: new DistrictLightingVisit(),
@@ -1420,10 +1425,11 @@ function stagingHarness(hooks: {
         hubMenu: { setSceneGate: () => () => {} },
         debugTools: { canUseDevTools: () => false, isOn: () => false },
         musicService: { play: vi.fn() },
+        crashReports,
         ensureGroundSurfaceAssets: vi.fn(async () => {}),
         adoptMap: (mounted: MountedDistrictMap) => {
             steps.push('adopt');
-            Object.assign(scene, { map: mounted.data, spawnPoint: mounted.spawn });
+            Object.assign(scene, { map: mounted.data, spawnPoint: mounted.spawn, worldArt: mounted.art });
         },
         mountDistrictAmbience: () => steps.push('ambience'),
         save: { getLeader: async () => { steps.push('leader'); return undefined; } },
@@ -1455,7 +1461,7 @@ function stagingHarness(hooks: {
         camera.width = width;
         for (const fn of resizeListeners) fn();
     };
-    return { scene, fixture, steps, camera, create, resizeListeners, resize };
+    return { scene, fixture, steps, camera, create, resizeListeners, resize, crashReports };
 }
 
 describe('DistrictScene admits a mounted map before staging it', () => {
@@ -1499,6 +1505,52 @@ describe('DistrictScene admits a mounted map before staging it', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(missing.create()).resolves.toBeUndefined();
         expect(missing.steps).toEqual([]);
+    });
+
+    it('a painting that did not load degrades visibly: the stand-in, a line in words, a degradation report', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const h = stagingHarness({ paintingMissing: true });
+        const fills: number[][] = [];
+        const graphics = {
+            depth: -1,
+            setDepth: (depth: number) => { graphics.depth = depth; return graphics; },
+            fillStyle: () => {}, lineStyle: () => {}, strokeRect: () => {}, strokeCircle: () => {}, fillCircle: () => {},
+            fillRect: (...args: number[]) => fills.push(args),
+        };
+        Reflect.set(Reflect.get(h.fixture, 'add'), 'graphics', () => graphics);
+        const label = { once: () => label, setOrigin: vi.fn(() => label), setDepth: vi.fn(() => label) };
+        const lines: string[] = [];
+        const hide = vi.fn();
+        Object.assign(h.scene, {
+            adoptMap: (mounted: MountedDistrictMap) => {
+                h.steps.push('adopt');
+                if (mounted.art.below) Object.assign(mounted.art.below, { setVisible: hide });
+                Object.assign(h.scene, { map: mounted.data, spawnPoint: mounted.spawn, worldArt: mounted.art });
+            },
+            storyText: (key: string) => key,
+            addDistrictText: (_x: number, _y: number, text: string) => { lines.push(text); return label; },
+        });
+        await h.create();
+        // Staging goes on: the map is walkable without its painting.
+        expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        // The whole map gets the ground (912x696, the real Guild Grounds), under everything.
+        expect(fills[0]).toEqual([0, 0, 912, 696]);
+        expect(fills.length).toBeGreaterThan(1);
+        expect(graphics.depth).toBe(0);
+        // Phaser's missing-texture square is hidden, not left in the corner.
+        expect(hide).toHaveBeenCalledWith(false);
+        expect(lines).toEqual(['story.district.paintingMissing']);
+        expect(h.crashReports.captureDegradation).toHaveBeenCalledWith(
+            'district/painting-missing',
+            expect.stringContaining(NORTH_DESCRIPTOR.image!),
+            expect.objectContaining({ 'district.image': NORTH_DESCRIPTOR.image }),
+        );
+    });
+
+    it('a painting that loaded draws no stand-in and reports nothing', async () => {
+        const h = stagingHarness();
+        await h.create();
+        expect(h.crashReports.captureDegradation).not.toHaveBeenCalled();
     });
 });
 
