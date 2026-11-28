@@ -3,6 +3,7 @@ import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 
 /** Compatibility name for the shared, fully wired encounter contract. */
 export type ArticunoEncounterContext = BossEncounterContext;
@@ -46,6 +47,9 @@ export async function playArticunoIntro(ctx: ArticunoEncounterContext): Promise<
     try {
         if (!active()) return;
         player.face('up');
+        // The reveal beat (`boss-reveal.ts`): Articuno is simply waiting.
+        await playRevealBeat(ctx, guide ?? null, KEEPER_REVEAL_CUES.calm);
+        if (!active()) return;
         ctx.setEncounterStep?.('articuno.greeting');
         await ctx.say([
             script.partner('story.act1.articuno.braced', 'Determined'),

@@ -1,6 +1,7 @@
 import type { BossCutsceneContext } from './boss-cutscene';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { emitColumn } from '../lib/sheets/column-vfx';
+import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 /**
@@ -12,7 +13,9 @@ import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/st
  *
  * Testing grammar, distinct from the template on purpose:
  *  - no panic "!" beats, no roar, no rage snap — Mewtwo never loses its
- *    composure; the fight is an examination, not a tantrum
+ *    composure; the fight is an examination, not a tantrum. Its arrival
+ *    still gets the reveal beat every Keeper gets (owner R11,
+ *    `boss-reveal.ts`), at the solemn level: one "!" over Mewtwo, low
  *  - the ONE custom beat (doc 15): after the hook line, the camera holds a
  *    breath too long in silence before the challenge
  *  - outro foreshadows Lugia (dungeon 10) and Uxie (23–25) — the act's
@@ -33,7 +36,7 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
     ]);
     await director.wait(250);
 
-    // No flash, no exclaim: the music simply dies, and it is already there.
+    // No flash: the music simply dies, and it is already there.
     void music.stop(900);
     await director.wait(900);
     void sfx.play('EVT_CH01_Transition');
@@ -46,6 +49,7 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
     await director.wait(600);
     await director.fadeFromWhite(500);
     player.face('up');
+    await playRevealBeat(ctx, lone, KEEPER_REVEAL_CUES.solemn);
 
     await ctx.say([
         mewtwo('story.act1.mewtwo.intro.1'),
