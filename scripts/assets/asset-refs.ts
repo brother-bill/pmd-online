@@ -72,38 +72,13 @@ export const CDN_ROOTS: readonly string[] = [
 
 /**
  * Keys the client asks for that the CDN does not carry yet, each waiting on
- * an upload only the owner can run (a production write). All are art pass 2
- * (2026-11-04), staged on the operator's machine (doc 68 §3.2: the
- * `staging-story-2026-11` folder) and 404 on 2026-11-28. Never add to this:
- * a new key is uploaded first. Remove a key once it answers 200 (the audit
- * says which) and `--write` records it.
+ * an upload only the owner can run (a production write). Empty since
+ * 2026-11-28, when the owner uploaded art pass 2 (the region paintings, the
+ * type-icon strip, the story props and the BackLanes tileset). Never add to
+ * this for convenience: a new key is uploaded first. Remove a key once it
+ * answers 200 (the audit says which) and `--write` records it.
  */
-const STAGED = 'art pass 2, staged, not uploaded';
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    'feature/region/halfturn.png': `Halfturn region painting (${STAGED})`,
-    'feature/region/harrowfield.png': `Harrowfield region painting (${STAGED})`,
-    'feature/region/lastlight.png': `Lastlight region painting (${STAGED})`,
-    'feature/region/observatory.png': `Observatory region painting (${STAGED})`,
-    'feature/region/saltlight.png': `Saltlight region painting (${STAGED})`,
-    'feature/region/skyreach.png': `Skyreach Steps region painting (${STAGED})`,
-    'ui/type-icons.png': `the pixel type-icon strip (${STAGED}); chips draw vector glyphs meanwhile`,
-    'objects/Mask_Cornerstone.None.png': `story prop (${STAGED})`,
-    'objects/Mask_Wellspring.None.png': `story prop (${STAGED})`,
-    'objects/Mask_Hearthflame.None.png': `story prop (${STAGED})`,
-    'objects/Stellar_Lamp.None.png': `story prop (${STAGED})`,
-    'objects/Bell_Cracked.None.png': `story prop and the square's cracked bell (${STAGED}; objects/manifest.json too)`,
-    'objects/Door_Dusk.None.png': `story prop (${STAGED})`,
-    'objects/Lamp_Post_Lastlight.None.png': `story prop (${STAGED})`,
-    'objects/Lantern_Stone_Lit.None.png': `story prop (${STAGED})`,
-    'objects/Carrot_Stone.None.png': `story prop (${STAGED})`,
-    'objects/Board_Lastlight.None.png': `story prop (${STAGED})`,
-    'objects/Harvest_Table.None.png': `story prop (${STAGED})`,
-    'objects/Bush_Mask_Peek.None.png': `story prop (${STAGED})`,
-    'objects/Well_Old.None.png': `the square's old well (2026-11-03, staged; objects/manifest.json too)`,
-    'objects/Well_Old_Gray.None.png': `the square's gray old well (staged; objects/manifest.json too)`,
-    'tilesets/BackLanes/dungeon-atlas.png': `the rascal chase's tileset (${STAGED}); the run wears its fallback meanwhile`,
-    'tilesets/BackLanes/dungeon-atlas.json': `the rascal chase's tileset (${STAGED})`,
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on
