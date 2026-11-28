@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
-import { LANTERN, setLanterns } from '../../../story/scenes/story-staging';
+import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
 import { FESTIVAL_HOP } from './act2-festival-cutscene';
 import {
     ACT4_CELEBI_GLYPH,
@@ -11,6 +11,7 @@ import {
     ACT4_FESTIVAL_LINES,
     ACT4_FESTIVAL_MARKS,
     ACT4_OATH_GLYPH,
+    act4AfterglowLanterns,
     act4FestivalAnimations,
     act4FestivalBank,
     act4FestivalBeats,
@@ -485,5 +486,23 @@ describe('A4-4a on stage: teardown', () => {
         await playAct4Festival(ctx, FULL);
         expect(said.map(line => line.text)).toEqual(act4FestivalScript(FULL).flat().map(line => line.key));
         expect(stage.destroyAll).toHaveBeenCalled();
+    });
+});
+
+describe('A4-4a after the scene: the lanterns stay on the pond (owner, R14 point 30)', () => {
+    const rest = (lantern: { x: number; y: number; drift?: { x: number; y: number } }) => [
+        lantern.x + (lantern.drift?.x ?? 0),
+        lantern.y + (lantern.drift?.y ?? -LANTERN.drift),
+    ];
+
+    it("leaves this save's lanterns where the scene's drift ended, for every save", async () => {
+        for (const memory of [FULL, BARE, OTHER]) {
+            const { ctx, fake } = harness({ still: true });
+            await playAct4Festival(ctx, memory);
+            const inScene = fake.objects.filter(obj => obj.kind === 'container').map(obj => [obj.x, obj.y]);
+            const after = act4AfterglowLanterns(POND, memory);
+            expect(after).toHaveLength(act4LanternCount(memory));
+            expect(after.map(rest)).toEqual(inScene);
+        }
     });
 });

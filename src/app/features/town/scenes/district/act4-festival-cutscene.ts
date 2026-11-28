@@ -6,18 +6,9 @@ import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-varian
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import {
-    LANTERN,
-    castLines,
-    lightScene,
-    sceneLine,
-    setLanterns,
-    type LanternLaunch,
-    type LanternWater,
-    type SceneCastMember,
-    type SceneLine,
-} from '../../../story/scenes/story-staging';
-import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern } from './act2-festival-cutscene';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
@@ -392,6 +383,27 @@ export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StageP
 }
 
 /**
+ * A4-4a's lanterns after the scene, for the rest of the festival day
+ * (`festival-afterglow.ts`): this save's, set as the scene sets them
+ * (`act4Lantern`, in the scene's order, Celebi's beat floating none) but
+ * from each holder's mark, so `settled` puts each where the scene's drift
+ * ended.
+ */
+export function act4AfterglowLanterns(pond: StagePoint, memory: Act4FestivalMemory): LanternLaunch[] {
+    const at = (who: Act4Actor): StagePoint => (who === 'whiscash' ? pond : mark(pond, ACT4_FESTIVAL_MARKS[who]));
+    let launched = 0;
+    return act4FestivalBeats(memory)
+        .filter(beat => beat.id !== 'celebi')
+        .flatMap(beat =>
+            (beat.lanterns ?? []).flatMap(lantern => {
+                const set = act4Lantern(lantern, at, pond, launched);
+                launched += set.length;
+                return set;
+            }),
+        );
+}
+
+/**
  * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
  * with Walk as `setIdle`'s fallback, for everyone on stage this save; `Hop`
  * for those who hop (its fallback, Idle, is already in); Celebi only when it
@@ -484,7 +496,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
         camera.centerOn(bank.x, bank.y);
         if (faded) camera.fadeIn(700, 0, 0, 0);
         water = setLanterns(ctx.scene, {
-            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            pond: festivalPondLight(pond),
             expected: act4LanternCount(memory),
             reducedMotion: still,
         });
