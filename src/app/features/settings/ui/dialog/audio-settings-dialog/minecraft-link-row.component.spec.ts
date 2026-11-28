@@ -95,13 +95,28 @@ describe('MinecraftLinkRowComponent', () => {
     }
 
     const status = (host: HTMLElement) => host.querySelector('#minecraft-link-status')?.textContent?.trim();
-    const buttons = (host: HTMLElement) => [...host.querySelectorAll('button')].map(button => button.textContent?.trim());
+    /** The linking flow's buttons; the server address's Copy is its own spec's. */
+    const buttons = (host: HTMLElement) =>
+        [...host.querySelectorAll('button')]
+            .filter(button => !button.closest('app-minecraft-server-address'))
+            .map(button => button.textContent?.trim());
 
     it('asks a guest to sign in, with nothing to press', async () => {
         signedIn.set(false);
         const host = await render();
         expect(status(host)).toBe('Minecraft: sign in to link an account');
         expect(buttons(host)).toEqual([]);
+    });
+
+    it('shows the server address first, signed in or not', async () => {
+        signedIn.set(false);
+        const host = await render();
+        const address = host.querySelector('app-minecraft-server-address');
+        expect(address?.querySelector('input')?.value).toBeTruthy();
+        expect(address?.querySelector('button')?.textContent?.trim()).toBe('Copy address');
+        // Under the heading, before the linking flow's status.
+        const status = host.querySelector('#minecraft-link-status');
+        expect(address!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('says linking is off when the API says so', async () => {

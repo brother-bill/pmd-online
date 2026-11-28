@@ -16718,7 +16718,20 @@
             "rate": "Too many tries. Wait a moment, then try again.",
             "unavailable": "Nothing changed. Couldn't reach the service. Try again later.",
             "signedOut": "Your sign-in has run out. Sign out and back in to link Minecraft."
+        },
+        "server": {
+            "label": "Server address",
+            "copy": "Copy address",
+            "copied": "Address copied.",
+            "copyFailed": "Couldn't copy. The address is selected: copy it yourself.",
+            "edition": "Join with Minecraft: Java Edition {{version}} and the server's modpack. Bedrock Edition can't join."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Join {{name}} on Discord",
+        "newTab": "(opens in a new tab)",
+        "hint": "Patch notes, feedback and playtests for PMD Online, and the Minecraft server's news and help."
     },
     "saveSlots": {
         "title": "Save slots",

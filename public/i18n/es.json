@@ -10477,7 +10477,20 @@
             "rate": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
             "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
             "signedOut": "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para vincular Minecraft."
+        },
+        "server": {
+            "label": "Dirección del servidor",
+            "copy": "Copiar dirección",
+            "copied": "Dirección copiada.",
+            "copyFailed": "No se pudo copiar. La dirección está seleccionada: cópiala tú.",
+            "edition": "Entra con Minecraft: Java Edition {{version}} y el modpack del servidor. Bedrock Edition no puede entrar."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Únete a {{name}} en Discord",
+        "newTab": "(se abre en una pestaña nueva)",
+        "hint": "Notas de versión, comentarios y pruebas de PMD Online, y las noticias y la ayuda del servidor de Minecraft."
     },
     "minecraftTravel": {
         "pane": {
