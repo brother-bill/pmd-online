@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
+import { leanUntilParked } from '../helpers/hold-walk';
 import { type Point, walkerRested, waitForPlayerControl } from '../helpers/walk';
 
 /**
@@ -182,6 +183,24 @@ async function walkAxis(
     );
 }
 
+/**
+ * The column the walk to the forest's door goes up: a sprite x from which
+ * holding Up ends on the doorstep, (x, 204), against the house.
+ *
+ * The forest's tier-1 colliders (`plotPropColliders`, the same boxes the
+ * scene stands up): the house's ground is x 181 to 275 with its front on
+ * the door line (y 204), and the camp's campfire is x 255 to 265, y 247 to
+ * 257. The 16px feet box is centered on the sprite, so the walk up meets
+ * the house front from any x of 189 to 267, and the campfire first from any
+ * x of 248 to 272. The column that reaches the door is therefore x 189 to
+ * 247, and this is its middle: the x leg's 20px window, 198 to 238, keeps
+ * 9px of it on each side. Aimed at the door's own x (228) the window was 208
+ * to 248, and the deploy gate's runner (Build Site Images run 45950466151,
+ * 2026-11-27) stopped the leg at 248, 1px into the campfire's column, so
+ * the walk up parked on the campfire at (248,257).
+ */
+const DOOR_COLUMN_X = 218;
+
 async function openPlot(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(
@@ -263,16 +282,18 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
 
         // ─── walk to the door ───
         // One axis at a time — a diagonal into a tree band wedges, and every
-        // camp has one: along the arrival row to the door's column, then up
-        // the yard to the door. Each leg comes to rest inside its own window
-        // (see `walkAxis`): 20px of the door's column, then 44px of its row,
-        // so the walker stops at most hypot(20, 44) = 48px from the door. The
-        // home side of each leg is the side the walker arrived on.
+        // camp has one: along the arrival row to a column that leads to the
+        // door (`walkAxis`), then straight up it until the house stops the
+        // walker on its doorstep. The column is the forest's own geometry, so
+        // the walk lands by collision, not by a band: see `DOOR_COLUMN_X`.
         const door = base.door!;
+        expect(door, 'the forest door the column below is measured from').toEqual({ x: 228, y: 204 });
         await waitForPlayerControl(page);
         const spawn = (await walkerRested(page))!;
-        await walkAxis(page, 'x', door.x, spawn.x >= door.x ? 1 : -1, 20);
-        const at = await walkAxis(page, 'y', door.y, spawn.y >= door.y ? 1 : -1, 44);
+        const column = await walkAxis(page, 'x', DOOR_COLUMN_X, spawn.x >= DOOR_COLUMN_X ? 1 : -1, 20);
+        const at = await leanUntilParked(page, 'ArrowUp', 'up to the house front');
+        expect(at.x, `still in the door's column, from ${column.x}`).toBe(column.x);
+        expect(at.y, 'parked on the doorstep, against the house').toBe(door.y);
         expect(
             Math.hypot(at.x - door.x, at.y - door.y),
             `stopped at ${Math.round(at.x)},${Math.round(at.y)}, door at ${door.x},${door.y}`,

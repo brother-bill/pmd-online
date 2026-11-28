@@ -278,6 +278,8 @@ function lightingYard() {
         rectangle: (x: number, y: number) => make('rectangle', x, y),
         ellipse: (x: number, y: number) => make('ellipse', x, y),
     });
+    // A watered bed's sparkle runs on a counter (`placed-props.ts`); the lighting specs never step it.
+    Object.assign(scene, { tweens: { addCounter: () => ({ remove: () => undefined }) } });
     // Every texture is loaded except floor_tiles', so it draws the labelled
     // stand-in the lighting test needs beside real art, and the flower
     // stage strips (v2), so a flower draws its row's sway sprite: the strip
@@ -331,7 +333,7 @@ describe('placed yard artwork participates in outdoor lighting', () => {
         const look = flowerLook(flower, day)!;
         const set = draw(yard([flower]), {
             gardenDay: () => day,
-            sparkleArt: () => sparkle ? { texture: 'water-sparkle', frame: '__BASE', anim: 'particle:water-sparkle:down', frames: 4 } : null,
+            sparkleArt: () => sparkle ? { texture: 'water-sparkle', frames: ['__BASE', '__BASE', '__BASE', '__BASE'] } : null,
             animatedProp: () => ({ texture: 'flowers', stillFrame: '__BASE', rowFrames: ['__BASE'],
                 anim: null, frames: 2, spec: { fps: 6, loop: true } }),
         });

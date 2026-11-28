@@ -293,6 +293,7 @@ describe('the camp stands the walker back on the spot', () => {
             camp3dWalk: { resumeFraming: vi.fn() },
             createSignpost: vi.fn(),
             arriveAtPlotSign: vi.fn(),
+            refreshPropColliders: vi.fn(),
             createStructure: vi.fn(async () => undefined),
             physics: { overlap: vi.fn(() => false) },
             propObstacles: {},
@@ -306,6 +307,8 @@ describe('the camp stands the walker back on the spot', () => {
             houseVisuals: { stage: ReturnType<typeof vi.fn> };
             editor: { selectRoom: ReturnType<typeof vi.fn> };
             physics: { overlap: ReturnType<typeof vi.fn> };
+            refreshPropColliders: ReturnType<typeof vi.fn>;
+            createStructure: ReturnType<typeof vi.fn>;
         };
     }
     const back: YardSpot = { x: 412, y: 268, facing: 'up-left', heading: 140, camera: { stop: 2, dist: 9.5 } };
@@ -324,6 +327,22 @@ describe('the camp stands the walker back on the spot', () => {
         Object.assign(subject, { cameras: { main: { once } } });
         scene.shutDoorAfterReveal.call(subject, {});
         expect(once).not.toHaveBeenCalled();
+    });
+
+    it('the house and the yard\'s pieces stand in the create stage, once the walker is placed', async () => {
+        // The walker takes input from the create stage on. The yard watcher's
+        // first run is an Angular effect's, an app tick after the ready
+        // stage's fetches, and a walker that leaned on the house before it
+        // walked through the house on a slow page (walker-wall-clearance).
+        const subject = camp({ from: 'room', back });
+        Object.assign(subject, { arrivedFrom: 'room' });
+        await scene.onDistrictCreate.call(subject);
+        expect(subject.refreshPropColliders).toHaveBeenCalledOnce();
+        // …against the spot the walker stands on (`settleReturnSpot` reads it), before the house's sheet is fetched.
+        const placed = subject.placeLeader.mock.invocationCallOrder[0];
+        const stood = subject.refreshPropColliders.mock.invocationCallOrder[0];
+        expect(stood).toBeGreaterThan(placed);
+        expect(stood).toBeLessThan(subject.createStructure.mock.invocationCallOrder[0]);
     });
 
     it('out by the door as ever: at the door, facing down, the door staged open to shut', async () => {

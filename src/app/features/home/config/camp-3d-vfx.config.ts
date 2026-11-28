@@ -31,6 +31,12 @@
  *   kind and its height before `scale`), the `embers` and the `smoke` are
  *   the effects chunk's, joining a standing fire when it lands. (The
  *   smoke's other rows are `smoke`'s, below.)
+ * - **`embers.nearest`**: the least distance from the lens, world units,
+ *   an ember's size on screen is worked out at. Its point is `size` over
+ *   its distance, so one drifting right past the lens came out as the
+ *   largest point the GPU draws, additive and over the bloom's threshold,
+ *   for a frame. At 1.5 an ember is at most a thirtieth of the view's
+ *   height, and every ember further off is the size it was.
  * - **`flame`**: the flame's kinds (`CampFlame`, `camp-3d-flame.ts`, the
  *   campfire flame ticket). A campfire is five tongues, a torch two, a
  *   lantern one calm one; the next ticket stands the small ones on torches
@@ -88,7 +94,7 @@ export const CAMP_3D_VFX = {
         crowd: { radius: 2, cap: 1.5 },
         light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
         flame: { kind: 'campfire', size: 1 },
-        embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
+        embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16, nearest: 1.5 },
         smoke: { kind: 'campfire', height: 4, lift: 0.75 },
         glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
     },

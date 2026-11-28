@@ -47,6 +47,12 @@ export { campChimneySmoke } from './camp-3d-chimney-smoke';
  * frozen in the air, are not drawn.
  */
 
+// (GLSL notes, kept out of the shipped string:)
+// An ember's size on screen is its size over its distance from the lens,
+// and that distance is held at `embers.nearest`: an ember drifting right
+// past the lens divided by next to nothing, and came out as the largest
+// point the GPU draws (a thousand px or so), additive and over the bloom's
+// threshold, for the one frame it was there.
 const FIRE_VERTEX = /* glsl */ `
 attribute float seed;
 uniform float uTime, uSize, uRise, uSpeed, uSpread, uPx;
@@ -62,7 +68,7 @@ void main() {
     p.y += life * uRise;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * uPx / -mv.z;
+    gl_PointSize = uSize * uPx / max(-mv.z, ${CAMP_3D_VFX.fire.embers.nearest.toFixed(2)});
 }
 `;
 

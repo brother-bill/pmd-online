@@ -202,6 +202,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
             resumeOutdoorLighting: vi.fn(),
             refreshYardGeometry: vi.fn(),
             createSignpost: vi.fn(),
+            refreshPropColliders: vi.fn(),
             anchors: { door: { x: 100, y: 100 } },
             structureLoad: 0,
             viewStructure: () => ({ id: 'house', sheet: 'House', art: { w: 48, h: 48 } }),

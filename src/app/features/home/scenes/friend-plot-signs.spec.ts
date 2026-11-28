@@ -511,6 +511,7 @@ describe('friend-plot signs on the plot scene', () => {
                 refreshYardGeometry: vi.fn(),
                 createSignpost: vi.fn(),
                 createWaresStall: vi.fn(async () => undefined),
+                refreshPropColliders: vi.fn(),
                 createStructure: vi.fn(async () => undefined),
             });
             await call(scene, 'onDistrictCreate');

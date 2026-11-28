@@ -169,6 +169,18 @@ describe('Camp3dWater — the drops and the splash, one draw a sheet', () => {
         return { water: new Camp3dWater(campTestField(), { sheet, texture }), texture, sheet };
     }
 
+    it('holds the sheets\' whites under the bloom threshold, so a splash frame is never a one-frame flash', async () => {
+        // The splash sheet's whites are 1.0 and each frame is up for a thirtieth of a second.
+        expect(CAMP_3D.effects.waterOpacity * CAMP_3D.effects.waterBrightness).toBeLessThan(CAMP_3D.post.bloom.threshold);
+        expect(CAMP_3D.effects.waterBrightness).toBeGreaterThanOrEqual(0.8);
+        const { water: effects } = build();
+        effects.sync([water(1, 0)]);
+        await settle();
+        const meshes = effects.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
+        expect(meshes).toHaveLength(2);
+        for (const mesh of meshes) expect(mesh.material.uniforms['uBrightness'].value).toBe(CAMP_3D.effects.waterBrightness);
+    });
+
     it('starts a watering on the frame that first lists it, once, and plays it to the last frame of each sheet', async () => {
         const { water: effects, texture } = build();
         const listed = [water(4, 0)];

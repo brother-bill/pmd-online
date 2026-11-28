@@ -12,6 +12,9 @@ import {
     texelToScreenPx,
     handTexel,
 } from './pmd-billboard-math';
+import { stickyTexelScale, texelScreenPx } from './pmd-actor-scale';
+import { HOME_3D } from '../../config/home-3d.config';
+import { actorLight } from './pmd-actor-light';
 import { stageGradeUniforms } from './stage-grade';
 import { BILLBOARD_FRAGMENT, BILLBOARD_VERTEX } from './pmd-billboard-shaders';
 import { cardLight, cardLightOf, cardNormal } from './card-lighting';
@@ -23,7 +26,10 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *
  * - **Pixel-snapped, integer scale (D7).** The quad is laid out in whole
  *   drawing-buffer pixels by `BILLBOARD_VERTEX`; the scale is the
- *   perspective size of one texel, rounded (`billboardTexelScale`).
+ *   perspective size of one texel, rounded (`billboardTexelScale`). A stage
+ *   set sizes it by its view's steady distance instead of the sprite's own
+ *   (`BillboardView.scaleDistance`, `pmd-actor-scale.ts`), so a walker's
+ *   size holds while it walks.
  * - **Row from the camera (§5.2).** The Pokemon's world facing is seen from
  *   the camera's heading and the nearest of the eight rows is shown, with
  *   hysteresis so a parked camera never flickers.
@@ -43,6 +49,8 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *   the CPU once a draw, the sun's share shaded by its shadow map where the
  *   renderer has one, and tone-mapped and encoded by the renderer's own
  *   chunks: a Pokémon beside a model reads as standing in the same light.
+ *   The light on it is held by a soft shoulder (`pmd-actor-light.ts`,
+ *   `HOME_3D.actorLight`), so its authored colors never blow out or bloom.
  *   Without lights (the lake) it is drawn at its own colours times `tint`.
  *
  * The texture belongs to the `PmdSpriteSheets` registry that loaded it;
@@ -151,6 +159,16 @@ export interface BillboardView {
      * wall behind the feet never cuts its head off. Absent, the flat card.
      */
     readonly upright?: THREE.Vector3;
+    /**
+     * The distance the sprite is SIZED by, world units, in place of its own
+     * distance to the camera: a stage set's steady size
+     * (`ActorSteadyScale.distanceFor`), so walking nearer or farther never
+     * changes the whole scale. Where it stands, its depth and its feet are
+     * still its own. Absent (the lake): its own distance, rounded plainly.
+     */
+    readonly scaleDistance?: number;
+    /** With `scaleDistance`: how far past a rounding boundary the size must go before this sprite's whole scale changes (`stickyTexelScale`). */
+    readonly scaleHysteresisPx?: number;
 }
 
 /** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
@@ -199,6 +217,7 @@ export class PmdBillboard {
         uSunLight: THREE.IUniform<THREE.Color>;
         uCardNormal: THREE.IUniform<THREE.Vector3>;
         uUpright: THREE.IUniform<THREE.Vector4>;
+        uLightCap: THREE.IUniform<THREE.Vector2>;
     };
     private anim: PmdAnimationSheet;
     /** The ROLE playing (`Throw`, even while the sheet's `Attack` stands in for it): what a view compares a frame's ask with. */
@@ -217,6 +236,8 @@ export class PmdBillboard {
     private readonly toCamera = new THREE.Vector3();
     private readonly light = cardLightOf();
     private lit = false;
+    /** Has `update` sized it yet? Before that its scale is no history for `stickyTexelScale`. */
+    private sized = false;
     private disposed = false;
 
     constructor(
@@ -247,6 +268,8 @@ export class PmdBillboard {
             uSunLight: { value: new THREE.Color(0, 0, 0) },
             uCardNormal: { value: new THREE.Vector3(0, 1, 0) },
             uUpright: { value: new THREE.Vector4(0, 0, 1, 0) },
+            // The shoulder on a lit sprite's light (`pmd-actor-light.ts`): the one config the room and the camp share.
+            uLightCap: { value: new THREE.Vector2(HOME_3D.actorLight.knee, HOME_3D.actorLight.cap) },
         };
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0); // corners: x in [-0.5, 0.5], y in [0, 1]
@@ -278,6 +301,18 @@ export class PmdBillboard {
     /** The Lambert light on it this draw (`cardLight`): what reaches no shadow map, and the sun's share. */
     get lightNow(): { readonly unshadowed: THREE.Color; readonly shadowed: THREE.Color } {
         return { unshadowed: this.uniforms.uLight.value, shadowed: this.uniforms.uSunLight.value };
+    }
+
+    /**
+     * The light the sprite's texels are multiplied by this draw, as the
+     * shader works it out (`pmdActorLight`): `lightNow`'s sum with the sun's
+     * share at `sunShade` (1 in the open, 0 in its shadow), through the
+     * sprite's soft shoulder (`HOME_3D.actorLight`). For a spec and a probe.
+     */
+    shownLight(sunShade = 1, out = new THREE.Color()): THREE.Color {
+        const { uLight, uSunLight, uLightCap } = this.uniforms;
+        out.copy(uSunLight.value).multiplyScalar(sunShade).add(uLight.value);
+        return actorLight(out, { knee: uLightCap.value.x, cap: uLightCap.value.y }, out);
     }
 
     /**
@@ -445,12 +480,14 @@ export class PmdBillboard {
             // three uploads with flipY, so image row 0 is v = 1.
             this.uniforms.uUvRect.value.set(rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h);
         }
-        this.uniforms.uPxPerTexel.value = billboardTexelScale(
-            cam,
-            this.uniforms.uAnchor.value,
-            view.viewportPx.y,
-            view.worldPerTexel,
-        );
+        this.uniforms.uPxPerTexel.value = view.scaleDistance === undefined
+            ? billboardTexelScale(cam, this.uniforms.uAnchor.value, view.viewportPx.y, view.worldPerTexel)
+            : stickyTexelScale(
+                texelScreenPx(view.worldPerTexel, view.scaleDistance, THREE.MathUtils.degToRad(cam.fov), view.viewportPx.y),
+                this.sized ? this.uniforms.uPxPerTexel.value : 0,
+                view.scaleHysteresisPx ?? 0,
+            );
+        this.sized = true;
         this.uniforms.uViewport.value.copy(view.viewportPx);
         if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
         else this.uniforms.uUpright.value.w = 0;

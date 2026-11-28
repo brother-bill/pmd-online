@@ -475,7 +475,7 @@ describe('the blades\' shader', () => {
 
     it('roots a blade in the ground\'s colour and fades a far one into it', () => {
         const { fragmentShader } = patched();
-        expect(fragmentShader).toContain('bgC = mix(vBladeGround, bgC, smoothstep(0.0, 0.3, vBlade.y))');
+        expect(fragmentShader).toContain('bgC = mix(vBladeGround, bgC, smoothstep(0.0, 0.3, bgUv.y))');
         expect(fragmentShader).toContain('diffuseColor.rgb *= mix(bgC, vBladeGround, vBladeFade);');
     });
 });

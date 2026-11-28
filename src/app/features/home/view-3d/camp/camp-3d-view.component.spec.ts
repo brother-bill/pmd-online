@@ -187,6 +187,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The point (95) is below the leader's head (136 - 87.5): the
             // chip's foot goes over the head instead, never on the walker.
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld, expect.any(Number), expect.any(Number));
+            // The head's height is asked of the scene, which knows the size it draws its actors at (`actorLift`).
+            expect(rig.scene().actorLift).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld);
             expect(prompt.style.top).toBe(`${Math.round(136 - CAMP_3D.chatHeadWorld * 100 - 4)}px`);
             const chips = [...rig.el.querySelectorAll<HTMLElement>('.chat-chip')];
             // A speaker the frame does not carry is skipped.
