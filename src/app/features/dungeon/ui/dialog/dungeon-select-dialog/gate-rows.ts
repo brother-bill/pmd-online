@@ -45,7 +45,7 @@ export interface GateRowContext {
      * The story descent a run of this dungeon would be right now (doc 68
      * §3.9), or null for the full depth. The row then states the descent's
      * levels, not the registry's (R59: Apple Woods read "Lv. 89" while the
-     * story's run of it is Lv. 51). Optional: a caller with no story.
+     * story's run of it is Lv. 48). Optional: a caller with no story.
      */
     storyDescent?(dungeonId: string): StoryDescentDef | null;
 }

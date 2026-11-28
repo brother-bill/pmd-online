@@ -7,8 +7,8 @@ import { dungeonRow, type GateRowContext } from './gate-rows';
 /**
  * A row's levels while a story descent applies (R59): Apple Woods is #91,
  * Lv. 89 at full depth, and the story's run of it is a 20-floor descent at
- * Lv. 51. The row read the registry's numbers, so a player out of Act 3 was
- * told to come back 40 levels later for a run that is five levels up.
+ * Lv. 48. The row read the registry's numbers, so a player out of Act 3 was
+ * told to come back 40 levels later for a run that is two levels up.
  */
 function ctx(descent: StoryDescentDef | null): GateRowContext {
     return {

@@ -2,7 +2,7 @@ import { ACT4_CAMPAIGN, ACT4_GATE, ACT4_MOVEMENTS, ACT4_TWO_SEATS_AFTER, ACT4_WA
 import { ACT4_EPILOGUE_CAMPAIGN } from './act4-epilogue.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { act3CompleteCard } from '../../ui/dialog/act-complete-dialog/act-complete-dialog.component';
-import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { STORY_DESCENTS, descentFloorNote, storyDescentDungeon, storyDescentFor, storyDescentLevel } from '../../config/story-descents.config';
 import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { bossStoryBeatOf } from '../../../dungeon/config/boss-encounters.config';
@@ -182,9 +182,48 @@ describe('story descents (doc 68 §3.9, doc 71 §1)', () => {
             // N regular floors + the Keeper = the table's total.
             expect(capped.floors + 1, descent.dungeonId).toBe(descent.floors);
             expect(capped.floors).toBeLessThan(def.floors);
-            // Tier 6 to 7: a step above the Northern Reach, far below the dungeon's own band.
+            // R59: Act 3's ramp carried on, from just above Vast Ice Mountain (DL 46), far below the dungeon's own band.
             expect(storyDescentLevel(descent)).toBeGreaterThan(46);
-            expect(storyDescentLevel(descent)).toBeLessThan(62);
+            expect(storyDescentLevel(descent)).toBeLessThanOrEqual(53);
+        }
+    });
+
+    it('climbs from just above Act 3 by the movement, so the step out of Act 3 is no wall (R59)', () => {
+        const band = Object.fromEntries(STORY_DESCENTS.map(d => [d.dungeonId, storyDescentLevel(d)]));
+        expect(band).toEqual({
+            'apple-woods': 48,
+            'tiny-meadow': 48,
+            'rock-path': 50,
+            'side-path': 50,
+            'forest-path': 50,
+            'uproar-forest': 51,
+            'crystal-cave-depths': 52,
+            'silent-chasm': 53,
+        });
+        // Vast Ice Mountain, Act 3's last, is DL 46: the first descent is 2 above it.
+        expect(band['apple-woods'] - dungeonLevel(getDungeonById('vast-ice-mountain')!.index)).toBe(2);
+    });
+
+    it('leaves the player a choice to grind or press on: several optional dungeons at the band are open beside each door (R59)', () => {
+        // A save at Two seats: Act 3 done, Act 4's first doors just opened.
+        const beats = new Set(['act3.the-road-north', 'act3.map', 'act3.complete', 'act4.two-seats']);
+        // Act 3's last, Kyurem's Vast Ice Mountain, is behind them.
+        const clearedCounts = { 'vast-ice-mountain': 1 };
+        const open = new Set([...opened({ beats, clearedCounts })].filter(id => !(id in clearedCounts)));
+        const band = STORY_DESCENTS.map(storyDescentLevel);
+        const lowest = Math.min(...band);
+        const optional = DUNGEON_REGISTRY.filter(
+            d => open.has(d.id) && !EIGHT.includes(d.id) && dungeonLevel(d.index) >= lowest - 3 && dungeonLevel(d.index) <= lowest + 1,
+        ).map(d => d.id);
+        // The Northern Reach's last four (DL 45 to 49), all open at once with the road north.
+        expect(optional).toEqual(['northern-desert', 'craggy-coast', 'mystifying-forest', 'darknight-relic']);
+        // Clearing the last of them opens the Lantern Marches as one cluster, DL 50 to 60, beside Act 4's upper band.
+        const marches = openedBy({ beats, clearedCounts }, { beats, clearedCounts: { ...clearedCounts, 'darknight-relic': 1 } });
+        expect(marches.length).toBeGreaterThanOrEqual(8);
+        for (const id of marches) {
+            const dl = dungeonLevel(getDungeonById(id)!.index);
+            expect(dl, id).toBeGreaterThanOrEqual(50);
+            expect(dl, id).toBeLessThanOrEqual(60);
         }
     });
 

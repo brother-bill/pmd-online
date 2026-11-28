@@ -122,9 +122,9 @@ and to later stories.
 lengths here are 56 to 99 floors (Apple Woods 59F, Tiny Meadow 56F, Rock
 Path 75F, Side Path 77F, Forest Path 81F, Uproar Forest 85F, Crystal Cave
 Depths 91F, Silent Chasm 99F), so each runs as doc 68 §3.9's capped descent
-at Act 4's level band (proposed: tier 6 to 7, a step above the Northern
-Reach), with the stairs below the Keeper roped off and the full depth left
-to free play. Proposed descent lengths (§17 Q4):
+at Act 4's level band (DL 48 to 53, Act 3's ramp carried on: lowered by
+the owner in R59 from §17 Q4's DL 51 to 59), with the stairs below the
+Keeper roped off and the full depth left to free play. Proposed descent lengths (§17 Q4):
 
 | Dungeon | Story descent | Full | Halfway floor (free play, registry `halfway`) |
 |---|---|---|---|
@@ -140,23 +140,36 @@ to free play. Proposed descent lengths (§17 Q4):
 The game says there is more, every time (doc 68 §3.9): the Keeper's last
 line in each scene leaves room for it, and the Dungeon Gate reads "Story:
 20 of 59 floors". While a descent applies, the Gate's row states the
-descent's levels too (Apple Woods "Lv. 51–55 · Boss Lv. 56", not the full
+descent's levels too (Apple Woods "Lv. 48–52 · Boss Lv. 53", not the full
 depth's 89 to 94; R59).
 
 **The step out of Act 3** (R59, measured 2026-11-28 with the
 `progression.spec.ts` model: four kills a floor, every floor walked, no
 missions). Act 3 ends at Vast Ice Mountain, DL 46 (floors Lv. 46 to 50,
-boss 51). The descents' band (§17 Q4: level index 52 to 60) is DL 51 to 59.
-A player who clears the line's dungeons (the story's own and the story
-bosses on the way) enters Vast Ice Mountain at about Lv. 43 (3 under, the
-±3 doc 02 §3 aims for) but Apple Woods at about Lv. 45 against DL 51 (6
-under), and the Silent Chasm at about Lv. 50 against DL 59 (9 under): the
-descents are short, so they pay less than Act 3's 24- to 28-floor dungeons
-while the band climbs 2 a movement. The band is the owner's (§17 Q4), so it
-is unchanged here and the question is open: lower it to DL 48 to 53 (level
-index 48, 48, 50, 50, 50, 51, 53, 54 in §1's order), which holds the same 3
-to 4 under as Act 3, or keep it and let players make up the levels on
-optional dungeons and jobs.
+boss 51). §17 Q4's band (level index 52 to 60) was DL 51 to 59. A player
+who clears the line's dungeons (the story's own and the story bosses on
+the way) enters Vast Ice Mountain at about Lv. 43 (3 under, the ±3 doc 02
+§3 aims for), but met Apple Woods at about Lv. 45 against DL 51 (6 under)
+and the Silent Chasm at about Lv. 50 against DL 59 (9 under): the descents
+are short, so they pay less than Act 3's 24- to 28-floor dungeons while the
+band climbed 2 a movement.
+
+**Decided (owner, R59, 2026-11-28): the band is DL 48 to 53**, level index
+48, 48, 50, 50, 50, 51, 53, 54 in §1's order (Apple Woods and Tiny Meadow
+48, the Paths 50, Uproar Forest 51, Crystal Cave Depths 52, the Chasm 53).
+The same model enters Apple Woods at about Lv. 45 against DL 48 and the
+Chasm at about Lv. 49 against DL 53: 3 to 4 under, as Act 3. The lengths
+are unchanged.
+
+**Grind or press on** (the owner, same answer: "unlock several dungeons at
+once so players can choose to grind or skip ahead"). Beside each movement's
+door, the player already has several optional dungeons open at once at the
+band, none of which the story asks for: the Northern Reach's last four
+(Northern Desert, Craggy Coast, Mystifying Forest, Darknight Relic, DL 45 to
+49), all open since the road north, and the Lantern Marches, twelve
+dungeons at DL 50 to 60 that open together on Darknight Relic's clear.
+`act4.campaign.spec.ts` holds both, so a gate change cannot take the choice
+away. A player who wants the story walks straight to the next door.
 
 **Order of play, as most players will meet it:** Tyranitar on the stone
 with the map; Harrowfield and its carrot; Calyrex, the meal, the little
@@ -1510,7 +1523,8 @@ in the first campaign.
 4. **Story descent lengths and level band** (§1's table: 15 to 20 floors for
    most, 40 for the Chasm, at tier 6 to 7). **Recommendation: approve the
    table as written**; tune after Act 3's playtest. The full depths stay for
-   free play with their halfway floors.
+   free play with their halfway floors. (R59, 2026-11-28: the lengths stand;
+   the band is lowered to DL 48 to 53, §1.)
 5. **Pecharunt and the Loyal Three after the unbinding.** This playout
    keeps Pecharunt in the world, small and sulky, visiting the square
    (A4-7e), and the Loyal Three working at Lastlight. **Recommendation:

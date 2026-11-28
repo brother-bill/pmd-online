@@ -258,7 +258,9 @@ only through a beat that lives there or a gate that names its clear. The
 ones it asks for are the 31 required of doc 68 §1 (Acts 1 to 3's 25 at
 their registry depth, the last Vast Ice Mountain, #46, 27 floors; Act 4's
 six as descents), plus the optional beats' dungeons. Past Act 3 it asks
-only for Act 4's eight, each as a 15- to 40-floor descent. Everything else, the 44 dungeons numbered 47
+only for Act 4's eight, each as a 15- to 40-floor descent at DL 48 to 53
+(Act 3's ramp carried on, owner R59), with optional dungeons at that band
+open beside each door for a player who wants the levels (doc 71 §1). Everything else, the 44 dungeons numbered 47
 to 90 and the six numbered 93 to 98 above all, and every Act 4 dungeon
 below its Keeper, is the post-game's, opened by the regions' own travel
 gates (§2.2: the regions before them, or rank).
