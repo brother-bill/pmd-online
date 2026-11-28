@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { StagePoint } from '../app/shared/lib/cutscene-stage/cutscene-stage';
 import type { StoryLine } from '../app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../app/features/story/lib/story-script';
@@ -31,10 +31,10 @@ export interface FakeRegionActor {
     direction: string;
     alpha: number;
     sprite: { x: number; y: number };
-    walkTo: ReturnType<typeof vi.fn>;
-    face: ReturnType<typeof vi.fn>;
-    faceToward: ReturnType<typeof vi.fn>;
-    setAlpha: ReturnType<typeof vi.fn>;
+    walkTo: Mock;
+    face: Mock;
+    faceToward: Mock;
+    setAlpha: Mock;
 }
 
 export interface FakeRegionPart {
@@ -42,12 +42,30 @@ export interface FakeRegionPart {
     alpha: number;
 }
 
+/** What `regionStoryStaging` hands a spec. */
+export interface RegionStoryStaging {
+    ctx: RegionStoryContext;
+    raw: { script: StoryScript; say: Mock; playSfx: Mock; setPlayerVisible: Mock; standPlayer: Mock; restoreCamera: Mock };
+    events: string[];
+    said: string[];
+    actors: FakeRegionActor[];
+    removed: FakeRegionActor[];
+    grade: FakeRegionPart[];
+    lamp: FakeRegionPart[];
+    camera: { stopFollow: Mock; centerOn: Mock; fadeOut: Mock; fadeIn: Mock };
+    stage: { ensureLoaded: Mock; spawn: Mock; place: Mock; remove: Mock };
+    director: { panTo: Mock; wait: Mock; emote: Mock; sparkle: Mock };
+    find(species: string): FakeRegionActor | undefined;
+    /** The index of the first event matching, or -1. */
+    at(event: string): number;
+}
+
 export function regionStoryStaging(opts: {
     anchor: (name: string) => StagePoint | null;
     still?: boolean;
     missing?: readonly string[];
     failOn?: string;
-}) {
+}): RegionStoryStaging {
     const events: string[] = [];
     const said: string[] = [];
     const actors: FakeRegionActor[] = [];
@@ -172,7 +190,16 @@ export function regionStoryStaging(opts: {
 }
 
 /** A region scene double for `RegionScene.tellRegionStory`, recording what it played and where it went. */
-export function regionTellingDouble(proto: object, extra: Record<string, unknown> = {}) {
+export interface RegionTellingDouble {
+    scene: Record<string, unknown>;
+    crashReports: ReturnType<typeof fakeCrashReports>;
+    playedBeat: Mock;
+    transitionTo: Mock;
+    fadeIn: Mock;
+    leave(): void;
+}
+
+export function regionTellingDouble(proto: object, extra: Record<string, unknown> = {}): RegionTellingDouble {
     let active = true;
     const crashReports = fakeCrashReports();
     const playedBeat = vi.fn(async () => undefined);
@@ -191,5 +218,5 @@ export function regionTellingDouble(proto: object, extra: Record<string, unknown
         transitionTo,
         ...extra,
     }) as Record<string, unknown>;
-    return { scene, crashReports, playedBeat, transitionTo, fadeIn, leave: () => (active = false) };
+    return { scene, crashReports, playedBeat, transitionTo, fadeIn, leave: () => void (active = false) };
 }
