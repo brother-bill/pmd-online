@@ -524,4 +524,65 @@ test.describe('the Trade Post by keyboard', () => {
         await expect(sentTile).toContainText(FRIEND.teamName);
         await attachShots(page, test.info(), 'parcels-sent');
     });
+
+    /**
+     * Owner R71 (2026-11-28): the How card drew on the system's white Canvas,
+     * and its secondary "Got it" (white on a white wash) could not be seen.
+     * Visible in Playwright's sense is only a box, so the card's computed
+     * paint is read too: white text over the shared navy gradient, and the
+     * button's text at 4.5:1 over its wash on both gradient ends. The token
+     * arithmetic is ui-colours.config.spec.ts's; this is the browser saying
+     * the declaration reached the card.
+     */
+    test('the How card on the dark notice surface, Got it readable on it (R71)', async () => {
+        await dialog.getByRole('button', { name: M.how.button, exact: true }).click();
+        const card = page.getByRole('dialog', { name: M.how.title, exact: true });
+        await expect(card).toBeVisible();
+        const gotIt = card.getByRole('button', { name: M.how.close, exact: true });
+        await expect(gotIt).toBeVisible();
+        await attachShots(page, test.info(), 'how-card');
+        const paint = await gotIt.evaluate(button => {
+            const host = button.closest('lib-game-popover')!;
+            const cardStyle = getComputedStyle(host);
+            const buttonStyle = getComputedStyle(button);
+            return {
+                cardImage: cardStyle.backgroundImage,
+                cardColor: cardStyle.color,
+                buttonColor: buttonStyle.color,
+                buttonFill: buttonStyle.backgroundColor,
+            };
+        });
+        type Rgba = [number, number, number, number];
+        const parse = (value: string): Rgba[] =>
+            [...value.matchAll(/rgba?\(([^)]+)\)/g)].map(m => {
+                const [r, g, b, a = 1] = m[1].split(',').map(Number);
+                return [r, g, b, a];
+            });
+        const luminance = ([r, g, b]: Rgba) => {
+            const lin = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        };
+        const contrast = (a: Rgba, b: Rgba) => {
+            const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+            return (hi + 0.05) / (lo + 0.05);
+        };
+        const over = ([r, g, b, a]: Rgba, under: Rgba): Rgba =>
+            [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a), 1];
+
+        // The card: the shared gradient, not the Canvas fallback, under white text.
+        expect(paint.cardImage).toContain('linear-gradient');
+        const stops = parse(paint.cardImage);
+        expect(stops).toHaveLength(2);
+        const [text] = parse(paint.cardColor);
+        const [buttonText] = parse(paint.buttonColor);
+        const [buttonFill] = parse(paint.buttonFill);
+        for (const stop of stops) {
+            expect(luminance(stop), 'the card is a dark surface').toBeLessThan(0.1);
+            expect(contrast(text, stop)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(buttonText, over(buttonFill, stop)), 'Got it on its wash').toBeGreaterThanOrEqual(4.5);
+        }
+
+        await gotIt.click();
+        await expect(card).toBeHidden();
+    });
 });

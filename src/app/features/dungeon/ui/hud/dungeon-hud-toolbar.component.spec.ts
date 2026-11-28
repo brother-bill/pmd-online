@@ -9,6 +9,7 @@ import { logText } from '../../../../../testing/log-text';
 import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 
 /**
  * The HUD view toolbar (doc 69 §3 [E]): since the owner's 2026-11-03
@@ -44,6 +45,7 @@ function render() {
         tool,
         fired,
         store: TestBed.inject(DungeonTurnStore),
+        skip: TestBed.inject(TutorialSkipState),
     };
 }
 
@@ -83,5 +85,68 @@ describe('DungeonHudToolbarComponent (doc 69 §3 [E], 2026-11-03 pass)', () => {
         const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
         tool('face').dispatchEvent(down);
         expect(down.defaultPrevented).toBe(true);
+    });
+
+    describe('Skip tutorial (R70, owner 2026-11-28)', () => {
+        function offered() {
+            const view = render();
+            const request = vi.fn(async () => undefined);
+            view.skip.write.performer(request);
+            view.skip.write.available(true);
+            view.fixture.detectChanges();
+            return { ...view, request };
+        }
+
+        it('is not drawn while no tutorial offers it', () => {
+            const { tool } = render();
+            expect(tool('skip')).toBeNull();
+        });
+
+        it('sits first in the toolbar, before Face, in the same panel look', () => {
+            const { host, tool } = offered();
+            expect([...host.querySelectorAll('[data-hud-tool]')].map(b => b.getAttribute('data-hud-tool'))).toEqual(['skip', 'face']);
+            expect(tool('skip').classList).toContain('tool');
+            expect(tool('skip').getAttribute('variant')).toBe('secondary');
+            // Its visible words are its accessible name; the glyph is decoration.
+            expect(tool('skip').querySelector('.label')?.textContent?.trim()).toBe(logText('story.tutorial.skip.label'));
+            expect(tool('skip').querySelector('.label')?.getAttribute('aria-hidden')).toBeNull();
+            expect(tool('skip').querySelector('lib-game-glyph')?.getAttribute('aria-hidden')).toBe('true');
+        });
+
+        it('names HUD focus mode\'s key, the one that lands on it, and draws it', () => {
+            const { tool } = offered();
+            expect(tool('skip').getAttribute('aria-keyshortcuts')).toBe('F6');
+            expect(tool('skip').title).toBe(logText('dungeon.hud.log.fold_hint', { label: logText('story.tutorial.skip.label'), key: 'F6' }));
+            expect(tool('skip').querySelector('lib-game-glyph')?.textContent?.trim()).toBe('F6');
+        });
+
+        it('asks for the skip (the warning is the controls\' own), and tells the overlay', () => {
+            const { tool, request, fired } = offered();
+            tool('skip').click();
+            expect(fired).toEqual(['skip']);
+            expect(request).toHaveBeenCalledOnce();
+        });
+
+        it('a pointer press does not take focus', () => {
+            const { tool } = offered();
+            const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+            tool('skip').dispatchEvent(down);
+            expect(down.defaultPrevented).toBe(true);
+        });
+
+        it('is disabled and busy while a skip is finishing, and says a failed one in the bar row', () => {
+            const { tool, skip, fixture, host } = offered();
+            skip.write.working(true);
+            fixture.detectChanges();
+            expect(tool('skip').disabled).toBe(true);
+            expect(tool('skip').getAttribute('aria-busy')).toBe('true');
+            expect(tool('skip').title).toContain(logText('story.tutorial.skip.busy'));
+            expect(host.querySelector('[role="status"]')).toBeNull();
+            skip.write.working(false);
+            skip.write.failure(true);
+            fixture.detectChanges();
+            expect(host.querySelector('.skip-failure[role="status"]')?.textContent).toContain(logText('story.tutorial.skip.recoveryFailed'));
+            expect(tool('skip').disabled).toBe(false);
+        });
     });
 });

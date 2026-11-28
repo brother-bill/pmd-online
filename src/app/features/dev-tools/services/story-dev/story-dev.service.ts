@@ -118,6 +118,7 @@ interface Travel {
 }
 
 interface ApplyOptions {
+    /** The level the point recommends: the floor under each member's level (`teamLevels`). */
     level: number;
     rankTier?: number;
     /** The point of the line the slot stands at afterwards, or the quest. */
@@ -158,6 +159,40 @@ interface DevTeam {
 
 const DEFAULT_TEAM: DevTeam = { nature: 'Docile', leader: 'Charmander', partner: 'Pikachu', teamName: 'Dev Team' };
 
+/** The two members a jump keeps, by role. */
+type TeamRole = 'hero' | 'partner';
+
+/** One member's level after a jump, and where it came from (the change report says which). */
+interface MemberLevel {
+    level: number;
+    /** The slot's level before the wipe; null when the slot had no one in that role. */
+    held: number | null;
+    recommended: number;
+}
+
+type TeamLevels = Record<TeamRole, MemberLevel>;
+
+/**
+ * Each member keeps the higher of the slot's level and the point's
+ * recommendation (owner R75, 2026-11-28: levels raised in Dev tools →
+ * Progress were reset to 5 by the next jump).
+ */
+export function carriedLevel(held: number | null, recommended: number): MemberLevel {
+    return { level: Math.max(held ?? 0, recommended), held, recommended };
+}
+
+/** The change report's team line: which level each member got and why. */
+export function describeTeamLevels(levels: TeamLevels, names: Record<TeamRole, string>): string {
+    const one = (role: TeamRole) => {
+        const { level, held, recommended } = levels[role];
+        if (held !== null && held > recommended) return `${names[role]} Lv. ${level} (kept from the slot; the point recommends Lv. ${recommended})`;
+        if (held !== null && held === recommended) return `${names[role]} Lv. ${level} (the slot's level, also the point's recommendation)`;
+        const was = held === null ? '' : `; the slot had Lv. ${held}`;
+        return `${names[role]} Lv. ${level} (the level the point recommends${was})`;
+    };
+    return `Team levels: ${one('hero')}, ${one('partner')}.`;
+}
+
 /** Polls, bounded: travel waits on scene state that has no event to await. */
 const POLL_MS = 100;
 const SCENE_WAIT_MS = 60_000;
@@ -183,10 +218,12 @@ const ELAPSED_TICK_MS = 1_000;
  *
  * `jumpTo(i)` writes the state BEFORE story point i (`stateBefore`), exactly
  * as a player who got there would hold it: the save is wiped, the team is the
- * real save's leader and Partner at the level the next dungeon recommends,
- * every earlier beat is marked, every earlier clear recorded through
+ * real save's leader and Partner at the level the next dungeon recommends, or
+ * at the level each held in the slot before the wipe when that is higher
+ * (owner R75), every earlier beat is marked, every earlier clear recorded through
  * `ProgressionService.recordClear` (so the unlock web opens the same doors),
- * the scene-owned flags and plot deeds written, and the town's feature gates
+ * the scene-owned flags and plot deeds written, the camp ledger run over the
+ * finished roster (owner R77), and the town's feature gates
  * refreshed. With `travel`, it then goes where step i lives — the square, a
  * district, a station, or the right floor of the right dungeon — and the
  * real scene code plays it. Nothing is staged by hand.
@@ -550,18 +587,21 @@ export class StoryDevService {
         try {
             await this.leaveDungeonIfIn();
             const team = this.devTeam();
+            const levels = await this.teamLevels(opts.level);
             const before = await this.snapshotRecord();
             this.state.setApplying(true);
             try {
                 await this.withLoopAsleep(async () => {
-                    await this.writeState(target, team, opts.level, opts.rankTier ?? 1);
+                    await this.writeState(target, team, levels, opts.rankTier ?? 1);
                     await opts.afterWrite?.();
                 });
             } finally {
                 this.state.setApplying(false);
             }
             const written = await this.snapshotRecord();
-            this._lastChange.set(this.changeReport(opts.changeLabel, before, written));
+            const report = this.changeReport(opts.changeLabel, before, written);
+            const teamLine = describeTeamLevels(levels, { hero: team.leader, partner: team.partner });
+            this._lastChange.set({ ...report, lines: [...report.lines, teamLine] });
             if ('quest' in opts.at) this.state.setQuest(opts.at.quest);
             else this.state.setPoint(opts.at.point);
             if (opts.travel) {
@@ -713,23 +753,42 @@ export class StoryDevService {
         }
     }
 
+    /**
+     * The level each surviving member gets: the slot's hero and Partner are
+     * read BEFORE the wipe, and keep their level when it is above the
+     * point's recommendation.
+     */
+    private async teamLevels(recommended: number): Promise<TeamLevels> {
+        const profile = await this.save.getProfile();
+        const roster = await this.save.getRoster();
+        const held = (id: string | null | undefined) => {
+            const level = id ? roster.find(entry => entry.id === id)?.level : undefined;
+            return typeof level === 'number' && Number.isFinite(level) ? level : null;
+        };
+        return {
+            hero: carriedLevel(held(profile.heroRosterId), recommended),
+            partner: carriedLevel(held(profile.partnerRosterId), recommended),
+        };
+    }
+
     /** The whole write, in `resetGame`'s order: wipe, then the stores, then the story. */
-    private async writeState(target: StoryPointState, team: DevTeam, level: number, rankTier: number): Promise<void> {
+    private async writeState(target: StoryPointState, team: DevTeam, levels: TeamLevels, rankTier: number): Promise<void> {
         await this.db.clearRunState();
         await this.save.resetSave();
         this.run.clearLastRunLog();
         await this.progressStore.reset();
         await this.storyState.resetStory();
-        await this.save.completeQuiz(team.nature, team.leader);
-        await this.save.recruitPartner(team.partner);
+        const hero = await this.save.completeQuiz(team.nature, team.leader);
+        const partner = await this.save.recruitPartner(team.partner);
         await this.save.updateProfile({
             teamName: team.teamName,
             rankPoints: RANK_TIERS[Math.max(1, Math.min(rankTier, RANK_TIERS.length)) - 1].rpNeeded,
         });
         await this.save.setStoryFlag(TEAM_NAMED_FLAG);
-        const xp = xpForLevel(level);
+        const levelOf = (id: string) => (id === hero.id ? levels.hero.level : id === partner.id ? levels.partner.level : levels.hero.recommended);
         for (const member of await this.save.getRoster()) {
-            await this.save.updateRosterEntry(member.id, { level, xp });
+            const level = levelOf(member.id);
+            await this.save.updateRosterEntry(member.id, { level, xp: xpForLevel(level) });
         }
         for (const beat of target.beats) await this.storyState.markBeat(beat);
         for (const id of target.clears) {
@@ -741,6 +800,11 @@ export class StoryDevService {
             if (grant === 'tutorial-plot') await this.homeDeeds.grantTutorialPlot();
             else await this.homeDeeds.grantPlot();
         }
+        // The camp ledger as a player's save holds it (owner R77): the
+        // Partner's recruit ran its pass with only the hero on the roster,
+        // so the Partner's camp would otherwise wait for the next square
+        // entry, and every jump after one reported its flag as cleared.
+        await this.save.ensureCampLedger();
         // The unlock web and the gates are re-evaluated by the record
         // snapshot that follows every write (`snapshotRecord`).
     }

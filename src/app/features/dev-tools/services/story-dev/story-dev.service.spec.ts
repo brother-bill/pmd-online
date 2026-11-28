@@ -151,7 +151,21 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
         rankPoints: 0,
         /** Beats the profile reports on top of the written ones, surviving the wipe (a stray edit). */
         stray: new Set<string>(),
+        /** The roster: each write's hero and Partner get fresh ids, as `addToRoster` mints them. */
+        roster: [] as { id: string; level: number; xp: number }[],
+        heroId: null as string | null,
+        partnerId: null as string | null,
     };
+    let minted = 0;
+    const addMember = (role: 'hero' | 'partner') => {
+        const entry = { id: `${role}-${++minted}`, level: 5, xp: 0 };
+        record.roster.push(entry);
+        if (role === 'hero') record.heroId ??= entry.id;
+        else record.partnerId ??= entry.id;
+        return entry;
+    };
+    /** The Partner's habitat (Pikachu's, as `planCampLedger` grants it for the anchors). */
+    const partnerCamp = 'camp.owned.energetic-forest';
     /** The dungeon after Tiny Woods in the registry: what its clear opens here. */
     const second = DUNGEON_REGISTRY.find(d => d.index === 2)!;
     /** The unlock web the fake evaluates: Tiny Woods, plus the dungeon after each clear. */
@@ -169,14 +183,22 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             record.flags.clear();
             record.clears.clear();
             record.rankPoints = 0;
+            record.roster = [];
+            record.heroId = null;
+            record.partnerId = null;
             calls.push('wipe');
         }),
         completeQuiz: vi.fn(async () => {
             if (opts.throwOnWrite) throw new Error('quota exceeded');
             calls.push('quiz');
-            return { id: 'hero' };
+            return addMember('hero');
         }),
-        recruitPartner: vi.fn(async () => ({ id: 'partner' })),
+        recruitPartner: vi.fn(async () => addMember('partner')),
+        // The ledger grants the anchors' camps; the Partner's only once it is on the roster.
+        ensureCampLedger: vi.fn(async () => {
+            if (record.partnerId) record.flags.add(partnerCamp);
+            calls.push('camp ledger');
+        }),
         updateProfile: vi.fn(async (patch: { rankPoints?: number }) => {
             if (patch.rankPoints !== undefined) record.rankPoints = patch.rankPoints;
         }),
@@ -184,9 +206,14 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             if (on) record.flags.add(flag);
             else record.flags.delete(flag);
         }),
-        getRoster: vi.fn(async () => [{ id: 'hero' }, { id: 'partner' }]),
-        updateRosterEntry: vi.fn(async () => undefined),
+        getRoster: vi.fn(async () => record.roster.map(entry => ({ ...entry }))),
+        updateRosterEntry: vi.fn(async (id: string, patch: { level?: number; xp?: number }) => {
+            const entry = record.roster.find(member => member.id === id);
+            if (entry) Object.assign(entry, patch);
+        }),
         getProfile: vi.fn(async () => ({
+            heroRosterId: record.heroId,
+            partnerRosterId: record.partnerId,
             storyFlags: Object.fromEntries([...record.flags].map(flag => [flag, true])),
             story: { beats: Object.fromEntries([...record.beats, ...record.stray].map(beat => [`spine.${beat}`, true])) },
             rankPoints: record.rankPoints,
@@ -646,6 +673,103 @@ describe('StoryDevService — what changed', () => {
 
         expect(await service.setFlag('x-flag', true)).toBeNull();
         expect(service.lastChange()!.lines).toEqual(['Nothing changed.']);
+    });
+
+    it('a jump writes the camp ledger over the finished roster, so the next jump never reports the Partner\'s camp cleared (R77)', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, calls, record, pointIndex } = fixture;
+
+        await settle(service.jumpTo(pointIndex('act1.first-graypatch'), { travel: false }));
+        // The ledger ran after the whole write, with the Partner on the roster.
+        expect(calls.lastIndexOf('camp ledger')).toBeGreaterThan(calls.lastIndexOf('quiz'));
+        expect(record.flags.has('camp.owned.energetic-forest')).toBe(true);
+        // A square entry runs the ledger too (`HubWorldScene`): the flag the next "before" holds.
+        record.flags.add('camp.owned.energetic-forest');
+
+        await settle(service.jumpTo(pointIndex('act1.first-graypatch') + 1, { travel: false }));
+        const lines = service.lastChange()!.lines;
+        expect(lines.join(' ')).not.toContain('camp.owned.');
+    });
+});
+
+describe('StoryDevService — a jump keeps the team\'s levels (R75)', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    /** The slot's hero and Partner, as Dev tools -> Progress leaves them. */
+    async function raise(fixture: ReturnType<typeof make>, hero: number, partner: number): Promise<void> {
+        const roster = await fixture.save.getRoster();
+        for (const entry of roster) {
+            const level = entry.id === fixture.record.heroId ? hero : partner;
+            await fixture.save.updateRosterEntry(entry.id, { level, xp: 0 });
+        }
+    }
+
+    const levels = (fixture: ReturnType<typeof make>) => ({
+        hero: fixture.record.roster.find(entry => entry.id === fixture.record.heroId)?.level,
+        partner: fixture.record.roster.find(entry => entry.id === fixture.record.partnerId)?.level,
+    });
+
+    it('levels raised in the slot survive a jump to the first graypatch, and the report says they were kept', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+
+        await settle(service.jumpTo(pointIndex('act1.bidoof'), { travel: false }));
+        await raise(fixture, 30, 22);
+        await settle(service.jumpTo(pointIndex('act1.first-graypatch'), { travel: false }));
+
+        expect(levels(fixture)).toEqual({ hero: 30, partner: 22 });
+        const hero = fixture.record.roster.find(entry => entry.id === fixture.record.heroId)!;
+        expect(hero.xp).toBeGreaterThan(0);
+        expect(service.lastChange()!.lines.at(-1)).toBe(
+            'Team levels: Charmander Lv. 30 (kept from the slot; the point recommends Lv. 5), ' +
+                'Pikachu Lv. 22 (kept from the slot; the point recommends Lv. 5).',
+        );
+    });
+
+    it('a member below the recommendation is raised to it, and the report says why', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+
+        await settle(service.jumpTo(pointIndex('act1.bidoof'), { travel: false }));
+        await raise(fixture, 40, 1);
+        await settle(service.jumpTo(pointIndex('act1.lugia'), { travel: false }));
+
+        const after = levels(fixture);
+        expect(after.hero).toBe(40);
+        expect(after.partner).toBeGreaterThan(5);
+        expect(service.lastChange()!.lines.at(-1)).toContain(`Pikachu Lv. ${after.partner} (the level the point recommends; the slot had Lv. 1)`);
+    });
+
+    it('a quest and the whole line follow the same rule', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+
+        await settle(service.jumpTo(pointIndex('act1.bidoof'), { travel: false }));
+        await raise(fixture, 60, 55);
+        await settle(service.jumpToQuest('whismur-frosty-echo', { mode: 'set' }));
+        expect(levels(fixture)).toEqual({ hero: 60, partner: 55 });
+
+        // The line's end recommends more than either held: the recommendation wins.
+        await settle(service.jumpToEnd());
+        const after = levels(fixture);
+        expect(after.hero).toBeGreaterThan(60);
+        expect(after.partner).toBe(after.hero);
+        expect(service.lastChange()!.lines.at(-1)).toContain(`Charmander Lv. ${after.hero} (the level the point recommends; the slot had Lv. 60)`);
     });
 });
 
