@@ -5,7 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
-import { TutorialMemoryRoom } from './tutorial-memory-room';
+import { TutorialMemoryRoom, type TutorialMemoryRoomDeps } from './tutorial-memory-room';
+import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
@@ -13,7 +14,7 @@ import type { GridPosition } from '../../../shared/types/grid';
 import { of, Subject } from 'rxjs';
 import { AppEvents } from '../../../shared/events';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
@@ -67,6 +68,7 @@ function fixture() {
         dungeonLoader: { load: async () => true, atlasKey: () => 'test', unloadAllExcept: vi.fn(), unload: vi.fn() },
         tutorialSkip: { action: {} },
         tutorialChildFound: false,
+        battleSfx: { preload: vi.fn(), play: vi.fn(async () => undefined) },
         dungeonState: state,
         logger: { info: vi.fn() },
         last: (values: unknown[]) => values.at(-1),
@@ -328,6 +330,12 @@ describe('DungeonScene scripted tutorial floor', () => {
         const layout = buildMemoryRoom(42);
         expect(initTurnSystem).toHaveBeenCalledWith(layout.spawn.x, layout.spawn.y, false);
         expect((scene as unknown as { tutorialMemoryRoom: unknown }).tutorialMemoryRoom).toBeInstanceOf(TutorialMemoryRoom);
+        // The child's room heals with the graypatch reveal cue, fetched ahead
+        const sfx = (scene as unknown as { battleSfx: { preload: Mock; play: Mock } }).battleSfx;
+        expect(sfx.preload).toHaveBeenCalledWith(GRAYPATCH_REVEAL_SFX.key);
+        const room = (scene as unknown as { tutorialMemoryRoom: { deps: TutorialMemoryRoomDeps } }).tutorialMemoryRoom;
+        room.deps.revealCue?.();
+        expect(sfx.play).toHaveBeenCalledExactlyOnceWith(GRAYPATCH_REVEAL_SFX.key, { volume: GRAYPATCH_REVEAL_SFX.volume });
     });
 
     it('builds floor 2 as the empty memory room, with no generated enemies or stairs', async () => {

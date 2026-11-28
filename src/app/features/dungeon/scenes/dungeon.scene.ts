@@ -218,6 +218,7 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -6302,8 +6303,10 @@ export class DungeonScene extends BaseScene {
             this.run.isActive() && !!this.run.isTutorial?.() && (!visitActive || visitActive());
         if (!live()) return;
         this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
         this.tutorialMemoryRoom = new TutorialMemoryRoom({
             scene: this, stage: this.cutsceneStage, script, child: tutorialCast().child,
+            revealCue: () => this.playGraypatchReveal(),
             say: async lines => {
                 if (!live()) return;
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
@@ -11712,6 +11715,7 @@ export class DungeonScene extends BaseScene {
         if (!placement) return;
         const room = placement.room;
         console.debug(`[Graypatch] armed on room ${room} (A1-5)${placement.spawnRoom ? ', the spawn room' : ''}`);
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
 
         const patch: GraypatchRoom = new GraypatchRoom(
             {
@@ -11738,6 +11742,7 @@ export class DungeonScene extends BaseScene {
                         900,
                     );
                 },
+                revealCue: () => this.playGraypatchReveal(),
                 onExited: async () => {
                     const script = await this.buildDungeonStoryScript();
                     const ref = this.dialogService.open<
@@ -11981,8 +11986,19 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (this.graypatchArena) return;
-        this.graypatchArena = new GraypatchWash(this);
+        // The heal is a cutscene away: fetch its cue now, so it lands on time
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
+        this.graypatchArena = new GraypatchWash(this, { revealCue: () => this.playGraypatchReveal() });
         void this.graypatchArena.wash(1, 0);
+    }
+
+    /**
+     * The graypatch reveal cue (owner R10), for every heal on this floor:
+     * Lugia's and Latios's arenas (`healGraypatch`), the A1-5 room and the
+     * tutorial's memory room. Local presentation, like the wash itself.
+     */
+    private playGraypatchReveal(): void {
+        void this.battleSfx.play(GRAYPATCH_REVEAL_SFX.key, { volume: GRAYPATCH_REVEAL_SFX.volume });
     }
 
     private async healGraypatch(ms: number): Promise<void> {
