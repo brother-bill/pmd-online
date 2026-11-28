@@ -923,15 +923,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   `__pmdTestApi.spriteLoadStats()` (wherever the test API is on: the dev
   server or the e2e build); `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
-- Who faces whom while a line is said is talk staging's
-  (`shared/lib/cutscene-stage/talk-staging.ts`, owner R2/R3): the shared
-  runners (`DistrictScene.runStoryScene`, the boss floor's scene, the beach)
-  turn each speaker to the one it answers and that one back, and in town
-  keep the speaker clear of the story box (`town/scenes/district/talk-framing.ts`).
-  A script's own `face` / `faceToward` / Keeper `{ face }` wins for that
-  body's next turn, so write one only where the default is wrong, never a
-  `faceToward` before every `say()`. A line finds its body through the
-  speaker's `who` and `species` (`StoryScript`, `castLines`).
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
   raw `EventBus.on` in a scene is a leak), `BaseScene.onFrame()` for an
   `update` / `postupdate` / `preupdate` listener (removed at shutdown, and
