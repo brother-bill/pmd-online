@@ -23,8 +23,13 @@
  * scene that is planned but not built is listed with `status: 'planned'`,
  * a `synopsis` and no entries.
  *
- * Developer-only, so the titles, places and conditions are English inline
- * (like the rest of the story browser). Pure: no Angular.
+ * The titles, places, conditions and stage directions are English inline,
+ * for the story browser. Players never read them: the Team Log's scene
+ * ledger (R86, `scene-ledger-scripts.ts` beside this file) replays a
+ * scene's LINES from here, with the emotion, the cast and the structured
+ * condition (`test`) each one carries. That is why the catalog lives in
+ * `town`, the lowest feature that may import every scene file, and not in
+ * `dev-tools`. Pure: no Angular.
  */
 import type {
     KeeperActorId,
@@ -50,10 +55,10 @@ import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encou
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
-import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
-import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
-import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
-import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
+import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
+import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
+import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
+import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
@@ -89,16 +94,16 @@ import {
     type StoryGuestBeat,
     type StoryGuestDef,
 } from '../../../dungeon/scenes/story-guests';
-import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../town/scenes/hub-world/act2-shore-cutscenes';
-import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../../town/scenes/hub-world/act2-well-cutscene';
+import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../scenes/hub-world/act2-shore-cutscenes';
+import { ACT2_WELL_LINES, WELL_REPLY_CHOICE } from '../../scenes/hub-world/act2-well-cutscene';
 import {
     ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_LINES,
     ACT2_FESTIVAL_WAVES,
     BLANK_LANTERN_CHOICE,
-} from '../../../town/scenes/district/act2-festival-cutscene';
-import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../../town/scenes/hub-world/act2-kecleon-dinner';
-import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../../town/scenes/district/act2-saltlight-epilogue';
+} from '../../scenes/district/act2-festival-cutscene';
+import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../scenes/hub-world/act2-kecleon-dinner';
+import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../scenes/district/act2-saltlight-epilogue';
 import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
@@ -134,9 +139,9 @@ import {
     ZEKROM_REVISIT,
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
-import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../town/scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../town/scenes/hub-world/act4-square-cutscenes';
-import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../../town/scenes/district/act4-festival-cutscene';
+import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
+import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
@@ -165,20 +170,31 @@ import {
     NIB_NICKNAME_CHOICE,
     REFUSAL_CHOICE,
     REFUSAL_WELL_LINES,
-} from '../../../town/scenes/hub-world/act3-square-cutscenes';
-import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../../town/scenes/district/act3-soul-dew-cutscene';
-import type { JirachiLine } from '../../../town/scenes/hub-world/jirachi-week-cutscene';
-import type { StoryStep } from '../story-dev/story-timeline';
+} from '../../scenes/hub-world/act3-square-cutscenes';
+import { ACT3_SOUL_DEW_CAST, ACT3_SOUL_DEW_LINES, SOUL_DEW_BEAT } from '../../scenes/district/act3-soul-dew-cutscene';
+import type { JirachiLine } from '../../scenes/hub-world/jirachi-week-cutscene';
 
 // ─── the shape ───
 
 /** Who says a line: the hero, the Partner, the narrator, or a species by its registry name ('Alakazam'). */
 export type ScriptSpeaker = 'hero' | 'partner' | 'narrator' | (string & {});
 
+/** A speaker who is neither the hero nor the Partner, as a portrait needs them. */
+export interface ScriptCast {
+    species: string;
+    dexNo: number;
+    /** A proper name ('Nib'); the species' display name otherwise. */
+    name?: string;
+}
+
 /** One box of dialog, or (`bubble`) a line said in an overhead speech bubble instead. */
 export interface ScriptLine {
     speaker: ScriptSpeaker;
     key: string;
+    /** The portrait the scene shows (`Happy`, `Sad`, …); `Normal` when absent. */
+    emotion?: string;
+    /** Who `speaker` names, when the scene file says (a cast table, a Keeper's cast). */
+    cast?: ScriptCast;
     /** Params beside the cast's (`player`, `partner`), e.g. `{ rank: 'Normal' }`. */
     params?: Readonly<Record<string, string>>;
     /** Said over the speaker's head on the map, never in the dialog box (A2-4b's crowd). */
@@ -204,6 +220,12 @@ export interface ScriptChoice {
 /** Lines only some saves hear, with a human-readable condition. */
 export interface ScriptConditional {
     condition: string;
+    /**
+     * The same condition as the save can answer it (a Keeper variant's
+     * `when`). Absent: only a person can read it, so the scene ledger, which
+     * replays what THIS save heard, leaves both sides out.
+     */
+    test?: KeeperCondition;
     entries: readonly ScriptEntry[];
     /** What the other saves hear instead, if anything. */
     otherwise?: readonly ScriptEntry[];
@@ -226,6 +248,12 @@ export interface ScriptScene {
     beatId?: string;
     /** The dungeon whose boss floor plays it, when no beat does: the jump goes to that boss point. */
     dungeonId?: string;
+    /**
+     * The beat this scene is the replay of in the Team Log's scene ledger,
+     * when the scene does not write `beatId` itself (a story run's boss
+     * floor, whose win plays the beat). The reader's jump ignores it.
+     */
+    ledgerBeat?: string;
     /** Params every line of the scene gets (a guardian's `species`). */
     params?: Readonly<Record<string, string>>;
     /** 'planned': listed with a synopsis, no entries yet. Built when absent. */
@@ -331,7 +359,15 @@ function keeperSpeakerName(spec: KeeperSceneSpec, who: KeeperLine['who'], keeper
 }
 
 function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): ScriptEntry {
-    if (!isKeeperDirection(entry)) return { speaker: keeperSpeakerName(spec, entry.who, keeper), key: entry.key };
+    if (!isKeeperDirection(entry)) {
+        const member = keeperCastMember(spec, entry.who);
+        return {
+            speaker: keeperSpeakerName(spec, entry.who, keeper),
+            key: entry.key,
+            ...(entry.emotion ? { emotion: entry.emotion } : {}),
+            ...(member ? { cast: { species: member.species, dexNo: member.dexNo, ...(member.name ? { name: member.name } : {}) } } : {}),
+        };
+    }
     if ('black' in entry) {
         if (!entry.black) return stage('The scene comes back.');
         return stage(entry.backdrop ? `Black screen, the ${entry.backdrop} painting in it.` : 'Black screen.');
@@ -392,11 +428,14 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
 function keeperBlock(spec: KeeperSceneSpec, block: KeeperBlock, keeper: string): ScriptEntry[] {
     return block.map(entry => {
         if (!isKeeperVariant(entry)) return keeperBeat(spec, entry, keeper);
-        return when(
-            describeKeeperCondition(entry.when),
-            entry.lines.map(line => keeperBeat(spec, line, keeper)),
-            entry.otherwise?.map(line => keeperBeat(spec, line, keeper)),
-        );
+        return {
+            ...when(
+                describeKeeperCondition(entry.when),
+                entry.lines.map(line => keeperBeat(spec, line, keeper)),
+                entry.otherwise?.map(line => keeperBeat(spec, line, keeper)),
+            ),
+            test: entry.when,
+        };
     });
 }
 
@@ -426,9 +465,12 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     out.push(...keeperBlock(spec, spec.intro, keeper));
     const ask = (asked: KeeperChoice): ScriptEntry =>
         asked.skipWhen
-            ? when(describeKeeperCondition(asked.skipWhen), [stage('Not asked again: the other Keeper asked it.')], [
-                  keeperChoice(spec, asked, keeper),
-              ])
+            ? {
+                  ...when(describeKeeperCondition(asked.skipWhen), [stage('Not asked again: the other Keeper asked it.')], [
+                      keeperChoice(spec, asked, keeper),
+                  ]),
+                  test: asked.skipWhen,
+              }
             : keeperChoice(spec, asked, keeper);
     if (spec.choice) out.push(ask(spec.choice));
     out.push(...keeperBlock(spec, spec.challenge, keeper));
@@ -1233,14 +1275,20 @@ const JIRACHI_SPEAKERS: Readonly<Record<JirachiLine['who'], ScriptSpeaker>> = {
     hero: 'hero',
     narrator: 'narrator',
 };
-const week = (lines: readonly JirachiLine[]): ScriptLine[] => lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key }));
+const week = (lines: readonly JirachiLine[]): ScriptLine[] =>
+    lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key, ...(line.emotion ? { emotion: line.emotion } : {}) }));
 const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
 
 /** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
 function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneCastMember>>): ScriptLine[] {
     return lines.map(line => {
         const member = cast[line.who];
-        return { speaker: member ? (member.name ?? member.species) : line.who, key: line.key };
+        return {
+            speaker: member ? (member.name ?? member.species) : line.who,
+            key: line.key,
+            ...(line.emotion ? { emotion: line.emotion } : {}),
+            ...(member ? { cast: { species: member.species, dexNo: member.dexNo, ...(member.name ? { name: member.name } : {}) } } : {}),
+        };
     });
 }
 const L_SEA = ACT2_LANDING_LINES.seaSound;
@@ -1264,7 +1312,15 @@ function guestLines(guest: StoryGuestDef, beats: readonly StoryGuestBeat[] = gue
         return id;
     };
     return beats.map(entry => {
-        if (isStoryGuestLine(entry)) return { speaker: entry.who === 'guest' ? guest.name : entry.who, key: entry.key };
+        if (isStoryGuestLine(entry)) {
+            if (entry.who !== 'guest') return { speaker: entry.who, key: entry.key, ...(entry.emotion ? { emotion: entry.emotion } : {}) };
+            return {
+                speaker: guest.name,
+                key: entry.key,
+                ...(entry.emotion ? { emotion: entry.emotion } : {}),
+                cast: { species: guest.species, dexNo: guest.dexNo, name: guest.name },
+            };
+        }
         if ('sparkle' in entry) return stage(`Gold sparkles burst off ${who(entry.sparkle)}.`);
         return stage(stagingWords(entry, who));
     });
@@ -1417,6 +1473,7 @@ const ACT2: ScriptSection = {
             title: 'The back-lanes chase',
             where: 'The Back Lanes, a three-floor story run in the rain, its boss floor (story-runs.config.ts). Winning it plays act2.rascal-chase.',
             dungeonId: RASCAL_CHASE_ID,
+            ledgerBeat: 'act2.rascal-chase',
             entries: keeperSceneEntries(TEAM_RASCAL_CHASE, 'Sableye'),
         },
         {
@@ -1842,6 +1899,7 @@ const ACT3: ScriptSection = {
             title: 'Under the waystation bell',
             where: 'Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts). Chime falling plays act3.chime.',
             dungeonId: SKYREACH_BELL_ID,
+            ledgerBeat: 'act3.chime',
             entries: keeperSceneEntries(CHIME_BELL, 'Chime'),
         },
         {
@@ -2398,24 +2456,6 @@ export function scriptKeys(sections: readonly ScriptSection[] = STORY_SCRIPT): s
         }
     }
     return [...keys];
-}
-
-/**
- * The story line's point for a scene's jump: the point that records its
- * beat, else its dungeon's boss (or clear) point, else null.
- */
-export function pointForScene(steps: readonly StoryStep[], scene: Pick<ScriptScene, 'beatId' | 'dungeonId'>): number | null {
-    if (scene.beatId) {
-        const step = steps.find(s => s.adds.beats.includes(scene.beatId!));
-        if (step) return step.index;
-    }
-    if (scene.dungeonId) {
-        const step =
-            steps.find(s => s.kind !== 'beat' && s.dungeonId === scene.dungeonId) ??
-            steps.find(s => s.kind === 'beat' && s.dungeonId === scene.dungeonId);
-        if (step) return step.index;
-    }
-    return null;
 }
 
 function capitalise(text: string): string {

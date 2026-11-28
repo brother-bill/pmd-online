@@ -502,6 +502,19 @@ at the lake…", "Wo-Chien remembered the ledger." Kids should never have to
 infer that the game remembers; they should *see* it remember. Anything that
 makes the system apparent to players is in-budget.
 
+**The scene ledger (R86, built 2026-11-28).** The Team Log's Story page has a
+Scenes button that lists every story scene this save has played or witnessed,
+by act in story order, and replays one in the story box with its cast's
+portraits and emotions. A choice is shown read-only, naming what this save
+answered, and a variant plays the side this save heard. A replay writes
+nothing: no beat, flag, choice, grant or cast backfill. It is a dialog on the
+player's own screen, so it is safe in a party. The lines come from the
+story's screenplay (`town/lib/story-script/story-script-catalog.ts`, which the
+story browser's Script tab also reads), converted by `scene-ledger-scripts.ts`
+and handed to `story` through the `SCENE_LEDGER_SCRIPTS` token. A scene the
+save has not seen is not listed. Replaying a scene staged on the map is a
+later step.
+
 Rule of scope honesty: vows change *lines and callbacks*, never *routes*.
 The foreboding comes from the game visibly writing your answer down, not
 from branch cost.

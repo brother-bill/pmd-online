@@ -31,7 +31,8 @@ import { openHubMenu } from '../helpers/hub-menu';
  * on the loop (`scope-phaser-keyboard.ts`).
  *
  * Walked: every station dialog the test API can open (`hubStationKeys()`, so
- * a station added later is walked without an edit here), the main menu's
+ * a station added later is walked without an edit here), the scene ledger
+ * (R86) that the Team Log's Story page opens over itself, the main menu's
  * rows, and the hub menu, whose cursor is a value rather than DOM focus, so
  * it answers both keys itself by the same rule (`LibKeyActivation`). The
  * ground menu's half is `dungeon-ground-menu-focus.spec.ts`.
@@ -178,6 +179,21 @@ test.describe('Enter and Space press every button-like control', () => {
                 await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
                 await expect(page.locator('.pmd-dialog-pane')).toHaveCount(0);
             }
+            // The scene ledger has no station key: it opens from the Team
+            // Log's Story page, so it is opened the player's way. The warm
+            // reset's entry beats (the awakening, the tutorial, the pond and
+            // the chat badge) are seen scenes, so it has rows to press.
+            await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('log'));
+            const log = page.locator('.pmd-dialog-pane').last();
+            await log.getByRole('tab', { name: 'Story' }).click();
+            await log.locator('[data-testid="team-log-scenes"]').click();
+            await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
+            await page.locator('[data-testid="scene-ledger"] .ledger-row').first().waitFor({ state: 'visible' });
+            const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane');
+            expect(ledger.tested, 'scene ledger: controls pressed').toBeGreaterThan(1);
+            misses.push(...ledger.misses);
+            await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+            await expect(page.locator('.pmd-dialog-pane')).toHaveCount(0);
         } finally {
             await wake();
         }

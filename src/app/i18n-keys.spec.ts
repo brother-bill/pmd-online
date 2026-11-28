@@ -1,6 +1,10 @@
 import { TUTORIAL_REWARD } from './features/story/config/tutorial.config';
 import { MEW_QUESTIONS } from './features/dungeon/scenes/mew-encounter';
 import { NIB_NICKNAME_CHOICE } from './features/town/scenes/hub-world/act3-square-cutscenes';
+import './features/story/lib/campaigns';
+import { storyCampaigns } from './features/story/lib/campaign-registry';
+import { isBeatBuilt } from './features/story/lib/campaign';
+import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -297,6 +301,11 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
 const FAMILIES: Readonly<Record<string, Family>> = {
     // Nib's nickname (doc 70 A3-4a, `nibNameKey`): the choice's options.
     'story.act3.nib.name.*': one(NIB_NICKNAME_CHOICE.options),
+    // The scene ledger's titles (R86, `ledgerTitleKey`): one per built beat
+    // of every registered campaign, the beat id's dots turned to dashes.
+    'story.ledger.scene.*': one(
+        storyCampaigns().flatMap(campaign => campaign.beats.filter(isBeatBuilt).map(beat => ledgerSceneSlug(beat.id))),
+    ),
     // Act 4's Keeper scenes (keeper-scenes.act4.ts): `story.act4.<keeper>.first`
     // is a subtree ROOT its lines hang off; every line under it is a Keeper
     // line, checked against en.json by keeperSceneKeys in

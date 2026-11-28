@@ -22,6 +22,8 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 
 /** The Story page's chip per status (text plus a glyph, never colour alone). */
 const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
@@ -230,6 +232,17 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                      there is story left to unlock. Read-only rows, like the
                      Charter's. -->
                 <p class="town-hint">{{ t('story.square.log.story.hint') }}</p>
+                <!-- The scene ledger (R86): the scenes this save has seen,
+                     replayed read-only in the story box. -->
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="ledger-open"
+                    data-testid="team-log-scenes"
+                    (click)="openSceneLedger()">
+                    {{ t('story.ledger.open') }}
+                </button>
                 <ul class="features" role="list">
                     @for (row of journal(); track row.id) {
                     <li>
@@ -410,6 +423,13 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 color: #d7a8ff;
             }
 
+            .ledger-open {
+                display: block;
+                width: 100%;
+                min-height: 44px;
+                margin: 0 0 8px;
+            }
+
             .town-placeholder {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -461,6 +481,7 @@ export class TeamLogDialogComponent {
     private readonly chatter = inject(HubChatterService);
     private readonly records = inject(TownRecordsService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly dialogs = inject(DialogService);
 
     /**
      * Everything the square said in earshot this session (doc 20 §5).
@@ -571,6 +592,11 @@ export class TeamLogDialogComponent {
                 );
             })
             .catch(this.crashReports.reportRejection('team-log/garden'));
+    }
+
+    /** The scene ledger (R86), over this dialog: closing it comes back to the Story page. */
+    protected openSceneLedger(): void {
+        this.dialogs.open<SceneLedgerDialogComponent, never, void>(SceneLedgerDialogComponent);
     }
 
     protected chip(status: StoryJournalStatus): { glyph: string; key: string } {

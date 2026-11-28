@@ -3,8 +3,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { enNode } from '../../../../../../testing/en-pack';
 import { StoryStateService } from '../../../../story/services/story-state.service';
-import { STORY_SCRIPT } from '../../../lib/story-script/story-script-catalog';
-import type { ScriptSection } from '../../../lib/story-script/story-script-catalog';
+import { STORY_SCRIPT } from '../../../../town/lib/story-script/story-script-catalog';
+import type { ScriptSection } from '../../../../town/lib/story-script/story-script-catalog';
 import type { StoryStep } from '../../../lib/story-dev/story-timeline';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
 

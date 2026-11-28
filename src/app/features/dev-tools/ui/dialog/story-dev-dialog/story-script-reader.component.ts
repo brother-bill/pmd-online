@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryStateService } from '../../../../story/services/story-state.service';
-import { STORY_SCRIPT, pointForScene, scriptRows } from '../../../lib/story-script/story-script-catalog';
-import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../lib/story-script/story-script-catalog';
+import { STORY_SCRIPT, scriptRows } from '../../../../town/lib/story-script/story-script-catalog';
+import { pointForScene } from '../../../lib/story-script/script-points';
+import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../../town/lib/story-script/story-script-catalog';
 import type { StoryStep } from '../../../lib/story-dev/story-timeline';
 
 /** One row as the reader shows it: the speaker resolved, the text resolved or the raw key. */

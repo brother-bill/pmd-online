@@ -34,6 +34,7 @@ import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
+import { provideSceneLedgerScripts } from './features/town/services/scene-ledger-scripts';
 import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -125,6 +126,8 @@ export const appConfig: ApplicationConfig = {
         provideDevTools(),
         // Scenes and menus open the handbook through `HANDBOOK`.
         provideHandbook(),
+        // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
+        provideSceneLedgerScripts(),
         // The dialogs another feature opens by key (`core/dialogs/`).
         provideStorageDialog(),
         provideTableDialog(),
