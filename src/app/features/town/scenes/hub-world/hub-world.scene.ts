@@ -275,11 +275,14 @@ import {
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
+import { guildTourHandOffData } from '../district/guild-tour-handoff';
 import {
-    playGuildInduction,
-    guildInductionAnimations,
-    GUILD_DEX_NOS,
-} from './guild-induction-cutscene';
+    askGuildTour,
+    GUILD_TOUR_DEX_NOS,
+    playSquareTour,
+    playTourSkip,
+    type GuildTourContext,
+} from '../district/guild-tour-cutscene';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -1152,12 +1155,12 @@ export class HubWorldScene extends DistrictScene {
             const beat = due?.beat.id ?? (await this.guildBeatWithoutDirector());
             switch (beat) {
                 case 'act1.guild-induction':
-                    await this.playGuildInduction(script);
-                    await this.recordStoryBeat(due, beat);
-                    // The induction opens chat's Charter row, and chat has no
-                    // station to wait for the next square entry: re-evaluate
-                    // now so the widget is up before the badge line.
-                    void this.featureGates.refresh().catch(() => undefined);
+                    // R84: Ampharos's town tour, or the desk's Skip, and on
+                    // into the guild hall, which plays the induction and
+                    // records the beat (`GuildHallScene.tellInduction`). The
+                    // desk records nothing, so a tour left halfway is offered
+                    // again here.
+                    await this.startGuildTour(script);
                     return;
                 case 'square.chat-intro':
                     // Chat badge beat (doc 23 §7): once, the Guildmaster
@@ -1266,32 +1269,63 @@ export class HubWorldScene extends DistrictScene {
         );
     }
 
-    /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
-    private async playGuildInduction(script: StoryScript): Promise<void> {
-        await this.runStoryScene(
+    /**
+     * A1-4 at the desk (R84): Ampharos asks whether to see the town on the
+     * way. The tour pans the square's stalls and hands off to the Guild
+     * Grounds, which tell their half and hand off to the hall; Skip goes
+     * straight to the hall. Either way the hall plays the induction. A tour
+     * that fails here still lands in the hall, so the player is never left
+     * at a desk that has already started; one whose visit ended goes nowhere.
+     */
+    private async startGuildTour(script: StoryScript): Promise<void> {
+        const visitId = this.hubVisitId;
+        const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
+        let next: 'grounds' | 'hall' | undefined;
+        try {
+            next = await this.runStoryScene(
+                script,
+                [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                async () => {
+                    const ctx = this.guildTourContext(script);
+                    if ((await askGuildTour(ctx)) === 'skip') {
+                        await playTourSkip(ctx);
+                        return 'hall' as const;
+                    }
+                    await playSquareTour(ctx);
+                    return 'grounds' as const;
+                },
+            );
+        } catch (error) {
+            this.crashReports.reportRejection('hub/guild-tour')(error);
+            next = 'hall';
+        }
+        if (!next || !alive()) return;
+        // The camera stays where the tour left it rather than drifting back to the walker under the fade.
+        this.cameras.main.stopFollow();
+        if (this.player) this.player.inputLocked = true;
+        if (next === 'hall') {
+            // Straight into the hall, by the door's curtain, as if up the north road and in.
+            await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+            return;
+        }
+        await this.fadeOut(500);
+        if (!alive()) return;
+        await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+    }
+
+    /** What the tour needs from the square, inside `runStoryScene`. */
+    private guildTourContext(script: StoryScript): GuildTourContext {
+        return {
+            scene: this,
+            director: this.sceneDirector!,
             script,
-            [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-            () =>
-                playGuildInduction({
-                    scene: this,
-                    stage: this.sceneStage!,
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: s => this.storyState.speciesName(s),
-                    say: lines => this.sayStory(lines),
-                    setPlayerVisible: v => this.setPlayerVisible(v),
-                    playerSprite: this.player.sprite,
-                    playSfx: key => void this.battleSfx.play(key),
-                    playGuildTheme: () =>
-                        this.musicService.play(STORY_BGM.guild, {
-                            fadeInMs: 800,
-                            crossfadeMs: 500,
-                        }),
-                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
-            guildInductionAnimations(script),
-        );
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            reducedMotion: () => this.effectiveReducedMotion(),
+            placeAt: key => this.stationAt(key),
+            // The north road's mouth, where the walk to the Guild Grounds starts.
+            onward: () => this.roadLanding('north'),
+        };
     }
 
     /**
