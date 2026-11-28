@@ -1,0 +1,251 @@
+import { strict as assert } from 'node:assert';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import {
+    checkSite,
+    duplicateProblems,
+    isSpaNavigation,
+    jsonLdProblems,
+    pathProblem,
+    textProblems,
+    writtenProblems,
+    type LinkResolver,
+    type SiteCheckInput,
+} from './check.ts';
+import { raw } from './html.ts';
+import { createSiteContext, renderPage } from './layout.ts';
+import type { SitePage } from './page.ts';
+import { FOOTER_NOTICE } from './site.ts';
+import { renderSitemap, sitemapUrls } from './sitemap.ts';
+import { FIXTURE_NAVIGATION_URLS, FIXTURE_SPA, fixtureBuild, fixturePage } from './spec-fixtures.ts';
+
+const ORIGIN = 'https://pmd-online.com';
+const dirs: string[] = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+
+interface SiteOptions {
+    mutate?: (path: string, text: string) => string;
+    sitemap?: (urls: string[]) => string[];
+    ngsw?: boolean;
+    sources?: SiteCheckInput['pages'];
+    written?: string[];
+}
+
+/** Writes pages into a fixture build the way build.ts does, and checks it. */
+function check(pages: SitePage[], options: SiteOptions = {}): { problems: string[]; logs: string[] } {
+    const outDir = fixtureBuild({ ngsw: options.ngsw ?? true });
+    dirs.push(outDir);
+    const site = createSiteContext(pages, FIXTURE_SPA);
+    const stylesheet = '/static/site.abc.css';
+    mkdirSync(join(outDir, 'static'));
+    writeFileSync(join(outDir, stylesheet), 'body{}');
+    const written = [stylesheet, '/sitemap.xml'];
+    for (const page of pages) {
+        mkdirSync(join(outDir, page.path), { recursive: true });
+        const text = renderPage(page, site, { stylesheet });
+        writeFileSync(join(outDir, page.path, 'index.html'), options.mutate ? options.mutate(page.path, text) : text);
+        written.push(`${page.path}index.html`);
+    }
+    const urls = sitemapUrls(ORIGIN, pages.map(page => page.path));
+    writeFileSync(join(outDir, 'sitemap.xml'), renderSitemap(options.sitemap ? options.sitemap(urls) : urls));
+    const logs: string[] = [];
+    const problems = checkSite({
+        outDir,
+        origin: ORIGIN,
+        pages: options.sources ?? pages.map(page => ({ path: page.path, source: 'pages/x/page.ts' })),
+        written: options.written ?? written,
+        spaTargets: FIXTURE_SPA,
+        footerNotice: FOOTER_NOTICE,
+        log: line => logs.push(line),
+    });
+    return { problems, logs };
+}
+
+const has = (problems: string[], pattern: RegExp) =>
+    assert.ok(problems.some(p => pattern.test(p)), `expected a problem matching ${pattern}, got:\n${problems.join('\n') || '(none)'}`);
+
+test('a well-formed site passes', () => {
+    const parent = fixturePage({ path: '/wiki/parent/' });
+    const child = fixturePage({
+        path: '/wiki/parent/child/',
+        parent: '/wiki/parent/',
+        body: raw(
+            '<p id="x"><a href="#x">here</a> <a href="/wiki/parent/">up</a> <a href="/wiki#items">items</a> <a href="/">play</a>' +
+                ' <a href="/status.html#es">status</a> <a href="/robots.txt">robots</a> <a href="https://example.org/a">out</a></p>' +
+                '<img src="https://assets.tahatime.com/a.png" alt="" width="40" height="40">' +
+                '<table><tr><th scope="col">A</th></tr><tr><td>1</td></tr></table>',
+        ),
+        jsonLd: [{ '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'P', url: `${ORIGIN}/wiki/parent/` }] }],
+    });
+    assert.deepEqual(check([parent, child]).problems, []);
+});
+
+test('titles: 10-60 characters, and unique', () => {
+    const { problems } = check([
+        fixturePage({ title: 'Too short' }),
+        fixturePage({ title: 'x'.repeat(61) }),
+        fixturePage({ title: 'The same title twice' }),
+        fixturePage({ title: 'The same title twice' }),
+    ]);
+    has(problems, /title is 9 characters/);
+    has(problems, /title is 61 characters/);
+    has(problems, /title is the same as/);
+});
+
+test('descriptions: 70-160 characters, and unique', () => {
+    const same = 'A description used by two pages, which is long enough to pass the length rule.';
+    const { problems } = check([
+        fixturePage({ description: 'Short.' }),
+        fixturePage({ description: 'y'.repeat(161) }),
+        fixturePage({ description: same }),
+        fixturePage({ description: same }),
+    ]);
+    has(problems, /description is 6 characters/);
+    has(problems, /description is 161 characters/);
+    has(problems, /description is the same as/);
+});
+
+test('one h1 and a lang', () => {
+    has(check([fixturePage({ body: raw('<h1>Second</h1>') })]).problems, /has 2 h1 elements/);
+    has(check([fixturePage()], { mutate: (_, t) => t.replace('<html lang="en">', '<html>') }).problems, /<html> has no lang/);
+});
+
+test('canonical and og:url are the page URL', () => {
+    const page = fixturePage({ path: '/wiki/canon/' });
+    has(check([page], { mutate: (_, t) => t.replace('rel="canonical" href="https://pmd-online.com/wiki/canon/"', 'rel="canonical" href="https://pmd-online.com/"') }).problems, /canonical is/);
+    has(check([page], { mutate: (_, t) => t.replace('og:url" content="https://pmd-online.com/wiki/canon/"', 'og:url" content="https://pmd-online.com/wiki/other/"') }).problems, /og:url is/);
+});
+
+test('JSON-LD must parse, carry a schema.org context, an allowed type and its fields', () => {
+    const bad = (text: string) => check([fixturePage({ body: raw(`<script type="application/ld+json">${text}</script>`) })]).problems;
+    has(bad('{ nope'), /JSON-LD does not parse/);
+    has(bad('{"@type": "WebPage", "name": "x", "url": "x"}'), /no schema.org @context/);
+    has(bad('{"@context": "https://schema.org", "name": "x"}'), /no @type/);
+    has(bad('{"@context": "https://schema.org", "@type": "Product", "name": "x"}'), /@type Product is not allowed/);
+    has(bad('{"@context": "https://schema.org", "@type": "ItemList"}'), /ItemList lacks itemListElement/);
+    has(bad('{"@context": "https://schema.org", "@type": "Article"}'), /Article lacks headline/);
+    has(bad('{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Q"}]}'), /no acceptedAnswer/);
+    has(bad('{"@context": "https://schema.org", "@type": "WebPage", "name": "x", "url": "https://pmd-online.com/elsewhere/"}'), /url .* is not the page's/);
+});
+
+test('a BreadcrumbList is in order, over real pages, ending at the page', () => {
+    const pageUrl = `${ORIGIN}/wiki/a/`;
+    const resolver: LinkResolver = { internal: url => (['/', '/wiki/a/'].includes(url.pathname) ? null : 'not real') };
+    const list = (items: unknown[]) => JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items });
+    const crumb = (position: number, item: string) => ({ '@type': 'ListItem', position, name: 'n', item });
+    assert.deepEqual(jsonLdProblems([list([crumb(1, `${ORIGIN}/`), crumb(2, pageUrl)])], pageUrl, ORIGIN, resolver), []);
+    const order = jsonLdProblems([list([crumb(2, `${ORIGIN}/`), crumb(1, pageUrl)])], pageUrl, ORIGIN, resolver);
+    assert.ok(order.some(p => /position 2, expected 1/.test(p)), order.join('\n'));
+    const fake = jsonLdProblems([list([crumb(1, `${ORIGIN}/nowhere/`), crumb(2, pageUrl)])], pageUrl, ORIGIN, resolver);
+    assert.ok(fake.some(p => /not real/.test(p)), fake.join('\n'));
+    const last = jsonLdProblems([list([crumb(1, `${ORIGIN}/`)])], pageUrl, ORIGIN, resolver);
+    assert.ok(last.some(p => /last crumb is not the page/.test(p)), last.join('\n'));
+});
+
+test('internal links and fragments resolve; links are https', () => {
+    const body = (markup: string) => check([fixturePage({ body: raw(markup) })]).problems;
+    has(body('<a href="/wiki/nowhere/">x</a>'), /"\/wiki\/nowhere\/": is not a generated page/);
+    has(body('<a href="/wiki#nope">x</a>'), /"#nope" is not one of \/wiki's sections/);
+    has(body('<a href="#nope">x</a>'), /no id "nope" on this page/);
+    has(body('<a href="/#play">x</a>'), /"#play" is not one of \/'s sections/);
+    has(body('<a href="/status.html#nope">x</a>'), /no id "nope" in \/status.html/);
+    has(body('<a href="/wiki/">x</a>'), /"\/wiki\/": is not a generated page/);
+    has(body('<a href="http://example.org/">x</a>'), /is not https/);
+    has(body('<a href="mailto:a@example.org">x</a>'), /is not https/);
+    has(body('<a href="javascript:void(0)">x</a>'), /is not https/);
+    has(body('<img src="/missing.png" alt="" width="1" height="1">'), /"\/missing.png": is not a generated page/);
+});
+
+test('no script but ld+json, and no on*= handler', () => {
+    has(check([fixturePage({ body: raw('<script>alert(1)</script>') })]).problems, /has a <script>/);
+    has(check([fixturePage({ body: raw('<script type="module" src="/x.js"></script>') })]).problems, /type="module"/);
+    has(check([fixturePage({ body: raw('<p onclick="x()">x</p>') })]).problems, /has an onclick= handler/);
+});
+
+test('every img has alt, width and height; every th has scope', () => {
+    const { problems } = check([fixturePage({ body: raw('<img src="https://assets.tahatime.com/a.png" width="4"><table><tr><th>A</th></tr></table>') })]);
+    has(problems, /has no alt/);
+    has(problems, /has no whole height/);
+    has(problems, /<th>A<\/th> has no scope/);
+});
+
+test('ids are unique on a page', () => {
+    has(check([fixturePage({ body: raw('<p id="main">x</p>') })]).problems, /id "main" is used twice/);
+});
+
+test('the footer notice is on every page', () => {
+    has(check([fixturePage()], { mutate: (_, t) => t.replace(FOOTER_NOTICE, 'A fan game.') }).problems, /footer notice is missing/);
+});
+
+test('the sitemap lists every page, and only URLs that exist', () => {
+    const page = fixturePage({ path: '/wiki/listed/' });
+    has(check([page], { sitemap: urls => urls.filter(url => !url.endsWith('/listed/')) }).problems, /wiki\/listed\/ is missing/);
+    has(check([page], { sitemap: urls => [...urls, `${ORIGIN}/wiki/ghost/`] }).problems, /ghost\/ is not a generated page/);
+    has(check([page], { sitemap: urls => [...urls, 'https://example.org/'] }).problems, /is not on https:\/\/pmd-online.com/);
+    assert.deepEqual(check([page], { sitemap: urls => [...urls, `${ORIGIN}/status.html`, `${ORIGIN}/wiki`] }).problems, []);
+});
+
+test('two modules emitting one path fail, naming both', () => {
+    const page = fixturePage({ path: '/wiki/twice/' });
+    const { problems } = check([page], {
+        sources: [
+            { path: page.path, source: 'pages/a/page.ts' },
+            { path: page.path, source: 'pages/b/page.ts' },
+        ],
+    });
+    has(problems, /\/wiki\/twice\/: emitted 2 times \(pages\/a\/page.ts, pages\/b\/page.ts\)/);
+    assert.deepEqual(duplicateProblems([{ path: '/a/', source: 'x' }]), []);
+});
+
+test("the generator never writes the app's files", () => {
+    const table = { '/favicon.ico': 'h' };
+    assert.deepEqual(writtenProblems(['/wiki/a/index.html', '/sitemap.xml', '/static/site.1.css'], table), []);
+    for (const file of ['/index.html', '/ngsw.json', '/main-ABC.js', '/static/x.mjs', '/favicon.ico']) {
+        assert.equal(writtenProblems([file], table).length, 1, file);
+    }
+    has(check([fixturePage()], { written: ['/robots.txt'] }).problems, /\/robots.txt: the generator wrote a file in ngsw.json's hashTable/);
+});
+
+test("a page the service worker answers with the game fails; with no ngsw.json the rule is skipped and says so", () => {
+    assert.equal(isSpaNavigation('/wiki/contents/', FIXTURE_NAVIGATION_URLS), false);
+    assert.equal(isSpaNavigation('/wiki/contents', FIXTURE_NAVIGATION_URLS), false);
+    assert.equal(isSpaNavigation('/about/', FIXTURE_NAVIGATION_URLS), true);
+    const page = fixturePage({ path: '/about/' });
+    has(check([page]).problems, /the service worker answers \/about\/ with the game/);
+    const skipped = check([page], { ngsw: false });
+    assert.deepEqual(skipped.problems, []);
+    assert.ok(skipped.logs.some(line => /no ngsw.json .* skipped the service-worker navigation rule/.test(line)), skipped.logs.join('\n'));
+});
+
+test('a page path is /x/y/ with lowercase segments and the trailing slash', () => {
+    assert.equal(pathProblem('/wiki/contents/'), null);
+    for (const path of ['/', '/wiki/contents', 'wiki/contents/', '/Wiki/', '/wiki//x/', '/wiki/../x/', '/a b/']) {
+        assert.ok(pathProblem(path), path);
+    }
+});
+
+test('textProblems names the first page a duplicate repeats', () => {
+    const entry = (path: string) => ({ path, title: 'Same title here', description: 'd'.repeat(80) });
+    const problems = textProblems([entry('/a/'), entry('/b/')]);
+    assert.ok(problems.some(p => p === `/b/: title is the same as /a/'s: "Same title here"`), problems.join('\n'));
+});
+
+test('the check reads the files, not the renderer: a page with no file fails', () => {
+    const page = fixturePage({ path: '/wiki/gone/' });
+    const { problems } = check([page], {
+        written: [],
+        sources: [
+            { path: page.path, source: 'pages/x/page.ts' },
+            { path: '/wiki/unwritten/', source: 'pages/x/page.ts' },
+        ],
+    });
+    has(problems, /\/wiki\/unwritten\/: no file at \/wiki\/unwritten\/index.html/);
+});
+
+test('check.ts imports nothing from the game (it is meant to move to libs/kit)', () => {
+    const source = readFileSync(join(import.meta.dirname, 'check.ts'), 'utf8');
+    const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map(match => match[1]);
+    assert.deepEqual(imports.filter(spec => !spec.startsWith('node:')), []);
+    assert.ok(!/require\('(?!jsdom)/.test(source));
+});
