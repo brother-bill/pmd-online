@@ -573,3 +573,13 @@ the upload lands beside the live files and the deploy is the switch:
 
 From `local-assets/video/film/upload`, under `video/`. Publishing is the
 operator's step, in the private asset-publishing runbook.
+
+**2026-11-27**: both re-shot on the current game and approved by the owner.
+The intro is `v-town-v9` (`title-intro-v9.mp4`): the house interior is out,
+the café follows the 3D camp, the legendaries carry "Pokémon from every
+generation", the party shot carries "Play with your friends", and the pond
+is one continuous take of the reel-in and the catch by day. The title loop
+is `v-town-v6-title` (`title-screen-v6.mp4`, `-map 0:v -c:v copy -an`, and
+its frame 0 at `-q:v 4`). Both versions = `2026-11-27.1`; the three files
+(`title-intro-`, `title-screen-…mp4`, `title-screen-…jpg`) go up beside the
+live ones, and the deploy is the switch.
