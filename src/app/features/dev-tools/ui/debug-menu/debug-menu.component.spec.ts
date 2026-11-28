@@ -1,3 +1,5 @@
+import { StoryDirectorService } from '../../../story/services/story-director.service';
+import type { SquareWeather } from '../../../story/lib/square-weather';
 import { TranslationService } from '@singularity/ngx-utils';
 import { keyEchoTranslation } from '../../../../../testing/fakes/translation';
 import { computed, enableProdMode, isDevMode, signal } from '@angular/core';
@@ -115,6 +117,8 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
     const cafeRecords = fakeCafeRecords();
     const current = signal<unknown>(scene);
     const kitchenState = signal<KitchenState | null>(null);
+    const weatherPin = signal<SquareWeather | undefined>(undefined);
+    const storyDirector = { squareWeatherPin: weatherPin.asReadonly(), pinSquareWeather: vi.fn((w: SquareWeather | undefined) => weatherPin.set(w)) };
     TestBed.configureTestingModule({
         imports: [DebugMenuComponent],
         providers: [
@@ -126,6 +130,7 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
             { provide: RestaurantRecordsService, useValue: cafeRecords },
             { provide: RestaurantSessionService, useValue: { state: kitchenState } },
             { provide: TownLightingService, useValue: { pinnedHour: signal(undefined), setDevHour: vi.fn() } },
+            { provide: StoryDirectorService, useValue: storyDirector },
             { provide: SaveSlotsService, useValue: { pointer: signal({ devUnlocked: false }) } },
             // Every label is a key: the echo makes them readable here.
             { provide: TranslationService, useValue: keyEchoTranslation() },
@@ -149,7 +154,7 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
     const button = (key: string) => buttons().find(b => b.textContent?.trim() === key);
     const zoneButton = () => button('devTools.maps.zoneBrowser');
     const headings = () => [...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim());
-    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, kitchenState, headings };
+    return { fixture, el, buttons, button, zoneButton, galleryOpen, tools, f3, current, cafeRecords, kitchenState, headings, storyDirector };
 }
 
 describe('the Dev tools hub: who gets it', () => {
@@ -215,6 +220,25 @@ describe('the Dev tools hub: width, minimize and close (owner playtest 2026-11-2
         expect(cols(el)).toBe(String(DEV_HUB_WIDTHS.wider));
         expect(wide.getAttribute('aria-pressed')).toBe('false');
         expect(localStorage.getItem(DEV_HUB_WIDTH_KEY)).toBe('wider');
+    });
+
+    it('pins the square weather to a rain day or a sun day, and Story lets go (R16)', async () => {
+        const { fixture, el, storyDirector } = await openMenu(true);
+        const row = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="dev-square-weather-${id}"]`)!;
+        const pressed = () => ['story', 'rain', 'sun'].filter(id => row(id).getAttribute('aria-pressed') === 'true');
+        expect(pressed()).toEqual(['story']);
+        expect(row('rain').closest('[role="group"]')?.getAttribute('aria-labelledby')).toBe('dev-square-weather-label');
+        row('rain').click();
+        fixture.detectChanges();
+        expect(storyDirector.pinSquareWeather).toHaveBeenLastCalledWith('rain');
+        expect(pressed()).toEqual(['rain']);
+        row('sun').click();
+        fixture.detectChanges();
+        expect(pressed()).toEqual(['sun']);
+        row('story').click();
+        fixture.detectChanges();
+        expect(storyDirector.pinSquareWeather).toHaveBeenLastCalledWith(undefined);
+        expect(pressed()).toEqual(['story']);
     });
 
     it('reads a remembered width, and ignores a stored value it does not know', async () => {
