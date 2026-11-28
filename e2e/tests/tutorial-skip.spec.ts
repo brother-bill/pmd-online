@@ -3,7 +3,7 @@ import { HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import {
     clickInPage, enterBeachPlea, readStory, readUntilBeat, waitInPage, walkOntoPickup,
 } from '../helpers/tutorial-story';
-import { waitForPlayerControl } from '../helpers/walk';
+import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/features/dungeon/lib/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
@@ -99,6 +99,53 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
     const finalProfile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
     expect(finalProfile.money).toBe(before.profile.money);
     expect(finalProfile.rankPoints).toBe(before.profile.rankPoints);
+});
+
+/**
+ * The beach skip's camp is the road home's start too (owner prod 2026-11-28,
+ * build 2026.11.28+3421acb): a new save skipped the tutorial, heard the
+ * Partner's welcome, walked right toward the plaza, and the camp faded to
+ * black for good, the yard's Decorate still drawn over it. That path goes
+ * beach → camp without ever building the square, and the road handed off by
+ * key alone, which Phaser refuses for a scene that does not exist: the
+ * curtain went back up and the camp stayed faded out with its walker locked.
+ * A reload's Play builds the square first, which is why it came back then.
+ *
+ * So the first walk out of a skipped tutorial's camp, with nothing arranged
+ * but the quiz and the Partner, must reach the square. On `freshSave`, like
+ * the test above: its closing reload leaves the main menu for the next reset.
+ */
+test('a beach skip\'s first walk out of camp reaches the square (owner prod 2026-11-28)', async ({ game }) => {
+    await game.skipWithoutAssets();
+    await game.page.setViewportSize({ width: 1280, height: 720 });
+    const story = game.page.locator('app-story-text-dialog');
+    await game.freshSave(async page => {
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.completeQuiz('Docile', 'Charmander');
+            await api.recruitPartner('Pikachu');
+        });
+        await page.getByRole('option', { name: /^play$/i }).press('Enter');
+        await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
+        await expect(story).toBeVisible();
+        await clickInPage(page, 'the story box\'s Skip tutorial button', story.getByRole('button', { name: 'Skip tutorial', exact: true }));
+        const warning = page.getByRole('alertdialog');
+        await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await readUntilBeat(page, 'home.arrival');
+        await waitForPlayerControl(page);
+        await expect(story).toBeHidden();
+
+        // The road home is the camp's own, read off its map.
+        const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+        const hub: { x: number; w: number } = base.exits.hub;
+        expect(hub, 'the camp declares a way home').toBeTruthy();
+        const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
+        await walkIntoExit(page, toward, 'HubWorldScene');
+        // Standing in the square, not under a held fade.
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.playerPos())).not.toBeNull();
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()?.cover)).toBe(0);
+    });
 });
 
 /**

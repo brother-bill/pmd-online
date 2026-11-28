@@ -6555,7 +6555,23 @@ export class PlotScene extends DistrictScene {
     protected override async departTo(exit: DistrictExit): Promise<void> {
         await this.camp3dWalk.leavePlot();
         if (!this.scene.isActive()) return;
-        super.departTo(exit);
+        await super.departTo(exit);
+    }
+
+    /**
+     * The yard's Decorate goes with the camp, at the start of the fade: a
+     * road out that never handed off left it drawn over the black (owner
+     * prod 2026-11-28). `publishYardDoor` is already refused while departing.
+     */
+    protected override onDepartureStart(): void {
+        if (!this.roomScene) this.editor.leaveHouse(this);
+    }
+
+    /** The road did not open: the camp's Decorate and its 3D view stand again, as after a cancelled door. */
+    protected override onDepartureGivenBack(): void {
+        if (this.roomScene) return;
+        this.publishYardDoor();
+        this.attachCamp3d();
     }
 
     // ─── presence and ghosts (doc 10 §2, doc 22 §6.1) ───

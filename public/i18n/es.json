@@ -5282,7 +5282,10 @@
             }
         },
         "town": {
-            "talkTo": "Hablar con {{name}}"
+            "talkTo": "Hablar con {{name}}",
+            "road": {
+                "stalled": "El camino no se abrió, así que sigues aquí. Vuelve a entrar en él para intentarlo otra vez."
+            }
         },
         "townsfolk": {
             "north": {

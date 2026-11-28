@@ -1,4 +1,5 @@
 import { MapPreviewStateService } from '../../core/services/dev-state/map-preview-state.service';
+import { cameraShade } from '../../features/home/scenes/camera-shade';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
@@ -1151,6 +1152,28 @@ export class TestApiService implements TestApiHookSink {
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
+            /**
+             * The live scene's NEXT `transitionTo` fails the way a request it
+             * waits on can: `'reject'` answers an error (a chunk or scene
+             * request that came back 504), `'hang'` never answers. Once; the
+             * scene's own method is back for the call after. What a road out
+             * does then is the subject (`runDeparture`, owner prod
+             * 2026-11-28: the camp stayed black). False with no scene.
+             */
+            breakNextHandoff: (mode: 'reject' | 'hang'): boolean => {
+                const scene = this.scenes.getCurrentScene() as unknown as
+                    | { transitionTo?: (...args: unknown[]) => Promise<void> }
+                    | undefined;
+                if (typeof scene?.transitionTo !== 'function') return false;
+                scene.transitionTo = () => {
+                    delete scene.transitionTo;
+                    return mode === 'reject'
+                        ? Promise.reject(new Error('Handoff failed (test API): 504 Gateway Timeout'))
+                        : new Promise<void>(() => undefined);
+                };
+                return true;
+            },
 
             /**
              * The Tab / START menu: is it up, and would Tab open it now?
@@ -3873,6 +3896,9 @@ export class TestApiService implements TestApiHookSink {
                     fading: cam.fadeEffect.isRunning,
                     flashing: cam.flashEffect.isRunning,
                     alpha: cam.alpha,
+                    // How much of the picture a fade or flash covers now, 0 to
+                    // 1 (`cameraShade`): 1 is a map faded out to black and held.
+                    cover: cameraShade(cam)?.alpha ?? 0,
                 };
             },
             /**

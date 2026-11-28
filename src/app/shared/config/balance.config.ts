@@ -2331,6 +2331,16 @@ export const BALANCE = {
          * none: the map fades its own camera out first.
          */
         coverMs: 200,
+        /**
+         * A road out of a map (`runDeparture`, `district-departure.ts`) has
+         * this long from the walk into the exit to Phaser starting the
+         * handoff: the 300 ms fade, the camp's 3D view coming down and the
+         * scene class. Past it the map is given back, faded in, with a line
+         * saying the road did not open (owner prod 2026-11-28: the camp
+         * stayed black for good). Once the handoff has begun the curtain's
+         * own `timeLimitMs` takes over. A hidden tab's clock waits for it.
+         */
+        roadOutLimitMs: 10_000,
         fadeInMs: 300,
         reducedFadeMs: 80,
         /**

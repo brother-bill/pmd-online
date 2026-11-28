@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterPlot } from '../helpers/boot';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 
 /**
  * The west road still goes both ways (doc 22 §2, doc 32 §6 H1, doc 33 §3 W5a).
@@ -49,6 +50,8 @@ function squareLayout(page: Page): Promise<string | null> {
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
+
+test.describe.configure({ mode: 'serial' });
 
 test.describe('the plot round trip (doc 32 §6 H1)', () => {
     test('hub → plot → hub, and the square catches the player at spawn-west', { tag: '@smoke' }, async ({ game }) => {
@@ -122,5 +125,53 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         }).toPass({ timeout: 30_000 });
         // …on v5 again: the session learned nothing that sends it back to the old square.
         expect(await squareLayout(page)).toBe('v5');
+    });
+
+    /**
+     * A road out never ends on a black screen with no way out (owner prod
+     * 2026-11-28: the camp faded to black walking toward the plaza and
+     * stayed there, the yard's Decorate still drawn). Whatever the road
+     * waits on can fail or never answer, so `__pmdTestApi.breakNextHandoff`
+     * makes the camp's next handoff do each: `'reject'` answers an error, as
+     * a request that came back 504 does, and `'hang'` never answers, which
+     * the road's own time limit (`BALANCE.sceneLoading.roadOutLimitMs`)
+     * ends. Each time the camp must come back faded in, with its walker, its
+     * Decorate and one line saying the road did not open; walking in again
+     * is the retry, and it goes.
+     */
+    test('a road out that fails or never answers gives the camp back, and walking in again goes', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await enterPlot(page);
+        await waitForPlayerControl(page, 30_000);
+        const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+        const hub: { x: number; w: number } = base.exits.hub;
+        const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
+        const decorate = page.locator('app-hud-dock').getByRole('button', { name: /Decorate$/ });
+        await expect(decorate).toBeVisible();
+        const cover = () => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()?.cover ?? null);
+
+        for (const mode of ['reject', 'hang'] as const) {
+            expect(await page.evaluate(how => (window as any).__pmdTestApi.breakNextHandoff(how), mode)).toBe(true);
+            // Held only until the road takes the walker, so the line below is
+            // the road's answer and not a second walk in.
+            await page.keyboard.down(toward);
+            try {
+                await page.waitForFunction(() => (window as any).__pmdTestApi.walkerInput()?.inputLocked === true);
+            } finally {
+                await page.keyboard.up(toward);
+            }
+            // The yard's Decorate goes with the camp at the start of the fade
+            // (seen while the road hangs; a rejected one is back in a blink).
+            if (mode === 'hang') await expect(decorate).toBeHidden();
+            await advanceReadyLine(page, { shows: 'The road didn\'t open' });
+            expect(await currentScene(page), `${mode}: still on the camp`).toBe('PlotScene');
+            await waitForPlayerControl(page);
+            await expect.poll(cover, { message: `${mode}: the camp faded back in` }).toBe(0);
+            await expect(decorate).toBeVisible();
+        }
+
+        // The retry is the road itself.
+        await walkIntoExit(page, toward, 'HubWorldScene');
     });
 });

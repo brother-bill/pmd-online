@@ -103,6 +103,13 @@ export class BaseScene extends Scene {
         this.sceneService.setCurrentScene(this);
         this.events.on(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
+        this.releaseHandoffStill?.();
+        const still = (): void => this.stillObjectsForHandoff();
+        this.events.on(Phaser.Scenes.Events.TRANSITION_OUT, still);
+        this.releaseHandoffStill = () => {
+            this.events.off(Phaser.Scenes.Events.TRANSITION_OUT, still);
+            this.releaseHandoffStill = undefined;
+        };
         this.watchLoaderForCurtain();
         this.awaitingArrival = true;
         const curtain = this.sceneLoading?.curtain();
@@ -245,8 +252,35 @@ export class BaseScene extends Scene {
         ), false, 'create');
     }
 
+    /** Takes this visit's TRANSITION_OUT listener off (`stillObjectsForHandoff`). */
+    private releaseHandoffStill?: () => void;
+
     override update(time: number, delta: number): void {
         this.onUpdate(time, delta);
+    }
+
+    /**
+     * Phaser has started the handoff out of this scene: its game objects
+     * stop stepping for the frame it has left (Sentry PMD-ONLINE-J, "Cannot
+     * read properties of null (reading 'key')").
+     *
+     * A 0 ms transition starts the next scene first and stops this one on
+     * its next step, and that step still runs the update list
+     * (`UpdateList.sceneUpdate`: every sprite's `preUpdate`, whose
+     * `AnimationState.update` sets the next frame). The next scene's entry
+     * sweeps every sprite sheet but its own (`unloadAllExcept`), and a swept
+     * atlas's frames have no texture, so an animation stepping onto one threw
+     * in `setFrame` reading `frame.texture.key`. The Colosseum stopped its own
+     * sprites for this; every scene has the same last frame. So the list's
+     * listener comes off here, where the scene starts leaving, rather than at
+     * shutdown (one step too late), and `UpdateList.start` puts it back when
+     * the scene next starts. The transition's own step is the ScenePlugin's
+     * listener and keeps running.
+     */
+    private stillObjectsForHandoff(): void {
+        this.releaseHandoffStill?.();
+        const updateList = this.sys?.updateList;
+        if (updateList) this.events.off(Phaser.Scenes.Events.UPDATE, updateList.sceneUpdate, updateList);
     }
 
     /**
@@ -322,6 +356,7 @@ export class BaseScene extends Scene {
         this.busSubscriptions = [];
         this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.off(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
+        this.releaseHandoffStill?.();
     }
 
     /**
@@ -445,6 +480,21 @@ export class BaseScene extends Scene {
      */
     protected async ensureScene(key: Scenes): Promise<string> {
         return this.addInjectableSceneIfNotExists(key, await this.sceneCatalog.resolve(key));
+    }
+
+    /**
+     * `ensureScene(Scenes.Plot)` for a route straight into the camp, with the
+     * square registered first. The camp's road home and a party follow lead
+     * to the square, and a save that skipped the tutorial reaches its camp
+     * from the beach or the floor without ever passing through it: its first
+     * walk out faded to black and stayed there (owner prod 2026-11-28).
+     * Every road now constructs its target (`DistrictScene.departTo`), and
+     * this keeps the square there for whatever reads it by key
+     * (`returnToDebugHub`, a refused handoff's diagnosis).
+     */
+    protected async ensureCampScene(): Promise<string> {
+        await this.ensureScene(Scenes.HubWorld);
+        return this.ensureScene(Scenes.Plot);
     }
 
     /** Register `SceneClass` under `key` if it is new, then transition to it. */

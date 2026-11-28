@@ -305,7 +305,7 @@ export class BeachIntroScene extends BaseScene {
                     },
                     routeHome: async () => {
                         if (!current() || !solo()) return;
-                        const target = await this.ensureScene(Scenes.Plot);
+                        const target = await this.ensureCampScene();
                         if (current() && solo()) this.transitionToKey(target);
                     },
                 });

@@ -63,11 +63,14 @@ type StandIn = Record<string, unknown> & {
 function standIn(proto: object, options: { at: { x: number; y: number }; stations?: { key: string; x: number; y: number }[]; canDepart?: boolean }) {
     const announce = vi.fn(async () => undefined);
     const prompt = label();
-    const transitionToKey = vi.fn();
     const sprite = { ...options.at };
+    // A handoff Phaser accepted: the scene reads as leaving (`handingOff`).
+    const transitionTo = vi.fn(async () => {
+        Object.assign(scene, { sys: { isTransitioning: () => true, settings: { isTransition: false } } });
+    });
     const scene = Object.assign(Object.create(proto), {
         scene: { isActive: () => true },
-        tweens: { add: vi.fn() },
+        tweens: { add: vi.fn(), killTweensOf: vi.fn() },
         descriptor: NORTH_DESCRIPTOR,
         trans: { instant: translate },
         inputDevice: { worldPrompt: (text: string) => `[E] ${text}` },
@@ -87,7 +90,7 @@ function standIn(proto: object, options: { at: { x: number; y: number }; station
         openStation: vi.fn(async () => undefined),
         followPrompt: () => undefined,
         fadeOut: vi.fn(async () => undefined),
-        transitionToKey,
+        transitionTo,
         departing: false,
         dialogBusy: false,
         nearestTarget: null,
@@ -95,7 +98,7 @@ function standIn(proto: object, options: { at: { x: number; y: number }; station
     }) as StandIn;
     const call = (method: string, ...args: unknown[]) =>
         (Reflect.get(proto, method) as (...a: unknown[]) => unknown).call(scene, ...args);
-    return { scene, prompt, announce, transitionToKey, sprite, call };
+    return { scene, prompt, announce, transitionTo, sprite, call };
 }
 
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
@@ -149,22 +152,50 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
     });
 
     it('leaves by the road when the prompt is pressed, as walking in would', async () => {
-        const { scene, transitionToKey, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD });
+        const { scene, transitionTo, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD });
         call('updatePrompt');
         call('interactWithNearestStation');
         expect(scene.departing).toBe(true);
         expect(scene['openStation']).not.toHaveBeenCalled();
         await settle();
-        expect(transitionToKey).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'north' });
+        expect(transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'north' });
     });
 
     it('a shut road stays shut when pressed', async () => {
-        const { scene, transitionToKey, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD, canDepart: false });
+        const { scene, transitionTo, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD, canDepart: false });
         call('updatePrompt');
         call('interactWithNearestStation');
         await settle();
         expect(scene.departing).toBe(false);
-        expect(transitionToKey).not.toHaveBeenCalled();
+        expect(transitionTo).not.toHaveBeenCalled();
+    });
+
+    it('a road whose handoff is refused gives the map back: faded in, the walker free, one line said', async () => {
+        // Owner prod 2026-11-28: the camp faded to black walking out and never
+        // came back, the walker locked under it.
+        const { scene, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD });
+        const fadeIn = vi.fn();
+        const sayStory = vi.fn(async () => undefined);
+        const captureDegradation = vi.fn();
+        Object.assign(scene, {
+            // Phaser took nothing: the scene does not read as leaving.
+            transitionTo: vi.fn(async () => undefined),
+            cameras: { main: { fadeIn } },
+            sayStory,
+            storyText: (key: string) => key,
+            crashReports: { captureDegradation, captureException: vi.fn() },
+        });
+        call('updatePrompt');
+        call('interactWithNearestStation');
+        expect(scene.departing).toBe(true);
+        expect((scene['player'] as { inputLocked: boolean }).inputLocked).toBe(true);
+        await settle();
+        expect(scene.departing).toBe(false);
+        expect((scene['player'] as { inputLocked: boolean }).inputLocked).toBe(false);
+        expect(fadeIn).toHaveBeenCalledOnce();
+        expect(sayStory).toHaveBeenCalledWith(['story.town.road.stalled']);
+        expect(captureDegradation).toHaveBeenCalledWith('district/road-out', expect.any(String),
+            expect.objectContaining({ 'road.reason': 'refused', 'road.to': Scenes.HubWorld }));
     });
 
     it('walking into the trigger still departs only when walking the way out', () => {

@@ -57,7 +57,8 @@ function standIn(proto: object, options: { runActive?: boolean } = {}) {
         departing: false,
         player: { inputLocked: false },
         fadeOut: vi.fn(async () => undefined),
-        transitionToKey: vi.fn(),
+        transitionTo: vi.fn(async () => undefined),
+        crashReports: { reportRejection: () => () => undefined },
         followPartyRun: vi.fn(async () => undefined),
     }) as Record<string, unknown>;
     const onRunStart = (payload: RunStartPayload) =>
@@ -108,7 +109,7 @@ describe.each(ELSEWHERE)('a party run start in %s', (_where, proto) => {
             defaultTo: 'cancel',
         });
         // Nothing moves until the member answers.
-        expect(town.scene['transitionToKey']).not.toHaveBeenCalled();
+        expect(town.scene['transitionTo']).not.toHaveBeenCalled();
         expect(town.dialogs.closeAll).not.toHaveBeenCalled();
     });
 
@@ -118,7 +119,7 @@ describe.each(ELSEWHERE)('a party run start in %s', (_where, proto) => {
         town.prompts[0].resolve(true);
         await settle();
         expect(town.dialogs.closeAll).toHaveBeenCalledTimes(1);
-        expect(town.scene['transitionToKey']).toHaveBeenCalledWith(Scenes.HubWorld, {
+        expect(town.scene['transitionTo']).toHaveBeenCalledWith(Scenes.HubWorld, {
             followRun: tinyWoods,
         });
         // The square never starts the run here: that is its own follow path.
@@ -130,7 +131,7 @@ describe.each(ELSEWHERE)('a party run start in %s', (_where, proto) => {
         town.onRunStart(tinyWoods);
         town.prompts[0].resolve(false);
         await settle();
-        expect(town.scene['transitionToKey']).not.toHaveBeenCalled();
+        expect(town.scene['transitionTo']).not.toHaveBeenCalled();
         expect(town.dialogs.closeAll).not.toHaveBeenCalled();
     });
 
@@ -157,7 +158,7 @@ describe.each(ELSEWHERE)('a party run start in %s', (_where, proto) => {
         town.run.isActive.mockReturnValue(true);
         town.prompts[0].resolve(true);
         await settle();
-        expect(town.scene['transitionToKey']).not.toHaveBeenCalled();
+        expect(town.scene['transitionTo']).not.toHaveBeenCalled();
     });
 });
 
