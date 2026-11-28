@@ -340,16 +340,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
       --grep @smoke` (or `pnpm run test:e2e:smoke` from the app root), and
       the whole suite without `--grep`. `PMD_E2E_BUDGET_MIN=5` gives the
       budget reporter the smoke tier's budget.
-    - **The smoke tier under the site's CSP, enforced**: `pnpm run
-      test:e2e:smoke:csp` (`PMD_E2E_CSP=enforce`, deploy/pages/README.md
-      "Before enforcing" step 3). `e2e:serve` then sends the superproject's
-      `deploy/pages/pmd-online/_headers` policy as `Content-Security-Policy`
-      on every response (`scripts/e2e-csp.mjs`: report directives pointed at
-      the server's own `/__csp-report`, and loopback `ws:`/`http:` added to
-      `connect-src` for Zosma's local relay, nothing else), and
-      `e2e/helpers/csp-enforced-run.ts` fails the run on any report, naming
-      it. It refuses a reused server on 4201 that does not enforce. All
-      twelve smoke tests passed that way on 2026-11-27 with no report.
     - **The smoke budget is 5 minutes of Playwright on one worker and two
       CPUs.** Measured 3.8, 4.1 and 4.2 minutes
       (three runs, 12 passed each, 2026-10-22, `taskset -c 0,1` on a loaded
