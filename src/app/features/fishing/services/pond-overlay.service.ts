@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 
+import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 
 /**
@@ -11,6 +12,21 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
  * `PondOverlayComponent` while `isOpen()`, and the Landing holds its walker
  * until `open()` resolves. The mechanics are `FullViewHost`'s, shared with
  * the 3D café.
+ *
+ * While it is up the lake's quiet bed sounds (`pond-lake`, owner R21 point
+ * 33), in place of the Landing's sea, which comes back when it closes.
  */
 @Injectable({ providedIn: 'root' })
-export class PondOverlayService extends FullViewHost {}
+export class PondOverlayService extends FullViewHost {
+    private readonly ambience = inject(AmbienceService);
+
+    override open(): Promise<void> {
+        this.ambience.play('pond-lake');
+        return super.open();
+    }
+
+    override close(): Promise<void> {
+        this.ambience.stop('pond-lake');
+        return super.close();
+    }
+}
