@@ -9,16 +9,8 @@ import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-varian
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import {
-    castLines,
-    lightScene,
-    sceneLine,
-    setLanterns,
-    type LanternLaunch,
-    type LanternWater,
-    type SceneCastMember,
-    type SceneLine,
-} from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 
 /**
@@ -328,6 +320,30 @@ export function bankLantern(at: StagePoint, pond: StagePoint, index = 0): Lanter
     return { x, y, drift: { x: (x - pond.x) * 0.12, y: 22 + (index % 3) * 6 } };
 }
 
+/** The warm light the festival's lanterns throw over the water round the pier, both festivals' and the afterglow's. */
+export function festivalPondLight(pond: StagePoint): LanternPond {
+    return { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 };
+}
+
+/** Every A2-4b lantern in the order it goes out: the waves', then Jirachi's and the Partner's, blank, last. */
+export const ACT2_FESTIVAL_LANTERN_ORDER: readonly FestivalLanternOwner[] = [
+    ...ACT2_FESTIVAL_WAVES.flatMap(wave => wave.lanterns),
+    'jirachi',
+    'partner',
+];
+
+/**
+ * A2-4b's lanterns after the scene, for the rest of the festival day
+ * (`festival-afterglow.ts`): every owner's, set as the scene sets it but
+ * from the owner's mark (nobody stands there any more), so `settled` puts
+ * each where the scene's drift ended. Manaphy's is set from the spring.
+ */
+export function act2AfterglowLanterns(pond: StagePoint, spring: StagePoint | null): LanternLaunch[] {
+    return ACT2_FESTIVAL_LANTERN_ORDER.map((owner, i) =>
+        festivalLantern(owner, owner === 'manaphy' ? (spring ?? pond) : mark(pond, ACT2_FESTIVAL_MARKS[owner]), pond, i),
+    );
+}
+
 const mark = (pond: StagePoint, offset: StagePoint): StagePoint => ({ x: pond.x + offset.x, y: pond.y + offset.y });
 
 interface Staged {
@@ -402,7 +418,7 @@ export async function playLanternFestival(
         const launch = (owners: readonly FestivalLanternOwner[]) =>
             bounded(water!.launch(owners.map(who => festivalLantern(who, owner(who), pond, launched++)), { staggerMs: 300 }));
         water = setLanterns(ctx.scene, {
-            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            pond: festivalPondLight(pond),
             expected: ACT2_FESTIVAL_CROWD.length + 3,
             reducedMotion: still,
         });

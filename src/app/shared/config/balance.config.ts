@@ -5014,6 +5014,14 @@ export const BALANCE = {
      * without re-cutting a map file.
      */
     districtAnimLayerFps: 6,
+    /**
+     * The Lantern Festival's lanterns left on the Landing's pond for the rest
+     * of the festival day (`festival-afterglow.ts`, owner R14 point 30): how
+     * strongly their light shows in full daylight, as a share of its night
+     * strength. The town's own night (`LightingFrame.emissiveStrength`)
+     * carries it the rest of the way, so at dusk the pond lights up again.
+     */
+    festivalAfterglowDayGlow: 0.35,
     /** At run speed (240px/s), each collision step travels at most 4px. */
     districtPhysicsMaxStepMs: 1000 / 60,
     /** Stationary glints fade over a two-second cycle. */

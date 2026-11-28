@@ -210,6 +210,43 @@ export const FISHING_3D = {
     clock: { duskStartHour: 18, nightStartHour: 20, dawnStartHour: 6, dayStartHour: 8 },
     /** How often the clock is re-read while the lake is open. */
     clockCheckMs: 60_000,
+    /**
+     * The Lantern Festival's lanterns in the sky over the lake, for the rest
+     * of the festival day (`festival-afterglow.ts`, owner R14 point 30:
+     * "seeing the lanterns in the sky while fishing would be a very nice
+     * detail"). Read by `lakeside-sky-lanterns.ts`. Each rises from low over
+     * the water (or from behind the far bank) to `highY`, fading in and out
+     * over `fadeBand`, and comes round again; positions are seeded, so every
+     * screen sees the same sky.
+     */
+    skyLanterns: {
+        count: 26,
+        seed: 0x5ca1e5,
+        /** How far out from the leader, world units: over the water, and past the far shore (101) over the hills. */
+        distance: [50, 150] as readonly [number, number],
+        /** Radians either side of straight out: past every camera stop (±0.7) with the frame's half-width. */
+        arc: 0.95,
+        /** Height over the water where one appears and where it has gone, world units, and the fade at each end. */
+        lowY: 3,
+        highY: 30,
+        fadeBand: 4,
+        /** World units a second a lantern rises, before its own 0.7-1.3 share. */
+        riseSpeed: 0.32,
+        /** A slow sideways drift on the wind: world units, and its period in seconds. */
+        swayAmp: 1.4,
+        swaySec: 23,
+        /** Drawn sizes, world units: the paper, and the glow round it. */
+        paperSize: 1.1,
+        glowSize: 5.5,
+        /** The glow's strength by day and at night (it follows the lake's day/night blend). */
+        dayGlow: 0.22,
+        nightGlow: 0.95,
+        /** The paper's brightness by day (lit by the sky) and at night (lit from inside). */
+        dayPaper: 0.82,
+        nightPaper: 1.05,
+        /** How far the candle's flicker moves the glow, either way. */
+        flicker: 0.3,
+    },
     water: {
         waveAmp: 1,
         /** Reduced motion keeps calm swells: frozen water reads as a bug (§3.1). */

@@ -43,10 +43,22 @@ import type { Act2LandingContext } from './act2-landing-cutscenes';
 import {
     ACT2_FESTIVAL_DEX_NOS,
     BLANK_LANTERN_CHOICE,
+    act2AfterglowLanterns,
     act2FestivalAnimations,
+    festivalPondLight,
     playLanternFestival,
 } from './act2-festival-cutscene';
-import { ACT4_FESTIVAL_DEX_NOS, act4FestivalAnimations, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
+import {
+    ACT4_FESTIVAL_DEX_NOS,
+    act4AfterglowLanterns,
+    act4FestivalAnimations,
+    playAct4Festival,
+    type Act4FestivalMemory,
+} from './act4-festival-cutscene';
+import { setLanterns, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
+import { FestivalAfterglowService } from '../../../story/services/festival-afterglow.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { POST_INTRO_CAST, POST_INTRO_DEX_NOS, playPostIntro } from './post-intro-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
@@ -63,6 +75,14 @@ const ACT4_FESTIVAL_BEAT = 'act4.festival';
 
 /** The pond's colour coming back, during (or instead of) its scene. */
 const POND_HEAL_MS = 3000;
+
+/**
+ * The festival's lanterns left on the water (`festival-afterglow.ts`): over
+ * the sea and the pier's boards (`DISTRICT_DEPTHS.patch`), under the
+ * lighting's ground bands and everything that stands, so a walker on the
+ * pier passes over them.
+ */
+const AFTERGLOW_DEPTH = DISTRICT_DEPTHS.patch + 0.5;
 
 /**
  * The Landing — the town's south district (doc 32 §2–§4, H3).
@@ -89,6 +109,7 @@ export class LandingScene extends DistrictScene {
     private readonly sheetLoader = inject(SheetLoaderService);
     /** A festival bubble's words, for a screen reader (`bubbleOver`). */
     private readonly announcer = inject(LiveAnnouncer);
+    private readonly afterglowRead = inject(FestivalAfterglowService);
 
     private decorations?: DistrictPropSet;
     private ambientNpcs?: AmbientNpcSet;
@@ -107,6 +128,13 @@ export class LandingScene extends DistrictScene {
     private pondWash?: GraypatchWash;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
+    /**
+     * A Lantern Festival's lanterns, still on the pond for the rest of its
+     * game day (`festival-afterglow.ts`, owner R14 point 30). Put up per
+     * visit, and after the festival's own scene; the scene's shutdown takes
+     * them down (`setLanterns`).
+     */
+    private afterglow?: LanternWater;
 
     constructor() {
         super(SOUTH_DESCRIPTOR);
@@ -126,6 +154,7 @@ export class LandingScene extends DistrictScene {
         this.sea = undefined;
         this.pondWash = undefined; // the last visit's shut down with it
         this.lastFishingPhase = 'idle';
+        this.afterglow = undefined; // …and so did its lanterns
     }
 
     /** A peer's ghost here opens their card (parent #4541). */
@@ -199,6 +228,8 @@ export class LandingScene extends DistrictScene {
         // would trade a visible delay for a ripple.
         void this.createSea();
         void this.createSetDressing();
+        // A festival played today still has its lanterns on the water.
+        void this.mountFestivalAfterglow();
         // …and the arrival's story moment, whose one beat here (the pond's
         // unlock) needs the map staged.
         void this.raiseArrivalMoment();
@@ -272,21 +303,12 @@ export class LandingScene extends DistrictScene {
     /** A4-4a, the second Lantern Festival (`act4-festival-cutscene.ts`): the last night. */
     private async playAct4Festival(due: DueStoryBeat): Promise<void> {
         if (!this.scene.isActive()) return;
+        // The lanterns' art, fetched while the cast loads.
+        void loadLanternArt(this);
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            const choice = (id: string) => this.storyState.getChoice(id);
-            const savings = await choice('bidoof-savings');
-            const latias = await choice('latias-home');
-            const lantern = await choice(BLANK_LANTERN_CHOICE.id);
-            const memory: Act4FestivalMemory = {
-                savings: savings === 'take' || savings === 'refuse' ? savings : null,
-                kecleonDinner: await this.storyState.hasBeat('act2.epilogue.kecleon-dinner'),
-                latias: latias === 'stay' || latias === 'come' ? latias : null,
-                celebiMet: await this.storyState.hasBeat('act2.celebi'),
-                lantern: lantern === 'name' || lantern === 'song' || lantern === 'fit' ? lantern : null,
-                ribbon: await this.storyState.hasBeat('act4.enamorus'),
-            };
+            const memory = await this.act4FestivalMemory();
             if (!this.scene.isActive()) return;
             await this.runStoryScene(
                 script,
@@ -296,9 +318,70 @@ export class LandingScene extends DistrictScene {
             );
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
+            // The lanterns stay on the water once the scene is over.
+            await this.mountFestivalAfterglow();
         } catch (error) {
             this.crashReports.reportRejection('landing/act4-festival')(error);
         }
+    }
+
+    /** What A4-4a remembers of this save (`Act4FestivalMemory`): the scene and its afterglow both read it. */
+    private async act4FestivalMemory(): Promise<Act4FestivalMemory> {
+        const choice = (id: string) => this.storyState.getChoice(id);
+        const savings = await choice('bidoof-savings');
+        const latias = await choice('latias-home');
+        const lantern = await choice(BLANK_LANTERN_CHOICE.id);
+        return {
+            savings: savings === 'take' || savings === 'refuse' ? savings : null,
+            kecleonDinner: await this.storyState.hasBeat('act2.epilogue.kecleon-dinner'),
+            latias: latias === 'stay' || latias === 'come' ? latias : null,
+            celebiMet: await this.storyState.hasBeat('act2.celebi'),
+            lantern: lantern === 'name' || lantern === 'song' || lantern === 'fit' ? lantern : null,
+            ribbon: await this.storyState.hasBeat('act4.enamorus'),
+        };
+    }
+
+    /**
+     * A Lantern Festival played today, whose next beat has not (owner, R14
+     * point 30: "it would be nice if the lanterns lingered in the pond for
+     * the rest of the day or until the user moves onto another plot
+     * point"): its lanterns float where the scene left them, lit, bobbing
+     * and flickering (still under reduced motion), their light following the
+     * town's (faint by day, full at night). Once a visit, and again right
+     * after the festival's scene, which is where they come from.
+     */
+    private async mountFestivalAfterglow(): Promise<void> {
+        const currentVisit = districtArtVisit(this);
+        const alive = () => currentVisit() && this.scene.isActive() && !this.afterglow;
+        try {
+            const festival = await this.afterglowRead.current();
+            const pond = this.stationAt('pond');
+            if (!festival || !pond || !alive()) return;
+            const lanterns =
+                festival === 'act2'
+                    ? act2AfterglowLanterns(pond, this.stationAt('spring'))
+                    : act4AfterglowLanterns(pond, await this.act4FestivalMemory());
+            if (!alive()) return;
+            void loadLanternArt(this);
+            const water = setLanterns(this, {
+                pond: festivalPondLight(pond),
+                expected: lanterns.length,
+                reducedMotion: this.effectiveReducedMotion(),
+                depth: AFTERGLOW_DEPTH,
+                sky: false,
+                glowLevel: () => this.afterglowLevel(),
+            });
+            this.afterglow = water;
+            await water.launch(lanterns, { settled: true });
+        } catch (error) {
+            this.crashReports.reportRejection('landing/festival-afterglow')(error);
+        }
+    }
+
+    /** The afterglow's light: `festivalAfterglowDayGlow` in daylight, full as the town's night comes on. */
+    private afterglowLevel(): number {
+        const day = BALANCE.festivalAfterglowDayGlow;
+        return day + (1 - day) * this.outdoorLightingFrame().emissiveStrength;
     }
 
     /** The Act 2 Landing context, shared by its scenes. */
@@ -355,6 +438,8 @@ export class LandingScene extends DistrictScene {
      */
     private async playLanternFestival(due: DueStoryBeat): Promise<void> {
         if (!this.scene.isActive()) return;
+        // The lanterns' art, fetched while the cast loads.
+        void loadLanternArt(this);
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
@@ -368,6 +453,8 @@ export class LandingScene extends DistrictScene {
             if (!this.scene.isActive()) return;
             if (answer) await this.storyState.setChoice(BLANK_LANTERN_CHOICE.id, answer);
             await this.recordStoryBeat(due, due.beat.id);
+            // The lanterns stay on the water once the scene is over.
+            await this.mountFestivalAfterglow();
         } catch (error) {
             this.crashReports.reportRejection('landing/festival')(error);
         }
