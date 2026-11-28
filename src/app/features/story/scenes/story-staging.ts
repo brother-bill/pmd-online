@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../lib/story-script';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 /**
  * The town-scene staging kit for Act 2 and after (doc 68 §0: "cutscenes use
@@ -50,6 +51,11 @@ export interface SceneCastMember {
     dexNo: number;
     /** A proper name ('Nib'); the species' display name otherwise. */
     name?: string;
+    /**
+     * A fixed coat, so the face matches the body the map draws: the purple
+     * Kecleon at the TM counter (`TM_KECLEON_CAST`). Omit for the base coat.
+     */
+    variant?: PortraitCoat;
 }
 
 /** Build a line for one speaker. */
@@ -84,6 +90,7 @@ export function castLines(
                         species: member.species,
                         dexNo: member.dexNo,
                         name: member.name ?? speciesName(member.species),
+                        ...(member.variant ? { variant: member.variant } : {}),
                     })(line.key, line.emotion);
                     // The cast id travels with the line, so talk staging
                     // turns THIS one of two same-species speakers.
@@ -213,6 +220,13 @@ export interface BackdropPoint {
 /** Something `HeldBlack.place` can pin over the painting: a prop image, an actor's sprite. */
 export type BackdropPlaceable = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 
+/**
+ * The depth an effect drawn over a painting takes to sit under its cast
+ * (the film's rule: particles go behind the Pokémon they belong to): above
+ * the painting, below what `HeldBlack.place` pins at its default depth.
+ */
+export const BACKDROP_UNDER_CAST_DEPTH = STORY_LIGHT_DEPTH + 10.55;
+
 export interface HeldBlack {
     /** True when a painting is showing (`opts.backdrop` loaded); false on plain black. */
     readonly hasBackdrop: boolean;
@@ -225,6 +239,13 @@ export interface HeldBlack {
      * and false comes back.
      */
     place(obj: BackdropPlaceable, at: BackdropPoint, opts?: { scale?: number; inMs?: number; depth?: number }): Promise<boolean>;
+    /**
+     * Where a painting point is on screen, for something drawn over the
+     * painting that is not a placed image (a legendary's rings,
+     * `legend-rings.ts`), at scroll factor 0 like everything here. Null on
+     * plain black.
+     */
+    screenPoint(at: BackdropPoint): { x: number; y: number } | null;
     /** Tween a placed object to another painting point (a rise, a sink, an exit), then resolve. */
     moveTo(obj: BackdropPlaceable, at: BackdropPoint, ms: number, opts?: { alpha?: number }): Promise<void>;
     /** A light flaring in the dark (a lighthouse, a lantern): up, held, and out. */
@@ -317,6 +338,7 @@ export async function overBlack(
             await tween(obj, { alpha: 1 }, opts.inMs ?? 400);
             return true;
         },
+        screenPoint: at => (backdrop?.active ? toScreen(at) : null),
         moveTo: async (obj, at, ms, opts = {}) => {
             if (!placed.includes(obj) || !obj.active) return;
             const point = toScreen(at);

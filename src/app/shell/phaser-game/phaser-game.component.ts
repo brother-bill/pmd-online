@@ -53,6 +53,7 @@ import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-
 import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/restaurant-compact-hud.component';
 import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../features/multiplayer/ui/party-rejoin/party-rejoin-banner.component';
+import { PartySceneWaitComponent } from '../../features/multiplayer/ui/scene-wait/party-scene-wait.component';
 import { TransferNoticeBannerComponent } from '../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
 import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-prompt.component';
 import { PlayerCardComponent } from '../../features/town/ui/player-card/player-card.component';
@@ -103,6 +104,7 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         RestaurantCompactHudComponent,
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
+        PartySceneWaitComponent,
         TransferNoticeBannerComponent,
         GiftPromptComponent,
         PlayerCardComponent,

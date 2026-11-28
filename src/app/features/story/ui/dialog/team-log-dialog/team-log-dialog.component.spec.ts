@@ -168,6 +168,17 @@ describe('TeamLogDialogComponent', () => {
         expect(log?.textContent).toContain('It is seventy-five.');
     });
 
+    it('reprints a line as plain text, the story box\'s markup tags taken out (#5072 R32)', async () => {
+        const { fixture, el } = await render([], [
+            { speaker: 'shop', speakerName: 'Kecleon (Provisions)', text: 'The [key]Old Well[/key] is open.' },
+        ]);
+        const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
+        (tabs[2] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const text = el.querySelector('.overheard-text')?.textContent;
+        expect(text).toBe('The Old Well is open.');
+    });
+
     it('the Garden page lists every species-colour, found and unfound (doc 31 §2.1)', async () => {
         const record: PmdGardenRecord = {
             ...emptyGardenRecord(),

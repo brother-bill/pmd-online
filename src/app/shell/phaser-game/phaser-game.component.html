@@ -80,6 +80,13 @@
 @if (uiOverlayReady()) {
     <app-party-rejoin-banner></app-party-rejoin-banner>
 }
+<!-- "Waiting for <name> to finish the scene" (owner report 2026-11-28):
+     whatever a party scene is waiting on another player for, with Return to
+     town once the wait is past its bound. Screen space for the rejoin
+     banner's reason: it has to read over a white-out or a story box. -->
+@if (uiOverlayReady()) {
+    <app-party-scene-wait></app-party-scene-wait>
+}
 <!-- Travelling Pokémon (doc 46 §5): the Twitch link's outcome on the way
      back in, and Pokémon a save push found are now in brobot. Screen space
      for the rejoin banner's reason — it reports on the account, not on a

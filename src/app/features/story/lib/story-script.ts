@@ -3,6 +3,7 @@ import type {
     StoryLine,
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 /** What the script needs to know about anyone who speaks. */
 export interface StorySpeakerInfo {
@@ -14,6 +15,11 @@ export interface StorySpeakerInfo {
     rosterId?: string;
     /** A cast member's coat — staged through `spriteVariantFor`. */
     shiny?: boolean;
+    /**
+     * An NPC's fixed coat (the purple TM Kecleon's '0001'), worn by the
+     * portrait the way `npcVariant` dresses the sprite. Omit for the base coat.
+     */
+    variant?: PortraitCoat;
 }
 
 /**
@@ -21,11 +27,12 @@ export interface StorySpeakerInfo {
  * portrait, the same coat `spriteVariantFor` draws their body in.
  */
 function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
+    const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,
         name: who.name,
         emotion,
-        ...(who.shiny ? { variant: { shiny: true } } : {}),
+        ...(coat.shiny || coat.variantId ? { variant: coat } : {}),
         species: who.species,
         ...(castId ? { who: castId } : {}),
     };

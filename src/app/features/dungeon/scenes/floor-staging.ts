@@ -5,11 +5,12 @@ import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stag
 import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
+import type { LegendRingLook } from '../../../shared/lib/cutscene-stage/legend-rings';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
 
 /**
  * The ONE player of the runner's staging directions (`KeeperStagingDirection`:
- * walk, face, emote, pan, shake, flash, anim), shared by the two runners
+ * walk, face, emote, pan, shake, flash, anim, rings), shared by the two runners
  * that play a Keeper scene: the boss floor's (`keeper-scene.ts`, `sayBeats`)
  * and a mid-run floor encounter's (`floor-encounter.ts`). Each builds a
  * `StagingHost` over its own stage; nothing here knows which floor it is on.
@@ -108,6 +109,12 @@ export function isFaceLead(to: KeeperFaceTarget): to is 'hero' | 'partner' | 'ke
  *   manifest lacks `name` plays `fallback`, and with neither it stays at
  *   rest. Every name is declared up front (`keeperSceneAnimations` in
  *   `cutscene-assets.ts`), so no sprite is ever loaded whole for it.
+ * - `{ rings: look, on? }` plays a legendary's ring effect on a body (the
+ *   Keeper unless `on` names another): the title film's set pieces,
+ *   `legend-rings.ts` (`sea` Kyogre's surge, `magma` Groudon's roar,
+ *   `storm` Rayquaza's lightning; owner R12). Drawn behind every Pokémon;
+ *   one still frame under Reduce motion. A host that cannot draw it (a
+ *   floor encounter's, today) skips it.
  *
  * Every one is this client's own presentation: nothing goes on the wire,
  * nothing waits on a teammate, and each is `bounded`, so a party's readers
@@ -125,7 +132,8 @@ export type KeeperStagingDirection =
     | { pan: KeeperActorId }
     | { shake: 'light' | 'heavy' }
     | { flash: 1 | 2 }
-    | { anim: KeeperActorId; name: string; fallback?: string };
+    | { anim: KeeperActorId; name: string; fallback?: string }
+    | { rings: LegendRingLook; on?: KeeperActorId };
 
 
 /** The three ways a direction names a body: the two leads by role, anyone else by id. */
@@ -155,6 +163,12 @@ export interface StagingHost {
     mayWalk?(id: KeeperActorId): boolean;
     /** Hand the camera back to the scene's framing (`endStaging`, after a `{ pan }`). */
     reframe(): void;
+    /**
+     * Play a `{ rings }` look centered on `at` (a body's feet, world px),
+     * resolving when it is over. Absent: the host cannot draw one, and the
+     * direction is skipped.
+     */
+    legendRings?(look: LegendRingLook, at: { readonly x: number; readonly y: number }): Promise<void>;
 }
 
 /** What a block's staging directions leave for its end to undo. */
@@ -220,6 +234,11 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
     if ('emote' in entry) {
         const at = keeperBody(host.bodies, entry.emote)?.target();
         if (at) await bounded(host.director.emote(at, entry.glyph, tuning.emoteHoldMs));
+        return;
+    }
+    if ('rings' in entry) {
+        const at = keeperBody(host.bodies, entry.on ?? 'keeper')?.target();
+        if (at && host.legendRings) await bounded(host.legendRings(entry.rings, { x: at.x, y: at.y }));
         return;
     }
     if ('pan' in entry) {
@@ -448,5 +467,6 @@ export function stagingNames(entry: KeeperStagingDirection, id: KeeperActorId): 
     if ('emote' in entry) return entry.emote === id;
     if ('pan' in entry) return entry.pan === id;
     if ('anim' in entry) return entry.anim === id;
+    if ('rings' in entry) return (entry.on ?? 'keeper') === id;
     return false;
 }

@@ -218,6 +218,7 @@ import { MusicService } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -288,6 +289,7 @@ import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/material-haul/material-haul';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { PartyVoteService } from '../../multiplayer/services/party-vote.service';
+import { PartySceneWaitService } from '../../multiplayer/services/party-scene-wait.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { DojoSessionService } from '../../multiplayer/services/dojo-session.service';
 import type { StairsVotePayload } from '../../multiplayer/services/party-session.service';
@@ -573,6 +575,7 @@ export class DungeonScene extends BaseScene {
     private readonly dojo = inject(DojoSessionService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly partyVote = inject(PartyVoteService);
+    private readonly sceneWait = inject(PartySceneWaitService);
     private readonly db = inject(DatabaseService);
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly unstuck = inject(UnstuckService);
@@ -1013,6 +1016,7 @@ export class DungeonScene extends BaseScene {
             get testApi() { return scene.testApi; },
             get crashReports() { return scene.crashReports; },
             get logger() { return scene.logger; },
+            get sceneWait() { return scene.sceneWait; },
 
             get turnEngine() { return scene.turnEngine; },
             get entityGrid() { return scene.entityGrid; },
@@ -1079,12 +1083,31 @@ export class DungeonScene extends BaseScene {
             raiseDungeonMoment: kind => scene.raiseDungeonMoment(kind),
             setGraypatch: on => scene.setGraypatch(on),
             healGraypatch: ms => scene.healGraypatch(ms),
+            leaveSceneToTown: () => scene.leaveSceneToTown(),
         };
     }
 
     /** Read-only debug snapshot; callers cannot mutate the live encounter. */
     bossEncounter(): BossEncounterState | null {
         return this.bossFloor.encounterSnapshot();
+    }
+
+    /**
+     * The party's story scene on this floor as THIS client holds it
+     * (`scene-sync.ts`), for `__pmdTestApi.partyScene()`: our phase and the
+     * host's ordered one, who leads, the actors on the board and on the
+     * cutscene stage, whether our prompt is open, and the waiting notice.
+     */
+    partyScene() {
+        return {
+            ...this.bossFloor.sceneSnapshot(),
+            cutsceneActive: this.cutsceneActive,
+            stageActors: this.cutsceneStage?.actorFrames().length ?? 0,
+            enemies: (this.turnEngine?.getAllEnemies() ?? []).map(enemy => enemy.id).sort(),
+            playerAcceptsActions: this.turnEngine?.playerAcceptsActions() ?? false,
+            endReason: this.dungeonTurnStore.endReason(),
+            waiting: this.sceneWait.notice(),
+        };
     }
     /** Live boss HP/positions captured across a mid-fight floor rebuild. */
     private bossCarry: { id: string; position: GridPosition; hp: number }[] | null = null;
@@ -2676,6 +2699,8 @@ export class DungeonScene extends BaseScene {
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
+        // The party's story scene, as the floor host orders it (scene-sync.ts).
+        this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
         for (const missionId of this.pendingEscortCompletions.splice(0)) {
             this.floorSync.reportMissionCompleted(missionId);
         }
@@ -3159,6 +3184,10 @@ export class DungeonScene extends BaseScene {
 
         if (bossFloor) {
             this.turnEngine.setAnnihilationVictory(true);
+            // In a party only the floor host's stream ends the fight: a
+            // guest's board that empties early is held until the host has
+            // ordered the outro (owner report 2026-11-28, scene-sync.ts).
+            this.turnEngine.setAnnihilationGate(() => this.bossFloor.mayEndFight());
             if (this.run.isPit()) {
                 // Pit arenas award the shiny and descend — never a clear
                 this.turnEngine.onAnnihilationVictory = () => this.bossFloor.handlePitBossVictory();
@@ -4077,6 +4106,11 @@ export class DungeonScene extends BaseScene {
                 this.offerDesyncRejoin();
             }
         });
+        // A guest who reached the fight after the host's stream had already
+        // seen every guardian fall stands on an empty board: nothing would
+        // ever remove an enemy to run the check, so it runs now (and holds
+        // until the host's outro, `mayEndFight`).
+        if (bossFloor && this.session.isActive() && !this.floorSync.isHosting()) engine.recheckAnnihilation();
     }
 
     /**
@@ -5827,8 +5861,8 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A Dev tools button pressed while this floor is up (or its hotkey):
-     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC) and `spriteViewer`
-     * (V). Behind the developer gate; resolves
+     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC), `spriteViewer`
+     * (V) and `defeatAll` (no hotkey). Behind the developer gate; resolves
      * to why it did nothing, or null when it acted.
      */
     devAction(action: DungeonDevAction): DungeonDevRefusal | null {
@@ -5856,7 +5890,26 @@ export class DungeonScene extends BaseScene {
             case 'spriteViewer':
                 this.openSpriteViewerHere();
                 return null;
+            case 'defeatAll':
+                return this.defeatAllHere();
         }
+    }
+
+    /**
+     * Dev tools → Dungeon → "Defeat every enemy on this floor" (R79). In a
+     * party only the floor's host may press it: the host owns every enemy,
+     * so its defeats replicate as ordinary kills, while a guest's would be
+     * a local desync. It acts on the leader's open prompt only, the one
+     * moment no strike or enemy turn is in flight.
+     */
+    private defeatAllHere(): DungeonDevRefusal | null {
+        const engine = this.turnEngine;
+        if (!this.run.isActive() || !engine) return 'no-run';
+        if (this.session.isActive() && !this.floorSync.isHosting()) return 'party-guest';
+        if (engine.getPhase() !== 'player' || !engine.playerPromptOpen()) return 'not-your-turn';
+        if (engine.debugDefeatTargets().length === 0) return 'no-enemies';
+        void engine.debugDefeatAllEnemies().catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
+        return null;
     }
 
     private openDungeonGenerator(): void {
@@ -6283,8 +6336,10 @@ export class DungeonScene extends BaseScene {
             this.run.isActive() && !!this.run.isTutorial?.() && (!visitActive || visitActive());
         if (!live()) return;
         this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
         this.tutorialMemoryRoom = new TutorialMemoryRoom({
             scene: this, stage: this.cutsceneStage, script, child: tutorialCast().child,
+            revealCue: () => this.playGraypatchReveal(),
             say: async lines => {
                 if (!live()) return;
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
@@ -11693,6 +11748,7 @@ export class DungeonScene extends BaseScene {
         if (!placement) return;
         const room = placement.room;
         console.debug(`[Graypatch] armed on room ${room} (A1-5)${placement.spawnRoom ? ', the spawn room' : ''}`);
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
 
         const patch: GraypatchRoom = new GraypatchRoom(
             {
@@ -11719,6 +11775,7 @@ export class DungeonScene extends BaseScene {
                         900,
                     );
                 },
+                revealCue: () => this.playGraypatchReveal(),
                 onExited: async () => {
                     const script = await this.buildDungeonStoryScript();
                     const ref = this.dialogService.open<
@@ -11962,8 +12019,19 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (this.graypatchArena) return;
-        this.graypatchArena = new GraypatchWash(this);
+        // The heal is a cutscene away: fetch its cue now, so it lands on time
+        this.battleSfx.preload(GRAYPATCH_REVEAL_SFX.key);
+        this.graypatchArena = new GraypatchWash(this, { revealCue: () => this.playGraypatchReveal() });
         void this.graypatchArena.wash(1, 0);
+    }
+
+    /**
+     * The graypatch reveal cue (owner R10), for every heal on this floor:
+     * Lugia's and Latios's arenas (`healGraypatch`), the A1-5 room and the
+     * tutorial's memory room. Local presentation, like the wash itself.
+     */
+    private playGraypatchReveal(): void {
+        void this.battleSfx.play(GRAYPATCH_REVEAL_SFX.key, { volume: GRAYPATCH_REVEAL_SFX.volume });
     }
 
     private async healGraypatch(ms: number): Promise<void> {
@@ -12295,6 +12363,18 @@ export class DungeonScene extends BaseScene {
      * `launchRun` instead of starting the floor it asked for — the failure
      * would land in a spec that never mentioned the one that caused it.
      */
+    /**
+     * A party scene waited on another player past its bound and the player
+     * pressed Return to town (`PartySceneWaitService`). The Rest door: the
+     * run is parked with its bag, and this session never follows the party
+     * back into it (`DungeonRunService.leftThisSession`).
+     */
+    leaveSceneToTown(): void {
+        if (!this.run.isActive()) return;
+        this.cutsceneActive = false;
+        EventBus.emit(AppEvents.SUSPEND_RUN, {});
+    }
+
     leaveDebugRun(): void {
         this.run.endRun();
         this.cleanupTurnSystem();

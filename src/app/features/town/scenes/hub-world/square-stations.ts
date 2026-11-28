@@ -1,5 +1,6 @@
 import { SQUARE_LIGHTING } from './square-lighting';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { TM_KECLEON_VARIANT_ID } from '../../../../shared/config/shops/kecleon-shop.config';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
@@ -201,7 +202,7 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         labelKey: 'story.square.station.tmshop',
         npcId: '0352',
         npcName: 'Kecleon',
-        npcVariant: '0001',
+        npcVariant: TM_KECLEON_VARIANT_ID,
         cast: 'tmshop',
     },
     {

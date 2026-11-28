@@ -1,8 +1,9 @@
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
+import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import type { StoryMomentAnswer } from '../../story/services/story-director.service';
 import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import type { StoryMoment } from '../../story/lib/campaign';
@@ -84,6 +85,7 @@ function makeScene(options: {
         dungeonState: { getStairLocations: () => [{ x: 6, y: 0 }] },
         buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
+        battleSfx: { preload: vi.fn(), play: vi.fn(async () => undefined) },
     }) as DungeonScene;
     return { scene, director, marked };
 }
@@ -95,7 +97,7 @@ const call = (scene: DungeonScene, method: string, ...args: unknown[]) =>
 
 /** The room controller `maybeArmGraypatch` left on the scene, if any. */
 function graypatchOf(scene: DungeonScene) {
-    return (scene as unknown as { graypatch?: { deps: { onExited: () => Promise<void> } } })
+    return (scene as unknown as { graypatch?: { deps: { onExited: () => Promise<void>; revealCue?: () => void } } })
         .graypatch;
 }
 
@@ -125,6 +127,17 @@ describe('DungeonScene floor-enter moment — the graypatch room (A1-5)', () => 
         expect(director.moments).toEqual([{ kind: 'floor-enter', where: 'mt-thunder', floor: 3 }]);
         expect(graypatchOf(scene)).toBeDefined();
         expect((graypatchOf(scene) as unknown as { roomIndex: number }).roomIndex).toBe(2);
+    });
+
+    it('fetches the reveal cue as the room arms, and plays it through the battle sfx at its own level', async () => {
+        const { scene } = makeScene({ dungeonId: 'mt-thunder', floor: 3 });
+        await enterFloor(scene);
+        const sfx = (scene as unknown as { battleSfx: { preload: Mock; play: Mock } }).battleSfx;
+        expect(sfx.preload).toHaveBeenCalledWith(GRAYPATCH_REVEAL_SFX.key);
+        expect(sfx.play).not.toHaveBeenCalled();
+
+        graypatchOf(scene)!.deps.revealCue?.();
+        expect(sfx.play).toHaveBeenCalledExactlyOnceWith(GRAYPATCH_REVEAL_SFX.key, { volume: GRAYPATCH_REVEAL_SFX.volume });
     });
 
     it("taking the stairs from inside the patch still plays the exit line on the next floor", async () => {
@@ -287,5 +300,51 @@ describe('DungeonScene boss-floor moment — the guardian beats', () => {
         await callBoss(scene, 'recordBossStoryBeat');
 
         expect(director.played).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('DungeonScene arena graypatch (Lugia, Latios) — the reveal cue', () => {
+    /** The stand-in plus what the fallback wash draws through; tweens land on `finish`. */
+    function arenaScene() {
+        const { scene } = makeScene({ dungeonId: 'mt-thunder', floor: 9 });
+        const pending: (() => void)[] = [];
+        const rect = { setScrollFactor: () => rect, setDepth: () => rect, setAlpha: () => rect, destroy: vi.fn() };
+        Object.assign(scene, {
+            cameras: { main: { width: 320, height: 180 } },
+            add: { rectangle: () => rect },
+            tweens: {
+                add: (cfg: { targets: { value: number }; value: number; onComplete?: () => void }) => {
+                    pending.push(() => {
+                        cfg.targets.value = cfg.value;
+                        cfg.onComplete?.();
+                    });
+                    return { stop: vi.fn() };
+                },
+            },
+        });
+        const sfx = (scene as unknown as { battleSfx: { preload: Mock; play: Mock } }).battleSfx;
+        return { scene, sfx, finish: () => pending.shift()?.() };
+    }
+
+    it('fetches the cue as the arena goes gray, and plays it once as the heal starts', async () => {
+        const { scene, sfx, finish } = arenaScene();
+        call(scene, 'setGraypatch', true);
+        expect(sfx.preload).toHaveBeenCalledWith(GRAYPATCH_REVEAL_SFX.key);
+        expect(sfx.play).not.toHaveBeenCalled();
+
+        const healed = call(scene, 'healGraypatch', 3000) as Promise<void>;
+        expect(sfx.play).toHaveBeenCalledExactlyOnceWith(GRAYPATCH_REVEAL_SFX.key, { volume: GRAYPATCH_REVEAL_SFX.volume });
+        finish();
+        await healed;
+        expect(scene.graypatchWash).toBeUndefined();
+        expect(sfx.play).toHaveBeenCalledOnce();
+    });
+
+    it('a heal with no gray on screen, or the wash simply taken down, says nothing', async () => {
+        const { scene, sfx } = arenaScene();
+        await call(scene, 'healGraypatch', 3000);
+        call(scene, 'setGraypatch', true);
+        call(scene, 'setGraypatch', false);
+        expect(sfx.play).not.toHaveBeenCalled();
     });
 });

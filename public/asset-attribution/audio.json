@@ -97,6 +97,25 @@
       }
     },
     {
+      "path": "sound/battle/DUN_Healing_Wish.ogg",
+      "title": "DUN_Healing_Wish",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "9eb70673170334a6ca62aa7b40ce34c355a70bf891e6c28eb589029f5844a042",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Healing_Wish.ogg",
+        "use": "Graypatch reveal cue stand-in: the gray lifting at every color return (src/app/shared/config/graypatch-sfx.config.ts; owner request R10, 2026-11-28)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-11-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
       "path": "sound/battle/DUN_Metronome.ogg",
       "title": "DUN_Metronome",
       "kind": "sfx",
