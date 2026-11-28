@@ -981,13 +981,15 @@ export const pmdRunStateSchema = {
  * feature tickets' opaque records — one doc, id 'main', every field
  * optional so each sibling ticket lands as an identity migration.
  *
- * NOT in the pmd-contracts save blob yet: PmdSaveBlobSchema strips unknown
- * keys (doc 21 §3.6), so syncing this collection waits on milestone M-A.
- * Until then town records are local-only — offline-correct (doc 21 §6),
- * but not carried across a cloud restore.
+ * Synced: `SyncService.buildSaveBlob` sends this doc as the save contract's
+ * `townRecords` field, which pmd-contracts declares `z.unknown()` (capped at
+ * `SAVE_LIMITS.townRecordsBytes`, 256 KiB), so a new field here needs no
+ * contract or api-time change. Nothing upstream checks the shape either,
+ * which is why every opaque record below is read through its own tolerant
+ * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 8,
+    version: 9,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1094,6 +1096,15 @@ export const pmdTownRecordsSchema = {
          * from a newer build round-trips. Added in v7.
          */
         crafting: {
+            type: 'object',
+        },
+        /**
+         * Active play time (#5150): `{ devices }`, device id → whole active
+         * seconds that device counted. Opaque like `crafting` —
+         * `playtimeRecordOf` sanitizes it, and `mergePlaytime` (per-device
+         * max) is how two devices' copies meet. Added in v9.
+         */
+        playtime: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
