@@ -3,6 +3,7 @@ import EN from '../../../../../../public/i18n/en.json';
 import ES from '../../../../../../public/i18n/es.json';
 import JA from '../../../../../../public/i18n/ja.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { MUSIC_CATALOG, favoriteTracks } from '../../../../shared/config/music-catalog';
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import {
     CLUB_BGM,
@@ -34,6 +35,7 @@ import type { RestaurantCheckpoint } from '../../lib/kitchen/kitchen-run';
 import { runIdOf } from '../../lib/kitchen/kitchen-run';
 import {
     RADIO_TRACK_TITLE_KEYS,
+    RESTAURANT_FAVORITE_TRACKS,
     RESTAURANT_LOST_STING,
     dayTrack,
     isRadioTrack,
@@ -219,19 +221,25 @@ describe('the restaurant rows (§16.1)', () => {
         }
     });
 
-    it('a run\'s playlist: the ten, then the radio\'s shelf, then the earned records in registry order', () => {
-        expect(runPlaylist()).toEqual([...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS]);
+    it('a run\'s playlist: the ten, then the radio\'s shelf, then the favorites, then the earned records in registry order', () => {
+        expect(runPlaylist()).toEqual([...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS, ...RESTAURANT_FAVORITE_TRACKS]);
         expect(runPlaylist([CLUB_BGM, 'nope', RESTAURANT_RECORD_TRACKS[0], CLUB_BGM])).toEqual([
             ...RESTAURANT_DAY_TRACKS,
             ...RESTAURANT_RADIO_TRACKS,
+            ...RESTAURANT_FAVORITE_TRACKS,
             RESTAURANT_RECORD_TRACKS[0],
             CLUB_BGM,
         ]);
     });
 
-    it('the full playlist — every day track, the whole shelf, every record — fits playlistMax and parses', () => {
+    it('the full playlist — every day track, the whole shelf, every favorite, every record — fits playlistMax and parses', () => {
         const full = runPlaylist([...RESTAURANT_RECORD_TRACKS]);
-        expect(full.length).toBe(RESTAURANT_DAY_TRACKS.length + RESTAURANT_RADIO_TRACKS.length + RESTAURANT_RECORD_TRACKS.length);
+        expect(full.length).toBe(
+            RESTAURANT_DAY_TRACKS.length +
+                RESTAURANT_RADIO_TRACKS.length +
+                RESTAURANT_FAVORITE_TRACKS.length +
+                RESTAURANT_RECORD_TRACKS.length,
+        );
         expect(full.length).toBeLessThanOrEqual(R.run.playlistMax);
 
         // The last stop on the dial survives the wire and is played.
@@ -245,9 +253,13 @@ describe('the restaurant rows (§16.1)', () => {
 
     it('about thirty shelf tracks: distinct, shipped, none a day track, record, town bed or the room\'s own', () => {
         expect(RESTAURANT_RADIO_TRACKS.length).toBeGreaterThanOrEqual(28);
-        // Room for the records under playlistMax, and a couple more.
-        expect(RESTAURANT_DAY_TRACKS.length + RESTAURANT_RADIO_TRACKS.length + RESTAURANT_RECORD_TRACKS.length)
-            .toBeLessThanOrEqual(R.run.playlistMax - 2);
+        // Room for the favorites and the records under playlistMax, and a couple more.
+        expect(
+            RESTAURANT_DAY_TRACKS.length +
+                RESTAURANT_RADIO_TRACKS.length +
+                RESTAURANT_FAVORITE_TRACKS.length +
+                RESTAURANT_RECORD_TRACKS.length,
+        ).toBeLessThanOrEqual(R.run.playlistMax - 2);
         expect(new Set(RESTAURANT_RADIO_TRACKS).size).toBe(RESTAURANT_RADIO_TRACKS.length);
         const shipped = new Set(AUDIO.assets.filter(a => a.kind === 'music').map(a => a.path));
         const elsewhere = [
@@ -284,6 +296,7 @@ describe('the restaurant rows (§16.1)', () => {
         const tracks = [
             ...RESTAURANT_DAY_TRACKS,
             ...RESTAURANT_RADIO_TRACKS,
+            ...RESTAURANT_FAVORITE_TRACKS,
             ...RESTAURANT_RETIRED_RADIO_TRACKS,
             ...RESTAURANT_RECORD_TRACKS,
             RESTAURANT_LOBBY_BGM,
@@ -301,5 +314,55 @@ describe('the restaurant rows (§16.1)', () => {
         const titleKeys = tracks.map(track => RADIO_TRACK_TITLE_KEYS[track]);
         expect(new Set(titleKeys).size).toBe(titleKeys.length);
         expect(radioTitleKey('nope')).toBe('story.restaurant.radio.track.unknown');
+    });
+});
+
+describe('the jukebox carries every favorite (owner 2026-11-28)', () => {
+    const shelf = (records: readonly string[] = []) => new Set(runPlaylist(records));
+
+    it('every favorite in the music catalog is on every run\'s playlist, which is the head chef\'s list', () => {
+        const favorites = favoriteTracks().map(track => track.id);
+        expect(favorites.length).toBeGreaterThanOrEqual(21);
+        const onEveryRun = shelf();
+        for (const id of favorites) {
+            expect(onEveryRun.has(id), id).toBe(true);
+            expect(isRadioTrack(id), id).toBe(true);
+        }
+    });
+
+    it('the favorites list is derived, not typed: exactly the favorites the rest of the dial lacks, in library order', () => {
+        const elsewhere = new Set([...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS, ...RESTAURANT_RECORD_TRACKS]);
+        expect(RESTAURANT_FAVORITE_TRACKS).toEqual(
+            MUSIC_CATALOG.filter(track => track.favorite && !elsewhere.has(track.id)).map(track => track.id),
+        );
+        expect(new Set(RESTAURANT_FAVORITE_TRACKS).size).toBe(RESTAURANT_FAVORITE_TRACKS.length);
+    });
+
+    it('a record is still earned: no favorite skips a record\'s quest', () => {
+        for (const record of RESTAURANT_RECORD_TRACKS) {
+            expect(RESTAURANT_FAVORITE_TRACKS, record).not.toContain(record);
+            expect(runPlaylist(), record).not.toContain(record);
+        }
+    });
+
+    it('a shelf track retired in the rework that is a favorite is back on the dial', () => {
+        const medley = 'explorers_of_sky/1-87-blizzard-island-rescue-team-medley';
+        expect(RESTAURANT_RETIRED_RADIO_TRACKS).not.toContain(medley);
+        expect(RESTAURANT_FAVORITE_TRACKS).toContain(medley);
+    });
+
+    it('every favorite is a shipped library file', () => {
+        const shipped = new Set(AUDIO.assets.filter(a => a.kind === 'music').map(a => a.path));
+        for (const id of RESTAURANT_FAVORITE_TRACKS) expect(shipped.has(musicTrackPath(id)), id).toBe(true);
+    });
+
+    it('a track the catalog retired is never on the dial and never played', () => {
+        const retired = MUSIC_CATALOG.filter(track => track.retired).map(track => track.id);
+        expect(retired.length).toBeGreaterThan(0);
+        const everything = shelf([...RESTAURANT_RECORD_TRACKS]);
+        for (const id of retired) {
+            expect(everything.has(id), id).toBe(false);
+            expect(isRadioTrack(id), id).toBe(false);
+        }
     });
 });

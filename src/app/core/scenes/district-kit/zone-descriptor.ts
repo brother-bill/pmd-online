@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { ZoneRegistryEntry } from '../../../shared/config/zones/zone-registry';
 import {
-    CANYON_BGM, CAVESTOP_BGM, CLIFF_BGM, FOREST_BGM,
+    CANYON_BGM, CAVESTOP_BGM, CLIFF_BGM, FIELD_BGM, FOREST_BGM,
     GARDEN_BGM, SNOW_BGM, SPRING_BGM,
 } from '../../../shared/config/music-registry';
 import type { DistrictDescriptor } from './district-descriptor';
@@ -18,7 +18,7 @@ export function zoneMusic(row: ZoneRegistryEntry): string {
     if (row.tags.some(tag => ['mountain', 'sky'].includes(tag))) return CLIFF_BGM;
     if (row.tags.includes('forest')) return FOREST_BGM;
     if (row.tags.includes('camp')) return GARDEN_BGM;
-    return 'blue_rescue_team/1-15-friend-area-field';
+    return FIELD_BGM;
 }
 
 /** Home zones reuse the same native painting and map at the same integer zoom. */
