@@ -1,5 +1,5 @@
 {
-"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set",
+"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used (docs/design/music-catalog.md)",
 "tracks": [
 {
 "n": 1,
@@ -14,9 +14,9 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: a title intro, not a dungeon floor (explore dropped)",
 "inGame": true
 },
 {
@@ -32,9 +32,9 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: the title screen, not a dungeon floor (explore dropped)",
 "inGame": true
 },
 {
@@ -104,9 +104,9 @@
 "vibe": "",
 "uses": [
 "reveal",
-"danger",
-"explore"
+"danger"
 ],
+"usesNote": "review: an alarm cue, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -161,9 +161,9 @@
 "vibe": "",
 "uses": [
 "triumph",
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: a clear jingle, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -218,9 +218,9 @@
 "uses": [
 "reveal",
 "sacred",
-"rest",
-"explore"
+"rest"
 ],
+"usesNote": "review: a dream, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -237,9 +237,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: the square is a town (explore dropped)",
 "inGame": true
 },
 {
@@ -247,7 +247,8 @@
 "id": "rescue_team_dx/1-14-pokemon-square-short-intro",
 "title": "Pokémon Square (Short Intro)",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 15,
@@ -262,9 +263,9 @@
 ],
 "vibe": "sudden panic",
 "uses": [
-"danger",
-"explore"
+"danger"
 ],
+"usesNote": "review: Monster House is an ambush, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -281,8 +282,10 @@
 ],
 "vibe": "silly shopkeeper",
 "uses": [
+"town",
 "rest"
 ],
+"usesNote": "review: a shop is a town (town added)",
 "inGame": true
 },
 {
@@ -298,9 +301,10 @@
 ],
 "vibe": "sudden conundrum",
 "uses": [
-"comedy",
-"explore"
+"danger",
+"comedy"
 ],
+"usesNote": "review: Stop! Thief! is a chase (danger added, explore dropped)",
 "inGame": false
 },
 {
@@ -317,9 +321,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: a dojo in town (explore dropped)",
 "inGame": false
 },
 {
@@ -440,10 +444,10 @@
 ],
 "vibe": "nice song +1",
 "uses": [
-"legendary",
 "town",
 "explore"
 ],
+"usesNote": "review: a friend area, not a legendary encounter (legendary dropped)",
 "inGame": false
 },
 {
@@ -500,9 +504,9 @@
 ],
 "vibe": "",
 "uses": [
-"boss",
-"legendary"
+"boss"
 ],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
 "inGame": true
 },
 {
@@ -540,10 +544,11 @@
 ],
 "vibe": "",
 "uses": [
-"farewell",
 "dread",
-"danger"
+"danger",
+"explore"
 ],
+"usesNote": "review: a spooky dungeon, not a farewell (farewell dropped, explore added)",
 "inGame": false
 },
 {
@@ -562,11 +567,11 @@
 ],
 "vibe": "Really concerning vibe, nice song +1",
 "uses": [
-"legendary",
 "reveal",
 "dread",
 "danger"
 ],
+"usesNote": "review: concerning, not a legendary (legendary dropped)",
 "inGame": false
 },
 {
@@ -584,10 +589,10 @@
 ],
 "vibe": "",
 "uses": [
-"farewell",
-"rest",
-"explore"
+"explore",
+"rest"
 ],
+"usesNote": "review: a dungeon, not a farewell (farewell dropped)",
 "inGame": false
 },
 {
@@ -625,8 +630,10 @@
 "vibe": "",
 "uses": [
 "reveal",
-"dread"
+"dread",
+"explore"
 ],
+"usesNote": "review: a dungeon summit (explore added)",
 "inGame": false
 },
 {
@@ -679,7 +686,12 @@
 "bittersweet"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"explore",
+"rest",
+"reveal"
+],
+"usesNote": "by hand: calm, mysterious travel music; a quiet climb or a reflective reveal",
 "inGame": false
 },
 {
@@ -731,7 +743,11 @@
 "mysterious"
 ],
 "vibe": "ambient sounds for large area of lava/fire on a mountain",
-"uses": [],
+"uses": [
+"danger",
+"explore"
+],
+"usesNote": "by hand: the owner's lava/fire mountain ambience",
 "inGame": false
 },
 {
@@ -976,11 +992,11 @@
 "vibe": "nice song +1 for dialogue",
 "uses": [
 "legendary",
-"farewell",
 "heartfelt",
 "reveal",
 "danger"
 ],
+"usesNote": "review: the owner's \"for dialogue\" (farewell dropped)",
 "inGame": false
 },
 {
@@ -1057,9 +1073,11 @@
 ],
 "vibe": "ambient windy sounds",
 "uses": [
+"legendary",
 "dread",
 "sacred"
 ],
+"usesNote": "review: Rayquaza's domain (legendary added)",
 "inGame": true
 },
 {
@@ -1096,10 +1114,10 @@
 ],
 "vibe": "post battle dialogue music",
 "uses": [
-"boss",
 "triumph",
 "reveal"
 ],
+"usesNote": "review: post-battle dialogue, not the fight (boss dropped)",
 "inGame": false
 },
 {
@@ -1157,8 +1175,10 @@
 ],
 "vibe": "",
 "uses": [
+"farewell",
 "heartfelt"
 ],
+"usesNote": "review: Parting (Farewell) (farewell added)",
 "inGame": false
 },
 {
@@ -1214,8 +1234,10 @@
 ],
 "vibe": "",
 "uses": [
+"heartfelt",
 "sacred"
 ],
+"usesNote": "review: a reunion (heartfelt added)",
 "inGame": false
 },
 {
@@ -1270,7 +1292,11 @@
 "lonely"
 ],
 "vibe": "windy ambient music",
-"uses": [],
+"uses": [
+"rest",
+"explore"
+],
+"usesNote": "by hand: windy, lonely calm; the snow camp's bed",
 "inGame": true
 },
 {
@@ -1342,7 +1368,12 @@
 "calm"
 ],
 "vibe": "twinkle, windy ambience",
-"uses": [],
+"uses": [
+"night",
+"reveal",
+"rest"
+],
+"usesNote": "by hand: twinkling, windy island ambience reads as a night sky",
 "inGame": true
 },
 {
@@ -1362,8 +1393,10 @@
 "uses": [
 "dread",
 "danger",
-"explore"
+"explore",
+"sea"
 ],
+"usesNote": "review: Stormy Sea (sea added)",
 "inGame": false
 },
 {
@@ -1380,9 +1413,9 @@
 ],
 "vibe": "nice song +1",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -1554,7 +1587,11 @@
 "mysterious"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"reveal",
+"comedy"
+],
+"usesNote": "by hand: the title's head-scratching moment, calm and mysterious",
 "inGame": false
 },
 {
@@ -1573,9 +1610,9 @@
 "vibe": "",
 "uses": [
 "triumph",
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon medley, not a town (town dropped)",
 "inGame": true
 },
 {
@@ -1742,7 +1779,10 @@
 "calm"
 ],
 "vibe": "menu music",
-"uses": [],
+"uses": [
+"rest"
+],
+"usesNote": "by hand: menu music, calm",
 "inGame": false
 },
 {
@@ -1778,8 +1818,10 @@
 "uses": [
 "heartfelt",
 "reveal",
-"rest"
+"rest",
+"sea"
 ],
+"usesNote": "review: a beach at dusk (sea added)",
 "inGame": true
 },
 {
@@ -1796,9 +1838,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": true
 },
 {
@@ -1853,9 +1895,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: the guild is a town (explore dropped)",
 "inGame": true
 },
 {
@@ -1870,10 +1912,10 @@
 ],
 "vibe": "play this silly song for a certain character that appears a lot in the story",
 "uses": [
-"reveal",
 "town",
 "comedy"
 ],
+"usesNote": "review: the owner's silly recurring character theme (reveal dropped)",
 "inGame": true
 },
 {
@@ -1910,9 +1952,9 @@
 ],
 "vibe": "nice background ambience for a guild",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: the owner's guild ambience (explore dropped)",
 "inGame": true
 },
 {
@@ -1945,8 +1987,10 @@
 "vibe": "",
 "uses": [
 "triumph",
-"town"
+"town",
+"festival"
 ],
+"usesNote": "review: a celebration (festival added)",
 "inGame": true
 },
 {
@@ -1962,8 +2006,9 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"town"
 ],
+"usesNote": "review: Treasure Town is a town (explore swapped for town)",
 "inGame": true
 },
 {
@@ -1980,9 +2025,10 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"town"
+"heartfelt",
+"triumph"
 ],
+"usesNote": "review: Heartwarming (heartfelt added, town dropped)",
 "inGame": true
 },
 {
@@ -2018,9 +2064,9 @@
 ],
 "vibe": "sudden emergency, great song to time/cut other music with",
 "uses": [
-"danger",
-"explore"
+"danger"
 ],
+"usesNote": "review: the owner's sudden emergency, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -2056,9 +2102,9 @@
 ],
 "vibe": "",
 "uses": [
-"boss",
-"legendary"
+"boss"
 ],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
 "inGame": true
 },
 {
@@ -2162,9 +2208,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: a shop is a town (explore dropped)",
 "inGame": true
 },
 {
@@ -2194,7 +2240,11 @@
 "playful"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"town",
+"rest"
+],
+"usesNote": "by hand: the café's own calm, playful theme",
 "inGame": true
 },
 {
@@ -2207,7 +2257,12 @@
 "playful"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"festival",
+"comedy",
+"town"
+],
+"usesNote": "by hand: a playful dance",
 "inGame": true
 },
 {
@@ -2223,9 +2278,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": true
 },
 {
@@ -2241,8 +2296,10 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"explore",
+"sea"
 ],
+"usesNote": "review: a coast (sea added)",
 "inGame": true
 },
 {
@@ -2276,9 +2333,9 @@
 ],
 "vibe": "",
 "uses": [
-"legendary",
 "explore"
 ],
+"usesNote": "review: a mountain dungeon, not a legendary (legendary dropped)",
 "inGame": true
 },
 {
@@ -2312,8 +2369,10 @@
 ],
 "vibe": "",
 "uses": [
-"reveal"
+"reveal",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": true
 },
 {
@@ -2328,8 +2387,10 @@
 ],
 "vibe": "",
 "uses": [
-"reveal"
+"reveal",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -2396,8 +2457,10 @@
 ],
 "vibe": "evil scheming music",
 "uses": [
-"danger"
+"danger",
+"dread"
 ],
+"usesNote": "review: the owner's evil scheming music (dread added)",
 "inGame": false
 },
 {
@@ -2451,8 +2514,10 @@
 "vibe": "",
 "uses": [
 "reveal",
-"dread"
+"dread",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -2502,7 +2567,12 @@
 "hopeful"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"rest",
+"heartfelt",
+"night"
+],
+"usesNote": "by hand: cheerful, calm, hopeful; the end of a day",
 "inGame": true
 },
 {
@@ -2561,10 +2631,10 @@
 ],
 "vibe": "",
 "uses": [
-"legendary",
 "danger",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a legendary (legendary dropped)",
 "inGame": false
 },
 {
@@ -2602,9 +2672,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -2825,8 +2895,10 @@
 ],
 "vibe": "really nice song +1, a tragedy in the works, a dramatic sacrifice or farewell",
 "uses": [
-"legendary"
+"legendary",
+"farewell"
 ],
+"usesNote": "review: the owner's dramatic sacrifice or farewell (farewell added)",
 "inGame": true
 },
 {
@@ -2883,8 +2955,10 @@
 "vibe": "",
 "uses": [
 "reveal",
-"dread"
+"dread",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -2978,9 +3052,9 @@
 ],
 "vibe": "nice song +1, a final farewell, use sparingly, in hard hitting emotional moments",
 "uses": [
-"farewell",
-"rest"
+"farewell"
 ],
+"usesNote": "review: the owner's final farewell, used sparingly (rest dropped)",
 "inGame": true
 },
 {
@@ -3090,9 +3164,9 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: the ending, not a floor (explore dropped)",
 "inGame": true
 },
 {
@@ -3165,9 +3239,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: a village is a town (explore dropped)",
 "inGame": true
 },
 {
@@ -3184,9 +3258,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -3240,9 +3314,10 @@
 "vibe": "",
 "uses": [
 "rest",
-"town",
-"explore"
+"explore",
+"sea"
 ],
+"usesNote": "review: a dungeon coast, not a town (town dropped, sea added)",
 "inGame": false
 },
 {
@@ -3262,9 +3337,9 @@
 "vibe": "",
 "uses": [
 "rest",
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -3317,8 +3392,10 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"explore",
+"sea"
 ],
+"usesNote": "review: Surrounded Sea (sea added)",
 "inGame": false
 },
 {
@@ -3335,8 +3412,10 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"explore",
+"sea"
 ],
+"usesNote": "review: Miracle Sea (sea added)",
 "inGame": true
 },
 {
@@ -3425,7 +3504,11 @@
 "calm"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"dread",
+"reveal"
+],
+"usesNote": "by hand: eerie calm; a nightmare is dread, not a night",
 "inGame": false
 },
 {
@@ -3539,9 +3622,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon theme, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -3573,8 +3656,10 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"town",
+"sea"
 ],
+"usesNote": "review: a harbor (the Landing's bed), not a floor",
 "inGame": true
 },
 {
@@ -3645,9 +3730,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": false
 },
 {
@@ -3664,9 +3749,9 @@
 ],
 "vibe": "",
 "uses": [
-"town",
 "explore"
 ],
+"usesNote": "review: a dungeon, not a town (town dropped)",
 "inGame": true
 },
 {
@@ -3753,8 +3838,10 @@
 "vibe": "",
 "uses": [
 "reveal",
-"dread"
+"dread",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -3774,9 +3861,9 @@
 "vibe": "",
 "uses": [
 "farewell",
-"reveal",
-"rest"
+"reveal"
 ],
+"usesNote": "review: a shock, not a rest (rest dropped)",
 "inGame": false
 },
 {
@@ -3935,8 +4022,10 @@
 ],
 "vibe": "",
 "uses": [
-"reveal"
+"reveal",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -3951,8 +4040,10 @@
 ],
 "vibe": "",
 "uses": [
-"reveal"
+"reveal",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -3970,9 +4061,9 @@
 "vibe": "good as a recurring theme for a group of pokemon",
 "uses": [
 "triumph",
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: the owner's recurring team theme, not a floor (explore dropped)",
 "inGame": true
 },
 {
@@ -4100,8 +4191,10 @@
 ],
 "vibe": "",
 "uses": [
-"reveal"
+"reveal",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": true
 },
 {
@@ -4329,9 +4422,9 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: a title theme, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -4348,9 +4441,9 @@
 ],
 "vibe": "",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: a title theme, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -4387,9 +4480,9 @@
 "vibe": "a remix on a recurring team's theme",
 "uses": [
 "triumph",
-"town",
-"explore"
+"town"
 ],
+"usesNote": "review: the owner's recurring team theme, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -4420,7 +4513,11 @@
 "dramatic"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"triumph",
+"town"
+],
+"usesNote": "by hand: the loop of Team Charm's theme (#213 has triumph, town)",
 "inGame": false
 },
 {
@@ -4437,9 +4534,9 @@
 ],
 "vibe": "an old school 8bit remix of the title intro theme",
 "uses": [
-"triumph",
-"explore"
+"triumph"
 ],
+"usesNote": "review: a title intro, not a floor (explore dropped)",
 "inGame": false
 },
 {
@@ -4456,8 +4553,9 @@
 ],
 "vibe": "an old school 8bit remix of the title screen theme",
 "uses": [
-"explore"
+"triumph"
 ],
+"usesNote": "review: a title screen, not a floor (explore swapped for triumph)",
 "inGame": false
 },
 {
@@ -4517,13 +4615,18 @@
 "id": "blue_rescue_team/1-6-there-s-trouble",
 "title": "There's Trouble!",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 244,
 "id": "blue_rescue_team/1-7-tiny-woods",
 "title": "Tiny Woods",
 "described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #7 'Tiny Woods'",
 "inGame": true
 },
 {
@@ -4537,7 +4640,11 @@
 "mysterious"
 ],
 "vibe": "",
-"uses": [],
+"uses": [
+"reveal",
+"dread"
+],
+"usesNote": "by hand: as its DX arrangements #84-86",
 "inGame": false
 },
 {
@@ -4552,14 +4659,16 @@
 "id": "blue_rescue_team/1-10-rescue-team-base",
 "title": "Rescue Team Base",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 248,
 "id": "blue_rescue_team/1-11-insert-title",
 "title": "Insert Title",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 249,
@@ -4600,6 +4709,10 @@
 "id": "blue_rescue_team/1-14-pokemon-square",
 "title": "Pokémon Square",
 "described": false,
+"uses": [
+"town"
+],
+"usesNote": "twin: the uses of #13 'Pokémon Square'",
 "inGame": true
 },
 {
@@ -4607,6 +4720,11 @@
 "id": "blue_rescue_team/1-15-friend-area-field",
 "title": "Friend Area - Field",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #20 'Friend Area - Field'",
 "inGame": true
 },
 {
@@ -4614,6 +4732,11 @@
 "id": "blue_rescue_team/1-16-friend-area-steppe",
 "title": "Friend Area - Steppe",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #21 'Friend Area - Steppe'",
 "inGame": true
 },
 {
@@ -4621,6 +4744,11 @@
 "id": "blue_rescue_team/1-17-friend-area-forest",
 "title": "Friend Area - Forest",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #22 'Friend Area - Forest'",
 "inGame": true
 },
 {
@@ -4628,6 +4756,10 @@
 "id": "blue_rescue_team/1-18-friend-area-wilds",
 "title": "Friend Area - Wilds",
 "described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #23 'Friend Area - Wilds'",
 "inGame": true
 },
 {
@@ -4635,6 +4767,11 @@
 "id": "blue_rescue_team/1-19-friend-area-swamp",
 "title": "Friend Area - Swamp",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #24 'Friend Area - Swamp'",
 "inGame": true
 },
 {
@@ -4642,6 +4779,11 @@
 "id": "blue_rescue_team/1-20-friend-area-pond",
 "title": "Friend Area - Pond",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #25 'Friend Area - Pond'",
 "inGame": true
 },
 {
@@ -4649,7 +4791,8 @@
 "id": "blue_rescue_team/1-21-mt-steel",
 "title": "Mt. Steel",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 259,
@@ -4665,9 +4808,9 @@
 ],
 "vibe": "",
 "uses": [
-"boss",
-"legendary"
+"boss"
 ],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
 "inGame": false
 },
 {
@@ -4675,6 +4818,11 @@
 "id": "blue_rescue_team/1-23-friend-area-lab",
 "title": "Friend Area - Lab",
 "described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #28 'Friend Area - Lab'",
 "inGame": true
 },
 {
@@ -4689,8 +4837,9 @@
 ],
 "vibe": "",
 "uses": [
-"explore"
+"town"
 ],
+"usesNote": "review: a dojo in town (explore swapped for town)",
 "inGame": true
 },
 {
@@ -4707,8 +4856,10 @@
 "vibe": "",
 "uses": [
 "reveal",
-"dread"
+"dread",
+"explore"
 ],
+"usesNote": "review: a dungeon floor (explore added)",
 "inGame": false
 },
 {
@@ -4732,7 +4883,8 @@
 "id": "blue_rescue_team/1-27-silent-chasm",
 "title": "Silent Chasm",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 265,
@@ -4760,7 +4912,8 @@
 "id": "blue_rescue_team/1-29-mt-thunder-peak",
 "title": "Mt. Thunder Peak",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 267,
@@ -4787,7 +4940,8 @@
 "id": "blue_rescue_team/1-31-the-legend-of-ninetales",
 "title": "The Legend of Ninetales",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 269,
@@ -4815,7 +4969,8 @@
 "id": "blue_rescue_team/1-33-lapis-cave",
 "title": "Lapis Cave",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 271,
@@ -4867,8 +5022,9 @@
 "vibe": "",
 "uses": [
 "danger",
-"explore"
+"comedy"
 ],
+"usesNote": "review: Stop! Thief! is a chase (as #17; explore dropped)",
 "inGame": false
 },
 {
@@ -4876,7 +5032,8 @@
 "id": "blue_rescue_team/1-37-mt-blaze-peak",
 "title": "Mt. Blaze Peak",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 275,
@@ -4922,28 +5079,32 @@
 "id": "blue_rescue_team/1-40-frosty-grotto",
 "title": "Frosty Grotto",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 278,
 "id": "blue_rescue_team/1-41-benevolent-spirit",
 "title": "Benevolent Spirit",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 279,
 "id": "blue_rescue_team/1-42-mt-freeze",
 "title": "Mt. Freeze",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 280,
 "id": "blue_rescue_team/1-43-mt-freeze-peak",
 "title": "Mt. Freeze Peak",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 281,
@@ -4977,8 +5138,10 @@
 ],
 "vibe": "",
 "uses": [
+"danger",
 "boss"
 ],
+"usesNote": "review: Monster House is an ambush (danger added)",
 "inGame": false
 },
 {
@@ -4986,7 +5149,8 @@
 "id": "blue_rescue_team/1-46-magma-cavern-pit",
 "title": "Magma Cavern Pit",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 284,
@@ -5033,13 +5197,19 @@
 "id": "blue_rescue_team/1-49-sky-tower-summit",
 "title": "Sky Tower Summit",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 287,
 "id": "blue_rescue_team/1-50-defy-the-legends-versus-legendary",
 "title": "Defy the Legends (Versus Legendary)",
 "described": false,
+"uses": [
+"boss",
+"legendary"
+],
+"usesNote": "twin: the uses of #56 'Defy the Legends (Versus Legendary)' and #180 'Defy the Legends (Versus Legendary)'",
 "inGame": true
 },
 {
@@ -5047,7 +5217,8 @@
 "id": "blue_rescue_team/1-51-aftermath",
 "title": "Aftermath",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 289,
@@ -5082,9 +5253,10 @@
 ],
 "vibe": "",
 "uses": [
-"legendary",
-"triumph"
+"triumph",
+"heartfelt"
 ],
+"usesNote": "review: the credits, not a legendary (legendary dropped)",
 "inGame": false
 },
 {
@@ -5092,6 +5264,12 @@
 "id": "blue_rescue_team/1-54-time-of-reunion",
 "title": "Time of Reunion",
 "described": false,
+"uses": [
+"heartfelt",
+"sacred",
+"triumph"
+],
+"usesNote": "twin: the uses of #63 'Time of Reunion 1' and #64 'Time of Reunion 2' (DX splits this one track in two)",
 "inGame": true
 },
 {
@@ -5099,6 +5277,12 @@
 "id": "blue_rescue_team/1-55-friend-area-oceanic",
 "title": "Friend Area - Oceanic",
 "described": false,
+"uses": [
+"sacred",
+"rest",
+"explore"
+],
+"usesNote": "twin: the uses of #65 'Friend Area - Oceanic'",
 "inGame": true
 },
 {
@@ -5106,6 +5290,11 @@
 "id": "blue_rescue_team/1-56-friend-area-caves",
 "title": "Friend Area - Caves",
 "described": false,
+"uses": [
+"danger",
+"explore"
+],
+"usesNote": "twin: the uses of #67 'Friend Area - Caves'",
 "inGame": true
 },
 {
@@ -5113,13 +5302,18 @@
 "id": "blue_rescue_team/1-57-stormy-sea",
 "title": "Stormy Sea",
 "described": false,
-"inGame": false
+"inGame": false,
+"retired": true
 },
 {
 "n": 295,
 "id": "blue_rescue_team/1-58-buried-relic",
 "title": "Buried Relic",
 "described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #72 'Buried Relic'",
 "inGame": true
 },
 {
@@ -5134,8 +5328,10 @@
 ],
 "vibe": "",
 "uses": [
-"town"
+"town",
+"comedy"
 ],
+"usesNote": "review: Goofy (comedy added)",
 "inGame": true
 },
 {

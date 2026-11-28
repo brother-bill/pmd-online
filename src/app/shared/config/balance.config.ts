@@ -1414,6 +1414,21 @@ export const BALANCE = {
         fadeOutMs: 1_200,
     },
 
+    /**
+     * The music catalog's picker (`pickTrack` in `music-catalog.ts`,
+     * docs/design/music-catalog.md): how much likelier a track the owner
+     * marked a favorite is than any other track of the same use, and how many
+     * of the most recently played tracks it skips while the use has others.
+     */
+    musicPick: {
+        /** A favorite's weight in a use's draw (owner 2026-11-28: favorites play "more often"). */
+        favoriteWeight: 3,
+        /** Every other track's weight. */
+        otherWeight: 1,
+        /** The last this-many played tracks are skipped while the use has another; the very last always is. */
+        recentWindow: 3,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -5963,13 +5978,16 @@ export const BALANCE = {
             /**
              * Tracks a run's radio playlist may carry, and the bound every
              * peer's parser holds a playlist to: the ten day tracks, the
-             * radio's own shelf (24) and the earned records (4) make 38
-             * (`radio-track.spec.ts` holds that under this). A fixed number
-             * with room to spare, not the sum: a peer rejects a whole run
-             * setup or snapshot whose playlist is longer than ITS bound, so
-             * every change here is a wire change for mixed-version parties.
+             * radio's own shelf (32), the owner's favorites not already on
+             * it (16) and the earned records (4) make 62 (`radio-track.spec.ts`
+             * holds that under this). A fixed number with room to spare, not
+             * the sum: a peer rejects a whole run setup or snapshot whose
+             * playlist is longer than ITS bound, so every change here is a
+             * wire change for mixed-version parties. Raised from 48 on
+             * 2026-11-28 for the favorites (a build before it cannot join a
+             * run a newer host starts until it updates).
              */
-            playlistMax: 48,
+            playlistMax: 72,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
              * game days, if you never start or join another run first (§16.4).
