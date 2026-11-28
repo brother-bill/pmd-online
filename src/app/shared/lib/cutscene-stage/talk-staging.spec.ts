@@ -203,6 +203,52 @@ describe('talk staging (owner R2: speakers face each other)', () => {
     });
 });
 
+describe('talk staging hands persistent bodies back', () => {
+    it('turns a body back to the facing the scene gave it, a walk included', () => {
+        const hero = body('Pikachu', 100, 100, { who: 'hero', persistent: true });
+        const partner = body('Eevee', 130, 100, { persistent: true });
+        const boss = body('Lugia', 100, 20);
+        const { talk, say } = rig([hero, partner, boss]);
+        talk.step();
+        // The walk-in turns both up the arena: the scene's facing, not a script's turn.
+        hero.moving = partner.moving = true;
+        hero.dir = partner.dir = 'up';
+        talk.step();
+        hero.moving = partner.moving = false;
+        say(PARTNER);
+        expect(hero.dir).toBe('right');
+        expect(partner.dir).toBe('left');
+        talk.end();
+        expect(hero.dir).toBe('up');
+        expect(partner.dir).toBe('up');
+    });
+
+    it('leaves a body the scene turned after talk staging did', () => {
+        const hero = body('Pikachu', 100, 100, { who: 'hero', persistent: true });
+        const partner = body('Eevee', 130, 100);
+        const { talk, say } = rig([hero, partner]);
+        say(PARTNER);
+        expect(hero.dir).toBe('right');
+        hero.scriptFace('down');
+        talk.step();
+        talk.end();
+        expect(hero.dir).toBe('down');
+    });
+
+    it('never touches a body that is not persistent, nor one talk staging did not turn', () => {
+        const hero = body('Pikachu', 100, 100, { who: 'hero', persistent: true });
+        const partner = body('Eevee', 130, 100);
+        const { talk, say } = rig([hero, partner]);
+        hero.dir = 'left';
+        talk.step();
+        say({ species: 'Lugia' });
+        talk.end();
+        expect(hero.dir).toBe('left');
+        say(PARTNER);
+        expect(partner.dir).toBe('down');
+    });
+});
+
 describe('talk staging matches', () => {
     it('reads who, then species, then dex number', () => {
         const a = body('Bidoof', 0, 0, { who: 'nib' });

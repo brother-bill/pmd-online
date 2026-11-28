@@ -59,9 +59,11 @@ export interface TalkBody {
     /** How many times the script has turned it, for a body that counts (`StageActor`). */
     scriptTurns?(): number;
     /**
-     * A body that outlives the scene (a station keeper): turned back to the
-     * way it faced before talk staging first turned it, at `end()`, unless
-     * the script turned it since.
+     * A body that outlives the scene: a station keeper, or a dungeon's hero
+     * and Partner, whose facing the fight after the scene starts from. At
+     * `end()` it is turned back to the facing the scene itself last gave it
+     * (as first listed, or after the scene's own turn or walk), unless the
+     * scene turned it after talk staging did.
      */
     readonly persistent?: boolean;
 }
@@ -93,9 +95,14 @@ interface Seen {
     stamp: number | string;
     /** The script turned it since talk staging last did. */
     held: boolean;
-    /** The facing before talk staging first turned it (persistent bodies). */
-    rest?: Direction8;
-    /** The facing talk staging last left it in. */
+    /** Its facing when last watched (or as talk staging left it). */
+    facing: Direction8;
+    /**
+     * The facing the scene itself last gave it: as first listed, or after
+     * the scene's own turn or walk. What a persistent body goes back to.
+     */
+    rest: Direction8;
+    /** The facing talk staging last left it in, until the scene turns it again. */
     turned?: Direction8;
 }
 
@@ -176,8 +183,8 @@ export class TalkStaging {
         this.ended = true;
         for (const body of this.host.bodies()) {
             const seen = this.seen.get(body.ref);
-            if (!body.persistent || !seen?.rest || seen.turned === undefined) continue;
-            if (body.facing() !== seen.turned) continue;
+            if (!body.persistent || !seen || seen.turned === undefined) continue;
+            if (body.facing() !== seen.turned || seen.rest === seen.turned) continue;
             body.turn(seen.rest);
         }
         this.seen.clear();
@@ -192,12 +199,20 @@ export class TalkStaging {
         for (const body of bodies) {
             listed.add(body.ref);
             const stamp = this.stamp(body);
+            const facing = body.facing();
             const seen = this.seen.get(body.ref);
             if (!seen) {
                 // A body that counts its turns starts from none; any other
                 // starts from however it stands when first listed.
-                this.seen.set(body.ref, { stamp, held: body.scriptTurns ? stamp !== 0 : false });
+                this.seen.set(body.ref, { stamp, held: body.scriptTurns ? stamp !== 0 : false, facing, rest: facing });
                 continue;
+            }
+            if (facing !== seen.facing) {
+                // The scene turned or walked it: that facing is the scene's
+                // own, and the one a persistent body goes back to.
+                seen.facing = facing;
+                seen.rest = facing;
+                seen.turned = undefined;
             }
             if (stamp === seen.stamp) continue;
             seen.stamp = stamp;
@@ -241,9 +256,8 @@ export class TalkStaging {
         if (!from || !to) return;
         const direction = directionToward(from, to);
         if (!direction) return;
-        if (body.persistent && seen.rest === undefined) seen.rest = body.facing();
         body.turn(direction);
-        seen.turned = body.facing();
+        seen.turned = seen.facing = body.facing();
         seen.stamp = this.stamp(body);
     }
 }

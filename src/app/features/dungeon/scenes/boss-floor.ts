@@ -1141,6 +1141,8 @@ export class BossFloor {
                 facing: () => player.direction,
                 turn: direction => player.face(direction),
                 busy: () => scene.tweens.isTweening(player.sprite!),
+                // The fight starts from the hero's facing: hand it back as the scene left it.
+                persistent: true,
             }));
         }
         const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
@@ -1157,6 +1159,7 @@ export class BossFloor {
                 facing: () => ally.direction,
                 turn: direction => ally.cinematicFace(direction),
                 busy: () => scene.tweens.isTweening(allyAt),
+                persistent: true,
             });
         }
         const lone = this.bossScene?.lone;
@@ -1382,6 +1385,10 @@ export class BossFloor {
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
                 if (active()) {
+                    // The talk is over: the hero and the Partner face the way
+                    // the scene left them, so the fight does not start with
+                    // the hero turned to whoever spoke last.
+                    this.bossScene?.talk.end();
                     this.host.cutsceneStage?.destroyAll();
                     this.bossStandIns = [];
                     this.host.resyncPlayerGrid(gridFrom);
