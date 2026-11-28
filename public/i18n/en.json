@@ -2196,6 +2196,47 @@
                 },
                 "board": {
                     "1": "The board! Jobs! US! Come on, I saw one about apples!"
+                },
+                "tour": {
+                    "ask": "Before the forms: you're new in town. Shall I show you around on the way up to the guild? It isn't far. I will try not to shout.",
+                    "ask-opt": {
+                        "tour": "Show us the town",
+                        "skip": "Straight to the guild"
+                    },
+                    "skip": {
+                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is up the north road, through the tree-hut door."
+                    },
+                    "inside": "Go on in. Sentret has your forms. I will be along in a moment: I have to come in PROPERLY.",
+                    "square": {
+                        "intro": "This is the square. Everything a team needs before it goes out, and everything it needs when it comes home.",
+                        "shop": "The Kecleon brothers' shop. Seeds, Orbs, Berries, and two brothers who will each tell you the other one is the shy one.",
+                        "bank": "Persian's bank. Money kept there stays there, even if you faint in a dungeon. Fainting is much less embarrassing with savings.",
+                        "board": "The job board. Pokémon who need help post here. Every notice is a name someone wants kept lit.",
+                        "gate": "And the dungeon gate. The work is out there. Come back through it, too. That part matters most.",
+                        "north": "Now, NORTH!! The Guild Grounds are up that road. …I said I would TRY.",
+                        "partner": "A whole town, and we get to be part of it! Come on, come on!"
+                    },
+                    "grounds": {
+                        "intro": "The Guild Grounds! Where members train, eat, play, and sometimes nap on the lawn. Napping is not in the oath. It is not against it, either.",
+                        "cafe": {
+                            "open": "Spinda's Café. Spinda cooks, members eat, and sometimes members cook while Spinda watches from a safe distance.",
+                            "soon": "That will be Spinda's Café, once the town remembers it. Spinda is practicing already. The smell is… getting better."
+                        },
+                        "dojo": {
+                            "open": "Marowak's dojo. Pick a sparring partner and have it out on the mat. Marowak keeps the mat swept, and keeps the score.",
+                            "soon": "Marowak's dojo. Its doors stay shut until a team has proved itself out in the dungeons. You will get there."
+                        },
+                        "colosseum": {
+                            "open": "Marowak's Colosseum! Bouts in front of a crowd. Hitmonchan calls the gates. Loudly. Even louder than me.",
+                            "soon": "Marowak's Colosseum belongs on that lawn: bouts in front of a crowd, once his dojo opens its doors to you."
+                        },
+                        "yard": {
+                            "open": "The Play Yard. Games, tables, and Munchlax, who is not a game but wins at all of them.",
+                            "soon": "The Play Yard goes there, when the town is ready for it. Games and tables. Bring snacks. Somebody always wants them."
+                        },
+                        "hall": "And THERE is the guild! The tree-hut. It is bigger inside than it looks. Most things are, with enough lamps.",
+                        "partner": "That's it? That's the guild? …That's the GUILD!"
+                    }
                 }
             },
             "bell": {

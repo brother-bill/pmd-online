@@ -2226,9 +2226,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.nearestTarget = nearest?.key ?? null;
         // A player card up hides the prompt: it would draw under the card's
-        // text (owner 2026-11-20, '[E] Milotic' behind the card). What is in
-        // reach is still worked out, so it comes back the frame the card goes.
-        if (nearest && !this.playerCard.isOpen()) {
+        // text (owner 2026-11-20, '[E] Milotic' behind the card). So does a
+        // cutscene, which owns input: its cast can stand where the walker
+        // arrived, and the hall's induction (R84) played under "[E] To Guild
+        // Grounds" because the team comes in on the door. What is in reach
+        // is still worked out, so it comes back the frame either goes (and
+        // a screen reader hears the way out then, not over the scene).
+        if (nearest && !this.playerCard.isOpen() && !this.cutsceneActive) {
             this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
             this.interactPrompt.setText(this.interactionPrompt(this.walkUpLabel(nearest.key))).setVisible(true);
         } else {

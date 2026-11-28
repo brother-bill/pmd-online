@@ -907,6 +907,47 @@
                 },
                 "board": {
                     "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!"
+                },
+                "tour": {
+                    "ask": "Antes de los formularios: sois nuevos en el pueblo. ¿Os enseño los alrededores de camino al gremio? No está lejos. Intentaré no gritar.",
+                    "ask-opt": {
+                        "tour": "Enséñanos el pueblo",
+                        "skip": "Directos al gremio"
+                    },
+                    "skip": {
+                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está subiendo por el camino del norte, tras la puerta de la casa del árbol."
+                    },
+                    "inside": "Pasad. Sentret tiene vuestros formularios. Yo iré enseguida: tengo que entrar COMO ES DEBIDO.",
+                    "square": {
+                        "intro": "Esta es la plaza. Todo lo que un equipo necesita antes de salir, y todo lo que necesita al volver a casa.",
+                        "shop": "La tienda de los hermanos Kecleon. Semillas, orbes, bayas, y dos hermanos que os dirán, cada uno, que el tímido es el otro.",
+                        "bank": "El banco de Persian. El dinero que guardáis allí se queda allí, aunque os desmayéis en una mazmorra. Desmayarse da mucha menos vergüenza con ahorros.",
+                        "board": "El tablón de trabajos. Aquí publican los Pokémon que necesitan ayuda. Cada aviso es un nombre que alguien quiere mantener encendido.",
+                        "gate": "Y la puerta de las mazmorras. El trabajo está ahí fuera. Y volved por ella, también. Esa es la parte más importante.",
+                        "north": "¡¡Y ahora, al NORTE!! Los Terrenos del Gremio están subiendo por ese camino. …Dije que lo INTENTARÍA.",
+                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!"
+                    },
+                    "grounds": {
+                        "intro": "¡Los Terrenos del Gremio! Donde los miembros entrenan, comen, juegan y a veces echan la siesta en el césped. La siesta no está en el juramento. Tampoco está en contra.",
+                        "cafe": {
+                            "open": "El Café de Spinda. Spinda cocina, los miembros comen, y a veces los miembros cocinan mientras Spinda mira desde una distancia prudente.",
+                            "soon": "Ahí estará el Café de Spinda, cuando el pueblo lo recuerde. Spinda ya está practicando. El olor… va mejorando."
+                        },
+                        "dojo": {
+                            "open": "El dojo de Marowak. Elegid un rival de entrenamiento y medíos en el tatami. Marowak mantiene el tatami barrido, y lleva la cuenta.",
+                            "soon": "El dojo de Marowak. Sus puertas siguen cerradas hasta que un equipo demuestre lo que vale en las mazmorras. Llegaréis."
+                        },
+                        "colosseum": {
+                            "open": "¡El Coliseo de Marowak! Combates ante el público. Hitmonchan anuncia las puertas. A gritos. Aún más alto que yo.",
+                            "soon": "El Coliseo de Marowak tiene su sitio en ese césped: combates ante el público, cuando su dojo os abra las puertas."
+                        },
+                        "yard": {
+                            "open": "El Patio de juegos. Juegos, mesas y Munchlax, que no es un juego pero los gana todos.",
+                            "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
+                        },
+                        "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
+                        "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                    }
                 }
             },
             "bell": {

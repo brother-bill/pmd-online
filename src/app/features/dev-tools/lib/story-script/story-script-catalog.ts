@@ -58,6 +58,13 @@ import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
+import {
+    GROUNDS_TOUR_STOPS,
+    GUILD_TOUR_CHOICE,
+    SQUARE_TOUR_STOPS,
+    groundsStopLine,
+    type GroundsTourPlace,
+} from '../../../town/scenes/district/guild-tour-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
@@ -288,6 +295,22 @@ const choice = (
     ...(speaker ? { speaker } : {}),
     options: Object.entries(options).map(([id, replies]) => ({ id, key: optionLabelKey(promptKey, id), replies })),
 });
+
+/** The square's tour stops (station keys), as the Script tab names them. */
+const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
+    shop: 'Kecleon shop',
+    bank: "Persian's bank",
+    board: 'job board',
+    gate: 'dungeon gate',
+};
+
+/** The Guild Grounds' tour stops, as the Script tab names them. */
+const GROUNDS_TOUR_PLACE_NAMES: Readonly<Record<GroundsTourPlace, string>> = {
+    cafe: "Spinda's Café",
+    dojo: "Marowak's dojo",
+    colosseum: 'Colosseum',
+    yard: 'Play Yard',
+};
 
 /** 'lightning-field' → 'Lightning Field'. */
 function dungeonName(id: string): string {
@@ -781,9 +804,38 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: 'The guild hall, from the guild desk in the square (guild-induction-cutscene.ts).',
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
             beatId: 'act1.guild-induction',
             entries: [
+                stage('At his desk in the square, Ampharos offers to show the team around on the way to the guild.'),
+                choice(GUILD_TOUR_CHOICE.id, GUILD_TOUR_CHOICE.prompt, {
+                    tour: [
+                        as('Ampharos')('story.act1.guild.tour.square.intro'),
+                        ...SQUARE_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${SQUARE_TOUR_STOP_NAMES[stop.station] ?? stop.station}.`),
+                            as('Ampharos')(stop.line),
+                        ]),
+                        stage('The camera goes to the north road.'),
+                        as('Ampharos')('story.act1.guild.tour.square.north'),
+                        partner('story.act1.guild.tour.square.partner'),
+                        stage('The square fades; the Guild Grounds come up at the south gate.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.intro'),
+                        ...GROUNDS_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]}.`),
+                            when(
+                                `the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]} is open`,
+                                [as('Ampharos')(groundsStopLine(stop.place, true))],
+                                [as('Ampharos')(groundsStopLine(stop.place, false))],
+                            ),
+                        ]),
+                        stage('The camera goes to the tree-hut door.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.hall'),
+                        partner('story.act1.guild.tour.grounds.partner'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
+                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                }, 'Ampharos'),
+                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
