@@ -1,5 +1,3 @@
-import type { BackdropPoint } from './story-staging';
-
 /**
  * Where Team Alakazam's last two sit on the summit of Vast Ice Mountain, on
  * the `sky-of-wells` painting (painting px, each body's middle on the light
@@ -16,9 +14,13 @@ import type { BackdropPoint } from './story-staging';
  * right shoulder, turned to him. `walkOff` is where Tyranitar walks home to,
  * off the right of the frame (not checked: it is where he leaves to).
  * `story-backdrop-anchors.spec.ts` holds the two marks to the painting.
+ *
+ * Points are typed in place, not as `story-staging.ts`'s `BackdropPoint`:
+ * the Keeper scenes import this file, and that import would close a type
+ * cycle through `story-staging.ts`.
  */
 export const SUMMIT_STAGING = {
     alakazam: { x: 134, y: 122 },
     tyranitar: { x: 156, y: 122 },
     walkOff: { x: 360, y: 124 },
-} as const satisfies Record<string, BackdropPoint>;
+} as const satisfies Record<string, { x: number; y: number }>;
