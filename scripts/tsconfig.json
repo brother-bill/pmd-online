@@ -48,6 +48,7 @@
         "*.ts",
         "assets/*.ts",
         "lib/*.ts",
+        "site-pages/**/*.ts",
         "../e2e/reporters/*.ts"
     ]
 }
