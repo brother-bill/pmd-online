@@ -127,6 +127,12 @@ export const STORY_PROPS = {
     lampPost: 'Lamp_Post_Lastlight.None',
     lanternLit: 'Lantern_Stone_Lit.None',
     carrotStone: 'Carrot_Stone.None',
+    /**
+     * Ho-Oh's fire's ring of stones (owner R15, `keeper-fire.ts`): one frame
+     * with no flame in it, the drawn flames go over it until the animated
+     * strip ships (`KEEPER_FIRE_ART`).
+     */
+    campfire: 'Campfire.Flip',
     // Art pass 2 (2026-11-04):
     /** Kirlia's board at Lastlight, the masks laid out before it (doc 71 A4-2a, the masks). */
     lastlightBoard: 'Board_Lastlight.None',
@@ -142,8 +148,18 @@ export function storyPropTextureKey(prop: StoryProp): string {
     return `story-prop-${STORY_PROPS[prop]}`;
 }
 
-/** Load one image onto `scene` under `key`; true once it is in the cache, false on an error, no joiner or the timeout. */
-function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: number): Promise<boolean> {
+/**
+ * Load one image onto `scene` under `key` (a strip of `frame`-sized frames
+ * when `frame` is given); true once it is in the cache, false on an error,
+ * no joiner or the timeout.
+ */
+function loadImage(
+    scene: Phaser.Scene,
+    key: string,
+    path: string,
+    timeoutMs: number,
+    frame?: { frameWidth: number; frameHeight: number },
+): Promise<boolean> {
     const host = scene as unknown as AssetUrlHost;
     if (typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(false);
     if (scene.textures.exists(key)) return Promise.resolve(true);
@@ -154,7 +170,7 @@ function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: nu
         const finish = (ok: boolean) => {
             if (done) return;
             done = true;
-            scene.load.off(`filecomplete-image-${key}`, onFile);
+            scene.load.off(`filecomplete-${frame ? 'spritesheet' : 'image'}-${key}`, onFile);
             scene.load.off('loaderror', onError);
             resolve(ok);
         };
@@ -162,12 +178,28 @@ function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: nu
         const onError = (file: { key?: string }) => {
             if (file?.key === key) finish(false);
         };
-        scene.load.once(`filecomplete-image-${key}`, onFile);
+        const kind = frame ? 'spritesheet' : 'image';
+        scene.load.once(`filecomplete-${kind}-${key}`, onFile);
         scene.load.on('loaderror', onError);
         scene.time?.delayedCall(timeoutMs, () => finish(scene.textures.exists(key)));
-        scene.load.image(key, url);
+        if (frame) scene.load.spritesheet(key, url, frame);
+        else scene.load.image(key, url);
         if (!scene.load.isLoading()) scene.load.start();
     });
+}
+
+/**
+ * Load a strip of frames from the CDN (`path`) under `key`, for a staged
+ * object that animates (Ho-Oh's fire, `keeper-fire.ts`); never rejects.
+ */
+export function loadStorySheet(
+    scene: Phaser.Scene,
+    key: string,
+    path: string,
+    frame: { frameWidth: number; frameHeight: number },
+    timeoutMs = BACKDROP_LOAD_TIMEOUT_MS,
+): Promise<boolean> {
+    return loadImage(scene, key, path, timeoutMs, frame);
 }
 
 /** Load a story prop; never rejects. */

@@ -1009,6 +1009,135 @@ export const BALANCE = {
     },
 
     /**
+     * The legendaries' ring effects (`legend-rings.ts`, owner R12): a port of
+     * the title film's set pieces (`scripts/title-film/page/variants/town-v9/
+     * boss.js` `bossShot`, `kit.js` `Burst`), every number the film's own,
+     * in the film's 1920×1080 frame px. The drawer scales the frame to the
+     * view it plays in (`legendRingFrame`), so a ring crosses the same share
+     * of the screen as it did in the film.
+     *
+     * Each look is rings, a glow and (storm) bolts, all timed in seconds from
+     * the moment the effect starts:
+     * - `rings`: one ring per `delaysS` entry, each living `lifeS`. Its radii
+     *   ease (`ease`) from `from` to `reach`; its stroke thins from
+     *   `width[0] + width[1]` to `width[1]`; its alpha falls from `alpha` to
+     *   0. `dy` drops the centre to the guardian's feet.
+     * - `glow`: a disc of light that decays as `exp(-t * decay)` from `alpha`.
+     * - `bolts` (storm): `[delayS, dx, dy]` strikes from the top of the
+     *   frame down to `dy + drop` under the centre, each `lifeS` long, an
+     *   `outer` halo stroke under an `inner` core.
+     * - `durationS`: when the effect is over and its drawing goes.
+     * - Reduce motion: one still frame, the effect at `stillAtS`, held for
+     *   `stillMs`, then gone.
+     */
+    legendRings: {
+        stillMs: 900,
+        looks: {
+            /** Groudon's roar: rings of heat off it. */
+            magma: {
+                durationS: 1.0,
+                stillAtS: 0.2,
+                rings: {
+                    delaysS: [0, 0.12, 0.24],
+                    lifeS: 0.7,
+                    ease: 'linear',
+                    from: { x: 90, y: 60 },
+                    reach: { x: 1140, y: 795 },
+                    width: [22, 4],
+                    alpha: 0.55,
+                    color: 0xffbe5a,
+                    dy: 20,
+                },
+                glow: { radius: 420, alpha: 0.55, decay: 5, color: 0xffaa3c },
+                bolts: null,
+            },
+            /** Kyogre's surge: rings across the floor from it. */
+            sea: {
+                durationS: 1.35,
+                stillAtS: 0.25,
+                rings: {
+                    delaysS: [0, 0.14, 0.28, 0.42],
+                    lifeS: 0.9,
+                    ease: 'linear',
+                    from: { x: 70, y: 44 },
+                    reach: { x: 1240, y: 782 },
+                    width: [16, 3],
+                    alpha: 0.6,
+                    color: 0x96dcff,
+                    dy: 40,
+                },
+                glow: { radius: 520, alpha: 0.5, decay: 5, color: 0x78c8ff },
+                bolts: null,
+            },
+            /** Rayquaza's storm: the film's three bolts behind it, and `Burst`'s shockwave rings. */
+            storm: {
+                durationS: 1.0,
+                stillAtS: 0.1,
+                rings: {
+                    delaysS: [0, 0.09],
+                    lifeS: 0.9,
+                    ease: 'outQuart',
+                    from: { x: 0, y: 0 },
+                    reach: { x: 1100, y: 1100 },
+                    width: [60, 2],
+                    alpha: 0.6,
+                    color: 0xc8ebff,
+                    dy: 0,
+                },
+                glow: { radius: 420, alpha: 0.35, decay: 6, color: 0x9ccfff },
+                bolts: {
+                    strikes: [
+                        [0, -230, 30],
+                        [0.16, 250, -10],
+                        [0.34, -60, -70],
+                    ],
+                    lifeS: 0.3,
+                    drop: 150,
+                    outer: { width: 26, alpha: 0.4, color: 0x6eb4ff },
+                    inner: { width: 9, alpha: 1, color: 0xeef8ff },
+                },
+            },
+        },
+    },
+
+    /**
+     * Ho-Oh's fire (`keeper-fire.ts`, owner R15: "Fiery, passionate, and
+     * glows"): a stone ring (`Campfire.Flip`) with drawn flames over it, a
+     * glow and embers, lit by a `{ fire: 'lit' }` direction and burning
+     * until `{ fire: 'out' }` or the scene's end. In world px (the dungeon's
+     * 24px tiles) and ms.
+     *
+     * - `fadeInMs` / `outMs`: how long it takes to catch, and to die down.
+     * - `flame`: the tongues over the ring, `tongues` of them across
+     *   `spreadPx`, each `heightPx` tall (± `flickerShare` on the flicker)
+     *   and `widthPx` wide, its colors outer to core. `flickerHz` is the
+     *   flicker's rate (`lampNoise`, as the lamps breathe, only faster), and
+     *   `baseDyPx` drops the flames' foot below the ring's center.
+     * - `glow`: the light round it, `radiusPx` (± `flickerShare`), `alpha`
+     *   at the core in `bands` steps.
+     * - `embers`: `count` sparks rising `risePx` over `lifeMs`, swaying
+     *   `swayPx`.
+     * - Reduce motion: a steady flame at its rest height, a steady glow, no
+     *   embers.
+     */
+    keeperFire: {
+        fadeInMs: 400,
+        outMs: 1_200,
+        flame: {
+            tongues: 5,
+            spreadPx: 14,
+            heightPx: 15,
+            widthPx: 7,
+            flickerShare: 0.3,
+            flickerHz: 3.2,
+            baseDyPx: 3,
+            colors: [0xd8361a, 0xff8a22, 0xffd65a, 0xfff6c8],
+        },
+        glow: { radiusPx: 44, flickerShare: 0.12, alpha: 0.5, bands: 5, color: 0xff9a3c },
+        embers: { count: 7, risePx: 30, lifeMs: 1_400, swayPx: 3, sizePx: 1, color: 0xffc35a },
+    },
+
+    /**
      * How far out of sight (past the camera's view, or past the art's edge
      * when the art ends first, owner R1) a cast member waits to walk on, or
      * walks to when it walks off (`offViewPoint`, owner report 2026-11-06),

@@ -9,10 +9,13 @@ import type { StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
-import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
+import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
 import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
-import { dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
+import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
+import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
+import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
+import { lightKeeperFire, type KeeperFire, type KeeperFireArtLoader } from './keeper-fire';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { Direction8 } from '../../../shared/types/grid';
 
@@ -108,12 +111,31 @@ export type KeeperDirection =
     | { pause: number }
     | { prompt: string }
     | KeeperCueDirection
+    | KeeperFireDirection
     | KeeperStagingDirection;
+
+/**
+ * A fire on the Keeper's stage (owner R15, Ho-Oh's: `keeper-fire.ts`).
+ * Unlike a `{ prop }`, which goes at its block's end, the fire is the
+ * stage's: `{ fire: 'lit' }` lights it (at `at`, tiles from the Keeper's
+ * own tile; one tile in front of it by default) and it burns through every
+ * later block of that half of the scene (the intro, its choice and the
+ * challenge; or the outro and its choice) until `{ fire: 'out' }` lets it
+ * die down to its cold ring of stones, or the stage comes down. Lit again
+ * while burning, it stays where it is.
+ */
+export interface KeeperFireDirection {
+    fire: 'lit' | 'out';
+    at?: { x: number; y: number };
+}
+
+/** Where a fire is lit when its direction does not say: one tile in front of the Keeper. */
+export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 
 /** The keys `isKeeperDirection` reads a direction by, one per kind. */
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
-    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim',
+    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire',
 ] as const;
 
 /**
@@ -191,7 +213,9 @@ export function isKeeperDirection(entry: KeeperBeat | KeeperVariant): entry is K
 
 /** Is this direction one of the runner's staging directions (`KeeperStagingDirection`)? */
 export function isKeeperStagingDirection(entry: KeeperDirection): entry is KeeperStagingDirection {
-    return 'walk' in entry || 'face' in entry || 'emote' in entry || 'pan' in entry || 'shake' in entry || 'flash' in entry || 'anim' in entry;
+    return (
+        'walk' in entry || 'face' in entry || 'emote' in entry || 'pan' in entry || 'shake' in entry || 'flash' in entry || 'anim' in entry || 'rings' in entry
+    );
 }
 
 export function isKeeperVariant(entry: KeeperBeat | KeeperVariant): entry is KeeperVariant {
@@ -410,6 +434,9 @@ export class KeeperStage {
     private readonly actors = new Map<string, CutsceneActor>();
     /** Which way each actor was last turned: a cutscene actor's driver keeps none it can be asked for. Every actor is spawned facing down. */
     private readonly facings = new Map<string, Direction8>();
+    /** The stage's fire (`{ fire }`), burning or gone to its cold ring; it comes down with the stage. */
+    private fire: KeeperFire | null = null;
+    private destroyed = false;
 
     constructor(
         private readonly ctx: BossEncounterContext,
@@ -507,11 +534,46 @@ export class KeeperStage {
         actor.destroy();
     }
 
+    /**
+     * Light the stage's fire `offset` tiles from the Keeper's own tile
+     * (`{ fire: 'lit' }`): it burns until `putOutFire` or `destroy`. One
+     * already burning stays where it is.
+     */
+    async lightFire(offset: { x: number; y: number }): Promise<void> {
+        if (this.fire?.burning) return;
+        this.fire?.destroy();
+        this.fire = null;
+        const foot = { x: tileToWorld(this.ctx.bossTile.x + offset.x), y: tileToWorld(this.ctx.bossTile.y + offset.y) };
+        const fire = await lightKeeperFire(this.ctx.scene, foot, { reducedMotion: () => motionReduced(this.ctx), loader: keeperFireLoader(this.ctx.scene) });
+        // The scene ended, or the stage came down, while its art loaded.
+        if (this.destroyed || this.ctx.isActive?.() === false) {
+            fire.destroy();
+            return;
+        }
+        this.fire = fire;
+    }
+
+    /** `{ fire: 'out' }`: the fire dies down; its cold ring stays until the stage comes down. */
+    async putOutFire(): Promise<void> {
+        await this.fire?.out();
+    }
+
     destroy(): void {
+        this.destroyed = true;
         for (const actor of this.actors.values()) actor.destroy();
         this.actors.clear();
         this.facings.clear();
+        this.fire?.destroy();
+        this.fire = null;
     }
+}
+
+/** The fire's art off the CDN through the story's own loaders: the stone ring prop, or the strip once shipped. */
+function keeperFireLoader(scene: Phaser.Scene): KeeperFireArtLoader {
+    return {
+        ring: async () => ((await loadStoryProp(scene, 'campfire')) ? storyPropTextureKey('campfire') : null),
+        strip: (key, path, frame) => loadStorySheet(scene, key, path, frame),
+    };
 }
 
 /** Is Reduce motion on (the in-game setting, which defaults to the OS)? */
@@ -537,6 +599,14 @@ function keeperStagingHost(ctx: BossEncounterContext, stage: KeeperStage | null)
         camera: () => ctx.scene.cameras.main,
         reducedMotion: () => motionReduced(ctx),
         reframe: () => ctx.reframe?.(),
+        // In the room, under every Pokémon and over their shadows (the particles' own under-layer).
+        legendRings: (look, at) =>
+            playLegendRings(ctx.scene, look, at, {
+                frame: legendRingFrame(ctx.scene.cameras.main, 1),
+                depth: DUNGEON_ACTOR_DEPTH - 0.5,
+                scrollFactor: 1,
+                reducedMotion: motionReduced(ctx),
+            }).done,
     };
 }
 
@@ -575,7 +645,10 @@ async function sayBeats(
             }
             await flush();
             if (isKeeperStagingDirection(entry)) await playStagingDirection(host, entry, staging);
-            else if ('enter' in entry) await stage?.enter(entry.enter);
+            else if ('fire' in entry) {
+                if (entry.fire === 'lit') await bounded(stage?.lightFire(entry.at ?? KEEPER_FIRE_OFFSET) ?? Promise.resolve());
+                else await bounded(stage?.putOutFire() ?? Promise.resolve());
+            } else if ('enter' in entry) await stage?.enter(entry.enter);
             else if ('leave' in entry) await stage?.leave(entry.leave);
             else if ('black' in entry) {
                 if (entry.black && !dark && entry.backdrop) {

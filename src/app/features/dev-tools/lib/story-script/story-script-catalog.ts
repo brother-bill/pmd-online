@@ -36,8 +36,9 @@ import type {
     KeeperSceneSpec,
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
-import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
+import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
@@ -342,6 +343,11 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('white' in entry) return stage(entry.white ? 'The light goes white.' : 'The light comes back.');
     if ('music' in entry) return stage(entry.music ? `Music: ${entry.music.split('/').pop()}.` : 'The music fades out.');
     if ('sfx' in entry) return stage(`Sound: ${entry.sfx}.`);
+    if ('fire' in entry) {
+        if (entry.fire === 'out') return stage('The fire dies down to a cold ring of ash.');
+        const at = entry.at ?? KEEPER_FIRE_OFFSET;
+        return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
+    }
     if ('prompt' in entry) {
         return {
             choiceId: '(one option, recorded nowhere)',
@@ -373,6 +379,13 @@ function keeperOffsetWords(to: { x: number; y: number }, keeper: string): string
     return parts.length ? `${parts.join(' and ')} of ${keeper}` : `${keeper}'s own tile`;
 }
 
+/** A `{ rings }` look (`legend-rings.ts`) as the stage direction a reader sees. */
+function legendRingWords(look: LegendRingLook, who: string): string {
+    if (look === 'sea') return `${who} surges: rings of sea spread across the floor.`;
+    if (look === 'magma') return `${who} roars: rings of heat spread across the floor.`;
+    return `Lightning down the sky behind ${who}, and a shockwave.`;
+}
+
 /** A staging direction (`KeeperStagingDirection`) as the stage direction a reader sees. */
 function keeperStaging(spec: KeeperSceneSpec, entry: KeeperStagingDirection, keeper: string): string {
     return stagingWords(entry, id => keeperActorName(spec, id, keeper));
@@ -386,6 +399,7 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
     if ('pan' in entry) return `The camera pans to ${who(entry.pan)}.`;
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
     if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
+    if ('rings' in entry) return legendRingWords(entry.rings, who(entry.on ?? 'keeper'));
     return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
@@ -1454,11 +1468,11 @@ const ACT2: ScriptSection = {
             entries: [
                 stage('Black. The Sealed Coast at dusk, heard rather than seen.'),
                 ...table(L_CLASH.open, ACT2_SHORE_CAST),
-                stage('A blue flare and an orange one, at once: rain and sun across the dark.'),
+                stage('A blue flare and an orange one, at once: rain and sun across the dark. Rings of sea spread from Kyogre and rings of heat from Groudon.'),
                 ...table(L_CLASH.fight, ACT2_SHORE_CAST),
-                stage('A rumble that is thunder and an earthquake both. The screen shakes.'),
+                stage('A rumble that is thunder and an earthquake both. The screen shakes, and the rings spread again.'),
                 ...table(L_CLASH.silence, ACT2_SHORE_CAST),
-                stage('A green flare from straight above.'),
+                stage('A green flare from straight above. Rayquaza comes down the light, and lightning breaks behind it with a shockwave.'),
                 ...table(L_CLASH.sky, ACT2_SHORE_CAST),
                 ...table(L_CLASH.apart, ACT2_SHORE_CAST),
                 stage('The black lifts on the square. The weathers have stopped.'),
