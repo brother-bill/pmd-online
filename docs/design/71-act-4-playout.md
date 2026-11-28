@@ -147,8 +147,8 @@ depth's 89 to 94; R59).
 `progression.spec.ts` model: four kills a floor, every floor walked, no
 missions). Act 3 ends at Vast Ice Mountain, DL 46 (floors Lv. 46 to 50,
 boss 51). §17 Q4's band (level index 52 to 60) was DL 51 to 59. A player
-who clears the line's dungeons (the story's own and the story bosses on
-the way) enters Vast Ice Mountain at about Lv. 43 (3 under, the ±3 doc 02
+who clears the story's own dungeons and the story bosses with scenes of
+their own (not R55's nine voiced guardians) enters Vast Ice Mountain at about Lv. 43 (3 under, the ±3 doc 02
 §3 aims for), but met Apple Woods at about Lv. 45 against DL 51 (6 under)
 and the Silent Chasm at about Lv. 50 against DL 59 (9 under): the descents
 are short, so they pay less than Act 3's 24- to 28-floor dungeons while the
@@ -158,13 +158,16 @@ band climbed 2 a movement.
 48, 48, 50, 50, 50, 51, 53, 54 in §1's order (Apple Woods and Tiny Meadow
 48, the Paths 50, Uproar Forest 51, Crystal Cave Depths 52, the Chasm 53).
 The same model enters Apple Woods at about Lv. 45 against DL 48 and the
-Chasm at about Lv. 49 against DL 53: 3 to 4 under, as Act 3. The lengths
-are unchanged.
+Chasm at about Lv. 49 against DL 53: 3 to 4 under, as Act 3. A player who
+also beats the nine voiced guardians of Acts 2 and 3 (doc 21 §2.6; all
+optional, all on the story browser's line since R55) enters Apple Woods at
+about Lv. 49 and the Chasm at about Lv. 53: level with the band. The
+lengths are unchanged.
 
 **Grind or press on** (the owner, same answer: "unlock several dungeons at
 once so players can choose to grind or skip ahead"). Beside each movement's
 door, the player already has several optional dungeons open at once at the
-band, none of which the story asks for: the Northern Reach's last four
+band, none of which the story requires: the Northern Reach's last four
 (Northern Desert, Craggy Coast, Mystifying Forest, Darknight Relic, DL 45 to
 49), all open since the road north, and the Lantern Marches, twelve
 dungeons at DL 50 to 60 that open together on Darknight Relic's clear.

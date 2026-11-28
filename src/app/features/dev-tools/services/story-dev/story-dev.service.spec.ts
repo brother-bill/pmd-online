@@ -883,7 +883,24 @@ describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55
             expect(row!.note).toBe(`The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`);
             expect(service.points().some(point => point.id === `clear:${dungeonId}`), dungeonId).toBe(false);
         }
-        // A post-game guardian on the plain template is still a clear point.
-        expect(service.points().find(point => point.id === 'clear:craggy-coast')?.cutscene).toBe(false);
+        // A post-game guardian on the plain template is not on the line at all
+        // (R59): nothing in the story names Craggy Coast (#47), so the line
+        // never clears it.
+        expect(service.points().some(point => point.dungeonId === 'craggy-coast')).toBe(false);
+    });
+
+    it('keeps the voiced guardians on the line as optional points, and nothing numbered 47 to 90 (R59)', () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const points = fixture.service.points();
+        const index = (id: string) => getDungeonById(id)!.index;
+        // All nine are Acts 2 and 3's optional dungeons (#28 to #45), on the story's path.
+        for (const dungeonId of Object.keys(GUARDIAN_VOICES)) expect(index(dungeonId), dungeonId).toBeLessThanOrEqual(46);
+        const dungeons = points.flatMap(point => (point.dungeonId ? [point.dungeonId] : []));
+        expect(dungeons.filter(id => index(id) >= 47 && index(id) <= 90)).toEqual([]);
+        // Harrowfield is still point 102, and Calyrex comes straight after it (was point 147).
+        const harrowfield = points.findIndex(point => point.beatId === 'act4.harrowfield');
+        expect(harrowfield + 1).toBe(102);
+        expect(points[harrowfield + 1].beatId).toBe('act4.calyrex');
     });
 });

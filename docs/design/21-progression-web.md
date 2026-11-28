@@ -270,10 +270,20 @@ exactly that: its simulated player clears the open dungeon a due beat lives
 in, a gate names or a story boss waits in, else a door on the way to one.
 Until R59 it cleared every open dungeon in index order, which put those 44
 dungeons between Harrowfield (point 102) and Apple Woods (point 147), 172
-points in all over 104 dungeons and about 3,000 floors. The line is now 113
-points over 45 dungeons and 745 floors, Harrowfield is point 93 and Calyrex
-point 94, and each point is still exactly the save a player who got there
-by playing would hold (`story-timeline.spec.ts`).
+points in all over 104 dungeons and about 3,000 floors. The line is now 122
+points over 54 dungeons and 937 floors: Harrowfield is still point 102 and
+Calyrex is point 103 (it was 147), and each point is still exactly the save
+a player who got there by playing would hold (`story-timeline.spec.ts`).
+
+**The voiced guardians stay on the line** (decided with R55, #1980). The
+nine bosses that say the guardian template in their own voice
+(`GUARDIAN_VOICES`: Magma Cavern Pit, Waterfall Pond, Final Maze, Mt. Steel
+Depths, Great Canyon, Lush Prairie, Sky Peak Pass, Amp Plains, Northern
+Desert, #28 to #45) are story bosses (`storyBossDungeons`), so the line
+meets each one as a `boss` point when its door is open, as it meets Buried
+Relic or the Aegis Caves. They are optional: no beat or gate asks for them,
+and the story finishes without them. A post-game guardian on the plain
+template (Craggy Coast, #47, and on) is not on the line at all.
 
 ## §3 Compatibility: untangling `index`
 
