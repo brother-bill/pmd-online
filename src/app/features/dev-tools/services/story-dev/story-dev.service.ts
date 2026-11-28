@@ -27,6 +27,7 @@ import {
     buildDialogCatalog,
     questChain,
     storyBeatEffects,
+    storySittings,
     storyPointRows,
 } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
@@ -339,6 +340,7 @@ export class StoryDevService {
             storyBossDungeons: storyBossDungeons(),
             effects: storyBeatEffects(),
             clearFlags: id => [bossFirstMetFlag(id)],
+            sittings: storySittings(),
         };
     }
 

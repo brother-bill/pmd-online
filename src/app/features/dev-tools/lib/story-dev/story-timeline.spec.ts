@@ -6,7 +6,7 @@ import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive } from '../../../story/lib/campaign';
-import { storyBeatEffects } from './story-dev-catalog';
+import { storyBeatEffects, storySittings } from './story-dev-catalog';
 import {
     beatChain,
     buildStoryTimeline,
@@ -106,6 +106,38 @@ describe('buildStoryTimeline (fixture campaigns)', () => {
         expect(last.adds.clears).toEqual(['sea']);
     });
 
+    it("folds the beats a scene plays in the same sitting into its host's step, each only where it is due then", () => {
+        const timeline = fixture({
+            sittings: {
+                // main.desk needs main.after: due the moment its host records it.
+                'main.after': ['main.desk'],
+                // main.after needs the woods cleared: not due after the wake, so it stays a step of its own.
+                'main.wake': ['main.after'],
+            },
+        });
+        expect(timeline.steps.map(stepId)).toEqual([
+            'beat:main.wake',
+            'beat:main.boss',
+            'beat:main.after', // and main.desk, one sitting
+            'beat:side.a',
+            'boss:cave',
+            'beat:side.b',
+            'beat:main.room',
+            'clear:peak',
+            'beat:main.final',
+        ]);
+        const after = timeline.steps.find(step => stepId(step) === 'beat:main.after')!;
+        expect(after.kind === 'beat' && after.alsoPlays).toEqual(['main.desk']);
+        expect(after.adds.beats).toEqual(['main.after', 'main.desk']);
+        const wake = timeline.steps[0];
+        expect(wake.kind === 'beat' && wake.alsoPlays).toBeUndefined();
+        // The joined beat's own effects land on the host's step.
+        const withEffects = fixture({ sittings: { 'main.desk': ['side.a'] } });
+        const desk = withEffects.steps.find(step => stepId(step) === 'beat:main.desk')!;
+        expect(desk.adds).toMatchObject({ beats: ['main.desk', 'side.a'], grants: ['plot'] });
+        expect(withEffects.steps.map(stepId)).not.toContain('beat:side.a');
+    });
+
     it('stateBefore is the union of every earlier step, so each step is exactly the next one due', () => {
         const timeline = fixture();
         const index = timeline.steps.findIndex(step => stepId(step) === 'beat:side.b');
@@ -197,6 +229,7 @@ describe('the shipped story line', () => {
         unlocked: snapshot => evaluateUnlocks(snapshot).dungeons,
         storyBossDungeons: new Set(['frosty-forest', 'mt-blaze', 'buried-relic']),
         effects: storyBeatEffects(),
+        sittings: storySittings(),
     });
 
     it('reaches every shipped beat', () => {
@@ -236,7 +269,8 @@ describe('the shipped story line', () => {
         // Act 4 opens on Two seats, after Charizard's letter and the charter, and ends on the return, then its epilogue.
         const twoSeats = ids.indexOf('beat:act4.two-seats');
         expect(twoSeats).toBeGreaterThan(ids.indexOf('beat:act3.epilogue.charter'));
-        const ret = ids.indexOf('beat:act4.return');
+        // The Return plays in Three seats' sitting, so it is recorded on that point.
+        const ret = timeline.steps.findIndex(step => step.adds.beats.includes('act4.return'));
         expect(ret).toBeGreaterThan(twoSeats);
         expect(ids.slice(ret + 1).filter(id => id.startsWith('beat:') && !id.startsWith('beat:epilogue.'))).toEqual([]);
     });
@@ -276,6 +310,31 @@ describe('the shipped story line', () => {
                 clearedCounts: Object.fromEntries(before.clears.map(id => [id, 1])),
             };
             expect(evaluateUnlocks(snapshot).dungeons.has(dungeon), dungeon).toBe(true);
+        });
+    });
+
+    it('gives each sitting one point: Pecharunt with the unbinding and the farewell, Three seats with the Return (R62)', () => {
+        const ids = timeline.steps.map(stepId);
+        for (const folded of ['act4.unbinding', 'act4.farewell', 'act4.return']) expect(ids).not.toContain(`beat:${folded}`);
+        const pecharunt = ids.indexOf('beat:act4.pecharunt');
+        const host = timeline.steps[pecharunt];
+        expect(host.kind === 'beat' && host.alsoPlays).toEqual(['act4.unbinding', 'act4.farewell']);
+        expect(host.adds.beats).toEqual(['act4.pecharunt', 'act4.unbinding', 'act4.farewell']);
+        expect(host.adds.clears).toEqual(['silent-chasm']);
+        const seats = timeline.steps[pecharunt + 1];
+        expect(stepId(seats)).toBe('beat:act4.three-seats');
+        expect(seats.kind === 'beat' && seats.alsoPlays).toEqual(['act4.return']);
+        expect(seats.adds.beats).toEqual(['act4.three-seats', 'act4.return', 'act4.complete']);
+        expect(stepId(timeline.steps[pecharunt + 2])).toBe('beat:epilogue.names');
+    });
+
+    it('never puts a beat on the line as its own point when a sitting already played it (no Play replays the point before)', () => {
+        const sittings = storySittings();
+        timeline.steps.forEach((step, index) => {
+            if (step.kind !== 'beat' || index === 0) return;
+            const before = timeline.steps[index - 1];
+            if (before.kind !== 'beat') return;
+            expect(sittings[before.beat.id] ?? [], `${stepId(before)} then ${stepId(step)}`).not.toContain(step.beat.id);
         });
     });
 
