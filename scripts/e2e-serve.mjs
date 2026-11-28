@@ -27,13 +27,27 @@
 // like any refused call. GETs are untouched: a file is served, anything else
 // is index.html through the proxy, as before.
 //
+// The enforced Content-Security-Policy (`PMD_E2E_CSP=enforce`). With the
+// variable set, this server sends production's policy as `Content-Security-Policy` on every response, as Pages sends
+// the `/*` rule's headers (scripts/e2e-csp.mjs makes it from the shipped
+// `_headers`). Its `report-uri` is this server's `/__csp-report`: a POST there
+// is the one POST let through, kept and printed, and a GET returns every
+// report so far, which `e2e/helpers/csp-enforced-run.ts` fails the run on.
+// `pnpm run test:e2e:smoke:csp` is the smoke tier that way (deploy/pages/
+// README.md, "Before enforcing" step 3).
+//
 // Usage (from apps/pmd-online/): node scripts/e2e-serve.mjs [--community]
 // Tests: node --test scripts/e2e-serve.test.mjs (also `test:e2e-config`)
 
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import httpServer from 'http-server';
 import { COMMUNITY_E2E_DIST, E2E_DIST, checkBuilt } from './e2e-build.mjs';
+import { CSP_REPORT_PATH, E2E_CSP_ENFORCE, E2E_CSP_ENV, describeCspReport, loadEnforcedE2ePolicy } from './e2e-csp.mjs';
+
+/** The `_headers` production ships, in the superproject beside this app. */
+export const SITE_HEADERS = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy/pages/pmd-online/_headers');
 
 /** Playwright's baseURL and webServer url (`e2e/playwright.config.ts`). */
 export const E2E_PORT = 4201;
@@ -62,17 +76,75 @@ export function refuseUnservedMethods(req, res) {
     res.end(`${req.method} ${req.url}: the e2e server serves static files only; a spec routes the API it needs.\n`);
 }
 
+/** A report body bigger than this is not a browser's report; it is dropped. */
+const MAX_REPORT_BYTES = 64 * 1024;
+
+/**
+ * The enforced policy as an http-server `before` handler: the header on every
+ * response, and `CSP_REPORT_PATH` answered here (POST keeps a report in
+ * `reports`, GET returns them all). `log` hears one line per report.
+ */
+export function enforceCsp(policy, reports, log = () => {}) {
+    return (req, res) => {
+        const path = (req.url ?? '/').split('?')[0];
+        if (path !== CSP_REPORT_PATH) {
+            res.setHeader('Content-Security-Policy', policy);
+            res.emit('next');
+            return;
+        }
+        if (req.method === 'GET') {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(JSON.stringify(reports));
+            return;
+        }
+        if (req.method !== 'POST') {
+            res.statusCode = 405;
+            res.setHeader('Allow', 'GET, POST');
+            res.end();
+            return;
+        }
+        const chunks = [];
+        let size = 0;
+        req.on('data', chunk => {
+            size += chunk.length;
+            if (size <= MAX_REPORT_BYTES) chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (size <= MAX_REPORT_BYTES) {
+                const text = Buffer.concat(chunks).toString('utf8');
+                let report;
+                try {
+                    report = JSON.parse(text);
+                } catch {
+                    report = { unparsed: text };
+                }
+                reports.push(report);
+                log(describeCspReport(report));
+            }
+            res.statusCode = 204;
+            res.end();
+        });
+        // http-server's request is union's buffered stream: it holds the body
+        // until something turns buffering off, which replays what it held.
+        if ('buffer' in req) req.buffer = false;
+    };
+}
+
 /**
  * The server, not yet listening. The options are the ones
  * `http-server <root> -p <port> --silent --proxy 'http://localhost:<port>?'`
  * passed (the CLI this replaced), plus the gate: the trailing `?` makes the
  * proxied path the query string, so every unresolved GET is index.html.
+ * `csp` (a policy string) turns the enforced header on; the reports it takes
+ * land in `cspReports`.
  */
-export function createE2eServer({ root = E2E_DIST, port = E2E_PORT } = {}) {
+export function createE2eServer({ root = E2E_DIST, port = E2E_PORT, csp = null, cspReports = [], log } = {}) {
     return httpServer.createServer({
         root,
         proxy: `http://localhost:${port}?`,
-        before: [refuseUnservedMethods],
+        before: csp ? [enforceCsp(csp, cspReports, log), refuseUnservedMethods] : [refuseUnservedMethods],
     });
 }
 
@@ -83,9 +155,25 @@ function main(argv) {
     const port = community ? COMMUNITY_PORT : E2E_PORT;
     const build = community ? 'pnpm run e2e:build:community' : 'pnpm run e2e:build';
     if (checkBuilt({ dist: root, build }) !== 0) return 1;
-    const server = createE2eServer({ root, port });
+    let csp = null;
+    const cspMode = process.env[E2E_CSP_ENV];
+    if (cspMode) {
+        if (cspMode !== E2E_CSP_ENFORCE) {
+            process.stderr.write(`[e2e:serve] ${E2E_CSP_ENV}=${cspMode}: the one value is '${E2E_CSP_ENFORCE}'.\n`);
+            return 1;
+        }
+        const loaded = loadEnforcedE2ePolicy(SITE_HEADERS);
+        if (loaded.error) {
+            process.stderr.write(`[e2e:serve] ${loaded.error}\n`);
+            return 1;
+        }
+        csp = loaded.policy;
+    }
+    const log = line => process.stderr.write(`[e2e:serve] CSP violation: ${line}\n`);
+    const server = createE2eServer({ root, port, csp, log });
     server.listen(port, '0.0.0.0', () => {
         process.stdout.write(`[e2e:serve] Listening on http://localhost:${port} (GET and HEAD only).\n`);
+        if (csp) process.stdout.write(`[e2e:serve] Enforcing Content-Security-Policy: ${csp}\n`);
     });
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit());
     return 0;

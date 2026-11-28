@@ -11,6 +11,7 @@ import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { CSP_REPORT_PATH } from './e2e-csp.mjs';
 import { SERVED_METHODS, createE2eServer } from './e2e-serve.mjs';
 
 const INDEX = '<!doctype html><title>pmd e2e</title>';
@@ -35,10 +36,10 @@ function freePort() {
 }
 
 /** One request on its own connection: `{ status, headers, body, ms }`. */
-function send(method, path, body) {
+function send(method, path, body, to = port) {
     return new Promise((resolve, reject) => {
         const started = Date.now();
-        const req = request({ host: '127.0.0.1', port, method, path, agent: false, headers: body ? { 'content-type': 'application/json' } : {} }, res => {
+        const req = request({ host: '127.0.0.1', port: to, method, path, agent: false, headers: body ? { 'content-type': 'application/json' } : {} }, res => {
             let text = '';
             res.setEncoding('utf8');
             res.on('data', chunk => (text += chunk));
@@ -99,4 +100,44 @@ test('an unresolved GET is still index.html, through the self-proxy', async () =
     }
     const head = await send('HEAD', '/wiki/tiny-woods');
     assert.equal(head.status, 200);
+});
+
+test('by default the server sends no Content-Security-Policy', async () => {
+    const res = await send('GET', '/');
+    assert.equal(res.headers['content-security-policy'], undefined);
+    assert.equal((await send('POST', CSP_REPORT_PATH, '{}')).status, 405);
+});
+
+test('with a policy, every response carries it enforced and reports come back from the server', async () => {
+    const policy = "default-src 'self'; report-uri /__csp-report";
+    const cspPort = await freePort();
+    const logged = [];
+    const cspServer = createE2eServer({ root, port: cspPort, csp: policy, log: line => logged.push(line) });
+    await new Promise(resolve => cspServer.listen(cspPort, '127.0.0.1', resolve));
+    try {
+        for (const path of ['/', '/main.js', '/wiki/tiny-woods']) {
+            const res = await send('GET', path, undefined, cspPort);
+            assert.equal(res.status, 200, path);
+            assert.equal(res.headers['content-security-policy'], policy, path);
+            assert.equal(res.headers['content-security-policy-report-only'], undefined, path);
+        }
+        assert.deepEqual(JSON.parse((await send('GET', CSP_REPORT_PATH, undefined, cspPort)).body), []);
+
+        const report = {
+            'csp-report': {
+                'document-uri': 'http://localhost:4201/',
+                'effective-directive': 'connect-src',
+                'blocked-uri': 'https://example.com/x',
+            },
+        };
+        const posted = await send('POST', CSP_REPORT_PATH, JSON.stringify(report), cspPort);
+        assert.equal(posted.status, 204);
+        assert.deepEqual(JSON.parse((await send('GET', CSP_REPORT_PATH, undefined, cspPort)).body), [report]);
+        assert.deepEqual(logged, ['connect-src blocked https://example.com/x on http://localhost:4201/']);
+
+        // The report path is the one POST let through: the API is still refused.
+        assert.equal((await send('POST', '/api/pmd/installs', '{}', cspPort)).status, 405);
+    } finally {
+        cspServer.close();
+    }
 });
