@@ -29,7 +29,15 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   more. Either way the worker is unregistered, so the next load comes from
  *   the network, and the prompt asks for that reload. Nothing here ever
  *   reloads by itself, so a fault that recurs cannot loop: the player
- *   chooses the moment, and is never pulled out of a dungeon by a deploy.
+ *   chooses the moment, and is never pulled out of a dungeon by a deploy
+ *   (the static page handoff below is the one exception, off the game).
+ * - **A static page the worker answered** (#5123): a worker from before
+ *   `ngsw-config.json` excluded `/about/`, `/guide/`, `/wiki/<page>/` and the
+ *   language trees answers them with the cached game.
+ *   `StaticPageHandoffComponent` calls {@link activateLatestVersion} and then
+ *   reloads ONCE (its own per-path guard), so the navigation reaches the
+ *   newest manifest and from there the network. That page is not the game,
+ *   so nobody is pulled out of play; it is the one reload not the player's.
  * - **The kill switch** is the worker's own: deploy without `ngsw.json` (a
  *   404, never the SPA fallback, for a `.json`) and every installed worker
  *   deletes its caches and unregisters itself on its next check.
@@ -78,6 +86,31 @@ export class AppUpdateService {
     /** Reload now: the navigation is served the newest build. */
     reload(): void {
         this.reloadPage();
+    }
+
+    /**
+     * Bring this tab onto the newest version the worker can fetch, so the
+     * next navigation is answered by that version's manifest. Resolves false
+     * at once when no worker controls this page (it came from the network),
+     * and otherwise true once the check and the activation have answered or
+     * `BALANCE.appUpdate.handoffTimeoutMs` has passed, whichever is first: a
+     * worker that cannot reach the server never holds the caller up.
+     */
+    async activateLatestVersion(): Promise<boolean> {
+        const updates = this.updates;
+        const controller = this.document.defaultView?.navigator.serviceWorker?.controller;
+        if (!updates?.isEnabled || !controller) return false;
+        const settle = async () => {
+            await updates.checkForUpdate().catch(() => false);
+            await updates.activateUpdate().catch(() => false);
+        };
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<void>(resolve => {
+            timer = setTimeout(resolve, BALANCE.appUpdate.handoffTimeoutMs);
+        });
+        await Promise.race([settle(), timeout]);
+        clearTimeout(timer);
+        return true;
     }
 
     /** Not now. The next load is the new build anyway; a newer deploy asks again. */

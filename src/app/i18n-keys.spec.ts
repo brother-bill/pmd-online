@@ -1,5 +1,6 @@
 import { TUTORIAL_REWARD } from './features/story/config/tutorial.config';
 import { MEW_QUESTIONS } from './features/dungeon/scenes/mew-encounter';
+import { GUARDIAN_TEMPLATE_SLOTS, guardianVoiceLines } from './features/dungeon/config/guardian-voices.config';
 import { NIB_NICKNAME_CHOICE } from './features/town/scenes/hub-world/act3-square-cutscenes';
 import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
@@ -324,6 +325,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.act4.*.wild.revisit.intro.1': one(ACT4_WILD_KEEPERS),
     'story.act4.*.wild.revisit.challenge.1': one(ACT4_WILD_KEEPERS),
     'story.act4.*.wild.revisit.outro.1': one(ACT4_WILD_KEEPERS),
+    // The guardian template (`guardianLineKey`, boss-cutscene.ts): every line
+    // of it, and each boss's own lines (`guardian-voices.config.ts`, #5072 R55)
+    // as `<dungeonId>.<slot>`, one hole so only the slots a voice lists count.
+    'story.guardian.*': one(GUARDIAN_TEMPLATE_SLOTS),
+    'story.guardian.voice.*': one(guardianVoiceLines()),
     'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
         ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──
