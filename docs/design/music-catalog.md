@@ -1,0 +1,104 @@
+# Music catalog: which song plays when
+
+_Provenance: the tags, vibes and favorites are the owner's (listening pass,
+2026-11-28: "a mapping for future agents to know which song to use ...
+a good variance in song usage that we can enforce"). The scene uses were
+derived from those tags by the operator, then reviewed and corrected by an
+automated job (fleet job 7361), which marked every hand change in the data.
+The picker's numbers and the variety limit are that job's choices._
+
+## The pieces
+
+| File | What it is |
+|---|---|
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it. The game never does. |
+| `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses and two flags per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
+| `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
+| `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene. #5120 moves scenes onto the picker. |
+| `BALANCE.musicPick` | The picker's numbers: `favoriteWeight` 3, `otherWeight` 1, `recentWindow` 3. |
+
+## The uses
+
+| Use | The scene it means |
+|---|---|
+| `explore` | A dungeon floor's loop, a walk through the wild. |
+| `reveal` | A story beat that turns: a discovery, a plot line, a mystery opening. |
+| `danger` | Something is wrong right now: an alarm, a chase, an ambush (Monster House). |
+| `dread` | Slow menace: a spooky dungeon, a villain's scheme, a nightmare. |
+| `boss` | A boss fight. |
+| `legendary` | A legendary Pokémon's domain, encounter or fight; the world-scale stakes. |
+| `town` | A town bed: the square, a shop, the guild, a friend area, a harbor. |
+| `rest` | Calm downtime: a menu, a camp, a quiet room. |
+| `night` | Evening and night skies. |
+| `heartfelt` | Warmth between characters: a thank-you, a reunion. |
+| `triumph` | A win or a big open: a clear jingle, a title screen, the credits. |
+| `farewell` | A parting, a sacrifice, a goodbye. |
+| `sacred` | A holy or dreamlike place: a spirit, a shrine, a dream. |
+| `sea` | The sea or a coast. |
+| `comedy` | A silly moment, a goofy character. |
+| `festival` | A celebration or a dance. |
+
+A track may serve several uses. Every use has at least three tracks (the
+spec fails otherwise). The thinnest today are `night` and `festival`, three
+each.
+
+## How to pick a song
+
+- A scene asks `pickTrack(use, { avoid, seed })`. **Never hard-code a library
+  id in a scene**: a fixed choice goes in `music-registry.ts` as a named
+  constant, and a spec fails on a quoted `<game>/<slug>` anywhere else
+  (the radio's title table is the one exception).
+- `avoid` is what played recently, newest last. The newest is never picked
+  while the use has another track, and the last `recentWindow` are skipped
+  while any other track is left.
+- A favorite is `favoriteWeight` times as likely as another track of the
+  same use.
+- `seed` makes the pick deterministic: the same seed and `avoid` give the
+  same track, so a party that shares a seed (a run's seed, a floor's)
+  hears one song. Without a seed it is `Math.random`. Neither touches the
+  gameplay RNG stream, so picking music never moves a combat roll.
+- A retired track is never offered.
+
+## How to add or change a track
+
+1. Edit its row in `music-vibes.data.json`. Keep the owner's `tags` and
+   `vibe` as they are. To change `uses` by hand, add a `usesNote` starting
+   `review:`, `by hand:` or `twin:` that says why.
+2. Run `pnpm run generate:music-catalog`.
+3. A new favorite needs nothing else for the café: it joins every new run's
+   jukebox (`RESTAURANT_FAVORITE_TRACKS`, derived). It does need a title row
+   in `RADIO_TRACK_TITLE_KEYS` and in the three packs, which
+   `radio-track.spec.ts` asks for.
+4. A track the owner has neither described nor used is `retired: true`: it
+   stays on the CDN and in the asset references, and nothing offers it.
+   An undescribed track the game already plays takes the uses of its
+   described twin by title (`usesNote: "twin: ..."`), or goes on the
+   spec's `UNDESCRIBED_IN_GAME_WITHOUT_USES` list for the owner.
+
+## The variety rules (`music-catalog.spec.ts`)
+
+- Every described track has at least one use, and every use at least three
+  tracks.
+- **No track is the fixed choice of more than 3 scenes.** A scene is a
+  constant or story-score slot in `music-registry.ts`, one per dungeon for
+  the dungeon tables (`THEME_BGM`, `DUNGEON_BGM_OVERRIDES`), and one per
+  encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`). The
+  café's playlists are a jukebox, not a scene. Today's offenders are on
+  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: thirteen theme-tag
+  dungeon tracks (the forest's Apple Woods plays in 11 dungeons) and the
+  three guardian cutscene tracks. The list only shrinks: a count may not
+  grow, a lower count must be written down, and a track back under the
+  limit must leave.
+- **Every favorite has a scene**, except those on
+  `FAVORITES_WITHOUT_A_SCENE` (17 of 21 on 2026-11-28), which #5120 places.
+  That list only shrinks too.
+
+## The café jukebox
+
+Every favorite is on the head chef's song list in Spinda's Café: each new
+run's playlist is the ten day tracks, the radio's shelf, then the favorites
+not already on the dial, then the earned records. Records keep their
+quests. A favorite that the 2026-11-26 shelf rework retired (the Blizzard
+Island medley) is back. The run playlist's wire bound
+(`BALANCE.restaurant.run.playlistMax`) went from 48 to 72 for it, so a
+build from before cannot join a run a newer host starts until it updates.

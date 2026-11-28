@@ -9238,6 +9238,21 @@
                     "makuhitaDojo": "Makuhita Dojo",
                     "stadiumRave": "Stadium Rave",
                     "explorationTeamTheme": "Pokémon Exploration Team Theme",
+                    "friendAreaSwampDx": "Friend Area: Swamp (Rescue Team DX)",
+                    "dangerTrouble": "Danger! There's Trouble!",
+                    "mtThunderDx": "Mt. Thunder (Rescue Team DX)",
+                    "greatCanyonDx": "Great Canyon (Rescue Team DX)",
+                    "runAwayFugitives": "Run Away, Fugitives",
+                    "mtBlazeDx": "Mt. Blaze (Rescue Team DX)",
+                    "mtFreezeDx": "Mt. Freeze (Rescue Team DX)",
+                    "worldCalamityDx": "World Calamity (Rescue Team DX)",
+                    "skyTowerDx": "Sky Tower (Rescue Team DX)",
+                    "stormySeaDx": "Stormy Sea (Rescue Team DX)",
+                    "buriedRelicDx": "Buried Relic (Rescue Team DX)",
+                    "timeGearRemix": "Time Gear Remix",
+                    "fartherAway": "Farther Away...",
+                    "palkiasOnslaught": "Palkia's Onslaught!",
+                    "springCave": "Spring Cave",
                     "welcomeToTheWorld": "Welcome to the World of Pokémon!",
                     "guildmasterWigglytuff": "Guildmaster Wigglytuff",
                     "doYourBest": "Do Your Best, as Always!",
@@ -16894,7 +16909,20 @@
             "rate": "Too many tries. Wait a moment, then try again.",
             "unavailable": "Nothing changed. Couldn't reach the service. Try again later.",
             "signedOut": "Your sign-in has run out. Sign out and back in to link Minecraft."
+        },
+        "server": {
+            "label": "Server address",
+            "copy": "Copy address",
+            "copied": "Address copied.",
+            "copyFailed": "Couldn't copy. The address is selected: copy it yourself.",
+            "edition": "Join with Minecraft: Java Edition {{version}} and the server's modpack. Bedrock Edition can't join."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Join {{name}} on Discord",
+        "newTab": "(opens in a new tab)",
+        "hint": "Patch notes, feedback and playtests for PMD Online, and the Minecraft server's news and help."
     },
     "saveSlots": {
         "title": "Save slots",

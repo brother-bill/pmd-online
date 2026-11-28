@@ -75,6 +75,19 @@ describe('balance.config', () => {
         expect(BALANCE.lastRunLogPageSize).toBe(10);
     });
 
+    it('carries every number active play time needs (#5150)', () => {
+        expect(BALANCE.playtime).toEqual({
+            idleMs: 120_000,
+            flushIntervalMs: 60_000,
+            publishIntervalMs: 1_000,
+            maxDevices: 32,
+        });
+        // The live readout updates more often than the save is written, and
+        // the save more often than the idle cutoff would stop the clock.
+        expect(BALANCE.playtime.publishIntervalMs).toBeLessThan(BALANCE.playtime.flushIntervalMs);
+        expect(BALANCE.playtime.flushIntervalMs).toBeLessThan(BALANCE.playtime.idleMs);
+    });
+
     describe('applyEnemyDamageTuning', () => {
         it('scales melee enemy damage by the enemy scalar only', () => {
             expect(applyEnemyDamageTuning(100, { range: 'front-1' })).toBe(

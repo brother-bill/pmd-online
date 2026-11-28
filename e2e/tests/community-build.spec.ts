@@ -134,13 +134,15 @@ test('the community build plays a new game to the first floor with no request le
         expect(record?.beats?.['spine.act1.awakening']).toBe(true);
 
         // Settings: the account section says online features are not
-        // available, and there is no sign-in method, Twitch or Minecraft row.
+        // available, and there is no sign-in method, Twitch, Minecraft or
+        // Discord row (Bill's server is the hosted game's community).
         await page.getByRole('option', { name: /^settings$/i }).click();
         const settings = page.locator('app-audio-settings-dialog');
         await expect(settings.locator('app-account-settings-section app-online-unavailable')).toContainText(
             /not available in this build/i,
         );
         await expect(settings.locator('app-minecraft-link-row')).toHaveCount(0);
+        await expect(settings.locator('[data-testid="settings-discord-link"]')).toHaveCount(0);
         await page.keyboard.press('Escape');
     } catch (error) {
         // A step that failed because the test process could not fetch the
