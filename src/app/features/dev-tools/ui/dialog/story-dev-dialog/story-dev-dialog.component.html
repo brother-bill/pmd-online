@@ -138,6 +138,16 @@
                                     </span>
                                     <span class="row-actions">
                                         <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-point]="row.id" (click)="play(row.index)">Play</button>
+                                        @if (row.bossOutro) {
+                                            <button
+                                                type="button"
+                                                libGameBtn variant="secondary" class="pick"
+                                                [attr.data-play-outro]="row.id"
+                                                [attr.aria-label]="'Play the outro of ' + row.chapter + ' ' + row.title"
+                                                (click)="playOutro(row.index)">
+                                                Play the outro
+                                            </button>
+                                        }
                                         <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-set-point]="row.id" (click)="setOnly(row.index)">Set only</button>
                                         <button
                                             type="button"

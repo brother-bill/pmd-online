@@ -25,7 +25,7 @@ import { STORY_DEV_BANNER_COLLAPSED_KEY, StoryDevBannerComponent } from './story
 const ROWS: StoryPointRow[] = [
     { id: 'beat:a', index: 0, kind: 'beat', group: 'act1', chapter: 'A1-5', title: 'The first graypatch', note: '', cutscene: true, beatId: 'a' },
     { id: 'beat:b', index: 1, kind: 'beat', group: 'act1', chapter: 'A1-6', title: 'The evening bell', note: '', cutscene: true, beatId: 'b' },
-    { id: 'boss:western-cave', index: 2, kind: 'boss', group: 'dungeons', chapter: 'Boss', title: 'Mewtwo at Western Cave', note: '', cutscene: true, dungeonId: 'western-cave' },
+    { id: 'boss:western-cave', index: 2, kind: 'boss', group: 'dungeons', chapter: 'Boss', title: 'Mewtwo at Western Cave', note: '', cutscene: true, dungeonId: 'western-cave', bossOutro: true },
 ];
 
 function mount(opts: { point?: number | null; quest?: string | null; sceneKey?: Scenes; dialogsOpen?: boolean } = {}) {
@@ -51,6 +51,7 @@ function mount(opts: { point?: number | null; quest?: string | null; sceneKey?: 
         cancel: vi.fn(),
         retry: vi.fn(async () => null),
         jumpTo: vi.fn(async (_index: number, _opts: { travel: boolean }) => null),
+        playBossOutro: vi.fn(async (_index: number) => null),
         restoreRealSave: vi.fn(async () => true),
         leaveDungeonIfIn: vi.fn(async () => undefined),
     };
@@ -102,6 +103,19 @@ describe('StoryDevBannerComponent — switching along the line', () => {
         expect(dev.jumpTo.mock.calls.map(([index]) => index)).toEqual([0, 1, 2]);
         expect(dev.jumpTo).toHaveBeenLastCalledWith(2, { travel: true });
         expect(dialogs.closeAll).toHaveBeenCalledTimes(3);
+    });
+
+    it('at a boss point, Play the outro plays its post-battle scene from the same save each press; other points have none (R78)', () => {
+        const plain = mount({ point: 1 });
+        expect(plain.byId('story-dev-banner-outro')).toBeNull();
+        TestBed.resetTestingModule();
+        const { dev, dialogs, byId, click } = mount({ point: 2 });
+        expect(byId('story-dev-banner-outro')?.getAttribute('aria-label')).toBe('Play the outro of point 3: Boss Mewtwo at Western Cave');
+        click('story-dev-banner-outro');
+        click('story-dev-banner-outro');
+        expect(dev.playBossOutro.mock.calls).toEqual([[2], [2]]);
+        expect(dev.jumpTo).not.toHaveBeenCalled();
+        expect(dialogs.closeAll).toHaveBeenCalledTimes(2);
     });
 
     it('at the first point there is no Back; at the last, no Next; at the end of the line only Back', () => {

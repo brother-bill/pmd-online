@@ -14,7 +14,7 @@ import {
     storyPointRows,
     storySittings,
 } from './story-dev-catalog';
-import { writtenBeatIds } from './story-timeline';
+import { bossFloorDungeon, writtenBeatIds } from './story-timeline';
 import type { StoryStep } from './story-timeline';
 import { PECHARUNT_ALSO_PLAYS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -155,5 +155,20 @@ describe('story sittings (R62)', () => {
             'Same sitting: then A4-5c The unbinding, A4-5d The farewell. Each is recorded here, not a point of its own.',
         );
         expect(plain.sitting).toBeUndefined();
+    });
+
+    it('marks every point fought on a boss floor for "Play the outro", and no other (R78)', () => {
+        const beats = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats);
+        const lugia = beats.find(b => b.id === 'act1.lugia')!;
+        const graypatch = beats.find(b => b.id === 'act1.first-graypatch')!;
+        const adds = { beats: [], clears: [], flags: [], grants: [] };
+        const steps: StoryStep[] = [
+            { kind: 'beat', index: 0, campaignId: 'act1', beat: lugia, dungeonId: 'surrounded-sea', adds },
+            { kind: 'beat', index: 1, campaignId: 'act1', beat: graypatch, dungeonId: 'mt-thunder', adds },
+            { kind: 'boss', index: 2, dungeonId: 'western-cave', adds },
+            { kind: 'clear', index: 3, dungeonId: 'tiny-woods', adds },
+        ];
+        expect(storyPointRows(steps, [], id => id).map(row => row.bossOutro)).toEqual([true, undefined, true, true]);
+        expect(steps.map(bossFloorDungeon)).toEqual(['surrounded-sea', null, 'western-cave', 'tiny-woods']);
     });
 });

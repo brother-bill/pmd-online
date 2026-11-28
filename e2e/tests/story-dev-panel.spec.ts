@@ -1,6 +1,8 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/features/story/lib/campaigns';
+import EN from '../../public/i18n/en.json';
+import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
 
 /**
  * Dev tools → Story → Story browser (owner, 2026-10-26): the panel opens
@@ -24,6 +26,13 @@ import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/features/story/lib/campa
  * bell in `team-alakazam-cutscene.spec.ts` / `vignette-bell-cutscene.spec.ts`,
  * the graypatch room in `graypatch-room.spec.ts`, the wrongness posting in
  * `board-wrongness.spec.ts`.
+ *
+ * The one travel still here is "Play the outro" (R78), because its subject
+ * is the seam between two features: the story browser's jump, the real boss
+ * floor and its intro read in the real box, Dev tools → Dungeon's "Defeat
+ * every enemy" pressed on the leader's first turn (R79), and the real outro
+ * that the win plays and records. The service's waits are
+ * `story-dev.service.spec.ts`'s; the fight itself is `lugia-finale.spec.ts`'s.
  *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
@@ -176,6 +185,46 @@ test.describe('the developer story browser', () => {
             await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
             expect(await exportSave(page)).toEqual(before);
+        } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test("Play the outro on the Act 1 finale: the intro read, the fight won for you, and the finale's post-battle scene plays and records it (R78)", async ({ game }) => {
+        // The dev slot's whole write, two floor builds (the gate's floor, then
+        // the arena) and twelve story lines read through the real box, with
+        // the three-second heal between two of them: `lugia-finale`'s own
+        // reason for its test.slow(), and the same floor and lines.
+        test.slow();
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            const copy = EN.story.act1.lugia;
+            const panel = await openStoryBrowser(page);
+            await panel.getByTestId('story-dev-tab-story').click();
+            await panel.locator('[data-play-outro="beat:act1.lugia"]').click();
+            await expect(panel).toHaveCount(0);
+            // A line is read on the scene it began on: wait for the arena first.
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.bossEncounter()), { timeout: 60_000 })
+                .toMatchObject({ dungeonId: 'surrounded-sea', firstVisit: true });
+
+            // The intro, as Play shows it: nothing is skipped but the fight.
+            for (const line of [copy.approach['1'], copy.challenge['1'], copy.challenge['2'], copy.challenge['3'], copy.challenge['4']]) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
+            }
+            // No move is submitted: the leader's first prompt is where the
+            // win is pressed, and the outro's first line is next in the box.
+            const sizer = page.locator('app-story-text-dialog .story-line-sizer');
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(copy.aftermath['1']), { timeout: 30_000 });
+            for (const key of ['1', '2', '3', '4', '5', '6'] as const) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(copy.aftermath[key]) })).toBe('read');
+            }
+            expect(await advanceReadyLine(page, { shows: plainStoryText(copy.reward['1']) })).toBe('read');
+            // Recorded as the win records it: the finale and Act 1's end.
+            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toEqual(expect.arrayContaining(['act1.lugia', 'act1.complete']));
+            expect(await slotParked(page)).toBe(true);
         } finally {
             await setDevQuery(page, false);
         }

@@ -27,11 +27,13 @@ import { STORY_DEV_LEGEND, StoryDevDialogComponent } from './story-dev-dialog.co
 const ROWS: StoryPointRow[] = [
     { id: 'beat:act1.first-graypatch', index: 0, kind: 'beat', group: 'act1', chapter: 'A1-5', title: 'The first graypatch', note: 'Mt. Thunder 3F', cutscene: true, beatId: 'act1.first-graypatch' },
     { id: 'beat:act1.vignette-bell', index: 1, kind: 'beat', group: 'act1', chapter: 'A1-6', title: 'The evening bell', note: 'Square entry', cutscene: true, sitting: 'Same sitting: then A1-6b The bell again.', beatId: 'act1.vignette-bell' },
+    { id: 'beat:act1.lugia', index: 2, kind: 'beat', group: 'act1', chapter: 'A1-9', title: 'The Lugia finale', note: 'Surrounded Sea boss', cutscene: true, beatId: 'act1.lugia', dungeonId: 'surrounded-sea', bossOutro: true },
 ];
 
 const STEPS = [
     { kind: 'beat', index: 0, adds: { beats: ['act1.first-graypatch'], clears: [], flags: [], grants: [] } },
     { kind: 'beat', index: 1, adds: { beats: ['act1.vignette-bell'], clears: ['mt-blaze'], flags: ['bossFirstMet.mt-blaze'], grants: [] } },
+    { kind: 'beat', index: 2, adds: { beats: ['act1.lugia'], clears: ['surrounded-sea'], flags: [], grants: [] } },
 ] as unknown as StoryStep[];
 
 function mount(opts: { tab?: 'story' | 'flags' | 'overview'; point?: number | null; blocker?: StoryDevRefusal | null } = {}) {
@@ -59,6 +61,7 @@ function mount(opts: { tab?: 'story' | 'flags' | 'overview'; point?: number | nu
         jumpTo: vi.fn(async () => null),
         jumpToEnd: vi.fn(async () => null),
         jumpToQuest: vi.fn(async () => null),
+        playBossOutro: vi.fn(async () => null),
         readRecord: vi.fn(async () => ({
             flags: { 'bossFirstMet.mt-blaze': true, 'stray-flag': true },
             beats: ['act1.first-graypatch'],
@@ -141,6 +144,18 @@ describe('StoryDevDialogComponent — the legend and the verbs', () => {
         expect(text('[data-testid="story-dev-status"]')).toBe('Save set to just before point 2.');
         await click('[data-play-point="beat:act1.first-graypatch"]');
         expect(dev.jumpTo).toHaveBeenLastCalledWith(0, { travel: true });
+        expect(dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('a boss point offers Play the outro, which closes the panel and plays it; no other point offers it (R78)', async () => {
+        const { dev, dialogRef, q, click } = mount({ tab: 'story' });
+        expect(STORY_DEV_LEGEND.story).toContain('Play the outro (boss points)');
+        expect(q('[data-play-outro="beat:act1.first-graypatch"]')).toBeNull();
+        expect(q('[data-play-outro="beat:act1.vignette-bell"]')).toBeNull();
+        expect(q('[data-play-outro="beat:act1.lugia"]')?.getAttribute('aria-label')).toBe('Play the outro of A1-9 The Lugia finale');
+        await click('[data-play-outro="beat:act1.lugia"]');
+        expect(dev.playBossOutro).toHaveBeenCalledWith(2);
+        expect(dev.jumpTo).not.toHaveBeenCalled();
         expect(dialogRef.close).toHaveBeenCalledTimes(1);
     });
 });
