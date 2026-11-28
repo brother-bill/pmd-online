@@ -65,9 +65,10 @@ test('none of the keys reported missing on 2026-11-28 is named as a live asset a
     }
     // Never uploaded, so the editor draws ngx-ui glyphs instead.
     for (const key of ['icon/Editor_Done.None.png', 'icon/Editor_Bag.None.png']) assert.equal(keys.has(key), false, key);
-    // The owner uploads this one (ticket 5066 §1): asked for, and pending until it answers.
+    // Uploaded by the owner on 2026-11-28 (ticket 5066 §1): asked for, and on the key list now.
     assert.ok(keys.has('ui/type-icons.png'));
-    assert.ok(Object.hasOwn(PENDING_UPLOAD, 'ui/type-icons.png'));
+    assert.equal(Object.hasOwn(PENDING_UPLOAD, 'ui/type-icons.png'), false);
+    assert.ok(readCdnKeyList(paths.keyList).keys.includes('ui/type-icons.png'));
 });
 
 test('a reference is a path under a known root with an asset extension, nothing else', () => {
