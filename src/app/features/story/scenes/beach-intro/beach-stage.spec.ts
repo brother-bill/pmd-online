@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import MANIFEST from '../../../../../testing/fixtures/zone-manifest.json';
 import { decodeRuns, loadPixelFixture, paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
-import { BEACH_PAINTING_URL, BEACH_STAGE, BEACH_ZONE_SLUG, beachCoverRect } from './beach-stage';
+import { BEACH_MATTE, BEACH_PAINTING_URL, BEACH_STAGE, BEACH_ZONE_SLUG, beachCoverRect, beachFrame } from './beach-stage';
 import { planBeachExit } from './beach-plea-cutscene';
-import { centredWorldView, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
+import { centredWorldView, offViewClearancePx, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
+import { clampToFrame, curtainRects, onArt } from '../../../../shared/lib/cutscene-stage/stage-frame';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { GAME_HEIGHT, gameWidthForViewport } from '../../../../core/components/phaser-game/game-aspect';
 import { isWaterPixel, type WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
@@ -219,15 +220,24 @@ describe('the cast on the beach', () => {
 });
 
 /**
- * Every way on and off the beach is out of the CAMERA's sight, on every
- * screen shape (owner report 2026-11-06: the Partner stood in plain view,
- * waiting to walk in). The game is 1080 tall and as wide as the window
- * allows, so a screen wider than 16:9 shows black past both ends of the
- * art, and the old spots just past the art's edge (x 680 and -40) stood in
- * that black. Each screen below goes through the game's own sizing
- * (`gameWidthForViewport`) and the scene's zoom and centre, the view a
- * Phaser camera shows after `setZoom` and `centerOn`; the marks are then
- * read the way the scene reads them (`offViewPoint`).
+ * Every way on and off the beach, and every spot the cast stands on, on
+ * every screen shape. The game is 1080 tall and as wide as the window
+ * allows, so a screen wider than 16:9 shows black past both ends of the art.
+ * Two reports shaped this:
+ *
+ * - 2026-11-06: the Partner stood in plain view, waiting to walk in. The
+ *   old spots just past the art's edge (x 680 and -40) stood in that black.
+ * - R1: with the spots moved past the CAMERA's edge instead, the Partner
+ *   and Smeargle walked across up to 120 px of that black on their way on
+ *   and off ("make it so that pokemon can't appear on the black bars").
+ *
+ * So the marks are past the ART's edge (`offViewPoint` with the art), the
+ * stage holds every spot to the art and its wings (`clampToFrame`), and the
+ * black past the art is curtained over the cast (`curtainRects`). Each
+ * screen below goes through the game's own sizing (`gameWidthForViewport`)
+ * and the scene's zoom and centre, the view a Phaser camera shows after
+ * `setZoom` and `centerOn`, and every walk is sampled pixel by pixel for
+ * any part of a sprite drawn over black the curtain does not cover.
  */
 describe('the beach on every screen shape', () => {
     const screens: readonly { name: string; width: number; height: number; touch: boolean }[] = [
@@ -238,12 +248,54 @@ describe('the beach on every screen shape', () => {
         { name: 'phone, landscape', width: 844, height: 390, touch: true },
         { name: 'maximised browser (2:1)', width: 1920, height: 960, touch: false },
         { name: '21:9 ultrawide', width: 3440, height: 1440, touch: false },
+        { name: '22:9, the widest game', width: 2640, height: 1080, touch: false },
     ];
     const centre = { x: width / 2, y: height / 2 };
     const viewOf = (screen: (typeof screens)[number]) =>
         centredWorldView(gameWidthForViewport(screen.width, screen.height, screen.touch), GAME_HEIGHT, BEACH_STAGE.zoom, centre);
     const floor = BALANCE.cutsceneOffView.spriteWidthFloorPx;
+    const frame = beachFrame(BEACH_STAGE);
+    const art = frame.art;
+    const curtains = curtainRects(art);
     const marks = { partnerEntry: BEACH_STAGE.partnerEntry, exit: BEACH_STAGE.exit };
+    /** Drawn widths the cast can have: none yet (the floor's), a small one, one wider than the floor. */
+    const casts: readonly (readonly number[])[] = [[], [32], [floor + 48], [24, floor + 48]];
+    /** The whole drawn width either side of a sprite's x, so no origin can put a pixel past it. */
+    const reachOf = (drawn: readonly number[]) => Math.max(floor, ...drawn);
+
+    /**
+     * World px of a sprite spanning `[left, right]` that the view shows over
+     * bare black: inside the view, off the art and under no curtain. The
+     * beach's view is exactly the art's height on every screen (asserted
+     * below), so only x can show black.
+     */
+    const blackShown = (view: { x: number; width: number }, left: number, right: number): number => {
+        const covered = [art, ...curtains]
+            .map(rect => [rect.x, rect.x + rect.width] as const)
+            .sort((a, b) => a[0] - b[0]);
+        const from = Math.max(left, view.x);
+        const to = Math.min(right, view.x + view.width);
+        let shown = 0;
+        let at = from;
+        for (const [a, b] of covered) {
+            if (b <= at) continue;
+            if (a >= to) break;
+            if (a > at) shown += a - at;
+            at = Math.max(at, b);
+            if (at >= to) break;
+        }
+        return shown + Math.max(0, to - at);
+    };
+    /** The most black any sprite this wide shows anywhere along a straight walk, sampled every px. */
+    const worstBlackOnWalk = (view: { x: number; width: number }, from: StagePoint, to: StagePoint, reach: number): number => {
+        const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y)));
+        let worst = 0;
+        for (let i = 0; i <= steps; i++) {
+            const x = from.x + ((to.x - from.x) * i) / steps;
+            worst = Math.max(worst, blackShown(view, x - reach, x + reach));
+        }
+        return worst;
+    };
 
     it('covers the shapes that are wider than the art, not only the one it was painted for', () => {
         const widths = screens.map(screen => viewOf(screen).width);
@@ -257,35 +309,102 @@ describe('the beach on every screen shape', () => {
         expect(portrait.width).toBeGreaterThan(width);
     });
 
+    it('frames the cast on the whole painted window, curtained in the camera\'s own black', () => {
+        expect(art).toEqual({ x: 0, y: 0, width, height });
+        expect(frame.curtain).toBe(BEACH_MATTE);
+    });
+
     for (const screen of screens) {
         describe(screen.name, () => {
             const view = viewOf(screen);
             const left = view.x;
             const right = view.x + view.width;
 
+            it('shows the art\'s whole height and no more, so black only ever shows to the sides', () => {
+                expect(view.y).toBe(art.y);
+                expect(view.height).toBe(art.height);
+            });
+
+            it('curtains every px of black the view shows, and none of the art', () => {
+                expect(blackShown(view, left, right)).toBe(0);
+                for (const curtain of curtains) {
+                    const overlapX = Math.min(curtain.x + curtain.width, art.x + art.width) - Math.max(curtain.x, art.x);
+                    const overlapY = Math.min(curtain.y + curtain.height, art.y + art.height) - Math.max(curtain.y, art.y);
+                    expect(overlapX <= 0 || overlapY <= 0).toBe(true);
+                }
+            });
+
             for (const [name, mark] of Object.entries(marks)) {
-                for (const drawn of [[], [32], [floor + 48], [24, floor + 48]]) {
-                    it(`${name} stands out of sight for sprites ${JSON.stringify(drawn)} px wide`, () => {
-                        const at = offViewPoint(view, mark, drawn);
-                        // The sprite's whole drawn width either side of its x,
-                        // so no origin can put a pixel of it in view.
-                        const reach = Math.max(floor, ...drawn);
-                        if (mark.side === 'east') expect(at.x - reach).toBeGreaterThan(right);
-                        else expect(at.x + reach).toBeLessThan(left);
+                for (const drawn of casts) {
+                    it(`${name} waits at the art's edge, wholly behind it, for sprites ${JSON.stringify(drawn)} px wide`, () => {
+                        const at = offViewPoint(view, mark, drawn, { art });
+                        const reach = reachOf(drawn);
+                        const clearance = offViewClearancePx(drawn);
+                        // Past the nearer of the art's and the view's edge,
+                        // by the clearance and no further: no black to cross.
+                        if (mark.side === 'east') {
+                            expect(at.x).toBe(Math.min(right, art.x + art.width) + clearance);
+                            expect(at.x - reach).toBeGreaterThan(art.x + art.width);
+                        } else {
+                            expect(at.x).toBe(Math.max(left, art.x) - clearance);
+                            expect(at.x + reach).toBeLessThan(art.x);
+                        }
+                        // Out of sight: off the view, or behind the curtain.
+                        expect(blackShown(view, at.x - reach, at.x + reach)).toBe(0);
                         expect(at.y).toBe(mark.y);
-                        // …and still on its own row, inside the frame vertically.
                         expect(at.y).toBeGreaterThan(view.y);
                         expect(at.y).toBeLessThan(view.y + view.height);
+                        // …and the stage's clamp leaves it where it is.
+                        const size = { width: drawn.length ? Math.max(...drawn) : undefined };
+                        expect(clampToFrame(at, art, size)).toEqual(at);
                     });
                 }
             }
 
-            it('shows the whole of the art, and every spot the cast stands on', () => {
+            for (const drawn of casts) {
+                const reach = reachOf(drawn);
+                it(`walks the Partner on to its stop with no black shown, for sprites ${JSON.stringify(drawn)} px wide`, () => {
+                    const entry = offViewPoint(view, BEACH_STAGE.partnerEntry, drawn, { art });
+                    // `playBeachIntro`: along the waterline, then over to the hero.
+                    const amble = { x: BEACH_STAGE.hero.x + 130, y: BEACH_STAGE.partnerEntry.y };
+                    expect(worstBlackOnWalk(view, entry, amble, reach)).toBe(0);
+                    expect(worstBlackOnWalk(view, amble, BEACH_STAGE.partnerStop, reach)).toBe(0);
+                });
+
+                it(`runs Smeargle on, and everyone off, with no black shown, for sprites ${JSON.stringify(drawn)} px wide`, () => {
+                    const exit = offViewPoint(view, BEACH_STAGE.exit, drawn, { art });
+                    expect(worstBlackOnWalk(view, exit, BEACH_STAGE.parentStop, reach)).toBe(0);
+                    for (const choice of ['go', 'unanswered'] as const) {
+                        const plan = planBeachExit(
+                            { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop },
+                            exit,
+                            choice,
+                        );
+                        for (const run of plan) {
+                            const legs = [run.from, ...run.path];
+                            for (let i = 1; i < legs.length; i++) {
+                                expect(worstBlackOnWalk(view, legs[i - 1], legs[i], reach), `${choice}/${run.role}`).toBe(0);
+                            }
+                            // Every run ends wholly behind the art's west edge.
+                            expect(legs.at(-1)!.x + reach, `${choice}/${run.role}`).toBeLessThan(art.x);
+                        }
+                    }
+                });
+            }
+
+            it('stands the whole cast on the art, every spot one a sprite the floor\'s width fits on', () => {
                 expect(left).toBeLessThanOrEqual(0);
                 expect(right).toBeGreaterThanOrEqual(width);
-                for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.parentStop]) {
-                    expect(point.x).toBeGreaterThan(left);
-                    expect(point.x).toBeLessThan(right);
+                const stops = [
+                    BEACH_STAGE.hero,
+                    BEACH_STAGE.partnerStop,
+                    BEACH_STAGE.parentStop,
+                    { x: BEACH_STAGE.hero.x + 130, y: BEACH_STAGE.partnerEntry.y },
+                ];
+                for (const point of stops) {
+                    expect(onArt({ x: point.x - floor / 2, y: point.y }, art)).toBe(true);
+                    expect(onArt({ x: point.x + floor / 2, y: point.y }, art)).toBe(true);
+                    expect(clampToFrame(point, art)).toEqual(point);
                 }
             });
 
@@ -299,11 +418,18 @@ describe('the beach on every screen shape', () => {
         });
     }
 
-    it('would have caught the report: the old spots past the art stood inside a wide view', () => {
+    it('would have caught both reports on a 21:9 screen', () => {
         const wide = viewOf(screens.find(screen => screen.name === '21:9 ultrawide')!);
-        const oldEntry = 680;
-        const oldExit = -40;
-        expect(oldEntry).toBeLessThan(wide.x + wide.width);
-        expect(oldExit).toBeGreaterThan(wide.x);
+        // 2026-11-06: the old fixed spots past the art stood inside the view.
+        expect(680).toBeLessThan(wide.x + wide.width);
+        expect(-40).toBeGreaterThan(wide.x);
+        // R1: read off the camera alone, an entry waits a black margin out
+        // from the art, and the walk on crosses all of it before the art.
+        const fromCamera = offViewPoint(wide, BEACH_STAGE.partnerEntry);
+        const fromArt = offViewPoint(wide, BEACH_STAGE.partnerEntry, [], { art });
+        expect(fromCamera.x - fromArt.x).toBeGreaterThanOrEqual(100);
+        // …and with no curtain, the sprite shows on that black all the way.
+        const uncurtained = (x: number) => Math.min(x + floor, wide.x + wide.width) - Math.max(x - floor, width);
+        expect(uncurtained(fromArt.x)).toBeGreaterThan(0);
     });
 });

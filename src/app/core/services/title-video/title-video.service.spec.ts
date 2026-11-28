@@ -13,6 +13,7 @@ import { TitleVideoService, filmGain } from './title-video.service';
 import { BootSequence, playWithGestureGate, settleWithin } from '../../boot/boot-sequence';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MUSIC_BASE_VOLUME } from '../music/music.service';
+import { WHITE_FADE_CSS_EASING } from '../../../shared/lib/rendering/white-flash-curve';
 
 /**
  * The intro film's SOUND (doc 40 §3), which has the same iOS problem the
@@ -154,6 +155,8 @@ describe('TitleVideoService: the film has a soundtrack', () => {
         const done = service.fadeOut(700);
         expect(plate?.style.opacity).toBe('1');
         expect(plate?.style.transition).toContain('700ms');
+        // On the game's one white-fade curve (owner R9), not a hard ease-in.
+        expect(plate?.style.transition).toContain(WHITE_FADE_CSS_EASING);
         // The Skip button goes with the picture, on a quarter second at most.
         expect(service.skip()?.leavingMs).toBe(250);
 
