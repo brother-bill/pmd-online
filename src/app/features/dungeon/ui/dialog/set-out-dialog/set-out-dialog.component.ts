@@ -159,7 +159,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
  * `gate-info.ts`'s, shared with the old gate. Launching is the old door's:
- * the dialog closes with a `DungeonDef` (or the Pit/Raid sentinel).
+ * the dialog closes with a `DungeonDef` (or the Pit/Raid sentinel). A story
+ * run left for later (R74) closes it with a `SetOutStoryRun` instead, and
+ * the square launches that as the story run it is.
  *
  * ## Selecting, choosing, entering
  *
