@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { raidForWeekKey } from '@singularity/pmd-contracts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import type { HttpRequest } from '@angular/common/http';
+import { RAID_FLOORS, RAID_SCHEDULE, raidForWeekKey, type RaidWeek } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../../../../testing/en-pack';
+import { answerPmdApiAsSent, type PmdApiReply } from '../../../../../../../testing/pmd-api-testing';
+import { PmdAuthService } from '../../../../../../core/services/auth/pmd-auth.service';
+import { ServerClock } from '../../../../../../core/services/clock/server-clock.service';
+import { RaidScheduleService } from '../../../../services/raid-schedule.service';
 import { EVENTS_WIKI_SECTION, formatCountdown, jirachiEventPanel, raidEventPanel, type EventPanelClock } from './event-panel';
 
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
@@ -30,7 +36,7 @@ describe('formatCountdown', () => {
 describe('raidEventPanel', () => {
     const week = { weekKey: '2026-W45', raid: raidForWeekKey('2026-W45')!, source: 'server' as const };
     const panel = (over: Partial<Parameters<typeof raidEventPanel>[0]> = {}) =>
-        raidEventPanel({ t, clock: NEW_YORK, ...week, claimed: false, lookOf: id => `look:${id}`, ...over });
+        raidEventPanel({ t, clock: NEW_YORK, ...week, claimed: false, nextWeek: null, lookOf: id => `look:${id}`, ...over });
 
     it('counts down to Monday 02:00 New York, and writes that time on the player clock', () => {
         const [rotates] = panel().timers;
@@ -60,6 +66,18 @@ describe('raidEventPanel', () => {
         expect(p.paragraphs[0]).toContain(`look:${week.raid.sourceDungeonId}`);
         expect(p.paragraphs[0]).toContain('20-floor');
         expect(p.paragraphs.join(' ')).toContain('Monday 2:00 AM');
+    });
+
+    it('names api-time’s raid for next week when it differs from the rotation (an override, #4967)', () => {
+        const override = RAID_SCHEDULE.find(r => r.boss !== week.raid.boss && r.boss !== raidForWeekKey('2026-W46')!.boss)!;
+        expect(panel({ nextWeek: { weekKey: '2026-W46', raid: override } }).next).toBe(`Next week: ${override.boss} Raid`);
+    });
+
+    it('keeps the rotation’s next boss when the answer it holds is for another week', () => {
+        const override = RAID_SCHEDULE.find(r => r.boss !== week.raid.boss && r.boss !== raidForWeekKey('2026-W46')!.boss)!;
+        // Read last week, before the gate's week turned over: not next week's answer.
+        const stale = panel({ nextWeek: { weekKey: '2026-W45', raid: override } });
+        expect(stale.next).toBe(`Next week: ${raidForWeekKey('2026-W46')!.boss} Raid`);
     });
 
     it('says so when this week is claimed, and when the clock is the device’s', () => {
@@ -128,5 +146,93 @@ describe('jirachiEventPanel', () => {
         const p = panel({ waiting: 'act-not-started' });
         expect(p.timers).toEqual([]);
         expect(p.paragraphs.length).toBe(4);
+    });
+});
+
+/**
+ * The "Next week" line end to end: `RaidScheduleService.resolveNextWeek`
+ * asks api-time for the week after the clock's (`GET /pmd/raid?week=`), and
+ * the panel names whatever it answered, falling back to the rotation when
+ * the request fails or is refused.
+ */
+describe('raidEventPanel next week from api-time', () => {
+    const thisWeek = raidForWeekKey('2026-W45')!;
+    const rotation = raidForWeekKey('2026-W46')!;
+    /** A raid api-time could hold as an override: neither this week's nor the rotation's next. */
+    const override: RaidWeek = RAID_SCHEDULE.find(r => r.boss !== thisWeek.boss && r.boss !== rotation.boss)!;
+    let reply: PmdApiReply;
+    let requests: HttpRequest<unknown>[];
+    let raids: RaidScheduleService;
+
+    beforeEach(() => {
+        requests = [];
+        reply = 'offline';
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, renewSession: async () => false } },
+                answerPmdApiAsSent(request => {
+                    requests.push(request);
+                    return reply;
+                }),
+            ],
+        });
+        // The server's clock at NOW, trusted, and no `/pmd/daily` asked.
+        TestBed.inject(ServerClock).pin({ offsetMs: NOW.getTime() - Date.now(), trusted: true });
+        raids = TestBed.inject(RaidScheduleService);
+    });
+
+    afterEach(() => {
+        TestBed.inject(ServerClock).unpin();
+        TestBed.resetTestingModule();
+    });
+
+    const panelNow = () =>
+        raidEventPanel({
+            t,
+            clock: { ...NEW_YORK, now: TestBed.inject(ServerClock).now() },
+            weekKey: '2026-W45',
+            raid: thisWeek,
+            source: 'server',
+            claimed: false,
+            nextWeek: raids.nextWeek(),
+            lookOf: id => id,
+        });
+
+    it('shows the raid api-time answers for next week', async () => {
+        expect(override.boss).not.toBe(rotation.boss);
+        reply = {
+            body: { weekKey: '2026-W46', serverTime: NOW.toISOString(), raid: override, floors: RAID_FLOORS, dayRule: 1 },
+        };
+        const next = await raids.resolveNextWeek();
+        expect(next).toEqual({ weekKey: '2026-W46', raid: override, source: 'server' });
+        expect(requests.map(r => `${r.method} ${r.urlWithParams}`)).toEqual(['GET /api/pmd/raid?week=2026-W46']);
+        expect(panelNow().next).toBe(`Next week: ${override.boss} Raid`);
+    });
+
+    it('uses the rotation when the request fails', async () => {
+        reply = 'offline';
+        expect(await raids.resolveNextWeek()).toEqual({ weekKey: '2026-W46', raid: rotation, source: 'local' });
+        expect(panelNow().next).toBe(`Next week: ${rotation.boss} Raid`);
+    });
+
+    it('uses the rotation on a refusal', async () => {
+        reply = { status: 400, body: { message: 'bad week' } };
+        expect((await raids.resolveNextWeek()).source).toBe('local');
+        expect(panelNow().next).toBe(`Next week: ${rotation.boss} Raid`);
+    });
+
+    it('uses the rotation when api-time answers for another week', async () => {
+        reply = { body: { weekKey: '2026-W45', serverTime: NOW.toISOString(), raid: override, floors: RAID_FLOORS } };
+        expect((await raids.resolveNextWeek()).source).toBe('local');
+        expect(panelNow().next).toBe(`Next week: ${rotation.boss} Raid`);
+    });
+
+    it('keeps api-time’s answer for the same week when a later ask fails', async () => {
+        reply = { body: { weekKey: '2026-W46', serverTime: NOW.toISOString(), raid: override, floors: RAID_FLOORS } };
+        await raids.resolveNextWeek();
+        reply = 'offline';
+        expect(await raids.resolveNextWeek()).toEqual({ weekKey: '2026-W46', raid: override, source: 'server' });
+        expect(panelNow().next).toBe(`Next week: ${override.boss} Raid`);
     });
 });

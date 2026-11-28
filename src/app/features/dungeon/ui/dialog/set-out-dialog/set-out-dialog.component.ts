@@ -1452,6 +1452,7 @@ export class SetOutDialogComponent {
                 // server answers".
                 source: this.online ? week.source : 'build',
                 claimed: this.raidClaimed(),
+                nextWeek: this.raidSchedule.nextWeek(),
                 lookOf: id => {
                     const def = getDungeonById(id);
                     return def ? this.nameOf(def) : id;
@@ -1562,6 +1563,8 @@ export class SetOutDialogComponent {
     constructor() {
         void this.refreshRequests();
         void this.loadRaidClaim();
+        // The event panel's "Next week" line: api-time's answer (an override when one is stored).
+        void this.raidSchedule.resolveNextWeek();
         void this.progression.refresh();
         void this.loadStoryDungeons();
         void this.loadStoryDescents();

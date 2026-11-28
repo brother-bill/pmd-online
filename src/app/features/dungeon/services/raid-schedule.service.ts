@@ -5,6 +5,7 @@ import type { RaidWeek } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
+import { nextGameWeekRollover } from '../../../shared/lib/time/game-week';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
@@ -14,6 +15,17 @@ export interface ResolvedRaidWeek {
      * 'server' = api-time's answer, or the game week on its clock
      * (`ServerClock.trusted`); 'local' = this device's clock (offline).
      */
+    source: 'server' | 'local';
+}
+
+/**
+ * A week's raid looked up by its key (`GET /pmd/raid?week=`): api-time's
+ * answer, a stored override or the rotation, or the rotation's here.
+ */
+export interface ScheduledRaidWeek {
+    weekKey: string;
+    raid: RaidWeek;
+    /** 'server' = api-time answered for this week; 'local' = `raidForWeekKey` (offline, or a refusal). */
     source: 'server' | 'local';
 }
 
@@ -57,6 +69,14 @@ export class RaidScheduleService {
     readonly current = signal<ResolvedRaidWeek | null>(null);
 
     private inFlight: Promise<ResolvedRaidWeek> | null = null;
+
+    /**
+     * Next game week's raid, as last read (`resolveNextWeek`): what the
+     * gate's event panel names as "Next week". Null until first asked.
+     */
+    readonly nextWeek = signal<ScheduledRaidWeek | null>(null);
+
+    private nextInFlight: Promise<ScheduledRaidWeek> | null = null;
 
     /**
      * The game week on this clock, computed here. Always available.
@@ -127,5 +147,50 @@ export class RaidScheduleService {
             this.current.set(fallback);
             return fallback;
         }
+    }
+
+    /**
+     * Next game week's raid, preferring api-time (#4967: it stores
+     * per-week overrides, so the rotation is no longer the whole answer).
+     * Never throws: offline, on any refusal, or on an answer for another
+     * week it is `raidForWeekKey`'s, unless api-time already answered for
+     * that same week, whose answer is kept.
+     *
+     * Not cached past the request, unlike the live week: an override for
+     * next week can be set during this one, and the gate asks once per
+     * opening, under the route's `clock-read` throttle. The live week's
+     * resolution (`resolve`) is untouched by this.
+     */
+    async resolveNextWeek(opts: { timeoutMs?: number } = {}): Promise<ScheduledRaidWeek> {
+        this.nextInFlight ??= this.fetchNextWeek(opts.timeoutMs ?? DAILY.dayRequestTimeoutMs).finally(() => {
+            this.nextInFlight = null;
+        });
+        return this.nextInFlight;
+    }
+
+    private async fetchNextWeek(timeoutMs: number): Promise<ScheduledRaidWeek> {
+        // Which week is "next" is read off the clock, so the clock goes first.
+        await this.clock.ensureSynced(timeoutMs);
+        const weekKey = gameWeekKey(nextGameWeekRollover(this.clock.now()));
+        const known = this.nextWeek();
+        const fallback: ScheduledRaidWeek =
+            known?.weekKey === weekKey && known.source === 'server'
+                ? known
+                : { weekKey, raid: raidForWeekKey(weekKey)!, source: 'local' };
+        let resolved = fallback;
+        try {
+            const answer = await pmdRoute(pmdDaily.pmdGetRaid, { query: { week: weekKey } }, { http: this.http, schema: RaidResponseSchema, timeoutMs });
+            if (answer.ok && answer.data.weekKey === weekKey) {
+                resolved = { weekKey, raid: answer.data.raid, source: 'server' };
+            } else if (answer.ok) {
+                console.warn(`[Raid] asked /pmd/raid for ${weekKey}, got ${answer.data.weekKey} — using the rotation`);
+            } else if (answer.refusal === 'malformed') {
+                console.warn('[Raid] unexpected /pmd/raid?week shape — using the rotation');
+            }
+        } catch {
+            /* the rotation's answer stands */
+        }
+        this.nextWeek.set(resolved);
+        return resolved;
     }
 }

@@ -117,6 +117,13 @@ export interface RaidPanelInput {
      */
     readonly source: 'server' | 'local' | 'build';
     readonly claimed: boolean;
+    /**
+     * Next week's raid as api-time serves it (`RaidScheduleService.nextWeek`,
+     * an override when one is stored), or null when it has not been read.
+     * Used only while its `weekKey` is the week after `clock.now`'s; otherwise
+     * the rotation's (`raidForWeekKey`) is named.
+     */
+    readonly nextWeek: { readonly weekKey: string; readonly raid: RaidWeek } | null;
     /** The source dungeon's name in the player's language. */
     readonly lookOf: (dungeonId: string) => string;
 }
@@ -129,13 +136,16 @@ export function raidTitle(t: GateTranslate, raid: RaidWeek): string {
 /**
  * The raid week: whose it is, a countdown to Monday 02:00 New York (when
  * `gameWeekKey` turns over and with it the boss), and the boss after it.
- * The next boss is the built-in rotation's for the next week key, which is
- * what both api-time and this client serve while no override exists.
+ * The next boss is api-time's answer for the next week key (`nextWeek`,
+ * which carries a stored override, #4967), and the built-in rotation's
+ * (`raidForWeekKey`) while there is none for that week: offline, refused,
+ * not read yet, or read before the week turned over with the gate open.
  */
 export function raidEventPanel(input: RaidPanelInput): EventPanel {
     const { t, clock, raid } = input;
     const rotates = nextGameWeekRollover(clock.now);
-    const nextRaid = raidForWeekKey(gameWeekKey(rotates));
+    const nextKey = gameWeekKey(rotates);
+    const nextRaid = input.nextWeek?.weekKey === nextKey ? input.nextWeek.raid : raidForWeekKey(nextKey);
     const name = raidTitle(t, raid);
     const notes: string[] = [];
     if (input.claimed) notes.push(t('set_out.event_panel.raid.claimed', { boss: raid.boss }));
