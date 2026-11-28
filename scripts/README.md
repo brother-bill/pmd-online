@@ -108,6 +108,7 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`generate-market-items.ts`](generate-market-items.ts) | `generate:market-items`; `--check` is `validate:market-items` | The Trade Post's item table in `@singularity/pmd-contracts` (doc 24 §4.1) |
 | [`generate-credits.ts`](generate-credits.ts) | `generate:credits`; `--check` is `validate:credits` | The Settings → Credits table |
 | [`generate-asset-attribution.ts`](generate-asset-attribution.ts) | `generate:asset-attribution` | The attribution records in `public/asset-attribution/`, read-only against the CDN; helpers in [`assets/`](assets/) |
+| [`generate-site-portraits.ts`](generate-site-portraits.ts) | `generate:site-portraits` (needs the CDN) | `site-pages/data/species-portraits.json`, the static wiki pages' portrait per species (every spawn-table species, dungeon boss and story partner), picked by the game's own rule (`portraitVariantsFor`, `pickStaticPortrait`) so the site build stays offline. Spec: [`generate-site-portraits.spec.ts`](generate-site-portraits.spec.ts), which fails when a source gains a species the snapshot lacks |
 | [`generate-save-schema-fixture.ts`](generate-save-schema-fixture.ts) | `generate:save-schema-fixture` | The save-migration spec's fixture; run after any `database.schema.ts` change |
 | [`i18n-state.ts`](i18n-state.ts) | `i18n:state`; `--check` is in `validate:content`; `--report`, `--mark <locale> <key...>`, `--mark-all <locale>` | `i18n/translation-state.json`, the per-locale record of which English each es and ja string was written against (`translation-state` in `@singularity/pmd-contracts`); also rewrites a pack that does not round-trip through `serializePack`. Spec: [`i18n-state.spec.ts`](i18n-state.spec.ts) |
 | [`generate-zone-registry.ts`](generate-zone-registry.ts) | `generate:zone-registry <manifest>` (accepts `--check`) | The zone registry table and its frozen input manifest |
@@ -253,6 +254,7 @@ the slices.
 |---|---|
 | [`library-resolution.test.mjs`](library-resolution.test.mjs) | `test:library-resolution` (also the first step of `pnpm run test`) |
 | [`author-zone-collision.spec.ts`](author-zone-collision.spec.ts) | `test:dir scripts` |
+| [`generate-site-portraits.spec.ts`](generate-site-portraits.spec.ts) | `test:dir scripts` |
 | [`assets/*.spec.ts`](assets/) | `test:asset-attribution`, and `test:dir scripts` |
 | [`patch-notes/patch-notes.test.mjs`](patch-notes/patch-notes.test.mjs) | `test:patch-notes` |
 | [`playwright-ci-policy.test.mjs`](playwright-ci-policy.test.mjs) | `test:e2e-config` (also a step of `pnpm run test`) |
