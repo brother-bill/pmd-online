@@ -185,3 +185,53 @@ describe('the expedition board offers a parked story run first (R73)', () => {
         expect(storyRunDisplayName(REGISTRY.id)).toBeNull();
     });
 });
+
+/**
+ * A story run left for later is started from the gate's Story tab (R74):
+ * the gate closes with `{ kind: 'story-run' }`, and the square launches it
+ * through `launchStoryRun` (which resumes a parked one), never `launchRun`.
+ * Solo, as from the square.
+ */
+describe("the gate's Story tab starts a story run left for later (R74)", () => {
+    function gateHub(options: { company: boolean }) {
+        const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            selectOpen: false,
+            cutsceneActive: false,
+            dialogService: { hasOpenDialogs: () => false },
+            worldMap: {
+                isOpen: () => false,
+                openGate: async () => ({ kind: 'story-run', runId: RASCAL_CHASE_ID }),
+            },
+            hubMenu: { open: () => false },
+            chat: { inputCaptured: () => false },
+            gallery: { open: () => false },
+            progress: { whenLoaded: async () => undefined },
+            session: { isActive: () => options.company, hasCompany: () => options.company },
+            launchStoryRun: vi.fn(async () => undefined),
+            launchRun: vi.fn(async () => undefined),
+            launchPit: vi.fn(async () => undefined),
+            launchRaid: vi.fn(async () => undefined),
+        });
+        const open = async () => {
+            await (HubWorldScene.prototype['openDungeonSelect'] as (this: unknown) => Promise<void>).call(hub);
+            // The gate's answer is handled after it closes.
+            for (let i = 0; i < 5; i++) await Promise.resolve();
+        };
+        return { hub, open };
+    }
+
+    it('solo: the chase launches as the story run, never as a registry place', async () => {
+        const { hub, open } = gateHub({ company: false });
+        await open();
+        expect(hub.launchStoryRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID);
+        expect(hub.launchRun).not.toHaveBeenCalled();
+        expect(hub.selectOpen).toBe(false);
+    });
+
+    it('in a party nothing starts: story runs stay solo', async () => {
+        const { hub, open } = gateHub({ company: true });
+        await open();
+        expect(hub.launchStoryRun).not.toHaveBeenCalled();
+        expect(hub.launchRun).not.toHaveBeenCalled();
+    });
+});

@@ -1,5 +1,6 @@
 import type { KeeperBeat, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
+import { SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 /**
  * Act 3's Keeper scenes (doc 70 §4, §6), Movements 1 and 3: Dialga at the
@@ -519,8 +520,16 @@ export const ZEKROM_REVISIT: KeeperSceneSpec = {
 export const KYUREM_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
-        // Alakazam and Tyranitar are narrated, not staged (doc 70 §14.1).
+        // Owner R18: the two are seen at the summit, not only narrated (doc
+        // 70 §14.1 had them narrated). Over the summit's painting, on the
+        // marks the map (A3-7e) stages them on: Alakazam in the snow and
+        // Tyranitar beside him; then back to the room, where Kyurem stands
+        // between the team and them.
+        { black: true, backdrop: 'sky-of-wells' },
+        { cameo: { species: 'Alakazam', at: SUMMIT_STAGING.alakazam } },
+        { cameo: { species: 'Tyranitar', at: SUMMIT_STAGING.tyranitar } },
         narrator('story.keeper.kyurem.first.intro.0'),
+        { black: false },
         k('story.keeper.kyurem.first.intro.1', 'Sad'),
         k('story.keeper.kyurem.first.intro.2'),
         k('story.keeper.kyurem.first.intro.3', 'Sad'),
@@ -532,7 +541,16 @@ export const KYUREM_FIRST: KeeperSceneSpec = {
         k('story.keeper.kyurem.first.intro.4', 'Sad'),
     ],
     challenge: [k('story.keeper.kyurem.first.challenge.1')],
-    outro: [k('story.keeper.kyurem.first.outro.1', 'Sad'), k('story.keeper.kyurem.first.outro.2')],
+    outro: [
+        k('story.keeper.kyurem.first.outro.1', 'Sad'),
+        // "(turning, slowly, to look at Alakazam in the snow)": the summit
+        // again, the two on it, for the line that names him; the block's end
+        // lifts it.
+        { black: true, backdrop: 'sky-of-wells' },
+        { cameo: { species: 'Alakazam', at: SUMMIT_STAGING.alakazam } },
+        { cameo: { species: 'Tyranitar', at: SUMMIT_STAGING.tyranitar } },
+        k('story.keeper.kyurem.first.outro.2'),
+    ],
 };
 
 export const KYUREM_REVISIT: KeeperSceneSpec = {

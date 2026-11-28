@@ -89,7 +89,8 @@ import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-det
 import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
-import { actDetail, visitDetail } from './detail/route-detail';
+import { actDetail, storyRunDetail, visitDetail } from './detail/route-detail';
+import type { WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
     placeRequests,
@@ -127,8 +128,14 @@ export interface SetOutVisit {
     readonly sceneKey: string;
 }
 
-/** What the gate closes with: a place (or the Pit/Raid sentinel), a visit, or nothing. */
-export type SetOutResult = DungeonDef | SetOutVisit;
+/** A story run left for later (R74), started from the Story tab: the square launches it as a story run. */
+export interface SetOutStoryRun {
+    readonly kind: 'story-run';
+    readonly runId: string;
+}
+
+/** What the gate closes with: a place (or the Pit/Raid sentinel), a visit, a story run, or nothing. */
+export type SetOutResult = DungeonDef | SetOutVisit | SetOutStoryRun;
 
 /** List or Map: the two views of the one gate (doc 69 §9, decided 2026-11-03). */
 export type SetOutView = 'list' | 'map';
@@ -152,7 +159,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
  * `gate-info.ts`'s, shared with the old gate. Launching is the old door's:
- * the dialog closes with a `DungeonDef` (or the Pit/Raid sentinel).
+ * the dialog closes with a `DungeonDef` (or the Pit/Raid sentinel). A story
+ * run left for later (R74) closes it with a `SetOutStoryRun` instead, and
+ * the square launches that as the story run it is.
  *
  * ## Selecting, choosing, entering
  *
@@ -382,6 +391,11 @@ const PAD_VISIT = 'pmdSetOutVisit';
                                 <!-- Badges: a glyph each, its word for a screen
                                      reader; the shape differs, so colour is
                                      never the only cue (1.4.1). -->
+                                @if (row.kind === 'story-run') {
+                                <span class="badges">
+                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
+                                </span>
+                                }
                                 @if (row.kind === 'dungeon' && row.unlocked) {
                                 <span class="badges">
                                     @if (item.beacon) {
@@ -973,6 +987,13 @@ export class SetOutDialogComponent {
     private readonly storyQuests = signal<StoryQuestDef[]>([]);
     /** Dungeons holding a campaign beat not yet played (the Story flag and beacons). */
     private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
+    /** Story runs whose beat is due (R74): rows under their act on the Story tab. */
+    private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
+    /**
+     * In a party, as the square reads it (`launchRascalChase`): story runs
+     * are solo, so a story-run row says so and Enter stays off.
+     */
+    protected readonly inParty = computed(() => this.session.isActive() && this.session.hasCompany());
     /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
     private readonly storyDescents = signal<ReadonlyMap<string, number>>(new Map());
     protected readonly bagSummary = signal('');
@@ -1058,6 +1079,8 @@ export class SetOutDialogComponent {
         route: CAMPAIGN_ROUTE,
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
+        storyRuns: this.storyRuns(),
+        inParty: this.inParty(),
         requestCounts: this.counts(),
         noticesOnly: this.noticesOnly(),
         events: this.events(),
@@ -1088,6 +1111,7 @@ export class SetOutDialogComponent {
                 route: CAMPAIGN_ROUTE,
                 actStates: this.actStates(),
                 storyDungeons: this.storyDungeons(),
+                storyRuns: this.storyRuns(),
                 rows: this.rowContext(),
             }),
         ),
@@ -1210,6 +1234,8 @@ export class SetOutDialogComponent {
                 return row.open ? '◈' : '🔒';
             case 'act':
                 return '';
+            case 'story-run':
+                return '✦';
             default:
                 return row.glyph;
         }
@@ -1225,6 +1251,8 @@ export class SetOutDialogComponent {
             case 'act':
             case 'visit':
                 return row.regionId;
+            case 'story-run':
+                return null;
             case 'pit':
                 return 'pit';
             case 'raid':
@@ -1248,7 +1276,8 @@ export class SetOutDialogComponent {
      * not announced as disabled there. Its line still says Locked.
      */
     protected isInert(row: SetOutRow): boolean {
-        return row.kind === 'dungeon' && !row.unlocked && this.layout() !== 'narrow';
+        if (this.layout() === 'narrow') return false;
+        return (row.kind === 'dungeon' && !row.unlocked) || (row.kind === 'story-run' && row.blocked);
     }
 
     /**
@@ -1345,7 +1374,7 @@ export class SetOutDialogComponent {
     /** The selected row, when it is one of the old gate's kinds (what `gate-info` reads). */
     protected readonly selected = computed<GateRow | null>(() => {
         const row = this.selectedItem()?.row;
-        return row && row.kind !== 'act' && row.kind !== 'visit' ? row : null;
+        return row && row.kind !== 'act' && row.kind !== 'visit' && row.kind !== 'story-run' ? row : null;
     });
 
     // ─── the detail (gate-info.ts + gate-detail.ts) ───
@@ -1390,6 +1419,10 @@ export class SetOutDialogComponent {
             return act ? actDetail(this.translate, row, act) : null;
         }
         if (row.kind === 'visit') return visitDetail(this.translate, row);
+        if (row.kind === 'story-run') {
+            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            return storyRunDetail(this.translate, row, act ? actLabel(this.translate, act) : '');
+        }
         const detail = gateDetail({
             t: this.translate,
             row,
@@ -1548,8 +1581,14 @@ export class SetOutDialogComponent {
         );
     });
 
+    /** The selected story run while it can be started (solo only), else null (R74). */
+    private readonly storyRunEntry = computed(() => {
+        const row = this.selectedItem()?.row;
+        return row?.kind === 'story-run' && !row.blocked ? row : null;
+    });
+
     /** The selected place's name while it can be entered, else ''. */
-    protected readonly enterLabel = computed(() => this.info()?.title ?? '');
+    protected readonly enterLabel = computed(() => this.info()?.title ?? this.storyRunEntry()?.label ?? '');
 
     protected readonly playTogetherPadHint = computed(() =>
         this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'X' })),
@@ -1567,6 +1606,7 @@ export class SetOutDialogComponent {
         void this.raidSchedule.resolveNextWeek();
         void this.progression.refresh();
         void this.loadStoryDungeons();
+        void this.loadStoryRuns();
         void this.loadStoryDescents();
         void this.loadClockNudge();
         void this.loadRouteBeats();
@@ -1671,6 +1711,7 @@ export class SetOutDialogComponent {
             return;
         }
         if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
+        if (row.kind === 'story-run' && row.blocked && !narrow) return;
         // A second press on the chosen row enters: the pad's and the
         // keyboard's two presses, with focus never leaving the row.
         // (`guardConfirm` keeps the press that chose from also entering.)
@@ -1766,6 +1807,11 @@ export class SetOutDialogComponent {
      * focus-on-Back rule, kept inside the question it guards).
      */
     protected async enter(): Promise<void> {
+        const run = this.storyRunEntry();
+        if (run) {
+            this.dialogRef.close({ kind: 'story-run', runId: run.runId });
+            return;
+        }
         const info = this.info();
         if (!info) return;
         if (this.underLevel()) {
@@ -2095,6 +2141,11 @@ export class SetOutDialogComponent {
         } catch {
             // No banner: the beat still plays at dusk.
         }
+    }
+
+    /** The story runs left for later (R74); the director's read never throws. */
+    private async loadStoryRuns(): Promise<void> {
+        this.storyRuns.set(await this.director.waitingStoryRuns());
     }
 
     /** Which dungeons still hold an unplayed campaign beat (doc 69 §4 [P] 4). */

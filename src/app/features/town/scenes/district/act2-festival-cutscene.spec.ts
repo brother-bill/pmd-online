@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../story/lib/story-script';
-import { LANTERN, setLanterns } from '../../../story/scenes/story-staging';
+import { LANTERN, setLanterns } from '../../../story/scenes/story-lanterns';
 import {
     ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_CROWD,
@@ -12,6 +12,7 @@ import {
     ACT2_FESTIVAL_WAVES,
     BLANK_LANTERN_CHOICE,
     FESTIVAL_HOP,
+    act2AfterglowLanterns,
     act2FestivalAnimations,
     festivalLantern,
     playLanternFestival,
@@ -383,5 +384,27 @@ describe('A2-4b on stage: teardown', () => {
         await expect(playLanternFestival(ctx, { celebiMet: false })).resolves.toBe('fit');
         expect(said.map(line => line.text)).toEqual(expect.arrayContaining(ACT2_FESTIVAL_LINES.fit.map(line => line.key)));
         expect(stage.destroyAll).toHaveBeenCalled();
+    });
+});
+
+describe('A2-4b after the scene: the lanterns stay on the pond (owner, R14 point 30)', () => {
+    const rest = (lantern: { x: number; y: number; drift?: { x: number; y: number } }) => [
+        lantern.x + (lantern.drift?.x ?? 0),
+        lantern.y + (lantern.drift?.y ?? -LANTERN.drift),
+    ];
+
+    it("leaves every lantern where the scene's drift ended, in the order they went out", async () => {
+        const { ctx, fake } = harness({ still: true });
+        await playLanternFestival(ctx, { celebiMet: false });
+        const inScene = fake.objects.filter(obj => obj.kind === 'container').map(obj => [obj.x, obj.y]);
+        const after = act2AfterglowLanterns(POND, SPRING);
+        expect(after.map(rest)).toEqual(inScene);
+        expect(after.filter(lantern => lantern.blank)).toHaveLength(2);
+    });
+
+    it('keeps every one on the water', () => {
+        for (const lantern of act2AfterglowLanterns(POND, SPRING)) expect(rest(lantern)[1]).toBeGreaterThan(436);
+        // With no spring on the map, Manaphy's is still set (from the pier).
+        expect(act2AfterglowLanterns(POND, null)).toHaveLength(ACT2_FESTIVAL_CROWD.length + 3);
     });
 });

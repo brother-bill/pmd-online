@@ -12,6 +12,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PartyVoteMessage } from '../../multiplayer/lib/party-vote';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -107,6 +108,7 @@ function harness(dungeonId = 'tiny-woods') {
         resyncPlayerGrid: vi.fn(),
         seedFloorSyncEnemies: vi.fn(),
         cutsceneStage: { destroyAll: () => liveActors.clear() },
+        floorSync: sceneFloorSync(),
     });
     const boss = Object.assign(bossFloorOf(scene), {
         bossVisit: Promise.resolve('first'),
@@ -231,10 +233,10 @@ describe('local boss cutscenes', () => {
                 const partyVote = runInInjectionContext(injector, () => new PartyVoteService());
                 Object.assign(h.scene, {
                     partyVote,
-                    floorSync: {
+                    floorSync: sceneFloorSync({
                         floorHostCandidates: vi.fn(() => ['peer-0', 'peer-1']),
                         currentHostId: () => 'peer-0',
-                    },
+                    }),
                     buildDungeonStoryScript: async () => h.ctx.script,
                     saveService: { setStoryFlag: vi.fn(async () => undefined) },
                     storySay: { say: vi.fn(async (lines: StoryLine[]) => {
@@ -301,6 +303,37 @@ describe('local boss cutscenes', () => {
             if (event === 'update') h.peers.length = 0;
             h.events.emit(event);
             await waiting;
+        }
+    });
+
+    it('says nothing over our own lines: the readers hold shows, and counts, once our part of the scene is over', async () => {
+        const h = harness();
+        h.peers.push({ inCutscene: 1 });
+        const show = vi.fn();
+        Object.assign(h.scene, { sceneWait: { show, clear: vi.fn() } });
+        // Our engine asked for its first turn while our own intro is up.
+        Object.assign(h.boss, { scenePhase: 'intro' });
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+        try {
+            const waiting = invokeBoss<Promise<void>>(h.boss, 'waitForBossReaders');
+            now.mockReturnValue(1_000 + BALANCE.partySceneWait.readerHoldMs * 2);
+            h.events.emit('update');
+            expect(show, 'no "waiting for" over our own intro').not.toHaveBeenCalled();
+
+            // Our fight is on and the teammate still reads: now we wait, and
+            // the bound starts here, not when the engine first asked.
+            Object.assign(h.boss, { scenePhase: 'battle' });
+            h.events.emit('update');
+            expect(show).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ messageKey: 'story.party.scene-wait.readers', canLeave: false }),
+                expect.any(Function),
+            );
+            now.mockReturnValue(1_000 + BALANCE.partySceneWait.readerHoldMs * 3);
+            h.events.emit('update');
+            await waiting;
+        } finally {
+            now.mockRestore();
         }
     });
 
@@ -441,7 +474,7 @@ describe('boss vote lifecycle', () => {
         Object.assign(h.scene, {
             partyVote: runInInjectionContext(injector, () => new PartyVoteService()),
             buildDungeonStoryScript: async () => h.ctx.script,
-            floorSync: { floorHostCandidates: () => ['peer-0', 'peer-1'], currentHostId: () => 'peer-0' },
+            floorSync: sceneFloorSync({ floorHostCandidates: () => ['peer-0', 'peer-1'], currentHostId: () => 'peer-0' }),
             scene: { isActive: () => true },
         });
         return { ...h, session, leave: () => { active = false; session.onVoteSessionLeave?.(); } };
@@ -525,5 +558,121 @@ describe('boss vote lifecycle', () => {
         const sends = h.session.sendVote.mock.calls.length;
         await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs * 2);
         expect(h.session.sendVote).toHaveBeenCalledTimes(sends);
+    });
+});
+
+/**
+ * The party's scene is the floor host's to move (owner report 2026-11-28,
+ * `scene-sync.ts`). The reported case: two players at Bidoof, the GUEST
+ * skips the lines while the host is still reading. The guest built the
+ * fight on its own, a snapshot with no enemies emptied its board, and its
+ * engine played the outro while the host was in the fight.
+ */
+describe('the party scene, ordered by the floor host', () => {
+    interface Scene { sceneId: string; phase: 'intro' | 'battle' | 'outro' | 'done'; step: number }
+
+    function guest(shared: { current: Scene | null }, build: 'new' | 'old' = 'new') {
+        const h = harness();
+        h.peers.push({ inCutscene: 0 });
+        const notices: unknown[] = [];
+        const resync = vi.fn(async () => true);
+        const recheck = vi.fn();
+        Object.assign(h.scene, {
+            floorSync: sceneFloorSync({
+                isSyncing: () => true,
+                isHosting: () => false,
+                scene: () => shared.current,
+                currentHostId: () => 'host-id',
+                partySpeaksScene: () => build === 'new',
+                resync,
+            }),
+            sceneWait: { show: vi.fn((_owner: object, notice: unknown) => void notices.push(notice)), clear: vi.fn() },
+            turnEngine: { ...h.scene.turnEngine, recheckAnnihilation: recheck },
+        });
+        Object.assign(h.scene.session, { peers: () => [{ peerId: 'host-id', name: 'Ana' }] });
+        return { ...h, notices, resync, recheck };
+    }
+
+    it('holds a guest who skipped the lines until the host’s stream starts the fight, and says why', async () => {
+        const shared = { current: { sceneId: 'boss:3', phase: 'intro', step: 2 } as Scene | null };
+        const h = guest(shared);
+        const run = invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(h.notices.length).toBeGreaterThan(0));
+        // Done reading, so the host is not held for it; but no fight of its own.
+        expect(h.status.inCutscene).toBe(0);
+        expect(h.boss.spawnBosses).not.toHaveBeenCalled();
+        expect(h.scene.turnEngine.setEnemies).not.toHaveBeenCalled();
+        expect(h.notices[0]).toEqual({ messageKey: 'story.party.scene-wait.host', names: 'Ana', canLeave: false });
+        expect(invokeBoss<{ local: string }>(h.boss, 'sceneSnapshot').local).toBe('intro');
+
+        shared.current = { sceneId: 'boss:3', phase: 'battle', step: 0 };
+        await run;
+        // The same actors as the host: the defined swarm, no cutscene body left.
+        expect(h.boss.spawnBosses).toHaveBeenCalledOnce();
+        expect(h.scene.enemies).toEqual(h.bosses);
+        expect(h.liveActors.size).toBe(0);
+        expect(invokeBoss<{ local: string }>(h.boss, 'sceneSnapshot').local).toBe('battle');
+        // A guest never orders the scene.
+        expect(h.scene.floorSync.hostAnnounceScenePhase).not.toHaveBeenCalled();
+    });
+
+    it('lets the host lead: it orders every phase it enters, and each closed line batch', async () => {
+        const h = harness();
+        h.peers.push({ inCutscene: 0 });
+        const announce = vi.fn(() => true);
+        Object.assign(h.scene, {
+            floorSync: sceneFloorSync({ isSyncing: () => true, isHosting: () => true, hostAnnounceScenePhase: announce }),
+        });
+        await invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        expect(announce).toHaveBeenNthCalledWith(1, 'boss:3', 'intro', 0);
+        expect(announce).toHaveBeenLastCalledWith('boss:3', 'battle', 0);
+        // The battle is ordered only once the swarm is on the host's board.
+        const spawned = vi.mocked(h.boss.spawnBosses).mock.invocationCallOrder[0];
+        expect(spawned).toBeLessThan(announce.mock.invocationCallOrder[announce.mock.calls.length - 1]);
+    });
+
+    it('ends a guest’s fight only once the host’s stream orders the outro', () => {
+        const shared = { current: { sceneId: 'boss:3', phase: 'battle', step: 0 } as Scene | null };
+        const h = guest(shared);
+        Object.assign(h.boss, { scenePhase: 'battle' });
+        expect(invokeBoss<boolean>(h.boss, 'mayEndFight')).toBe(false);
+
+        shared.current = { sceneId: 'boss:3', phase: 'outro', step: 0 };
+        invokeBoss(h.boss, 'onSharedScene', shared.current);
+        expect(h.recheck).toHaveBeenCalledOnce();
+        expect(invokeBoss<boolean>(h.boss, 'mayEndFight')).toBe(true);
+    });
+
+    it('resyncs a guest found in a phase the host never ordered, once, after a delivery’s grace', () => {
+        const shared = { current: { sceneId: 'boss:3', phase: 'battle', step: 0 } as Scene | null };
+        const h = guest(shared);
+        Object.assign(h.boss, { scenePhase: 'outro' });
+        invokeBoss(h.boss, 'checkScenePhase', 1_000);
+        expect(h.resync).not.toHaveBeenCalled();
+        invokeBoss(h.boss, 'checkScenePhase', 1_000 + BALANCE.partySceneWait.aheadGraceMs);
+        expect(h.resync).toHaveBeenCalledOnce();
+        invokeBoss(h.boss, 'checkScenePhase', 1_000 + BALANCE.partySceneWait.aheadGraceMs * 3);
+        expect(h.resync).toHaveBeenCalledOnce();
+    });
+
+    it('goes on at once, unordered, under a host whose build predates the ordered scene', async () => {
+        const h = guest({ current: null }, 'old');
+        await invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        // No wait for an order that cannot come, and the fight starts as before.
+        expect(h.notices).toEqual([]);
+        expect(h.boss.spawnBosses).toHaveBeenCalledOnce();
+        expect(h.scene.enemies).toEqual(h.bosses);
+        expect(invokeBoss<{ legacy: boolean; local: string }>(h.boss, 'sceneSnapshot')).toMatchObject({ legacy: true, local: 'battle' });
+        // …ends its own fight as before, and never resyncs over a phase nobody ordered.
+        expect(invokeBoss<boolean>(h.boss, 'mayEndFight')).toBe(true);
+        invokeBoss(h.boss, 'checkScenePhase', 1_000);
+        invokeBoss(h.boss, 'checkScenePhase', 1_000 + BALANCE.partySceneWait.aheadGraceMs * 2);
+        expect(h.resync).not.toHaveBeenCalled();
+    });
+
+    it('holds nothing for a host from before the ordered scene: no order at all lets the guest on', () => {
+        const h = guest({ current: null });
+        Object.assign(h.boss, { scenePhase: 'battle' });
+        expect(invokeBoss<boolean>(h.boss, 'mayEndFight')).toBe(true);
     });
 });

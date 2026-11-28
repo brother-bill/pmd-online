@@ -494,7 +494,7 @@ describe('Settings Change controls', () => {
             expect(registration).toBeDefined();
             events.next({ type: 'down', action: registration![0] });
         };
-        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input')];
+        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input, .pmd-dialog-pane [href]')];
         focusables[focusables.indexOf(button) - 1].focus();
         pad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(button);
@@ -554,7 +554,7 @@ describe('Settings Credits', () => {
             expect(registration).toBeDefined();
             events.next({ type: 'down', action: registration![0] });
         };
-        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input')];
+        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input, .pmd-dialog-pane [href]')];
         focusables[focusables.indexOf(button) - 1].focus();
         pad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(button);
@@ -564,6 +564,54 @@ describe('Settings Credits', () => {
     });
 });
 
+
+describe('Settings Discord', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let link: HTMLAnchorElement;
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        link = document.querySelector<HTMLAnchorElement>('[data-testid="settings-discord-link"]')!;
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('follows the Minecraft section, as a real link', () => {
+        expect(link).not.toBeNull();
+        expect(link.getAttribute('href')).toMatch(/^https:\/\/discord\.gg\//);
+        const minecraft = document.querySelector('app-minecraft-link-row')!;
+        expect(minecraft.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('is in the d-pad walk and A follows it', () => {
+        const followed = vi.fn((event: Event) => event.preventDefault());
+        link.addEventListener('click', followed);
+        const pad = (which: number): void => {
+            const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(which));
+            expect(registration).toBeDefined();
+            events.next({ type: 'down', action: registration![0] });
+        };
+        const focusables = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane button, .pmd-dialog-pane input, .pmd-dialog-pane [href]')];
+        focusables[focusables.indexOf(link) - 1].focus();
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(link);
+        pad(LibGamepadButton.A);
+        expect(followed).toHaveBeenCalledTimes(1);
+    });
+});
 
 describe('Settings private sign-in methods', () => {
     const google: AuthIdentity = { provider: 'google', displayName: 'Private Google name',

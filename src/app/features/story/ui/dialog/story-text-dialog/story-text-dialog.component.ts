@@ -26,14 +26,27 @@ import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
+import { parseStoryMarkup } from './story-markup';
 import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
 
-/** A speaking character, drawn as a PMD portrait beside the text box. */
+/**
+ * A speaking character, drawn as a PMD portrait beside the text box.
+ *
+ * Every speaker gets the portrait frame. One with no face of its own (a
+ * crowd saying a word together, a voice nobody can see yet) omits `dexNo`
+ * and is drawn with the "?" face, the same one shown when a species' face
+ * fails to load or does not exist (owner R6: "if it needs to be omitted, it
+ * could just be a question mark portrait icon"). `StoryScript.voice` builds
+ * those lines.
+ */
 export interface StorySpeaker {
-    /** National dex number (portrait id, e.g. Bidoof = 399). */
-    dexNo: number;
+    /**
+     * National dex number (portrait id, e.g. Bidoof = 399). Absent for a
+     * voice with no single face, which shows the "?" face.
+     */
+    dexNo?: number;
     /** Portrait trait/emotion (Normal, Angry, Happy, ...). Missing traits fall back. */
     emotion?: string;
     name?: string;
@@ -47,7 +60,15 @@ export interface StorySpeaker {
 
 /** Which face a speaker wears: a shiny after the plain coat is a new speaker. */
 function faceKey(speaker: StorySpeaker): string {
+    if (speaker.dexNo === undefined) return `voice:${speaker.name ?? ''}`;
     return `${speaker.dexNo}${portraitCoatKey(speaker.variant)}`;
+}
+
+/** The portrait id a speaker's face is looked up by, or null for a faceless voice. */
+function portraitIdOf(speaker: StorySpeaker): string | null {
+    // Never 0000: that is SpriteCollab's placeholder Bulbasaur, not "no face".
+    if (speaker.dexNo === undefined || !(speaker.dexNo > 0)) return null;
+    return String(speaker.dexNo).padStart(4, '0');
 }
 
 /** One selectable option of an inline choice (doc 14 §4). */
@@ -76,8 +97,10 @@ export interface StoryChoice {
 }
 
 /**
- * One dialogue box. Plain strings still work (no portrait). Inline
- * `[item]...[/item]` renders in the special-item color.
+ * One dialogue box. Plain strings still work (no portrait). The text may
+ * carry the box's inline markup (`story-markup.ts`): `[item]...[/item]` in
+ * the special-item color, `[key]...[/key]` for a key term of the plot
+ * (colored and underlined), and a newline for a line break.
  */
 export interface StoryLine {
     text: string;
@@ -169,7 +192,10 @@ export type StoryTextResult = Record<string, string>;
  * never grows past `UI_PHONE_STORY_BOX_FRACTION` of the screen's height. A
  * longer line grows the box up to that cap, and past it the frame's body
  * auto-scrolls (`appAutoScrollOverflow`) — the dwell, read, rewind loop the
- * owner asked for wherever text overflows. The boss scene's camera estimates
+ * owner asked for wherever text overflows. A line whose choices are showing
+ * is the exception: the box may then take the room the deck leaves
+ * (`--pmd-story-room-h`, the desktop box's cap), because options scrolled
+ * out of view are not a choice (owner, R72). The boss scene's camera estimates
  * the same box (`estimateStoryBoxCovers`, compact).
  *
  * ## Beside the touch deck
@@ -264,6 +290,7 @@ export type StoryTextResult = Record<string, string>;
         <app-pmd-dialog-frame
             class="story-box"
             [class.compact]="compact()"
+            [class.choosing]="choiceVisible()"
             [label]="t('story.box.label')"
             [closable]="false"
             aria-live="polite"
@@ -275,12 +302,17 @@ export type StoryTextResult = Record<string, string>;
                 @if (speaker(); as who) {
                     <!-- Painted for as long as someone is speaking, image or no
                          image: this box holding its place IS the fix for the
-                         jarring swap. aria-hidden because the speaker is named
-                         in the line's own text. -->
+                         jarring swap. A speaker with no face (a crowd, an unseen
+                         voice, a face that failed or does not exist) gets the
+                         question-mark face in the same box. aria-hidden: the
+                         face is decoration, and the name is announced by the
+                         visually hidden label beside the line (speaker-sr). -->
                     <div class="portrait-frame" aria-hidden="true">
-                        <div #portraitBox class="portrait">
+                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()">
                             @if (portraitUrl(); as url) {
                                 <img class="portrait-image" [src]="url" [alt]="''" />
+                            } @else if (portraitMissing()) {
+                                <span class="portrait-unknown-glyph">?</span>
                             }
                         </div>
                         @if (who.name; as name) {
@@ -289,6 +321,12 @@ export type StoryTextResult = Record<string, string>;
                     </div>
                 }
                 <div class="story-text">
+                    @if (speaker()?.name; as name) {
+                        <!-- Who says the line, for a screen reader: the face and
+                             its name tag above are aria-hidden. Outside the line
+                             itself, so the typed text stays only the line. -->
+                        <span class="sr-only speaker-sr">{{ t('story.box.speaker', { name }) }}</span>
+                    }
                     @if (badge(); as rank) {
                         <!-- The rank-up ceremony's badge. Sits above the line rather
                              than inside it: the text types out, and a glyph that
@@ -300,8 +338,13 @@ export type StoryTextResult = Record<string, string>;
                     <div class="line-slot">
                         <p class="story-line">
                             @for (part of parts(); track $index) {
-                                @if (part.item) {
+                                @if (part.mark === 'item') {
                                     <span class="item-text">{{ part.text }}</span>
+                                } @else if (part.mark === 'key') {
+                                    <!-- A key term (story-markup.ts): a mark, so it is
+                                         "highlighted" to assistive tech too, and drawn in
+                                         its color AND underlined, never color alone. -->
+                                    <mark class="key-term">{{ part.text }}</mark>
                                 } @else {
                                     <span>{{ part.text }}</span>
                                 }
@@ -313,7 +356,8 @@ export type StoryTextResult = Record<string, string>;
                              growing as the text types. The text is generated
                              content (an attribute, not a text node), so the box's
                              textContent and its live region still hold only what
-                             has been typed. -->
+                             has been typed. It holds the line without its markup
+                             tags (story-markup.ts), newlines kept. -->
                         <p class="story-line story-line-sizer" aria-hidden="true" [attr.data-text]="fullText()"></p>
                     </div>
                     @if (choiceVisible()) {
@@ -335,15 +379,17 @@ export type StoryTextResult = Record<string, string>;
                             }
                         </div>
                         @if (currentChoice()?.party) {
-                            <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
-                            @if (partySeconds() !== null) {
-                                <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
-                            }
-                            @if (partyResult()) {
-                                <p class="party-result">{{ partyResult() }}</p>
-                            } @else if (partyPicked()) {
-                                <p>{{ t('story.box.party-waiting') }}</p>
-                            }
+                            <div class="party-status">
+                                <p class="party-progress">{{ t('story.box.party-progress', partyProgress()) }}</p>
+                                @if (partySeconds() !== null) {
+                                    <p class="party-time">{{ t('story.box.party-time', { seconds: partySeconds()! }) }}</p>
+                                }
+                                @if (partyResult()) {
+                                    <p class="party-result">{{ partyResult() }}</p>
+                                } @else if (partyPicked()) {
+                                    <p class="party-waiting">{{ t('story.box.party-waiting') }}</p>
+                                }
+                            </div>
                         }
                     } @else if (!idle()) {
                         <!-- data-prompt: this line is a question whose replies
@@ -517,6 +563,18 @@ export type StoryTextResult = Record<string, string>;
                 max-height: calc(min(35dvh, var(--pmd-story-room-h, 100dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            /* While its options are up, a compact box may take the room the
+               touch deck leaves (the desktop box's own cap), not the 35%:
+               the options are what the line is for, and a choice must be
+               seen without scrolling (owner, R72). Held sideways (844x390)
+               35% of the screen cannot hold the name row, the prompt and
+               two options, and the body scrolled them by 81px, before the
+               party's vote lines under them. Every other line keeps the
+               compact cap above. */
+            .story-box.compact.choosing {
+                max-height: calc(var(--pmd-story-room-h, 100dvh) * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
             .story-body.portrait-compact {
                 display: grid;
                 grid-template-columns: auto minmax(0, 1fr);
@@ -563,6 +621,23 @@ export type StoryTextResult = Record<string, string>;
                 overflow: hidden;
             }
 
+            /* The question-mark face: no art, the frame's own fill, and a "?"
+               in the box's ink, sized off the box so a docked or compact
+               face carries a glyph in proportion. Decorative (the frame is
+               aria-hidden). */
+            .portrait-unknown {
+                display: grid;
+                place-items: center;
+            }
+
+            .portrait-unknown-glyph {
+                font-size: calc(var(--story-portrait-size, 80px) * 0.55);
+                line-height: 1;
+                color: #f8f8f8;
+                opacity: 0.85;
+                user-select: none;
+            }
+
             .portrait-image {
                 display: block;
                 width: 100%;
@@ -579,10 +654,15 @@ export type StoryTextResult = Record<string, string>;
                 white-space: nowrap;
             }
 
+            /* pre-line: a newline in the pack is a line break (Alakazam's
+               haiku), on the typed line and its sizer alike, so the slot
+               reserves the lines the text will type into. Runs of spaces
+               still collapse, as they always did. */
             .story-line {
                 margin: 0;
                 line-height: 1.5;
                 min-height: 1.5em;
+                white-space: pre-line;
             }
 
             /* The typed line and its invisible whole stacked in ONE cell:
@@ -615,6 +695,20 @@ export type StoryTextResult = Record<string, string>;
             .item-text {
                 color: var(--pmd-gold);
                 text-shadow: 0 0 6px rgba(255, 200, 60, 0.55);
+            }
+
+            /* A key term of the plot (#5072 R32): its own color, AA on the
+               box's panel (ui-colours.config.spec.ts), and an underline, so
+               the mark is never color alone (1.4.1). Underlined rather than
+               bold on purpose: the invisible sizer draws the line without
+               its marks, and a bold run is wider, so it could wrap to a line
+               the sizer never reserved. */
+            .key-term {
+                color: var(--pmd-key-term);
+                background: none;
+                text-decoration: underline;
+                text-decoration-thickness: 0.08em;
+                text-underline-offset: 0.18em;
             }
 
             /* A real control, not decoration: it is the one tab stop while no
@@ -667,6 +761,30 @@ export type StoryTextResult = Record<string, string>;
                 margin-top: 10px;
                 border-top: 2px solid rgba(248, 248, 248, 0.35);
                 padding-top: 8px;
+            }
+
+            /* The party's vote readout under the choices ("0 of 1 have
+               chosen", the seconds left, the wait, the result), tight under
+               them (owner, R72). Its lines used to carry the browser's 1em
+               margins above and below, which the column flex parent
+               collapses none of: two or three lines put 64-96px under the
+               choices and pushed the box past its height cap, scrolling the
+               options out of view. They flow as one wrapping row now, so
+               the count and the seconds share a line wherever the box is
+               wide enough (a phone held sideways, a desktop) and stack where
+               it is not. An explicit unitless line height, for screen-space
+               text in a zoomed pane. */
+            .party-status {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 1.5em;
+                row-gap: 2px;
+                margin-top: 4px;
+            }
+
+            .party-status > p {
+                margin: 0;
+                line-height: 1.25;
             }
 
             .choice-option {
@@ -733,6 +851,13 @@ export class StoryTextDialogComponent {
     private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
+    /**
+     * The speaker has no face to show: a faceless voice, or a species whose
+     * face failed or does not exist. The box then draws the "?" face. False
+     * while a face is still on its way (the box stays blank for that, as it
+     * always has, so a slow face never flashes "?" first).
+     */
+    protected readonly portraitMissing = signal(false);
     /** Dex number + coat whose face is currently painted — "did the speaker change?". */
     private shownFace: string | null = null;
 
@@ -781,7 +906,7 @@ export class StoryTextDialogComponent {
         size: STORY_PORTRAIT.size,
     };
     /** The speaker whose run of lines the placement belongs to. */
-    private placementRun: number | null = null;
+    private placementRun: string | null = null;
 
     private readonly currentLine = computed<StoryLine>(() => {
         const raw = this.lines()[this.index()] ?? '';
@@ -805,22 +930,10 @@ export class StoryTextDialogComponent {
         () => this.currentChoice() !== null && this.typingDone(),
     );
 
-    /** `[item]...[/item]` segments rendered in the special-item color. */
-    private readonly fullParts = computed(() => {
-        const text = this.currentLine().text;
-        const parts: { text: string; item: boolean }[] = [];
-        const re = /\[item\](.*?)\[\/item\]/g;
-        let last = 0;
-        for (let m = re.exec(text); m; m = re.exec(text)) {
-            if (m.index > last) parts.push({ text: text.slice(last, m.index), item: false });
-            parts.push({ text: m[1], item: true });
-            last = m.index + m[0].length;
-        }
-        if (last < text.length) parts.push({ text: text.slice(last), item: false });
-        return parts.length ? parts : [{ text, item: false }];
-    });
+    /** The line's plain, item and key-term runs (`story-markup.ts`), tags taken out. */
+    private readonly fullParts = computed(() => parseStoryMarkup(this.currentLine().text));
 
-    /** The whole line with its `[item]` markers taken out — the slot's sizer. */
+    /** The whole line with its markup tags taken out: the slot's sizer, and what the typewriter counts. */
     protected readonly fullText = computed(() =>
         this.fullParts()
             .map(p => p.text)
@@ -837,7 +950,7 @@ export class StoryTextDialogComponent {
         return this.fullParts().map(p => {
             const take = Math.max(0, Math.min(p.text.length, budget));
             budget -= take;
-            return { text: p.text.slice(0, take), item: p.item };
+            return { text: p.text.slice(0, take), mark: p.mark };
         });
     });
 
@@ -1116,7 +1229,7 @@ export class StoryTextDialogComponent {
             // lines ("......") must stay audible. One blip per tick even
             // when a late tick reveals several characters.
             const char = flat[owed - 1];
-            if (char !== ' ' && char !== ',' && char !== '!' && char !== '?') {
+            if (char !== ' ' && char !== '\n' && char !== ',' && char !== '!' && char !== '?') {
                 this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
             }
             if (owed >= flat.length) this.stopTyping();
@@ -1145,7 +1258,8 @@ export class StoryTextDialogComponent {
             this.applyPortraitPlacement(body, this.portraitPlacement);
             return;
         }
-        const run = this.speaker()?.dexNo ?? null;
+        const who = this.speaker();
+        const run = who ? faceKey(who) : null;
         // Leaving the compact box (a phone turned into a tablet's width) is
         // a restart: none of the measurements it was placed by apply.
         if (restart || run !== this.placementRun || this.portraitPlacement.mode === 'compact') {
@@ -1258,12 +1372,20 @@ export class StoryTextDialogComponent {
         const speaker = this.speaker();
         if (!speaker) {
             this.portraitUrl.set(null);
+            this.portraitMissing.set(false);
             this.shownFace = null;
             return;
         }
         const face = faceKey(speaker);
-        if (!this.applyPortraitSync(speaker)) {
-            if (face !== this.shownFace) this.portraitUrl.set(null);
+        if (portraitIdOf(speaker) === null) {
+            // A voice with no single face: the "?" face, at once.
+            this.portraitUrl.set(null);
+            this.portraitMissing.set(true);
+        } else if (!this.applyPortraitSync(speaker)) {
+            if (face !== this.shownFace) {
+                this.portraitUrl.set(null);
+                this.portraitMissing.set(false);
+            }
             void this.loadPortrait();
         }
         this.shownFace = face;
@@ -1276,12 +1398,14 @@ export class StoryTextDialogComponent {
 
     /** True when the face could be shown without waiting on anything. */
     private applyPortraitSync(speaker: StorySpeaker): boolean {
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const id = portraitIdOf(speaker);
+        if (id === null) return false;
         try {
             const face = this.portraits.peekFace(id, speaker.variant, speaker.emotion);
             if (!face) return false;
             if (!this.portraits.isImageCached(id, face.variant, face.trait)) return false;
             this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
+            this.portraitMissing.set(false);
             return true;
         } catch {
             // A loader that cannot answer synchronously is not an error here;
@@ -1292,33 +1416,44 @@ export class StoryTextDialogComponent {
 
     private async loadPortrait(): Promise<void> {
         const speaker = this.speaker();
-        if (!speaker) {
+        const id = speaker ? portraitIdOf(speaker) : null;
+        if (!speaker || id === null) {
             this.portraitUrl.set(null);
+            this.portraitMissing.set(!!speaker);
             return;
         }
         const shownIndex = this.index();
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const lines = this.lines();
+        // Ignore stale loads if the user already advanced past this line (or
+        // a new batch replaced it)
+        const current = (): boolean => this.index() === shownIndex && this.lines() === lines;
         try {
             const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
             if (!face) {
-                if (this.index() === shownIndex) this.portraitUrl.set(null);
+                if (current()) this.showMissingFace();
                 return;
             }
             await this.portraits.preloadTraits(id, face.variant, [face.trait]);
-            // Ignore stale loads if the user already advanced past this line
-            if (this.index() === shownIndex) {
+            if (current()) {
                 this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
+                this.portraitMissing.set(false);
             }
         } catch {
-            if (this.index() === shownIndex) this.portraitUrl.set(null);
+            if (current()) this.showMissingFace();
         }
+    }
+
+    /** No face exists for this speaker, or it failed to load: the "?" face. */
+    private showMissingFace(): void {
+        this.portraitUrl.set(null);
+        this.portraitMissing.set(true);
     }
 
     private async prefetchPortraitAt(index: number): Promise<void> {
         const raw = this.lines()[index];
         const speaker = typeof raw === 'string' ? undefined : raw?.speaker;
-        if (!speaker) return;
-        const id = String(speaker.dexNo).padStart(4, '0');
+        const id = speaker ? portraitIdOf(speaker) : null;
+        if (!speaker || id === null) return;
         try {
             const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
             if (!face) return;

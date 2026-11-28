@@ -7,6 +7,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
+import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 
 function harness(cleared: string[] = []) {
@@ -67,8 +68,9 @@ describe('Articuno’s first encounter', () => {
             scene: { isActive: () => true },
             run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
             turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
-            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn(), floorNumber: () => 6 },
             session: { isActive: () => false, updateLocalStatus: vi.fn() },
+            floorSync: sceneFloorSync(),
             preloadCutscenePortraits: vi.fn(), refreshLeaderSwitchLock: vi.fn(),
             resyncPlayerGrid: vi.fn(), grants: { grant: vi.fn() }, saveService: { setStoryFlag: vi.fn() },
         });

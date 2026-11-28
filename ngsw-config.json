@@ -12,6 +12,7 @@
                     "/status.html",
                     "/favicon.ico",
                     "/*.png",
+                    "!/og-image.png",
                     "/*.svg",
                     "/site.webmanifest",
                     "/*.css",
@@ -65,5 +66,21 @@
             }
         }
     ],
-    "navigationUrls": ["/**", "!/**/*.*", "!/**/*__*", "!/**/*__*/**", "!/api/**"]
+    "navigationUrls": [
+        "/**",
+        "!/**/*.*",
+        "!/**/*__*",
+        "!/**/*__*/**",
+        "!/api/**",
+        "!/about",
+        "!/about/**",
+        "!/guide",
+        "!/guide/**",
+        "!/es",
+        "!/es/**",
+        "!/ja",
+        "!/ja/**",
+        "!/wiki/?*",
+        "!/wiki/?*/**"
+    ]
 }

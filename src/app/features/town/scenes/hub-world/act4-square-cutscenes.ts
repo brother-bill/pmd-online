@@ -7,7 +7,7 @@ import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
-import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -16,6 +16,7 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { jirachiStageClears } from './jirachi-week-cutscene';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
@@ -81,7 +82,7 @@ export const ACT4_SQUARE_CAST = {
     persian: { species: 'Persian', dexNo: 53 },
     magnemite: { species: 'Magnemite', dexNo: 81 },
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     munchlax: { species: 'Munchlax', dexNo: 446 },
     pelipper: { species: 'Pelipper', dexNo: 279 },
     manaphy: { species: 'Manaphy', dexNo: 490 },
@@ -100,6 +101,16 @@ export const ACT4_SQUARE_CAST = {
 } as const satisfies Record<string, SceneCastMember>;
 
 export const ACT4_SQUARE_DEX_NOS = [...new Set(Object.values(ACT4_SQUARE_CAST).map(member => member.dexNo))];
+
+/**
+ * Speakers with no single face, by line-table id → the i18n key of the name
+ * the box shows (`StoryScript.voice`: the "?" portrait). A4-7a's "Everyone"
+ * says Nib's name all together (doc 71: "**Everyone:** Nib."). Nobody here is
+ * staged, so none of them is in `ACT4_SQUARE_CAST`.
+ */
+export const ACT4_SQUARE_VOICES = {
+    everyone: 'story.speaker.everyone',
+} as const satisfies Record<string, string>;
 
 const tyranitar = sceneLine('tyranitar');
 const starly = sceneLine('starly');
@@ -123,6 +134,7 @@ const slurpuff = sceneLine('slurpuff');
 const togekiss = sceneLine('togekiss');
 const persian = sceneLine('persian');
 const hooh = sceneLine('hooh');
+const everyone = sceneLine('everyone');
 
 export const ACT4_SQUARE_LINES = {
     // A4-0a
@@ -262,7 +274,7 @@ export const ACT4_SQUARE_LINES = {
     // A4-7a
     names: {
         open: [narrator('story.act4.names.open.1')],
-        call: [ampharos('story.act4.names.1'), narrator('story.act4.names.2'), narrator('story.act4.names.3')],
+        call: [ampharos('story.act4.names.1'), everyone('story.act4.names.2'), narrator('story.act4.names.3')],
         nib: [nib('story.act4.names.4', 'Surprised')],
         nickname: [nib('story.act4.names.5', 'Happy')],
         gang: [sableye('story.act4.names.6', 'Happy'), zangoose('story.act4.names.7')],
@@ -335,7 +347,24 @@ export const ACT4_COMPLETE_CARD: ActCompleteData = {
 };
 
 function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => StoryLine[] {
-    return castLines(ctx.script, ACT4_SQUARE_CAST, ctx.speciesName);
+    return act4SquareLines(ctx.script, ctx.speciesName);
+}
+
+/**
+ * Resolve one of `ACT4_SQUARE_LINES`' tables: a voice (`ACT4_SQUARE_VOICES`)
+ * speaks with the "?" face and its name, everyone else as `castLines` has it.
+ */
+export function act4SquareLines(
+    script: StoryScript,
+    speciesName: (species: string) => string,
+): (table: readonly SceneLine[]) => StoryLine[] {
+    const cast = castLines(script, ACT4_SQUARE_CAST, speciesName);
+    const voices: Readonly<Record<string, string>> = ACT4_SQUARE_VOICES;
+    return table =>
+        table.map(line => {
+            const nameKey = Object.hasOwn(voices, line.who) ? voices[line.who] : undefined;
+            return nameKey ? script.voice(nameKey)(line.key) : cast([line])[0];
+        });
 }
 
 /**
@@ -667,9 +696,6 @@ export const ACT4_WALK_REACTIONS: Readonly<Record<WalkTownId | 'whiscash', strin
     smeargle: '♪',
 };
 
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
-
 /**
  * Marks at the Old Well, from `OLD_WELL_POINT` (map px). The well's art is
  * 42×52 and only its rim is solid (`oldWellFootprint`), so the pair stops on
@@ -827,7 +853,7 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
                 facing: 'down',
                 depth: 40,
                 footing: 'post',
-                ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+                ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
             });
             if (!keeper) continue;
             ctx.setStationNpcVisible(key, false);

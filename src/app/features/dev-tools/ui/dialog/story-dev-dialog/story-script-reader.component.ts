@@ -5,6 +5,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { STORY_SCRIPT, pointForScene, scriptRows } from '../../../lib/story-script/story-script-catalog';
 import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../lib/story-script/story-script-catalog';
 import type { StoryStep } from '../../../lib/story-dev/story-timeline';
+import { plainStoryText } from '../../../../story/ui/dialog/story-text-dialog/story-markup';
 
 /** One row as the reader shows it: the speaker resolved, the text resolved or the raw key. */
 interface ReaderRow {
@@ -318,7 +319,9 @@ export class StoryScriptReaderComponent {
             kind: row.kind,
             depth: row.depth,
             who: speaker === null ? null : this.speakerName(speaker, names),
-            text: text ?? row.key,
+            // The box's markup tags (story-markup.ts) come out: the reader
+            // prints the line as the player reads it.
+            text: text === null ? row.key : plainStoryText(text),
             key: row.key,
             missing: text === null,
             bubble: row.kind === 'line' && row.bubble === true,

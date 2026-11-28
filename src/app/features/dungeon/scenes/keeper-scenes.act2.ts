@@ -1,4 +1,4 @@
-import type { KeeperCastMember, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperCastMember, KeeperDirection, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 
 /**
  * Act 2's Keeper scenes (doc 68 §2.3, §2.4), Movements 1 and 2: Ho-Oh,
@@ -42,6 +42,23 @@ const cast = (id: string) => (key: string, emotion?: string): KeeperLine => ({ w
 /** The plain gift line on a revisit, as Act 1's. */
 const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
 
+/**
+ * The legendaries' set pieces from the title film (owner R12,
+ * `legend-rings.ts`): each of the shore's three plays its own on its first
+ * word and on its challenge, in every scene it has.
+ */
+const SURGE: KeeperDirection = { rings: 'sea' };
+const ROAR: KeeperDirection = { rings: 'magma' };
+const STORM: KeeperDirection = { rings: 'storm' };
+
+/**
+ * Ho-Oh's fire (owner R15, `keeper-fire.ts`): the tower's last fire, which
+ * its lines talk to. Lit as the scene opens, it burns through the
+ * challenge; lit again for the outro, where the first scene lets it go out.
+ */
+const FIRE_LIT: KeeperDirection = { fire: 'lit' };
+const FIRE_OUT: KeeperDirection = { fire: 'out' };
+
 // ─── Ho-Oh, Mt. Faraway (A2-1b, key scene) ───
 
 /** Raikou, when the team told it to go and find Ho-Oh (`raikou-wait` = go). */
@@ -57,6 +74,7 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     cast: [RAIKOU_CAST],
     intro: [
+        FIRE_LIT,
         partner('story.keeper.ho-oh.first.intro.1', 'Worried'),
         k('story.keeper.ho-oh.first.intro.2'),
         hero('story.keeper.ho-oh.first.intro.3'),
@@ -93,7 +111,9 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
         partner('story.keeper.ho-oh.first.challenge.2', 'Worried'),
     ],
     outro: [
+        FIRE_LIT,
         narrator('story.keeper.ho-oh.first.outro.1'),
+        FIRE_OUT,
         k('story.keeper.ho-oh.first.outro.2', 'Sad'),
         narrator('story.keeper.ho-oh.first.outro.3'),
         k('story.keeper.ho-oh.first.outro.4'),
@@ -385,6 +405,7 @@ export const KYOGRE_FIRST: KeeperSceneSpec = {
     mood: 'calm',
     intro: [
         narrator('story.keeper.kyogre.first.intro.1'),
+        SURGE,
         k('story.keeper.kyogre.first.intro.2'),
         {
             // Groudon first: it has heard what the team said on the other side.
@@ -408,7 +429,7 @@ export const KYOGRE_FIRST: KeeperSceneSpec = {
             ],
         },
     ],
-    challenge: [k('story.keeper.kyogre.first.challenge.1', 'Determined')],
+    challenge: [k('story.keeper.kyogre.first.challenge.1', 'Determined'), SURGE],
     outro: [
         narrator('story.keeper.kyogre.first.outro.1'),
         k('story.keeper.kyogre.first.outro.2', 'Happy'),
@@ -437,8 +458,8 @@ export const KYOGRE_FIRST: KeeperSceneSpec = {
 
 export const KYOGRE_REVISIT: KeeperSceneSpec = {
     mood: 'calm',
-    intro: [k('story.keeper.kyogre.revisit.intro.1')],
-    challenge: [k('story.keeper.kyogre.revisit.challenge.1')],
+    intro: [SURGE, k('story.keeper.kyogre.revisit.intro.1')],
+    challenge: [k('story.keeper.kyogre.revisit.challenge.1'), SURGE],
     outro: [k('story.keeper.kyogre.revisit.outro.1', 'Happy')],
     reward: REVISIT_REWARD,
 };
@@ -446,6 +467,7 @@ export const KYOGRE_REVISIT: KeeperSceneSpec = {
 export const GROUDON_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
+        ROAR,
         k('story.keeper.groudon.first.intro.1', 'Angry'),
         {
             when: MET_KYOGRE,
@@ -471,7 +493,7 @@ export const GROUDON_FIRST: KeeperSceneSpec = {
             otherwise: [k('story.keeper.groudon.first.intro.3', 'Worried')],
         },
     ],
-    challenge: [k('story.keeper.groudon.first.challenge.1', 'Angry')],
+    challenge: [k('story.keeper.groudon.first.challenge.1', 'Angry'), ROAR],
     outro: [
         narrator('story.keeper.groudon.first.outro.1'),
         k('story.keeper.groudon.first.outro.2'),
@@ -500,8 +522,8 @@ export const GROUDON_FIRST: KeeperSceneSpec = {
 
 export const GROUDON_REVISIT: KeeperSceneSpec = {
     mood: 'loud',
-    intro: [k('story.keeper.groudon.revisit.intro.1', 'Angry')],
-    challenge: [k('story.keeper.groudon.revisit.challenge.1', 'Determined')],
+    intro: [ROAR, k('story.keeper.groudon.revisit.intro.1', 'Angry')],
+    challenge: [k('story.keeper.groudon.revisit.challenge.1', 'Determined'), ROAR],
     outro: [k('story.keeper.groudon.revisit.outro.1')],
     reward: REVISIT_REWARD,
 };
@@ -522,6 +544,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     ],
     intro: [
         swablu('story.keeper.rayquaza.first.intro.1', 'Joyous'),
+        STORM,
         k('story.keeper.rayquaza.first.intro.2'),
         swablu('story.keeper.rayquaza.first.intro.3', 'Happy'),
         k('story.keeper.rayquaza.first.intro.4', 'Angry'),
@@ -539,6 +562,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     ],
     challenge: [
         k('story.keeper.rayquaza.first.challenge.1', 'Determined'),
+        STORM,
         swablu('story.keeper.rayquaza.first.challenge.2', 'Worried'),
         { leave: 'swablu' },
     ],
@@ -571,8 +595,8 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
 
 export const RAYQUAZA_REVISIT: KeeperSceneSpec = {
     mood: 'loud',
-    intro: [k('story.keeper.rayquaza.revisit.intro.1')],
-    challenge: [k('story.keeper.rayquaza.revisit.challenge.1', 'Determined')],
+    intro: [STORM, k('story.keeper.rayquaza.revisit.intro.1')],
+    challenge: [k('story.keeper.rayquaza.revisit.challenge.1', 'Determined'), STORM],
     outro: [k('story.keeper.rayquaza.revisit.outro.1', 'Joyous')],
     reward: REVISIT_REWARD,
 };
@@ -766,6 +790,7 @@ const HO_W = wild('ho-oh');
 export const HO_OH_WILD_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
+        FIRE_LIT,
         k(`${HO_W}.first.intro.1`),
         partner(`${HO_W}.first.intro.2`, 'Worried'),
         k(`${HO_W}.first.intro.3`),
@@ -773,15 +798,15 @@ export const HO_OH_WILD_FIRST: KeeperSceneSpec = {
         k(`${HO_W}.first.intro.5`),
     ],
     challenge: [k(`${HO_W}.first.challenge.1`, 'Angry'), partner(`${HO_W}.first.challenge.2`, 'Surprised')],
-    outro: [k(`${HO_W}.first.outro.1`), k(`${HO_W}.first.outro.2`)],
+    outro: [FIRE_LIT, k(`${HO_W}.first.outro.1`), k(`${HO_W}.first.outro.2`)],
     reward: { money: 1000, key: `${HO_W}.first.reward` },
 };
 
 export const HO_OH_WILD_REVISIT: KeeperSceneSpec = {
     mood: 'solemn',
-    intro: [k(`${HO_W}.revisit.intro.1`)],
+    intro: [FIRE_LIT, k(`${HO_W}.revisit.intro.1`)],
     challenge: [k(`${HO_W}.revisit.challenge.1`, 'Determined')],
-    outro: [k(`${HO_W}.revisit.outro.1`)],
+    outro: [FIRE_LIT, k(`${HO_W}.revisit.outro.1`)],
     reward: REVISIT_REWARD,
 };
 
@@ -860,20 +885,21 @@ export const KYOGRE_WILD_FIRST: KeeperSceneSpec = {
     mood: 'calm',
     intro: [
         narrator(`${KY_W}.first.intro.1`),
+        SURGE,
         k(`${KY_W}.first.intro.2`),
         partner(`${KY_W}.first.intro.3`, 'Worried'),
         k(`${KY_W}.first.intro.4`),
         k(`${KY_W}.first.intro.5`, 'Sad'),
     ],
-    challenge: [k(`${KY_W}.first.challenge.1`, 'Determined')],
+    challenge: [k(`${KY_W}.first.challenge.1`, 'Determined'), SURGE],
     outro: [k(`${KY_W}.first.outro.1`)],
     reward: { money: 1000, key: `${KY_W}.first.reward` },
 };
 
 export const KYOGRE_WILD_REVISIT: KeeperSceneSpec = {
     mood: 'calm',
-    intro: [k(`${KY_W}.revisit.intro.1`)],
-    challenge: [k(`${KY_W}.revisit.challenge.1`)],
+    intro: [SURGE, k(`${KY_W}.revisit.intro.1`)],
+    challenge: [k(`${KY_W}.revisit.challenge.1`), SURGE],
     outro: [k(`${KY_W}.revisit.outro.1`, 'Sad')],
     reward: REVISIT_REWARD,
 };
@@ -882,21 +908,22 @@ const GR_W = wild('groudon');
 export const GROUDON_WILD_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
+        ROAR,
         k(`${GR_W}.first.intro.1`, 'Angry'),
         hero(`${GR_W}.first.intro.2`),
         k(`${GR_W}.first.intro.3`, 'Angry'),
         partner(`${GR_W}.first.intro.4`),
         k(`${GR_W}.first.intro.5`),
     ],
-    challenge: [k(`${GR_W}.first.challenge.1`, 'Determined')],
+    challenge: [k(`${GR_W}.first.challenge.1`, 'Determined'), ROAR],
     outro: [k(`${GR_W}.first.outro.1`), k(`${GR_W}.first.outro.2`, 'Angry')],
     reward: { money: 1000, key: `${GR_W}.first.reward` },
 };
 
 export const GROUDON_WILD_REVISIT: KeeperSceneSpec = {
     mood: 'loud',
-    intro: [k(`${GR_W}.revisit.intro.1`, 'Angry')],
-    challenge: [k(`${GR_W}.revisit.challenge.1`, 'Determined')],
+    intro: [ROAR, k(`${GR_W}.revisit.intro.1`, 'Angry')],
+    challenge: [k(`${GR_W}.revisit.challenge.1`, 'Determined'), ROAR],
     outro: [k(`${GR_W}.revisit.outro.1`)],
     reward: REVISIT_REWARD,
 };
@@ -905,21 +932,22 @@ const RA_W = wild('rayquaza');
 export const RAYQUAZA_WILD_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
+        STORM,
         k(`${RA_W}.first.intro.1`, 'Angry'),
         partner(`${RA_W}.first.intro.2`),
         k(`${RA_W}.first.intro.3`, 'Joyous'),
         k(`${RA_W}.first.intro.4`, 'Angry'),
         k(`${RA_W}.first.intro.5`),
     ],
-    challenge: [k(`${RA_W}.first.challenge.1`, 'Determined')],
+    challenge: [k(`${RA_W}.first.challenge.1`, 'Determined'), STORM],
     outro: [k(`${RA_W}.first.outro.1`, 'Happy'), k(`${RA_W}.first.outro.2`)],
     reward: { money: 1000, key: `${RA_W}.first.reward` },
 };
 
 export const RAYQUAZA_WILD_REVISIT: KeeperSceneSpec = {
     mood: 'loud',
-    intro: [k(`${RA_W}.revisit.intro.1`)],
-    challenge: [k(`${RA_W}.revisit.challenge.1`, 'Determined')],
+    intro: [STORM, k(`${RA_W}.revisit.intro.1`)],
+    challenge: [k(`${RA_W}.revisit.challenge.1`, 'Determined'), STORM],
     outro: [k(`${RA_W}.revisit.outro.1`, 'Happy')],
     reward: REVISIT_REWARD,
 };

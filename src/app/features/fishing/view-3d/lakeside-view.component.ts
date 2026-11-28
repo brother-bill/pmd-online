@@ -81,6 +81,7 @@ import {
 } from './lake-reel';
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt, type LakePaletteStop } from './lake-time';
+import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -151,6 +152,9 @@ const SCENE_KEYS = {
     dusk: 'story.fishing.ui.lake.scene.dusk',
     night: 'story.fishing.ui.lake.scene.night',
 } as const;
+
+/** Said after the setting while a festival's lanterns are in the sky (`festival-afterglow.ts`). */
+const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
 
 /**
  * Whiscash Pond's lake (doc 44, F3D-1): the scene on its own three.js
@@ -763,6 +767,7 @@ export class LakesideViewComponent {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly haptics = inject(LibGamepadHapticsService);
     protected readonly fishing = inject(FishingService);
+    private readonly afterglow = inject(FestivalAfterglowService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
@@ -890,6 +895,12 @@ export class LakesideViewComponent {
     /** Which twilight the blend passes through: dawn before noon, dusk after. */
     private readonly twilight = computed(() => lakeTwilightAt(this.now()));
     private readonly sceneLine = signal<string | null>(null);
+    /**
+     * A Lantern Festival's afterglow lasts (owner, R14 point 30: "seeing the
+     * lanterns in the sky while fishing"): read when the lake opens and at
+     * each clock re-read, so the day's turn takes them down.
+     */
+    private readonly skyLanterns = signal(false);
 
     /**
      * The canvas's accessible name: an override when one is set, else the
@@ -899,7 +910,8 @@ export class LakesideViewComponent {
     protected readonly description = computed(() => {
         const override = this.sceneLine();
         if (override !== null) return override;
-        const setting = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget(), this.twilight())]);
+        const place = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget(), this.twilight())]);
+        const setting = this.skyLanterns() ? `${place} ${this.t(SKY_LANTERNS_KEY)}` : place;
         const phase = this.phaseLine();
         return phase ? `${setting} ${phase}` : setting;
     });
@@ -936,6 +948,11 @@ export class LakesideViewComponent {
             const twilight = this.twilight();
             this.scene?.setNightTarget(target, twilight);
         });
+        effect(() => {
+            const on = this.skyLanterns();
+            untracked(() => this.scene?.setSkyLanterns(on));
+        });
+        this.readAfterglow();
 
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
@@ -1003,6 +1020,7 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.scene.setSkyLanterns(this.skyLanterns());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -1209,6 +1227,12 @@ export class LakesideViewComponent {
 
     private readClock(): void {
         this.now.set(this.clock.now());
+        this.readAfterglow();
+    }
+
+    /** Is a festival's afterglow still on? (`FestivalAfterglowService`, never rejects.) */
+    private readAfterglow(): void {
+        void this.afterglow.current().then(festival => this.skyLanterns.set(festival !== null));
     }
 
     /**
@@ -1432,6 +1456,11 @@ export class LakesideViewComponent {
             /** Resolves once every near-scenery model asked for has loaded or stayed its placeholder. */
             modelsSettled: () => this.scene?.modelsSettled() ?? Promise.resolve(),
             phase: () => this.phase(),
+            /** The festival's sky lanterns: up or not; `on` puts them up or down until the next clock re-read (a capture's pin). */
+            skyLanterns: (on?: boolean) => {
+                if (on !== undefined) this.skyLanterns.set(on);
+                return this.scene?.skyLanternsShown() ?? false;
+            },
             tacklePose: () => this.tacklePose(),
             description: () => this.description(),
             // Doc 79's look switches and the capture script's pins (`lakeside-probe.ts`, a dynamic import no player fetches).

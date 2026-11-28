@@ -2,23 +2,14 @@
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import {
-    LANTERN,
-    castLines,
-    lightScene,
-    sceneLine,
-    setLanterns,
-    type LanternLaunch,
-    type LanternWater,
-    type SceneCastMember,
-    type SceneLine,
-} from '../../../story/scenes/story-staging';
-import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern } from './act2-festival-cutscene';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A4-4a "Lantern Festival #2" (doc 71 §7): the last night, at Whiscash's
@@ -87,7 +78,7 @@ export const ACT4_FESTIVAL_BANK = {
     tyranitar: { species: 'Tyranitar', dexNo: 248 },
     ogerpon: ACT4_FESTIVAL_CAST.ogerpon,
     ampharos: ACT4_FESTIVAL_CAST.ampharos,
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     kecleon: { species: 'Kecleon', dexNo: 352 },
     latios: { species: 'Latios', dexNo: 381 },
     latias: { species: 'Latias', dexNo: 380 },
@@ -122,9 +113,6 @@ export const ACT4_FESTIVAL_MARKS: Readonly<Record<Act4BankId | 'hero' | 'partner
     partner: A2.partner,
     celebi: A2.celebi,
 };
-
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
 
 /** Who can be turned and reacted over: the bank, the pair, and Whiscash (his station keeper). */
 export type Act4Actor = Act4BankId | 'whiscash' | 'hero' | 'partner';
@@ -392,6 +380,27 @@ export function act4Lantern(lantern: Act4Lantern, at: (who: Act4Actor) => StageP
 }
 
 /**
+ * A4-4a's lanterns after the scene, for the rest of the festival day
+ * (`festival-afterglow.ts`): this save's, set as the scene sets them
+ * (`act4Lantern`, in the scene's order, Celebi's beat floating none) but
+ * from each holder's mark, so `settled` puts each where the scene's drift
+ * ended.
+ */
+export function act4AfterglowLanterns(pond: StagePoint, memory: Act4FestivalMemory): LanternLaunch[] {
+    const at = (who: Act4Actor): StagePoint => (who === 'whiscash' ? pond : mark(pond, ACT4_FESTIVAL_MARKS[who]));
+    let launched = 0;
+    return act4FestivalBeats(memory)
+        .filter(beat => beat.id !== 'celebi')
+        .flatMap(beat =>
+            (beat.lanterns ?? []).flatMap(lantern => {
+                const set = act4Lantern(lantern, at, pond, launched);
+                launched += set.length;
+                return set;
+            }),
+        );
+}
+
+/**
  * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
  * with Walk as `setIdle`'s fallback, for everyone on stage this save; `Hop`
  * for those who hop (its fallback, Idle, is already in); Celebi only when it
@@ -484,7 +493,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
         camera.centerOn(bank.x, bank.y);
         if (faded) camera.fadeIn(700, 0, 0, 0);
         water = setLanterns(ctx.scene, {
-            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            pond: festivalPondLight(pond),
             expected: act4LanternCount(memory),
             reducedMotion: still,
         });
@@ -564,7 +573,7 @@ async function stageCast(
         const floats = ACT4_FESTIVAL_FLOATERS.includes(id);
         const actor = await stage.spawn(ACT4_FESTIVAL_BANK[id].species, at(id), {
             facing: 'down',
-            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
             ...(floats ? { depth: 41, footing: 'air' as const } : {}),
         });
         if (actor) {

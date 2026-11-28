@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { Generator, type Config, type Filesystem } from '@angular/service-worker/config';
+
 import { BASIS_TRANSCODER_PATH, DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
 import { environment as prod } from './environments/environment.prod';
+import {
+    isStaticPagePath, STATIC_PAGE_SECTIONS, STATIC_PAGE_SUBTREES, staticPageNavigationExclusions,
+} from './app/shell/static-page-handoff/static-page-paths';
 
 /**
  * The offline app shell's manifest (2026-10-28). What it must cache, and the
@@ -37,6 +42,51 @@ const allPatterns = () => [
     ...config.dataGroups.flatMap(group => group.urls),
 ];
 
+/**
+ * The worker's own answer to "is this a navigation it serves the app for?":
+ * the globs compiled by `@angular/service-worker`'s config generator (what
+ * the build writes into `ngsw.json`), then tested the way the worker's
+ * `AppVersion.isNavigationRequest` tests them, on the path without its query
+ * or hash: any positive pattern, and no negative one.
+ */
+async function compiledNavigation(): Promise<(url: string) => boolean> {
+    const noFiles: Filesystem = {
+        list: async () => [],
+        read: async () => '',
+        hash: async () => '',
+        write: async () => undefined,
+    };
+    const manifest = (await new Generator(noFiles, '/').process(config as unknown as Config)) as {
+        navigationUrls: { positive: boolean; regex: string }[];
+    };
+    const include = manifest.navigationUrls.filter(spec => spec.positive).map(spec => new RegExp(spec.regex));
+    const exclude = manifest.navigationUrls.filter(spec => !spec.positive).map(spec => new RegExp(spec.regex));
+    return url => {
+        const path = url.replace(/[?#].*$/, '');
+        return include.some(regex => regex.test(path)) && !exclude.some(regex => regex.test(path));
+    };
+}
+
+/** Router segments for a path, as the router splits it (no empty segments, no query or hash). */
+const segmentsOf = (url: string) => url.replace(/[?#].*$/, '').split('/').filter(part => part !== '');
+
+/** The static pages beside the game (#5123): nginx serves these as files, never the app. */
+const STATIC_PATHS = [
+    '/about', '/about/', '/about/team/', '/about/?ref=search',
+    '/guide', '/guide/', '/guide/first-dungeon/', '/guide/a/b/c',
+    '/wiki/contents', '/wiki/contents/', '/wiki/moves/', '/wiki/moves/tackle/', '/wiki/x', '/wiki/contents/#top',
+    '/es', '/es/', '/es/guide/', '/es/wiki/contents/',
+    '/ja', '/ja/', '/ja/about/', '/ja/wiki/contents/?q=1',
+];
+
+/** The game's own pages, which the worker must keep answering with the app. */
+const SPA_PATHS = [
+    '/', '/?dev', '/?title=0&twitchLink=linked', '/#x',
+    '/wiki', '/wiki/', '/wiki#x', '/wiki#flowers', '/wiki?auth=signed_in&keep=yes#part', '/wiki/#gaps',
+    // Neighbors of the static prefixes that are not them.
+    '/aboutus', '/guides', '/wikis', '/espresso', '/japan', '/wiki-old',
+];
+
 describe('ngsw-config.json', () => {
     it('is the production build\'s worker, and only the production build\'s', () => {
         const configurations = angular.projects['pmd-online'].architect.build.configurations;
@@ -51,6 +101,14 @@ describe('ngsw-config.json', () => {
         for (const file of ['/index.html', '/status.html', '/*.css', '/fonts/**']) {
             expect(shell?.resources.files).toContain(file);
         }
+    });
+
+    it('leaves the social card out of the shell: only link previews fetch it', () => {
+        // /*.png prefetches the icons; og-image.png (1200x630, index.html's
+        // og:image) would ride along into every install without the exclusion.
+        const shell = config.assetGroups.find(group => group.name === 'shell');
+        expect(shell?.resources.files).toContain('/*.png');
+        expect(shell?.resources.files).toContain('!/og-image.png');
     });
 
     it('lists every script as lazy, for the build to prefetch only the boot closure (audit PMD-04)', () => {
@@ -124,5 +182,35 @@ describe('ngsw-config.json', () => {
         expect(holding.map(group => [group.name, group.installMode])).toEqual([['local-assets', 'lazy']]);
         const shell = config.assetGroups.find(group => group.name === 'shell');
         for (const file of shell?.resources.files ?? []) expect(file.startsWith('/basis')).toBe(false);
+    });
+
+    describe('navigation: the static pages beside the game are never answered with the cached app (#5123)', () => {
+        it('excludes exactly the static page paths the handoff route knows, after the defaults and /api', () => {
+            expect(config.navigationUrls).toEqual([
+                '/**', '!/**/*.*', '!/**/*__*', '!/**/*__*/**', '!/api/**',
+                ...staticPageNavigationExclusions(),
+            ]);
+            expect(STATIC_PAGE_SECTIONS).toEqual(['about', 'guide', 'es', 'ja']);
+            expect(STATIC_PAGE_SUBTREES).toEqual(['wiki']);
+        });
+
+        it.each(STATIC_PATHS)('%s goes to the network, and the router hands it over if a stale worker did not', async url => {
+            const isNavigation = await compiledNavigation();
+            expect(isNavigation(url)).toBe(false);
+            expect(isStaticPagePath(segmentsOf(url))).toBe(true);
+        });
+
+        it.each(SPA_PATHS)('%s stays the app\'s, and the handoff route leaves it alone', async url => {
+            const isNavigation = await compiledNavigation();
+            expect(isNavigation(url)).toBe(true);
+            expect(isStaticPagePath(segmentsOf(url))).toBe(false);
+        });
+
+        it('still serves no file and no /api path as a navigation', async () => {
+            const isNavigation = await compiledNavigation();
+            for (const url of ['/api/pmd/auth/callback', '/index.html', '/wiki/contents/index.html', '/status.html']) {
+                expect(isNavigation(url)).toBe(false);
+            }
+        });
     });
 });

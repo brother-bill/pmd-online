@@ -104,12 +104,14 @@ describe('AppComponent', () => {
      * itself stays proven there; the title is a static line of the shell.
      */
     it('ships an index.html titled PMD Online that mounts app-root', () => {
+        // The rest of the title, and the static text inside app-root that
+        // bootstrap replaces, are scripts/seo-head.mjs's rules.
         // Specs execute in Node, so reach `process` via globalThis — a bare
         // `process` fails the browser bundle step.
         const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
         const html = readFileSync(join(cwd, 'src/index.html'), 'utf8');
-        expect(html).toMatch(/<title>PMD Online<\/title>/);
-        expect(html).toContain('<app-root></app-root>');
+        expect(html).toMatch(/<title>PMD Online: [^<]+<\/title>/);
+        expect(html).toMatch(/<app-root>[\s\S]*<\/app-root>/);
     });
 
     /*

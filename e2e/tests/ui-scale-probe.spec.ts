@@ -16,7 +16,7 @@ import {
 import { expect, test } from '../helpers/fixtures';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
 import { phoneFloorFaultLines } from '../helpers/phone-floors';
-import { expectStoryBoxClearOfDeck } from '../helpers/story-box';
+import { expectPartyChoiceFits, expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { TITLE_SCREEN_POSTER } from '@pmd-app/shared/config/title-registry';
@@ -120,7 +120,11 @@ import { overlapFaults, unreachableControls } from '../helpers/dialog-reach';
  *   it; the desktop's dialog holds the plain 16px gutter (#3749).
  *   In the square it also opens a story box at 360x640, 390x844 and
  *   844x390 (a live resize: the phone context stays a touch one) and holds
- *   it clear of every touch control (`helpers/story-box.ts`).
+ *   it clear of every touch control (`helpers/story-box.ts`). At each of
+ *   those sizes, and on the desktop at 2560x1440 and 1280x720, it opens a
+ *   party choice (R72) and holds both options inside the box with nothing
+ *   scrolling, before and after a pick adds the waiting line
+ *   (`expectPartyChoiceFits`).
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -491,6 +495,14 @@ test.describe('desktop, 2560x1440', () => {
             seen.add(ring!.label);
         }
         expect(seen.size, 'the cursor never moved').toBeGreaterThan(1);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('app-pmd-dialog-frame')).toHaveCount(0);
+
+        // R72: a party choice's vote lines leave both options in the story
+        // box, unscrolled, here and in a laptop's 1280x720 window.
+        await expectPartyChoiceFits(page, 'desktop 2560x1440');
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expectPartyChoiceFits(page, 'desktop 1280x720');
     });
 
     // Not @smoke: the tier's desktop probe above stays one boot and no floor.
@@ -1109,6 +1121,8 @@ test.describe('portrait phone, 390x844', () => {
         for (const size of STORY_DECK_VIEWPORTS) {
             await page.setViewportSize(size);
             await expectStoryBoxClearOfDeck(page, `${size.width}x${size.height}`);
+            // R72: and a party choice, at the compact box's height cap.
+            await expectPartyChoiceFits(page, `${size.width}x${size.height}`);
         }
         await page.setViewportSize(VIEWPORT);
 

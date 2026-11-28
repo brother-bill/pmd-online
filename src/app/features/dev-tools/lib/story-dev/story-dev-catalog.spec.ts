@@ -4,14 +4,22 @@ import { STORY_QUESTS } from '../../../story/config/story-quests';
 import {
     DIALOG_NAMESPACES,
     STORY_BEAT_DEV_INFO,
+    STORY_BEAT_TRIGGERS,
     buildDialogCatalog,
     countStoryLines,
     coverageExport,
     coverageMarkdown,
     parseCoverage,
     questChain,
+    storyPointRows,
+    storySittings,
 } from './story-dev-catalog';
 import { writtenBeatIds } from './story-timeline';
+import type { StoryStep } from './story-timeline';
+import { PECHARUNT_ALSO_PLAYS } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
+import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
 
 describe('STORY_BEAT_DEV_INFO', () => {
     it('names every beat the campaigns write, and nothing else', () => {
@@ -20,6 +28,32 @@ describe('STORY_BEAT_DEV_INFO', () => {
         const completion = new Set(BUILT_IN_STORY_CAMPAIGNS.map(c => c.completionBeat).filter(Boolean));
         for (const id of written) if (!completion.has(id)) expect(STORY_BEAT_DEV_INFO[id], id).toBeDefined();
         for (const id of Object.keys(STORY_BEAT_DEV_INFO)) expect(written.has(id), id).toBe(true);
+    });
+});
+
+describe('STORY_BEAT_TRIGGERS', () => {
+    const districtBeats = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats).filter(b => b.home.kind === 'district');
+    const stationsOf: Readonly<Record<string, readonly string[]>> = {
+        [Scenes.DistrictNorth]: NORTH_STATIONS.map(s => s.key),
+        [Scenes.DistrictSouth]: SOUTH_STATIONS.map(s => s.key),
+    };
+
+    it('names the trigger of every beat whose home is a map, and of nothing else', () => {
+        for (const beat of districtBeats) expect(STORY_BEAT_TRIGGERS[beat.id], beat.id).toBeDefined();
+        const district = new Set(districtBeats.map(b => b.id));
+        for (const id of Object.keys(STORY_BEAT_TRIGGERS)) expect(district.has(id), id).toBe(true);
+    });
+
+    it("a station row names a station of the beat's own map", () => {
+        for (const beat of districtBeats) {
+            const station = STORY_BEAT_TRIGGERS[beat.id]?.station;
+            if (!station || beat.home.kind !== 'district') continue;
+            expect(stationsOf[beat.home.id] ?? [], beat.id).toContain(station);
+        }
+    });
+
+    it('no row reads like a scene key', () => {
+        for (const [id, row] of Object.entries(STORY_BEAT_TRIGGERS)) expect(row.does, id).not.toMatch(/Scene\b/);
     });
 });
 
@@ -94,5 +128,32 @@ describe('coverage', () => {
         expect(md).toContain('- [x] Wake up `beat:a`');
         expect(md).toContain('    - fix pan');
         expect(md).toContain('- [ ] x `dialog:story.x`');
+    });
+});
+
+describe('story sittings (R62)', () => {
+    it("lists Pecharunt's alsoPlays and the square's Return after Three seats, every id a written beat", () => {
+        const sittings = storySittings();
+        expect(sittings['act4.pecharunt']).toEqual([...PECHARUNT_ALSO_PLAYS]);
+        expect(sittings['act4.three-seats']).toEqual(['act4.return']);
+        const written = writtenBeatIds(BUILT_IN_STORY_CAMPAIGNS);
+        for (const [host, beats] of Object.entries(sittings)) {
+            expect(written.has(host), host).toBe(true);
+            for (const id of beats) expect(written.has(id), id).toBe(true);
+        }
+    });
+
+    it("names the beats a point's scene also plays on its row, and says nothing on a point with none", () => {
+        const pecharunt = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats).find(b => b.id === 'act4.pecharunt')!;
+        const adds = { beats: ['act4.pecharunt'], clears: [], flags: [], grants: [] };
+        const steps: StoryStep[] = [
+            { kind: 'beat', index: 0, campaignId: 'act4', beat: pecharunt, alsoPlays: ['act4.unbinding', 'act4.farewell'], adds },
+            { kind: 'beat', index: 1, campaignId: 'act4', beat: pecharunt, adds },
+        ];
+        const [folded, plain] = storyPointRows(steps, [], id => id);
+        expect(folded.sitting).toBe(
+            'Same sitting: then A4-5c The unbinding, A4-5d The farewell. Each is recorded here, not a point of its own.',
+        );
+        expect(plain.sitting).toBeUndefined();
     });
 });

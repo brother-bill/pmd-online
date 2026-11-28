@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { test, expect } from '../helpers/fixtures';
+import { plainStoryText } from '../helpers/tutorial-story';
 import { enterPlot, openApp } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
@@ -106,7 +107,7 @@ test('an anonymous account-home visit to a host still on a home zone stands on t
     try {
         const visiting = page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.visitHome('async:42'));
         const story = page.locator('app-story-text-dialog');
-        await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(EN.story.home.visit.arrived.copy);
+        await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(EN.story.home.visit.arrived.copy));
         const advance = story.getByRole('button', { name: EN.story.box.advance, exact: true });
         await expect(advance).toHaveClass(/\bready\b/); await advance.press('Enter');
         await expect(story).toBeHidden();

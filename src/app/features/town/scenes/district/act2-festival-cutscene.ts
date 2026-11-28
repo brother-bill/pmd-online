@@ -5,21 +5,13 @@ import type {
 } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import {
-    castLines,
-    lightScene,
-    sceneLine,
-    setLanterns,
-    type LanternLaunch,
-    type LanternWater,
-    type SceneCastMember,
-    type SceneLine,
-} from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { LANTERN, setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A2-4b "The Lantern Festival" (doc 68 §2.6): the evening of Jirachi's day
@@ -62,7 +54,7 @@ export const ACT2_FESTIVAL_CAST = {
     celebi: { species: 'Celebi', dexNo: 251 },
     // The crowd on the bank (doc 60 §4 and §5), one lantern line each.
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     persian: { species: 'Persian', dexNo: 53 },
     chansey: { species: 'Chansey', dexNo: 113 },
     kangaskhan: { species: 'Kangaskhan', dexNo: 115 },
@@ -247,9 +239,6 @@ export const ACT2_FESTIVAL_REACTIONS: Readonly<Record<FestivalCrowdId, { glyph: 
 /** The one-shot a happy townsfolk plays; a sheet without it plays Idle (`PMDAnimationDriver`). */
 export const FESTIVAL_HOP = 'Hop';
 
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
-
 /** The camera's two looks: the bank's crowd, and the pier's end. */
 const BANK_VIEW_DY = -48;
 const PIER_VIEW_DY = -16;
@@ -323,9 +312,34 @@ function blankLantern(side: -1 | 1, at: StagePoint, pond: StagePoint): LanternLa
  */
 export function bankLantern(at: StagePoint, pond: StagePoint, index = 0): LanternLaunch {
     const onPier = Math.abs(at.x - pond.x) < PIER_HALF_WIDTH;
-    const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + 2) : at.x;
+    // Its paper's half-width off the boards, so it floats beside the pier, never on its edge.
+    const x = onPier ? pond.x + (at.x > pond.x ? 1 : -1) * (PIER_HALF_WIDTH + LANTERN.radius) : at.x;
     const y = pond.y - 32 + (onPier ? 12 : (index % 2) * 4);
     return { x, y, drift: { x: (x - pond.x) * 0.12, y: 22 + (index % 3) * 6 } };
+}
+
+/** The warm light the festival's lanterns throw over the water round the pier, both festivals' and the afterglow's. */
+export function festivalPondLight(pond: StagePoint): LanternPond {
+    return { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 };
+}
+
+/** Every A2-4b lantern in the order it goes out: the waves', then Jirachi's and the Partner's, blank, last. */
+export const ACT2_FESTIVAL_LANTERN_ORDER: readonly FestivalLanternOwner[] = [
+    ...ACT2_FESTIVAL_WAVES.flatMap(wave => wave.lanterns),
+    'jirachi',
+    'partner',
+];
+
+/**
+ * A2-4b's lanterns after the scene, for the rest of the festival day
+ * (`festival-afterglow.ts`): every owner's, set as the scene sets it but
+ * from the owner's mark (nobody stands there any more), so `settled` puts
+ * each where the scene's drift ended. Manaphy's is set from the spring.
+ */
+export function act2AfterglowLanterns(pond: StagePoint, spring: StagePoint | null): LanternLaunch[] {
+    return ACT2_FESTIVAL_LANTERN_ORDER.map((owner, i) =>
+        festivalLantern(owner, owner === 'manaphy' ? (spring ?? pond) : mark(pond, ACT2_FESTIVAL_MARKS[owner]), pond, i),
+    );
 }
 
 const mark = (pond: StagePoint, offset: StagePoint): StagePoint => ({ x: pond.x + offset.x, y: pond.y + offset.y });
@@ -402,7 +416,7 @@ export async function playLanternFestival(
         const launch = (owners: readonly FestivalLanternOwner[]) =>
             bounded(water!.launch(owners.map(who => festivalLantern(who, owner(who), pond, launched++)), { staggerMs: 300 }));
         water = setLanterns(ctx.scene, {
-            pond: { x: pond.x, y: pond.y - 8, radiusX: 170, radiusY: 46 },
+            pond: festivalPondLight(pond),
             expected: ACT2_FESTIVAL_CROWD.length + 3,
             reducedMotion: still,
         });
@@ -498,7 +512,7 @@ async function stageCast(ctx: Act2LandingContext, pond: StagePoint, staged: Stag
     const crowd = ACT2_FESTIVAL_CROWD.map(async id => {
         const actor = await stage.spawn(ACT2_FESTIVAL_CAST[id].species, at(id), {
             facing: 'down',
-            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
         });
         if (actor) {
             actor.faceToward(pond);

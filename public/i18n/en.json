@@ -92,6 +92,16 @@
         "reload": "Reload now",
         "later": "Later"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "Page not found | PMD Online",
+            "title": "Page not found",
+            "body": "There is no page at this address. The wiki's contents list every page, or you can go straight to the game.",
+            "links": "Where to go next",
+            "wiki": "Wiki contents",
+            "play": "Play PMD Online"
+        }
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {
@@ -529,6 +539,11 @@
             "visit_aria": "Visit {{region}}: walk to its map",
             "browse": "Enter a dungeon",
             "browse_aria": "Enter a dungeon in {{region}}: show its places"
+        },
+        "story_run": {
+            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
+            "floors": "Floors: {{floors}}",
+            "solo": "A story run is your team alone: no party, and no rescue requests."
         }
     },
     "world_map": {
@@ -1879,7 +1894,8 @@
             "party-time": "{{seconds}} seconds left",
             "party-waiting": "Waiting for the party’s choice…",
             "party-start": "Your party is choosing a reply.",
-            "party-result": "The party chose: {{option}}"
+            "party-result": "The party chose: {{option}}",
+            "speaker": "{{name}}:"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -2157,7 +2173,7 @@
                     "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
                 },
                 "forms": {
-                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
+                    "1": "Welcome to the [key]Lampkeepers' Guild[/key]! Registering a team? You LOOK like a team. Here's form R-1.",
                     "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
                     "3": "We just want jobs. Do we need ALL the forms for jobs?",
                     "4": "Yes."
@@ -2314,7 +2330,7 @@
                 "outro": {
                     "1": "Enough. You fight like something that intends to stay.",
                     "2": "Crossing here cost you your memories. Missing is not the same as destroyed.",
-                    "3": "Go to the sea. Its Keeper will show you what remembering together can do.",
+                    "3": "Go to the sea. Its [key]Keeper[/key] will show you what remembering together can do.",
                     "4": "And when you know who called you, come back. I would like to hear it."
                 },
                 "reward": {
@@ -2482,7 +2498,7 @@
                 "10": "ONE time!",
                 "11": "Go and see. Report back. Use full sentences.",
                 "after": {
-                    "1": "The Charter has a new row: The Old Well: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
+                    "1": "The Charter has a new row: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
                     "2": "{{partner}} does not look at it."
                 }
             },
@@ -2574,7 +2590,8 @@
                         "1": "Come on!"
                     },
                     "later": {
-                        "1": "…Tomorrow, then. First thing. They won't get far in this."
+                        "1": "…Tomorrow, then. First thing. They won't get far in this.",
+                        "2": "And if tomorrow gets away from us, the back lanes are on the Story tab at the Dungeon Gate."
                     }
                 },
                 "offer": {
@@ -2587,7 +2604,8 @@
                         "1": "Right. Into the lanes."
                     },
                     "later": {
-                        "1": "Okay. Soon, though. Latias needs that back."
+                        "1": "Okay. Soon, though. Latias needs that back.",
+                        "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
                     },
                     "company": {
                         "1": "Team Rascal can wait until it's just us. That chase is ours."
@@ -2724,7 +2742,7 @@
                 },
                 "bell": {
                     "1": "I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.",
-                    "2": "It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since."
+                    "2": "It's mine. Someone small's. I rang it here, [key]the night I wished[/key]. It hasn't rung since."
                 },
                 "ask": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
                 "ask-opt": {
@@ -2913,6 +2931,165 @@
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
                 "4": "Well alrighty then..."
+            },
+            "voice": {
+                "magma-cavern-pit": {
+                    "intro": {
+                        "1": "WHO ARE YOU. WHY ARE YOU HERE! And speak up, the magma is loud!",
+                        "2": "I am {{species}}! The guardian of this forge"
+                    },
+                    "snap": {
+                        "1": "NO! I heard \"harm you\"! You have come here to destroy me!",
+                        "4": "SILENCE! …No. Never silence, not down here. YOU DARE TRESPASS HERE!",
+                        "6": "GRRRR-OOOOOO...CLANG! CLANG!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! WHAT? I SAID FRIENDS! Can I join your team?!",
+                        "4": "That's in the past, buddy! Here, have my life savings. Careful, they're hot"
+                    },
+                    "note": {
+                        "1": "One more thing. Some nights a graypatch creeps up to the cavern mouth, and it stops at my fire. Keep a fire going, wherever you live."
+                    },
+                    "chest": {
+                        "4": "Well alrighty then... Ow. Hot."
+                    }
+                },
+                "waterfall-pond": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Shh. Keep your voice down",
+                        "2": "I am {{species}}! The guardian of this place. I JUST got the little one to sleep"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You have come here to wake the baby!",
+                        "4": "SHHH! YOU DARE TRESPASS HERE! (very quietly)",
+                        "6": "grrrr-oooooo...oooooh. (It's still asleep. Good.)"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! Can the little one come too?"
+                    },
+                    "note": {
+                        "1": "If you meet a Phione out at sea, making waves at everyone: that one's mine. Tell it to come home for supper."
+                    }
+                },
+                "final-maze": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! No, let me guess: you want to win something",
+                        "2": "I am {{species}}! The guardian of this place, and of every win in it"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! Everybody who comes here wants a win out of me!",
+                        "4": "SILENCE! I DECIDE WHO WINS HERE!",
+                        "7": "PREPARE TO LOSE. I'VE DECIDED"
+                    },
+                    "outro": {
+                        "2": "You won. I didn't decide that. Nobody decided that! …Can I join your team?!",
+                        "4": "That's in the past, buddy! Here, have my life savings. Winner takes it all"
+                    },
+                    "note": {
+                        "1": "Team Alakazam came through here, heading north. The orange one with the tail flame asked me for a win. I said no. He looked like he needed one."
+                    }
+                },
+                "mt-steel-depths": {
+                    "intro": {
+                        "1": "Halt! State your name and your business on this mountain!",
+                        "2": "I am {{species}}, first of the Swords of Justice! The guardian of this place"
+                    },
+                    "snap": {
+                        "1": "NO! The court does not believe you! You have come here to destroy me!",
+                        "4": "SILENCE IN COURT! YOU STAND ACCUSED OF TRESPASS!",
+                        "5": "THE SENTENCE WILL BE… I HAVE NOT DECIDED. SEVERE",
+                        "7": "PREPARE TO BE JUDGED"
+                    },
+                    "outro": {
+                        "2": "The court finds in your favor! Let's be friends! Can I join your team?!",
+                        "4": "That was the trial, buddy! This is the settlement: my life savings"
+                    },
+                    "note": {
+                        "1": "One more thing. Three thieves climbed this mountain not long ago and asked me to judge them. I have judged a thousand thieves. Not one ever asked."
+                    }
+                },
+                "great-canyon": {
+                    "intro": {
+                        "1": "WHO GOES THERE! Step out where I can charge at you!",
+                        "2": "I am {{species}}, of the Swords of Justice! The wall of this canyon"
+                    },
+                    "snap": {
+                        "1": "NO! Cobalion warned me you'd say that! You have come here to destroy me!",
+                        "4": "SILENCE! YOU DARE TRESPASS IN MY CANYON!"
+                    },
+                    "outro": {
+                        "2": "Good hit! Let's be friends! Can I join your team?!"
+                    },
+                    "note": {
+                        "1": "One more thing. A graypatch ate a ledge of this canyon last spring. I charged it, went straight through, and it never noticed me. First thing I ever hit that didn't care."
+                    }
+                },
+                "lush-prairie": {
+                    "intro": {
+                        "1": "Who are you why are you here, quickly please",
+                        "2": "I am {{species}}, of the Swords of Justice, guardian of this place, keep up"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You were just about to say you came to destroy me!",
+                        "4": "SILENCE! YOU DARE TRESPASS HERE! You do. I checked",
+                        "7": "PREPARE TO PERISH. QUICKLY"
+                    },
+                    "outro": {
+                        "2": "Alright let's be friends can I join your team? Yes? Yes."
+                    },
+                    "note": {
+                        "1": "One more thing, quickly. The prairie goes quiet at the edges now. I run the edges every morning, so it remembers how loud it is."
+                    }
+                },
+                "sky-peak-pass": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Hold on to something!",
+                        "2": "I am {{species}}! The guardian of this pass, and the better genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! My brother sent you to blow me away!",
+                        "6": "WHOOOOOSH-OOOOOO...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! My brother isn't on it, is he?"
+                    },
+                    "note": {
+                        "1": "If you see Thundurus over the plains, tell him I won. Don't tell him how."
+                    }
+                },
+                "amp-plains": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Did a cactus send you? It was a cactus, wasn't it",
+                        "2": "I am {{species}}! The guardian of this sky, and the better genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You have come here to ground me!",
+                        "6": "KRRRAKA-BOOOOOM...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! I bring my own weather"
+                    },
+                    "note": {
+                        "1": "If Tornadus says he won, he didn't. And if a Maractus asks, the floods were his idea."
+                    }
+                },
+                "northern-desert": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Mind the furrows!",
+                        "2": "I am {{species}}! The guardian of this land, and the only sensible genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! Did my brothers put you up to this?!",
+                        "4": "SILENCE! YOU DARE TRAMPLE MY FIELDS!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! I'm very good with soil"
+                    },
+                    "note": {
+                        "1": "One more thing. Both my brothers came through here bragging that they won. Neither did. I've kept the score since before this was a desert. It's a tie.",
+                        "2": "And an old farmer says I owe him a favor. He's right. Things get forgotten so fast these days. I'm glad that one wasn't."
+                    }
+                }
             }
         },
         "square": {
@@ -3010,7 +3187,13 @@
                         "complete": "Complete",
                         "in-progress": "In progress",
                         "locked": "Locked",
-                        "coming-soon": "Coming soon"
+                        "coming-soon": "Coming soon",
+                        "waiting": "Waiting"
+                    },
+                    "waiting": {
+                        "rascal-chase": "Team Rascal's trail is still warm.",
+                        "skyreach-bell": "Chime is still waiting under the bell.",
+                        "where": "Start it from the Story tab at the Dungeon Gate."
                     }
                 }
             },
@@ -3023,7 +3206,7 @@
                 "3": "Mm.",
                 "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
                 "5": "Third shelf. It was never lost. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "6": "The [key]Town Charter[/key]. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. Signed, Ampharos"
             },
@@ -6278,7 +6461,8 @@
                         "day": "A wooden jetty running out over a lake by day, an iron lantern on its boards and a bench, a crate and a barrel at its foot, reeds and rocks along the near shore, bushes, ferns and pines behind, and a wooded far bank in the haze beyond.",
                         "dawn": "A wooden jetty running out over a lake at dawn, the sun just up on the left and a pink mist over the far bank.",
                         "dusk": "A wooden jetty running out over a lake at dusk, the sun setting beyond the far bank and the water turned to copper.",
-                        "night": "A wooden jetty running out over a lake at night, under the moon and stars."
+                        "night": "A wooden jetty running out over a lake at night, under the moon and stars.",
+                        "lanterns": "Paper lanterns from the festival drift up into the sky over the far bank."
                     },
                     "controls": {
                         "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: {{turnLeft}} and {{turnRight}} turn it, {{zoomIn}} and {{zoomOut}} zoom, and {{recentre}} recenters. You can also scroll to zoom.",
@@ -6839,6 +7023,13 @@
                 "action-held": "The floor is catching up with the host. Nothing was spent: try again in a moment.",
                 "revive-unanswered": "{{name}}'s revive never reached the host. The {{item}} is back in your bag.",
                 "revive-unanswered-full": "{{name}}'s revive never reached the host, but your bag is too full to take the {{item}} back!"
+            },
+            "scene-wait": {
+                "host": "Waiting for {{names}} to finish the scene…",
+                "readers": "Waiting for {{names}} to finish the scene…",
+                "link": "Lost the link to {{names}}. Reconnecting…",
+                "leave": "Return to town",
+                "someone": "a teammate"
             }
         },
         "settings": {
@@ -9047,6 +9238,21 @@
                     "makuhitaDojo": "Makuhita Dojo",
                     "stadiumRave": "Stadium Rave",
                     "explorationTeamTheme": "Pokémon Exploration Team Theme",
+                    "friendAreaSwampDx": "Friend Area: Swamp (Rescue Team DX)",
+                    "dangerTrouble": "Danger! There's Trouble!",
+                    "mtThunderDx": "Mt. Thunder (Rescue Team DX)",
+                    "greatCanyonDx": "Great Canyon (Rescue Team DX)",
+                    "runAwayFugitives": "Run Away, Fugitives",
+                    "mtBlazeDx": "Mt. Blaze (Rescue Team DX)",
+                    "mtFreezeDx": "Mt. Freeze (Rescue Team DX)",
+                    "worldCalamityDx": "World Calamity (Rescue Team DX)",
+                    "skyTowerDx": "Sky Tower (Rescue Team DX)",
+                    "stormySeaDx": "Stormy Sea (Rescue Team DX)",
+                    "buriedRelicDx": "Buried Relic (Rescue Team DX)",
+                    "timeGearRemix": "Time Gear Remix",
+                    "fartherAway": "Farther Away...",
+                    "palkiasOnslaught": "Palkia's Onslaught!",
+                    "springCave": "Spring Cave",
                     "welcomeToTheWorld": "Welcome to the World of Pokémon!",
                     "guildmasterWigglytuff": "Guildmaster Wigglytuff",
                     "doYourBest": "Do Your Best, as Always!",
@@ -13424,7 +13630,7 @@
             "refrain": {
                 "1": "(a spoon turning in the air beside him) Sit. This will take four sentences. Possibly five.",
                 "2": "It's never four.",
-                "3": "Every Keeper holds a Refrain. A song a place uses to remember what it is. Lugia's is the sea's. You heard it.",
+                "3": "Every Keeper holds a [key]Refrain[/key]. [key]A song a place uses to remember what it is.[/key] Lugia's is the sea's. You heard it.",
                 "4": "The singing at Surrounded Sea… that was a Refrain?",
                 "5": "That was the sea remembering it was the sea. With help. Yours, I'm told.",
                 "6": "East of the Spine, two Keepers are pulling at one hour from both ends. In Halfturn the ferry arrives before it leaves.",
@@ -13603,7 +13809,8 @@
                     "1": "Then we go up. Both of us."
                 },
                 "later": {
-                    "1": "…Okay. It isn't going anywhere. Neither is the bell."
+                    "1": "…Okay. It isn't going anywhere. Neither is the bell.",
+                    "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
                 },
                 "company": {
                     "1": "This one's just us two. Chime counts heads."
@@ -13683,7 +13890,7 @@
                 "7": "I never wrote mine.",
                 "8": "…{{nib}}. Okay. I'll be that for a bit.",
                 "open": {
-                    "1": "In the night, something reached for the stash. A graypatch bloomed in the hideout, and Nib stayed to keep the labels straight.",
+                    "1": "In the night, something reached for the stash. A [key]graypatch[/key] bloomed in the hideout, and Nib stayed to keep the labels straight.",
                     "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf."
                 },
                 "sit": {
@@ -14247,7 +14454,7 @@
                     "kind": {
                         "1": "…Guard them for me."
                     },
-                    "pulled": "The chain pulls Okidogi away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Okidogi away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up."
                 },
@@ -14317,7 +14524,7 @@
                     "kind": {
                         "1": "…Ki. Thanks. Forget I said that. No. Don't."
                     },
-                    "pulled": "The chain pulls Munkidori away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Munkidori away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up."
                 },
@@ -14382,7 +14589,7 @@
                     "kind": {
                         "1": "…You can look. Just for a second."
                     },
-                    "pulled": "The chain pulls Fezandipiti away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Fezandipiti away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up."
                 },
@@ -15330,6 +15537,9 @@
                 "load-error": "Could not open your wardrobe. Please try again.",
                 "save-error": "Could not save that look, so your Pokémon is still wearing the last one. Please try again."
             }
+        },
+        "speaker": {
+            "everyone": "Everyone"
         }
     },
     "species": {
@@ -16699,7 +16909,20 @@
             "rate": "Too many tries. Wait a moment, then try again.",
             "unavailable": "Nothing changed. Couldn't reach the service. Try again later.",
             "signedOut": "Your sign-in has run out. Sign out and back in to link Minecraft."
+        },
+        "server": {
+            "label": "Server address",
+            "copy": "Copy address",
+            "copied": "Address copied.",
+            "copyFailed": "Couldn't copy. The address is selected: copy it yourself.",
+            "edition": "Join with Minecraft: Java Edition {{version}} and the server's modpack. Bedrock Edition can't join."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Join {{name}} on Discord",
+        "newTab": "(opens in a new tab)",
+        "hint": "Patch notes, feedback and playtests for PMD Online, and the Minecraft server's news and help."
     },
     "saveSlots": {
         "title": "Save slots",
@@ -17186,7 +17409,8 @@
             "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
             "nextFloor": "Next floor",
             "bossFloor": "Boss floor",
-            "generator": "Dungeon generator"
+            "generator": "Dungeon generator",
+            "defeatAll": "Defeat every enemy on this floor"
         },
         "toggle": {
             "tileGrid": "Tile grid",
@@ -17225,7 +17449,10 @@
             "gate": "Dev tools are closed.",
             "not-in-dungeon": "Only on a dungeon floor.",
             "no-run": "No run is active.",
-            "boss-floor": "Already on the boss floor."
+            "boss-floor": "Already on the boss floor.",
+            "party-guest": "Only the party's host can do that: the host's game owns the enemies.",
+            "not-your-turn": "Wait for your turn, then try again.",
+            "no-enemies": "No enemies are left on this floor."
         },
         "furniture3d": {
             "group": "Furniture in 3D",

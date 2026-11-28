@@ -22,7 +22,8 @@ import { StoryStateService } from '../../../story/services/story-state.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
-import { StoryDevService } from './story-dev.service';
+import { StoryDevService, storyBossDungeons } from './story-dev.service';
+import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 
 /**
@@ -459,6 +460,45 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(scene.scene.restart).not.toHaveBeenCalled();
     });
 
+    it('S-4 follows A1-5 on the line and comes before S-5: the pond waits for its door (the first graypatch)', () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { pointIndex } = fixture;
+
+        expect(pointIndex('square.pond')).toBeGreaterThan(pointIndex('act1.first-graypatch'));
+        expect(pointIndex('square.pond')).toBeLessThan(pointIndex('square.yard'));
+    });
+
+    it("S-5: a map beat played at a station walks up to it (the Play Yard's table), as a player sets it off", async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, calls, pointIndex } = fixture;
+
+        const result = await settle(service.jumpTo(pointIndex('square.yard'), { travel: true }));
+
+        expect(result).toBeNull();
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.DistrictNorth, {});
+        expect(scene.openStation).toHaveBeenCalledWith('yard');
+        expect(calls.indexOf('station yard')).toBeGreaterThan(calls.indexOf(`enter ${Scenes.DistrictNorth}`));
+        expect(service.arrival()?.text).toMatch(/^Waiting for: walking up to the Play Yard's table on the Guild Grounds/);
+    });
+
+    it('S-4: the pond plays on arrival, so the jump enters the Landing and opens nothing, with the door open', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, pointIndex } = fixture;
+
+        const result = await settle(service.jumpTo(pointIndex('square.pond'), { travel: true }));
+
+        expect(result).toBeNull();
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.DistrictSouth, {});
+        expect(scene.openStation).not.toHaveBeenCalled();
+        expect(service.arrival()).toEqual({
+            canFire: true,
+            text: expect.stringMatching(/^Waiting for: arriving on the Landing \(south road\) with the pond open\./),
+        });
+    });
+
     it('a jump that throws is the failed refusal, reported, never a closed panel and nothing', async () => {
         const fixture = make({ throwOnWrite: true });
         dispose = fixture.dispose;
@@ -517,7 +557,7 @@ describe('StoryDevService — the strip, Cancel and Retry', () => {
         // Landed: the banner says what the point waits for.
         expect(service.arrival()).toEqual({
             canFire: true,
-            text: 'On floor 3 of Mt. Thunder: the room is on this floor; explore to find it.',
+            text: "On floor 3 of Mt. Thunder: it is in the stairs' room.",
         });
     });
 
@@ -900,5 +940,28 @@ describe('StoryDevService — a station waits for the arrival story (R80)', () =
         expect(arrival.settled).toBe(false);
         expect(result).toBe('travel');
         expect(scene.openStation).not.toHaveBeenCalled();
+    });
+});
+
+describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55)', () => {
+    let dispose: () => void = () => undefined;
+    afterEach(() => dispose());
+
+    it("lists each voiced boss as a cutscene point that names its voice, where it was a plain clear", () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service } = fixture;
+
+        expect([...storyBossDungeons()].filter(id => id in GUARDIAN_VOICES).sort()).toEqual(Object.keys(GUARDIAN_VOICES).sort());
+        for (const [dungeonId, voice] of Object.entries(GUARDIAN_VOICES)) {
+            const row = service.points().find(point => point.id === `boss:${dungeonId}`);
+            expect(row, dungeonId).toBeDefined();
+            expect(row!.cutscene, dungeonId).toBe(true);
+            expect(row!.title).toBe(`${voice.species} at ${getDungeonById(dungeonId)!.displayName}`);
+            expect(row!.note).toBe(`The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`);
+            expect(service.points().some(point => point.id === `clear:${dungeonId}`), dungeonId).toBe(false);
+        }
+        // A post-game guardian on the plain template is still a clear point.
+        expect(service.points().find(point => point.id === 'clear:craggy-coast')?.cutscene).toBe(false);
     });
 });

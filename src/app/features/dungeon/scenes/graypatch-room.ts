@@ -19,6 +19,13 @@ export interface GraypatchDeps {
     emotePartner(): void;
     /** The single exit line + beat write (fires once, after the hole). */
     onExited(): Promise<void>;
+    /**
+     * The graypatch reveal cue (`GRAYPATCH_REVEAL_SFX`), played as the color
+     * starts coming back when the player walks out of the patch. Leaving by
+     * the stairs while still inside plays nothing: the color comes back with
+     * the next floor, not in front of the player, under the stairs' own sound.
+     */
+    revealCue?(): void;
 }
 
 /**
@@ -38,16 +45,32 @@ export class GraypatchRoom {
     private state: 'armed' | 'inside' | 'done' = 'armed';
     private washLayer?: GraypatchWash;
     private lastRoom = 0xff;
+    /** Armed with the leader already standing in the patch: the tile it starts on, until its first step. */
+    private startTile: GridPosition | null;
 
     constructor(
         private readonly deps: GraypatchDeps,
-        /** The room chosen as the patch (never the spawn room). */
+        /** The patch: the stairs' room (`storyObjectRoom`), which may be the spawn room. */
         private readonly roomIndex: number,
-    ) {}
+        /**
+         * Where the leader stands as the patch arms, when that is inside the
+         * patch (the stairs share the spawn room). The patch then counts as
+         * entered on the leader's first step: the wash and the silence start
+         * there, rather than under the floor's arrival or never at all (a
+         * player who starts inside crosses no doorway into it).
+         */
+        startsInsideAt?: GridPosition | null,
+    ) {
+        this.startTile = startsInsideAt ? { ...startsInsideAt } : null;
+    }
 
     /** Cheap per-frame poll — reacts only on room transitions. */
     update(playerPos: GridPosition): void {
         if (this.state === 'done') return;
+        if (this.startTile) {
+            if (playerPos.x === this.startTile.x && playerPos.y === this.startTile.y) return;
+            this.startTile = null;
+        }
         const room = this.deps.roomIndexAt(playerPos);
         if (room === this.lastRoom) return;
         this.lastRoom = room;
@@ -94,7 +117,7 @@ export class GraypatchRoom {
 
     private enter(): void {
         this.deps.stopMusic();
-        this.washLayer = new GraypatchWash(this.deps.scene);
+        this.washLayer = new GraypatchWash(this.deps.scene, { revealCue: () => this.deps.revealCue?.() });
         void this.washLayer.wash(ROOM_WASH_AMOUNT, ROOM_WASH_IN_MS);
         this.deps.emotePartner();
     }
@@ -115,38 +138,4 @@ export class GraypatchRoom {
         this.deps.resumeMusic();
         await this.deps.onExited();
     }
-}
-
-/**
- * Pick the patch room.
- *
- * The room that holds the stairs, when that is not the spawn room: every
- * player heading down walks into it, so the beat cannot be skipped by a
- * player who never detours (owner playtest 2026-11-03 — the old pick, the
- * lowest-index room, was often off the route and never fired). Otherwise
- * the lowest room index on the floor that is NOT the spawn room. Both are
- * deterministic per layout — same seed, same patch. Returns null when the
- * floor has no second room to give.
- */
-export function chooseGraypatchRoom(
-    roomIndexAt: (pos: GridPosition) => number,
-    spawn: GridPosition,
-    floorSize: { width: number; height: number },
-    stairs?: GridPosition | null,
-): number | null {
-    const spawnRoom = roomIndexAt(spawn);
-    if (stairs) {
-        const stairsRoom = roomIndexAt(stairs);
-        // 0xf0+ are corridors/special markers in the generator's scheme
-        if (stairsRoom < 0xf0 && stairsRoom !== spawnRoom) return stairsRoom;
-    }
-    let best: number | null = null;
-    for (let x = 0; x < floorSize.width; x++) {
-        for (let y = 0; y < floorSize.height; y++) {
-            const room = roomIndexAt({ x, y });
-            if (room >= 0xf0 || room === spawnRoom) continue;
-            if (best === null || room < best) best = room;
-        }
-    }
-    return best;
 }

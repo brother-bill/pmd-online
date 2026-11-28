@@ -23,14 +23,16 @@ import '../../../story/lib/campaigns';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import {
     STORY_BEAT_DEV_INFO,
+    STORY_BEAT_TRIGGERS,
     buildDialogCatalog,
     prettyId,
     questChain,
     storyBeatEffects,
+    storySittings,
     storyPointRows,
 } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
-import { arrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
+import { arrivalExpectation, storyMapName } from '../../lib/story-dev/story-dev-arrival';
 import type { ArrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
 import { describeStoryDevDiff, diffStoryDevRecords } from '../../lib/story-dev/story-dev-diff';
 import type { StoryDevDiff, StoryDevRecord } from '../../lib/story-dev/story-dev-diff';
@@ -345,6 +347,7 @@ export class StoryDevService {
             storyBossDungeons: storyBossDungeons(),
             effects: storyBeatEffects(),
             clearFlags: id => [bossFirstMetFlag(id)],
+            sittings: storySittings(),
         };
     }
 
@@ -749,7 +752,7 @@ export class StoryDevService {
             case 'hub':
                 return 'the square';
             case 'district':
-                return home.id;
+                return storyMapName(home.id);
             case 'station':
                 return `the ${home.id} station`;
             case 'board':
@@ -840,8 +843,15 @@ export class StoryDevService {
         switch (home.kind) {
             case 'hub':
                 return this.enterScene(Scenes.HubWorld);
-            case 'district':
-                return this.enterScene(home.id as MapPreviewSceneKey);
+            case 'district': {
+                // A map beat that plays at one of its stations (the Play
+                // Yard's table, the Trade Post counter) is walked up to, as
+                // a player sets it off: entering the map alone plays nothing
+                // (R76, S-5: "Nothing plays here").
+                const station = STORY_BEAT_TRIGGERS[step.beat.id]?.station;
+                const scene = home.id as MapPreviewSceneKey;
+                return station ? this.goToStation(scene, station) : this.enterScene(scene);
+            }
             case 'station':
             case 'board': {
                 if (!(await this.enterScene(Scenes.HubWorld))) return false;
@@ -939,15 +949,18 @@ export class StoryDevService {
                     text: `${this.beatName(beat)} (${beat}) is due on this save, so it played on arrival before the ${key} station opened. Mark it played on the Flags tab to skip it.`,
                 };
             },
-            go: async () => {
-                if (!(await this.enterScene(scene))) return false;
-                if (!(await this.waitForControl())) return false;
-                const current = this.currentScene();
-                if (current?.openDebugStation) await current.openDebugStation(key);
-                else await current?.openStation?.(key);
-                return true;
-            },
+            go: () => this.goToStation(scene, key),
         });
+    }
+
+    /** Stand in `scene` with control, then open its `key` station as a walk-up does. */
+    private async goToStation(scene: MapPreviewSceneKey, key: string): Promise<boolean> {
+        if (!(await this.enterScene(scene))) return false;
+        if (!(await this.waitForControl())) return false;
+        const current = this.currentScene();
+        if (current?.openDebugStation) await current.openDebugStation(key);
+        else await current?.openStation?.(key);
+        return true;
     }
 
     /** Into a dungeon's first floor, on the dev slot. */
@@ -1168,7 +1181,11 @@ interface SaveBlobSlice {
     roster?: { id: string; species: string }[];
 }
 
-/** Dungeons whose FIRST boss visit plays its own story scene (not the guardian template). */
+/**
+ * Dungeons whose FIRST boss visit plays its own story scene, not the plain
+ * guardian template. A boss saying the template in its own voice
+ * (`GUARDIAN_VOICES`, #5072 R55) counts: its point is a cutscene too.
+ */
 export function storyBossDungeons(): Set<string> {
     const ids = new Set<string>();
     for (const [id, encounter] of Object.entries(BOSS_ENCOUNTERS)) {

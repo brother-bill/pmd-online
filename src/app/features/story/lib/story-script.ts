@@ -3,6 +3,7 @@ import type {
     StoryLine,
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 /** What the script needs to know about anyone who speaks. */
 export interface StorySpeakerInfo {
@@ -14,6 +15,11 @@ export interface StorySpeakerInfo {
     rosterId?: string;
     /** A cast member's coat — staged through `spriteVariantFor`. */
     shiny?: boolean;
+    /**
+     * An NPC's fixed coat (the purple TM Kecleon's '0001'), worn by the
+     * portrait the way `npcVariant` dresses the sprite. Omit for the base coat.
+     */
+    variant?: PortraitCoat;
 }
 
 /**
@@ -21,11 +27,12 @@ export interface StorySpeakerInfo {
  * portrait, the same coat `spriteVariantFor` draws their body in.
  */
 function speakerOf(who: StorySpeakerInfo, emotion: string): StorySpeaker {
+    const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,
         name: who.name,
         emotion,
-        ...(who.shiny ? { variant: { shiny: true } } : {}),
+        ...(coat.shiny || coat.variantId ? { variant: coat } : {}),
     };
 }
 
@@ -77,7 +84,11 @@ export class StoryScript {
         return typeof value === 'string' ? value : key;
     }
 
-    /** An unattributed line (no portrait) — dream voices, narration. */
+    /**
+     * An unattributed line (no portrait frame): narration, a stage
+     * direction, a sound. A line somebody SAYS has a speaker, even one with
+     * no face (`voice`).
+     */
     narrator(key: string): StoryLine {
         return { text: this.t(key) };
     }
@@ -107,6 +118,20 @@ export class StoryScript {
         who: StorySpeakerInfo,
     ): (key: string, emotion?: string, extra?: Record<string, string>) => StoryLine {
         return (key, emotion = 'Normal', extra) => this.speak(who, key, emotion, extra);
+    }
+
+    /**
+     * Line builder for a voice with no single face: a crowd saying a word
+     * together ("Everyone"), or a speaker the player cannot see yet who
+     * still gets a name. `nameKey` is the i18n key of the name the box's tag
+     * shows (and a screen reader announces); the face is the "?" portrait.
+     *
+     * Not for narration: a line nobody says (a stage direction, the place
+     * described) stays `narrator`, with no portrait frame at all.
+     */
+    voice(nameKey: string): (key: string, extra?: Record<string, string>) => StoryLine {
+        const name = this.t(nameKey);
+        return (key, extra) => ({ text: this.t(key, extra), speaker: { name } });
     }
 
     /**

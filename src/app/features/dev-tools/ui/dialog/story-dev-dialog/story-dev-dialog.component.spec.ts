@@ -26,7 +26,7 @@ import { STORY_DEV_LEGEND, StoryDevDialogComponent } from './story-dev-dialog.co
 
 const ROWS: StoryPointRow[] = [
     { id: 'beat:act1.first-graypatch', index: 0, kind: 'beat', group: 'act1', chapter: 'A1-5', title: 'The first graypatch', note: 'Mt. Thunder 3F', cutscene: true, beatId: 'act1.first-graypatch' },
-    { id: 'beat:act1.vignette-bell', index: 1, kind: 'beat', group: 'act1', chapter: 'A1-6', title: 'The evening bell', note: 'Square entry', cutscene: true, beatId: 'act1.vignette-bell' },
+    { id: 'beat:act1.vignette-bell', index: 1, kind: 'beat', group: 'act1', chapter: 'A1-6', title: 'The evening bell', note: 'Square entry', cutscene: true, sitting: 'Same sitting: then A1-6b The bell again.', beatId: 'act1.vignette-bell' },
 ];
 
 const STEPS = [
@@ -146,6 +146,12 @@ describe('StoryDevDialogComponent — the legend and the verbs', () => {
 });
 
 describe('StoryDevDialogComponent — honest states', () => {
+    it("a point whose scene also plays other beats says so on its row (R62); a point without says nothing", () => {
+        const { q, text } = mount({ tab: 'story' });
+        expect(text('[data-sitting="beat:act1.vignette-bell"]')).toBe('Same sitting: then A1-6b The bell again.');
+        expect(q('[data-sitting="beat:act1.first-graypatch"]')).toBeNull();
+    });
+
     it('no row button is greyed; Back one point is, with why beside it', () => {
         const nowhere = mount({ tab: 'story', point: null });
         expect(nowhere.q<HTMLButtonElement>('[data-testid="story-dev-back"]')!.disabled).toBe(true);
