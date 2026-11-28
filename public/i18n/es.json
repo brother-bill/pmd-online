@@ -6584,6 +6584,21 @@
                     "makuhitaDojo": "Dojo Makuhita",
                     "stadiumRave": "Rave del Estadio",
                     "explorationTeamTheme": "Tema del Equipo de Exploración Pokémon",
+                    "friendAreaSwampDx": "Zona Amiga: Pantano (Equipo de Rescate DX)",
+                    "dangerTrouble": "¡Peligro! ¡Hay problemas!",
+                    "mtThunderDx": "Monte Trueno (Equipo de Rescate DX)",
+                    "greatCanyonDx": "Gran Cañón (Equipo de Rescate DX)",
+                    "runAwayFugitives": "Huid, fugitivos",
+                    "mtBlazeDx": "Monte Llama (Equipo de Rescate DX)",
+                    "mtFreezeDx": "Monte Hielo (Equipo de Rescate DX)",
+                    "worldCalamityDx": "Calamidad mundial (Equipo de Rescate DX)",
+                    "skyTowerDx": "Torre Celeste (Equipo de Rescate DX)",
+                    "stormySeaDx": "Mar Tormentoso (Equipo de Rescate DX)",
+                    "buriedRelicDx": "Reliquia Enterrada (Equipo de Rescate DX)",
+                    "timeGearRemix": "Engranaje del Tiempo (remix)",
+                    "fartherAway": "Más lejos...",
+                    "palkiasOnslaught": "¡La embestida de Palkia!",
+                    "springCave": "Cueva Manantial",
                     "welcomeToTheWorld": "¡Bienvenido al mundo Pokémon!",
                     "guildmasterWigglytuff": "El maestro del gremio, Wigglytuff",
                     "doYourBest": "¡Da lo mejor de ti, como siempre!",
@@ -10771,7 +10786,20 @@
             "rate": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
             "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
             "signedOut": "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para vincular Minecraft."
+        },
+        "server": {
+            "label": "Dirección del servidor",
+            "copy": "Copiar dirección",
+            "copied": "Dirección copiada.",
+            "copyFailed": "No se pudo copiar. La dirección está seleccionada: cópiala tú.",
+            "edition": "Entra con Minecraft: Java Edition {{version}} y el modpack del servidor. Bedrock Edition no puede entrar."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Únete a {{name}} en Discord",
+        "newTab": "(se abre en una pestaña nueva)",
+        "hint": "Notas de versión, comentarios y pruebas de PMD Online, y las noticias y la ayuda del servidor de Minecraft."
     },
     "minecraftTravel": {
         "pane": {
