@@ -1404,14 +1404,32 @@ export const BALANCE = {
 
     /**
      * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
-     * Landing, the lake at Whiscash Pond. Each bed's own level is its row in
+     * Landing, the lake at Whiscash Pond. Each loop's own level is its row in
      * `ambience-registry.ts`; these are how it comes and goes.
      */
     ambience: {
-        /** A bed swells in over this long, ms: on arrival, after a scene, when the pond opens. */
+        /** A loop swells in over this long, ms: on arrival, after a scene, when the pond opens. */
         fadeInMs: 2_500,
         /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
         fadeOutMs: 1_200,
+        /**
+         * The place's music (a library ambience track) crossfades in over the
+         * scene's own track for this long, ms, and back out when the place's
+         * last claim goes.
+         */
+        musicCrossfadeMs: 1_500,
+        /**
+         * Under a theme or a cutscene's track a loop ducks to this share of
+         * its level and stays there (owner 2026-11-28: "quiet/subtle
+         * underneath a sudden theme/cutscene music would be fine as a
+         * transition"). 0.3 is about 10 dB down: the wash still reads, the
+         * music is the thing heard.
+         */
+        duckLevel: 0.3,
+        /** The duck takes this long, ms: quick enough to clear the way for a sudden theme. */
+        duckMs: 900,
+        /** …and the loop comes back up over this long, ms, once that music ends. */
+        riseMs: 2_500,
     },
 
     /**

@@ -2,11 +2,11 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed, weightedIndex } from '../lib/util/rng';
 import { BALANCE } from './balance.config';
 import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
-import { MUSIC_FAVORITE, MUSIC_RETIRED, MUSIC_USES } from './music-catalog-rows';
-import type { MusicUse } from './music-catalog-rows';
+import { AMBIENCE_KINDS, MUSIC_FAVORITE, MUSIC_RETIRED, MUSIC_USES } from './music-catalog-rows';
+import type { AmbienceKind, MusicUse } from './music-catalog-rows';
 
-export { MUSIC_USES };
-export type { MusicUse };
+export { AMBIENCE_KINDS, MUSIC_USES };
+export type { AmbienceKind, MusicUse };
 
 /**
  * The music catalog (docs/design/music-catalog.md): every track of the CDN
@@ -29,13 +29,20 @@ export interface MusicTrack {
     readonly favorite: boolean;
     /** Neither described nor used: kept on the CDN, never offered. */
     readonly retired: boolean;
+    /**
+     * What the track carries when the owner named it ambience (the `ambience`
+     * use): coast water, a river, underwater, wind, fire, or `plain`. Null
+     * for every other track.
+     */
+    readonly ambience: AmbienceKind | null;
 }
 
-export const MUSIC_CATALOG: readonly MusicTrack[] = MUSIC_CATALOG_ROWS.map(([id, uses, flags]) => ({
+export const MUSIC_CATALOG: readonly MusicTrack[] = MUSIC_CATALOG_ROWS.map(([id, uses, flags, ambience]) => ({
     id,
     uses: uses === '' ? [] : (uses.split(' ') as MusicUse[]),
     favorite: (flags & MUSIC_FAVORITE) !== 0,
     retired: (flags & MUSIC_RETIRED) !== 0,
+    ambience: ambience ?? null,
 }));
 
 const BY_ID: ReadonlyMap<string, MusicTrack> = new Map(MUSIC_CATALOG.map(track => [track.id, track]));
@@ -57,6 +64,16 @@ export function isRetiredTrack(id: string): boolean {
 /** Every track that can serve `use`, in library order. Never a retired one. */
 export function tracksFor(use: MusicUse): readonly MusicTrack[] {
     return BY_USE.get(use) ?? [];
+}
+
+/**
+ * The tracks the owner named as ambience, in library order: every one of
+ * `kind` when given, otherwise all of them. A place's ambient bed
+ * (`ambience-registry.ts`) plays one of these as the place's music.
+ */
+export function ambienceTracks(kind?: AmbienceKind): readonly MusicTrack[] {
+    const all = tracksFor('ambience');
+    return kind === undefined ? all : all.filter(track => track.ambience === kind);
 }
 
 /** The owner's favorites, in library order (the café's jukebox lists every one). */

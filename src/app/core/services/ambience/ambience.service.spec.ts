@@ -10,19 +10,32 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
+import { MusicService } from '../music/music.service';
+import { ambienceTracks, catalogTrack } from '../../../shared/config/music-catalog';
+import { AMBIENCE_BGM, SOUTH_BGM } from '../../../shared/config/music-registry';
 import { AMBIENCE_REGISTRY, AMBIENCE_TRACKS } from './ambience-registry';
 import type { AmbienceTrack } from './ambience-registry';
 import { AmbienceService } from './ambience.service';
 
 /**
- * The ambient beds (owner R21 point 33): the sea at the Landing, the lake at
- * the pond, at row level × master × SFX, through the graph's gain (never
- * `el.volume`, which iOS ignores), fading in and out.
+ * The ambient beds (owner R21 point 33; owner 2026-11-28): the sea at the
+ * Landing, the lake at the pond. A loop at row level × master × SFX, through
+ * the graph's gain (never `el.volume`, which iOS ignores), fading in and
+ * out; the place's library track as its music; the loop ducked under any
+ * other music.
  */
 describe('AmbienceService', () => {
+    /** Loops only: the loop's own behavior, with no music moving. */
     const SHIPPED: readonly AmbienceTrack[] = [
-        { id: 'landing-sea', file: 'sound/ambience/landing-sea.mp3', shipped: true, level: 0.5 },
-        { id: 'pond-lake', file: 'sound/ambience/pond-lake.mp3', shipped: true, level: 0.25 },
+        { id: 'landing-sea', kind: 'sea', file: 'sound/ambience/landing-sea.mp3', shipped: true, level: 0.5 },
+        { id: 'pond-lake', kind: 'river', file: 'sound/ambience/pond-lake.mp3', shipped: true, level: 0.25 },
+    ];
+    const SEA_TRACK = 'rescue_team_dx/1-69-friend-area-southern-island';
+    const LAKE_TRACK = 'rescue_team_dx/1-75-friend-area-healing-forest';
+    /** Loops with the place's music over them, as the game ships. */
+    const PLACES: readonly AmbienceTrack[] = [
+        { ...SHIPPED[0], music: SEA_TRACK },
+        { ...SHIPPED[1], music: LAKE_TRACK },
     ];
 
     let audio: FakeAudioHarness;
@@ -60,10 +73,11 @@ describe('AmbienceService', () => {
         const graph = TestBed.inject(AudioGraphService);
         await graph.unlock();
         const settings = TestBed.inject(AudioSettingsService);
+        const music = TestBed.inject(MusicService);
         const ambience = TestBed.inject(AmbienceService);
         ambience.start();
         TestBed.tick();
-        return { ambience, settings };
+        return { ambience, settings, music };
     }
 
     /** The gain the bed streaming `file` runs through. */
@@ -192,13 +206,19 @@ describe('AmbienceService', () => {
         expect(ambience.current()).toBeNull();
     });
 
-    it('an unshipped row is claimed but never fetched, and a shipped claim under it keeps sounding', async () => {
+    it('an unshipped loop is claimed but never fetched, and the place under it falls quiet while it is the place', async () => {
         const { ambience } = await setup([SHIPPED[0], { ...SHIPPED[1], shipped: false }]);
         ambience.play('landing-sea');
+        await settle(BALANCE.ambience.fadeInMs);
         ambience.play('pond-lake');
         expect(ambience.isClaimed('pond-lake')).toBe(true);
-        expect(ambience.current()).toBe('landing-sea');
+        expect(ambience.current()).toBeNull();
         expect(played.some(src => src.includes('pond-lake'))).toBe(false);
+        await settle(BALANCE.ambience.fadeOutMs);
+        expect(paused.at(-1)).toContain('landing-sea.mp3');
+
+        ambience.stop('pond-lake');
+        expect(ambience.current()).toBe('landing-sea');
     });
 
     it('a bed the autoplay policy refused starts on the next gesture, if still wanted', async () => {
@@ -223,12 +243,155 @@ describe('AmbienceService', () => {
         expect(played).toHaveLength(2);
     });
 
-    it('today every row is unshipped, so nothing is asked of the CDN until its loop is uploaded', async () => {
+    it('today both generated loops are shipped, each under the owner\'s ambience track of its kind as the place\'s music', () => {
         expect(AMBIENCE_TRACKS.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake']);
-        for (const track of AMBIENCE_TRACKS) expect(track.file.startsWith('sound/ambience/')).toBe(true);
-        const { ambience } = await setup(AMBIENCE_TRACKS);
-        ambience.play('landing-sea');
-        ambience.play('pond-lake');
-        expect(played).toEqual([]);
+        for (const track of AMBIENCE_TRACKS) {
+            expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
+            expect(track.shipped, track.id).toBe(true);
+            const music = track.music ? catalogTrack(track.music) : undefined;
+            expect(music?.uses, track.id).toContain('ambience');
+            expect(ambienceTracks(track.kind).map(t => t.id), track.id).toContain(track.music);
+        }
+        // The owner's nearest notes: the coast for the sea, the trickling river for the lake.
+        expect(AMBIENCE_TRACKS.find(t => t.id === 'landing-sea')?.music).toBe(AMBIENCE_BGM.landingSea);
+        expect(AMBIENCE_BGM.landingSea).toBe(SEA_TRACK);
+        expect(AMBIENCE_BGM.pondLake).toBe(LAKE_TRACK);
+    });
+
+    describe('the place\'s music (owner 2026-11-28)', () => {
+        /** The loop's gain for `file`, once the swell is over. */
+        async function swollen(file: string): Promise<FakeGainNode> {
+            await settle(BALANCE.ambience.fadeInMs);
+            return gainOf(file);
+        }
+
+        function musicElement(track: string): HTMLMediaElement {
+            const source = audio.context().sources.findLast(s => s.mediaElement.src.includes(track));
+            if (!source) throw new Error(`${track} never played`);
+            return source.mediaElement;
+        }
+
+        it('a claim crossfades the scene\'s track to the place\'s, on the music slider, and the loop plays under it at full level', async () => {
+            const { ambience, music } = await setup(PLACES);
+            void music.play(SOUTH_BGM);
+            ambience.play('landing-sea');
+            expect(music.current()).toBe(SEA_TRACK);
+            expect(ambience.placeMusic()).toBe(SEA_TRACK);
+            expect(played.some(src => src.includes(`sound/${SEA_TRACK}.mp3`))).toBe(true);
+
+            const gain = await swollen('landing-sea.mp3');
+            TestBed.tick();
+            // Its own music is not "other" music: no duck.
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        });
+
+        it('a theme over the place ducks the loop (it does not cut), and the place\'s music coming back raises it', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            const gain = await swollen('landing-sea.mp3');
+
+            void music.play('explorers_of_sky/1-14-end-of-day', { crossfadeMs: 900 });
+            TestBed.tick();
+            expect(gain.gain.ramps().at(-1)?.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            await settle(BALANCE.ambience.duckMs);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(paused.some(src => src.includes('landing-sea'))).toBe(false);
+            // …and it stays there under the theme.
+            await settle(10_000);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+
+            void music.play(ambience.placeMusic() ?? '', { crossfadeMs: 1200 });
+            TestBed.tick();
+            await settle(BALANCE.ambience.riseMs);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        });
+
+        it('a stinger that ends lets the loop back up', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            const gain = await swollen('landing-sea.mp3');
+
+            void music.play('explorers_of_sky/1-13-job-clear', { loop: false });
+            TestBed.tick();
+            await settle(BALANCE.ambience.duckMs);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+
+            musicElement('1-13-job-clear').dispatchEvent(new Event('ended'));
+            TestBed.tick();
+            await settle(BALANCE.ambience.riseMs);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        });
+
+        it('a duck follows the SFX slider too', async () => {
+            const { ambience, music, settings } = await setup(PLACES);
+            ambience.play('landing-sea');
+            const gain = await swollen('landing-sea.mp3');
+            void music.play('explorers_of_sky/1-14-end-of-day');
+            TestBed.tick();
+            await settle(BALANCE.ambience.duckMs);
+            settings.setSfx(0.5);
+            TestBed.tick();
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * 0.5 * BALANCE.ambience.duckLevel, 5);
+        });
+
+        it('the pond takes the music to the lake\'s track and gives the sea\'s back when it closes', async () => {
+            const { ambience, music } = await setup(PLACES);
+            void music.play(SOUTH_BGM);
+            ambience.play('landing-sea');
+            ambience.play('pond-lake');
+            expect(music.current()).toBe(LAKE_TRACK);
+            const lake = await swollen('pond-lake.mp3');
+            TestBed.tick();
+            expect(lake.gain.value).toBeCloseTo(0.25 * 0.3, 5);
+
+            ambience.stop('pond-lake');
+            expect(music.current()).toBe(SEA_TRACK);
+        });
+
+        it('the last claim going hands back the track it replaced, unless the scene is leaving', async () => {
+            const first = await setup(PLACES);
+            void first.music.play(SOUTH_BGM);
+            first.ambience.play('pond-lake');
+            first.ambience.stop('pond-lake');
+            expect(first.music.current()).toBe(SOUTH_BGM);
+            expect(first.ambience.placeMusic()).toBeNull();
+
+            first.ambience.play('landing-sea');
+            first.ambience.stop('landing-sea', { handBackMusic: false });
+            // The next scene plays its own: the sea's track is left to it.
+            expect(first.music.current()).toBe(SEA_TRACK);
+        });
+
+        it('a theme playing when the place changes is left alone; the scene restores through placeMusic()', async () => {
+            const { ambience, music } = await setup(PLACES);
+            void music.play(SOUTH_BGM);
+            ambience.play('landing-sea');
+            ambience.play('pond-lake');
+            void music.play('explorers_of_sky/1-14-end-of-day');
+            ambience.stop('pond-lake');
+            expect(music.current()).toBe('explorers_of_sky/1-14-end-of-day');
+            expect(ambience.placeMusic()).toBe(SEA_TRACK);
+            ambience.stop('landing-sea');
+            expect(music.current()).toBe('explorers_of_sky/1-14-end-of-day');
+        });
+
+        it('a row with no music leaves the scene\'s track playing, and ducks under it', async () => {
+            const { ambience, music } = await setup(SHIPPED);
+            void music.play(SOUTH_BGM);
+            ambience.play('landing-sea');
+            expect(music.current()).toBe(SOUTH_BGM);
+            const gain = await swollen('landing-sea.mp3');
+            TestBed.tick();
+            await settle(BALANCE.ambience.duckMs);
+            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+        });
+
+        it('a row with music and no loop still gives the place its music', async () => {
+            const { ambience, music } = await setup([{ id: 'landing-sea', kind: 'sea', shipped: false, level: 0.5, music: SEA_TRACK }]);
+            ambience.play('landing-sea');
+            expect(music.current()).toBe(SEA_TRACK);
+            expect(ambience.current()).toBeNull();
+            expect(played.some(src => src.includes('ambience/'))).toBe(false);
+        });
     });
 });
