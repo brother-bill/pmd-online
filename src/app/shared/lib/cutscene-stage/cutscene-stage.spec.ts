@@ -3,6 +3,10 @@ import { CutsceneStage } from './cutscene-stage';
 import { stageGround } from './stage-ground';
 import type { StageGround } from './stage-ground';
 import type { CutsceneAnimationDecl, StageSort } from './cutscene-stage';
+import { STAGE_CURTAIN_DEPTH, curtainRects } from './stage-frame';
+import type { StageFrame } from './stage-frame';
+import { offViewClearancePx } from './off-view';
+import { BALANCE } from '../../config/balance.config';
 import { PokemonSpriteManager } from '../pokemon-sprite/pokemon-sprite-manager';
 import { PMDAnimationDriver } from '../pokemon-sprite/pmd-animation-driver';
 import type { PokemonLoaderService } from '../pokemon-sprite/pokemon-loader.service';
@@ -21,7 +25,7 @@ import type { FakePhaserScene } from '../../../../testing/phaser-scene.fake';
 
 const MANIFEST_ANIMS = ['Idle', 'Walk', 'Attack', 'Hurt'];
 
-function makeStage(ground?: StageGround, sort?: StageSort): {
+function makeStage(ground?: StageGround, sort?: StageSort, frame?: StageFrame): {
     fake: FakePhaserScene;
     stage: CutsceneStage;
     loadPokemon: ReturnType<typeof vi.fn>;
@@ -44,7 +48,7 @@ function makeStage(ground?: StageGround, sort?: StageSort): {
         },
     );
     const loader = { loadPokemon } as unknown as PokemonLoaderService;
-    return { fake, stage: new CutsceneStage(fake.scene, loader, ground, sort), loadPokemon };
+    return { fake, stage: new CutsceneStage(fake.scene, loader, ground, sort, frame), loadPokemon };
 }
 
 /** Pikachu — `getPMDSpriteInfo` resolves it to sprite id 0025. */
@@ -451,5 +455,122 @@ describe('CutsceneStage depth on a stage that sorts (owner report 2026-11-06)', 
         const { stage } = makeStage();
         const actor = (await stage.spawn(CAST, { x: 50, y: 100 }, { depth: 40 }))!;
         expect(actor.sprite.depth).toBe(40);
+    });
+});
+
+/**
+ * The stage's frame (owner, R1: on the beach the Partner walked in across
+ * the black bars past the art). Every spot an actor is put at or sent to is
+ * held to the art and its wings, the black past the art is curtained over
+ * the cast, and an off-view mark is past the art's edge when the art ends
+ * inside the view. The beach's sweep over screen shapes is
+ * `beach-stage.spec.ts`.
+ */
+describe('CutsceneStage frame (owner R1)', () => {
+    /** The beach's shape: 640×360 of art under a 22:9 view 880 wide. */
+    const ART = { x: 0, y: 0, width: 640, height: 360 };
+    const VIEW = { x: -120, y: 0, width: 880, height: 360 };
+    const wing = offViewClearancePx();
+    const { spriteWidthFloorPx: floor, marginPx: margin } = BALANCE.cutsceneOffView;
+
+    interface Curtain { x: number; y: number; width: number; height: number; color: number; depth: number; destroyed: boolean }
+    /** A stage over a fake that also draws rectangles and has a camera. */
+    function framed(frame: StageFrame | undefined, ground?: StageGround) {
+        const made = makeStage(ground, undefined, frame);
+        const curtains: Curtain[] = [];
+        Object.assign(made.fake.scene.add, {
+            rectangle: (x: number, y: number, width: number, height: number, color: number) => {
+                const rect: Curtain & { setOrigin(): typeof rect; setDepth(depth: number): typeof rect; destroy(): void } = {
+                    x, y, width, height, color, depth: 0, destroyed: false,
+                    setOrigin: () => rect,
+                    setDepth: (depth: number) => { rect.depth = depth; return rect; },
+                    destroy: () => { rect.destroyed = true; },
+                };
+                curtains.push(rect);
+                return rect;
+            },
+        });
+        Object.assign(made.fake.scene, { cameras: { main: { worldView: VIEW } } });
+        return { ...made, curtains };
+    }
+
+    it('takes its art from the frame, else from the ground\'s map, else has none', () => {
+        expect(framed({ art: ART }).stage.art).toEqual(ART);
+        const g = stageGround({ width: 300, height: 200, colliders: [], home: { x: 150, y: 100 } });
+        expect(framed(undefined, g).stage.art).toEqual({ x: 0, y: 0, width: 300, height: 200 });
+        expect(framed({ art: ART }, g).stage.art).toEqual(ART);
+        expect(framed(undefined).stage.art).toBeUndefined();
+    });
+
+    it('reads an off-view mark past the art\'s edge when the art ends inside the view', () => {
+        const { stage } = framed({ art: ART });
+        expect(stage.offView({ side: 'east', y: 188 })).toEqual({ x: 640 + wing, y: 188 });
+        expect(stage.offView({ side: 'west', y: 212 })).toEqual({ x: -wing, y: 212 });
+        // Without art, past the camera's edge, as before.
+        const bare = framed(undefined).stage;
+        expect(bare.offView({ side: 'east', y: 188 })).toEqual({ x: 760 + wing, y: 188 });
+    });
+
+    it('spawns an entry where the mark puts it, and pulls a spot out in the black back to the art\'s wing', async () => {
+        const { stage } = framed({ art: ART });
+        const entry = (await stage.spawn(CAST, stage.offView({ side: 'east', y: 188 }), { footing: 'air' }))!;
+        expect(entry.position).toEqual({ x: 640 + wing, y: 188 });
+        // Out at the camera's edge, the old entry: back to the wing.
+        const far = (await stage.spawn(CAST, { x: 760 + wing, y: 188 }, { footing: 'air' }))!;
+        expect(far.position).toEqual({ x: 640 + wing, y: 188 });
+        // On the art: untouched.
+        const on = (await stage.spawn(CAST, { x: 320, y: 200 }, { footing: 'air' }))!;
+        expect(on.position).toEqual({ x: 320, y: 200 });
+    });
+
+    it('holds a walk\'s end and a placing to the wing, measured by the actor\'s own drawn width', async () => {
+        const { stage } = framed({ art: ART });
+        const actor = (await stage.spawn(CAST, { x: 320, y: 200 }))!;
+        expect(actor.legsTo({ x: -400, y: 212 })).toEqual([{ x: -wing, y: 212 }]);
+        // A sprite wider than the floor gets a wider wing: wholly past the edge.
+        Object.assign(actor.sprite, { displayWidth: floor + 40 });
+        actor.placeAt({ x: 2000, y: 200 });
+        expect(actor.position).toEqual({ x: 640 + floor + 40 + margin, y: 200 });
+        stage.place(actor, { x: -2000, y: 200 });
+        expect(actor.position).toEqual({ x: -(floor + 40 + margin), y: 200 });
+        // Up and down too, by its drawn height (the fake draws 24, under the floor).
+        await actor.walkTo({ x: 320, y: -900 });
+        expect(actor.position).toEqual({ x: 320, y: -wing });
+    });
+
+    it('leaves every spot alone on a stage without art', async () => {
+        const { stage } = framed(undefined);
+        const actor = (await stage.spawn(CAST, { x: 5000, y: -5000 }))!;
+        expect(actor.position).toEqual({ x: 5000, y: -5000 });
+        expect(actor.legsTo({ x: -9000, y: 0 })).toEqual([{ x: -9000, y: 0 }]);
+    });
+
+    it('curtains the black past the art over the cast, in the frame\'s color, once, and strikes it with the set', async () => {
+        const { stage, curtains } = framed({ art: ART, curtain: 0x000000 });
+        expect(curtains).toHaveLength(0);
+        await stage.spawn(CAST, { x: 320, y: 200 });
+        await stage.spawn(CAST, { x: 330, y: 200 });
+        expect(curtains.map(({ x, y, width, height }) => ({ x, y, width, height }))).toEqual(curtainRects(ART));
+        for (const curtain of curtains) {
+            expect(curtain.color).toBe(0x000000);
+            expect(curtain.depth).toBe(STAGE_CURTAIN_DEPTH);
+        }
+        stage.destroyAll();
+        expect(curtains.every(curtain => curtain.destroyed)).toBe(true);
+        // A stage reused for the next scene raises them again.
+        await stage.spawn(CAST, { x: 320, y: 200 });
+        expect(curtains).toHaveLength(8);
+    });
+
+    it('draws no curtain where the scene dresses its own margin (no color), or for a cast that never loads', async () => {
+        const g = stageGround({ width: 300, height: 200, colliders: [], home: { x: 150, y: 100 } });
+        const district = framed(undefined, g);
+        await district.stage.spawn(CAST, { x: 150, y: 100 });
+        expect(district.curtains).toHaveLength(0);
+
+        const failing = framed({ art: ART, curtain: 0 });
+        failing.loadPokemon.mockResolvedValueOnce(undefined);
+        expect(await failing.stage.spawn(CAST, { x: 320, y: 200 })).toBeNull();
+        expect(failing.curtains).toHaveLength(0);
     });
 });

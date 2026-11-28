@@ -1009,8 +1009,10 @@ export const BALANCE = {
     },
 
     /**
-     * How far out of the camera's view a cast member waits to walk on, or
-     * walks to when it walks off (`offViewPoint`, owner report 2026-11-06):
+     * How far out of sight (past the camera's view, or past the art's edge
+     * when the art ends first, owner R1) a cast member waits to walk on, or
+     * walks to when it walks off (`offViewPoint`, owner report 2026-11-06),
+     * and how far past the art a stage lets one stand (`clampToFrame`):
      * the widest sprite's whole drawn width plus `marginPx`, world px. The
      * floor stands in for a sprite not drawn yet, and for a walk frame
      * wider than the idle frame it was measured on (a starter's walk is

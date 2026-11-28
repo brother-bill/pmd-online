@@ -6,7 +6,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { tutorialCast } from '../../config/tutorial.config';
 import { TUTORIAL_LINES } from '../../config/tutorial-lines';
-import { BEACH_STAGE } from './beach-stage';
+import { BEACH_STAGE, beachArt } from './beach-stage';
 import { centredWorldView, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../../../core/components/phaser-game/game-aspect';
 import {
@@ -45,10 +45,12 @@ const WIDE_VIEW = centredWorldView(GAME_HEIGHT * MAX_GAME_ASPECT, GAME_HEIGHT, B
 });
 /** Every double's drawn width: under the off-view floor, so the floor decides. */
 const SPRITE_PX = 40;
-/** The way into town on that view, as `leaveBeach` reads it. */
-const EXIT = offViewPoint(WIDE_VIEW, BEACH_STAGE.exit, [SPRITE_PX]);
-/** Out of sight past the view's west edge, the whole sprite and then some. */
-const OUT_WEST = WIDE_VIEW.x - BALANCE.cutsceneOffView.spriteWidthFloorPx;
+/** The painted part of the stage, which the black on that view lies past. */
+const ART = beachArt(BEACH_STAGE);
+/** The way into town on that view, as `leaveBeach` reads it (`CutsceneStage.offView`). */
+const EXIT = offViewPoint(WIDE_VIEW, BEACH_STAGE.exit, [SPRITE_PX], { art: ART });
+/** Wholly behind the art's west edge, where the stage's curtain hides it, the whole sprite and then some. */
+const OUT_WEST = ART.x - BALANCE.cutsceneOffView.spriteWidthFloorPx;
 
 function actor(species: string, at: { x: number; y: number }) {
     const sprite = { x: at.x, y: at.y, displayWidth: SPRITE_PX };
@@ -99,7 +101,7 @@ function harness(opts: { choice?: string | null | (string | null)[]; spawn?: Bea
         director: { wait: vi.fn(async () => undefined) },
         script,
         points: BEACH_STAGE,
-        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0)),
+        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0), { art: ART }),
         speciesName: species => species,
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             said.push(lines as StoryLine[]);
@@ -143,10 +145,12 @@ describe('playBeachPlea', () => {
 
         const [parent] = actors;
         expect(parent.species).toBe(parentSpecies);
-        // From out of the camera's sight, not just off the art: the 22:9
-        // view shows black past the art's west end (owner report 2026-11-06).
+        // From behind the art's west edge, not the camera's: the 22:9 view
+        // shows black past the art's west end, and a run in from the view's
+        // edge crossed all of it (owner R1). The stage curtains that black.
         expect(parent.spawnedAt).toEqual(EXIT);
         expect(parent.spawnedAt.x).toBeLessThanOrEqual(OUT_WEST);
+        expect(parent.spawnedAt.x).toBeGreaterThan(WIDE_VIEW.x);
         expect(parent.walkTo).toHaveBeenCalledWith(
             BEACH_STAGE.parentStop,
             BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier,
@@ -260,8 +264,9 @@ describe('leaveBeach', () => {
         for (const planned of plan) {
             const who = actors[planned.role];
             expect(who.walkPath).toHaveBeenCalledExactlyOnceWith(planned.path, run);
-            // Out of the camera's sight, not merely off the art.
+            // Wholly behind the art's edge, and no further: no black to cross.
             expect(who.position.x).toBeLessThanOrEqual(OUT_WEST);
+            expect(who.position.x).toBeGreaterThan(WIDE_VIEW.x);
         }
         // Smeargle at once, then the hero, then the Partner.
         expect(vi.mocked(ctx.director.wait).mock.calls).toEqual([

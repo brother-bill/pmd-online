@@ -1,5 +1,6 @@
 import type { StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { OffViewMark } from '../../../../shared/lib/cutscene-stage/off-view';
+import type { StageFrame, StageRect } from '../../../../shared/lib/cutscene-stage/stage-frame';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../../../core/components/phaser-game/game-aspect';
 import type { WaterMaskSpec } from '../../../../core/scenes/district-kit/district-water-mask';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
@@ -14,9 +15,12 @@ import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
  * as wide as the window allows (16:9 up to 22:9, `gameWidthForViewport`), so
  * on a wider screen the camera shows black past both ends of the art, up to
  * 120 world px a side. That is why the ways on and off the stage are
- * `OffViewMark`s, read off the camera's view when they are used, and never
- * points past the art's edge: one at x 680 stood in that black, in plain
- * sight (owner report 2026-11-06).
+ * `OffViewMark`s, read when they are used, and never fixed points: one at
+ * x 680 stood in that black, in plain sight (owner report 2026-11-06). A
+ * mark is past the ART's edge on a screen like that, not the camera's (an
+ * entry from the camera's edge walked the whole black margin, owner R1),
+ * and the stage curtains the black over the cast (`beachFrame`), so the cast
+ * walks on and off from behind the painting's edge on every screen.
  *
  * Everything that acts stands in the upper two thirds: the story box
  * covers the bottom quarter of the canvas (world y ≳ 270) for most of the
@@ -75,10 +79,27 @@ export interface BeachBackdrop {
 /**
  * Where `mark` is on the camera right now, out of sight for every one of
  * `actors` (their drawn widths; none given, the floor's): `offViewPoint`
- * over the scene's live `worldView`. Read at the moment of use, so a
- * window resized mid-scene is read as it is then.
+ * over the scene's live `worldView` and the art (`CutsceneStage.offView`),
+ * so past the art's edge on a screen wider than the art. Read at the moment
+ * of use, so a window resized mid-scene is read as it is then.
  */
 export type BeachOffView = (mark: OffViewMark, actors?: readonly (StageActor | null | undefined)[]) => StagePoint;
+
+/** What the camera shows past the art: its background, black. */
+export const BEACH_MATTE = 0x000000;
+
+/** The painted part of the stage, world px: the whole 640×360 window. */
+export function beachArt(stage: Pick<BeachStage, 'width' | 'height'>): StageRect {
+    return { x: 0, y: 0, width: stage.width, height: stage.height };
+}
+
+/**
+ * The cast's frame (`CutsceneStage`'s `frame`): held to the art, and the
+ * black past it curtained over them, so nobody is ever seen on it.
+ */
+export function beachFrame(stage: Pick<BeachStage, 'width' | 'height'>): StageFrame {
+    return { art: beachArt(stage), curtain: BEACH_MATTE };
+}
 
 /**
  * The black the scene opens and closes on, world px: the art plus 16 px, and
