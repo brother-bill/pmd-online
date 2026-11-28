@@ -3,7 +3,7 @@ import type { StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-
 import type { StoryLine } from '../../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../lib/story-script';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { BEACH_STAGE } from './beach-stage';
+import { BEACH_STAGE, beachArt } from './beach-stage';
 import { centredWorldView, offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
 import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../../../core/components/phaser-game/game-aspect';
 import {
@@ -81,7 +81,7 @@ function harness(spawn?: BeachIntroContext['stage']['spawn']) {
         },
         script,
         points: BEACH_STAGE,
-        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0)),
+        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0), { art: beachArt(BEACH_STAGE) }),
         say: vi.fn(async (lines: (string | StoryLine)[]) => {
             said.push(lines as StoryLine[]);
             events.push(`say:${(lines as StoryLine[]).map(line => line.text).join('|')}`);
@@ -134,14 +134,16 @@ describe('playBeachIntro — the cold open', () => {
 
         const [hero, partner] = actors;
         expect(hero.spawnedAt).toEqual(BEACH_STAGE.hero);
-        // Off the camera's view, not the art: the 22:9 view shows black
-        // past both ends of the art, and the Partner waits beyond THAT, by
-        // its own drawn width, and walks in from there (owner report
-        // 2026-11-06).
+        // Behind the art's east edge, not the camera's: the 22:9 view shows
+        // black past both ends of the art, which the stage curtains, and a
+        // walk on from the view's edge crossed all of it (owner R1). The
+        // Partner waits past the art by its own drawn width, inside the view.
+        const artRight = BEACH_STAGE.width;
         const viewRight = WIDE_VIEW.x + WIDE_VIEW.width;
-        expect(partner.spawnedAt.x).toBeGreaterThan(viewRight);
+        expect(partner.spawnedAt.x).toBeGreaterThan(artRight);
         expect(partner.spawnedAt.y).toBe(BEACH_STAGE.partnerEntry.y);
-        expect(partner.walksFrom[0].x).toBeGreaterThanOrEqual(viewRight + WIDE_SPRITE_PX);
+        expect(partner.walksFrom[0].x).toBeGreaterThanOrEqual(artRight + WIDE_SPRITE_PX);
+        expect(partner.walksFrom[0].x).toBeLessThan(viewRight);
         expect(partner.walksFrom[0].y).toBe(BEACH_STAGE.partnerEntry.y);
         // Collapsed on the sand until the Partner's shouting lands.
         expect(hero.driver.setAsleep.mock.calls.map(([asleep]) => asleep)).toEqual([true, false]);
