@@ -20,6 +20,7 @@
  * Developer-only, so English inline (no i18n keys). Pure: no Angular.
  */
 import type { StoryCampaign } from '../../../story/lib/campaign';
+import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 
 export interface StoryBeatDevInfo {
@@ -628,6 +629,31 @@ export function storyBeatEffects(): Record<string, StoryBeatEffects> {
     return out;
 }
 
+/**
+ * Beats the square plays straight on from another beat's scene, in the same
+ * sitting: `hub-world.scene.ts`'s `act4.three-seats` case plays the Return
+ * right after Three seats when it is due (the credits' mid- and post-credits
+ * scenes).
+ */
+const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
+    'act4.three-seats': ['act4.return'],
+};
+
+/**
+ * Every beat whose scene plays other beats in the same sitting, keyed by the
+ * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
+ * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell) and the square's
+ * chained scenes. Each sitting is one point on the line (R62).
+ */
+export function storySittings(): Record<string, readonly string[]> {
+    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS };
+    for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
+        const story = encounter.story;
+        if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
+    }
+    return out;
+}
+
 /** "act1.guild-induction" → "Act1 guild induction": the fallback name for an unnamed beat. */
 export function prettyId(id: string): string {
     const words = id.replace(/[._-]+/g, ' ').trim();
@@ -647,6 +673,11 @@ export interface StoryPointRow {
     note: string;
     /** A cutscene plays here (every beat and every story boss; not a plain clear). */
     cutscene: boolean;
+    /**
+     * The beats this point's scene also plays, in the same sitting (`alsoPlays`):
+     * "Same sitting: then A4-5c The unbinding, A4-5d The farewell." Absent when none.
+     */
+    sitting?: string;
     beatId?: string;
     dungeonId?: string;
 }
@@ -669,6 +700,7 @@ export function storyPointRows(
                 title: info?.title ?? prettyId(step.beat.id),
                 note: info?.scene ?? `Home: ${describeHome(step.beat.home)}`,
                 cutscene: true,
+                ...(step.alsoPlays?.length ? { sitting: sittingText(step.alsoPlays) } : {}),
                 beatId: step.beat.id,
                 ...(step.dungeonId ? { dungeonId: step.dungeonId } : {}),
             };
@@ -692,6 +724,15 @@ export function storyPointRows(
             dungeonId: step.dungeonId,
         };
     });
+}
+
+/** "Same sitting: then A4-5c The unbinding, A4-5d The farewell." */
+function sittingText(beats: readonly string[]): string {
+    const names = beats.map(id => {
+        const info = STORY_BEAT_DEV_INFO[id];
+        return info ? `${info.chapter} ${info.title}` : prettyId(id);
+    });
+    return `Same sitting: then ${names.join(', ')}. Each is recorded here, not a point of its own.`;
 }
 
 function describeHome(home: StoryCampaign['beats'][number]['home']): string {

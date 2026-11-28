@@ -1,0 +1,25 @@
+# PMD Online
+
+> PMD Online is a free, unofficial Pokémon Mystery Dungeon fan game that runs in a web browser. There is nothing to download or install, and it can be played alone or in co-op with friends.
+
+- Play: https://pmd-online.com/
+- Price: free. No download, no install.
+- Devices: a computer, tablet or phone, with a keyboard, a controller or touch.
+- Languages: English, Spanish and Japanese.
+
+## How to play
+
+Open https://pmd-online.com/ and press Play. A personality quiz picks the Pokémon you become, and a partner joins you. Progress saves in the browser; signing in keeps a copy in the cloud.
+
+## What is in the game
+
+- A story campaign told in acts, with new regions and dungeons opening as it goes.
+- Generated dungeon floors with turn-based battles on a grid, items, traps, shops and bosses.
+- Recruiting the Pokémon you beat, levels, evolution and IQ skills.
+- Co-op parties of up to eight players exploring the same dungeon, and Zosma, a public town where players meet.
+- A camp and a home to build and decorate, crafting, flowers to grow and breed, fishing, Spinda's Café (a cooking game) and Pelipper's Trade Post for trading.
+- Challenges: the Pit (an endless descent), a weekly raid, a dojo and Marowak's Colosseum.
+
+## Not affiliated
+
+PMD Online is a non-commercial fan project. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery Dungeon belong to their respective owners.

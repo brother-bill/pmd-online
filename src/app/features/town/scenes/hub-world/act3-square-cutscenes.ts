@@ -300,7 +300,8 @@ export const ACT3_SQUARE_LINES = {
     // The climb offer (A3-3d's way in)
     climb: {
         go: [partner('story.act3.climb.go.1', 'Determined')],
-        later: [partner('story.act3.climb.later.1', 'Sad')],
+        // R74: like the chase, the climb waits on the gate's Story tab.
+        later: [partner('story.act3.climb.later.1', 'Sad'), partner('story.act3.climb.later.2')],
         /** A party in the square: the climb is solo, as Act 2's chase was. */
         company: [partner('story.act3.climb.company.1')],
     },

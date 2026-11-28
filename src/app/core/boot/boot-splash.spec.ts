@@ -95,7 +95,11 @@ describe('index.html pre-boot splash', () => {
         new RegExp(`${selector.replace(/[.#]/g, m => `\\${m}`)}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
     it('sits beside app-root, not in it, so bootstrap does not wipe it', () => {
-        expect(html).toMatch(/<app-root><\/app-root>\s*<div id="pmd-boot-splash"/);
+        // app-root holds the static text for crawlers (#pmd-about), which
+        // bootstrap is meant to wipe; the splash comes after it closes.
+        expect(html).toMatch(/<\/app-root>\s*(?:<!--[\s\S]*?-->\s*)?<div id="pmd-boot-splash"/);
+        const root = /<app-root>([\s\S]*?)<\/app-root>/.exec(html)?.[1] ?? '';
+        expect(root).not.toContain('pmd-boot-splash');
     });
 
     it('carries its wordmark inline, as WebP, in under 20 KB', () => {

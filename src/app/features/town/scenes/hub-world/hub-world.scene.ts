@@ -65,7 +65,7 @@ import type {
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
-import { isRegionVisit } from '../../services/world-map.service';
+import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { longWalkHandOffData, type LongWalkHandOff } from '../region/long-walk-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
@@ -3641,6 +3641,17 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * A story run started from the gate's Story tab (R74): the Back Lanes
+     * after "Not tonight", the climb after "Not yet". Solo, as from the
+     * square: the gate does not offer it in a party, and a party formed
+     * while the gate closed starts nothing here either.
+     */
+    private async launchStoryRunFromGate(id: string): Promise<void> {
+        if (this.session.isActive() && this.session.hasCompany()) return;
+        await this.launchStoryRun(id);
+    }
+
+    /**
      * A solo story run from the square, through the gate's own handoff
      * (Square → Dungeon). A run of it already parked (a reload, a Rest) is
      * resumed rather than started over (R73): a fresh run's first quicksave
@@ -4291,6 +4302,11 @@ export class HubWorldScene extends DistrictScene {
             if (isRegionVisit(def)) {
                 if (isRegionSceneKey(def.sceneKey)) void this.transitionToLazy(def.sceneKey, { from: 'gate' });
                 else this.transitionToKey(def.sceneKey, {});
+                return;
+            }
+            // A story run left for later (R74), from the Story tab.
+            if (isStoryRunChoice(def)) {
+                void this.launchStoryRunFromGate(def.runId);
                 return;
             }
             if (def?.id === PIT_ID) {

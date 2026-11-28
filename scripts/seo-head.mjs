@@ -1,0 +1,173 @@
+// What a search engine, an AI assistant or a link preview reads from the
+// served index.html (owner 2026-11-28: "is its SEO build well?"), held to one
+// list of rules so a later edit of the head cannot quietly drop a tag.
+//
+// Two halves:
+//   - readSeoFacts(document): the facts, read with plain DOM calls. It is
+//     self-contained (no imports, no outer names) because the e2e spec hands
+//     it to page.evaluate, which ships its source text into the browser.
+//   - seoProblems(facts): the rules, one message per broken one.
+//
+// Callers: scripts/check-seo-head.mjs (after every production build, on the
+// built index.html), scripts/seo-head.test.mjs (the source and any build on
+// disk, through jsdom) and e2e/tests/seo-static-block.spec.ts (the page the
+// e2e server serves, which is the built e2e index.html).
+//
+// No `import.meta` in this file: the e2e project imports it, and Playwright's
+// Babel transform mishandles a module that mentions it (see e2e-csp.mjs).
+
+/** The one URL the site claims: canonical, og:url and the JSON-LD's url. */
+export const SITE_URL = 'https://pmd-online.com/';
+
+/**
+ * Lengths a results page shows without cutting: about 60 characters of title
+ * and 155 of description. The floors keep both saying something.
+ */
+export const SEO_LIMITS = Object.freeze({
+    title: Object.freeze({ min: 30, max: 65 }),
+    description: Object.freeze({ min: 120, max: 160 }),
+    /** Characters of real text the static block inside app-root must carry. */
+    staticText: Object.freeze({ min: 600 }),
+});
+
+/** The id of index.html's static block inside app-root. */
+export const STATIC_BLOCK_ID = 'pmd-about';
+
+/** Tags that must be present and non-empty, by name or property. */
+export const REQUIRED_META = Object.freeze([
+    'description',
+    'theme-color',
+    'og:type',
+    'og:site_name',
+    'og:title',
+    'og:description',
+    'og:url',
+    'og:image',
+    'og:image:width',
+    'og:image:height',
+    'og:image:alt',
+    'twitter:card',
+    'twitter:title',
+    'twitter:description',
+    'twitter:image',
+]);
+
+/**
+ * The facts, from a parsed document (a browser's, or jsdom's).
+ * @param {Document} doc
+ */
+export function readSeoFacts(doc) {
+    const clean = text => (text ?? '').replace(/\s+/g, ' ').trim();
+    const meta = {};
+    for (const tag of Array.from(doc.querySelectorAll('meta[name], meta[property]'))) {
+        const key = tag.getAttribute('property') ?? tag.getAttribute('name');
+        if (key && !(key in meta)) meta[key] = clean(tag.getAttribute('content'));
+    }
+    const root = doc.querySelector('app-root');
+    const block = root ? root.querySelector('#pmd-about') : null;
+    // Drop <noscript> from the block's text: a browser running scripts reads
+    // its content as raw text, jsdom (scripts off) as markup.
+    let staticText = '';
+    if (block) {
+        const copy = block.cloneNode(true);
+        for (const node of Array.from(copy.querySelectorAll('noscript'))) node.remove();
+        staticText = clean(copy.textContent);
+    }
+    return {
+        title: clean(doc.title),
+        canonical: Array.from(doc.querySelectorAll('link[rel="canonical"]')).map(link => link.getAttribute('href') ?? ''),
+        meta,
+        jsonLd: Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).map(script => script.textContent ?? ''),
+        h1: Array.from(doc.querySelectorAll('h1')).map(h1 => ({
+            text: clean(h1.textContent),
+            inStaticBlock: !!block && block.contains(h1),
+        })),
+        staticBlock: !!block,
+        staticText,
+    };
+}
+
+/**
+ * Every broken rule, as a sentence; an empty list is a pass.
+ * @param {ReturnType<typeof readSeoFacts>} facts
+ * @returns {string[]}
+ */
+export function seoProblems(facts) {
+    const problems = [];
+    const within = (label, text, { min, max }) => {
+        if (text.length < min || text.length > max) {
+            problems.push(`${label} is ${text.length} characters, outside ${min}-${max}: "${text}"`);
+        }
+    };
+    within('<title>', facts.title, SEO_LIMITS.title);
+    within('meta description', facts.meta['description'] ?? '', SEO_LIMITS.description);
+
+    for (const key of REQUIRED_META) {
+        if (!facts.meta[key]) problems.push(`missing <meta> ${key}`);
+    }
+    if (facts.canonical.length !== 1 || facts.canonical[0] !== SITE_URL) {
+        problems.push(`expected one canonical link to ${SITE_URL}, found ${JSON.stringify(facts.canonical)}`);
+    }
+    if (facts.meta['og:url'] && facts.meta['og:url'] !== SITE_URL) problems.push(`og:url is ${facts.meta['og:url']}, not ${SITE_URL}`);
+    for (const key of ['og:title', 'twitter:title']) {
+        if (facts.meta[key] && facts.meta[key] !== facts.title) problems.push(`${key} differs from <title>`);
+    }
+    for (const key of ['og:description', 'twitter:description']) {
+        if (facts.meta[key] && facts.meta[key] !== facts.meta['description']) problems.push(`${key} differs from the meta description`);
+    }
+    for (const key of ['og:image', 'twitter:image']) {
+        const url = facts.meta[key];
+        // A preview fetches the card from its own servers: a relative URL is no card.
+        if (url && !url.startsWith(SITE_URL)) problems.push(`${key} must be an absolute ${SITE_URL} URL, is ${url}`);
+    }
+    if (facts.meta['og:image:width'] && facts.meta['og:image:width'] !== '1200') problems.push('og:image:width is not 1200');
+    if (facts.meta['og:image:height'] && facts.meta['og:image:height'] !== '630') problems.push('og:image:height is not 630');
+    if (facts.meta['twitter:card'] && facts.meta['twitter:card'] !== 'summary_large_image') {
+        problems.push(`twitter:card is ${facts.meta['twitter:card']}, not summary_large_image`);
+    }
+
+    problems.push(...jsonLdProblems(facts.jsonLd));
+
+    if (facts.h1.length !== 1) problems.push(`expected exactly one <h1>, found ${facts.h1.length}`);
+    else if (!facts.h1[0].inStaticBlock) problems.push(`the <h1> is outside app-root's #${STATIC_BLOCK_ID}`);
+    else if (!facts.h1[0].text) problems.push('the <h1> is empty');
+
+    if (!facts.staticBlock) problems.push(`no #${STATIC_BLOCK_ID} block inside <app-root>`);
+    else {
+        if (facts.staticText.length < SEO_LIMITS.staticText.min) {
+            problems.push(`#${STATIC_BLOCK_ID} carries ${facts.staticText.length} characters of text, fewer than ${SEO_LIMITS.staticText.min}`);
+        }
+        if (!/not affiliated/i.test(facts.staticText)) problems.push(`#${STATIC_BLOCK_ID} has no "not affiliated" notice`);
+    }
+    return problems;
+}
+
+/** The one JSON-LD block: valid JSON, a VideoGame, free, solo and co-op, three languages. */
+function jsonLdProblems(blocks) {
+    if (blocks.length !== 1) return [`expected one JSON-LD block, found ${blocks.length}`];
+    let data;
+    try {
+        data = JSON.parse(blocks[0]);
+    } catch (error) {
+        return [`the JSON-LD block is not valid JSON: ${error.message}`];
+    }
+    const problems = [];
+    const list = value => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+    if (data['@context'] !== 'https://schema.org') problems.push('JSON-LD @context is not https://schema.org');
+    if (data['@type'] !== 'VideoGame') problems.push(`JSON-LD @type is ${data['@type']}, not VideoGame`);
+    for (const key of ['name', 'description', 'genre', 'gamePlatform', 'applicationCategory']) {
+        if (!list(data[key]).length) problems.push(`JSON-LD has no ${key}`);
+    }
+    if (data.url !== SITE_URL) problems.push(`JSON-LD url is ${data.url}, not ${SITE_URL}`);
+    const modes = list(data.playMode).map(mode => String(mode).replace(/^https?:\/\/schema\.org\//, ''));
+    for (const mode of ['SinglePlayer', 'CoOp']) {
+        if (!modes.includes(mode)) problems.push(`JSON-LD playMode lacks ${mode}`);
+    }
+    const languages = list(data.inLanguage);
+    for (const language of ['en', 'es', 'ja']) {
+        if (!languages.includes(language)) problems.push(`JSON-LD inLanguage lacks ${language}`);
+    }
+    const offer = list(data.offers)[0];
+    if (!offer || Number(offer.price) !== 0 || !offer.priceCurrency) problems.push('JSON-LD offers is not a price of 0 with a currency');
+    return problems;
+}

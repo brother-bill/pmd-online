@@ -37,12 +37,22 @@ describe('SpriteViewerEntryComponent', () => {
 
     it('behind the gate: a described button that opens the viewer and says so', async () => {
         const { el, open, fixture } = mount(true);
+        // The click loads the dialog as a lazy chunk (`openSpriteViewer`), and
+        // a cold one took 754ms to transform and evaluate on a box at load 6:
+        // past a poll's 1s bound under more load. So the test waits on the
+        // emission itself, which comes only after that import resolved.
         const opened = vi.fn();
-        fixture.componentInstance.opened.subscribe(opened);
+        const emitted = new Promise<void>(resolve =>
+            fixture.componentInstance.opened.subscribe(() => {
+                opened();
+                resolve();
+            }),
+        );
         const button = el.querySelector<HTMLButtonElement>('[data-testid="open-sprite-viewer"]')!;
         expect(el.querySelector(`#${button.getAttribute('aria-describedby')}`)?.textContent).toBe('spriteViewer.settingsHint');
         button.click();
-        await vi.waitFor(() => expect(opened).toHaveBeenCalledOnce());
+        await emitted;
+        expect(opened).toHaveBeenCalledOnce();
         expect(open).toHaveBeenCalledOnce();
     });
 

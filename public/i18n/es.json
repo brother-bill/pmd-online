@@ -1217,6 +1217,16 @@
                     "placeholder": "Nadie ha dicho nada a tu alcance todavía. Recorre la plaza y escucha.",
                     "heading": "Oído en la plaza",
                     "hint": "Cada frase que el pueblo dijo donde pudiste oírla, la más reciente al final."
+                },
+                "story": {
+                    "state": {
+                        "waiting": "Pendiente"
+                    },
+                    "waiting": {
+                        "rascal-chase": "El rastro del Equipo Granuja aún está fresco.",
+                        "skyreach-bell": "Chime sigue esperando bajo la campana.",
+                        "where": "Empiézala desde la pestaña Historia de la Puerta de la mazmorra."
+                    }
                 }
             },
             "soon": {
@@ -8526,6 +8536,27 @@
         },
         "speaker": {
             "everyone": "Todos"
+        },
+        "act2": {
+            "rascal": {
+                "heist": {
+                    "later": {
+                        "2": "Y si mañana se nos escapa, los callejones están en la pestaña Historia de la Puerta de la mazmorra."
+                    }
+                },
+                "offer": {
+                    "later": {
+                        "2": "Los callejones están en la pestaña Historia de la Puerta de la mazmorra. Cuando estemos listos."
+                    }
+                }
+            }
+        },
+        "act3": {
+            "climb": {
+                "later": {
+                    "2": "Cuando estemos listos, los Escalones están en la pestaña Historia de la Puerta de la mazmorra."
+                }
+            }
         }
     },
     "species": {
@@ -10655,6 +10686,11 @@
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…"
+        },
+        "story_run": {
+            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
+            "floors": "Pisos: {{floors}}",
+            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
         }
     }
 }

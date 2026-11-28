@@ -111,11 +111,12 @@ export const ACT2_SQUARE_LINES = {
             hero('story.act2.rascal.heist.chime.4'),
         ],
         go: [partner('story.act2.rascal.heist.go.1', 'Determined')],
-        later: [partner('story.act2.rascal.heist.later.1', 'Sad')],
+        // R74: the "later" says where the chase waits, so it is not lost.
+        later: [partner('story.act2.rascal.heist.later.1', 'Sad'), partner('story.act2.rascal.heist.later.2')],
     },
     offer: {
         go: [partner('story.act2.rascal.offer.go.1', 'Determined')],
-        later: [partner('story.act2.rascal.offer.later.1')],
+        later: [partner('story.act2.rascal.offer.later.1'), partner('story.act2.rascal.offer.later.2')],
         /** A party in the square: the chase is solo (doc 68 §3.2). */
         company: [partner('story.act2.rascal.offer.company.1')],
     },
