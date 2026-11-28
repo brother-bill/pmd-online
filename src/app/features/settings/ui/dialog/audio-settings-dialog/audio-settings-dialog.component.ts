@@ -2,6 +2,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
+import { DiscordLinkRowComponent } from './discord-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { UnstuckRowComponent } from '../../../../dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
@@ -79,6 +80,7 @@ import type { Provider } from '@angular/core';
         LibGameRadioDirective,
         PmdDialogFrameComponent,
         MinecraftLinkRowComponent,
+        DiscordLinkRowComponent,
         SaveSlotsSectionComponent,
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
@@ -334,7 +336,9 @@ import type { Provider } from '@angular/core';
 
             <!-- Sign-in methods, Twitch and Minecraft all need the server: the
                  community build (no server) has none of them, and the
-                 account section above already says why. -->
+                 account section above already says why. Discord follows
+                 Minecraft: Bill's server is this server's community, so a
+                 community build does not link it either. -->
             @if (online) {
             <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
             @if (auth.isSignedIn()) {
@@ -385,6 +389,7 @@ import type { Provider } from '@angular/core';
             <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
             <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
             <app-minecraft-link-row />
+            <app-discord-link-row />
             }
 
             <app-save-slots-section />

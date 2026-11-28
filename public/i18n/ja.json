@@ -10653,7 +10653,20 @@
             "rate": "ためしすぎです。すこし まってから もういちど ためしてね。",
             "unavailable": "なにも かわっていません。サービスに 接続できませんでした。あとで もういちど ためしてね。",
             "signedOut": "サインインの 期限が きれました。いちど サインアウトして、もういちど サインインしてね。"
+        },
+        "server": {
+            "label": "サーバーの アドレス",
+            "copy": "アドレスを コピー",
+            "copied": "アドレスを コピーしました。",
+            "copyFailed": "コピーできませんでした。アドレスを えらんだので じぶんで コピーしてね。",
+            "edition": "Minecraft: Java Edition {{version}} と サーバーの MODパックで 入ってね。Bedrock Edition では 入れません。"
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Discordで {{name}} に さんかする",
+        "newTab": "（新しいタブで開きます）",
+        "hint": "PMD Onlineの パッチノート、ごいけん、テストプレイ、そして Minecraftサーバーの おしらせと ヘルプ。"
     },
     "minecraftTravel": {
         "pane": {
