@@ -164,7 +164,7 @@ for (const square of CASES) {
                     const walk = actor.walks.at(-1)!;
                     const end = walk.legs.at(-1) ?? walk.from;
                     const where = `player at ${fmt(arrival)}: ${actor.species} stopped at ${fmt(end)}`;
-                    expect(near(end, walk.asked, 1), `${where}, asked ${fmt(walk.asked)}`).toBe(true);
+                    expect(near(end, walk.asked), `${where}, asked ${fmt(walk.asked)}`).toBe(true);
                     expect(onGround(squareGrid(square), end), where).toBe(true);
                     expect(Math.abs(end.y - gate.y), where).toBeLessThanOrEqual(16);
                     expect(gate.x - end.x, where).toBeGreaterThan(0);
