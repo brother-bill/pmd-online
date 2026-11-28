@@ -8,6 +8,10 @@ import type { SpriteVariant } from '../sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../pokemon-data';
 import { selectAccessories } from '../../config/accessories.config';
 import type { StageGround } from './stage-ground';
+import { STAGE_CURTAIN_DEPTH, clampToFrame, curtainRects } from './stage-frame';
+import type { DrawnSize, StageFrame, StageRect } from './stage-frame';
+import { offViewPoint } from './off-view';
+import type { OffViewMark } from './off-view';
 
 /**
  * A world-pixel position on the cutscene stage.
@@ -134,7 +138,22 @@ export class StageActor {
          * put, or a walker's seat (`spawn`'s `opts.post`).
          */
         readonly post?: StagePoint,
+        /**
+         * The art it plays on (`CutsceneStage.art`): every spot it is put
+         * at or sent to is held to it and its wings (`clampToFrame`).
+         */
+        private readonly art?: StageRect,
     ) {}
+
+    /** How big it is drawn now, world px (what its wing is measured by). */
+    get drawnSize(): DrawnSize {
+        return { width: this.sprite.displayWidth, height: this.sprite.displayHeight };
+    }
+
+    /** `point` held to the stage's art and this actor's wings; `point` itself on a stage without art. */
+    private held(point: StagePoint): StagePoint {
+        return this.art ? clampToFrame(point, this.art, this.drawnSize) : { x: point.x, y: point.y };
+    }
 
     /** Is a walk under way? */
     get moving(): boolean {
@@ -182,8 +201,9 @@ export class StageActor {
     }
 
     /** The straight legs a walk to `target` takes (`walkTo`). Empty: already there. */
-    legsTo(target: StagePoint): StagePoint[] {
+    legsTo(to: StagePoint): StagePoint[] {
         const from = this.position;
+        const target = this.held(to);
         const ground = this.footing === 'air' ? undefined : this.ground;
         let legs: StagePoint[];
         if (!ground) {
@@ -235,10 +255,14 @@ export class StageActor {
         return { x: this.sprite.x, y: this.sprite.y };
     }
 
-    /** Stand somewhere else at once, with no walk (a mark re-read off the camera). */
+    /**
+     * Stand somewhere else at once, with no walk (a mark re-read off the
+     * camera), held to the stage's art and this actor's wings.
+     */
     placeAt(point: StagePoint): void {
-        this.sprite.setPosition(point.x, point.y);
-        this.shadow.setPosition(point.x, point.y);
+        const at = this.held(point);
+        this.sprite.setPosition(at.x, at.y);
+        this.shadow.setPosition(at.x, at.y);
     }
 
     setAlpha(alpha: number): this {
@@ -327,6 +351,16 @@ export class CutsceneStage {
     private readonly managers = new Map<string, PokemonSpriteManager>();
     /** The last actor id handed out; ids are never reused on one stage. */
     private lastId = 0;
+    /** The curtains past the art, while a cast is up (`StageFrame.curtain`). */
+    private curtains: Phaser.GameObjects.Rectangle[] = [];
+    /**
+     * The art the cast plays on, world px (`stage-frame.ts`): the frame's
+     * when one was given, else the ground's map. Every spot an actor is put
+     * at or sent to is held to it and its wings. Absent: anywhere goes.
+     */
+    readonly art: StageRect | undefined;
+    /** What is painted past the art over the cast, when anything is. */
+    private readonly curtain: number | undefined;
 
     constructor(
         private readonly scene: Scene,
@@ -342,7 +376,29 @@ export class CutsceneStage {
          * standing on the map sorts with it. Absent: `depth` as asked.
          */
         private readonly sortByFeet?: StageSort,
-    ) {}
+        /**
+         * The art the stage is painted on, for a stage whose art does not
+         * reach the camera's edges on every screen (the beach): the cast is
+         * held to it, and with `curtain` clipped to it (`stage-frame.ts`).
+         * Absent, the ground's map is the art and nothing is curtained.
+         */
+        frame?: StageFrame,
+    ) {
+        this.art = frame?.art ?? ground?.bounds;
+        this.curtain = frame?.curtain;
+    }
+
+    /**
+     * Where `mark` is right now, out of sight for every one of `actors`
+     * (their drawn widths; none given, the floor's): past the camera's
+     * edge, or past the art's when that comes first (`offViewPoint`). Read
+     * at the moment of use, so a window resized mid-scene is read as it is.
+     */
+    offView(mark: OffViewMark, actors: readonly (StageActor | null | undefined)[] = []): StagePoint {
+        return offViewPoint(this.scene.cameras.main.worldView, mark, actors.map(actor => actor?.sprite.displayWidth ?? 0), {
+            art: this.art,
+        });
+    }
 
     /**
      * Load a scene's declared animations before it plays its first beat.
@@ -429,6 +485,7 @@ export class CutsceneStage {
         const manager = await this.loadManager(species, opts.variant);
         if (!manager) return null;
 
+        this.raiseCurtains();
         const footing = opts.footing ?? 'ground';
         const spot = this.spotFor(at, footing);
         const driver = new PMDAnimationDriver(this.scene, manager);
@@ -449,6 +506,7 @@ export class CutsceneStage {
             this.ground,
             footing,
             footing === 'post' ? { ...spot } : footing === 'ground' && opts.post ? { ...opts.post } : undefined,
+            this.art,
         );
         if (opts.facing) actor.direction = opts.facing;
         if (sort) actor.followFeet(sort);
@@ -462,11 +520,14 @@ export class CutsceneStage {
 
     /**
      * Where an actor of this footing stands when a script puts it at `at`:
-     * the nearest ground for a walker on a stage with ground, `at` itself
-     * otherwise. Also for a script that moves an actor between beats.
+     * held to the art and the wings of an actor `size` big (the floor's when
+     * not drawn yet, `clampToFrame`), then the nearest ground for a walker
+     * on a stage with ground. Also for a script that moves an actor between
+     * beats.
      */
-    spotFor(at: StagePoint, footing: StageFooting = 'ground'): StagePoint {
-        return footing === 'ground' && this.ground ? this.ground.nearest(at) : { x: at.x, y: at.y };
+    spotFor(at: StagePoint, footing: StageFooting = 'ground', size?: DrawnSize): StagePoint {
+        const held = this.art ? clampToFrame(at, this.art, size) : { x: at.x, y: at.y };
+        return footing === 'ground' && this.ground ? this.ground.nearest(held) : held;
     }
 
     /**
@@ -474,7 +535,7 @@ export class CutsceneStage {
      * its footing, so a walker set down in a wall lands beside it.
      */
     place(actor: StageActor, at: StagePoint): void {
-        const spot = this.spotFor(at, actor.footing);
+        const spot = this.spotFor(at, actor.footing, actor.drawnSize);
         actor.sprite.setPosition(spot.x, spot.y);
         actor.shadow.setPosition(spot.x, spot.y);
     }
@@ -496,10 +557,25 @@ export class CutsceneStage {
     destroyAll(): void {
         for (const actor of this.actors) actor.destroy();
         this.actors.clear();
+        for (const curtain of this.curtains) curtain.destroy();
+        this.curtains = [];
         // Declarations belong to the scene that made them; a stage reused
         // for the next scene (dungeon.scene keeps one) starts clean.
         this.declared.clear();
         this.managers.clear();
+    }
+
+    /**
+     * Paint the background past the art over the cast (`StageFrame.curtain`),
+     * once, before the first actor of a cast is made: what stands in the
+     * wings, or walks out of them, is clipped at the art's edge.
+     */
+    private raiseCurtains(): void {
+        const color = this.curtain;
+        if (color === undefined || !this.art || this.curtains.length > 0) return;
+        this.curtains = curtainRects(this.art).map(rect =>
+            this.scene.add.rectangle(rect.x, rect.y, rect.width, rect.height, color).setOrigin(0).setDepth(STAGE_CURTAIN_DEPTH),
+        );
     }
 
     /**

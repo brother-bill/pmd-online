@@ -384,10 +384,12 @@ describe('A5 — Thunder Shock, table to render (was e2e beam-vfx)', () => {
     });
 });
 
-describe('A5 — Ice Beam casts its shaft from the attacker (was e2e beam-vfx)', () => {
+// Ice Beam was this test's move until R13 made it an ice-shard projectile
+// with no shaft (pmd-move-overrides.ts); Solar Beam is the same front-10 cast.
+describe('A5 — Solar Beam casts its shaft from the attacker (was e2e beam-vfx)', () => {
     it('one line cast, starting on the caster tile and running away from it', () => {
         const shafts = beams(
-            captured(() => emitMoveVfx(vfxHitsFromResults(whiffed('Ice Beam')), 'right')),
+            captured(() => emitMoveVfx(vfxHitsFromResults(whiffed('Solar Beam')), 'right')),
         ).filter(b => b['key'] === 'Beam');
         expect(shafts).toHaveLength(1);
         const [shaft] = shafts;
