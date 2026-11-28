@@ -79,6 +79,13 @@ function worldBox(room: Home3dRoom, instanceId: string): THREE.Box3 {
     return new THREE.Box3().setFromObject(holder, true);
 }
 
+/**
+ * Each row parses its model's file up to four times, and the largest files (winter_present, bath_toilet) take 5 to
+ * 8 s of that on a busy CI runner (2026-11-28: both timed out at the 5 s default while every other row took under
+ * 1.4 s). The rows are slow, not stuck, so they get the time the chunk specs get.
+ */
+const MODEL_ROW_TIMEOUT_MS = 60_000;
+
 const audit = furnitureFitAudit().rows;
 const objects = audit.filter(row => row.layer === 'object').map(row => getFurnitureDef(row.furnitureId)!);
 const surfaces = audit.filter(row => row.layer === 'surface').map(row => getFurnitureDef(row.furnitureId)!);
@@ -141,7 +148,7 @@ describe('every furniture model stands on what is under it: object rows on the f
             }
             room.dispose();
         }
-    });
+    }, MODEL_ROW_TIMEOUT_MS);
 });
 
 describe('every furniture model stands on what is under it: surface rows on every host', () => {
@@ -173,7 +180,7 @@ describe('every furniture model stands on what is under it: surface rows on ever
                 room.dispose();
             }
         }
-    });
+    }, MODEL_ROW_TIMEOUT_MS);
 });
 
 describe('the contact shadow under a model', () => {
