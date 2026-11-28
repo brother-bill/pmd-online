@@ -78,7 +78,20 @@ interface JsdomModule {
 
 let parser: DOMParser | null = null;
 
-/** Parses HTML the way a browser does, scripts off. One jsdom window serves every page. */
+/**
+ * Drops the jsdom window `parseHtml` parses with, so the next parse opens a
+ * fresh one. `checkSite` calls it before and after each run: jsdom files
+ * every element with an `id` under its window's named properties
+ * (`window-properties.js`), DOMParser documents included, so a document
+ * lives exactly as long as its window. One window for the whole process
+ * kept every page of every run (about 0.7 MB a page): a spec that built the
+ * real site three times ran out of heap once the site had a thousand pages.
+ */
+export function resetHtmlParser(): void {
+    parser = null;
+}
+
+/** Parses HTML the way a browser does, scripts off. One jsdom window serves every page until `resetHtmlParser`. */
 export function parseHtml(text: string): Document {
     if (!parser) {
         const { JSDOM } = createRequire(import.meta.url)('jsdom') as JsdomModule;
@@ -371,6 +384,15 @@ function idsOf(text: string): Set<string> {
 
 /** The whole check. Returns one message per broken rule; an empty list is a pass. */
 export function checkSite(input: SiteCheckInput): string[] {
+    resetHtmlParser();
+    try {
+        return checkSiteWith(input);
+    } finally {
+        resetHtmlParser();
+    }
+}
+
+function checkSiteWith(input: SiteCheckInput): string[] {
     const { outDir, origin, spaTargets } = input;
     const log = input.log ?? (() => undefined);
     const problems: string[] = [];

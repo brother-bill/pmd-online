@@ -1,0 +1,256 @@
+/**
+ * `/wiki/pokemon/` and `/wiki/pokemon/<species>/` (#5123): one page for every
+ * species a static page can name, which is every species of a dungeon spawn
+ * table, every boss and every story partner. The data is
+ * `pages/dungeons/wiki-data.ts`, the same set the dungeon pages are built
+ * from, so a dungeon's "found here" list and a species' "where to find it"
+ * are one fact read twice.
+ *
+ * A species page has its dex number, types and portrait, the dungeons and
+ * floors it is found on, which dungeon it is the boss of, and how it joins:
+ * the engine's own recruit rules (`recruitment.ts` over `PMD_RECRUIT_DATA`),
+ * called the way the turn engine calls them.
+ */
+import { itemListNode } from '../../core/head.ts';
+import { html, type Html } from '../../core/html.ts';
+import type { SiteContext, SitePage } from '../../core/page.ts';
+import {
+    BOSS_RECRUIT,
+    POKEMON_PATH,
+    PORTRAIT_PX,
+    WIKI_CONTENTS_PATH,
+    WIKI_TITLE_SUFFIX,
+    bandName,
+    fitDescription,
+    floorName,
+    listWords,
+    percent,
+    portraitUrl,
+    wikiData,
+    type SpeciesFacts,
+    type WildRecruit,
+} from '../dungeons/wiki-data.ts';
+
+export function speciesTitle(species: SpeciesFacts): string {
+    return `${species.name} – Pokémon${WIKI_TITLE_SUFFIX}`;
+}
+
+/** `Grass/Poison`, or `Unknown` for a species the dex lacks (none today). */
+function typesText(species: SpeciesFacts): string {
+    return species.types.length > 0 ? species.types.join('/') : 'Unknown';
+}
+
+function dexText(species: SpeciesFacts): string {
+    return species.dexNo > 0 ? `No. ${species.dexNo}` : 'Unknown';
+}
+
+/** The alt text of a species' portrait. */
+export function portraitAlt(species: SpeciesFacts): string {
+    return `${species.name} portrait`;
+}
+
+function speciesDescription(species: SpeciesFacts): string {
+    const head = `${species.name} (${dexText(species)}, ${typesText(species)} type) in PMD Online`;
+    const facts: string[] = [];
+    const found = species.foundIn;
+    if (found.length > 0) {
+        facts.push(
+            found.length === 1
+                ? `found in ${found[0].dungeon.name}`
+                : `found in ${found.length} dungeons from ${found[0].dungeon.name}`,
+        );
+    }
+    const boss = species.bossOf[0];
+    if (boss) facts.push(`the boss of ${boss.dungeon.name}`);
+    if (species.partner) facts.push('a partner you can pick');
+    const recruit = species.wild
+        ? `wild recruit rate ${percent(species.wild.data.baseRate)}`
+        : boss?.recruitable
+          ? `recruitable on a revisit at ${percent(BOSS_RECRUIT.base)}`
+          : boss
+            ? `fought as a group of ${boss.dungeon.boss.count} that never asks to join`
+            : null;
+    const where = facts.length > 0 ? listWords(facts) : 'not found in any dungeon';
+    const notFound = facts.length > 0 && found.length === 0 && !boss ? ', and not found in any dungeon' : '';
+    return fitDescription([
+        `${head}: ${where}${notFound}${recruit ? `, ${recruit}` : ''}.`,
+        `${head}: ${where}${recruit ? `, ${recruit}` : ''}.`,
+        `${head}: ${where}.`,
+        `${species.name} in PMD Online: ${where}${recruit ? `, ${recruit}` : ''}.`,
+    ]);
+}
+
+function portrait(species: SpeciesFacts): Html {
+    return species.portrait
+        ? html`<p><img src="${portraitUrl(species.portrait)}" alt="${portraitAlt(species)}" width="${PORTRAIT_PX}" height="${PORTRAIT_PX}" loading="lazy"></p>
+`
+        : html`<p>No portrait of ${species.name} yet: the game shows a question mark in its place.</p>
+`;
+}
+
+function bossOfText(species: SpeciesFacts, site: SiteContext): Html | string {
+    if (species.bossOf.length === 0) return 'None';
+    return html`${species.bossOf.map((boss, i) => html`${i > 0 ? ', ' : ''}${site.link(boss.dungeon.path, boss.dungeon.name)}`)}`;
+}
+
+function whereSection(species: SpeciesFacts, site: SiteContext): Html {
+    const found = species.foundIn;
+    const body =
+        found.length === 0
+            ? html`<p>${species.name} does not live on the floors of any dungeon${species.bossOf.length > 0 ? ' and is met only as a boss' : ''}.</p>
+`
+            : html`<p>${species.name} lives in ${found.length === 1 ? 'one dungeon' : `${found.length} dungeons`}, on the floors below.</p>
+<table>
+<caption>Dungeons where ${species.name} is found, in quest order</caption>
+<thead>
+<tr><th scope="col">Dungeon</th><th scope="col">Floors</th><th scope="col">Recommended level</th></tr>
+</thead>
+<tbody>
+${found.map(
+                  ({ dungeon, bands }) => html`<tr><td>${site.link(dungeon.path, dungeon.name)}</td><td>${bands.map(bandName).join(', ')}</td><td>${dungeon.recommendedLevel}</td></tr>
+`,
+              )}</tbody>
+</table>
+`;
+    return html`<section aria-labelledby="where">
+<h2 id="where">Where to find it</h2>
+${body}</section>
+`;
+}
+
+function baseRateSource(species: SpeciesFacts, wild: WildRecruit): string {
+    if (wild.source === 'table') return 'from the Explorers of Sky recruit table';
+    return `estimated from its base stat total of ${wild.bst}${wild.evolved ? ', lowered because it is an evolved form' : ''}`;
+}
+
+function wildRecruitText(species: SpeciesFacts, wild: WildRecruit): Html {
+    const name = species.name;
+    if (wild.data.fixed) {
+        return html`<p>A wild ${name} always asks to join when your team leader defeats it.</p>
+`;
+    }
+    if (!wild.data.boostable) {
+        return html`<p>When your team leader defeats a wild ${name}, it asks to join ${percent(wild.levels[0].chance)} of the time. That rate is fixed: the leader's level, your team rank and recruit items do not change it.</p>
+`;
+    }
+    const negative = wild.data.baseRate <= 0;
+    return html`<p>When your team leader defeats a wild ${name}, it may ask to join. Its base rate is ${percent(wild.data.baseRate)}, ${baseRateSource(species, wild)}, and the leader's level adds to it.${negative ? ' A base rate this low means it joins only once those bonuses lift the total above zero.' : ''}</p>
+<table>
+<caption>Chance a wild ${name} asks to join, by the leader's level, with no other bonus</caption>
+<thead>
+<tr><th scope="col">Leader level</th><th scope="col">Chance</th></tr>
+</thead>
+<tbody>
+${wild.levels.map(band => html`<tr><td>${band.from === band.to ? band.from : `${band.from}–${band.to}`}</td><td>${percent(band.chance)}</td></tr>
+`)}</tbody>
+</table>
+<p>Your team rank, a Friend Bow on the leader, recruit items and the Fast Friend IQ skill add to the chance.</p>
+`;
+}
+
+function recruitSection(species: SpeciesFacts, site: SiteContext): Html {
+    const parts: Html[] = [];
+    if (species.wild) parts.push(wildRecruitText(species, species.wild));
+    for (const boss of species.bossOf) {
+        const dungeon = site.link(boss.dungeon.path, boss.dungeon.name);
+        parts.push(
+            boss.recruitable
+                ? html`<p>As the boss of ${dungeon}, ${species.name} can join too: once you have cleared the dungeon, beating it there again gives a ${percent(BOSS_RECRUIT.base)} chance that it asks, up to ${percent(BOSS_RECRUIT.cap)} with your team rank and a Friend Bow. It stops asking once it has joined you.</p>
+`
+                : html`<p>In ${dungeon}, ${species.name} is fought as a group of ${boss.dungeon.boss.count}, and a group of bosses never asks to join.</p>
+`,
+        );
+    }
+    if (species.partner) {
+        parts.push(html`<p>${species.name} is one of the partners you can pick at the start of the story, after the personality quiz.</p>
+`);
+    }
+    if (!species.wild && species.bossOf.length === 0) {
+        parts.push(html`<p>No dungeon has a wild ${species.name}, so it cannot be recruited on an expedition.</p>
+`);
+    }
+    if (species.wild) {
+        parts.push(html`<p>A Pokémon joins only when your roster has room, and never in the pit, the dojo or the tutorial.</p>
+`);
+    }
+    return html`<section aria-labelledby="recruit">
+<h2 id="recruit">Recruiting</h2>
+${parts}</section>
+`;
+}
+
+function speciesBody(species: SpeciesFacts) {
+    return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
+${portrait(species)}<table>
+<caption>${species.name} at a glance</caption>
+<tbody>
+<tr><th scope="row">National Dex</th><td>${dexText(species)}</td></tr>
+<tr><th scope="row">${species.types.length > 1 ? 'Types' : 'Type'}</th><td>${typesText(species)}</td></tr>
+<tr><th scope="row">Found in</th><td>${species.foundIn.length === 1 ? '1 dungeon' : `${species.foundIn.length} dungeons`}</td></tr>
+<tr><th scope="row">Boss of</th><td>${bossOfText(species, site)}</td></tr>
+<tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
+</tbody>
+</table>
+${whereSection(species, site)}${recruitSection(species, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
+`;
+}
+
+/** The hub row's "where": the first dungeon and how many more, or what else it is. */
+function hubWhere(species: SpeciesFacts, site: SiteContext): Html | string {
+    const first = species.foundIn[0];
+    if (first) {
+        const more = species.foundIn.length - 1;
+        return html`${site.link(first.dungeon.path, first.dungeon.name)} (${floorName(first.bands[0][0])})${more > 0 ? ` and ${more} more` : ''}`;
+    }
+    if (species.bossOf.length > 0) return 'Boss only';
+    return 'Story partner only';
+}
+
+function hubBody(species: readonly SpeciesFacts[]) {
+    return (site: SiteContext): Html => html`<p class="site-lede">Every Pokémon you can meet in PMD Online: the ${species.length} species found in its dungeons, met as a boss or picked as a partner, by National Dex number.</p>
+<table>
+<caption>Pokémon by National Dex number</caption>
+<thead>
+<tr><th scope="col">No.</th><th scope="col">Pokémon</th><th scope="col">Type</th><th scope="col">First found in</th><th scope="col">Boss of</th></tr>
+</thead>
+<tbody>
+${species.map(
+        entry => html`<tr><td>${entry.dexNo}</td><td>${site.link(entry.path, entry.name)}</td><td>${typesText(entry)}</td><td>${hubWhere(entry, site)}</td><td>${bossOfText(entry, site)}</td></tr>
+`,
+    )}</tbody>
+</table>
+`;
+}
+
+export function pages(): SitePage[] {
+    const { species } = wikiData();
+    const hub: SitePage = {
+        path: POKEMON_PATH,
+        title: `Pokémon – where to find them${WIKI_TITLE_SUFFIX}`,
+        description: `All ${species.length} Pokémon of PMD Online by National Dex number: where each is found, which dungeon it guards as boss and how it joins your team.`,
+        h1: 'Pokémon',
+        parent: WIKI_CONTENTS_PATH,
+        hub: { label: 'Pokémon', order: 2 },
+        nav: { label: 'Pokémon', order: 2 },
+        body: hubBody(species),
+        jsonLd: site => [
+            itemListNode(
+                'PMD Online Pokémon',
+                species.map(entry => ({ name: entry.name, url: site.url(entry.path) })),
+            ),
+        ],
+    };
+    return [
+        hub,
+        ...species.map(
+            (entry): SitePage => ({
+                path: entry.path,
+                title: speciesTitle(entry),
+                description: speciesDescription(entry),
+                h1: entry.name,
+                parent: POKEMON_PATH,
+                body: speciesBody(entry),
+            }),
+        ),
+    ];
+}
