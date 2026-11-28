@@ -88,7 +88,11 @@ export interface SquareLayout {
      * the gate has no walk-up prompt. Absent: the gate is a station like any.
      */
     readonly gateTrigger?: MapRect;
-    /** Where the act-1 cutscene stages "the gate"; absent: the gate station. */
+    /**
+     * Where a story stages "the gate" (every `waypoint('gate')`): inside
+     * `gateTrigger`, where Set Out opens (`v4StageGate`). Absent: the gate
+     * station, which stands inside its own step-in zone (`gate-step-in.ts`).
+     */
     readonly stageGate?: MapPoint;
     /** The notice board is painted into the art: no `Mission_Board` prop. */
     readonly boardPainted: boolean;
@@ -141,6 +145,20 @@ export const SQUARE_LAYOUT: SquareLayout = {
     paintedRiver: true,
     boardPainted: false,
 };
+
+/**
+ * Where a story stages "the gate" on this square (`waypoint('gate')`): the
+ * layout's mark inside the strip Set Out opens on (`stageGate`), else the
+ * gate station's live point (`gateStation`), which stands inside its own
+ * step-in zone (`gate-step-in.ts`). Null when the map has neither. One rule
+ * for the scene (`HubWorldScene.storyWaypoint`) and the ground audit's
+ * stand-in (`square-stage-cases.ts`), so the two cannot put the gate in
+ * different places (owner R8, point 163).
+ */
+export function storyGatePoint(layout: Pick<SquareLayout, 'stageGate'>, gateStation: MapPoint | null): MapPoint | null {
+    const point = layout.stageGate ?? gateStation;
+    return point ? { x: point.x, y: point.y } : null;
+}
 
 /** A walker's physics body, as Arcade reports its edges. */
 export interface BodyEdges {
