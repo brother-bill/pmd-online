@@ -33,8 +33,7 @@ import { DistrictLighting } from '../../../../core/scenes/district-kit/district-
 import type { LightingClock } from '../../../../core/scenes/district-kit/district-lighting';
 import { mountPaintedWater } from '../../../../core/scenes/district-kit/district-painted-water';
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
-import { BEACH_BACKDROP_KEY, BEACH_STAGE, BEACH_STAGE_FRAME, beachCoverRect } from './beach-stage';
-import { offViewPoint } from '../../../../shared/lib/cutscene-stage/off-view';
+import { BEACH_BACKDROP_KEY, BEACH_MATTE, BEACH_STAGE, BEACH_STAGE_FRAME, beachCoverRect, beachFrame } from './beach-stage';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';
 import {
     beachPleaAnimations,
@@ -125,7 +124,7 @@ export class BeachIntroScene extends BaseScene {
     override onCreate(): void {
         const { width, height, zoom } = BEACH_STAGE;
         const camera = this.cameras.main;
-        camera.setBackgroundColor('#000000');
+        camera.setBackgroundColor(BEACH_MATTE);
         camera.setZoom(zoom);
         camera.centerOn(width / 2, height / 2);
         // A resize keeps the camera's scroll, so the stage would slide off
@@ -370,7 +369,9 @@ export class BeachIntroScene extends BaseScene {
     ): Promise<PleaChoice> {
         const check = async () => { await terminal.wait(); if (!alive()) throw new Error('Beach story retired'); };
         const guarded = async <T>(work: () => Promise<T>): Promise<T> => { await check(); const result = await work(); await check(); return result; };
-        const stage = new CutsceneStage(this, this.pokemonLoader);
+        // Held to the painting, and the black past it curtained over the
+        // cast: nobody walks on or off across it (`beachFrame`, owner R1).
+        const stage = new CutsceneStage(this, this.pokemonLoader, undefined, undefined, beachFrame(BEACH_STAGE));
         this.stage = stage;
         const spawn = stage.spawn.bind(stage);
         stage.spawn = async (...args) => {
@@ -405,11 +406,7 @@ export class BeachIntroScene extends BaseScene {
                 emote: (...args) => guarded(() => director.emote(...args)) },
             script,
             points: BEACH_STAGE,
-            offView: (mark, actors = []) => offViewPoint(
-                this.cameras.main.worldView,
-                mark,
-                actors.map(actor => actor?.sprite.displayWidth ?? 0),
-            ),
+            offView: (mark, actors = []) => stage.offView(mark, actors),
             speciesName: species => this.storyState.speciesName(species),
             say: lines => guarded(() => narrative.say(lines, { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' })),
             hold: work => guarded(() => narrative.hold(work)),

@@ -105,6 +105,18 @@ describe('stageGround', () => {
  * 48×48 feet box, top on the sprite's y. The scaled ground is the field above
  * at three times the size, and has to answer the field's answers times three.
  */
+describe('StageGround bounds', () => {
+    it('is the map, the art a stage with this ground holds its cast to', () => {
+        expect(stageGround({ width: 912, height: 696, colliders: [], home: { x: 10, y: 10 } }).bounds)
+            .toEqual({ x: 0, y: 0, width: 912, height: 696 });
+    });
+
+    it('is the scene\'s own px on a scaled ground', () => {
+        expect(scaledStageGround({ width: 600, height: 300, colliders: [], home: { x: 300, y: 150 } }, 3).bounds)
+            .toEqual({ x: 0, y: 0, width: 600, height: 300 });
+    });
+});
+
 describe('scaledStageGround', () => {
     const SCALE = 3;
     const up = (point: GroundPoint): GroundPoint => ({ x: point.x * SCALE, y: point.y * SCALE });

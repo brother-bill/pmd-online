@@ -1,20 +1,32 @@
 import { BALANCE } from '../../config/balance.config';
-import type { StagePoint } from './cutscene-stage';
 
 /**
  * Where a cast member waits out of sight before walking on, and where one
  * walks to when it walks off (owner report 2026-11-06: on the beach the
  * Partner stood in plain view, waiting to walk in).
  *
- * "Out of sight" is the CAMERA's, never the art's. The game is 1080 tall
- * and as wide as the window allows (`gameWidthForViewport`: 16:9 up to
- * 22:9), so a stage painted for 16:9 is letterboxed in black on a wider
- * screen, and a spot just past the painting's edge is inside that black
- * margin, where the player can see it. A mark therefore names a SIDE of the
- * view and a row, and is turned into a point from the camera's `worldView`
- * at the moment it is used, past that edge by the widest sprite's whole
- * drawn width (whatever its origin, so no part of it pokes in) plus a margin.
+ * "Out of sight" is the nearer of two edges: the CAMERA's and the ART's.
+ * The game is 1080 tall and as wide as the window allows
+ * (`gameWidthForViewport`: 16:9 up to 22:9), so a stage painted for 16:9
+ * shows black past both ends of its art on a wider screen. A spot just past
+ * the camera's edge kept the actor out of sight while it waited, but it
+ * then walked on across that whole black margin (owner, R1). So a mark
+ * names a SIDE and a row, and is turned into a point at the moment it is
+ * used: past the camera's `worldView` edge, or past the art's edge when the
+ * art ends first (`OffViewSpans.art`), by the widest sprite's whole drawn
+ * width (whatever its origin, so no part of it pokes in) plus a margin.
+ * Past the art's edge an actor stands on bare background, which the stage
+ * curtains (`stage-frame.ts`), so it walks on from behind the art's edge.
  */
+
+/**
+ * A world-px point: structurally `StagePoint`, spelled here so this file
+ * imports nothing from the stage (which imports it).
+ */
+interface ViewPoint {
+    x: number;
+    y: number;
+}
 
 /** Which edge of the camera's view a mark is off. */
 export type OffViewSide = 'east' | 'west';
@@ -50,16 +62,33 @@ export function offViewClearancePx(
     return widest + tuning.marginPx;
 }
 
-/** The point `mark` names on a camera showing `view`, for sprites this wide. */
+/** What else a mark reads (`offViewPoint`). */
+export interface OffViewSpans {
+    /**
+     * The art's span, world px: when it ends inside the view, the mark is
+     * past the ART's edge instead (`stage-frame.ts`). Absent: the view's.
+     */
+    art?: ViewSpan;
+    tuning?: { spriteWidthFloorPx: number; marginPx: number };
+}
+
+/**
+ * The point `mark` names on a camera showing `view`, for sprites this wide:
+ * past the view's edge, or the art's when that comes first.
+ */
 export function offViewPoint(
     view: ViewSpan,
     mark: OffViewMark,
     spriteWidthsPx: readonly number[] = [],
-    tuning?: { spriteWidthFloorPx: number; marginPx: number },
-): StagePoint {
-    const clearance = offViewClearancePx(spriteWidthsPx, tuning);
-    const x = mark.side === 'east' ? view.x + view.width + clearance : view.x - clearance;
-    return { x, y: mark.y };
+    spans: OffViewSpans = {},
+): ViewPoint {
+    const clearance = offViewClearancePx(spriteWidthsPx, spans.tuning);
+    const { art } = spans;
+    if (mark.side === 'east') {
+        const edge = view.x + view.width;
+        return { x: (art ? Math.min(edge, art.x + art.width) : edge) + clearance, y: mark.y };
+    }
+    return { x: (art ? Math.max(view.x, art.x) : view.x) - clearance, y: mark.y };
 }
 
 /**
@@ -72,7 +101,7 @@ export function centredWorldView(
     gameWidth: number,
     gameHeight: number,
     zoom: number,
-    centre: StagePoint,
+    centre: ViewPoint,
 ): { x: number; y: number; width: number; height: number } {
     const width = gameWidth / zoom;
     const height = gameHeight / zoom;

@@ -3,12 +3,16 @@ import { addCrispText } from '../canvas-text/canvas-text';
 import { inkOriginY } from '../canvas-text/ink-bounds';
 import { fadeCameraOut } from '../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../core/scenes/base/camera-fade-events';
+import { prefersReducedMotion } from '../motion/reduced-motion';
+import { flashOnsetSpacingMs, whiteFlashShape } from '../rendering/white-flash-curve';
+import { playWhiteFlash, softenWhiteFade } from '../rendering/white-flash';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
  * (doc 03 §1). Owns no story content — cutscene scripts compose these.
  *
- * Camera flash/fade are camera post-effects, so they ignore zoom. The
+ * Camera flash/fade are camera post-effects, so they ignore zoom (the white
+ * ones drawn on the shared curve, `white-flash.ts`). The
  * stripe wipe draws in world space across `camera.worldView` (screen-space
  * objects would be rescaled by the canvas-follow zoom).
  */
@@ -52,31 +56,44 @@ export class CutsceneDirector {
         return new Promise(resolve => this.scene.time.delayedCall(ms, resolve));
     }
 
-    /** One or more white screen flashes (PMD "something happened" beat). */
+    /**
+     * One or more white screen flashes (PMD "something happened" beat): the
+     * game's one white flash (`white-flash.ts`, `BALANCE.whiteFlash`), which
+     * shapes `durationMs` into a capped, eased flash with a longer fade.
+     * Under reduced motion each flash is the faint wash instead, on the same
+     * timing and with the same sound. Flashes start at least a third of a
+     * second apart whatever `gapMs` asks (WCAG 2.3.1). Resolves when the
+     * last one has faded.
+     */
     async flashWhite(times = 1, durationMs = 180, gapMs = 160): Promise<void> {
+        const shape = whiteFlashShape(durationMs, prefersReducedMotion());
         for (let i = 0; i < times; i++) {
             this.sfx.onFlash?.();
-            this.scene.cameras.main.flash(durationMs, 255, 255, 255, true);
-            await this.wait(durationMs + (i < times - 1 ? gapMs : 0));
+            playWhiteFlash(this.scene.cameras.main, shape);
+            await this.wait(i < times - 1 ? flashOnsetSpacingMs(shape, gapMs) : shape.totalMs);
         }
     }
 
     /**
-     * Fade the screen out to solid white. Resolves when fully white, or when
-     * a fade-in takes the camera's one fade effect over (`fadeCameraOut`).
+     * Fade the screen out to solid white, on the shared eased curve (it
+     * still ends fully white: the Keeper arrivals swap sprites under it).
+     * Resolves when fully white, or when a fade-in takes the camera's one
+     * fade effect over (`fadeCameraOut`).
      */
     fadeToWhite(ms = 600): Promise<void> {
-        return fadeCameraOut(this.scene.cameras.main, ms, CAMERA_FADE_EVENTS, 'white');
+        const camera = this.scene.cameras.main;
+        const white = fadeCameraOut(camera, ms, CAMERA_FADE_EVENTS, 'white');
+        softenWhiteFade(camera);
+        return white;
     }
 
-    /** Fade back in from white. Resolves when fully visible. */
+    /** Fade back in from white, on the same curve. Resolves when fully visible. */
     fadeFromWhite(ms = 600): Promise<void> {
         return new Promise(resolve => {
-            this.scene.cameras.main.fadeIn(ms, 255, 255, 255);
-            this.scene.cameras.main.once(
-                Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE,
-                () => resolve(),
-            );
+            const camera = this.scene.cameras.main;
+            camera.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => resolve());
+            camera.fadeIn(ms, 255, 255, 255);
+            softenWhiteFade(camera);
         });
     }
 
