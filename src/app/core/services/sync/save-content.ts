@@ -15,6 +15,8 @@
  */
 import { canonicalJson } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { playtimeRecordOf, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * The blob's canonical form with `savedAt` removed, or null when it cannot be
@@ -39,6 +41,57 @@ export function saveContentJson(blob: PmdSaveBlob): string | null {
 export function sameSaveContent(a: PmdSaveBlob, b: PmdSaveBlob): boolean {
     const left = saveContentJson(a);
     return left !== null && left === saveContentJson(b);
+}
+
+/** The town-records doc that carries the save's records (`SaveService`'s one document id). */
+const TOWN_RECORDS_DOC_ID = 'main';
+
+/**
+ * The blob's opaque `townRecords` as a list of docs: `buildSaveBlob` sends an
+ * array, and `importSyncExtra` also takes a single doc.
+ */
+function townRecordDocs(raw: unknown): unknown[] {
+    if (raw === undefined || raw === null) return [];
+    return Array.isArray(raw) ? raw : [raw];
+}
+
+/**
+ * The blob's play-time record (#5150), read defensively (`playtimeRecordOf`):
+ * `townRecords` is `z.unknown()` in the contract. Empty when the blob carries
+ * no town records, or none with play time.
+ */
+export function blobPlaytime(blob: PmdSaveBlob): PmdPlaytimeRecord {
+    const main = townRecordDocs(blob.townRecords).find(doc => isRecord(doc) && doc['id'] === TOWN_RECORDS_DOC_ID);
+    return playtimeRecordOf(isRecord(main) ? main['playtime'] : undefined);
+}
+
+/**
+ * The blob with every town-records doc's `playtime` taken out, and that doc's
+ * `updatedAt` with it: a play-time write stamps the doc, so two copies apart
+ * only in play time are apart in that stamp too, and the stamp says nothing
+ * about the save on its own.
+ */
+function withoutPlaytime(blob: PmdSaveBlob): PmdSaveBlob {
+    if (blob.townRecords === undefined || blob.townRecords === null) return blob;
+    const strip = (doc: unknown): unknown => {
+        if (!isRecord(doc)) return doc;
+        const { playtime: _playtime, updatedAt: _updatedAt, ...rest } = doc;
+        return rest;
+    };
+    const docs = blob.townRecords;
+    return { ...blob, townRecords: Array.isArray(docs) ? docs.map(strip) : strip(docs) };
+}
+
+/**
+ * True when two snapshots hold the same save apart from play time (#5150).
+ * Play time is merged, never chosen between (`mergePlaytime`), so two copies
+ * apart only there leave the player nothing to decide: the reconcile merges
+ * and pushes instead of asking. Only for that one decision —
+ * `saveContentHash` keeps play time in, so a change to it alone is still
+ * sent by the next boot's in-sync check.
+ */
+export function sameSaveIgnoringPlaytime(a: PmdSaveBlob, b: PmdSaveBlob): boolean {
+    return sameSaveContent(withoutPlaytime(a), withoutPlaytime(b));
 }
 
 /**

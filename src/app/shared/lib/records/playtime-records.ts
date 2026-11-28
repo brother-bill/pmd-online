@@ -121,6 +121,13 @@ export function mergePlaytime(a: PmdPlaytimeRecord, b: PmdPlaytimeRecord): PmdPl
     return canonical([...merged]);
 }
 
+/** True when two records hold the same devices at the same seconds, whatever order their keys are in. */
+export function samePlaytime(a: PmdPlaytimeRecord, b: PmdPlaytimeRecord): boolean {
+    const ids = Object.keys(a.devices);
+    if (ids.length !== Object.keys(b.devices).length) return false;
+    return ids.every(id => Object.hasOwn(b.devices, id) && b.devices[id] === a.devices[id]);
+}
+
 /** All the play the record knows of, in whole seconds. */
 export function totalPlaytimeSeconds(record: PmdPlaytimeRecord): number {
     let total = 0;

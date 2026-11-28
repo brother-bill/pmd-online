@@ -1,15 +1,13 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject, concat, defer, map, of } from 'rxjs';
 import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import type { PmdProgress } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
 import { recordShopSale, shopSalesRecordOf, soldThrough } from '../../../features/town/services/shop-sales';
 import { ShopRefreshService } from '../../../features/town/services/shop-refresh.service';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import { writeSaveOwner } from './save-owner';
+import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
 
 /**
  * The M-A regression suite (doc 21 §3.6). `buildSaveBlob()` ends with
@@ -21,127 +19,6 @@ import { writeSaveOwner } from './save-owner';
  */
 
 type Row = Record<string, unknown>;
-
-/** Enough of RxCollection for SaveService: find/findOne/insert/upsert + doc ops. */
-class FakeCollection {
-    private readonly rows = new Map<string, Row>();
-    /** Every write, synchronously — what RxDB's live queries (`$`) hear. */
-    private readonly written = new Subject<void>();
-
-    constructor(private readonly primaryKey: string) {}
-
-    private wrap(row: Row) {
-        return {
-            ...row,
-            toJSON: () => ({ ...row }),
-            remove: () => {
-                this.rows.delete(String(row[this.primaryKey]));
-                this.written.next();
-                return Promise.resolve();
-            },
-            incrementalPatch: (patch: Row) => {
-                Object.assign(row, patch);
-                this.written.next();
-                return Promise.resolve();
-            },
-        };
-    }
-
-    find() {
-        return { exec: () => Promise.resolve([...this.rows.values()].map(r => this.wrap(r))) };
-    }
-
-    findOne(id: string) {
-        const read = () => {
-            const row = this.rows.get(id);
-            return row ? this.wrap(row) : null;
-        };
-        return {
-            exec: () => Promise.resolve(read()),
-            $: defer(() => concat(of(read()), this.written.pipe(map(read)))),
-        };
-    }
-
-    insert(doc: Row) {
-        this.rows.set(String(doc[this.primaryKey]), { ...doc });
-        this.written.next();
-        return Promise.resolve(this.wrap(doc));
-    }
-
-    upsert(doc: Row) {
-        this.rows.set(String(doc[this.primaryKey]), { ...doc });
-        this.written.next();
-        return Promise.resolve(this.wrap(doc));
-    }
-
-    get size() {
-        return this.rows.size;
-    }
-}
-
-class FakeDatabaseService {
-    // Use the real ownership primitive, initialized exactly like the service.
-    private readonly saveEpoch = signal(0);
-    private saveOperations: Promise<unknown> = Promise.resolve();
-    get saveGeneration(): number { return this.saveEpoch(); }
-    readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
-    readonly replaceSave = DatabaseService.prototype.replaceSave;
-    readonly saveSettled = DatabaseService.prototype.saveSettled;
-    readonly clearRunState = DatabaseService.prototype.clearRunState;
-    readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
-    readonly ready = Promise.resolve();
-
-    readonly store: Record<string, FakeCollection> = {
-        pmdProfile: new FakeCollection('id'),
-        pmdRunState: new FakeCollection('id'),
-        pmdPendingGrants: new FakeCollection('id'),
-        pmdRoster: new FakeCollection('id'),
-        pmdBag: new FakeCollection('itemId'),
-        pmdStorage: new FakeCollection('itemId'),
-        pmdMissions: new FakeCollection('id'),
-        pmdProgress: new FakeCollection('id'),
-        // A restore drops the in-flight transfer ledger: its rows describe
-        // the save being replaced (doc 22 §5.4).
-        pmdFurnitureTransfers: new FakeCollection('id'),
-        // The trade ledger (doc 54 §4.1) is local-only and a restore keeps
-        // it: its rows are promises to another player, not facts about the
-        // save being replaced.
-        pmdTrades: new FakeCollection('id'),
-    };
-
-    /**
-     * Read by every restore, registered or not: the home tier sets home
-     * storage's limit, which `importBlob`'s closing rebalance is held to
-     * (doc 57). Only `collections()` sees it, so `optionalCollection` still
-     * answers null until a test registers the extra.
-     */
-    private readonly homeFallback = new FakeCollection('id');
-
-    /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
-    readonly extras: Record<string, FakeCollection> = {};
-
-    /** An extra a test registered stands in for the store's copy, as in `optionalCollection`. */
-    collections() {
-        return Promise.resolve({ pmdHome: this.homeFallback, ...this.store, ...this.extras });
-    }
-
-    optionalCollection(name: string) {
-        return Promise.resolve(this.extras[name] ?? this.store[name] ?? null);
-    }
-
-    async getProgress(): Promise<PmdProgress> {
-        const existing = await this.store['pmdProgress'].findOne('main').exec();
-        if (existing) return existing.toJSON() as unknown as PmdProgress;
-        const fresh: PmdProgress = {
-            id: 'main',
-            highestUnlockedIndex: 1,
-            clearedIds: [],
-            updatedAt: '2026-09-10T00:00:00.000Z',
-        };
-        await this.store['pmdProgress'].insert(fresh as unknown as Row);
-        return fresh;
-    }
-}
 
 describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
     let db: FakeDatabaseService;
@@ -339,7 +216,7 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         // the keys are simply not applied (offline-safe, doc 21 §6).
         await expect(
             save.importBlob({ ...blob, home: [{ id: 'main' }], townRecords: [{ id: 'dojo' }] }),
-        ).resolves.toBe(0);
+        ).resolves.toEqual({ recipesKept: 0, playtimeRaised: false });
     });
 
     it('round-trips home and townRecords once their collections exist', async () => {
@@ -531,7 +408,7 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         it('replaces them whole on a plain importBlob (dev tools, a parked save coming back)', async () => {
             const fromA = await deviceAPush();
 
-            await expect(save.importBlob(fromA)).resolves.toBe(0);
+            await expect(save.importBlob(fromA)).resolves.toEqual({ recipesKept: 0, playtimeRaised: false });
 
             expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
         });
