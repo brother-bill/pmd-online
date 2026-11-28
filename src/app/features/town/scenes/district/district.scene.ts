@@ -3594,6 +3594,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.releaseHubMenuGate = undefined;
         this.releaseOwnCardOpener?.();
         this.releaseOwnCardOpener = undefined;
+        // A story scene cut short by leaving (a party's run start followed
+        // mid-line) ends as nobody's visit, so its own cleanup skips the
+        // presence bit. Left at 1, it rode into the dungeon: the floor host
+        // exempts an "in a scene" member from the turn clock, and a boss
+        // floor holds its fight for them (owner report 2026-11-28).
+        if (this.cutsceneActive) this.session.updateLocalStatus({ inCutscene: 0 });
         this.cutsceneActive = false;
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;

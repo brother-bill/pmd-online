@@ -98,6 +98,17 @@ import type { ItemGrantService } from '../../../core/services/grant/item-grant.s
 import type { LoggerService } from '../../../core/services/logger/logger.service';
 import type { MusicService } from '../../../core/services/music/music.service';
 import type { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
+import type { PartySceneWaitService } from '../../multiplayer/services/party-scene-wait.service';
+import {
+    bossSceneId,
+    scenePhaseCheck,
+    sceneVerdict,
+    sceneWaitNotice,
+    type FloorSceneState,
+    type ScenePhase,
+    type SceneWaitKind,
+} from '../../multiplayer/lib/scene-sync';
+import { mplog } from '../../multiplayer/lib/mp-debug';
 import type { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../multiplayer/services/party-vote.service';
 import type { PartyVoteService } from '../../multiplayer/services/party-vote.service';
@@ -162,6 +173,8 @@ export interface BossFloorHost {
     readonly testApi: TestApiHooks;
     readonly crashReports: CrashReportService;
     readonly logger: LoggerService;
+    /** "Waiting for <name> to finish the scene" (`scene-sync.ts`); absent on a stand-in host. */
+    readonly sceneWait?: PartySceneWaitService;
 
     // ─── The floor, as the scene holds it now ───
     readonly turnEngine: TurnEngine | undefined;
@@ -226,6 +239,8 @@ export interface BossFloorHost {
     raiseDungeonMoment(kind: StoryMomentKind): Promise<DueStoryBeat | null>;
     setGraypatch(on: boolean): void;
     healGraypatch(ms: number): Promise<void>;
+    /** A waiting party scene's Return to town: Rest, and home (`PartySceneWaitService`). */
+    leaveSceneToTown?(): void;
 }
 
 /** A boss scene's hold on the camera — `BossFloor.bossScene`. */
@@ -306,8 +321,215 @@ export class BossFloor {
     /** The first encounter was passed without a fight: no boss drop, no recruit. */
     bossPassedWithoutFight = false;
     private bossEncounterState: BossEncounterState | null = null;
+    /**
+     * Where OUR presentation of the party's scene is (`scene-sync.ts`):
+     * null with no scene open on this floor. The floor host orders its own
+     * moves on the stream; a guest only records them, and enters `battle`
+     * and `outro` when the host's stream has.
+     */
+    private scenePhase: ScenePhase | null = null;
+    /** Dialogue batches we closed in this phase; ordered as the host's `step`. */
+    private sceneStep = 0;
+    /** The guest went on without an ordered scene: an older host. No phase checks then. */
+    private legacyScene = false;
+    /** When our phase was first seen ahead of the host's (`scenePhaseCheck`). */
+    private sceneAheadSince: number | null = null;
+    /** The one resync an ahead phase gets per scene. */
+    private sceneAheadResynced = false;
+    /** The phase check's poll while a scene is open. */
+    private sceneWatch: Phaser.Time.TimerEvent | null = null;
 
     constructor(private readonly host: BossFloorHost) {}
+
+    // ─── The party's scene, ordered by the floor host (scene-sync.ts) ───
+
+    private sceneId(): string {
+        return bossSceneId(this.host.dungeonTurnStore.floorNumber());
+    }
+
+    /**
+     * Our own stream is the authority: solo, a floor nobody else syncs, or
+     * the floor host. Read live, so a host who left hands the scene over
+     * with the floor (election and handover are the floor sync's).
+     */
+    private leadsScene(): boolean {
+        const session = this.host.session;
+        const sync = this.host.floorSync;
+        return !session.isActive() || !sync.isSyncing() || sync.isHosting();
+    }
+
+    private sharedScene(): FloorSceneState | null {
+        return this.host.session.isActive() ? this.host.floorSync.scene() : null;
+    }
+
+    /** Enter a phase here and, as the authority, order it for the party. */
+    private enterScenePhase(phase: ScenePhase): void {
+        if (this.scenePhase === null) {
+            this.legacyScene = false;
+            this.sceneAheadSince = null;
+            this.sceneAheadResynced = false;
+            this.startSceneWatch();
+        }
+        this.scenePhase = phase;
+        this.sceneStep = 0;
+        if (this.leadsScene()) this.host.floorSync.hostAnnounceScenePhase(this.sceneId(), phase, 0);
+        if (phase === 'done') this.stopSceneWatch();
+    }
+
+    /** We closed a dialogue batch: the host orders it as the phase's next step. */
+    private announceSceneStep(): void {
+        if (this.scenePhase === null) return;
+        this.sceneStep++;
+        if (this.leadsScene()) {
+            this.host.floorSync.hostAnnounceScenePhase(this.sceneId(), this.scenePhase, this.sceneStep);
+        }
+    }
+
+    /**
+     * May this client END the fight (the engine's annihilation gate)? The
+     * host may; a guest only once the host's stream has ordered the outro.
+     * No ordered scene at all is an older host, which never says: the guest
+     * then ends its fight as it always did.
+     */
+    mayEndFight(): boolean {
+        if (this.leadsScene()) return true;
+        const shared = this.sharedScene();
+        if (!shared) return true;
+        return sceneVerdict({ sceneId: this.sceneId(), want: 'outro', shared, leading: false }) !== 'wait';
+    }
+
+    /** The host's stream moved the scene (`FloorSyncService.onScenePhase`). */
+    onSharedScene(scene: FloorSceneState): void {
+        if (scene.sceneId !== this.sceneId()) return;
+        // A fight our board already emptied for is over once the host says so.
+        if (scene.phase === 'outro' || scene.phase === 'done') this.host.turnEngine?.recheckAnnihilation();
+    }
+
+    private startSceneWatch(): void {
+        this.stopSceneWatch();
+        this.sceneWatch = this.host.stage.time?.addEvent({
+            delay: BALANCE.partySceneWait.pollMs,
+            loop: true,
+            callback: () => this.checkScenePhase(),
+        }) ?? null;
+    }
+
+    private stopSceneWatch(): void {
+        this.sceneWatch?.remove(false);
+        this.sceneWatch = null;
+    }
+
+    /**
+     * The phase check every client runs while a scene is open. A guest in a
+     * phase the host never ordered (`ahead`) for longer than a delivery's
+     * grace resyncs from the host's snapshot instead of carrying on; and an
+     * engine whose board emptied before the gate opened ends its fight the
+     * moment it may (the host left and we lead now, or the outro arrived).
+     */
+    checkScenePhase(now = Date.now()): void {
+        const local = this.scenePhase;
+        if (local === null) return;
+        const leading = this.leadsScene();
+        if (!this.legacyScene) {
+            const check = scenePhaseCheck(local, this.sceneId(), this.sharedScene(), leading);
+            if (check !== 'ahead') {
+                this.sceneAheadSince = null;
+            } else {
+                this.sceneAheadSince ??= now;
+                if (!this.sceneAheadResynced && now - this.sceneAheadSince >= BALANCE.partySceneWait.aheadGraceMs) {
+                    this.sceneAheadResynced = true;
+                    mplog('resync', `scene ${this.sceneId()}: ${local} is ahead of the host's ${this.sharedScene()?.phase ?? 'nothing'} — resync`);
+                    void this.host.floorSync.resync();
+                }
+            }
+        }
+        if (local === 'battle' && this.mayEndFight()) this.host.turnEngine?.recheckAnnihilation();
+    }
+
+    /** The floor host's display name, or '' when nobody has told us one. */
+    private sceneHostName(): string {
+        const hostId = this.host.floorSync.currentHostId();
+        return this.host.session.peers().find(peer => peer.peerId === hostId)?.name ?? '';
+    }
+
+    /** Show the waiting notice for `owner`, past its bound with Return to town. */
+    private showSceneWait(owner: object, kind: SceneWaitKind, names: string[], linkDown: boolean, elapsedMs: number): void {
+        this.host.sceneWait?.show(
+            owner,
+            sceneWaitNotice({ kind, names, linkDown, elapsedMs }, BALANCE.partySceneWait),
+            () => this.host.leaveSceneToTown?.(),
+        );
+    }
+
+    /**
+     * A guest at a phase gate: hold until the host's stream has reached
+     * `want`, saying who we wait for the whole time. Ends early when we
+     * come to lead (the host left), when the floor goes away, or when no
+     * scene was ever ordered (an older host). The awaited host's link going
+     * down is said out loud; when it comes back, the floor resyncs from its
+     * snapshot once, which is the reconnect path. A wait past its bound
+     * offers Return to town and keeps waiting.
+     */
+    private async waitForSceneGate(want: ScenePhase, active: () => boolean): Promise<void> {
+        const owner = {};
+        const started = Date.now();
+        let resynced = false;
+        let linkWasDown = false;
+        try {
+            for (;;) {
+                if (!active()) return;
+                const shared = this.sharedScene();
+                const verdict = sceneVerdict({ sceneId: this.sceneId(), want, shared, leading: this.leadsScene() });
+                if (verdict !== 'wait') {
+                    mplog('host', `scene ${this.sceneId()}: ${want} (${verdict}) after ${Date.now() - started}ms`);
+                    return;
+                }
+                const elapsed = Date.now() - started;
+                if (!shared && !this.host.floorSync.partySpeaksScene()) {
+                    // A member's build predates the ordered scene: the host
+                    // orders nothing, so there is nothing to wait for.
+                    this.legacyScene = true;
+                    mplog('host', `scene ${this.sceneId()}: a member's build predates the ordered scene — going on unordered`);
+                    return;
+                }
+                if (!shared && elapsed >= BALANCE.partySceneWait.legacyHostMs) {
+                    // Nothing ordered at all: a host from before the ordered scene.
+                    this.legacyScene = true;
+                    mplog('host', `scene ${this.sceneId()}: no host order in ${elapsed}ms — going on unordered`);
+                    return;
+                }
+                const hostId = this.host.floorSync.currentHostId();
+                const linkDown = !!hostId && !this.host.session.peers().some(peer => peer.peerId === hostId);
+                if (linkWasDown && !linkDown && !resynced) {
+                    resynced = true;
+                    mplog('resync', `scene ${this.sceneId()}: the host's link is back — resync`);
+                    void this.host.floorSync.resync();
+                }
+                linkWasDown ||= linkDown;
+                if (!resynced && elapsed >= BALANCE.partySceneWait.resyncAfterMs) {
+                    resynced = true;
+                    void this.host.floorSync.resync();
+                }
+                const name = this.sceneHostName();
+                this.showSceneWait(owner, 'host', name ? [name] : [], linkDown, elapsed);
+                await new Promise<void>(resolve => setTimeout(resolve, BALANCE.partySceneWait.pollMs));
+            }
+        } finally {
+            this.host.sceneWait?.clear(owner);
+        }
+    }
+
+    /** Read-only view of the party scene, for `__pmdTestApi.partyScene()`. */
+    sceneSnapshot(): { sceneId: string; local: ScenePhase | null; step: number; shared: FloorSceneState | null; leading: boolean; legacy: boolean } {
+        return {
+            sceneId: this.sceneId(),
+            local: this.scenePhase,
+            step: this.sceneStep,
+            shared: this.sharedScene(),
+            leading: this.leadsScene(),
+            legacy: this.legacyScene,
+        };
+    }
 
     /**
      * Run start (`onPreload`): decide the visit — not awaited, only the boss
@@ -366,6 +588,8 @@ export class BossFloor {
 
     /** Scene shutdown, second half: drop the camera hold and the floor's measurements. */
     shutdown(): void {
+        this.stopSceneWatch();
+        this.scenePhase = null;
         if (this.bossScene) {
             this.bossScene.camera.destroy();
             this.host.stage.events.off('update', this.bossScene.step);
@@ -407,6 +631,9 @@ export class BossFloor {
         this.host.run.enterBossFloor();
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
+        // A new arena is a new scene: nothing of the last one's phase carries.
+        this.stopSceneWatch();
+        this.scenePhase = null;
         this.host.bossCarry = null;
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
         this.host.cleanupTurnSystem(true);
@@ -870,6 +1097,8 @@ export class BossFloor {
                 this.measureBossSceneBoxSoon();
                 const result = await this.host.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
                 if (!isActive()) throw new PartyVoteCancelledError();
+                // A closed batch is the scene's next step, which the host orders.
+                this.announceSceneStep();
                 return result;
             },
             spawnLoneBoss: async pos => {
@@ -1266,6 +1495,9 @@ export class BossFloor {
         this.host.bossIntroActive = true;
         ctx.player.turnLocked = true;
         this.host.refreshLeaderSwitchLock();
+        // The party's scene opens: the host orders it, a guest plays its own
+        // copy of the lines at its own pace (scene-sync.ts).
+        this.enterScenePhase('intro');
         try {
             await this.host.preloadCutscenePortraits([
                 ctx.playerDexNo,
@@ -1315,17 +1547,37 @@ export class BossFloor {
                 if (!active()) return;
                 await this.closeBossScene();
                 if (!active()) return;
+                // The party agreed by vote: no fight, the scene is over.
+                this.enterScenePhase('done');
                 await this.commitBossPass(() => active());
                 return;
             }
             if (this.bossEncounterState) this.bossEncounterState.outcome = 'fight';
-            // Screen is white: only the registry's combatants survive.
-            const bosses = await this.spawnBosses();
-            if (!active()) { discard(bosses); return; }
+            // A guest who read faster than the host does NOT start the fight
+            // (owner report 2026-11-28: it built its own, and was handed the
+            // outro while the host was still in it). It is done reading, so
+            // it says so to the party, and holds on the white until the
+            // host's stream says the fight is on, with a notice saying why.
+            if (!this.leadsScene()) {
+                this.host.session.updateLocalStatus({ inCutscene: 0 });
+                await this.waitForSceneGate('battle', active);
+                if (!active()) return;
+            }
+            // Screen is white: only the registry's combatants survive. A
+            // guest who got here late skips the ones the host's stream has
+            // already seen fall, so both boards hold the same actors.
+            const fallen = new Set(this.leadsScene() ? [] : this.host.floorSync.sharedEnemyRoster()?.defeated ?? []);
+            const spawned = await this.spawnBosses();
+            if (!active()) { discard(spawned); return; }
+            discard(spawned.filter(boss => fallen.has(boss.id)));
+            const bosses = spawned.filter(boss => !fallen.has(boss.id));
             this.host.enemies = bosses;
             engine.setEnemies(bosses);
             this.host.seedFloorSyncEnemies();
             this.armBossScript(enemyPool, spawnOptions);
+            // The host's swarm is on the board (and seeded, so a guest's
+            // snapshot carries it): the fight is on, for the whole party.
+            this.enterScenePhase('battle');
             await ctx.director.fadeFromWhite(700);
             if (!active()) return;
             this.host.session.updateLocalStatus({ inCutscene: 0 });
@@ -1447,21 +1699,56 @@ export class BossFloor {
             .some(peer => peer.inCutscene === 1);
     }
 
+    /** Who on this floor is still reading the boss scene, by display name. */
+    private bossReaderNames(): string[] {
+        return this.host.session
+            .peersOnFloor(this.host.dungeonTurnStore.floorNumber())
+            .filter(peer => peer.inCutscene === 1)
+            .map(peer => peer.name ?? '')
+            .filter(name => name.length > 0);
+    }
+
     /**
-     * Dialogue has no network checkpoints. Early finishers hold their engine
-     * before run(): no input, automatic pass or enemy phase until the readers
-     * on this floor finish. Disconnects disappear from presence naturally.
+     * Whoever finished first holds its engine before run(): no input,
+     * automatic pass or enemy phase until the readers on this floor finish.
+     * Disconnects disappear from presence naturally. The hold is visible
+     * ("Waiting for <name> to finish the scene") and bounded
+     * (`BALANCE.partySceneWait.readerHoldMs`): after it the fight starts,
+     * and the round's turn clock speaks for a reader who never came back.
+     *
+     * The engine asks for its first turn while our own intro may still be
+     * on screen. We are one of the readers then, not someone waiting on
+     * them: no notice over our own lines, and the bound counts from the
+     * moment our own part of the scene is over.
      */
     waitForBossReaders(): Promise<void> {
         if (!this.bossReadersActive()) return Promise.resolve();
+        const owner = {};
+        let started: number | null = null;
         return new Promise(resolve => {
             const finish = () => {
                 this.host.stage.events.off('update', check);
                 this.host.stage.events.off(Phaser.Scenes.Events.SHUTDOWN, finish);
+                this.host.sceneWait?.clear(owner);
                 resolve();
             };
             const check = () => {
-                if (!this.bossReadersActive()) finish();
+                if (!this.bossReadersActive()) {
+                    finish();
+                    return;
+                }
+                if (this.scenePhase === 'intro' || this.scenePhase === 'outro') {
+                    started = null;
+                    this.host.sceneWait?.clear(owner);
+                    return;
+                }
+                started ??= Date.now();
+                const elapsed = Date.now() - started;
+                if (elapsed >= BALANCE.partySceneWait.readerHoldMs) {
+                    finish();
+                    return;
+                }
+                this.showSceneWait(owner, 'readers', this.bossReaderNames(), false, elapsed);
             };
             this.host.stage.events.on('update', check);
             this.host.stage.events.once(Phaser.Scenes.Events.SHUTDOWN, finish);
@@ -1471,8 +1758,14 @@ export class BossFloor {
 
     /** Post-victory cutscene, run inside the engine's annihilation hook. */
     async runBossOutroCinematic(): Promise<void> {
+        // The guardian fell: the host orders the outro for the party. A
+        // guest only gets here once that order arrived (`mayEndFight`).
+        this.enterScenePhase('outro');
         const ctx = await this.buildBossCutsceneCtx();
-        if (!ctx) return;
+        if (!ctx) {
+            this.enterScenePhase('done');
+            return;
+        }
         const gridFrom = { ...ctx.player.currentGridPosition };
         this.host.session.updateLocalStatus({ inCutscene: 1 });
         this.host.cutsceneActive = true;
@@ -1514,6 +1807,7 @@ export class BossFloor {
             this.host.cutsceneActive = false;
             this.host.refreshLeaderSwitchLock();
             this.host.resyncPlayerGrid(gridFrom);
+            this.enterScenePhase('done');
         }
     }
 
@@ -1832,6 +2126,12 @@ export class BossFloor {
      * before rebuilding the next floor.
      */
     async handlePitBossVictory(): Promise<'continue'> {
+        // The trial is over for the party: the host orders it like an outro
+        // (a guest's gate opens on it), and the descent ends the scene.
+        if (this.scenePhase !== null) {
+            this.enterScenePhase('outro');
+            this.enterScenePhase('done');
+        }
         const def = this.host.run.dungeon();
         const trial = Math.floor(this.host.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
         if (def) {

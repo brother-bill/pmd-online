@@ -344,7 +344,7 @@ const MISSION_BOARD_FEET = 54 / 72;
 const MISSION_BOARD_PX = 40;
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
-type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable';
+type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
 
 /** A road's live state this visit — the parts the base class does not own. */
 interface RoadState {
@@ -4339,6 +4339,12 @@ export class HubWorldScene extends DistrictScene {
          */
         inProgress = false,
     ): Promise<FollowBlock | null> {
+        // A run this session walked out of (cleared, rested, gave up) is
+        // never followed back into (owner report 2026-11-28: a guest who
+        // left after Bidoof's outro was put back into a frozen copy of the
+        // fight). Leaving takes a member to town, and the party's next run
+        // is a new seed. Not a sit-out to explain: the player chose it.
+        if (this.run.leftThisSession(payload.dungeonId, payload.runSeed)) return 'left-run';
         const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and

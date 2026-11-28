@@ -17,7 +17,7 @@ import { join } from 'node:path';
  *    are pinned separately, never merged.
  * 3. The presence payload carries its flat numeric flags — the `fs` pose
  *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) with a
- *    0 default, and the `dsv` seal capability at 1 — and the public PeerPresence mirrors each as optional so an
+ *    0 default, the `dsv` seal capability and the `ssv` party-scene capability at 1 — and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
  * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
@@ -89,6 +89,12 @@ const PROTOCOL_KINDS = [
     // client, so nothing about the COUNT travels — only the host's verdict
     // that the run ends now, ordered once so the party collapses together.
     'windEjected',
+    // The party's story scene (owner report 2026-11-28, scene-sync.ts): one
+    // host-only event. Each client still plays a boss scene locally; only
+    // the floor host moves its PHASE (intro, battle, outro, done), so a
+    // guest who skipped the lines never starts a fight, or an outro, the
+    // host is not in. It is in the state hash, so a missed one heals.
+    'scenePhase',
     // Stairs wait (2026-09-22): one intent and one event. A player parked on
     // the stairs is off the combat grid on every client already, but shared
     // state still counted them as a live round participant — so the teammate
@@ -164,9 +170,9 @@ const TRADE_KINDS = [
  * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
  * (see `PeerPresence`). Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1]] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1]] as const;
 /** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
-const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv']);
+const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv']);
 
 /** The `kind: '…'` literals between two markers of a source file. */
 function kindsBetween(source: string, from: string, to: string): string[] {

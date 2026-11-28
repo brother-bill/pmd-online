@@ -4444,6 +4444,13 @@
                 "body": "Tu partida y la de tu grupo dejaron de coincidir en este piso, y no se pudo reparar automáticamente. Volver a unirse recarga el juego y te reconecta con tu grupo, en el piso donde estén.",
                 "rejoin": "Volver a unirse",
                 "not-now": "Ahora no"
+            },
+            "scene-wait": {
+                "host": "Esperando a que {{names}} termine la escena…",
+                "readers": "Esperando a que {{names}} termine la escena…",
+                "link": "Se perdió la conexión con {{names}}. Reconectando…",
+                "leave": "Volver al pueblo",
+                "someone": "un compañero"
             }
         },
         "settings": {
