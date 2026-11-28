@@ -4474,6 +4474,60 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Dev tools → Dungeon → "Defeat every enemy on this floor" (R79: a
+     * legendary the leader is too low to beat). Unlike `debugClearEnemies`
+     * this is the PLAY path: each enemy faints through `defeatEntity`,
+     * credited to the leader, so the log line, EXP, the recruit roll, the
+     * Collector drop and the boss annihilation check (and its outro) run
+     * as they would for a blow that landed. `ENTITY_DEFEATED` goes out
+     * first, as a landed blow sends it, so a floor host's kills reach
+     * every guest as ordinary ordered `enemyDefeated`s.
+     *
+     * The calm Kecleon shopkeeper is spared: he is no one's opponent until
+     * the shop turns hostile, and in play only an attack makes him one.
+     *
+     * The caller asks only on the leader's open prompt (`devAction`), and
+     * the prompt is held for the whole sequence so a key pressed while the
+     * faints play cannot slip an action in between them. A puppet does
+     * nothing: a guest's kill of a host-owned enemy is a desync of its own.
+     * Returns how many fell.
+     */
+    async debugDefeatAllEnemies(): Promise<number> {
+        if (this.isPuppet() || !this.running) return 0;
+        const killer = this.playerAdapter;
+        const targets = this.debugDefeatTargets();
+        const release = this.playerAdapter.holdPrompt();
+        let felled = 0;
+        try {
+            for (const enemy of targets) {
+                // A boss falling ends the run; a recruit or a dead-sweep may
+                // already have taken this one off the board.
+                if (!this.running) break;
+                if (!this.enemies.includes(enemy)) continue;
+                enemy.stats.hp = 0;
+                this.addMessage(FAINTED, { name: who(enemy) });
+                EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: killer.id });
+                await this.defeatEntity(enemy, killer);
+                felled++;
+            }
+        } finally {
+            release?.();
+            if (this.running) this.store.syncEntities(this.snapshotEntities());
+        }
+        return felled;
+    }
+
+    /**
+     * What `debugDefeatAllEnemies` would fell: every enemy but the calm
+     * shopkeeper, and nothing once the engine has stopped (a cleared boss
+     * room, a floor on its way out).
+     */
+    debugDefeatTargets(): DungeonEntity[] {
+        if (!this.running) return [];
+        return this.enemies.filter(enemy => !isCalmShopkeeper(enemy));
+    }
+
+    /**
      * Stand one wild Pokémon on `pos` (`__pmdTestApi.stageEnemy`): the
      * combat probe's "both players beside one enemy" (doc 55 §6.1), which a
      * walk cannot set up reliably while the enemy's own AI keeps moving it.

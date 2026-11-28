@@ -17191,7 +17191,8 @@
             "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
             "nextFloor": "Next floor",
             "bossFloor": "Boss floor",
-            "generator": "Dungeon generator"
+            "generator": "Dungeon generator",
+            "defeatAll": "Defeat every enemy on this floor"
         },
         "toggle": {
             "tileGrid": "Tile grid",
@@ -17230,7 +17231,10 @@
             "gate": "Dev tools are closed.",
             "not-in-dungeon": "Only on a dungeon floor.",
             "no-run": "No run is active.",
-            "boss-floor": "Already on the boss floor."
+            "boss-floor": "Already on the boss floor.",
+            "party-guest": "Only the party's host can do that: the host's game owns the enemies.",
+            "not-your-turn": "Wait for your turn, then try again.",
+            "no-enemies": "No enemies are left on this floor."
         },
         "furniture3d": {
             "group": "Furniture in 3D",

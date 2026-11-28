@@ -285,6 +285,26 @@ describe('the Dev tools hub: its switches', () => {
         fixture.detectChanges();
         expect(el.querySelector('.debug-status')?.textContent).toContain('devTools.refusal.not-in-dungeon');
     });
+
+    it('Defeat every enemy presses the live floor and closes the hub so the faints play (R79)', async () => {
+        const devAction = vi.fn(() => null);
+        const { fixture, el, button } = await openMenu(true, { devAction });
+        button('devTools.dungeon.defeatAll')!.click();
+        fixture.detectChanges();
+        expect(devAction).toHaveBeenCalledWith('defeatAll');
+        expect(el.querySelector('.debug-panel')).toBeNull();
+    });
+
+    it.each(['party-guest', 'not-your-turn', 'no-enemies'] as const)(
+        'Defeat every enemy refused (%s) says why and keeps the hub open',
+        async refusal => {
+            const { fixture, el, button } = await openMenu(true, { devAction: () => refusal });
+            button('devTools.dungeon.defeatAll')!.click();
+            fixture.detectChanges();
+            expect(el.querySelector('.debug-status')?.textContent).toContain(`devTools.refusal.${refusal}`);
+            expect(el.querySelector('.debug-panel')).not.toBeNull();
+        },
+    );
 });
 
 describe('the Dev tools hub: the zone browser gate', () => {
