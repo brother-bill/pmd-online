@@ -3,7 +3,7 @@ import { expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
 import { localSignalling } from '../helpers/nostr-relay';
-import { recordPeerConnections, test, useTurnRelay, type TurnRelay } from '../helpers/turn-relay';
+import { recordPeerConnections, selectedPairs, test, useTurnRelay, type TurnRelay } from '../helpers/turn-relay';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import EN from '../../public/i18n/en.json';
 
@@ -123,14 +123,28 @@ async function openPlayTogether(page: Page) {
     return dialog;
 }
 
-/** Both players standing in the square with nothing up: where a runStart is followed. */
+/**
+ * Both players standing in the square with nothing up: where a runStart is
+ * followed. A first Tiny Woods clear starts a story scene in the square on
+ * the way home, and leaving mid-scene is not this spec's subject, so each
+ * player reads it to its end first.
+ */
 async function standInSquare(players: Player[]): Promise<void> {
     for (const { page } of players) {
-        await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
-        await page.waitForFunction(() => {
-            const api = (window as any).__pmdTestApi;
-            return api.currentScene() === 'HubWorldScene' && api.hubStations()?.promptReady === true && !api.hasOpenDialogs();
-        });
+        for (;;) {
+            const state = await page.waitForFunction(() => {
+                const api = (window as any).__pmdTestApi;
+                const line = document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text');
+                if (line) return 'line';
+                if (api.currentScene() !== 'HubWorldScene' || api.hubStations()?.promptReady !== true) return false;
+                const walker = api.walkerInput();
+                if (!walker || walker.cutsceneActive) return false;
+                return api.hasOpenDialogs() ? 'dialog' : 'free';
+            }).then(handle => handle.jsonValue() as Promise<'line' | 'dialog' | 'free'>);
+            if (state === 'free') break;
+            if (state === 'dialog') await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+            else await readLine(page);
+        }
     }
 }
 
@@ -191,20 +205,26 @@ async function readUntil(page: Page, until: Until): Promise<number> {
                 const met = 'waiting' in want ? s?.waiting?.messageKey === want.waiting : s?.local === want.local;
                 if (met) return { done: true, line: '' };
                 const box = document.querySelector('app-story-text-dialog');
-                if (!box) return false;
-                return { done: false, line: box.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? '' };
+                // A box that has just mounted has no line yet: wait for it,
+                // or the line it is about to show goes uncounted.
+                const line = box?.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? '';
+                return line ? { done: false, line } : false;
             },
             until,
         ).then(handle => handle.jsonValue() as Promise<{ done: boolean; line: string }>);
         if (state.done) return outroLines;
         if (state.line.includes(OUTRO_LINE) && !lastLine.includes(OUTRO_LINE)) outroLines++;
         lastLine = state.line;
-        if (await advanceReadyLine(page) === 'choice') {
-            // Bidoof's savings, a first visit's one choice (a local box).
-            const options = storyBox(page).locator('.choice-option');
-            await options.first().click();
-            await expect(options).toHaveCount(0);
-        }
+        await readLine(page);
+    }
+}
+
+/** Advance the story box's line; a choice (Bidoof's savings, a first visit's one) takes its first option. */
+async function readLine(page: Page): Promise<void> {
+    if (await advanceReadyLine(page) === 'choice') {
+        const options = storyBox(page).locator('.choice-option');
+        await options.first().click();
+        await expect(options).toHaveCount(0);
     }
 }
 
@@ -289,6 +309,14 @@ test.beforeAll(async ({ browser, turnRelay }) => {
             .poll(() => player.page.evaluate(() => (window as any).__pmdTestApi.partyPeers().length as number),
                 { message: `player ${player.user} never met the other player`, timeout: LINK_BOUND_MS })
             .toBe(1);
+    }
+    // ICE chose the loopback relay on both ends: any other pair is the host's network.
+    for (const player of [a, b]) {
+        const pairs = await selectedPairs(player.page);
+        expect(pairs, `player ${player.user} has no selected candidate pair`).not.toHaveLength(0);
+        for (const pair of pairs) {
+            expect([pair.local.type, pair.remote.type], `player ${player.user} paired off the relay`).toEqual(['relay', 'relay']);
+        }
     }
 });
 

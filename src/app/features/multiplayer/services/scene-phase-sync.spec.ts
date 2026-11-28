@@ -260,6 +260,5 @@ describe('the party scene on the floor stream (scene-sync.ts)', () => {
                 expect(session.snapshotRequests).toBe(asked + 1);
             });
         });
-        });
     });
 });

@@ -1712,11 +1712,16 @@ export class BossFloor {
      * ("Waiting for <name> to finish the scene") and bounded
      * (`BALANCE.partySceneWait.readerHoldMs`): after it the fight starts,
      * and the round's turn clock speaks for a reader who never came back.
+     *
+     * The engine asks for its first turn while our own intro may still be
+     * on screen. We are one of the readers then, not someone waiting on
+     * them: no notice over our own lines, and the bound counts from the
+     * moment our own part of the scene is over.
      */
     waitForBossReaders(): Promise<void> {
         if (!this.bossReadersActive()) return Promise.resolve();
         const owner = {};
-        const started = Date.now();
+        let started: number | null = null;
         return new Promise(resolve => {
             const finish = () => {
                 this.host.stage.events.off('update', check);
@@ -1725,8 +1730,18 @@ export class BossFloor {
                 resolve();
             };
             const check = () => {
+                if (!this.bossReadersActive()) {
+                    finish();
+                    return;
+                }
+                if (this.scenePhase === 'intro' || this.scenePhase === 'outro') {
+                    started = null;
+                    this.host.sceneWait?.clear(owner);
+                    return;
+                }
+                started ??= Date.now();
                 const elapsed = Date.now() - started;
-                if (!this.bossReadersActive() || elapsed >= BALANCE.partySceneWait.readerHoldMs) {
+                if (elapsed >= BALANCE.partySceneWait.readerHoldMs) {
                     finish();
                     return;
                 }

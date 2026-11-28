@@ -306,6 +306,37 @@ describe('local boss cutscenes', () => {
         }
     });
 
+    it('says nothing over our own lines: the readers hold shows, and counts, once our part of the scene is over', async () => {
+        const h = harness();
+        h.peers.push({ inCutscene: 1 });
+        const show = vi.fn();
+        Object.assign(h.scene, { sceneWait: { show, clear: vi.fn() } });
+        // Our engine asked for its first turn while our own intro is up.
+        Object.assign(h.boss, { scenePhase: 'intro' });
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+        try {
+            const waiting = invokeBoss<Promise<void>>(h.boss, 'waitForBossReaders');
+            now.mockReturnValue(1_000 + BALANCE.partySceneWait.readerHoldMs * 2);
+            h.events.emit('update');
+            expect(show, 'no "waiting for" over our own intro').not.toHaveBeenCalled();
+
+            // Our fight is on and the teammate still reads: now we wait, and
+            // the bound starts here, not when the engine first asked.
+            Object.assign(h.boss, { scenePhase: 'battle' });
+            h.events.emit('update');
+            expect(show).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ messageKey: 'story.party.scene-wait.readers', canLeave: false }),
+                expect.any(Function),
+            );
+            now.mockReturnValue(1_000 + BALANCE.partySceneWait.readerHoldMs * 3);
+            h.events.emit('update');
+            await waiting;
+        } finally {
+            now.mockRestore();
+        }
+    });
+
     it.each([false, true])('does not attach a late combat body to a replacement engine (classic fallback=%s)', async classic => {
         const h = harness();
         const loading = deferred();

@@ -4453,22 +4453,6 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Take every wild Pokemon off the floor (`__pmdTestApi.clearEnemies`,
-     * doc 11) — `placeDebugTrap`'s opposite number.
-     *
-     * For the probes whose subject is the PARTY: an ally left on its tile by
-     * "Wait there" is alone with whatever the generator rolled, and a Pansage
-     * wandering into it is not a variable those probes measure — it is the
-     * reason the measurement gets thrown away (the partner faints, or spends
-     * the turns it was supposed to walk swinging at something). A floor with
-     * nothing hostile on it is the only way to ask "did the ally follow?" and
-     * get an answer about the ally.
-     *
-     * Goes through `removeEntity`, so it is the kill path's own teardown —
-     * grid, PP tracking and sprite — and not a second one that could drift.
-     * Returns how many it removed.
-     */
-    /**
      * KO every wild Pokémon on the board through the ordinary faint
      * (`__pmdTestApi.defeatEnemies`): the faint line, `ENTITY_DEFEATED` as
      * the leader's kill, then the removal. Unlike `debugClearEnemies`, a
@@ -4488,6 +4472,22 @@ export class TurnEngine implements TurnEngineContext {
         return live.length;
     }
 
+    /**
+     * Take every wild Pokemon off the floor (`__pmdTestApi.clearEnemies`,
+     * doc 11) — `placeDebugTrap`'s opposite number.
+     *
+     * For the probes whose subject is the PARTY: an ally left on its tile by
+     * "Wait there" is alone with whatever the generator rolled, and a Pansage
+     * wandering into it is not a variable those probes measure — it is the
+     * reason the measurement gets thrown away (the partner faints, or spends
+     * the turns it was supposed to walk swinging at something). A floor with
+     * nothing hostile on it is the only way to ask "did the ally follow?" and
+     * get an answer about the ally.
+     *
+     * Goes through `removeEntity`, so it is the kill path's own teardown —
+     * grid, PP tracking and sprite — and not a second one that could drift.
+     * Returns how many it removed.
+     */
     debugClearEnemies(keep: readonly string[] = []): number {
         const live = this.enemies.filter(enemy => !keep.includes(enemy.id));
         for (const enemy of live) this.removeEntity(enemy);
