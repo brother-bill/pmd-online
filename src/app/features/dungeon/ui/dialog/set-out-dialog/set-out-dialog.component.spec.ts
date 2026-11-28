@@ -179,7 +179,13 @@ describe('SetOutDialogComponent', () => {
                 },
                 {
                     provide: RaidScheduleService,
-                    useValue: { current: () => week, localWeek: () => week, resolve: async () => week },
+                    useValue: {
+                        current: () => week,
+                        localWeek: () => week,
+                        resolve: async () => week,
+                        nextWeek: () => null,
+                        resolveNextWeek: async () => week,
+                    },
                 },
                 {
                     provide: PartySessionService,
