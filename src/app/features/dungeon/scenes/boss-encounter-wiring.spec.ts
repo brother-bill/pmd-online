@@ -114,7 +114,7 @@ describe('boss encounter scene wiring', () => {
         } as unknown as BossEncounterContext;
         const wired = Object.assign(scene, {
             session: { ...scene.session, updateLocalStatus: vi.fn() },
-            dungeonTurnStore: { setCutsceneActive: vi.fn() },
+            dungeonTurnStore: { setCutsceneActive: vi.fn(), floorNumber: () => 6 },
             refreshLeaderSwitchLock: vi.fn(), preloadCutscenePortraits: vi.fn(),
             resyncPlayerGrid: vi.fn(),
             storyState: { setChoice: vi.fn() },

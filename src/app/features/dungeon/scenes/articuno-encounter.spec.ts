@@ -62,7 +62,7 @@ describe('Articuno’s first encounter', () => {
             scene: { isActive: () => true },
             run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
             turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
-            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn(), floorNumber: () => 6 },
             session: { isActive: () => false, updateLocalStatus: vi.fn() },
             floorSync: sceneFloorSync(),
             preloadCutscenePortraits: vi.fn(), refreshLeaderSwitchLock: vi.fn(),
