@@ -92,6 +92,16 @@
         "reload": "Recargar ahora",
         "later": "Más tarde"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "Página no encontrada | PMD Online",
+            "title": "Página no encontrada",
+            "body": "No hay ninguna página en esta dirección. El índice de la wiki recoge todas las páginas, o puedes ir directamente al juego.",
+            "links": "Adónde ir ahora",
+            "wiki": "Índice de la wiki",
+            "play": "Jugar a PMD Online"
+        }
+    },
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",
@@ -874,7 +884,7 @@
                     "1": "¿Faroles encendidos, amigo? El tablón publica trabajos nuevos cada día. …Y la pluma ha vuelto. Siempre vuelve."
                 },
                 "forms": {
-                    "1": "¡Bienvenidos al Gremio de los Fareros! ¿Venís a registrar un equipo? Tenéis PINTA de equipo. Aquí tenéis el formulario R-1.",
+                    "1": "¡Bienvenidos al [key]Gremio de los Fareros[/key]! ¿Venís a registrar un equipo? Tenéis PINTA de equipo. Aquí tenéis el formulario R-1.",
                     "2": "Y también el formulario R-2, y el formulario de incidencias W-4, por si algo os des-sucede. Y una pluma. La pluma vuelve. La pluma SIEMPRE vuelve.",
                     "3": "Solo queremos trabajos. ¿Hacen falta TODOS los formularios para trabajar?",
                     "4": "Sí."
@@ -897,6 +907,47 @@
                 },
                 "board": {
                     "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!"
+                },
+                "tour": {
+                    "ask": "Antes de los formularios: sois nuevos en el pueblo. ¿Os enseño los alrededores de camino al gremio? No está lejos. Intentaré no gritar.",
+                    "ask-opt": {
+                        "tour": "Enséñanos el pueblo",
+                        "skip": "Directos al gremio"
+                    },
+                    "skip": {
+                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está subiendo por el camino del norte, tras la puerta de la casa del árbol."
+                    },
+                    "inside": "Pasad. Sentret tiene vuestros formularios. Yo iré enseguida: tengo que entrar COMO ES DEBIDO.",
+                    "square": {
+                        "intro": "Esta es la plaza. Todo lo que un equipo necesita antes de salir, y todo lo que necesita al volver a casa.",
+                        "shop": "La tienda de los hermanos Kecleon. Semillas, orbes, bayas, y dos hermanos que os dirán, cada uno, que el tímido es el otro.",
+                        "bank": "El banco de Persian. El dinero que guardáis allí se queda allí, aunque os desmayéis en una mazmorra. Desmayarse da mucha menos vergüenza con ahorros.",
+                        "board": "El tablón de trabajos. Aquí publican los Pokémon que necesitan ayuda. Cada aviso es un nombre que alguien quiere mantener encendido.",
+                        "gate": "Y la puerta de las mazmorras. El trabajo está ahí fuera. Y volved por ella, también. Esa es la parte más importante.",
+                        "north": "¡¡Y ahora, al NORTE!! Los Terrenos del Gremio están subiendo por ese camino. …Dije que lo INTENTARÍA.",
+                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!"
+                    },
+                    "grounds": {
+                        "intro": "¡Los Terrenos del Gremio! Donde los miembros entrenan, comen, juegan y a veces echan la siesta en el césped. La siesta no está en el juramento. Tampoco está en contra.",
+                        "cafe": {
+                            "open": "El Café de Spinda. Spinda cocina, los miembros comen, y a veces los miembros cocinan mientras Spinda mira desde una distancia prudente.",
+                            "soon": "Ahí estará el Café de Spinda, cuando el pueblo lo recuerde. Spinda ya está practicando. El olor… va mejorando."
+                        },
+                        "dojo": {
+                            "open": "El dojo de Marowak. Elegid un rival de entrenamiento y medíos en el tatami. Marowak mantiene el tatami barrido, y lleva la cuenta.",
+                            "soon": "El dojo de Marowak. Sus puertas siguen cerradas hasta que un equipo demuestre lo que vale en las mazmorras. Llegaréis."
+                        },
+                        "colosseum": {
+                            "open": "¡El Coliseo de Marowak! Combates ante el público. Hitmonchan anuncia las puertas. A gritos. Aún más alto que yo.",
+                            "soon": "El Coliseo de Marowak tiene su sitio en ese césped: combates ante el público, cuando su dojo os abra las puertas."
+                        },
+                        "yard": {
+                            "open": "El Patio de juegos. Juegos, mesas y Munchlax, que no es un juego pero los gana todos.",
+                            "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
+                        },
+                        "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
+                        "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                    }
                 }
             },
             "bell": {
@@ -918,6 +969,11 @@
                 "close": {
                     "1": "He decidido que esta campana volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
+                },
+                "intro": {
+                    "1": "Se está poniendo el sol. Desde aquí arriba se oye a todo el pueblo preparándose para dormir.",
+                    "2": "Algunas noches el silencio es agradable. Otras, parece que está esperando algo.",
+                    "3": "…¿Te puedo enseñar una cosa? No se la enseño a cualquiera."
                 }
             },
             "articuno": {
@@ -952,7 +1008,7 @@
             "mew": {
                 "intro": {
                     "1": "¡Un examen! Tres preguntas. Después hay mucho menos que barrer.",
-                    "2": "Mi primo serio de la cueva prefiere el otro tipo de examen. A mí me gustan las opciones."
+                    "2": "Mi primo gruñón de la cueva prefiere el otro tipo de examen. Dice que soy ruidoso. ¡No soy ruidoso, soy ENTUSIASTA!"
                 },
                 "offer": {
                     "prompt": "¿Preguntas o combate? Que todos opinen.",
@@ -1013,32 +1069,39 @@
                         "b": "Acero",
                         "c": "Fantasma"
                     }
+                },
+                "ahead": {
+                    "1": "¡Una pista para el camino! Más adelante, tres bestias siguen esperando a un pájaro que les dijo que esperaran. ¡Sed amables con ellas!",
+                    "2": "Más allá, el mar se ha vuelto gris. Algo enorme le canta, completamente solo.",
+                    "3": "Últimamente las cosas no paran de olvidarse de sí mismas. …Ni yo consigo que eso tenga gracia."
                 }
             },
             "mewtwo": {
                 "intro": {
                     "1": "Alto. Ya estás bastante cerca.",
-                    "2": "Te sentí tres pisos más abajo. Una mente pequeña y ruidosa… que carga con algo que no es suyo.",
-                    "3": "…¿Algo que no es mío?",
-                    "4": "Ni siquiera sabes lo que cargas. …Interesante."
+                    "2": "Te sentí tres pisos más abajo. Una mente pequeña y ruidosa.",
+                    "3": "…¿Ruidosa?",
+                    "4": "Ruidosa. Aunque no la más ruidosa. Ese honor es de cierta molestia rosa que no para de reírse.",
+                    "5": "Y le faltan cosas. Tus recuerdos humanos se han ido y, aun así, respondes a un amigo."
                 },
                 "hook": {
-                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante."
+                    "1": "No llegaste aquí por accidente. Te llamaron. Pregúntate quién te llamó."
                 },
                 "challenge": {
-                    "1": "Sin respuesta. Entonces pondré a prueba la respuesta que eres. En pie."
+                    "1": "Sin respuesta. Entonces pondré a prueba lo que respondió. En pie."
                 },
                 "outro": {
-                    "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
-                    "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
-                    "3": "Cruzar hasta aquí te costó tus recuerdos. Que falten no significa que hayan sido destruidos.",
-                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos."
+                    "1": "Suficiente. Peleas como algo que piensa quedarse.",
+                    "2": "Cruzar hasta aquí te costó tus recuerdos. Perdido no es lo mismo que destruido.",
+                    "3": "Ve al mar. Su [key]Guardián[/key] te mostrará lo que se puede hacer recordando juntos.",
+                    "4": "Y cuando sepas quién te llamó, vuelve. Me gustaría oírlo.",
+                    "5": "Una cosa más. Pasada esta cueva, la rosa te espera con sus preguntas. Me llamará su primo. No soy su primo."
                 },
                 "reward": {
                     "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
                 },
                 "after": {
-                    "1": "…¿Nos acaba de poner deberes? Bien. Buscaremos tu pasado juntos, como prometí."
+                    "1": "…¿Nos acaba de poner deberes?"
                 }
             },
             "lugia": {
@@ -1056,11 +1119,17 @@
                     "2": "Temía perder el mar. Cantando solo, olvidé escuchar su respuesta.",
                     "3": "Me despertaste. Ahora el agua responde, y cantamos juntos.",
                     "4": "A tu canción también le faltan versos. No puedo devolverte tus recuerdos humanos.",
-                    "5": "Pero puedes crear recuerdos mientras los buscas. Recuerda con tu amigo; ayuda a los otros Guardianes a hacer lo mismo.",
+                    "5": "Pero puedes crear recuerdos nuevos mientras los buscas, con tu amigo a tu lado.",
                     "6": "Las olas han vuelto. Tu pasado sigue perdido, pero sigo aquí. Lo encontraremos juntos. Ya lo he decidido."
                 },
                 "reward": {
                     "1": "El mar devuelve algo que guardaba… (1.000 Poké)"
+                },
+                "healed": {
+                    "1": "…El mar ha recuperado su color. Había olvidado lo azul que era.",
+                    "2": "Ese gris era una [key]mancha gris[/key]: un lugar que olvida su propia canción. Si se queda sola, se olvida hasta desaparecer.",
+                    "3": "No es solo el mar. El silencio se extiende, y los otros Guardianes cantan solos, como yo.",
+                    "4": "Encuéntralos, pequeña canción. Canta con ellos, y sus lugares también recordarán."
                 }
             },
             "graypatch": {
@@ -1068,11 +1137,16 @@
             },
             "wrongness1": {
                 "post": "SE BUSCA ESCOLTA: Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. Firmado: D.",
-                "cancel": "CANCELADO: Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. Firmado: D.",
+                "cancel": "CANCELADO: Por favor, no vengáis. Esta mañana fui al viejo camino y no estaba. Ni cortado ni inundado. Simplemente no estaba. Aún recuerdo cada paso. Perdón por las molestias. Firmado: D.",
                 "talk": "Hablar con tu compañero",
                 "partner": {
-                    "1": "El camino ya no está, pero alguien lo recuerda. Tus recuerdos perdidos no son todo lo que eres.",
-                    "2": "Prometí que buscaríamos tu pasado juntos. Voy a cumplirlo."
+                    "1": "Espera. ¿El camino… ya no está? ¡Los caminos no dejan de existir así como así!",
+                    "2": "El Equipo Alakazam dijo que el silencio se extiende. Creía que hablaban de pájaros. No de un camino entero.",
+                    "3": "Y el formulario W-4, «por si algo os des-sucede»… Creía que era una broma.",
+                    "4": "Todavía no sé qué está pasando. Pero estaremos atentos, y encontraremos tu pasado igual. Ya lo he decidido."
+                },
+                "hero": {
+                    "1": "D recuerda un camino que ya no existe. Yo estoy en un lugar real y no recuerdo nada de él."
                 }
             },
             "moltres": {
@@ -1130,6 +1204,165 @@
                 "2": "¡Los ahorros de toda la vida de {{species}}!",
                 "3": "(1.000 Poké)",
                 "4": "Pues muy bien..."
+            },
+            "voice": {
+                "magma-cavern-pit": {
+                    "intro": {
+                        "1": "¿QUIÉN ERES? ¡¿QUÉ HACES AQUÍ?! ¡Y habla más alto, que el magma hace mucho ruido!",
+                        "2": "¡Soy {{species}}! El guardián de esta forja"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡He oído «hacerte daño»! ¡Has venido a destruirme!",
+                        "4": "¡SILENCIO! …No. Silencio nunca, aquí abajo no. ¡¿OSAS PROFANAR ESTE LUGAR?!",
+                        "6": "¡GRRRR-OOOOOO...CLANG! ¡CLANG!"
+                    },
+                    "outro": {
+                        "2": "¡Venga, seamos amigos! ¿QUÉ? ¡HE DICHO AMIGOS! ¡¿Puedo unirme a tu equipo?!",
+                        "4": "¡Eso es agua pasada, colega! Toma, los ahorros de toda mi vida. Cuidado, que queman"
+                    },
+                    "note": {
+                        "1": "Una cosa más. Algunas noches, una mancha gris sube hasta la boca de la caverna y se detiene ante mi fuego. Mantén un fuego encendido, vivas donde vivas."
+                    },
+                    "chest": {
+                        "4": "Pues muy bien... Ay. Quema."
+                    }
+                },
+                "waterfall-pond": {
+                    "intro": {
+                        "1": "¿Quién eres? ¡¿Qué haces aquí?! Chis. Baja la voz",
+                        "2": "¡Soy {{species}}! El guardián de este lugar. Y AHORA MISMO he conseguido dormir al pequeño"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡Has venido a despertar al pequeño!",
+                        "4": "¡CHIIIS! ¡¿OSAS PROFANAR ESTE LUGAR?! (muy bajito)",
+                        "6": "grrrr-oooooo...oooooh. (Sigue dormido. Bien.)"
+                    },
+                    "outro": {
+                        "2": "¡Venga, seamos amigos! ¡¿Puedo unirme a tu equipo?! ¿Puede venir el pequeño también?"
+                    },
+                    "note": {
+                        "1": "Si te encuentras en el mar a un Phione que le echa olas a todo el mundo: es mío. Dile que vuelva a casa a cenar."
+                    }
+                },
+                "final-maze": {
+                    "intro": {
+                        "1": "¿Quién eres? ¡¿Qué haces aquí?! No, deja que lo adivine: quieres ganar algo",
+                        "2": "¡Soy {{species}}! El guardián de este lugar y de cada victoria que se gana en él"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡Todo el que viene aquí quiere sacarme una victoria!",
+                        "4": "¡SILENCIO! ¡AQUÍ DECIDO YO QUIÉN GANA!",
+                        "7": "PREPÁRATE PARA PERDER. YA LO HE DECIDIDO"
+                    },
+                    "outro": {
+                        "2": "Has ganado. Eso no lo he decidido yo. ¡No lo ha decidido nadie! …¡¿Puedo unirme a tu equipo?!",
+                        "4": "¡Eso es agua pasada, colega! Toma, los ahorros de toda mi vida. El ganador se lo lleva todo"
+                    },
+                    "note": {
+                        "1": "El Equipo Alakazam pasó por aquí rumbo al norte. El naranja de la cola en llamas me pidió una victoria. Le dije que no. Parecía que le hacía falta."
+                    }
+                },
+                "mt-steel-depths": {
+                    "intro": {
+                        "1": "¡Alto! ¡Di tu nombre y qué asunto te trae a esta montaña!",
+                        "2": "¡Soy {{species}}, primero de los Espadachines Místicos! El guardián de este lugar"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡El tribunal no te cree! ¡Has venido a destruirme!",
+                        "4": "¡SILENCIO EN LA SALA! ¡SE TE ACUSA DE ALLANAMIENTO!",
+                        "5": "LA CONDENA SERÁ… AÚN NO LO HE DECIDIDO. SEVERA",
+                        "7": "PREPÁRATE PARA SER JUZGADO"
+                    },
+                    "outro": {
+                        "2": "¡El tribunal falla a tu favor! ¡Seamos amigos! ¡¿Puedo unirme a tu equipo?!",
+                        "4": "¡Eso era el juicio, colega! Y esta es la indemnización: los ahorros de toda mi vida"
+                    },
+                    "note": {
+                        "1": "Una cosa más. Hace poco, tres ladrones subieron esta montaña y me pidieron que los juzgara. He juzgado a mil ladrones. Ninguno me lo había pedido nunca."
+                    }
+                },
+                "great-canyon": {
+                    "intro": {
+                        "1": "¡¿QUIÉN ANDA AHÍ?! ¡Sal donde pueda embestirte!",
+                        "2": "¡Soy {{species}}, de los Espadachines Místicos! La muralla de este cañón"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡Cobalion ya me avisó de que dirías eso! ¡Has venido a destruirme!",
+                        "4": "¡SILENCIO! ¡¿OSAS PROFANAR MI CAÑÓN?!"
+                    },
+                    "outro": {
+                        "2": "¡Buen golpe! ¡Seamos amigos! ¡¿Puedo unirme a tu equipo?!"
+                    },
+                    "note": {
+                        "1": "Una cosa más. La primavera pasada, una mancha gris se comió una cornisa de este cañón. La embestí, la atravesé de lado a lado y ni se enteró. Es lo primero que golpeo al que le da igual."
+                    }
+                },
+                "lush-prairie": {
+                    "intro": {
+                        "1": "Quién eres qué haces aquí, rápido, por favor",
+                        "2": "Soy {{species}}, de los Espadachines Místicos, guardián de este lugar, sigue el ritmo"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡Estabas a punto de decir que venías a destruirme!",
+                        "4": "¡SILENCIO! ¡¿OSAS PROFANAR ESTE LUGAR?! Sí que osas. Lo he comprobado",
+                        "7": "PREPÁRATE PARA PERECER. RÁPIDO"
+                    },
+                    "outro": {
+                        "2": "Venga seamos amigos puedo unirme a tu equipo? ¿Sí? Sí."
+                    },
+                    "note": {
+                        "1": "Una cosa más, rápido. Ahora la pradera se queda en silencio por los bordes. Cada mañana los recorro corriendo, para que recuerde lo ruidosa que es."
+                    }
+                },
+                "sky-peak-pass": {
+                    "intro": {
+                        "1": "¿Quién eres? ¡¿Qué haces aquí?! ¡Agárrate a algo!",
+                        "2": "¡Soy {{species}}! El guardián de este paso, y el mejor de los genios"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡Te ha enviado mi hermano para quitarme de en medio de un soplido!",
+                        "6": "¡FIUUUUUUSH-OOOOOO...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "¡Venga, seamos amigos! ¡¿Puedo unirme a tu equipo?! Mi hermano no está en él, ¿verdad?"
+                    },
+                    "note": {
+                        "1": "Si ves a Thundurus sobre las llanuras, dile que gané yo. No le digas cómo."
+                    }
+                },
+                "amp-plains": {
+                    "intro": {
+                        "1": "¿Quién eres? ¡¿Qué haces aquí?! ¿Te envía un cactus? Ha sido un cactus, ¿a que sí?",
+                        "2": "¡Soy {{species}}! El guardián de este cielo, y el mejor de los genios"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡Has venido a hacerme tomar tierra!",
+                        "6": "¡KRRRAKA-BUUUUUM...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "¡Venga, seamos amigos! ¡¿Puedo unirme a tu equipo?! Traigo mi propio tiempo"
+                    },
+                    "note": {
+                        "1": "Si Tornadus dice que ganó él, es mentira. Y si te pregunta una Maractus, lo de las inundaciones fue idea suya."
+                    }
+                },
+                "northern-desert": {
+                    "intro": {
+                        "1": "¿Quién eres? ¡¿Qué haces aquí?! ¡Cuidado con los surcos!",
+                        "2": "¡Soy {{species}}! El guardián de esta tierra, y el único genio sensato"
+                    },
+                    "snap": {
+                        "1": "¡NO! ¡No te creo! ¡¿Te han metido mis hermanos en esto?!",
+                        "4": "¡SILENCIO! ¡¿OSAS PISOTEAR MIS CAMPOS?!"
+                    },
+                    "outro": {
+                        "2": "¡Venga, seamos amigos! ¡¿Puedo unirme a tu equipo?! Se me da muy bien la tierra"
+                    },
+                    "note": {
+                        "1": "Una cosa más. Mis dos hermanos pasaron por aquí presumiendo de que habían ganado. Ninguno ganó. Llevo la cuenta desde antes de que esto fuera un desierto. Van empatados.",
+                        "2": "Y un viejo granjero dice que le debo un favor. Tiene razón. Hoy en día todo se olvida muy deprisa. Me alegro de que eso no se olvidara."
+                    }
+                }
             }
         },
         "square": {
@@ -1217,6 +1450,16 @@
                     "placeholder": "Nadie ha dicho nada a tu alcance todavía. Recorre la plaza y escucha.",
                     "heading": "Oído en la plaza",
                     "hint": "Cada frase que el pueblo dijo donde pudiste oírla, la más reciente al final."
+                },
+                "story": {
+                    "state": {
+                        "waiting": "Pendiente"
+                    },
+                    "waiting": {
+                        "rascal-chase": "El rastro del Equipo Granuja aún está fresco.",
+                        "skyreach-bell": "Chime sigue esperando bajo la campana.",
+                        "where": "Empiézala desde la pestaña Historia de la Puerta de la mazmorra."
+                    }
                 }
             },
             "soon": {
@@ -1228,7 +1471,7 @@
                 "3": "Mm.",
                 "4": "…Lo has mantenido a salvo. Era lo correcto. Ahora yo lo mantendré encendido, que también es lo correcto. Son trabajos distintos.",
                 "5": "Tercer estante. Nunca se perdió, cielo. Estaba esperando a que alguien lo pidiera.",
-                "6": "La Carta del Pueblo. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
+                "6": "La [key]Carta del Pueblo[/key]. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
                 "7": "(La Carta del Pueblo se ha copiado en tu Diario del equipo.)",
                 "notice": "AVISO: ¿Alguien ha visto el libro fundacional del gremio? Tapas verdes. Huele a aceite de farol. No acuso a nadie. Firmado: Ampharos"
             },
@@ -2478,11 +2721,10 @@
         },
         "home": {
             "arrival": {
-                "1": "¡Siéntete como en casa! Es una tienda. El lujo es cuestión de actitud.",
-                "2": "El pueblo está por este camino, a la derecha. Intenta no conquistarlo antes del desayuno.",
+                "1": "¡Siéntete como en casa! No es gran cosa. El lujo es cuestión de actitud.",
+                "2": "El pueblo está por este camino, a la derecha.",
                 "3": "¡Después, a por el mundo! Los misterios del universo, tus recuerdos perdidos… todo.",
-                "4": "¿El universo entero? Vale. Pero si mis recuerdos están debajo de la cama, miramos ahí primero.",
-                "5": "Trato hecho. Tú, yo y ni un solo límite sensato."
+                "4": "…Mmm. Supongo que sí. …Tampoco sabría por dónde más empezar."
             },
             "closed": {
                 "1": "Un camino cubierto de hierba sale de la plaza hacia el oeste. Termina en una parcela para vivienda de la que el pueblo ya no habla, y sigue cerrada hasta que Persian entregue la escritura, cosa que hace cuando el gremio acoge a tu equipo. Vuelve después del ingreso."
@@ -4434,6 +4676,13 @@
                 "body": "Tu partida y la de tu grupo dejaron de coincidir en este piso, y no se pudo reparar automáticamente. Volver a unirse recarga el juego y te reconecta con tu grupo, en el piso donde estén.",
                 "rejoin": "Volver a unirse",
                 "not-now": "Ahora no"
+            },
+            "scene-wait": {
+                "host": "Esperando a que {{names}} termine la escena…",
+                "readers": "Esperando a que {{names}} termine la escena…",
+                "link": "Se perdió la conexión con {{names}}. Reconectando…",
+                "leave": "Volver al pueblo",
+                "someone": "un compañero"
             }
         },
         "settings": {
@@ -6398,6 +6647,21 @@
                     "makuhitaDojo": "Dojo Makuhita",
                     "stadiumRave": "Rave del Estadio",
                     "explorationTeamTheme": "Tema del Equipo de Exploración Pokémon",
+                    "friendAreaSwampDx": "Zona Amiga: Pantano (Equipo de Rescate DX)",
+                    "dangerTrouble": "¡Peligro! ¡Hay problemas!",
+                    "mtThunderDx": "Monte Trueno (Equipo de Rescate DX)",
+                    "greatCanyonDx": "Gran Cañón (Equipo de Rescate DX)",
+                    "runAwayFugitives": "Huid, fugitivos",
+                    "mtBlazeDx": "Monte Llama (Equipo de Rescate DX)",
+                    "mtFreezeDx": "Monte Hielo (Equipo de Rescate DX)",
+                    "worldCalamityDx": "Calamidad mundial (Equipo de Rescate DX)",
+                    "skyTowerDx": "Torre Celeste (Equipo de Rescate DX)",
+                    "stormySeaDx": "Mar Tormentoso (Equipo de Rescate DX)",
+                    "buriedRelicDx": "Reliquia Enterrada (Equipo de Rescate DX)",
+                    "timeGearRemix": "Engranaje del Tiempo (remix)",
+                    "fartherAway": "Más lejos...",
+                    "palkiasOnslaught": "¡La embestida de Palkia!",
+                    "springCave": "Cueva Manantial",
                     "welcomeToTheWorld": "¡Bienvenido al mundo Pokémon!",
                     "guildmasterWigglytuff": "El maestro del gremio, Wigglytuff",
                     "doYourBest": "¡Da lo mejor de ti, como siempre!",
@@ -8526,6 +8790,27 @@
         },
         "speaker": {
             "everyone": "Todos"
+        },
+        "act2": {
+            "rascal": {
+                "heist": {
+                    "later": {
+                        "2": "Y si mañana se nos escapa, los callejones están en la pestaña Historia de la Puerta de la mazmorra."
+                    }
+                },
+                "offer": {
+                    "later": {
+                        "2": "Los callejones están en la pestaña Historia de la Puerta de la mazmorra. Cuando estemos listos."
+                    }
+                }
+            }
+        },
+        "act3": {
+            "climb": {
+                "later": {
+                    "2": "Cuando estemos listos, los Escalones están en la pestaña Historia de la Puerta de la mazmorra."
+                }
+            }
         }
     },
     "species": {
@@ -10446,7 +10731,20 @@
             "rate": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
             "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
             "signedOut": "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para vincular Minecraft."
+        },
+        "server": {
+            "label": "Dirección del servidor",
+            "copy": "Copiar dirección",
+            "copied": "Dirección copiada.",
+            "copyFailed": "No se pudo copiar. La dirección está seleccionada: cópiala tú.",
+            "edition": "Entra con Minecraft: Java Edition {{version}} y el modpack del servidor. Bedrock Edition no puede entrar."
         }
+    },
+    "discordLink": {
+        "title": "Discord",
+        "join": "Únete a {{name}} en Discord",
+        "newTab": "(se abre en una pestaña nueva)",
+        "hint": "Notas de versión, comentarios y pruebas de PMD Online, y las noticias y la ayuda del servidor de Minecraft."
     },
     "minecraftTravel": {
         "pane": {
@@ -10655,6 +10953,11 @@
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…"
+        },
+        "story_run": {
+            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
+            "floors": "Pisos: {{floors}}",
+            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
         }
     }
 }

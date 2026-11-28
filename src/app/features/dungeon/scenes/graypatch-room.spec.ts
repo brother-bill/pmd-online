@@ -32,6 +32,7 @@ function makeRoom(roomOf: (pos: { x: number; y: number }) => number, startsInsid
         resumed: 0,
         emoted: 0,
         exited: 0,
+        revealed: 0,
     };
     const patch = new GraypatchRoom(
         {
@@ -41,6 +42,7 @@ function makeRoom(roomOf: (pos: { x: number; y: number }) => number, startsInsid
             resumeMusic: () => void calls.resumed++,
             emotePartner: () => void calls.emoted++,
             onExited: async () => void calls.exited++,
+            revealCue: () => void calls.revealed++,
         },
         2,
         startsInsideAt,
@@ -72,11 +74,22 @@ describe('GraypatchRoom state machine', () => {
         await Promise.resolve();
         expect(calls.resumed).toBe(1);
         expect(calls.exited).toBe(1);
+        expect(calls.revealed).toBe(1);
         patch.update({ x: 6, y: 0 }); // re-entering does nothing — beat done
         patch.update({ x: 5, y: 0 });
         await Promise.resolve();
         expect(calls.stopped).toBe(1);
         expect(calls.exited).toBe(1);
+        expect(calls.revealed).toBe(1);
+    });
+
+    it('the reveal cue sounds as the player walks out, with the color, before the silence ends', () => {
+        const { patch, calls } = makeRoom(roomOf);
+        patch.update({ x: 6, y: 0 }); // in: the gray comes, no cue
+        expect(calls.revealed).toBe(0);
+        patch.update({ x: 5, y: 0 }); // out: the heal starts at once
+        expect(calls.revealed).toBe(1);
+        expect(calls.resumed).toBe(0);
     });
 
     it('taking the stairs from inside still plays the exit line, once, and clears the wash', async () => {
@@ -88,6 +101,8 @@ describe('GraypatchRoom state machine', () => {
         expect(calls.exited).toBe(1);
         expect(patch.inside).toBe(false);
         expect(patch.wash).toBeUndefined();
+        // The color comes back with the next floor, not in front of the player
+        expect(calls.revealed).toBe(0);
         patch.update({ x: 5, y: 0 }); // the old floor's poll is inert now
         await Promise.resolve();
         expect(calls.exited).toBe(1);

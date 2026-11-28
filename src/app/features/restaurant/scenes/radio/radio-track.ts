@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { favoriteTracks, isRetiredTrack } from '../../../../shared/config/music-catalog';
 import {
     RESTAURANT_DAY_TRACKS,
     RESTAURANT_LOBBY_BGM,
@@ -74,18 +75,43 @@ export function dayTrack(day: number): string {
     return RESTAURANT_DAY_TRACKS[i];
 }
 
-const RADIO_TRACKS: ReadonlySet<string> = new Set([
-    ...RESTAURANT_DAY_TRACKS,
-    ...RESTAURANT_RADIO_TRACKS,
-    ...RESTAURANT_RECORD_TRACKS,
-    ...RESTAURANT_RETIRED_RADIO_TRACKS,
-    RESTAURANT_LOBBY_BGM,
-]);
+/**
+ * The owner's favorites the jukebox carries beyond the day tracks, the shelf
+ * and the records (owner 2026-11-28: every "nice song +1" is the head chef's
+ * to choose). Derived from the music catalog (`favorite`), so a track the
+ * owner marks later joins every new run's playlist without a list edit; a
+ * favorite already on the dial elsewhere is not listed twice, and a record
+ * keeps its quest. Library order.
+ */
+export const RESTAURANT_FAVORITE_TRACKS: readonly string[] = (() => {
+    const elsewhere = new Set([
+        ...RESTAURANT_DAY_TRACKS,
+        ...RESTAURANT_RADIO_TRACKS,
+        ...RESTAURANT_RECORD_TRACKS,
+        RESTAURANT_LOBBY_BGM,
+    ]);
+    return favoriteTracks()
+        .map(track => track.id)
+        .filter(id => !elsewhere.has(id));
+})();
+
+const RADIO_TRACKS: ReadonlySet<string> = new Set(
+    [
+        ...RESTAURANT_DAY_TRACKS,
+        ...RESTAURANT_RADIO_TRACKS,
+        ...RESTAURANT_FAVORITE_TRACKS,
+        ...RESTAURANT_RECORD_TRACKS,
+        ...RESTAURANT_RETIRED_RADIO_TRACKS,
+        RESTAURANT_LOBBY_BGM,
+    ].filter(track => !isRetiredTrack(track)),
+);
 
 /**
  * A track the radio may play: a day track, one off the radio's shelf (or
- * the shelf before its rework), an earnable record, or the café's own theme. A peer on an older build does
- * not know a newer shelf's ids, so it plays today's track for them instead.
+ * the shelf before its rework), a favorite, an earnable record, or the
+ * café's own theme, never a track the music catalog retired. A peer on an
+ * older build does not know a newer shelf's ids, so it plays today's track
+ * for them instead.
  */
 export function isRadioTrack(track: string): boolean {
     return RADIO_TRACKS.has(track);
@@ -94,6 +120,7 @@ export function isRadioTrack(track: string): boolean {
 /**
  * The playlist a run fixes at `start` (`KitchenRunSetup.playlist`, §16.1):
  * the ten day tracks, then the radio's own shelf (`RESTAURANT_RADIO_TRACKS`,
+ * on every run), then the owner's favorites (`RESTAURANT_FAVORITE_TRACKS`,
  * on every run), then the host's earned records in the registry's order —
  * unknown or duplicate ids dropped, capped at the machine's own
  * `playlistMax` so the setup always parses.
@@ -101,7 +128,9 @@ export function isRadioTrack(track: string): boolean {
 export function runPlaylist(earnedRecords: readonly string[] = []): string[] {
     const earned = new Set(earnedRecords);
     const records = RESTAURANT_RECORD_TRACKS.filter(track => earned.has(track));
-    return [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS, ...records].slice(0, BALANCE.restaurant.run.playlistMax);
+    return [...RESTAURANT_DAY_TRACKS, ...RESTAURANT_RADIO_TRACKS, ...RESTAURANT_FAVORITE_TRACKS, ...records]
+        .filter(track => !isRetiredTrack(track))
+        .slice(0, BALANCE.restaurant.run.playlistMax);
 }
 
 /**
@@ -162,11 +191,28 @@ export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'blue_rescue_team/1-54-time-of-reunion': 'story.restaurant.radio.track.timeOfReunion',
     'explorers_of_sky/1-76-ending-theme': 'story.restaurant.radio.track.endingThemeEos',
     'explorers_of_sky/1-1-pokemon-exploration-team-theme': 'story.restaurant.radio.track.explorationTeamTheme',
+    // The owner's favorites (`RESTAURANT_FAVORITE_TRACKS`, from the music
+    // catalog). `radio-track.spec.ts` fails on a favorite with no row here.
+    'rescue_team_dx/1-24-friend-area-swamp': 'story.restaurant.radio.track.friendAreaSwampDx',
+    'rescue_team_dx/1-30-danger-there-s-trouble': 'story.restaurant.radio.track.dangerTrouble',
+    'rescue_team_dx/1-32-mt-thunder': 'story.restaurant.radio.track.mtThunderDx',
+    'rescue_team_dx/1-34-great-canyon': 'story.restaurant.radio.track.greatCanyonDx',
+    'rescue_team_dx/1-37-run-away-fugitives': 'story.restaurant.radio.track.runAwayFugitives',
+    'rescue_team_dx/1-41-mt-blaze': 'story.restaurant.radio.track.mtBlazeDx',
+    'rescue_team_dx/1-47-mt-freeze': 'story.restaurant.radio.track.mtFreezeDx',
+    'rescue_team_dx/1-51-world-calamity': 'story.restaurant.radio.track.worldCalamityDx',
+    'rescue_team_dx/1-53-sky-tower': 'story.restaurant.radio.track.skyTowerDx',
+    'rescue_team_dx/1-71-stormy-sea': 'story.restaurant.radio.track.stormySeaDx',
+    'rescue_team_dx/1-72-buried-relic': 'story.restaurant.radio.track.buriedRelicDx',
+    'explorers_of_sky/1-20-time-gear-remix': 'story.restaurant.radio.track.timeGearRemix',
+    'explorers_of_sky/1-72-farther-away': 'story.restaurant.radio.track.fartherAway',
+    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley': 'story.restaurant.radio.track.blizzardIslandMedley',
+    'explorers_of_sky/1-95-palkia-s-onslaught': 'story.restaurant.radio.track.palkiasOnslaught',
+    'explorers_of_sky/1-116-spring-cave': 'story.restaurant.radio.track.springCave',
     // The shelf before 2026-11-26 (`RESTAURANT_RETIRED_RADIO_TRACKS`): saved runs still play it.
     'explorers_of_sky/1-9-guildmaster-wigglytuff': 'story.restaurant.radio.track.guildmasterWigglytuff',
     'explorers_of_sky/1-79-do-your-best-as-always': 'story.restaurant.radio.track.doYourBest',
     'explorers_of_sky/1-83-sky-peak-prairie': 'story.restaurant.radio.track.skyPeakPrairie',
-    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley': 'story.restaurant.radio.track.blizzardIslandMedley',
     'explorers_of_sky/1-101-marowak-dojo': 'story.restaurant.radio.track.marowakDojo',
     'explorers_of_sky/1-110-a-fun-exploration': 'story.restaurant.radio.track.funExploration',
     'explorers_of_sky/1-126-for-a-new-life': 'story.restaurant.radio.track.forANewLife',

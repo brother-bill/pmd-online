@@ -59,8 +59,11 @@ describe('Lugia’s localized finale', () => {
                 Object.values(pack.story.act1.lugia.aftermath).slice(0, 5),
             );
             expect(h.said.slice(0, 5).every(line => line.speaker?.dexNo === 249)).toBe(true);
-            expect(h.said[5]).toMatchObject({ text: pack.story.act1.lugia.aftermath['6'], speaker: { dexNo: 133 } });
-            expect(h.said[6]).toEqual({ text: pack.story.act1.lugia.reward['1'] });
+            // After the heal, Lugia names the graypatch and points at the other Keepers (#5072 R45).
+            expect(h.said.slice(5, 9).map(line => line.text)).toEqual(Object.values(pack.story.act1.lugia.healed));
+            expect(h.said.slice(5, 9).every(line => line.speaker?.dexNo === 249)).toBe(true);
+            expect(h.said[9]).toMatchObject({ text: pack.story.act1.lugia.aftermath['6'], speaker: { dexNo: 133 } });
+            expect(h.said[10]).toEqual({ text: pack.story.act1.lugia.reward['1'] });
             expect(h.heal).toHaveBeenCalledExactlyOnceWith(3000);
             expect(h.money).toHaveBeenCalledExactlyOnceWith(1000);
             expect(h.chest).not.toHaveBeenCalled();
@@ -77,7 +80,8 @@ describe('Lugia’s localized finale', () => {
         expect(h.money).not.toHaveBeenCalled();
         release();
         await outro;
-        expect(h.said[5].speaker?.dexNo).toBe(133);
+        expect(h.said.slice(5, 9).every(line => line.speaker?.dexNo === 249)).toBe(true);
+        expect(h.said[9].speaker?.dexNo).toBe(133);
         expect(h.money).toHaveBeenCalledExactlyOnceWith(1000);
     });
 });

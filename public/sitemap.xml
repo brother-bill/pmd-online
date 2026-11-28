@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- One URL. Every other path (/wiki included) is served the same index.html
+     until it is prerendered with HTML of its own; add it here then. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>https://pmd-online.com/</loc>
+    </url>
+</urlset>

@@ -10,6 +10,7 @@ import {
 } from './keeper-scene';
 import {
     ACT2_KEEPER_SCENES,
+    HO_OH_WILD_FIRST,
     CHIME_NORTHERN_RANGE_FLAG,
     HO_OH_FIRST,
     LATIAS_FIRST,
@@ -48,10 +49,42 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
     it('Raikou interrupts Ho-Oh when told to go, entering and leaving as a cast member', async () => {
         const go = await holdsFor(HO_OH_FIRST, { choices: { 'raikou-wait': 'go' } });
         const intro = resolveKeeperBlock(HO_OH_FIRST.intro, go);
-        expect(directionsOf(intro)).toEqual([{ enter: 'raikou' }, { leave: 'raikou' }]);
+        expect(directionsOf(intro)).toEqual([{ fire: 'lit' }, { enter: 'raikou' }, { leave: 'raikou' }]);
         expect(keeperCastMember(HO_OH_FIRST, 'cast:raikou')?.species).toBe('Raikou');
         const wait = await holdsFor(HO_OH_FIRST, { choices: { 'raikou-wait': 'forever' } });
-        expect(directionsOf(resolveKeeperBlock(HO_OH_FIRST.intro, wait))).toEqual([]);
+        expect(directionsOf(resolveKeeperBlock(HO_OH_FIRST.intro, wait))).toEqual([{ fire: 'lit' }]);
+    });
+
+    it("lights Ho-Oh's fire before its first word, keeps it through the challenge, and lets it go out in the outro (owner R15)", () => {
+        expect(HO_OH_FIRST.intro[0]).toEqual({ fire: 'lit' });
+        const outs = [...HO_OH_FIRST.intro, ...HO_OH_FIRST.challenge].filter(entry => 'fire' in entry && entry.fire === 'out');
+        expect(outs).toEqual([]);
+        // Burning as the outro opens; out the moment the narrator says Ho-Oh lets it go, before "It is only ash now".
+        expect(HO_OH_FIRST.outro.slice(0, 4)).toEqual([
+            { fire: 'lit' },
+            { who: 'narrator', key: 'story.keeper.ho-oh.first.outro.1' },
+            { fire: 'out' },
+            { who: 'keeper', key: 'story.keeper.ho-oh.first.outro.2', emotion: 'Sad' },
+        ]);
+        // The off-story scene's partner says it too: "It's a fire. On a mountain."
+        expect(HO_OH_WILD_FIRST.intro[0]).toEqual({ fire: 'lit' });
+    });
+
+    it('plays each shore legendary\'s title-film set piece on its first word and its challenge, in every scene it has (owner R12)', () => {
+        const looks = { KYOGRE: 'sea', GROUDON: 'magma', RAYQUAZA: 'storm' } as const;
+        const scenes = Object.entries(ACT2_KEEPER_SCENES).filter(([name]) => Object.keys(looks).some(prefix => name.startsWith(`${prefix}_`)));
+        expect(scenes.map(([name]) => name).sort()).toEqual(
+            ['GROUDON', 'KYOGRE', 'RAYQUAZA'].flatMap(p => [`${p}_FIRST`, `${p}_REVISIT`, `${p}_WILD_FIRST`, `${p}_WILD_REVISIT`]).sort(),
+        );
+        for (const [name, spec] of scenes) {
+            const look = looks[name.split('_')[0] as keyof typeof looks];
+            const rings = (block: readonly unknown[]) => block.filter(entry => typeof entry === 'object' && entry !== null && 'rings' in entry);
+            expect(rings(spec.intro), name).toEqual([{ rings: look }]);
+            expect(rings(spec.challenge), name).toEqual([{ rings: look }]);
+            // Before the Keeper's first line, so the look is its entrance.
+            const firstKeeperLine = spec.intro.findIndex(entry => 'who' in entry && entry.who === 'keeper');
+            expect(spec.intro.findIndex(entry => 'rings' in entry), name).toBeLessThan(firstKeeperLine);
+        }
     });
 
     it('asks the faraway-ember choice after the fight, not before', () => {

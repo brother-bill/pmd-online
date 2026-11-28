@@ -132,6 +132,9 @@
                                             }
                                         </span>
                                         <span class="note desc">{{ row.note }}</span>
+                                        @if (row.sitting) {
+                                            <span class="note desc" [attr.data-sitting]="row.id">{{ row.sitting }}</span>
+                                        }
                                     </span>
                                     <span class="row-actions">
                                         <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-point]="row.id" (click)="play(row.index)">Play</button>

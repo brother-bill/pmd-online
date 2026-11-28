@@ -81,6 +81,7 @@ describe('story backdrops', () => {
     });
 
     it('loads each prop from its staged object sheet', () => {
-        for (const sheet of Object.values(STORY_PROPS)) expect(sheet).toMatch(/^[A-Z][A-Za-z_]+\.None$/);
+        // `.Flip` is the dump's other suffix for a still sheet (`Campfire.Flip`, one 32×32 frame like the rest).
+        for (const sheet of Object.values(STORY_PROPS)) expect(sheet).toMatch(/^[A-Z][A-Za-z_]+\.(None|Flip)$/);
     });
 });

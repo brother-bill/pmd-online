@@ -9,6 +9,7 @@ import type { AccessoryDefinition } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
 import {
+    ANIMATION_FALLBACKS,
     DECOY_ANIMATIONS,
     DUNGEON_ACTOR_ANIMATIONS,
     SLEEP_POSE_ANIMATIONS,
@@ -517,6 +518,26 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         // read from the end: a variant id may carry an underscore of its own.
         const parts = key.split('_');
         return parts.length >= 4 ? parts[parts.length - 2] || null : null;
+    }
+
+    /**
+     * The way the body faces now: the direction the last walk, idle or named
+     * animation was drawn in (after a sheet without that direction fell back
+     * to one it has). Talk staging reads it to notice a script's turn.
+     */
+    get facing(): Direction8 {
+        return this.currentDirection;
+    }
+
+    /**
+     * Is the body holding something other than its rest or its walk: the
+     * sleep pose, a one-shot, a held loop (a sit, a dance)? Talk staging
+     * never turns a posed body, since `setIdle` would stand it back up.
+     */
+    get posed(): boolean {
+        if (this.asleep) return true;
+        const shown = this.shownAnimation;
+        return shown !== null && shown !== 'Idle' && !(ANIMATION_FALLBACKS['Idle'] ?? []).includes(shown);
     }
 
     /** Is the sleep pose what `setIdle` shows? */

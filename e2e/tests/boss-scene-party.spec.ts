@@ -1,0 +1,370 @@
+import type { Browser, Page, Route } from '@playwright/test';
+import { expect } from '../helpers/fixtures';
+import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
+import { mirrorAssets } from '../helpers/asset-mirror';
+import { localSignalling } from '../helpers/nostr-relay';
+import { recordPeerConnections, selectedPairs, test, useTurnRelay, type TurnRelay } from '../helpers/turn-relay';
+import { advanceReadyLine } from '../helpers/tutorial-story';
+import EN from '../../public/i18n/en.json';
+
+/**
+ * A party's boss scene is the floor host's to move (owner report
+ * 2026-11-28, `features/multiplayer/lib/scene-sync.ts`).
+ *
+ * The report: two players at Bidoof, the GUEST skips the dialogue while the
+ * host is still reading. The guest could not move and nothing said why; when
+ * the host finished, the guest was handed the after-battle scene ("Will you
+ * finally listen to me!") while the host was in the fight; the guest saw a
+ * third Bidoof; the host waited on the guest's turn for ever; and the guest
+ * who left was put back into a frozen copy of the fight.
+ *
+ * Both tests take the party into Tiny Woods' arena the way a party gets
+ * there: A (the starter) sets off and B follows the runStart broadcast; each
+ * member skips the floor counter to the last floor (`jumpToFloor` with
+ * `takeStairs: false`), and once each sees the other there both take the
+ * stairs, so the party's stairs vote resolves on both and both build the
+ * arena together. Then:
+ *
+ *   1. The guest skips the intro while the host stays on its first line:
+ *      the guest holds with "Waiting for <host> to finish the scene", still
+ *      in the intro and with no Bidoof of its own. The host reads on.
+ *   2. The host skips first while the guest reads: the host's fight is on,
+ *      held with "Waiting for <guest> to finish the scene" and no turn
+ *      offered, until the guest finishes.
+ *
+ * Either way both enter the fight in the same phase with the same two Bidoof
+ * and no cutscene body, both take a turn (the round advances on both), the
+ * host's board clears through the ordered kill path, each gets the
+ * after-battle scene once, and the guest's Return to town lands in the
+ * square while the host is still in the arena.
+ *
+ * COLD BOOT, twice, in contexts of their own, for `dojo-seal`'s reasons: two
+ * players, each with their own save, account session (stubbed: every other
+ * `/api` a 503) and party session, paired over real WebRTC through the
+ * worker's loopback TURN relay (`helpers/turn-relay.ts`) with the six pinned
+ * signaling relays answered in-process (`helpers/nostr-relay.ts`). They boot
+ * once, in `beforeAll`, and both tests play on that pair. `test.slow()` on
+ * the boot and on each test: two cold boots and a pairing, then a boss intro,
+ * a fight and an outro on two clients.
+ */
+
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via a Node-scope helper.
+
+interface PlayerSpec {
+    user: number;
+    starter: { nature: string; species: string };
+}
+
+interface Player extends PlayerSpec {
+    page: Page;
+    close(): Promise<void>;
+}
+
+interface SceneReadout {
+    sceneId: string;
+    local: 'intro' | 'battle' | 'outro' | 'done' | null;
+    shared: { sceneId: string; phase: string; step: number } | null;
+    leading: boolean;
+    stageActors: number;
+    enemies: string[];
+    playerAcceptsActions: boolean;
+    endReason: string | null;
+    waiting: { messageKey: string; names: string; canLeave: boolean } | null;
+}
+
+const A_SPEC: PlayerSpec = { user: 6301, starter: { nature: 'Docile', species: 'Charmander' } };
+const B_SPEC: PlayerSpec = { user: 6302, starter: { nature: 'Docile', species: 'Bulbasaur' } };
+const VIEWPORT = { width: 1280, height: 720 } as const;
+/** How long two pages on one machine may take to pair, signaling included. */
+const LINK_BOUND_MS = 45_000;
+const OUTRO_LINE = EN.story.guardian.outro['1'];
+const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
+
+const json = (route: Route, status: number, body: unknown) =>
+    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+const scene = async (page: Page): Promise<SceneReadout> => {
+    const readout = await page.evaluate(() => (window as any).__pmdTestApi.partyScene() as SceneReadout | null);
+    expect(readout, 'a party scene readout on the floor').not.toBeNull();
+    return readout!;
+};
+const storyBox = (page: Page) => page.locator('app-story-text-dialog');
+const sceneWait = (page: Page) => page.getByTestId('party-scene-wait');
+
+async function bootPlayer(
+    browser: Browser, spec: PlayerSpec, signalling: ReturnType<typeof localSignalling>, relay: TurnRelay,
+): Promise<Player | null> {
+    const context = await browser.newContext({ viewport: { ...VIEWPORT } });
+    await mirrorAssets(context);
+    await context.addInitScript(recordPeerConnections);
+    await signalling.route(context);
+    await context.addInitScript(([key, id]) => {
+        localStorage.setItem(key, JSON.stringify({ id }));
+    }, [LAST_USER_HINT_KEY, spec.user] as const);
+    await context.route('**/api/**', route => json(route, 503, {}));
+    await context.route('**/api/auth/current-user', route =>
+        json(route, 200, { id: spec.user, email: `${spec.user}@example.test` }));
+    const page = await context.newPage();
+    await openApp(page);
+    if (!(await assetsReachable(page, DUNGEON_ASSETS))) {
+        await context.close();
+        return null;
+    }
+    await playFromMenu(page, { starter: spec.starter });
+    await useTurnRelay(page, relay);
+    return { ...spec, page, close: () => context.close() };
+}
+
+async function openPlayTogether(page: Page) {
+    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('party'));
+    const dialog = page.locator('app-party-dialog');
+    await expect(dialog).toBeVisible();
+    return dialog;
+}
+
+/**
+ * Both players standing in the square with nothing up: where a runStart is
+ * followed. A first Tiny Woods clear starts a story scene in the square on
+ * the way home, and leaving mid-scene is not this spec's subject, so each
+ * player reads it to its end first.
+ */
+async function standInSquare(players: Player[]): Promise<void> {
+    for (const { page } of players) {
+        for (;;) {
+            const state = await page.waitForFunction(() => {
+                const api = (window as any).__pmdTestApi;
+                const line = document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text');
+                if (line) return 'line';
+                if (api.currentScene() !== 'HubWorldScene' || api.hubStations()?.promptReady !== true) return false;
+                const walker = api.walkerInput();
+                if (!walker || walker.cutsceneActive) return false;
+                return api.hasOpenDialogs() ? 'dialog' : 'free';
+            }).then(handle => handle.jsonValue() as Promise<'line' | 'dialog' | 'free'>);
+            if (state === 'free') break;
+            if (state === 'dialog') await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+            else await readLine(page);
+        }
+    }
+}
+
+/**
+ * A sets off for Tiny Woods (B follows the runStart), and the party takes
+ * the last floor's stairs together into the arena. Returns [host, guest].
+ */
+async function enterArenaTogether(a: Player, b: Player, seed: number): Promise<[Player, Player]> {
+    expect(await a.page.evaluate(value => {
+        const api = (window as any).__pmdTestApi;
+        api.pinNextRunSeed(value);
+        return api.enterDungeon('tiny-woods');
+    }, seed)).toBe(true);
+    for (const player of [a, b]) await waitForFloor(player.page);
+    // Each member skips to the last floor; presence then says so.
+    for (const player of [a, b]) {
+        expect(await player.page.evaluate(() => (window as any).__pmdTestApi.jumpToFloor(99, { takeStairs: false }))).toBe(true);
+    }
+    for (const player of [a, b]) {
+        await player.page.waitForFunction(() => {
+            const api = (window as any).__pmdTestApi;
+            const floor = api.dungeonState().floorNumber;
+            const peers = api.partyPeers() as { floor: number }[];
+            return peers.length === 1 && peers[0].floor === floor;
+        });
+    }
+    // …and both take the stairs: the party's vote resolves on both.
+    for (const player of [a, b]) await player.page.evaluate(() => (window as any).__pmdTestApi.advanceFloor());
+    for (const player of [a, b]) {
+        await player.page.waitForFunction(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.runState().onBossFloor === true && api.partyScene()?.local === 'intro';
+        });
+    }
+    // One authority: exactly one of the two leads, and its order reached both.
+    await expect.poll(async () => {
+        const [sa, sb] = [await scene(a.page), await scene(b.page)];
+        return sa.leading !== sb.leading && sa.shared?.phase === 'intro' && sb.shared?.phase === 'intro';
+    }, { message: 'the party never settled on one scene authority' }).toBe(true);
+    return (await scene(a.page)).leading ? [a, b] : [b, a];
+}
+
+/** What `readUntil` reads up to: a waiting notice, or a phase of our own. */
+type Until = { waiting: string } | { local: 'battle' | 'done' };
+
+/**
+ * Read story lines on `page` until `until` holds there: a line when a box
+ * is up, otherwise one in-page wait for the next box or for `until`.
+ * Returns how many times the after-battle scene's first line came up.
+ */
+async function readUntil(page: Page, until: Until): Promise<number> {
+    let outroLines = 0;
+    let lastLine = '';
+    for (;;) {
+        const state = await page.waitForFunction(
+            (want: Until) => {
+                const s = (window as any).__pmdTestApi.partyScene();
+                const met = 'waiting' in want ? s?.waiting?.messageKey === want.waiting : s?.local === want.local;
+                if (met) return { done: true, line: '' };
+                const box = document.querySelector('app-story-text-dialog');
+                // A box that has just mounted has no line yet: wait for it,
+                // or the line it is about to show goes uncounted.
+                const line = box?.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? '';
+                return line ? { done: false, line } : false;
+            },
+            until,
+        ).then(handle => handle.jsonValue() as Promise<{ done: boolean; line: string }>);
+        if (state.done) return outroLines;
+        if (state.line.includes(OUTRO_LINE) && !lastLine.includes(OUTRO_LINE)) outroLines++;
+        lastLine = state.line;
+        await readLine(page);
+    }
+}
+
+/** Advance the story box's line; a choice (Bidoof's savings, a first visit's one) takes its first option. */
+async function readLine(page: Page): Promise<void> {
+    if (await advanceReadyLine(page) === 'choice') {
+        const options = storyBox(page).locator('.choice-option');
+        await options.first().click();
+        await expect(options).toHaveCount(0);
+    }
+}
+
+/** Both in the fight, in the same phase, on the same board, each offered a turn. */
+async function expectSameFight(host: Player, guest: Player): Promise<void> {
+    for (const player of [host, guest]) {
+        await player.page.waitForFunction(() => {
+            const s = (window as any).__pmdTestApi.partyScene();
+            return s?.local === 'battle' && s.playerAcceptsActions;
+        });
+    }
+    const [hostFight, guestFight] = [await scene(host.page), await scene(guest.page)];
+    expect(hostFight.enemies, 'the two Bidoof on the host').toEqual(['boss-0', 'boss-1']);
+    expect(guestFight.enemies, 'the same actors on both boards').toEqual(hostFight.enemies);
+    for (const fight of [hostFight, guestFight]) {
+        expect(fight.stageActors, 'no cutscene Bidoof left over').toBe(0);
+        expect(fight.shared?.phase).toBe('battle');
+    }
+    await expect(sceneWait(host.page)).toBeHidden();
+    await expect(sceneWait(guest.page)).toBeHidden();
+
+    // Both act: each passes its turn, and the round turns over on both.
+    const round = async (page: Page) => page.evaluate(() => (window as any).__pmdTestApi.roundState().round as number);
+    const before = [await round(host.page), await round(guest.page)];
+    for (const player of [host, guest]) await player.page.evaluate(() => (window as any).__pmdTestApi.waitTurn());
+    for (const [i, player] of [host, guest].entries()) {
+        await player.page.waitForFunction(
+            from => ((window as any).__pmdTestApi.roundState().round as number) > from,
+            before[i],
+        );
+    }
+}
+
+/** The host's board clears; each plays the after-battle scene once; the guest goes home. */
+async function endTogether(host: Player, guest: Player): Promise<void> {
+    expect(await host.page.evaluate(() => (window as any).__pmdTestApi.defeatEnemies())).toBe(2);
+    const [hostOutros, guestOutros] = await Promise.all([
+        readUntil(host.page, { local: 'done' }),
+        readUntil(guest.page, { local: 'done' }),
+    ]);
+    expect(hostOutros, 'the host gets the after-battle scene once').toBe(1);
+    expect(guestOutros, 'the guest gets the after-battle scene once').toBe(1);
+    for (const player of [host, guest]) expect((await scene(player.page)).endReason).toBe('clear');
+
+    // The guest takes the results' Return to town, and lands in the square.
+    await guest.page.locator('app-expedition-results-dialog').getByRole('button', { name: 'Return to town' }).click();
+    await guest.page.waitForFunction(() => {
+        const api = (window as any).__pmdTestApi;
+        return api.currentScene() === 'HubWorldScene' && api.hubStations()?.promptReady === true;
+    });
+    // The host is still in the arena: a follow would have somewhere to go.
+    expect(await host.page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
+    expect(await guest.page.evaluate(() => (window as any).__pmdTestApi.runState().dungeonId)).toBeNull();
+    expect(await guest.page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
+    // …and the host goes home too, for the next test.
+    await host.page.locator('app-expedition-results-dialog').getByRole('button', { name: 'Return to town' }).click();
+    await host.page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
+}
+
+test.describe.configure({ mode: 'serial' });
+
+let a: Player | null = null;
+let b: Player | null = null;
+
+test.beforeAll(async ({ browser, turnRelay }) => {
+    test.slow(); // two cold boots and a WebRTC pairing
+    const signalling = localSignalling();
+    [a, b] = await Promise.all([
+        bootPlayer(browser, A_SPEC, signalling, turnRelay),
+        bootPlayer(browser, B_SPEC, signalling, turnRelay),
+    ]);
+    if (!a || !b) return;
+    const aDialog = await openPlayTogether(a.page);
+    await aDialog.getByRole('button', { name: /^create a party$/i }).click();
+    await expect(aDialog.locator('.code')).toBeVisible();
+    const code = await a.page.evaluate(() => (window as any).__pmdTestApi.partyState().code as string | null);
+    const bDialog = await openPlayTogether(b.page);
+    await bDialog.getByRole('textbox', { name: 'Party code' }).fill(code!);
+    await bDialog.locator('.join-row').getByRole('button', { name: /^join$/i }).click();
+    for (const player of [a, b]) {
+        await expect
+            .poll(() => player.page.evaluate(() => (window as any).__pmdTestApi.partyPeers().length as number),
+                { message: `player ${player.user} never met the other player`, timeout: LINK_BOUND_MS })
+            .toBe(1);
+    }
+    // ICE chose the loopback relay on both ends: any other pair is the host's network.
+    for (const player of [a, b]) {
+        const pairs = await selectedPairs(player.page);
+        expect(pairs, `player ${player.user} has no selected candidate pair`).not.toHaveLength(0);
+        for (const pair of pairs) {
+            expect([pair.local.type, pair.remote.type], `player ${player.user} paired off the relay`).toEqual(['relay', 'relay']);
+        }
+    }
+});
+
+test.afterAll(async () => {
+    await Promise.all([a?.close(), b?.close()]);
+});
+
+test('a guest who skips the Bidoof scene waits for the host, then both fight and end it together', async () => {
+    test.slow(); // a boss intro, a fight and an outro on two clients
+    test.skip(!a || !b, 'game asset CDN unreachable here');
+    await standInSquare([a!, b!]);
+    const [host, guest] = await enterArenaTogether(a!, b!, 20261128);
+
+    // The guest skips every line; the host stays on its first.
+    await storyBox(host.page).waitFor({ state: 'visible' });
+    await readUntil(guest.page, { waiting: 'story.party.scene-wait.host' });
+    const held = await scene(guest.page);
+    expect(held.local, 'the guest is still in the intro, not a fight of its own').toBe('intro');
+    expect(held.enemies, 'no Bidoof of the guest’s own').toEqual([]);
+    expect(held.shared?.phase).toBe('intro');
+    await expect(sceneWait(guest.page)).toBeVisible();
+    expect((await scene(host.page)).local, 'the host is still reading').toBe('intro');
+
+    // The host reads on; both fight the same fight, and end it together.
+    await readUntil(host.page, { local: 'battle' });
+    await expectSameFight(host, guest);
+    await endTogether(host, guest);
+});
+
+test('a host who skips the Bidoof scene holds the fight until the guest has read it', async () => {
+    test.slow(); // a boss intro, a fight and an outro on two clients
+    test.skip(!a || !b, 'game asset CDN unreachable here');
+    await standInSquare([a!, b!]);
+    const [host, guest] = await enterArenaTogether(a!, b!, 20261129);
+
+    // The host skips every line; the guest stays on its first.
+    await storyBox(guest.page).waitFor({ state: 'visible' });
+    await readUntil(host.page, { waiting: 'story.party.scene-wait.readers' });
+    const holding = await scene(host.page);
+    expect(holding.local, 'the host has started the fight').toBe('battle');
+    expect(holding.playerAcceptsActions, 'but offers no turn while the guest reads').toBe(false);
+    await expect(sceneWait(host.page)).toBeVisible();
+    const reading = await scene(guest.page);
+    expect(reading.local, 'the guest is still in its intro').toBe('intro');
+    expect(reading.shared?.phase, 'and already knows the fight is on').toBe('battle');
+
+    // The guest reads on, straight into the host's fight.
+    await readUntil(guest.page, { local: 'battle' });
+    await expectSameFight(host, guest);
+    await endTogether(host, guest);
+});

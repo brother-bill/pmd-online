@@ -29,6 +29,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../story/services/progression.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
+import { StoryDirectorService } from '../../../story/services/story-director.service';
+import type { SquareWeather } from '../../../story/lib/square-weather';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { GardenService } from '../../../home/services/garden.service';
@@ -137,6 +139,13 @@ const WIDTH_ROWS: readonly { readonly id: DevHubWidth; readonly labelKey: string
     { id: 'wider', labelKey: 'devTools.width.wider' },
 ];
 
+/** Dev tools → Time and previews → Square weather: the story's own, or a pinned day (`pinSquareWeather`). */
+const SQUARE_WEATHER_ROWS: readonly { readonly id: string; readonly pin: SquareWeather | undefined; readonly labelKey: string }[] = [
+    { id: 'story', pin: undefined, labelKey: 'devTools.time.squareWeatherStory' },
+    { id: 'rain', pin: 'rain', labelKey: 'devTools.time.squareWeatherRain' },
+    { id: 'sun', pin: 'sun', labelKey: 'devTools.time.squareWeatherSun' },
+];
+
 function isHubWidth(value: unknown): value is DevHubWidth {
     return value === 'narrow' || value === 'wide' || value === 'wider';
 }
@@ -191,6 +200,15 @@ const REFUSAL_KEYS: Readonly<Record<DungeonDevRefusal, string>> = {
     'not-in-dungeon': 'devTools.refusal.not-in-dungeon',
     'no-run': 'devTools.refusal.no-run',
     'boss-floor': 'devTools.refusal.boss-floor',
+    'party-guest': 'devTools.refusal.party-guest',
+    'not-your-turn': 'devTools.refusal.not-your-turn',
+    'no-enemies': 'devTools.refusal.no-enemies',
+};
+
+/** What a dungeon button says when it acted (the dialog ones close the hub instead). */
+const DONE_KEYS: Readonly<Partial<Record<DungeonDevAction, string>>> = {
+    nextFloor: 'devTools.dungeon.nextFloor',
+    bossFloor: 'devTools.dungeon.bossFloor',
 };
 
 /** What a café button says when it did nothing (`cafe-dev-actions.ts`). */
@@ -586,6 +604,9 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     <button type="button" libGameBtn variant="secondary" (click)="dungeon('generator')">
                         {{ t('devTools.dungeon.generator') }}
                     </button>
+                    <button type="button" libGameBtn variant="secondary" data-testid="dev-dungeon-defeat-all" (click)="dungeon('defeatAll')">
+                        {{ t('devTools.dungeon.defeatAll') }}
+                    </button>
                     <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
                 </section>
 
@@ -616,6 +637,21 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         {{ t('story.settings.dev.timeLive') }}
                     </button>
                     <p id="dev-time-hint" class="hint">{{ t('story.settings.dev.timeHint') }}</p>
+                    <div class="width-row" role="group" aria-labelledby="dev-square-weather-label" aria-describedby="dev-square-weather-hint">
+                        <span class="width-label" id="dev-square-weather-label">{{ t('devTools.time.squareWeather') }}</span>
+                        @for (row of squareWeatherRows; track row.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                [attr.data-testid]="'dev-square-weather-' + row.id"
+                                [attr.aria-pressed]="storyDirector.squareWeatherPin() === row.pin"
+                                (click)="storyDirector.pinSquareWeather(row.pin)">
+                                {{ t(row.labelKey) }}
+                            </button>
+                        }
+                    </div>
+                    <p id="dev-square-weather-hint" class="hint">{{ t('devTools.time.squareWeatherHint') }}</p>
                     <app-save-slots-dev-row />
                 </section>
 
@@ -943,6 +979,8 @@ export class DebugMenuComponent {
     private readonly dialogs = inject(DialogService);
     private readonly translations = inject(TranslationService);
     protected readonly lighting = inject(TownLightingService);
+    protected readonly storyDirector = inject(StoryDirectorService);
+    protected readonly squareWeatherRows = SQUARE_WEATHER_ROWS;
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
 
@@ -1180,8 +1218,10 @@ export class DebugMenuComponent {
 
     /**
      * A dungeon button (`dungeon-dev-actions.ts`): next floor, boss floor,
-     * the generator. Off a floor it says so; one that
-     * opens a dialog closes the hub so the dialog has the pad.
+     * the generator, defeat every enemy. Off a floor it says so; one that
+     * opens a dialog closes the hub so the dialog has the pad, and so does
+     * defeating every enemy, whose faints, recruit offers and boss outro
+     * are for the player to watch and answer.
      */
     protected dungeon(action: DungeonDevAction): void {
         this.wipeArmed.set(false);
@@ -1190,11 +1230,12 @@ export class DebugMenuComponent {
             this.status.set(`✖ ${this.t(REFUSAL_KEYS[refusal])}`);
             return;
         }
-        if (action === 'generator' || action === 'spriteViewer') {
+        const done = DONE_KEYS[action];
+        if (!done) {
             this.close();
             return;
         }
-        this.status.set(`✔ ${this.t(action === 'nextFloor' ? 'devTools.dungeon.nextFloor' : 'devTools.dungeon.bossFloor')}`);
+        this.status.set(`✔ ${this.t(done)}`);
     }
 
     protected onCafeDay(event: Event): void {

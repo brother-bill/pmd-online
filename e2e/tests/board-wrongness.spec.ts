@@ -1,5 +1,6 @@
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { plainStoryText } from '../helpers/tutorial-story';
 import { waitForPlayerControl } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 import EN from '../../public/i18n/en.json';
@@ -65,13 +66,13 @@ async function record(page: Page): Promise<RecordSnapshot | null> {
 }
 
 async function readLine(story: Locator, text: string): Promise<void> {
-    await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(text);
+    await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(text));
     const next = story.getByRole('button', { name: EN.story.box.advance, exact: true });
     await expect(next).toHaveClass(/\bready\b/);
     await next.press('Enter');
 }
 
-test('reading the canceled road closes the board before the optional Partner promise', async ({ game }) => {
+test('reading the canceled road closes the board before the optional Partner reaction', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     await arrangeRoad(page);
@@ -84,11 +85,13 @@ test('reading the canceled road closes the board before the optional Partner pro
     const story = page.locator('app-story-text-dialog');
     await expect(story).toBeVisible();
     await expect(page.locator('app-bulletin-board-dialog')).toHaveCount(0);
-    await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(COPY.partner['1']);
+    await expect(story.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(COPY.partner['1']));
     await expect(story.locator('img').first()).toBeVisible();
     await test.info().attach('Canceled road Partner response', { body: await page.screenshot(), contentType: 'image/png' });
-    await readLine(story, COPY.partner['1']);
-    await readLine(story, COPY.partner['2']);
+    // The pair react (#5072 R42): the hero's line is theirs, between the Partner's.
+    for (const line of [COPY.partner['1'], COPY.hero['1'], COPY.partner['2'], COPY.partner['3'], COPY.partner['4']]) {
+        await readLine(story, line);
+    }
     await expect(story).toBeHidden();
     await waitForPlayerControl(page);
     const after = await record(page);

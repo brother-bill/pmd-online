@@ -3,6 +3,7 @@ import type {
     StoryLine,
     StorySpeaker,
 } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 /** What the script needs to know about anyone who speaks. */
 export interface StorySpeakerInfo {
@@ -14,18 +15,26 @@ export interface StorySpeakerInfo {
     rosterId?: string;
     /** A cast member's coat — staged through `spriteVariantFor`. */
     shiny?: boolean;
+    /**
+     * An NPC's fixed coat (the purple TM Kecleon's '0001'), worn by the
+     * portrait the way `npcVariant` dresses the sprite. Omit for the base coat.
+     */
+    variant?: PortraitCoat;
 }
 
 /**
  * A cast member as the box's speaker: a shiny one speaks with the shiny
  * portrait, the same coat `spriteVariantFor` draws their body in.
  */
-function speakerOf(who: StorySpeakerInfo, emotion: string): StorySpeaker {
+function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
+    const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,
         name: who.name,
         emotion,
-        ...(who.shiny ? { variant: { shiny: true } } : {}),
+        ...(coat.shiny || coat.variantId ? { variant: coat } : {}),
+        species: who.species,
+        ...(castId ? { who: castId } : {}),
     };
 }
 
@@ -88,7 +97,7 @@ export class StoryScript {
 
     /** The hero speaks (portrait + name from the live cast). */
     hero(key: string, emotion = 'Normal', extra?: Record<string, string>): StoryLine {
-        return this.speak(this.cast.hero, key, emotion, extra);
+        return this.speak(this.cast.hero, key, emotion, extra, 'hero');
     }
 
     /** The Partner speaks — with the species cute-variant fallback. */
@@ -102,7 +111,7 @@ export class StoryScript {
                 : this.t(key, extra);
         return {
             text,
-            speaker: speakerOf(this.cast.partner, emotion),
+            speaker: speakerOf(this.cast.partner, emotion, 'partner'),
         };
     }
 
@@ -156,10 +165,11 @@ export class StoryScript {
         key: string,
         emotion: string,
         extra?: Record<string, string>,
+        castId?: string,
     ): StoryLine {
         return {
             text: this.t(key, extra),
-            speaker: speakerOf(who, emotion),
+            speaker: speakerOf(who, emotion, castId),
         };
     }
 

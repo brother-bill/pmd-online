@@ -1,6 +1,7 @@
 import { getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
 import type { ArrivedFormName } from '../pokemon-data';
-import type { PortraitLoaderService, PortraitVariant } from './portrait-loader.service';
+import type { PortraitLoaderService } from './portrait-loader.service';
+import { pickStaticPortrait } from './portrait-pick';
 
 /** The slice of `PortraitLoaderService` a static species portrait needs. */
 export type SpeciesPortraitSource = Pick<
@@ -100,12 +101,9 @@ async function portraitUrl(
     try {
         const manifest = await portraits.getManifest(wanted.dexId);
         if (!manifest) return null;
-        const variant = wanted.variants
-            // The CDN keys variants '0001/0001'; the loader also accepts '0001_0001'.
-            .map(key => manifest.variants[key] ?? manifest.variants[key.split('/').join('_')])
-            .find((found): found is PortraitVariant => (found?.traits?.length ?? 0) > 0);
-        if (!variant) return null;
-        const trait = variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
+        const pick = pickStaticPortrait(manifest, wanted.variants);
+        if (!pick) return null;
+        const { variant, trait } = pick;
         await portraits.preloadTraits(wanted.dexId, variant, [trait]);
         return portraits.buildImageUrl(wanted.dexId, variant, trait);
     } catch {

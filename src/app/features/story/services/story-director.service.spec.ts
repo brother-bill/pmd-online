@@ -649,9 +649,12 @@ describe('Act 2 Movements 0 to 2 on the dev story path (doc 68 §2.2 to §2.4, �
         // The chase is offered by the square until the gang falls in the story run.
         expect((await director.moment(HUB)).due?.beat.id).toBe('act2.rascal-chase');
         expect(await director.dueBeat('act2.rascal-chase')).not.toBeNull();
+        // ...and listed on the gate's Story tab and the Team Log meanwhile (R74).
+        expect(await director.waitingStoryRuns()).toEqual([{ runId: 'rascal-chase', campaignId: 'act2' }]);
         await director.playedBeat('act2.rascal-chase');
         expect(await storyState.hasBeat('act2.rascal-chase')).toBe(true);
         expect(await director.dueBeat('act2.rascal-chase')).toBeNull();
+        expect(await director.waitingStoryRuns()).toEqual([]);
 
         // Latios is due (Chime's guest run reads this), then played on his floor.
         expect(await director.dueBeat('act2.latios')).not.toBeNull();
@@ -732,6 +735,14 @@ describe('Act 2 whole, on the dev story slot with the offline clock (doc 68 §2,
         await play(boss('magma-cavern'), 'act2.groudon');
         await notDue('act2.rayquaza');
         await play(HUB, 'act2.clash');
+        expect(await director.squareWeather()).toBeNull();
+        // Dev tools pin a day over the story's own, until they let go.
+        director.pinSquareWeather('rain');
+        expect(await director.squareWeather()).toBe('rain');
+        director.pinSquareWeather('sun');
+        expect(await director.squareWeather()).toBe('sun');
+        expect(director.squareWeatherPin()).toBe('sun');
+        director.pinSquareWeather(undefined);
         expect(await director.squareWeather()).toBeNull();
         await play(boss('sky-tower'), 'act2.rayquaza');
 

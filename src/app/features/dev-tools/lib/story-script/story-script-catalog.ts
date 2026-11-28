@@ -36,17 +36,21 @@ import type {
     KeeperSceneSpec,
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
-import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
+import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
+    MEW_AHEAD,
     MEW_FIGHT_OUTRO,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
     ZAPDOS_FIRST,
 } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encounter';
+import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
+import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
@@ -54,6 +58,13 @@ import { JIRACHI_WEEK_LINES } from '../../../town/scenes/hub-world/jirachi-week-
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../../town/scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../../town/scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../../town/scenes/district/act2-cafe-cutscene';
+import {
+    GROUNDS_TOUR_STOPS,
+    GUILD_TOUR_CHOICE,
+    SQUARE_TOUR_STOPS,
+    groundsStopLine,
+    type GroundsTourPlace,
+} from '../../../town/scenes/district/guild-tour-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
@@ -285,6 +296,22 @@ const choice = (
     options: Object.entries(options).map(([id, replies]) => ({ id, key: optionLabelKey(promptKey, id), replies })),
 });
 
+/** The square's tour stops (station keys), as the Script tab names them. */
+const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
+    shop: 'Kecleon shop',
+    bank: "Persian's bank",
+    board: 'job board',
+    gate: 'dungeon gate',
+};
+
+/** The Guild Grounds' tour stops, as the Script tab names them. */
+const GROUNDS_TOUR_PLACE_NAMES: Readonly<Record<GroundsTourPlace, string>> = {
+    cafe: "Spinda's Café",
+    dojo: "Marowak's dojo",
+    colosseum: 'Colosseum',
+    yard: 'Play Yard',
+};
+
 /** 'lightning-field' → 'Lightning Field'. */
 function dungeonName(id: string): string {
     return id
@@ -342,6 +369,11 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('white' in entry) return stage(entry.white ? 'The light goes white.' : 'The light comes back.');
     if ('music' in entry) return stage(entry.music ? `Music: ${entry.music.split('/').pop()}.` : 'The music fades out.');
     if ('sfx' in entry) return stage(`Sound: ${entry.sfx}.`);
+    if ('fire' in entry) {
+        if (entry.fire === 'out') return stage('The fire dies down to a cold ring of ash.');
+        const at = entry.at ?? KEEPER_FIRE_OFFSET;
+        return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
+    }
     if ('prompt' in entry) {
         return {
             choiceId: '(one option, recorded nowhere)',
@@ -373,6 +405,13 @@ function keeperOffsetWords(to: { x: number; y: number }, keeper: string): string
     return parts.length ? `${parts.join(' and ')} of ${keeper}` : `${keeper}'s own tile`;
 }
 
+/** A `{ rings }` look (`legend-rings.ts`) as the stage direction a reader sees. */
+function legendRingWords(look: LegendRingLook, who: string): string {
+    if (look === 'sea') return `${who} surges: rings of sea spread across the floor.`;
+    if (look === 'magma') return `${who} roars: rings of heat spread across the floor.`;
+    return `Lightning down the sky behind ${who}, and a shockwave.`;
+}
+
 /** A staging direction (`KeeperStagingDirection`) as the stage direction a reader sees. */
 function keeperStaging(spec: KeeperSceneSpec, entry: KeeperStagingDirection, keeper: string): string {
     return stagingWords(entry, id => keeperActorName(spec, id, keeper));
@@ -386,6 +425,7 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
     if ('pan' in entry) return `The camera pans to ${who(entry.pan)}.`;
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
     if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
+    if ('rings' in entry) return legendRingWords(entry.rings, who(entry.on ?? 'keeper'));
     return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
@@ -488,46 +528,57 @@ function keeperRevisitScenes(): ScriptScene[] {
 
 // ─── the guardian template (boss-cutscene.ts) ───
 
-/** `playBossIntro`: the confrontation every guardian without its own scene plays. */
-function guardianIntro(guardian: string, dots: number): ScriptEntry[] {
+/**
+ * `playBossIntro`: the confrontation every guardian without its own scene
+ * plays, in a boss's own voice when it has one (`guardianLineKey`).
+ */
+function guardianIntro(guardian: string, dots: number, voice: BoundGuardianVoice | null = null): ScriptEntry[] {
     const g = as(guardian);
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
     return [
         stage('The team walks into an empty room. A white flash; the guardian is there.'),
-        g('story.guardian.intro.1'),
-        g('story.guardian.intro.2'),
-        hero('story.guardian.intro.3'),
-        hero('story.guardian.intro.4'),
+        g(line('intro.1')),
+        g(line('intro.2')),
+        hero(line('intro.3')),
+        hero(line('intro.4')),
         stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}). The fight music starts.`),
-        g('story.guardian.snap.1'),
-        hero('story.guardian.snap.2'),
-        hero('story.guardian.snap.3'),
-        g('story.guardian.snap.4'),
-        g('story.guardian.snap.5'),
-        g('story.guardian.snap.6'),
-        g('story.guardian.snap.7'),
+        g(line('snap.1')),
+        hero(line('snap.2')),
+        hero(line('snap.3')),
+        g(line('snap.4')),
+        g(line('snap.5')),
+        g(line('snap.6')),
+        g(line('snap.7')),
         stage('The fight.'),
     ];
 }
 
-/** `playBossOutro` up to the savings: the beaten guardian comes round. */
-function guardianOutroOpening(guardian: string, dots: number): ScriptEntry[] {
+/** `playBossOutro` up to the savings: the beaten guardian comes round, and a voiced one's notes. */
+function guardianOutroOpening(guardian: string, dots: number, voice: BoundGuardianVoice | null = null): ScriptEntry[] {
     const g = as(guardian);
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
+    const notes = GUARDIAN_NOTE_SLOTS.map(slot => guardianLineKey(slot, voice)).filter((key): key is string => key !== null);
     return [
-        hero('story.guardian.outro.1'),
+        hero(line('outro.1')),
         stage(`${guardian}: "…" (${dots} box${dots === 1 ? '' : 'es'}).`),
-        g('story.guardian.outro.2'),
-        hero('story.guardian.outro.3'),
-        g('story.guardian.outro.4'),
+        g(line('outro.2')),
+        hero(line('outro.3')),
+        g(line('outro.4')),
+        ...notes.map(g),
     ];
 }
 
 /** The chest gag: the guardian turns into a golden chest of its life savings. */
-const GUARDIAN_CHEST: ScriptEntry[] = [
-    stage('The guardian turns into a golden chest.'),
-    narrator('story.guardian.chest.1'),
-    narrator('story.guardian.chest.2'),
-    narrator('story.guardian.chest.3'),
-];
+function guardianChest(voice: BoundGuardianVoice | null = null): ScriptEntry[] {
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, voice);
+    return [
+        stage('The guardian turns into a golden chest.'),
+        narrator(line('chest.1')),
+        narrator(line('chest.2')),
+        narrator(line('chest.3')),
+    ];
+}
+const GUARDIAN_CHEST = guardianChest();
 
 // ─── Act 1: the opening ───
 
@@ -706,7 +757,6 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.home.arrival.2'),
                 partner('story.home.arrival.3'),
                 hero('story.home.arrival.4'),
-                partner('story.home.arrival.5'),
             ],
         },
         {
@@ -754,9 +804,38 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: 'The guild hall, from the guild desk in the square (guild-induction-cutscene.ts).',
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
             beatId: 'act1.guild-induction',
             entries: [
+                stage('At his desk in the square, Ampharos offers to show the team around on the way to the guild.'),
+                choice(GUILD_TOUR_CHOICE.id, GUILD_TOUR_CHOICE.prompt, {
+                    tour: [
+                        as('Ampharos')('story.act1.guild.tour.square.intro'),
+                        ...SQUARE_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${SQUARE_TOUR_STOP_NAMES[stop.station] ?? stop.station}.`),
+                            as('Ampharos')(stop.line),
+                        ]),
+                        stage('The camera goes to the north road.'),
+                        as('Ampharos')('story.act1.guild.tour.square.north'),
+                        partner('story.act1.guild.tour.square.partner'),
+                        stage('The square fades; the Guild Grounds come up at the south gate.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.intro'),
+                        ...GROUNDS_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]}.`),
+                            when(
+                                `the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]} is open`,
+                                [as('Ampharos')(groundsStopLine(stop.place, true))],
+                                [as('Ampharos')(groundsStopLine(stop.place, false))],
+                            ),
+                        ]),
+                        stage('The camera goes to the tree-hut door.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.hall'),
+                        partner('story.act1.guild.tour.grounds.partner'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
+                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                }, 'Ampharos'),
+                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
@@ -980,7 +1059,12 @@ const ACT1_KEEPERS: ScriptSection = {
             where: 'The square at evening, the first entry after Mt. Blaze falls (vignette-bell-cutscene.ts).',
             beatId: 'act1.vignette-bell',
             entries: [
-                stage('The Partner sits with an old bell.'),
+                stage('The hero and the Partner sit on the hill over town at dusk.'),
+                partner('story.act1.bell.intro.1'),
+                partner('story.act1.bell.intro.2'),
+                stage('The Partner turns to the hero.'),
+                partner('story.act1.bell.intro.3'),
+                stage('An old bell comes out.'),
                 partner('story.act1.bell.1'),
                 partner('story.act1.bell.2'),
                 partner('story.act1.bell.3'),
@@ -1009,13 +1093,16 @@ const ACT1_KEEPERS: ScriptSection = {
         {
             id: 'wrongness-cancelled',
             title: 'The board cancels the job',
-            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner (the board closes first).',
             beatId: 'act1.wrongness-1',
             entries: [
                 choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
                     'story.act1.wrongness1.talk': [
                         partner('story.act1.wrongness1.partner.1'),
+                        hero('story.act1.wrongness1.hero.1'),
                         partner('story.act1.wrongness1.partner.2'),
+                        partner('story.act1.wrongness1.partner.3'),
+                        partner('story.act1.wrongness1.partner.4'),
                     ],
                 }),
             ],
@@ -1031,6 +1118,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.intro.2'),
                 hero('story.act1.mewtwo.intro.3'),
                 as('Mewtwo')('story.act1.mewtwo.intro.4'),
+                as('Mewtwo')('story.act1.mewtwo.intro.5'),
                 as('Mewtwo')('story.act1.mewtwo.hook.1'),
                 stage('Silence, held one breath too long. The fight music starts.'),
                 as('Mewtwo')('story.act1.mewtwo.challenge.1'),
@@ -1039,6 +1127,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.outro.2'),
                 as('Mewtwo')('story.act1.mewtwo.outro.3'),
                 as('Mewtwo')('story.act1.mewtwo.outro.4'),
+                as('Mewtwo')('story.act1.mewtwo.outro.5'),
                 narrator('story.act1.mewtwo.reward.1'),
                 stage('Mewtwo is gone.'),
                 partner('story.act1.mewtwo.after.1'),
@@ -1060,7 +1149,12 @@ const ACT1_KEEPERS: ScriptSection = {
                         'story.act1.mew.offer.quiz': [
                             stage('Three of these questions, drawn by the run seed. One wrong answer ends the quiz.'),
                             ...mewQuiz(),
-                            when('if all three were right', [as('Mew')('story.act1.mew.pass'), narrator('story.act1.mew.gift'), stage('No fight: the floor is passed.')]),
+                            when('if all three were right', [
+                                as('Mew')('story.act1.mew.pass'),
+                                narrator('story.act1.mew.gift'),
+                                ...MEW_AHEAD.map(line => as('Mew')(line.key)),
+                                stage('No fight: the floor is passed.'),
+                            ]),
                         ],
                         'story.act1.mew.offer.fight': [stage('The fight (Mew fight path below).')],
                     },
@@ -1116,6 +1210,10 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Lugia')('story.act1.lugia.aftermath.4'),
                 as('Lugia')('story.act1.lugia.aftermath.5'),
                 stage('The graypatch heals: color floods back into the sea.'),
+                as('Lugia')('story.act1.lugia.healed.1'),
+                as('Lugia')('story.act1.lugia.healed.2'),
+                as('Lugia')('story.act1.lugia.healed.3'),
+                as('Lugia')('story.act1.lugia.healed.4'),
                 partner('story.act1.lugia.aftermath.6'),
                 narrator('story.act1.lugia.reward.1'),
             ],
@@ -1218,8 +1316,34 @@ const GUARDIAN_TEMPLATE: ScriptSection = {
             params: { species: 'Guardian' },
             entries: [...guardianIntro('Guardian', 1), ...guardianOutroOpening('Guardian', 1), ...GUARDIAN_CHEST, hero('story.guardian.chest.4')],
         },
+        ...guardianVoiceScenes(),
     ],
 };
+
+/**
+ * The template in a boss's own voice (`GUARDIAN_VOICES`, #5072 R55): the
+ * whole scene as it plays on that boss floor, its own lines in place.
+ */
+function guardianVoiceScenes(): ScriptScene[] {
+    return Object.entries(GUARDIAN_VOICES as Readonly<Record<string, GuardianVoice>>).map(([dungeonId, voice]) => {
+        const bound: BoundGuardianVoice = { dungeonId, voice };
+        return {
+            id: `guardian-voice-${dungeonId}`,
+            title: `${voice.species}: the template, in its own voice`,
+            where:
+                `${dungeonName(dungeonId)} boss floor, every visit (GUARDIAN_VOICES). ` +
+                'One box of dots each way; a raid or the pit there plays the plain template.',
+            dungeonId,
+            params: { species: voice.species },
+            entries: [
+                ...guardianIntro(voice.species, 1, bound),
+                ...guardianOutroOpening(voice.species, 1, bound),
+                ...guardianChest(bound),
+                hero(guardianLineKey('chest.4', bound)),
+            ],
+        };
+    });
+}
 
 // ─── Act 2: The Toll (doc 68 §2) ───
 
@@ -1459,11 +1583,11 @@ const ACT2: ScriptSection = {
             entries: [
                 stage('Black. The Sealed Coast at dusk, heard rather than seen.'),
                 ...table(L_CLASH.open, ACT2_SHORE_CAST),
-                stage('A blue flare and an orange one, at once: rain and sun across the dark.'),
+                stage('A blue flare and an orange one, at once: rain and sun across the dark. Rings of sea spread from Kyogre and rings of heat from Groudon.'),
                 ...table(L_CLASH.fight, ACT2_SHORE_CAST),
-                stage('A rumble that is thunder and an earthquake both. The screen shakes.'),
+                stage('A rumble that is thunder and an earthquake both. The screen shakes, and the rings spread again.'),
                 ...table(L_CLASH.silence, ACT2_SHORE_CAST),
-                stage('A green flare from straight above.'),
+                stage('A green flare from straight above. Rayquaza comes down the light, and lightning breaks behind it with a shockwave.'),
                 ...table(L_CLASH.sky, ACT2_SHORE_CAST),
                 ...table(L_CLASH.apart, ACT2_SHORE_CAST),
                 stage('The black lifts on the square. The weathers have stopped.'),

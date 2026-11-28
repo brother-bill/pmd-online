@@ -27,6 +27,7 @@ import {
     buildDialogCatalog,
     questChain,
     storyBeatEffects,
+    storySittings,
     storyPointRows,
 } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
@@ -339,6 +340,7 @@ export class StoryDevService {
             storyBossDungeons: storyBossDungeons(),
             effects: storyBeatEffects(),
             clearFlags: id => [bossFirstMetFlag(id)],
+            sittings: storySittings(),
         };
     }
 
@@ -1118,7 +1120,11 @@ interface SaveBlobSlice {
     roster?: { id: string; species: string }[];
 }
 
-/** Dungeons whose FIRST boss visit plays its own story scene (not the guardian template). */
+/**
+ * Dungeons whose FIRST boss visit plays its own story scene, not the plain
+ * guardian template. A boss saying the template in its own voice
+ * (`GUARDIAN_VOICES`, #5072 R55) counts: its point is a cutscene too.
+ */
 export function storyBossDungeons(): Set<string> {
     const ids = new Set<string>();
     for (const [id, encounter] of Object.entries(BOSS_ENCOUNTERS)) {

@@ -133,10 +133,12 @@ trigger and face button already means something in town and in the 3D camp.
 | **Café: end the service now**: the host input `devClose`, which closes it on that tick through `closeService` (a run's day is settled and its results come up) | Dev tools → Spinda's Café → Service, in a running service, from the kitchen's host | — |
 | Next floor / boss floor (buttons; on a floor) | Dev tools → Dungeon | N / G, while the Floor-skip keys switch is on |
 | Dungeon generator (button; on a floor) | Dev tools → Dungeon | Esc on a floor, while the Generator on Esc switch is on |
+| **Defeat every enemy on this floor** (button; R79, for a boss the team is too low to beat): every enemy but a calm Kecleon shopkeeper faints through the real defeat path, credited to the leader (`TurnEngine.debugDefeatAllEnemies`), so the log, EXP, the recruit offer, Collector drops and a boss floor's clear and outro all run as in play. It acts on the leader's open prompt only (otherwise it says to wait for your turn) and closes the hub so the faints play. In a party only the floor's host may press it, and its defeats reach every guest as ordinary kills; a guest is told why it is refused. `__pmdTestApi.clearEnemies` is the other one: it removes enemies with no faint and no EXP | Dev tools → Dungeon | — |
 | Tile grid and hovered tile's coordinates (switch) | Dev tools → Dungeon | `` ` `` flips the switch |
 | Offset points overlay on the leader (switch) | Dev tools → Dungeon | O flips the switch |
 | Damage trace (switch) | Dev tools → Dungeon | — |
 | Time of day (pin the town's light to an hour) | Dev tools → Time and previews | — |
+| **Square weather** (R16): Story / Rain day / Sun day. Pins Movement 3's two weathers over the square, and the Two weathers scene (A2-3a), whatever the game day's parity and the story (`StoryDirectorService.pinSquareWeather`); the square redraws at once. Story follows the save again; not saved | Dev tools → Time and previews | — |
 | Open Slot 2 now (second save slot) | Dev tools → Time and previews | — |
 | Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
 | Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |

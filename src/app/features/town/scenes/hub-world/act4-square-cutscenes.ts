@@ -7,7 +7,7 @@ import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
-import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -16,6 +16,7 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { jirachiStageClears } from './jirachi-week-cutscene';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
@@ -85,7 +86,7 @@ export const ACT4_SQUARE_CAST = {
     persian: { species: 'Persian', dexNo: 53 },
     magnemite: { species: 'Magnemite', dexNo: 81 },
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     munchlax: { species: 'Munchlax', dexNo: 446 },
     pelipper: { species: 'Pelipper', dexNo: 279 },
     manaphy: { species: 'Manaphy', dexNo: 490 },
@@ -699,9 +700,6 @@ export const ACT4_WALK_REACTIONS: Readonly<Record<WalkTownId | 'whiscash', strin
     smeargle: '♪',
 };
 
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
-
 /**
  * Marks at the Old Well, from `OLD_WELL_POINT` (map px). The well's art is
  * 42×52 and only its rim is solid (`oldWellFootprint`), so the pair stops on
@@ -859,7 +857,7 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
                 facing: 'down',
                 depth: 40,
                 footing: 'post',
-                ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+                ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
             });
             if (!keeper) continue;
             ctx.setStationNpcVisible(key, false);

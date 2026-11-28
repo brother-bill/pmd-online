@@ -1,0 +1,5391 @@
+{
+"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
+"tracks": [
+{
+"n": 1,
+"id": "rescue_team_dx/1-1-intro",
+"title": "Intro",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"triumphant",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"triumph"
+],
+"usesNote": "review: a title intro, not a dungeon floor (explore dropped)",
+"inGame": true
+},
+{
+"n": 2,
+"id": "rescue_team_dx/1-2-title-screen",
+"title": "Title Screen",
+"described": true,
+"favorite": false,
+"tags": [
+"triumphant",
+"cheerful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"triumph"
+],
+"usesNote": "review: the title screen, not a dungeon floor (explore dropped)",
+"inGame": true
+},
+{
+"n": 3,
+"id": "rescue_team_dx/1-3-file-select",
+"title": "File Select",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"calm"
+],
+"vibe": "",
+"uses": [
+"rest"
+],
+"inGame": true
+},
+{
+"n": 4,
+"id": "rescue_team_dx/1-4-personality-quiz",
+"title": "Personality Quiz",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful",
+"calm",
+"cozy"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 5,
+"id": "rescue_team_dx/1-5-awakening",
+"title": "Awakening",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"cozy",
+"calm"
+],
+"vibe": "thankful",
+"uses": [
+"rest"
+],
+"inGame": false
+},
+{
+"n": 6,
+"id": "rescue_team_dx/1-6-there-s-trouble",
+"title": "There's Trouble!",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"dramatic",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"danger"
+],
+"usesNote": "review: an alarm cue, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 7,
+"id": "rescue_team_dx/1-7-tiny-woods",
+"title": "Tiny Woods",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"playful",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 8,
+"id": "rescue_team_dx/1-8-at-the-end-of-the-road",
+"title": "At the End of the Road",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"mysterious",
+"dramatic",
+"epic"
+],
+"vibe": "dialogue music/plot line reveal",
+"uses": [
+"legendary",
+"reveal"
+],
+"inGame": false
+},
+{
+"n": 9,
+"id": "rescue_team_dx/1-9-mission-clear",
+"title": "Mission Clear!",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"cheerful",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"town"
+],
+"usesNote": "review: a clear jingle, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 10,
+"id": "rescue_team_dx/1-10-rescue-team-base",
+"title": "Rescue Team Base",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 11,
+"id": "rescue_team_dx/1-11-thunderwave-cave",
+"title": "Thunderwave Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"playful",
+"mysterious"
+],
+"vibe": "exploring a dungeon/area",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 12,
+"id": "rescue_team_dx/1-12-dream",
+"title": "Dream",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"adventurous",
+"mysterious",
+"sacred"
+],
+"vibe": "dreamlike/thought provoking",
+"uses": [
+"reveal",
+"sacred",
+"rest"
+],
+"usesNote": "review: a dream, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 13,
+"id": "rescue_team_dx/1-13-pokemon-square",
+"title": "Pokémon Square",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: the square is a town (explore dropped)",
+"inGame": true
+},
+{
+"n": 14,
+"id": "rescue_team_dx/1-14-pokemon-square-short-intro",
+"title": "Pokémon Square (Short Intro)",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 15,
+"id": "rescue_team_dx/1-15-monster-house",
+"title": "Monster House",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic"
+],
+"vibe": "sudden panic",
+"uses": [
+"danger"
+],
+"usesNote": "review: Monster House is an ambush, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 16,
+"id": "rescue_team_dx/1-16-kecleon-shop",
+"title": "Kecleon Shop",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"mysterious",
+"hopeful"
+],
+"vibe": "silly shopkeeper",
+"uses": [
+"town",
+"rest"
+],
+"usesNote": "review: a shop is a town (town added)",
+"inGame": true
+},
+{
+"n": 17,
+"id": "rescue_team_dx/1-17-stop-thief",
+"title": "Stop! Thief!",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "sudden conundrum",
+"uses": [
+"danger",
+"comedy"
+],
+"usesNote": "review: Stop! Thief! is a chase (danger added, explore dropped)",
+"inGame": false
+},
+{
+"n": 18,
+"id": "rescue_team_dx/1-18-makuhita-dojo",
+"title": "Makuhita Dojo",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"playful",
+"hopeful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: a dojo in town (explore dropped)",
+"inGame": false
+},
+{
+"n": 19,
+"id": "rescue_team_dx/1-19-during-an-adventure",
+"title": "During an Adventure",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"mysterious",
+"bittersweet",
+"lonely",
+"sacred",
+"tense"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"sacred"
+],
+"inGame": true
+},
+{
+"n": 20,
+"id": "rescue_team_dx/1-20-friend-area-field",
+"title": "Friend Area - Field",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"playful",
+"cheerful",
+"cozy"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 21,
+"id": "rescue_team_dx/1-21-friend-area-steppe",
+"title": "Friend Area - Steppe",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"cheerful",
+"cozy",
+"playful"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 22,
+"id": "rescue_team_dx/1-22-friend-area-forest",
+"title": "Friend Area - Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 23,
+"id": "rescue_team_dx/1-23-friend-area-wilds",
+"title": "Friend Area - Wilds",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 24,
+"id": "rescue_team_dx/1-24-friend-area-swamp",
+"title": "Friend Area - Swamp",
+"described": true,
+"favorite": true,
+"tags": [
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"mysterious",
+"dramatic",
+"epic"
+],
+"vibe": "nice song +1",
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "review: a friend area, not a legendary encounter (legendary dropped)",
+"inGame": false
+},
+{
+"n": 25,
+"id": "rescue_team_dx/1-25-friend-area-pond",
+"title": "Friend Area - Pond",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 26,
+"id": "rescue_team_dx/1-26-mt-steel",
+"title": "Mt. Steel",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious",
+"dramatic",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 27,
+"id": "rescue_team_dx/1-27-boss-battle",
+"title": "Boss Battle",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic",
+"epic",
+"boss"
+],
+"vibe": "",
+"uses": [
+"boss"
+],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
+"inGame": true
+},
+{
+"n": 28,
+"id": "rescue_team_dx/1-28-friend-area-lab",
+"title": "Friend Area - Lab",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 29,
+"id": "rescue_team_dx/1-29-sinister-woods",
+"title": "Sinister Woods",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"tense",
+"dramatic",
+"sad",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"dread",
+"danger",
+"explore"
+],
+"usesNote": "review: a spooky dungeon, not a farewell (farewell dropped, explore added)",
+"inGame": false
+},
+{
+"n": 30,
+"id": "rescue_team_dx/1-30-danger-there-s-trouble",
+"title": "Danger! There's Trouble!",
+"described": true,
+"favorite": true,
+"tags": [
+"mysterious",
+"eerie",
+"tense",
+"dramatic",
+"epic",
+"lonely"
+],
+"vibe": "Really concerning vibe, nice song +1",
+"uses": [
+"reveal",
+"dread",
+"danger"
+],
+"usesNote": "review: concerning, not a legendary (legendary dropped)",
+"inGame": false
+},
+{
+"n": 31,
+"id": "rescue_team_dx/1-31-silent-chasm",
+"title": "Silent Chasm",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious",
+"bittersweet",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"explore",
+"rest"
+],
+"usesNote": "review: a dungeon, not a farewell (farewell dropped)",
+"inGame": false
+},
+{
+"n": 32,
+"id": "rescue_team_dx/1-32-mt-thunder",
+"title": "Mt. Thunder",
+"described": true,
+"favorite": true,
+"tags": [
+"epic",
+"tense",
+"mysterious",
+"adventurous",
+"playful",
+"hopeful"
+],
+"vibe": "nice song +1",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 33,
+"id": "rescue_team_dx/1-33-mt-thunder-peak",
+"title": "Mt. Thunder Peak",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"usesNote": "review: a dungeon summit (explore added)",
+"inGame": false
+},
+{
+"n": 34,
+"id": "rescue_team_dx/1-34-great-canyon",
+"title": "Great Canyon",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"mysterious",
+"dramatic",
+"epic"
+],
+"vibe": "nice song +1",
+"uses": [
+"legendary",
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 35,
+"id": "rescue_team_dx/1-35-the-legend-of-ninetales",
+"title": "The Legend of Ninetales",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"bittersweet",
+"lonely"
+],
+"vibe": "storytelling vibe",
+"uses": [
+"farewell",
+"reveal"
+],
+"inGame": false
+},
+{
+"n": 36,
+"id": "rescue_team_dx/1-36-over-the-mountains",
+"title": "Over the Mountains",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"explore",
+"rest",
+"reveal"
+],
+"usesNote": "by hand: calm, mysterious travel music; a quiet climb or a reflective reveal",
+"inGame": false
+},
+{
+"n": 37,
+"id": "rescue_team_dx/1-37-run-away-fugitives",
+"title": "Run Away, Fugitives",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"sad",
+"bittersweet",
+"hopeful",
+"lonely"
+],
+"vibe": "nice song +1",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 38,
+"id": "rescue_team_dx/1-38-lapis-cave",
+"title": "Lapis Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"playful",
+"tense"
+],
+"vibe": "exploration",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 39,
+"id": "rescue_team_dx/1-39-the-mountain-of-fire-1",
+"title": "The Mountain of Fire 1",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"mysterious"
+],
+"vibe": "ambient sounds for large area of lava/fire on a mountain",
+"uses": [
+"danger",
+"explore",
+"ambience"
+],
+"ambience": "fire",
+"usesNote": "by hand: the owner's lava/fire mountain ambience",
+"inGame": false
+},
+{
+"n": 40,
+"id": "rescue_team_dx/1-40-the-mountain-of-fire-2",
+"title": "The Mountain of Fire 2",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"tense",
+"dramatic"
+],
+"vibe": "another setambient sounds for large area of lava/fire on a mountain. Getting more intense",
+"uses": [
+"reveal",
+"danger",
+"ambience"
+],
+"ambience": "fire",
+"inGame": false
+},
+{
+"n": 41,
+"id": "rescue_team_dx/1-41-mt-blaze",
+"title": "Mt. Blaze",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"mysterious",
+"dramatic",
+"hopeful"
+],
+"vibe": "nice song +1",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 42,
+"id": "rescue_team_dx/1-42-mt-blaze-peak",
+"title": "Mt. Blaze Peak",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"lonely",
+"calm",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 43,
+"id": "rescue_team_dx/1-43-escape-through-the-snow",
+"title": "Escape Through the Snow",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"bittersweet",
+"calm",
+"sad",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 44,
+"id": "rescue_team_dx/1-44-frosty-forest",
+"title": "Frosty Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 45,
+"id": "rescue_team_dx/1-45-frosty-grotto",
+"title": "Frosty Grotto",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 46,
+"id": "rescue_team_dx/1-46-benevolent-spirit",
+"title": "Benevolent Spirit",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"epic",
+"bittersweet",
+"lonely",
+"sacred",
+"calm"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"sacred",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 47,
+"id": "rescue_team_dx/1-47-mt-freeze",
+"title": "Mt. Freeze",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"mysterious",
+"lonely",
+"calm",
+"playful"
+],
+"vibe": "nice song +1",
+"uses": [
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 48,
+"id": "rescue_team_dx/1-48-mt-freeze-peak",
+"title": "Mt. Freeze Peak",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 49,
+"id": "rescue_team_dx/1-49-magma-cavern",
+"title": "Magma Cavern",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 50,
+"id": "rescue_team_dx/1-50-magma-cavern-pit",
+"title": "Magma Cavern Pit",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 51,
+"id": "rescue_team_dx/1-51-world-calamity",
+"title": "World Calamity",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"dramatic",
+"epic",
+"sad",
+"bittersweet",
+"hopeful"
+],
+"vibe": "nice song +1 for dialogue",
+"uses": [
+"legendary",
+"heartfelt",
+"reveal",
+"danger"
+],
+"usesNote": "review: the owner's \"for dialogue\" (farewell dropped)",
+"inGame": false
+},
+{
+"n": 52,
+"id": "rescue_team_dx/1-52-dream-eater",
+"title": "Dream Eater",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"eerie",
+"mysterious",
+"tense",
+"lonely"
+],
+"vibe": "spooky, menacing aura",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 53,
+"id": "rescue_team_dx/1-53-sky-tower",
+"title": "Sky Tower",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"tense",
+"epic",
+"boss",
+"hopeful"
+],
+"vibe": "nice song +1",
+"uses": [
+"boss",
+"legendary"
+],
+"inGame": false
+},
+{
+"n": 54,
+"id": "rescue_team_dx/1-54-sky-tower-summit",
+"title": "Sky Tower Summit",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious",
+"tense",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 55,
+"id": "rescue_team_dx/1-55-rayquaza-s-domain",
+"title": "Rayquaza's Domain",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"eerie",
+"tense",
+"dramatic",
+"sacred"
+],
+"vibe": "ambient windy sounds",
+"uses": [
+"legendary",
+"dread",
+"sacred",
+"ambience"
+],
+"ambience": "wind",
+"usesNote": "review: Rayquaza's domain (legendary added)",
+"inGame": true
+},
+{
+"n": 56,
+"id": "rescue_team_dx/1-56-defy-the-legends-versus-legendary",
+"title": "Defy the Legends (Versus Legendary)",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"epic",
+"boss"
+],
+"vibe": "epic boss battle",
+"uses": [
+"boss",
+"legendary"
+],
+"inGame": false
+},
+{
+"n": 57,
+"id": "rescue_team_dx/1-57-rayquaza-defeated",
+"title": "Rayquaza Defeated",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"dramatic",
+"bittersweet",
+"triumphant"
+],
+"vibe": "post battle dialogue music",
+"uses": [
+"triumph",
+"reveal"
+],
+"usesNote": "review: post-battle dialogue, not the fight (boss dropped)",
+"inGame": false
+},
+{
+"n": 58,
+"id": "rescue_team_dx/1-58-the-other-side",
+"title": "The Other Side",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"eerie",
+"tense",
+"sad",
+"bittersweet",
+"lonely"
+],
+"vibe": "thought provoking dialogue ambience",
+"uses": [
+"farewell",
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 59,
+"id": "rescue_team_dx/1-59-aftermath",
+"title": "Aftermath",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 60,
+"id": "rescue_team_dx/1-60-parting-farewell",
+"title": "Parting (Farewell)",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful",
+"calm"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"usesNote": "review: Parting (Farewell) (farewell added)",
+"inGame": false
+},
+{
+"n": 61,
+"id": "rescue_team_dx/1-61-ending-1",
+"title": "Ending 1",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 62,
+"id": "rescue_team_dx/1-62-ending-2",
+"title": "Ending 2",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"lonely",
+"dramatic",
+"adventurous",
+"cozy",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 63,
+"id": "rescue_team_dx/1-63-time-of-reunion-1",
+"title": "Time of Reunion 1",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"sacred"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"sacred"
+],
+"usesNote": "review: a reunion (heartfelt added)",
+"inGame": false
+},
+{
+"n": 64,
+"id": "rescue_team_dx/1-64-time-of-reunion-2",
+"title": "Time of Reunion 2",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"hopeful",
+"triumphant"
+],
+"vibe": "At the 28 second mark in this song, is a sudden triumphant beat which would be a good timing moment",
+"uses": [
+"triumph",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 65,
+"id": "rescue_team_dx/1-65-friend-area-oceanic",
+"title": "Friend Area - Oceanic",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"adventurous",
+"mysterious",
+"sacred"
+],
+"vibe": "",
+"uses": [
+"sacred",
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 66,
+"id": "rescue_team_dx/1-66-friend-area-rainbow-peak",
+"title": "Friend Area - Rainbow Peak",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"tense",
+"lonely"
+],
+"vibe": "windy ambient music",
+"uses": [
+"rest",
+"explore",
+"ambience"
+],
+"ambience": "wind",
+"usesNote": "by hand: windy, lonely calm; the snow camp's bed",
+"inGame": true
+},
+{
+"n": 67,
+"id": "rescue_team_dx/1-67-friend-area-caves",
+"title": "Friend Area - Caves",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 68,
+"id": "rescue_team_dx/1-68-friend-area-cryptic-cave",
+"title": "Friend Area - Cryptic Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"lonely",
+"adventurous"
+],
+"vibe": "windy ambience with bells",
+"uses": [
+"rest",
+"explore",
+"ambience"
+],
+"ambience": "wind",
+"inGame": false
+},
+{
+"n": 69,
+"id": "rescue_team_dx/1-69-friend-area-southern-island",
+"title": "Friend Area - Southern Island",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"lonely",
+"sea"
+],
+"vibe": "water splashing on coast and wind ambience",
+"uses": [
+"rest",
+"sea",
+"ambience"
+],
+"ambience": "sea",
+"inGame": true
+},
+{
+"n": 70,
+"id": "rescue_team_dx/1-70-friend-area-final-island",
+"title": "Friend Area - Final Island",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"mysterious",
+"calm"
+],
+"vibe": "twinkle, windy ambience",
+"uses": [
+"night",
+"reveal",
+"rest",
+"ambience"
+],
+"ambience": "wind",
+"usesNote": "by hand: twinkling, windy island ambience reads as a night sky",
+"inGame": true
+},
+{
+"n": 71,
+"id": "rescue_team_dx/1-71-stormy-sea",
+"title": "Stormy Sea",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"playful",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "nice song +1",
+"uses": [
+"dread",
+"danger",
+"explore",
+"sea"
+],
+"usesNote": "review: Stormy Sea (sea added)",
+"inGame": false
+},
+{
+"n": 72,
+"id": "rescue_team_dx/1-72-buried-relic",
+"title": "Buried Relic",
+"described": true,
+"favorite": true,
+"tags": [
+"cheerful",
+"playful",
+"adventurous",
+"dramatic"
+],
+"vibe": "nice song +1",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 73,
+"id": "rescue_team_dx/1-73-friend-area-legendary-island",
+"title": "Friend Area - Legendary Island",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"eerie",
+"lonely",
+"sea"
+],
+"vibe": "piano, wind, and coast water splash ambience",
+"uses": [
+"reveal",
+"rest",
+"sea",
+"ambience"
+],
+"ambience": "sea",
+"inGame": false
+},
+{
+"n": 74,
+"id": "rescue_team_dx/1-74-friend-area-deep-sea-current",
+"title": "Friend Area - Deep-Sea Current",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"sea",
+"lonely"
+],
+"vibe": "underwater ambience",
+"uses": [
+"sea",
+"ambience"
+],
+"ambience": "underwater",
+"inGame": true
+},
+{
+"n": 75,
+"id": "rescue_team_dx/1-75-friend-area-healing-forest",
+"title": "Friend Area - Healing Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"cozy",
+"calm"
+],
+"vibe": "trickling river water ambience",
+"uses": [
+"rest",
+"town",
+"explore",
+"ambience"
+],
+"ambience": "river",
+"inGame": true
+},
+{
+"n": 76,
+"id": "rescue_team_dx/1-76-friend-area-seafloor-cave",
+"title": "Friend Area - Seafloor Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"sea",
+"adventurous",
+"eerie",
+"tense",
+"dramatic",
+"epic"
+],
+"vibe": "Underwater ambience",
+"uses": [
+"legendary",
+"dread",
+"danger",
+"explore",
+"sea",
+"ambience"
+],
+"ambience": "underwater",
+"inGame": false
+},
+{
+"n": 77,
+"id": "rescue_team_dx/1-77-friend-area-volcanic-pit",
+"title": "Friend Area - Volcanic Pit",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"dramatic"
+],
+"vibe": "fire/bubbling lava/hot ambience",
+"uses": [
+"reveal",
+"danger",
+"explore",
+"ambience"
+],
+"ambience": "fire",
+"inGame": false
+},
+{
+"n": 78,
+"id": "rescue_team_dx/1-78-friend-area-stratos-lookout",
+"title": "Friend Area - Stratos Lookout",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious",
+"lonely"
+],
+"vibe": "cliffside windy ambience",
+"uses": [
+"rest",
+"explore",
+"ambience"
+],
+"ambience": "wind",
+"inGame": true
+},
+{
+"n": 79,
+"id": "rescue_team_dx/1-79-friend-area-enclosed-island",
+"title": "Friend Area - Enclosed Island",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 80,
+"id": "rescue_team_dx/1-80-at-just-such-a-moment",
+"title": "At Just Such a Moment",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"hopeful",
+"cheerful",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 81,
+"id": "rescue_team_dx/1-81-puzzling",
+"title": "Puzzling...",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"comedy"
+],
+"usesNote": "by hand: the title's head-scratching moment, calm and mysterious",
+"inGame": false
+},
+{
+"n": 82,
+"id": "rescue_team_dx/1-82-oddity-cave-gates-to-infinity-medley",
+"title": "Oddity Cave (Gates to Infinity Medley)",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"playful",
+"triumphant",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"explore"
+],
+"usesNote": "review: a dungeon medley, not a town (town dropped)",
+"inGame": true
+},
+{
+"n": 83,
+"id": "rescue_team_dx/2-1-run-away-fugitives-variation",
+"title": "Run Away, Fugitives (Variation)",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"dramatic",
+"adventurous",
+"calm"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 84,
+"id": "rescue_team_dx/2-2-at-the-end-of-the-road-alternate-arrangement-1",
+"title": "At the End of the Road - Alternate Arrangement 1",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "this would be nice to play in post dungeon dialogue stats",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 85,
+"id": "rescue_team_dx/2-3-at-the-end-of-the-road-alternate-arrangement-2",
+"title": "At the End of the Road - Alternate Arrangement 2",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"tense",
+"eerie"
+],
+"vibe": "similar to song 84, another variant, lower pitched",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 86,
+"id": "rescue_team_dx/2-4-at-the-end-of-the-road-alternate-arrangement-3",
+"title": "At the End of the Road - Alternate Arrangement 3",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "even lower pitched than 85 variant",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 87,
+"id": "rescue_team_dx/2-5-danger-there-s-trouble-alternate-arrangement-1",
+"title": "Danger! There's Trouble! - Alternate Arrangement 1",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"boss",
+"mysterious",
+"eerie"
+],
+"vibe": "dangerous encounter",
+"uses": [
+"boss",
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 88,
+"id": "rescue_team_dx/2-6-danger-there-s-trouble-alternate-arrangement-2",
+"title": "Danger! There's Trouble! - Alternate Arrangement 2",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense",
+"dramatic",
+"boss"
+],
+"vibe": "same as 87, but lower pitch/slower",
+"uses": [
+"boss",
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 89,
+"id": "rescue_team_dx/2-7-danger-there-s-trouble-alternate-arrangement-3",
+"title": "Danger! There's Trouble! - Alternate Arrangement 3",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense",
+"dramatic",
+"boss"
+],
+"vibe": "same as 88, but lower pitch/slower",
+"uses": [
+"boss",
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 90,
+"id": "explorers_of_sky/1-1-pokemon-exploration-team-theme",
+"title": "Pokémon Exploration Team Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"adventurous",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 91,
+"id": "explorers_of_sky/1-2-top-menu-theme",
+"title": "Top Menu Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"calm"
+],
+"vibe": "menu music",
+"uses": [
+"rest"
+],
+"usesNote": "by hand: menu music, calm",
+"inGame": false
+},
+{
+"n": 92,
+"id": "explorers_of_sky/1-3-welcome-to-the-world-of-pokemon",
+"title": "Welcome to the World of Pokémon!",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"rest"
+],
+"inGame": true
+},
+{
+"n": 93,
+"id": "explorers_of_sky/1-4-on-the-beach-at-dusk",
+"title": "On the Beach at Dusk",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"bittersweet",
+"hopeful"
+],
+"vibe": "relaxing, thought provoking",
+"uses": [
+"heartfelt",
+"reveal",
+"rest",
+"sea"
+],
+"usesNote": "review: a beach at dusk (sea added)",
+"inGame": true
+},
+{
+"n": 94,
+"id": "explorers_of_sky/1-5-beach-cave",
+"title": "Beach Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": true
+},
+{
+"n": 95,
+"id": "explorers_of_sky/1-6-in-the-depths-of-the-pit",
+"title": "In the Depths of the Pit",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"dramatic",
+"adventurous",
+"calm"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 96,
+"id": "explorers_of_sky/1-7-title-theme",
+"title": "Title Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"triumphant",
+"calm",
+"hopeful"
+],
+"vibe": "a nice reveal song, could play this when completing an act in the story",
+"uses": [
+"triumph",
+"reveal"
+],
+"inGame": false
+},
+{
+"n": 97,
+"id": "explorers_of_sky/1-8-wigglytuff-s-guild",
+"title": "Wigglytuff's Guild",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: the guild is a town (explore dropped)",
+"inGame": true
+},
+{
+"n": 98,
+"id": "explorers_of_sky/1-9-guildmaster-wigglytuff",
+"title": "Guildmaster Wigglytuff",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful"
+],
+"vibe": "play this silly song for a certain character that appears a lot in the story",
+"uses": [
+"town",
+"comedy"
+],
+"usesNote": "review: the owner's silly recurring character theme (reveal dropped)",
+"inGame": true
+},
+{
+"n": 99,
+"id": "explorers_of_sky/1-10-goodnight",
+"title": "Goodnight",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"night",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"rest",
+"night"
+],
+"inGame": true
+},
+{
+"n": 100,
+"id": "explorers_of_sky/1-11-wigglytuff-s-guild-remix",
+"title": "Wigglytuff's Guild Remix",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"adventurous"
+],
+"vibe": "nice background ambience for a guild",
+"uses": [
+"town"
+],
+"usesNote": "review: the owner's guild ambience (explore dropped)",
+"inGame": true
+},
+{
+"n": 101,
+"id": "explorers_of_sky/1-12-drenched-bluff",
+"title": "Drenched Bluff",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 102,
+"id": "explorers_of_sky/1-13-job-clear",
+"title": "Job Clear!",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"town",
+"festival"
+],
+"usesNote": "review: a celebration (festival added)",
+"inGame": true
+},
+{
+"n": 103,
+"id": "explorers_of_sky/1-14-treasure-town",
+"title": "Treasure Town",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"cheerful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: Treasure Town is a town (explore swapped for town)",
+"inGame": true
+},
+{
+"n": 104,
+"id": "explorers_of_sky/1-15-heartwarming",
+"title": "Heartwarming",
+"described": true,
+"favorite": false,
+"tags": [
+"hopeful",
+"cozy",
+"playful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"triumph"
+],
+"usesNote": "review: Heartwarming (heartfelt added, town dropped)",
+"inGame": true
+},
+{
+"n": 105,
+"id": "explorers_of_sky/1-16-growing-anxiety",
+"title": "Growing Anxiety",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"tense",
+"dramatic",
+"mysterious"
+],
+"vibe": "spooky, good dialogue ambience",
+"uses": [
+"reveal",
+"dread",
+"danger"
+],
+"inGame": false
+},
+{
+"n": 106,
+"id": "explorers_of_sky/1-17-oh-no",
+"title": "Oh No!",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"adventurous",
+"dramatic"
+],
+"vibe": "sudden emergency, great song to time/cut other music with",
+"uses": [
+"danger"
+],
+"usesNote": "review: the owner's sudden emergency, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 107,
+"id": "explorers_of_sky/1-18-mt-bristle",
+"title": "Mt. Bristle",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 108,
+"id": "explorers_of_sky/1-19-boss-battle",
+"title": "Boss Battle!",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic",
+"boss",
+"epic"
+],
+"vibe": "",
+"uses": [
+"boss"
+],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
+"inGame": true
+},
+{
+"n": 109,
+"id": "explorers_of_sky/1-20-time-gear-remix",
+"title": "Time Gear Remix",
+"described": true,
+"favorite": true,
+"tags": [
+"bittersweet",
+"lonely",
+"calm",
+"mysterious"
+],
+"vibe": "nice song +1 and great ambience (great song to play when revealing plot/storytelling). Can be a recurring song",
+"uses": [
+"farewell",
+"reveal",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 110,
+"id": "explorers_of_sky/1-21-the-gatekeepers",
+"title": "The Gatekeepers",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"inGame": false
+},
+{
+"n": 111,
+"id": "explorers_of_sky/1-22-outlaw",
+"title": "Outlaw!",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"danger"
+],
+"inGame": false
+},
+{
+"n": 112,
+"id": "explorers_of_sky/1-23-i-saw-something-again",
+"title": "I Saw Something Again...",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"tense"
+],
+"vibe": "thought provoking and spooky dialogue ambience",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 113,
+"id": "explorers_of_sky/1-24-waterfall-cave",
+"title": "Waterfall Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"adventurous",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 114,
+"id": "explorers_of_sky/1-25-kecleon-s-shop",
+"title": "Kecleon's Shop",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: a shop is a town (explore dropped)",
+"inGame": true
+},
+{
+"n": 115,
+"id": "explorers_of_sky/1-26-team-skull",
+"title": "Team Skull",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"playful"
+],
+"vibe": "silly villains theme song",
+"uses": [
+"comedy"
+],
+"inGame": false
+},
+{
+"n": 116,
+"id": "explorers_of_sky/1-27-spinda-s-cafe",
+"title": "Spinda's Café",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"playful"
+],
+"vibe": "",
+"uses": [
+"town",
+"rest"
+],
+"usesNote": "by hand: the café's own calm, playful theme",
+"inGame": true
+},
+{
+"n": 117,
+"id": "explorers_of_sky/1-28-ludicolo-dance",
+"title": "Ludicolo Dance",
+"described": true,
+"favorite": false,
+"tags": [
+"playful"
+],
+"vibe": "",
+"uses": [
+"festival",
+"comedy",
+"town"
+],
+"usesNote": "by hand: a playful dance",
+"inGame": true
+},
+{
+"n": 118,
+"id": "explorers_of_sky/1-29-apple-woods",
+"title": "Apple Woods",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": true
+},
+{
+"n": 119,
+"id": "explorers_of_sky/1-30-craggy-coast",
+"title": "Craggy Coast",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"explore",
+"sea"
+],
+"usesNote": "review: a coast (sea added)",
+"inGame": true
+},
+{
+"n": 120,
+"id": "explorers_of_sky/1-31-cave-and-side-path",
+"title": "Cave and Side Path",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"hopeful",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 121,
+"id": "explorers_of_sky/1-32-mt-horn",
+"title": "Mt. Horn",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"epic"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a mountain dungeon, not a legendary (legendary dropped)",
+"inGame": true
+},
+{
+"n": 122,
+"id": "explorers_of_sky/1-33-foggy-forest",
+"title": "Foggy Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 123,
+"id": "explorers_of_sky/1-34-steam-cave",
+"title": "Steam Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": true
+},
+{
+"n": 124,
+"id": "explorers_of_sky/1-35-upper-steam-cave",
+"title": "Upper Steam Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 125,
+"id": "explorers_of_sky/1-36-amp-plains",
+"title": "Amp Plains",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 126,
+"id": "explorers_of_sky/1-37-far-amp-plains",
+"title": "Far Amp Plains",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 127,
+"id": "explorers_of_sky/1-38-monster-house",
+"title": "Monster House!",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"danger"
+],
+"inGame": true
+},
+{
+"n": 128,
+"id": "explorers_of_sky/1-39-rising-fear",
+"title": "Rising Fear",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic"
+],
+"vibe": "evil scheming music",
+"uses": [
+"danger",
+"dread"
+],
+"usesNote": "review: the owner's evil scheming music (dread added)",
+"inGame": false
+},
+{
+"n": 129,
+"id": "explorers_of_sky/1-40-northern-desert",
+"title": "Northern Desert",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"calm",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 130,
+"id": "explorers_of_sky/1-41-quicksand-cave",
+"title": "Quicksand Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious",
+"tense",
+"epic"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 131,
+"id": "explorers_of_sky/1-42-quicksand-pit",
+"title": "Quicksand Pit",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 132,
+"id": "explorers_of_sky/1-43-crystal-cave",
+"title": "Crystal Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 133,
+"id": "explorers_of_sky/1-44-crystal-crossing",
+"title": "Crystal Crossing",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 134,
+"id": "explorers_of_sky/1-45-at-the-end-of-the-day",
+"title": "At the End of the Day",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"calm",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"rest",
+"heartfelt",
+"night"
+],
+"usesNote": "by hand: cheerful, calm, hopeful; the end of a day",
+"inGame": true
+},
+{
+"n": 135,
+"id": "explorers_of_sky/1-46-in-the-future",
+"title": "In the Future",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"eerie",
+"tense",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 136,
+"id": "explorers_of_sky/1-47-planet-s-paralysis",
+"title": "Planet's Paralysis",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense",
+"dramatic",
+"epic"
+],
+"vibe": "",
+"uses": [
+"legendary",
+"reveal",
+"dread",
+"danger"
+],
+"inGame": false
+},
+{
+"n": 137,
+"id": "explorers_of_sky/1-48-chasm-cave",
+"title": "Chasm Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic",
+"epic"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"usesNote": "review: a dungeon, not a legendary (legendary dropped)",
+"inGame": false
+},
+{
+"n": 138,
+"id": "explorers_of_sky/1-49-dark-hill",
+"title": "Dark Hill",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 139,
+"id": "explorers_of_sky/1-50-sealed-ruin",
+"title": "Sealed Ruin",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious",
+"hopeful",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 140,
+"id": "explorers_of_sky/1-51-deep-sealed-ruin",
+"title": "Deep Sealed Ruin",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"mysterious",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 141,
+"id": "explorers_of_sky/1-52-dusk-forest",
+"title": "Dusk Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 142,
+"id": "explorers_of_sky/1-53-deep-dusk-forest",
+"title": "Deep Dusk Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 143,
+"id": "explorers_of_sky/1-54-the-power-of-darkness",
+"title": "The Power of Darkness",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"tense",
+"dramatic"
+],
+"vibe": "good betrayal music or clever villain theme",
+"uses": [
+"dread",
+"danger"
+],
+"inGame": false
+},
+{
+"n": 144,
+"id": "explorers_of_sky/1-55-treeshroud-forest",
+"title": "Treeshroud Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 145,
+"id": "explorers_of_sky/1-56-brine-cave",
+"title": "Brine Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"calm"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 146,
+"id": "explorers_of_sky/1-57-lower-brine-cave",
+"title": "Lower Brine Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 147,
+"id": "explorers_of_sky/1-58-hidden-land",
+"title": "Hidden Land",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"bittersweet",
+"calm"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 148,
+"id": "explorers_of_sky/1-59-hidden-highland",
+"title": "Hidden Highland",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"bittersweet",
+"sacred"
+],
+"vibe": "",
+"uses": [
+"danger",
+"sacred"
+],
+"inGame": false
+},
+{
+"n": 149,
+"id": "explorers_of_sky/1-60-battle-against-dusknoir",
+"title": "Battle against Dusknoir",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"eerie",
+"boss"
+],
+"vibe": "",
+"uses": [
+"boss",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 150,
+"id": "explorers_of_sky/1-61-time-gear",
+"title": "Time Gear",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"adventurous",
+"calm",
+"tense",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 151,
+"id": "explorers_of_sky/1-62-through-the-sea-of-time",
+"title": "Through the Sea of Time",
+"described": true,
+"favorite": true,
+"tags": [
+"dramatic",
+"epic",
+"bittersweet"
+],
+"vibe": "really nice song +1, a tragedy in the works, a dramatic sacrifice or farewell",
+"uses": [
+"legendary",
+"farewell"
+],
+"usesNote": "review: the owner's dramatic sacrifice or farewell (farewell added)",
+"inGame": true
+},
+{
+"n": 152,
+"id": "explorers_of_sky/1-63-in-the-hands-of-fate",
+"title": "In the Hands of Fate",
+"described": true,
+"favorite": false,
+"tags": [
+"dramatic",
+"calm",
+"sad",
+"bittersweet",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 153,
+"id": "explorers_of_sky/1-64-temporal-tower",
+"title": "Temporal Tower",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic",
+"epic"
+],
+"vibe": "",
+"uses": [
+"legendary",
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 154,
+"id": "explorers_of_sky/1-65-temporal-spire",
+"title": "Temporal Spire",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 155,
+"id": "explorers_of_sky/1-66-temporal-pinnacle",
+"title": "Temporal Pinnacle",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense",
+"adventurous"
+],
+"vibe": "ambient",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore",
+"ambience"
+],
+"ambience": "plain",
+"inGame": false
+},
+{
+"n": 156,
+"id": "explorers_of_sky/1-67-down-a-dark-path",
+"title": "Down a Dark Path",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"dread"
+],
+"inGame": false
+},
+{
+"n": 157,
+"id": "explorers_of_sky/1-68-dialga-s-fight-to-the-finish",
+"title": "Dialga's Fight to the Finish!",
+"described": true,
+"favorite": true,
+"tags": [
+"dramatic",
+"boss",
+"epic",
+"tense",
+"adventurous",
+"bittersweet"
+],
+"vibe": "nice song +1, a great final battle song",
+"uses": [
+"boss",
+"legendary"
+],
+"inGame": true
+},
+{
+"n": 158,
+"id": "explorers_of_sky/1-69-time-restored",
+"title": "Time Restored",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"mysterious",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 159,
+"id": "explorers_of_sky/1-70-don-t-ever-forget",
+"title": "Don't Ever Forget...",
+"described": true,
+"favorite": true,
+"tags": [
+"sad",
+"bittersweet",
+"lonely",
+"calm"
+],
+"vibe": "nice song +1, a final farewell, use sparingly, in hard hitting emotional moments",
+"uses": [
+"farewell"
+],
+"usesNote": "review: the owner's final farewell, used sparingly (rest dropped)",
+"inGame": true
+},
+{
+"n": 160,
+"id": "explorers_of_sky/1-71-have-to-get-home",
+"title": "Have to Get Home",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"hopeful",
+"lonely"
+],
+"vibe": "ambient",
+"uses": [
+"rest",
+"ambience"
+],
+"ambience": "plain",
+"inGame": false
+},
+{
+"n": 161,
+"id": "explorers_of_sky/1-72-farther-away",
+"title": "Farther Away...",
+"described": true,
+"favorite": true,
+"tags": [
+"sad",
+"bittersweet",
+"dramatic"
+],
+"vibe": "nice song +1",
+"uses": [
+"farewell"
+],
+"inGame": true
+},
+{
+"n": 162,
+"id": "explorers_of_sky/1-73-a-wish-for-peace",
+"title": "A Wish for Peace",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"hopeful",
+"sad"
+],
+"vibe": "A remix of 161, Farther Away...",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": true
+},
+{
+"n": 163,
+"id": "explorers_of_sky/1-74-memories-returned",
+"title": "Memories Returned",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"bittersweet",
+"hopeful"
+],
+"vibe": "Closing cutscene music for an act/nostalgic",
+"uses": [
+"heartfelt",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 164,
+"id": "explorers_of_sky/1-75-ending-theme-intro",
+"title": "Ending Theme Intro",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"hopeful",
+"triumphant"
+],
+"vibe": "Completing an entire story/quest sequence music. Subtle finale/credits transition as story / dialogue fades",
+"uses": [
+"triumph",
+"heartfelt",
+"reveal"
+],
+"inGame": false
+},
+{
+"n": 165,
+"id": "explorers_of_sky/1-76-ending-theme",
+"title": "Ending Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"hopeful",
+"triumphant",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"triumph"
+],
+"usesNote": "review: the ending, not a floor (explore dropped)",
+"inGame": true
+},
+{
+"n": 166,
+"id": "explorers_of_sky/1-77-epilogue-theme",
+"title": "Epilogue Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"bittersweet",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"heartfelt",
+"rest"
+],
+"inGame": true
+},
+{
+"n": 167,
+"id": "explorers_of_sky/1-78-mystifying-forest",
+"title": "Mystifying Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"calm",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 168,
+"id": "explorers_of_sky/1-79-do-your-best-as-always",
+"title": "Do Your Best, as Always!",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"playful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"inGame": true
+},
+{
+"n": 169,
+"id": "explorers_of_sky/1-80-shaymin-village",
+"title": "Shaymin Village",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"calm",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: a village is a town (explore dropped)",
+"inGame": true
+},
+{
+"n": 170,
+"id": "explorers_of_sky/1-81-sky-peak-forest",
+"title": "Sky Peak Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 171,
+"id": "explorers_of_sky/1-82-sky-peak-cave",
+"title": "Sky Peak Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 172,
+"id": "explorers_of_sky/1-83-sky-peak-prairie",
+"title": "Sky Peak Prairie",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"hopeful",
+"calm",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 173,
+"id": "explorers_of_sky/1-84-sky-peak-coast",
+"title": "Sky Peak Coast",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"calm",
+"adventurous",
+"cheerful",
+"cozy"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore",
+"sea"
+],
+"usesNote": "review: a dungeon coast, not a town (town dropped, sea added)",
+"inGame": false
+},
+{
+"n": 174,
+"id": "explorers_of_sky/1-85-sky-peak-snowfield",
+"title": "Sky Peak Snowfield",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"cheerful",
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 175,
+"id": "explorers_of_sky/1-86-sky-peak-final-pass",
+"title": "Sky Peak Final Pass",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 176,
+"id": "explorers_of_sky/1-87-blizzard-island-rescue-team-medley",
+"title": "Blizzard Island Rescue Team Medley",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"tense",
+"mysterious",
+"playful"
+],
+"vibe": "nice song +1",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 177,
+"id": "explorers_of_sky/1-88-surrounded-sea",
+"title": "Surrounded Sea",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"calm"
+],
+"vibe": "",
+"uses": [
+"explore",
+"sea"
+],
+"usesNote": "review: Surrounded Sea (sea added)",
+"inGame": false
+},
+{
+"n": 178,
+"id": "explorers_of_sky/1-89-miracle-sea",
+"title": "Miracle Sea",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"explore",
+"sea"
+],
+"usesNote": "review: Miracle Sea (sea added)",
+"inGame": true
+},
+{
+"n": 179,
+"id": "explorers_of_sky/1-90-aegis-cave",
+"title": "Aegis Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"dramatic",
+"tense",
+"adventurous",
+"playful"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 180,
+"id": "explorers_of_sky/1-91-defy-the-legends-versus-legendary",
+"title": "Defy the Legends (Versus Legendary)",
+"described": true,
+"favorite": false,
+"tags": [
+"epic",
+"boss",
+"tense",
+"dramatic",
+"adventurous"
+],
+"vibe": "battle music",
+"uses": [
+"boss",
+"legendary"
+],
+"inGame": true
+},
+{
+"n": 181,
+"id": "explorers_of_sky/1-92-concealed-ruins",
+"title": "Concealed Ruins",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"tense",
+"dramatic"
+],
+"vibe": "slower rendition of 179 Aegis Cave",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 182,
+"id": "explorers_of_sky/1-93-mt-travail",
+"title": "Mt. Travail",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 183,
+"id": "explorers_of_sky/1-94-in-the-nightmare",
+"title": "In the Nightmare",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"calm"
+],
+"vibe": "",
+"uses": [
+"dread",
+"reveal"
+],
+"usesNote": "by hand: eerie calm; a nightmare is dread, not a night",
+"inGame": false
+},
+{
+"n": 184,
+"id": "explorers_of_sky/1-95-palkia-s-onslaught",
+"title": "Palkia's Onslaught!",
+"described": true,
+"favorite": true,
+"tags": [
+"dramatic",
+"epic",
+"boss",
+"tense"
+],
+"vibe": "nice song +1",
+"uses": [
+"boss",
+"legendary"
+],
+"inGame": false
+},
+{
+"n": 185,
+"id": "explorers_of_sky/1-96-dark-crater",
+"title": "Dark Crater",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"eerie",
+"calm"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 186,
+"id": "explorers_of_sky/1-97-deep-dark-crater",
+"title": "Deep Dark Crater",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "slower rendition of 185 Dark Crater",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 187,
+"id": "explorers_of_sky/1-98-random-dungeon-theme-1",
+"title": "Random Dungeon Theme 1",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"calm",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 188,
+"id": "explorers_of_sky/1-99-random-dungeon-theme-2",
+"title": "Random Dungeon Theme 2",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 189,
+"id": "explorers_of_sky/1-100-random-dungeon-theme-3",
+"title": "Random Dungeon Theme 3",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"playful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon theme, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 190,
+"id": "explorers_of_sky/1-101-marowak-dojo",
+"title": "Marowak Dojo",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"playful",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"inGame": true
+},
+{
+"n": 191,
+"id": "explorers_of_sky/1-102-pelipper-island",
+"title": "Pelipper Island",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"town",
+"sea"
+],
+"usesNote": "review: a harbor (the Landing's bed), not a floor",
+"inGame": true
+},
+{
+"n": 192,
+"id": "explorers_of_sky/1-103-sympathy",
+"title": "Sympathy",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 193,
+"id": "explorers_of_sky/1-104-beyond-the-dream",
+"title": "Beyond the Dream",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie",
+"bittersweet"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 194,
+"id": "explorers_of_sky/1-105-air-of-unease",
+"title": "Air of Unease",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"bittersweet",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread"
+],
+"inGame": false
+},
+{
+"n": 195,
+"id": "explorers_of_sky/1-106-star-cave",
+"title": "Star Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": false
+},
+{
+"n": 196,
+"id": "explorers_of_sky/1-107-deep-star-cave",
+"title": "Deep Star Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"usesNote": "review: a dungeon, not a town (town dropped)",
+"inGame": true
+},
+{
+"n": 197,
+"id": "explorers_of_sky/1-108-one-for-all-all-for-one",
+"title": "One for All, All for One!",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"adventurous",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 198,
+"id": "explorers_of_sky/1-109-murky-forest",
+"title": "Murky Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 199,
+"id": "explorers_of_sky/1-110-a-fun-exploration",
+"title": "A Fun Exploration",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"cheerful",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"town",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 200,
+"id": "explorers_of_sky/1-111-fortune-ravine",
+"title": "Fortune Ravine",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 201,
+"id": "explorers_of_sky/1-112-fortune-ravine-depths",
+"title": "Fortune Ravine Depths",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 202,
+"id": "explorers_of_sky/1-113-it-can-t-be",
+"title": "It Can't Be...",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"eerie",
+"bittersweet",
+"sad",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"reveal"
+],
+"usesNote": "review: a shock, not a rest (rest dropped)",
+"inGame": false
+},
+{
+"n": 203,
+"id": "explorers_of_sky/1-114-defend-globe",
+"title": "Defend Globe",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"epic",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 204,
+"id": "explorers_of_sky/1-115-defend-globe-ending",
+"title": "Defend Globe (Ending)",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"sad"
+],
+"vibe": "",
+"uses": [
+"farewell"
+],
+"inGame": false
+},
+{
+"n": 205,
+"id": "explorers_of_sky/1-116-spring-cave",
+"title": "Spring Cave",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "nice song +1",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 206,
+"id": "explorers_of_sky/1-117-lower-spring-cave",
+"title": "Lower Spring Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 207,
+"id": "explorers_of_sky/1-118-spring-cave-depths",
+"title": "Spring Cave Depths",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 208,
+"id": "explorers_of_sky/1-120-southern-jungle",
+"title": "Southern Jungle",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"adventurous",
+"playful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 209,
+"id": "explorers_of_sky/1-121-boulder-quarry",
+"title": "Boulder Quarry",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 210,
+"id": "explorers_of_sky/1-122-illusion-stone-chamber",
+"title": "Illusion Stone Chamber",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"sacred",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"sacred"
+],
+"inGame": true
+},
+{
+"n": 211,
+"id": "explorers_of_sky/1-123-limestone-cavern",
+"title": "Limestone Cavern",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 212,
+"id": "explorers_of_sky/1-124-deep-limestone-cavern",
+"title": "Deep Limestone Cavern",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 213,
+"id": "explorers_of_sky/1-125-team-charm-s-theme",
+"title": "Team Charm's Theme",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"triumphant",
+"cheerful"
+],
+"vibe": "good as a recurring theme for a group of pokemon",
+"uses": [
+"triumph",
+"town"
+],
+"usesNote": "review: the owner's recurring team theme, not a floor (explore dropped)",
+"inGame": true
+},
+{
+"n": 214,
+"id": "explorers_of_sky/1-126-for-a-new-life",
+"title": "For a New Life",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"sad",
+"hopeful",
+"calm"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": true
+},
+{
+"n": 215,
+"id": "explorers_of_sky/1-127-barren-valley",
+"title": "Barren Valley",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"bittersweet",
+"calm",
+"cozy"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 216,
+"id": "explorers_of_sky/1-128-dark-wasteland",
+"title": "Dark Wasteland",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"bittersweet",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": true
+},
+{
+"n": 217,
+"id": "explorers_of_sky/1-129-spacial-cliffs",
+"title": "Spacial Cliffs",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"epic",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"legendary",
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 218,
+"id": "explorers_of_sky/1-130-dark-ice-mountain",
+"title": "Dark Ice Mountain",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"eerie"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 219,
+"id": "explorers_of_sky/1-131-living-spirit",
+"title": "Living Spirit",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"eerie",
+"bittersweet",
+"calm",
+"cozy"
+],
+"vibe": "",
+"uses": [
+"rest",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 220,
+"id": "explorers_of_sky/1-132-icicle-forest",
+"title": "Icicle Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"eerie",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": true
+},
+{
+"n": 221,
+"id": "explorers_of_sky/1-133-proud-accomplishment",
+"title": "Proud Accomplishment",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"adventurous",
+"bittersweet",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 222,
+"id": "explorers_of_sky/1-134-vast-ice-mountain",
+"title": "Vast Ice Mountain",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 223,
+"id": "explorers_of_sky/1-135-vast-ice-mountain-peak",
+"title": "Vast Ice Mountain Peak",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 224,
+"id": "explorers_of_sky/1-136-in-the-morning-sun",
+"title": "In the Morning Sun",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 225,
+"id": "explorers_of_sky/1-137-a-new-world",
+"title": "A New World",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"hopeful",
+"bittersweet",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"heartfelt",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 226,
+"id": "explorers_of_sky/1-138-it-s-not-a-miracle",
+"title": "It's Not a Miracle",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"mysterious",
+"sad",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 227,
+"id": "explorers_of_sky/1-139-thoughts-for-friends",
+"title": "Thoughts for Friends",
+"described": true,
+"favorite": false,
+"tags": [
+"sad",
+"bittersweet",
+"hopeful",
+"calm"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 228,
+"id": "explorers_of_sky/1-140-a-message-on-the-wind",
+"title": "A Message on the Wind",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful",
+"bittersweet",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"heartfelt",
+"town"
+],
+"inGame": false
+},
+{
+"n": 229,
+"id": "explorers_of_sky/1-141-life-goes-on-ending",
+"title": "Life Goes On! (Ending)",
+"described": true,
+"favorite": false,
+"tags": [
+"dramatic",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt"
+],
+"inGame": false
+},
+{
+"n": 230,
+"id": "explorers_of_sky/2-1-a-grand-tale-of-time-and-darkness",
+"title": "A Grand Tale of Time and Darkness",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"epic",
+"triumphant",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"legendary",
+"triumph",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 231,
+"id": "explorers_of_sky/2-2-on-the-beach-at-dusk-alternate-arrangement-unused",
+"title": "On the Beach at Dusk - Alternate Arrangement (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"cozy",
+"calm",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 232,
+"id": "explorers_of_sky/2-3-title-theme-alternate-arrangement-1-unused",
+"title": "Title Theme - Alternate Arrangement 1 (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"hopeful",
+"dramatic",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph"
+],
+"usesNote": "review: a title theme, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 233,
+"id": "explorers_of_sky/2-4-title-theme-alternate-arrangement-2-unused",
+"title": "Title Theme - Alternate Arrangement 2 (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"hopeful",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph"
+],
+"usesNote": "review: a title theme, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 234,
+"id": "explorers_of_sky/2-5-goodnight-alternate-arrangement-unused",
+"title": "Goodnight - Alternate Arrangement (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"playful"
+],
+"vibe": "elevator music vibe",
+"uses": [
+"rest",
+"town"
+],
+"inGame": false
+},
+{
+"n": 235,
+"id": "explorers_of_sky/2-7-team-charm-s-theme-alternate-arrangement-unused",
+"title": "Team Charm's Theme - Alternate Arrangement (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous",
+"dramatic",
+"triumphant",
+"cheerful"
+],
+"vibe": "a remix on a recurring team's theme",
+"uses": [
+"triumph",
+"town"
+],
+"usesNote": "review: the owner's recurring team theme, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 236,
+"id": "explorers_of_sky/2-8-team-charm-s-theme-intro-unused",
+"title": "Team Charm's Theme - Intro (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic",
+"playful"
+],
+"vibe": "an intro to a team's entrance or small moment",
+"uses": [
+"danger"
+],
+"inGame": false
+},
+{
+"n": 237,
+"id": "explorers_of_sky/2-9-team-charm-s-theme-loop-unused",
+"title": "Team Charm's Theme - Loop (Unused)",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"town"
+],
+"usesNote": "by hand: the loop of Team Charm's theme (#213 has triumph, town)",
+"inGame": false
+},
+{
+"n": 238,
+"id": "blue_rescue_team/1-1-intro",
+"title": "Intro",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"cheerful",
+"hopeful",
+"triumphant"
+],
+"vibe": "an old school 8bit remix of the title intro theme",
+"uses": [
+"triumph"
+],
+"usesNote": "review: a title intro, not a floor (explore dropped)",
+"inGame": false
+},
+{
+"n": 239,
+"id": "blue_rescue_team/1-2-title-screen",
+"title": "Title Screen",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"cheerful",
+"epic",
+"hopeful"
+],
+"vibe": "an old school 8bit remix of the title screen theme",
+"uses": [
+"triumph"
+],
+"usesNote": "review: a title screen, not a floor (explore swapped for triumph)",
+"inGame": false
+},
+{
+"n": 240,
+"id": "blue_rescue_team/1-3-file-select",
+"title": "File Select",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy"
+],
+"vibe": "an old school 8bit remix of the file select theme",
+"uses": [
+"rest"
+],
+"inGame": false
+},
+{
+"n": 241,
+"id": "blue_rescue_team/1-4-personality-test",
+"title": "Personality Test",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cozy",
+"hopeful",
+"mysterious"
+],
+"vibe": "an old school 8bit remix of the existing personality quiz theme",
+"uses": [
+"rest"
+],
+"inGame": false
+},
+{
+"n": 242,
+"id": "blue_rescue_team/1-5-awakening",
+"title": "Awakening",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"cheerful",
+"hopeful",
+"triumphant"
+],
+"vibe": "an old school 8bit remix of the awakening theme/thank you theme",
+"uses": [
+"triumph"
+],
+"inGame": false
+},
+{
+"n": 243,
+"id": "blue_rescue_team/1-6-there-s-trouble",
+"title": "There's Trouble!",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 244,
+"id": "blue_rescue_team/1-7-tiny-woods",
+"title": "Tiny Woods",
+"described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #7 'Tiny Woods'",
+"inGame": true
+},
+{
+"n": 245,
+"id": "blue_rescue_team/1-8-at-the-end-of-the-road",
+"title": "At the End of the Road",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread"
+],
+"usesNote": "by hand: as its DX arrangements #84-86",
+"inGame": false
+},
+{
+"n": 246,
+"id": "blue_rescue_team/1-9-happiness",
+"title": "Happiness",
+"described": false,
+"inGame": true
+},
+{
+"n": 247,
+"id": "blue_rescue_team/1-10-rescue-team-base",
+"title": "Rescue Team Base",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 248,
+"id": "blue_rescue_team/1-11-insert-title",
+"title": "Insert Title",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 249,
+"id": "blue_rescue_team/1-12-thunderwave-cave",
+"title": "Thunderwave Cave",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"playful"
+],
+"vibe": "",
+"uses": [
+"explore"
+],
+"inGame": false
+},
+{
+"n": 250,
+"id": "blue_rescue_team/1-13-dream",
+"title": "Dream",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"calm",
+"cozy",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"rest"
+],
+"inGame": false
+},
+{
+"n": 251,
+"id": "blue_rescue_team/1-14-pokemon-square",
+"title": "Pokémon Square",
+"described": false,
+"uses": [
+"town"
+],
+"usesNote": "twin: the uses of #13 'Pokémon Square'",
+"inGame": true
+},
+{
+"n": 252,
+"id": "blue_rescue_team/1-15-friend-area-field",
+"title": "Friend Area - Field",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #20 'Friend Area - Field'",
+"inGame": true
+},
+{
+"n": 253,
+"id": "blue_rescue_team/1-16-friend-area-steppe",
+"title": "Friend Area - Steppe",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #21 'Friend Area - Steppe'",
+"inGame": true
+},
+{
+"n": 254,
+"id": "blue_rescue_team/1-17-friend-area-forest",
+"title": "Friend Area - Forest",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #22 'Friend Area - Forest'",
+"inGame": true
+},
+{
+"n": 255,
+"id": "blue_rescue_team/1-18-friend-area-wilds",
+"title": "Friend Area - Wilds",
+"described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #23 'Friend Area - Wilds'",
+"inGame": true
+},
+{
+"n": 256,
+"id": "blue_rescue_team/1-19-friend-area-swamp",
+"title": "Friend Area - Swamp",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #24 'Friend Area - Swamp'",
+"inGame": true
+},
+{
+"n": 257,
+"id": "blue_rescue_team/1-20-friend-area-pond",
+"title": "Friend Area - Pond",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #25 'Friend Area - Pond'",
+"inGame": true
+},
+{
+"n": 258,
+"id": "blue_rescue_team/1-21-mt-steel",
+"title": "Mt. Steel",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 259,
+"id": "blue_rescue_team/1-22-versus-boss",
+"title": "Versus Boss",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"epic",
+"boss"
+],
+"vibe": "",
+"uses": [
+"boss"
+],
+"usesNote": "review: a regular boss fight, not a legendary (legendary dropped)",
+"inGame": false
+},
+{
+"n": 260,
+"id": "blue_rescue_team/1-23-friend-area-lab",
+"title": "Friend Area - Lab",
+"described": false,
+"uses": [
+"town",
+"explore"
+],
+"usesNote": "twin: the uses of #28 'Friend Area - Lab'",
+"inGame": true
+},
+{
+"n": 261,
+"id": "blue_rescue_team/1-24-makuhita-dojo",
+"title": "Makuhita Dojo",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"adventurous"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"usesNote": "review: a dojo in town (explore swapped for town)",
+"inGame": true
+},
+{
+"n": 262,
+"id": "blue_rescue_team/1-25-sinister-woods",
+"title": "Sinister Woods",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"eerie",
+"tense"
+],
+"vibe": "",
+"uses": [
+"reveal",
+"dread",
+"explore"
+],
+"usesNote": "review: a dungeon floor (explore added)",
+"inGame": false
+},
+{
+"n": 263,
+"id": "blue_rescue_team/1-26-danger",
+"title": "Danger",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"danger"
+],
+"inGame": false
+},
+{
+"n": 264,
+"id": "blue_rescue_team/1-27-silent-chasm",
+"title": "Silent Chasm",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 265,
+"id": "blue_rescue_team/1-28-mt-thunder",
+"title": "Mt. Thunder",
+"described": true,
+"favorite": true,
+"tags": [
+"adventurous",
+"playful",
+"dramatic",
+"epic",
+"tense"
+],
+"vibe": "nice song +1",
+"uses": [
+"legendary",
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 266,
+"id": "blue_rescue_team/1-29-mt-thunder-peak",
+"title": "Mt. Thunder Peak",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 267,
+"id": "blue_rescue_team/1-30-great-canyon",
+"title": "Great Canyon",
+"described": true,
+"favorite": true,
+"tags": [
+"hopeful",
+"dramatic",
+"adventurous",
+"calm",
+"bittersweet"
+],
+"vibe": "nice song +1",
+"uses": [
+"heartfelt",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 268,
+"id": "blue_rescue_team/1-31-the-legend-of-ninetales",
+"title": "The Legend of Ninetales",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 269,
+"id": "blue_rescue_team/1-32-run-away",
+"title": "Run Away",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic",
+"bittersweet",
+"sad",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"danger"
+],
+"inGame": false
+},
+{
+"n": 270,
+"id": "blue_rescue_team/1-33-lapis-cave",
+"title": "Lapis Cave",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 271,
+"id": "blue_rescue_team/1-34-mt-blaze",
+"title": "Mt. Blaze",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"tense",
+"dramatic"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 272,
+"id": "blue_rescue_team/1-35-kecleon-shop",
+"title": "Kecleon Shop",
+"described": true,
+"favorite": false,
+"tags": [
+"cheerful",
+"calm",
+"playful",
+"mysterious"
+],
+"vibe": "",
+"uses": [
+"town"
+],
+"inGame": true
+},
+{
+"n": 273,
+"id": "blue_rescue_team/1-36-stop-thief",
+"title": "Stop! Thief!",
+"described": true,
+"favorite": false,
+"tags": [
+"tense",
+"adventurous",
+"playful"
+],
+"vibe": "",
+"uses": [
+"danger",
+"comedy"
+],
+"usesNote": "review: Stop! Thief! is a chase (as #17; explore dropped)",
+"inGame": false
+},
+{
+"n": 274,
+"id": "blue_rescue_team/1-37-mt-blaze-peak",
+"title": "Mt. Blaze Peak",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 275,
+"id": "blue_rescue_team/1-38-escape-through-the-snow",
+"title": "Escape Through the Snow",
+"described": true,
+"favorite": false,
+"tags": [
+"bittersweet",
+"hopeful",
+"calm",
+"lonely",
+"sad"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"heartfelt",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 276,
+"id": "blue_rescue_team/1-39-frosty-forest",
+"title": "Frosty Forest",
+"described": true,
+"favorite": false,
+"tags": [
+"mysterious",
+"adventurous",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 277,
+"id": "blue_rescue_team/1-40-frosty-grotto",
+"title": "Frosty Grotto",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 278,
+"id": "blue_rescue_team/1-41-benevolent-spirit",
+"title": "Benevolent Spirit",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 279,
+"id": "blue_rescue_team/1-42-mt-freeze",
+"title": "Mt. Freeze",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 280,
+"id": "blue_rescue_team/1-43-mt-freeze-peak",
+"title": "Mt. Freeze Peak",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 281,
+"id": "blue_rescue_team/1-44-magma-cavern",
+"title": "Magma Cavern",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"tense"
+],
+"vibe": "",
+"uses": [
+"danger",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 282,
+"id": "blue_rescue_team/1-45-monster-house",
+"title": "Monster House!",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"dramatic",
+"tense",
+"boss"
+],
+"vibe": "",
+"uses": [
+"danger",
+"boss"
+],
+"usesNote": "review: Monster House is an ambush (danger added)",
+"inGame": false
+},
+{
+"n": 283,
+"id": "blue_rescue_team/1-46-magma-cavern-pit",
+"title": "Magma Cavern Pit",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 284,
+"id": "blue_rescue_team/1-47-world-calamity",
+"title": "World Calamity",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"mysterious",
+"dramatic",
+"bittersweet",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"heartfelt",
+"reveal",
+"explore"
+],
+"inGame": false
+},
+{
+"n": 285,
+"id": "blue_rescue_team/1-48-sky-tower",
+"title": "Sky Tower",
+"described": true,
+"favorite": false,
+"tags": [
+"adventurous",
+"dramatic",
+"epic",
+"hopeful"
+],
+"vibe": "",
+"uses": [
+"legendary",
+"explore"
+],
+"inGame": true
+},
+{
+"n": 286,
+"id": "blue_rescue_team/1-49-sky-tower-summit",
+"title": "Sky Tower Summit",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 287,
+"id": "blue_rescue_team/1-50-defy-the-legends-versus-legendary",
+"title": "Defy the Legends (Versus Legendary)",
+"described": false,
+"uses": [
+"boss",
+"legendary"
+],
+"usesNote": "twin: the uses of #56 'Defy the Legends (Versus Legendary)' and #180 'Defy the Legends (Versus Legendary)'",
+"inGame": true
+},
+{
+"n": 288,
+"id": "blue_rescue_team/1-51-aftermath",
+"title": "Aftermath",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 289,
+"id": "blue_rescue_team/1-52-farewell",
+"title": "Farewell",
+"described": true,
+"favorite": false,
+"tags": [
+"sad",
+"bittersweet",
+"calm",
+"lonely"
+],
+"vibe": "",
+"uses": [
+"farewell",
+"rest"
+],
+"inGame": false
+},
+{
+"n": 290,
+"id": "blue_rescue_team/1-53-staff-roll",
+"title": "Staff Roll",
+"described": true,
+"favorite": false,
+"tags": [
+"dramatic",
+"epic",
+"bittersweet",
+"triumphant"
+],
+"vibe": "",
+"uses": [
+"triumph",
+"heartfelt"
+],
+"usesNote": "review: the credits, not a legendary (legendary dropped)",
+"inGame": false
+},
+{
+"n": 291,
+"id": "blue_rescue_team/1-54-time-of-reunion",
+"title": "Time of Reunion",
+"described": false,
+"uses": [
+"heartfelt",
+"sacred",
+"triumph"
+],
+"usesNote": "twin: the uses of #63 'Time of Reunion 1' and #64 'Time of Reunion 2' (DX splits this one track in two)",
+"inGame": true
+},
+{
+"n": 292,
+"id": "blue_rescue_team/1-55-friend-area-oceanic",
+"title": "Friend Area - Oceanic",
+"described": false,
+"uses": [
+"sacred",
+"rest",
+"explore"
+],
+"usesNote": "twin: the uses of #65 'Friend Area - Oceanic'",
+"inGame": true
+},
+{
+"n": 293,
+"id": "blue_rescue_team/1-56-friend-area-caves",
+"title": "Friend Area - Caves",
+"described": false,
+"uses": [
+"danger",
+"explore"
+],
+"usesNote": "twin: the uses of #67 'Friend Area - Caves'",
+"inGame": true
+},
+{
+"n": 294,
+"id": "blue_rescue_team/1-57-stormy-sea",
+"title": "Stormy Sea",
+"described": false,
+"inGame": false,
+"retired": true
+},
+{
+"n": 295,
+"id": "blue_rescue_team/1-58-buried-relic",
+"title": "Buried Relic",
+"described": false,
+"uses": [
+"explore"
+],
+"usesNote": "twin: the uses of #72 'Buried Relic'",
+"inGame": true
+},
+{
+"n": 296,
+"id": "blue_rescue_team/2-1-goofy-unused-1",
+"title": "Goofy (Unused 1)",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"cheerful"
+],
+"vibe": "",
+"uses": [
+"town",
+"comedy"
+],
+"usesNote": "review: Goofy (comedy added)",
+"inGame": true
+},
+{
+"n": 297,
+"id": "blue_rescue_team/2-2-training-unused-2",
+"title": "Training (Unused 2)",
+"described": false,
+"inGame": true
+},
+{
+"n": 298,
+"id": "custom/stadium-rave",
+"title": "Stadium Rave",
+"described": true,
+"favorite": false,
+"tags": [
+"playful",
+"festival"
+],
+"vibe": "",
+"uses": [
+"festival"
+],
+"inGame": true
+}
+]
+}

@@ -372,6 +372,25 @@ export const BALANCE = {
     lastRunLogLines: 120,
     lastRunLogMaxChars: 48_000,
     lastRunLogPageSize: 10,
+    /**
+     * Active play time (#5150), stored per device on `pmdTownRecords.playtime`
+     * (`shared/lib/records/playtime-records.ts`). Every number the feature
+     * needs lives here, so the counter and the readout add no new ones.
+     */
+    playtime: {
+        /** No input for this long and the clock stops: away from the keys is not play. */
+        idleMs: 120_000,
+        /** How often the counted seconds are written to the save. */
+        flushIntervalMs: 60_000,
+        /** How often the live total signal updates for a readout. */
+        publishIntervalMs: 1_000,
+        /**
+         * Device entries a record keeps. Past it the smallest entries fold
+         * away (`playtime-records.ts`), so a total can under-count but a
+         * repeated merge never counts one device twice.
+         */
+        maxDevices: 32,
+    },
     /** Retained ordered floor events, including combat effects, per client. */
     floorEventHistoryLimit: 2048,
     /** Bound each recovery message and its synchronous validation work. */
@@ -385,6 +404,37 @@ export const BALANCE = {
      * so this covers a few lost messages, not a host that is gone.
      */
     floorResyncTimeoutMs: 10_000,
+    /**
+     * A party's story scene on a dungeon floor, ordered by the floor host
+     * (`scene-sync.ts`, owner report 2026-11-28). Every wait on another
+     * player shows a notice from its first poll; these bound it.
+     */
+    partySceneWait: {
+        /** How often a waiting client re-reads the host's stream and the link. */
+        pollMs: 250,
+        /** The notice offers Return to town after this long. */
+        leaveAfterMs: 45_000,
+        /**
+         * A guest still waiting this long resyncs from the host's snapshot
+         * once, in case the ordered phase was lost with the hash not yet due.
+         */
+        resyncAfterMs: 20_000,
+        /**
+         * Nothing ordered at all after this long is a host that predates the
+         * ordered scene (or none): the guest goes on as before it existed.
+         */
+        legacyHostMs: 15_000,
+        /**
+         * The host holds the fight this long at most for a teammate still
+         * reading; after it, the round's turn clock speaks for them.
+         */
+        readerHoldMs: 60_000,
+        /**
+         * A guest whose phase is AHEAD of the host's (`scenePhaseCheck`) for
+         * this long resyncs from the host's snapshot instead of carrying on.
+         */
+        aheadGraceMs: 3_000,
+    },
     /**
      * How long a floor keeps an expected teammate eligible for host election
      * while they have not arrived yet (doc 51 §3 B). A member standing
@@ -1009,6 +1059,135 @@ export const BALANCE = {
     },
 
     /**
+     * The legendaries' ring effects (`legend-rings.ts`, owner R12): a port of
+     * the title film's set pieces (`scripts/title-film/page/variants/town-v9/
+     * boss.js` `bossShot`, `kit.js` `Burst`), every number the film's own,
+     * in the film's 1920×1080 frame px. The drawer scales the frame to the
+     * view it plays in (`legendRingFrame`), so a ring crosses the same share
+     * of the screen as it did in the film.
+     *
+     * Each look is rings, a glow and (storm) bolts, all timed in seconds from
+     * the moment the effect starts:
+     * - `rings`: one ring per `delaysS` entry, each living `lifeS`. Its radii
+     *   ease (`ease`) from `from` to `reach`; its stroke thins from
+     *   `width[0] + width[1]` to `width[1]`; its alpha falls from `alpha` to
+     *   0. `dy` drops the centre to the guardian's feet.
+     * - `glow`: a disc of light that decays as `exp(-t * decay)` from `alpha`.
+     * - `bolts` (storm): `[delayS, dx, dy]` strikes from the top of the
+     *   frame down to `dy + drop` under the centre, each `lifeS` long, an
+     *   `outer` halo stroke under an `inner` core.
+     * - `durationS`: when the effect is over and its drawing goes.
+     * - Reduce motion: one still frame, the effect at `stillAtS`, held for
+     *   `stillMs`, then gone.
+     */
+    legendRings: {
+        stillMs: 900,
+        looks: {
+            /** Groudon's roar: rings of heat off it. */
+            magma: {
+                durationS: 1.0,
+                stillAtS: 0.2,
+                rings: {
+                    delaysS: [0, 0.12, 0.24],
+                    lifeS: 0.7,
+                    ease: 'linear',
+                    from: { x: 90, y: 60 },
+                    reach: { x: 1140, y: 795 },
+                    width: [22, 4],
+                    alpha: 0.55,
+                    color: 0xffbe5a,
+                    dy: 20,
+                },
+                glow: { radius: 420, alpha: 0.55, decay: 5, color: 0xffaa3c },
+                bolts: null,
+            },
+            /** Kyogre's surge: rings across the floor from it. */
+            sea: {
+                durationS: 1.35,
+                stillAtS: 0.25,
+                rings: {
+                    delaysS: [0, 0.14, 0.28, 0.42],
+                    lifeS: 0.9,
+                    ease: 'linear',
+                    from: { x: 70, y: 44 },
+                    reach: { x: 1240, y: 782 },
+                    width: [16, 3],
+                    alpha: 0.6,
+                    color: 0x96dcff,
+                    dy: 40,
+                },
+                glow: { radius: 520, alpha: 0.5, decay: 5, color: 0x78c8ff },
+                bolts: null,
+            },
+            /** Rayquaza's storm: the film's three bolts behind it, and `Burst`'s shockwave rings. */
+            storm: {
+                durationS: 1.0,
+                stillAtS: 0.1,
+                rings: {
+                    delaysS: [0, 0.09],
+                    lifeS: 0.9,
+                    ease: 'outQuart',
+                    from: { x: 0, y: 0 },
+                    reach: { x: 1100, y: 1100 },
+                    width: [60, 2],
+                    alpha: 0.6,
+                    color: 0xc8ebff,
+                    dy: 0,
+                },
+                glow: { radius: 420, alpha: 0.35, decay: 6, color: 0x9ccfff },
+                bolts: {
+                    strikes: [
+                        [0, -230, 30],
+                        [0.16, 250, -10],
+                        [0.34, -60, -70],
+                    ],
+                    lifeS: 0.3,
+                    drop: 150,
+                    outer: { width: 26, alpha: 0.4, color: 0x6eb4ff },
+                    inner: { width: 9, alpha: 1, color: 0xeef8ff },
+                },
+            },
+        },
+    },
+
+    /**
+     * Ho-Oh's fire (`keeper-fire.ts`, owner R15: "Fiery, passionate, and
+     * glows"): a stone ring (`Campfire.Flip`) with drawn flames over it, a
+     * glow and embers, lit by a `{ fire: 'lit' }` direction and burning
+     * until `{ fire: 'out' }` or the scene's end. In world px (the dungeon's
+     * 24px tiles) and ms.
+     *
+     * - `fadeInMs` / `outMs`: how long it takes to catch, and to die down.
+     * - `flame`: the tongues over the ring, `tongues` of them across
+     *   `spreadPx`, each `heightPx` tall (± `flickerShare` on the flicker)
+     *   and `widthPx` wide, its colors outer to core. `flickerHz` is the
+     *   flicker's rate (`lampNoise`, as the lamps breathe, only faster), and
+     *   `baseDyPx` drops the flames' foot below the ring's center.
+     * - `glow`: the light round it, `radiusPx` (± `flickerShare`), `alpha`
+     *   at the core in `bands` steps.
+     * - `embers`: `count` sparks rising `risePx` over `lifeMs`, swaying
+     *   `swayPx`.
+     * - Reduce motion: a steady flame at its rest height, a steady glow, no
+     *   embers.
+     */
+    keeperFire: {
+        fadeInMs: 400,
+        outMs: 1_200,
+        flame: {
+            tongues: 5,
+            spreadPx: 14,
+            heightPx: 15,
+            widthPx: 7,
+            flickerShare: 0.3,
+            flickerHz: 3.2,
+            baseDyPx: 3,
+            colors: [0xd8361a, 0xff8a22, 0xffd65a, 0xfff6c8],
+        },
+        glow: { radiusPx: 44, flickerShare: 0.12, alpha: 0.5, bands: 5, color: 0xff9a3c },
+        embers: { count: 7, risePx: 30, lifeMs: 1_400, swayPx: 3, sizePx: 1, color: 0xffc35a },
+    },
+
+    /**
      * How far out of sight (past the camera's view, or past the art's edge
      * when the art ends first, owner R1) a cast member waits to walk on, or
      * walks to when it walks off (`offViewPoint`, owner report 2026-11-06),
@@ -1233,6 +1412,58 @@ export const BALANCE = {
     appUpdate: {
         /** A long session asks for a new deploy this often, and on every return to the tab. */
         checkIntervalMs: 15 * 60_000,
+        /**
+         * A static page the stale worker answered with the game
+         * (`StaticPageHandoffComponent`, #5123) waits this long at most for
+         * the worker to fetch and activate the newest version before its one
+         * reload, which goes ahead either way.
+         */
+        handoffTimeoutMs: 4_000,
+    },
+
+    /**
+     * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
+     * Landing, the lake at Whiscash Pond. Each loop's own level is its row in
+     * `ambience-registry.ts`; these are how it comes and goes.
+     */
+    ambience: {
+        /** A loop swells in over this long, ms: on arrival, after a scene, when the pond opens. */
+        fadeInMs: 2_500,
+        /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
+        fadeOutMs: 1_200,
+        /**
+         * The place's music (a library ambience track) crossfades in over the
+         * scene's own track for this long, ms, and back out when the place's
+         * last claim goes.
+         */
+        musicCrossfadeMs: 1_500,
+        /**
+         * Under a theme or a cutscene's track a loop ducks to this share of
+         * its level and stays there (owner 2026-11-28: "quiet/subtle
+         * underneath a sudden theme/cutscene music would be fine as a
+         * transition"). 0.3 is about 10 dB down: the wash still reads, the
+         * music is the thing heard.
+         */
+        duckLevel: 0.3,
+        /** The duck takes this long, ms: quick enough to clear the way for a sudden theme. */
+        duckMs: 900,
+        /** …and the loop comes back up over this long, ms, once that music ends. */
+        riseMs: 2_500,
+    },
+
+    /**
+     * The music catalog's picker (`pickTrack` in `music-catalog.ts`,
+     * docs/design/music-catalog.md): how much likelier a track the owner
+     * marked a favorite is than any other track of the same use, and how many
+     * of the most recently played tracks it skips while the use has others.
+     */
+    musicPick: {
+        /** A favorite's weight in a use's draw (owner 2026-11-28: favorites play "more often"). */
+        favoriteWeight: 3,
+        /** Every other track's weight. */
+        otherWeight: 1,
+        /** The last this-many played tracks are skipped while the use has another; the very last always is. */
+        recentWindow: 3,
     },
 
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
@@ -1737,6 +1968,12 @@ export const BALANCE = {
     statusBadgeGapPx: 2,
     /** Badge row above the sprite centre (the emoji text sat at 18 too). */
     statusBadgeOffsetY: 18,
+    /**
+     * World px the name over a placeholder body asks for (`SpeciesNameplate`,
+     * owner R7): the wait marker's 10, which the readable floor
+     * (`canvasTextMinCssPx`) raises wherever that would read small.
+     */
+    speciesNameplateWorldPx: 10,
     /**
      * Most badges drawn at once. Majors are mutually exclusive, so the row
      * only fills up when volatiles pile on (confusion + yawn + cringe + …);
@@ -5778,13 +6015,16 @@ export const BALANCE = {
             /**
              * Tracks a run's radio playlist may carry, and the bound every
              * peer's parser holds a playlist to: the ten day tracks, the
-             * radio's own shelf (24) and the earned records (4) make 38
-             * (`radio-track.spec.ts` holds that under this). A fixed number
-             * with room to spare, not the sum: a peer rejects a whole run
-             * setup or snapshot whose playlist is longer than ITS bound, so
-             * every change here is a wire change for mixed-version parties.
+             * radio's own shelf (32), the owner's favorites not already on
+             * it (16) and the earned records (4) make 62 (`radio-track.spec.ts`
+             * holds that under this). A fixed number with room to spare, not
+             * the sum: a peer rejects a whole run setup or snapshot whose
+             * playlist is longer than ITS bound, so every change here is a
+             * wire change for mixed-version parties. Raised from 48 on
+             * 2026-11-28 for the favorites (a build before it cannot join a
+             * run a newer host starts until it updates).
              */
-            playlistMax: 48,
+            playlistMax: 72,
             /**
              * A bank from a run you walked away from pays ×1.0 after this many
              * game days, if you never start or join another run first (§16.4).

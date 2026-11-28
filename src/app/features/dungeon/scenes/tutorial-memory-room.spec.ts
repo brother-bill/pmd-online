@@ -213,6 +213,8 @@ describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
     /** The setup scene plus what the fallback wash draws through. */
     function washSetup() {
         const ctx = setup();
+        const revealCue = vi.fn();
+        ctx.deps.revealCue = revealCue;
         const rects: { alpha: number; destroyed: boolean }[] = [];
         const tweens: { value: number; onComplete?: () => void; targets: { value: number } }[] = [];
         Object.assign(ctx.deps.scene, {
@@ -239,11 +241,11 @@ describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
             tw.targets.value = tw.value;
             tw.onComplete?.();
         };
-        return { ...ctx, rects, tweens, land };
+        return { ...ctx, rects, tweens, land, revealCue };
     }
 
-    it('washes partway while the leader is inside, and gives it back outside', () => {
-        const { room, rects, tweens, land } = washSetup();
+    it('washes partway while the leader is inside, and gives it back outside, silently', () => {
+        const { room, rects, tweens, land, revealCue } = washSetup();
         room.trackLeader(true);
         land(0);
         expect(room.roomWash?.amount).toBeGreaterThanOrEqual(0.5);
@@ -254,11 +256,13 @@ describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
         land(1);
         expect(room.roomWash?.active).toBe(false);
         expect(rects[0]!.destroyed).toBe(true);
+        // Walking out only steps the gray aside: nothing was healed
+        expect(revealCue).not.toHaveBeenCalled();
         room.destroy();
     });
 
-    it('heals over ~2s as the child agrees to go home, and stays healed', async () => {
-        const { room, floor, say, tweens, land } = washSetup();
+    it('heals over ~2s as the child agrees to go home, with the reveal cue, and stays healed', async () => {
+        const { room, floor, say, tweens, land, revealCue } = washSetup();
         room.trackLeader(true);
         land(0);
         await room.start();
@@ -267,8 +271,11 @@ describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
         const agree = lines.find(line => line.text === TUTORIAL_LINES.room.childHome)!;
         // Nothing heals until that line is on screen
         expect(tweens).toHaveLength(1);
+        expect(revealCue).not.toHaveBeenCalled();
         agree.onShow?.();
         expect(tweens).toHaveLength(2);
+        // The cue sounds as the color starts coming back, not when it lands
+        expect(revealCue).toHaveBeenCalledOnce();
         expect((tweens[1] as unknown as { duration: number }).duration).toBe(2000);
         expect(tweens[1]!.value).toBe(0);
         land(1);
@@ -277,6 +284,7 @@ describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
         room.trackLeader(false);
         room.trackLeader(true); // healed for good: no new wash
         expect(room.roomWash).toBeUndefined();
+        expect(revealCue).toHaveBeenCalledOnce();
         room.destroy();
     });
 

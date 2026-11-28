@@ -703,7 +703,28 @@ export class DungeonRunService {
         return floorSeedFrom(this._runSeed(), floor);
     }
 
+    /**
+     * Party runs this session has LEFT, by `dungeonId:runSeed` (owner report
+     * 2026-11-28: a guest who left after Bidoof's outro was pulled back
+     * into a frozen copy of the fight by the party's whereabouts). A member
+     * who walked out of a run (cleared it, rested, gave up) is never
+     * followed back into that same run; a new run of the party's is a new
+     * seed. In memory on purpose: a RELOAD is the one way back into your
+     * own run (doc 52 §3.3), and it starts with this empty.
+     */
+    private readonly leftRuns = new Set<string>();
+
+    /** Did this session leave that party run? (`HubWorldScene.followPartyRun`) */
+    leftThisSession(dungeonId: string, runSeed: number): boolean {
+        return this.leftRuns.has(`${dungeonId}:${runSeed}`);
+    }
+
     endRun(): void {
+        const left = this._dungeon();
+        if (left && this._partyRun()) {
+            const leftId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : left.id;
+            this.leftRuns.add(`${leftId}:${this._runSeed()}`);
+        }
         this._dungeon.set(null);
         this._descent.set(null);
         this._onBossFloor.set(false);

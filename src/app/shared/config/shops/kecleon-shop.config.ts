@@ -20,6 +20,7 @@ import { BALANCE } from '../balance.config';
 import { ITEM_REGISTRY } from '../item-registry';
 import { SHOP_PRICING } from './shop.config';
 import { hash32, shuffleInPlace } from '../../lib/util/rng';
+import type { SpriteVariant } from '../../lib/sprites/sprite-variant';
 
 /** One priced ware on the carpet. */
 export interface DungeonShopEntry {
@@ -36,6 +37,27 @@ export interface DungeonShopEntry {
 export const KECLEON_SPRITE_ID = '0352';
 export const KECLEON_SPECIES = 'Kecleon';
 export const KECLEON_SHOPKEEPER_ID = 'kecleon-shopkeeper';
+
+/**
+ * The purple brother behind the square's TM counter: Kecleon's manifest
+ * variant '0001', for his sprite (`square-stations.ts` `npcVariant`) and his
+ * portrait alike (`pickPortraitFace` reads the same folder). The green
+ * brother at the provisions counter is the base coat.
+ *
+ * Owner #5072 R36: both brothers spoke with the green face, because the
+ * cutscene cast tables named the TM brother by species alone. Every place
+ * he appears takes his coat from here.
+ */
+export const TM_KECLEON_VARIANT_ID = '0001';
+export const TM_KECLEON_COAT = { variantId: TM_KECLEON_VARIANT_ID } as const satisfies SpriteVariant;
+
+/**
+ * The TM brother as a scene's own speaker (`SceneCastMember` in
+ * `story-staging.ts`): every cast table's `tmshop` row is this, so his lines
+ * show the purple portrait. `kecleon-brothers-coat.spec.ts` fails a `tmshop`
+ * row without it.
+ */
+export const TM_KECLEON_CAST = { species: KECLEON_SPECIES, dexNo: 352, variant: TM_KECLEON_COAT } as const;
 
 /** The keeper and posse share combat tuning; ordinary/recruited Kecleon do not. */
 export function isKecleonShopEnemy(id: string): boolean {

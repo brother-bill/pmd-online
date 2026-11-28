@@ -121,6 +121,20 @@ describe('district story visit ownership', () => {
         expect(play).not.toHaveBeenCalled(); expectReplacementUntouched(h, next);
     });
 
+    it('tells the party the scene is over when leaving cuts it short, so no "in a scene" rides into the dungeon', async () => {
+        const h = harness(); const done = deferred<string>(); const play = vi.fn(() => done.promise);
+        const pending = h.scene.start(play); await vi.waitFor(() => expect(play).toHaveBeenCalledOnce());
+        expect(h.session.updateLocalStatus).toHaveBeenLastCalledWith({ inCutscene: 1 });
+        // A party's run start is followed mid-line: the square shuts down.
+        h.scene.stop();
+        expect(h.session.updateLocalStatus).toHaveBeenLastCalledWith({ inCutscene: 0 });
+        h.session.updateLocalStatus.mockClear();
+        // A visit with no scene running says nothing on its way out.
+        h.scene.stop();
+        expect(h.session.updateLocalStatus).not.toHaveBeenCalled();
+        done.resolve('late'); await pending;
+    });
+
     it('restores the current visit normally after successful playback or a thrown script', async () => {
         for (const fails of [false, true]) {
             const h = harness(); const play = vi.fn(async () => { if (fails) throw new Error('script'); return 'played'; });

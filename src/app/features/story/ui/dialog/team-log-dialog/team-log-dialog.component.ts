@@ -22,6 +22,16 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
+import { storyRun } from '../../../config/story-runs.config';
+import { storyRunDisplayName } from '../../../config/run-display-name';
+import { plainStoryText } from '../story-text-dialog/story-markup';
+
+/** A story run left for later, as the Story page lists it (R74). */
+interface WaitingRunRow {
+    readonly id: string;
+    readonly name: string;
+    readonly lineKey: string;
+}
 
 /** The Story page's chip per status (text plus a glyph, never colour alone). */
 const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
@@ -231,6 +241,23 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                      Charter's. -->
                 <p class="town-hint">{{ t('story.square.log.story.hint') }}</p>
                 <ul class="features" role="list">
+                    <!-- A story run the team put off (R74): named as waiting,
+                         with where to start it, above the campaigns. -->
+                    @for (run of waitingRuns(); track run.id) {
+                    <li>
+                        <button type="button" libGameBtn variant="card" class="feature-row" data-team-log-waiting>
+                            <span class="feature-head">
+                                <span class="feature-name">{{ run.name }}</span>
+                                <span class="feature-state">
+                                    <span aria-hidden="true">✦</span>
+                                    {{ t('story.square.log.story.state.waiting') }}
+                                </span>
+                            </span>
+                            <span class="feature-line">{{ t(run.lineKey) }}</span>
+                            <span class="feature-keeper">{{ t('story.square.log.story.waiting.where') }}</span>
+                        </button>
+                    </li>
+                    }
                     @for (row of journal(); track row.id) {
                     <li>
                         <!-- Read-only like the Charter's rows (a stop for the
@@ -267,7 +294,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     @for (line of overheard(); track $index) {
                     <li>
                         <span class="overheard-speaker">{{ line.speakerName }}</span>
-                        <span class="overheard-text">{{ line.text }}</span>
+                        <span class="overheard-text">{{ plain(line.text) }}</span>
                     </li>
                     }
                 </ul>
@@ -485,6 +512,8 @@ export class TeamLogDialogComponent {
 
     /** The Story page's rows (doc 68 §3.6), read once when the dialog opens. */
     protected readonly journal = signal<StoryJournalRow[]>([]);
+    /** Story runs whose beat is due (R74), read once when the dialog opens. */
+    protected readonly waitingRuns = signal<WaitingRunRow[]>([]);
     private readonly director = inject(StoryDirectorService);
 
     /** Charter rows — the whole registry, evaluated (config-driven). */
@@ -534,6 +563,19 @@ export class TeamLogDialogComponent {
             .journal()
             .then(rows => this.journal.set(rows))
             .catch(this.crashReports.reportRejection('team-log/journal'));
+        void this.director
+            .waitingStoryRuns()
+            .then(runs =>
+                this.waitingRuns.set(
+                    runs.flatMap(run => {
+                        const def = storyRun(run.runId);
+                        if (!def) return [];
+                        const name = storyRunDisplayName(run.runId, key => this.t(key)) ?? def.def.displayName;
+                        return [{ id: run.runId, name, lineKey: def.waitingKey }];
+                    }),
+                ),
+            )
+            .catch(this.crashReports.reportRejection('team-log/waiting-runs'));
         // Both reads are fire-and-forget: a failed one leaves its section
         // empty and is reported, never an unhandled rejection.
         void this.gates
@@ -591,10 +633,19 @@ export class TeamLogDialogComponent {
         return typeof value === 'string' ? value : this.t(bag.nameKey);
     }
 
-    /** Key → prose; a missing key renders AS the key (authors see gaps). */
+    /**
+     * Key → prose; a missing key renders AS the key (authors see gaps). The
+     * story box's markup tags come out (story-markup.ts): this page prints
+     * story lines as plain text, and a tag here would be a bracket.
+     */
     protected t(key: string): string {
         const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
+        return typeof value === 'string' ? plainStoryText(value) : key;
+    }
+
+    /** An overheard line as plain text, the box's markup tags taken out. */
+    protected plain(text: string): string {
+        return plainStoryText(text);
     }
 
     /** Species display name through i18n, species fallback (doc 13 §14). */

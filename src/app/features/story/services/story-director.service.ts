@@ -1,11 +1,12 @@
 import { migrateStoryRecord } from '../lib/story-record';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { StoryStateService } from './story-state.service';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { floorEncounterDef } from '../config/story-floor-encounters.config';
+import { STORY_RUNS, type WaitingStoryRun } from '../config/story-runs.config';
 import type { StoryBeatDef, StoryCampaign, StoryClockGate, StoryClockReading, StoryMoment, StorySnapshot } from '../lib/campaign';
 import { duskKey } from '../lib/story-dusk';
 import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campaign-registry';
@@ -63,6 +64,10 @@ export class StoryDirectorService {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly clock = inject(GAME_CLOCK);
+    /** Dev tools' pinned square weather (`pinSquareWeather`); undefined follows the story. */
+    private readonly weatherPin = signal<SquareWeather | undefined>(undefined);
+    /** The pin, for the dev tools' row and the square, which redraws when it moves. */
+    readonly squareWeatherPin = this.weatherPin.asReadonly();
 
     /**
      * Raise a moment. Returns the beat to play (or null) and any nudge lines
@@ -181,6 +186,22 @@ export class StoryDirectorService {
             }
         }
         return null;
+    }
+
+    /**
+     * The story runs whose beat is due right now (R74), in `STORY_RUNS`
+     * order: the Back Lanes after a "later" at the heist, Skyreach Steps at
+     * Night once the climb is due. The square offers each on an entry; the
+     * gate's Story tab and the Team Log list them, so a "later" never leaves
+     * the run out of reach. Read only; never throws (`dueBeat` does not).
+     */
+    async waitingStoryRuns(): Promise<WaitingStoryRun[]> {
+        const out: WaitingStoryRun[] = [];
+        for (const [runId, run] of Object.entries(STORY_RUNS)) {
+            const due = await this.dueBeat(run.beat);
+            if (due) out.push({ runId, campaignId: due.campaignId });
+        }
+        return out;
     }
 
     /**
@@ -401,9 +422,12 @@ export class StoryDirectorService {
 
     /**
      * The square's weather during Movement 3 (doc 68 §2.5, "two weathers"),
-     * or null when it is the square's own. Never throws.
+     * or null when it is the square's own. Never throws. A dev pin
+     * (`pinSquareWeather`) answers first, whatever the story or the day.
      */
     async squareWeather(): Promise<SquareWeather | null> {
+        const pinned = this.weatherPin();
+        if (pinned) return pinned;
         try {
             const act2 = this.playableCampaigns().find(campaign => campaign.id === 'act2');
             if (!act2) return null;
@@ -412,6 +436,16 @@ export class StoryDirectorService {
             this.crashReports.reportRejection('story-director/square-weather')(error);
             return null;
         }
+    }
+
+    /**
+     * Dev tools → Time and previews → Square weather: force a rain day or a
+     * sun day over the square (and the Two weathers scene, A2-3a), whatever
+     * the game day's parity and the story; undefined goes back to the
+     * story. Not saved: a reload is the story's weather again.
+     */
+    pinSquareWeather(weather: SquareWeather | undefined): void {
+        this.weatherPin.set(weather);
     }
 
     /**

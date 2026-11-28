@@ -1,5 +1,6 @@
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { plainStoryText } from '../helpers/tutorial-story';
 import { waitForPlayerControl } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
 
@@ -32,7 +33,7 @@ function interact(page: Page): Promise<boolean> {
 }
 
 async function readAndClose(dialog: Locator, text: string): Promise<void> {
-    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(text);
+    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(text));
     const next = dialog.getByRole('button', { name: EN.story.box.advance, exact: true });
     await expect(next).toHaveClass(/\bready\b/);
     // Its ready chevron animates; keyboard activation exercises the actual
@@ -52,7 +53,7 @@ test('the square Anthony neighbour owns real replies, its cycle and saved answer
 
     const no = interact(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(COPY['1']);
+    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(COPY['1']));
     const noButton = dialog.getByRole('button', { name: COPY['1-opt'].no, exact: true });
     const yesButton = dialog.getByRole('button', { name: COPY['1-opt'].yes, exact: true });
     await expect(noButton).toBeVisible();
@@ -75,10 +76,10 @@ test('the square Anthony neighbour owns real replies, its cycle and saved answer
 
     const yes = interact(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(COPY['1']);
+    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(COPY['1']));
     await expect(yesButton).toBeVisible();
     await yesButton.click();
-    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(COPY.reply.yes);
+    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(plainStoryText(COPY.reply.yes));
     await test.info().attach('Snubbull Anthony yes reply', {
         body: await page.screenshot(), contentType: 'image/png',
     });

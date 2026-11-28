@@ -25,6 +25,14 @@
  * 3. It stops when every beat has played, or when nothing left can make the
  *    rest due (those beats come back as `unreached`, with why).
  *
+ * A beat whose scene plays other beats in the same sitting (`sittings`:
+ * Pecharunt's unbinding and farewell, the Return straight after Three seats)
+ * is ONE step. Each of those beats joins its host's step where it is due
+ * once the ones before it are recorded, as the game records them, and is
+ * listed in `alsoPlays`. A beat that is not due then stays a step of its own
+ * (R62: the line had a point for each, and Play went to the square, which
+ * only recorded the first two and played the Return again for the third).
+ *
  * The state BEFORE a step is the union of what every earlier step added, so
  * "jump to step i" writes exactly the beats, clears and flags a player who
  * got there by playing would hold, and step i is the next thing that plays.
@@ -69,6 +77,11 @@ export interface StoryTimelineInput {
     effects?: Readonly<Record<string, StoryBeatEffects>>;
     /** Flags a clear writes (the boss's first-met flag). */
     clearFlags?: (dungeonId: string) => readonly string[];
+    /**
+     * Beats a beat's scene plays besides its own in the same sitting, in
+     * order, keyed by the host beat (`storySittings()` in the catalog).
+     */
+    sittings?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** What one step adds to the save. */
@@ -80,7 +93,16 @@ export interface StoryStepAdds {
 }
 
 export type StoryStep =
-    | { kind: 'beat'; index: number; campaignId: string; beat: StoryBeatDef; dungeonId?: string; adds: StoryStepAdds }
+    | {
+          kind: 'beat';
+          index: number;
+          campaignId: string;
+          beat: StoryBeatDef;
+          dungeonId?: string;
+          /** Beats the host's scene played in the same sitting (`sittings`), in order. */
+          alsoPlays?: readonly string[];
+          adds: StoryStepAdds;
+      }
     | { kind: 'boss'; index: number; dungeonId: string; adds: StoryStepAdds }
     | { kind: 'clear'; index: number; dungeonId: string; adds: StoryStepAdds };
 
@@ -249,6 +271,7 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
     const storyBosses = input.storyBossDungeons ?? new Set<string>();
     const effects = input.effects ?? {};
     const clearFlags = input.clearFlags ?? (() => []);
+    const sittings = input.sittings ?? {};
     const sim: SimState = { beats: new Set(), clears: new Set() };
     const steps: StoryStep[] = [];
 
@@ -267,10 +290,34 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
         };
     };
 
-    /** Apply a step's adds, then stamp any campaign it finished. */
-    const push = (step: StoryStep): void => {
+    /** Is this beat due right now (its campaign active and unfinished, its gate passing)? */
+    const isDueNow = (campaign: StoryCampaign, beat: StoryBeatDef, snapshot: GateSnapshot = snapshotOf(sim)): boolean => {
+        return isCampaignActive(campaign, snapshot) && !isCampaignComplete(campaign, snapshot) && dueBeats(campaign, snapshot).includes(beat);
+    };
+
+    /** Apply a step's adds, fold in the beats its scene plays in the same sitting, then stamp any campaign it finished. */
+    const push = (pushed: StoryStep): void => {
+        let step = pushed;
         for (const id of step.adds.beats) sim.beats.add(id);
         for (const id of step.adds.clears) sim.clears.add(id);
+        if (step.kind === 'beat') {
+            const joined: string[] = [];
+            let adds = step.adds;
+            for (const id of sittings[step.beat.id] ?? []) {
+                const entry = allBeats.find(({ beat }) => beat.id === id);
+                if (!entry || sim.beats.has(id) || !isDueNow(entry.campaign, entry.beat)) continue;
+                sim.beats.add(id);
+                joined.push(id);
+                const more = beatAdds(entry.beat, null);
+                adds = {
+                    ...adds,
+                    beats: [...adds.beats, id],
+                    flags: [...adds.flags, ...more.flags],
+                    grants: [...adds.grants, ...more.grants],
+                };
+            }
+            if (joined.length) step = { ...step, alsoPlays: joined, adds };
+        }
         const finished: string[] = [];
         for (const campaign of campaigns) {
             if (!campaign.completionBeat || sim.beats.has(campaign.completionBeat)) continue;
@@ -283,13 +330,7 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
     /** Due beats of active, unfinished campaigns, as the director sees them. */
     const due = (filter: (beat: StoryBeatDef) => boolean) => {
         const snapshot = snapshotOf(sim);
-        return allBeats.filter(
-            ({ campaign, beat }) =>
-                filter(beat) &&
-                isCampaignActive(campaign, snapshot) &&
-                !isCampaignComplete(campaign, snapshot) &&
-                dueBeats(campaign, snapshot).includes(beat),
-        );
+        return allBeats.filter(({ campaign, beat }) => filter(beat) && isDueNow(campaign, beat, snapshot));
     };
 
     // A beat a played rival excludes (the other dragon) is not pending: it never comes due.

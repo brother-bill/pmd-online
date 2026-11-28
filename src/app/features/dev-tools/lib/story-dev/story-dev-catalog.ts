@@ -20,7 +20,10 @@
  * Developer-only, so English inline (no i18n keys). Pure: no Angular.
  */
 import type { StoryCampaign } from '../../../story/lib/campaign';
+import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
+import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
+import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
 export interface StoryBeatDevInfo {
     /** Doc 15's / doc 19's numbering, e.g. 'A1-4'. */
@@ -66,7 +69,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act1.guild-induction': {
         chapter: 'A1-4',
         title: "The Lampkeepers' Guild induction",
-        scene: 'The guild desk in the square (pushed on the next square entry if you never walk up).',
+        scene:
+            "The guild desk in the square, then a town tour (R84): Ampharos asks Tour or Skip, the tour pans the square's stalls and the Guild Grounds' places, and the induction plays in the guild hall, which records the beat (Skip goes straight to the hall; a tour left halfway records nothing). Pushed on the next square entry if you never walk up.",
     },
     'act1.first-graypatch': {
         chapter: 'A1-5',
@@ -628,6 +632,31 @@ export function storyBeatEffects(): Record<string, StoryBeatEffects> {
     return out;
 }
 
+/**
+ * Beats the square plays straight on from another beat's scene, in the same
+ * sitting: `hub-world.scene.ts`'s `act4.three-seats` case plays the Return
+ * right after Three seats when it is due (the credits' mid- and post-credits
+ * scenes).
+ */
+const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
+    'act4.three-seats': ['act4.return'],
+};
+
+/**
+ * Every beat whose scene plays other beats in the same sitting, keyed by the
+ * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
+ * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell) and the square's
+ * chained scenes. Each sitting is one point on the line (R62).
+ */
+export function storySittings(): Record<string, readonly string[]> {
+    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS };
+    for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
+        const story = encounter.story;
+        if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
+    }
+    return out;
+}
+
 /** "act1.guild-induction" → "Act1 guild induction": the fallback name for an unnamed beat. */
 export function prettyId(id: string): string {
     const words = id.replace(/[._-]+/g, ' ').trim();
@@ -647,6 +676,11 @@ export interface StoryPointRow {
     note: string;
     /** A cutscene plays here (every beat and every story boss; not a plain clear). */
     cutscene: boolean;
+    /**
+     * The beats this point's scene also plays, in the same sitting (`alsoPlays`):
+     * "Same sitting: then A4-5c The unbinding, A4-5d The farewell." Absent when none.
+     */
+    sitting?: string;
     beatId?: string;
     dungeonId?: string;
 }
@@ -669,6 +703,7 @@ export function storyPointRows(
                 title: info?.title ?? prettyId(step.beat.id),
                 note: info?.scene ?? `Home: ${describeHome(step.beat.home)}`,
                 cutscene: true,
+                ...(step.alsoPlays?.length ? { sitting: sittingText(step.alsoPlays) } : {}),
                 beatId: step.beat.id,
                 ...(step.dungeonId ? { dungeonId: step.dungeonId } : {}),
             };
@@ -684,14 +719,29 @@ export function storyPointRows(
                 step.kind === 'boss'
                     ? `${bossSpecies(step.dungeonId)} at ${dungeon}`
                     : `${dungeon} (${bossSpecies(step.dungeonId)})`,
-            note:
-                step.kind === 'boss'
-                    ? 'A story boss scene of its own on the first visit (BOSS_ENCOUNTERS).'
-                    : 'The guardian template boss; no story scene.',
+            note: clearNote(step),
             cutscene: step.kind === 'boss',
             dungeonId: step.dungeonId,
         };
     });
+}
+
+/** What a boss or clear point plays on its boss floor. */
+function clearNote(step: Extract<StoryStep, { kind: 'boss' | 'clear' }>): string {
+    if (step.kind === 'clear') return 'The guardian template boss; no story scene.';
+    const voice = guardianVoice(step.dungeonId);
+    return voice
+        ? `The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`
+        : 'A story boss scene of its own on the first visit (BOSS_ENCOUNTERS).';
+}
+
+/** "Same sitting: then A4-5c The unbinding, A4-5d The farewell." */
+function sittingText(beats: readonly string[]): string {
+    const names = beats.map(id => {
+        const info = STORY_BEAT_DEV_INFO[id];
+        return info ? `${info.chapter} ${info.title}` : prettyId(id);
+    });
+    return `Same sitting: then ${names.join(', ')}. Each is recorded here, not a point of its own.`;
 }
 
 function describeHome(home: StoryCampaign['beats'][number]['home']): string {
@@ -744,7 +794,7 @@ export interface DialogEntry {
     title: string;
     /** Full keys of its lines, in order. */
     lines: readonly string[];
-    /** The English text of each line, as the pack holds it (placeholders kept). */
+    /** The English text of each line, as the pack holds it (placeholders kept), its markup tags taken out. */
     text: readonly string[];
 }
 
@@ -787,7 +837,8 @@ export function buildDialogCatalog(
                     namespace: namespace.id,
                     title: path.length ? path.join(' › ') : namespace.label,
                     lines: lineKeys.map(line => `${key}.${line}`),
-                    text: lineKeys.map(line => node[line] as string),
+                    // Plain, as the player reads it (the search matches words, not tags).
+                    text: lineKeys.map(line => plainStoryText(node[line] as string)),
                 });
             }
             for (const key of keys) {

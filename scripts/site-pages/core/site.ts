@@ -1,0 +1,52 @@
+/**
+ * The site-wide facts every static page shares (#5123). One copy each:
+ * the head, the layout and the check all read them from here.
+ */
+import { fileURLToPath, URL } from 'node:url';
+
+/** The site's origin: canonical URLs, `og:url`, the sitemap. No trailing slash. */
+export const SITE_ORIGIN = 'https://pmd-online.com';
+
+/** `og:site_name`, and the first breadcrumb (the game itself, at `/`). */
+export const SITE_NAME = 'PMD Online';
+
+/**
+ * The notice in every page's footer. `check.ts` fails a page without it, word
+ * for word.
+ */
+export const FOOTER_NOTICE =
+    'PMD Online is a free, unofficial fan game. It is not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures, The Pokémon Company or Spike Chunsoft.';
+
+/**
+ * The share image when a page names none: the one #5122 put in
+ * `src/index.html` (`public/og-image.png`, shot from the game by
+ * `scripts/og-image`). `site.spec.ts` holds it equal to that head and to the
+ * file's real size.
+ */
+export const DEFAULT_SHARE_IMAGE = Object.freeze({
+    url: `${SITE_ORIGIN}/og-image.png`,
+    alt: 'The PMD Online logo over the town square at night, lamps lit, with a crowd of Pokémon standing in it',
+    width: 1200,
+    height: 630,
+});
+
+/** The app root (`apps/pmd-online/`). */
+export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+/** The page modules: one folder each, `pages/<name>/page.ts`. */
+export const PAGES_DIR = fileURLToPath(new URL('../pages/', import.meta.url));
+
+/** The hand-written sitemap seed (#5122): every URL it lists stays in the written sitemap. */
+export const SITEMAP_SEED = fileURLToPath(new URL('../../../public/sitemap.xml', import.meta.url));
+
+/**
+ * The game's own URLs a static page may link to, with the fragments each
+ * takes: the game at `/` (none), and the in-game wiki at `/wiki`, one
+ * fragment per section of `WIKI_SECTIONS` (its `<h2 [id]>`). Read from the
+ * wiki's own content, so a renamed section fails the check instead of
+ * leaving a dead anchor.
+ */
+export async function spaLinkTargets(): Promise<Record<string, readonly string[]>> {
+    const { WIKI_SECTIONS } = await import('../../../src/app/features/wiki/wiki.content.ts');
+    return { '/': [], '/wiki': WIKI_SECTIONS.map(section => section.id) };
+}

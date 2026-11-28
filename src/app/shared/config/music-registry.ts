@@ -58,6 +58,8 @@ export const GARDEN_BGM = 'rescue_team_dx/1-75-friend-area-healing-forest';
 /** The evolution pool: the friend area that is literally a pool. */
 export const SPRING_BGM = 'blue_rescue_team/1-20-friend-area-pond';
 export const CAVESTOP_BGM = 'blue_rescue_team/1-56-friend-area-caves';
+/** A friend-area zone whose tags name none of the landscapes above (`zoneMusic`): the field. */
+export const FIELD_BGM = 'blue_rescue_team/1-15-friend-area-field';
 
 /**
  * The Guild Grounds — the town's north district (doc 32 §2, H2).
@@ -80,6 +82,21 @@ export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
  * (`sound/explorers_of_sky/1-102-pelipper-island.mp3`, 62s).
  */
 export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
+
+/**
+ * A place's music while its ambient bed is up (`ambience-registry.ts`,
+ * owner 2026-11-28: "#5114 ticket ambient sound can use our new music
+ * data"). Each is a track the owner's listening pass named as ambience
+ * (`ambienceTracks` in `music-catalog.ts`), and it REPLACES the place's
+ * own track while the bed is claimed, with the generated noise loop under
+ * it.
+ */
+export const AMBIENCE_BGM = {
+    /** The Landing once A2-0a has let the sea be heard: "water splashing on coast and wind ambience". */
+    landingSea: 'rescue_team_dx/1-69-friend-area-southern-island',
+    /** Whiscash Pond while it is up: "trickling river water ambience". */
+    pondLake: 'rescue_team_dx/1-75-friend-area-healing-forest',
+} as const;
 
 /**
  * The Stadium's club floor (doc 26 §10.4).
@@ -206,12 +223,15 @@ export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
  * radio may play: a run saved before the rework carries them in its
  * checkpoint's playlist, and a peer on an older build still sends them.
  * Without this they would fall back to today's track on Continue.
+ *
+ * The Blizzard Island medley left this list on 2026-11-28: it is one of the
+ * owner's favorites, which every run's playlist carries again
+ * (`RESTAURANT_FAVORITE_TRACKS` in the café's `radio-track.ts`).
  */
 export const RESTAURANT_RETIRED_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-9-guildmaster-wigglytuff',
     'explorers_of_sky/1-79-do-your-best-as-always',
     'explorers_of_sky/1-83-sky-peak-prairie',
-    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley',
     'explorers_of_sky/1-101-marowak-dojo',
     'explorers_of_sky/1-110-a-fun-exploration',
     'explorers_of_sky/1-126-for-a-new-life',
