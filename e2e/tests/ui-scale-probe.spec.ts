@@ -347,11 +347,26 @@ const DUNGEON_HUD_PIECES = [
 ];
 const PORTRAIT_PHONE_HUD_PIECES = DUNGEON_HUD_PIECES.filter(sel => sel !== 'app-dungeon-move-cards');
 
+/**
+ * Skip tutorial on a floor (R70, owner 2026-11-28): a toolbar button beside
+ * Face, not the beach's floating launcher, which painted over the bar. The
+ * probe offers it on an ordinary floor (`offerTutorialSkip`, a stand-in
+ * registration with the real skip controls), and `expectHudClearOfChat`
+ * then holds it clear of the chat like every other piece, and of every
+ * other piece of the HUD.
+ */
+const SKIP_TOOL = 'app-dungeon-hud-toolbar [data-hud-tool="skip"]';
+const FACE_TOOL = 'app-dungeon-hud-toolbar [data-hud-tool="face"]';
+
+async function offerTutorialSkip(page: Page): Promise<void> {
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.offerTutorialSkip()), 'not on a floor').toBe(true);
+}
+
 async function expectHudClearOfChat(page: Page, where: string, pieces: readonly string[] = DUNGEON_HUD_PIECES): Promise<void> {
     await expect
         .poll(
             () =>
-                page.evaluate((pieces: readonly string[]) => {
+                page.evaluate(({ pieces, SKIP_TOOL, FACE_TOOL }: { pieces: readonly string[]; SKIP_TOOL: string; FACE_TOOL: string }) => {
                     const box = (el: Element | null) => {
                         const r = el?.getBoundingClientRect();
                         return r && r.width > 0 && r.height > 0 ? r : null;
@@ -387,8 +402,30 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                     const log = box(document.querySelector('app-hud-dock .chat-panel.in-dungeon'));
                     const bar = box(document.querySelector('app-dungeon-hud-overlay .bottom-bar'));
                     if (log && bar && over(log, bar)) return 'the bottom bar is over the battle log';
+                    // Skip tutorial: in the toolbar row, apart from every
+                    // other piece (Face, the bar, the map, the requests, the
+                    // party panel and its tab, the pill), and never the
+                    // floating launcher on a floor.
+                    const skip = pieces.includes(SKIP_TOOL) ? box(document.querySelector(SKIP_TOOL)) : null;
+                    if (skip) {
+                        if (document.querySelector('app-tutorial-skip button')) return 'the floating Skip launcher is drawn on a floor';
+                        const others = [
+                            FACE_TOOL,
+                            'app-dungeon-hud-overlay .bottom-bar',
+                            'app-dungeon-minimap',
+                            'app-dungeon-mission-tracker',
+                            '#dhud-side-panel',
+                            'app-dungeon-hud-overlay .side-collapse',
+                            'app-dungeon-floor-pill',
+                        ];
+                        const hit = others.filter(sel => {
+                            const r = box(document.querySelector(sel));
+                            return r && over(r, skip);
+                        });
+                        if (hit.length > 0) return `Skip tutorial is over: ${hit.join(', ')}`;
+                    }
                     return 'clear';
-                }, pieces),
+                }, { pieces, SKIP_TOOL, FACE_TOOL }),
             { message: `${where}: the dungeon HUD and the chat button`, timeout: 15_000 },
         )
         .toBe('clear');
@@ -457,13 +494,34 @@ test.describe('desktop, 2560x1440', () => {
     });
 
     // Not @smoke: the tier's desktop probe above stays one boot and no floor.
-    test('the dungeon HUD keeps the chat button clear', async ({ game }) => {
+    test('the dungeon HUD keeps the chat button clear, Skip tutorial included, and F6 rings Skip', async ({ game }) => {
         await game.skipWithoutAssets();
         const { page } = game;
         await page.setViewportSize(VIEWPORT);
         await settledLayout(page, VIEWPORT);
         await enterDungeon(page);
-        await expectHudClearOfChat(page, 'desktop 2560x1440');
+        await offerTutorialSkip(page);
+        await expectHudClearOfChat(page, 'desktop 2560x1440', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
+
+        // The keyboard and pad way to it (R70): HUD focus mode's F6 (R3)
+        // lands on Skip, the toolbar's first item, ringed in the gold token.
+        await page.keyboard.press('F6');
+        const ring = await page.evaluate(() => {
+            const el = document.activeElement as HTMLElement | null;
+            const cs = el ? getComputedStyle(el) : null;
+            return { tool: el?.getAttribute('data-hud-tool') ?? null, style: cs?.outlineStyle, color: cs?.outlineColor, width: parseFloat(cs?.outlineWidth ?? '0') };
+        });
+        expect(ring.tool, 'F6 did not land on Skip tutorial').toBe('skip');
+        expect(ring.style, 'Skip tutorial: no ring').toBe('solid');
+        expect(ring.color, 'Skip tutorial: not --pmd-gold').toBe(GOLD);
+        expect(ring.width, 'Skip tutorial: ring under 2px').toBeGreaterThanOrEqual(2);
+        await page.keyboard.press('Escape');
+
+        // The same floor in a 1280x720 window, the size a laptop plays at.
+        const SMALL = { width: 1280, height: 720 };
+        await page.setViewportSize(SMALL);
+        await settledLayout(page, SMALL);
+        await expectHudClearOfChat(page, 'desktop 1280x720', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
     });
 
     // Not @smoke: the tier's desktop probe stays one boot and no warp.
@@ -1103,7 +1161,8 @@ test.describe('portrait phone, 390x844', () => {
             // What the bottom must keep clear is the chat's corner, below.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
-        await expectHudClearOfChat(page, 'portrait phone', PORTRAIT_PHONE_HUD_PIECES);
+        await offerTutorialSkip(page);
+        await expectHudClearOfChat(page, 'portrait phone', [...PORTRAIT_PHONE_HUD_PIECES, SKIP_TOOL]);
         // A portrait phone's bar draws no move cards (doc 69 §7): the wheel casts
         expect(
             await page.evaluate(() => {
