@@ -69,7 +69,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act1.guild-induction': {
         chapter: 'A1-4',
         title: "The Lampkeepers' Guild induction",
-        scene: 'The guild desk in the square (pushed on the next square entry if you never walk up).',
+        scene:
+            "The guild desk in the square, then a town tour (R84): Ampharos asks Tour or Skip, the tour pans the square's stalls and the Guild Grounds' places, and the induction plays in the guild hall, which records the beat (Skip goes straight to the hall; a tour left halfway records nothing). Pushed on the next square entry if you never walk up.",
     },
     'act1.first-graypatch': {
         chapter: 'A1-5',

@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import LIVE from '../../../../../testing/fixtures/square-v5.json';
 import { decodeRuns, loadPixelFixture, paintingFacts } from '../../../../../testing/zone-pixels/pixel-fixtures';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import {
@@ -10,10 +9,14 @@ import {
     GUILD_INTERIOR_ROOM,
     GUILD_INTERIOR_SURROUND,
     GUILD_INTERIOR_ZONE,
-    buildInterior,
+    frameGuildHall,
     guildInteriorZoom,
-    loadGuildInterior,
+    playGuildInduction,
+    type GuildInductionContext,
 } from './guild-induction-cutscene';
+import { StoryScript } from '../../../story/lib/story-script';
+import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
 const ZONE = ZONE_REGISTRY.find(row => row.slug === GUILD_INTERIOR_ZONE)!;
 const APP_ROOT = ['.', 'apps/pmd-online'].map(base => join(process.cwd(), base)).find(root => existsSync(join(root, 'angular.json')))!;
@@ -105,143 +108,132 @@ describe('guild induction interior painting', () => {
     }
 });
 
-function fakeScene(options: { joiner?: boolean } = {}) {
-    const textures = new Set<string>();
-    const handlers = new Map<string, ((file: { key?: string }) => void)[]>();
-    const on = (event: string, fn: (file: { key?: string }) => void) => {
-        handlers.set(event, [...(handlers.get(event) ?? []), fn]);
-    };
-    const emit = (event: string, file: { key?: string } = {}) => {
-        for (const fn of handlers.get(event) ?? []) fn(file);
-    };
-    const load = {
-        image: vi.fn(),
-        once: vi.fn(on),
-        on: vi.fn(on),
-        off: vi.fn((event: string, fn: unknown) => handlers.set(event, (handlers.get(event) ?? []).filter(h => h !== fn))),
-        isLoading: () => false,
-        start: vi.fn(),
-    };
-    const made: { kind: string; x: number; y: number; args: unknown[]; destroyed: boolean; scaled: boolean }[] = [];
-    const object = (kind: string, x: number, y: number, args: unknown[]) => {
-        const entry = { kind, x, y, args, destroyed: false, scaled: false };
-        made.push(entry);
-        const self = {
-            setDepth: () => self,
-            setOrigin: () => self,
-            setScale: () => { entry.scaled = true; return self; },
-            destroy: () => { entry.destroyed = true; },
-        };
-        return self;
-    };
-    const scene = {
-        ...(options.joiner === false ? {} : { assetUrl: (path: string) => `https://cdn.test/${path}` }),
-        load,
-        textures: { exists: (key: string) => textures.has(key) },
-        time: { delayedCall: vi.fn() },
-        add: {
-            rectangle: (x: number, y: number, ...args: unknown[]) => object('rectangle', x, y, args),
-            image: (x: number, y: number, ...args: unknown[]) => object('image', x, y, args),
-            text: (x: number, y: number, ...args: unknown[]) => object('text', x, y, args),
-            graphics: () => object('graphics', 0, 0, []),
-        },
-    };
-    return { scene: scene as unknown as Phaser.Scene, load, textures, emit, made };
-}
-
 function fakeCamera(width = 1920, height = 1080) {
     const camera = {
-        width, height, zoom: 4, useBounds: true,
+        width, height, zoom: 3, useBounds: true,
+        backgroundColor: { red: 1, green: 2, blue: 3, alpha: 255 },
+        background: null as unknown,
         centred: null as { x: number; y: number } | null,
         stopFollow: vi.fn(),
         setZoom(z: number) { camera.zoom = z; return camera; },
+        setBackgroundColor(color: unknown) { camera.background = color; return camera; },
         centerOn(x: number, y: number) { camera.centred = { x, y }; return camera; },
+        // A fade-out completes as it starts.
+        pending: [] as (() => void)[],
+        once: vi.fn((event: string, fn: () => void) => {
+            if (event === CAMERA_FADE_EVENTS.outComplete) camera.pending.push(fn);
+        }),
+        off: vi.fn(),
+        fadeOut: vi.fn(() => {
+            for (const fn of camera.pending.splice(0)) fn();
+        }),
+        fadeIn: vi.fn(),
     };
     return camera;
 }
 
-describe('loadGuildInterior', () => {
-    it('loads the registry row through the scene joiner and resolves its key', async () => {
-        const f = fakeScene();
-        const pending = loadGuildInterior(f.scene);
-        expect(f.load.image).toHaveBeenCalledWith(`guild-interior:${ZONE.image}`, `https://cdn.test/${ZONE.image}`);
-        f.emit(`filecomplete-image-guild-interior:${ZONE.image}`);
-        await expect(pending).resolves.toBe(`guild-interior:${ZONE.image}`);
-    });
+describe('frameGuildHall', () => {
+    it("frames the whole room on the hall's own painting, over the surround, and gives the hall's camera back", () => {
+        const camera = fakeCamera();
+        const frame = frameGuildHall(camera as unknown as Phaser.Cameras.Scene2D.Camera);
+        expect(camera.stopFollow).toHaveBeenCalled();
+        expect(camera.zoom).toBe(guildInteriorZoom(camera));
+        expect(camera.useBounds).toBe(false);
+        // The hall's painting is drawn at the world's origin, 1:1.
+        expect(camera.centred).toEqual({
+            x: GUILD_INTERIOR_ROOM.x + GUILD_INTERIOR_ROOM.width / 2,
+            y: GUILD_INTERIOR_ROOM.y + GUILD_INTERIOR_ROOM.height / 2,
+        });
+        expect(camera.background).toBe(GUILD_INTERIOR_SURROUND);
 
-    it('resolves null on a failed load, and with no joiner', async () => {
-        const f = fakeScene();
-        const pending = loadGuildInterior(f.scene);
-        f.emit('loaderror', { key: `guild-interior:${ZONE.image}` });
-        await expect(pending).resolves.toBeNull();
-        await expect(loadGuildInterior(fakeScene({ joiner: false }).scene)).resolves.toBeNull();
-    });
-
-    it('reuses a texture already in the cache', async () => {
-        const f = fakeScene();
-        f.textures.add(`guild-interior:${ZONE.image}`);
-        await expect(loadGuildInterior(f.scene)).resolves.toBe(`guild-interior:${ZONE.image}`);
-        expect(f.load.image).not.toHaveBeenCalled();
+        frame.release();
+        frame.release();
+        expect(camera.zoom).toBe(3);
+        expect(camera.useBounds).toBe(true);
+        expect(camera.background).toEqual({ r: 1, g: 2, b: 3, a: 255 });
     });
 });
 
-describe('buildInterior', () => {
-    const near = { x: 500.4, y: 300.6 };
-
-    it('draws the painting 1:1 on whole px with its room centred on the camera, and no label', () => {
-        const f = fakeScene();
+describe('playGuildInduction in the hall (R84)', () => {
+    function context(options: { failAt?: string } = {}) {
+        const events: string[] = [];
         const camera = fakeCamera();
-        const interior = buildInterior(f.scene, camera as unknown as Phaser.Cameras.Scene2D.Camera, near, 'guild');
+        const spawned: { species: string; at: { x: number; y: number }; opts: Record<string, unknown> }[] = [];
+        const script = new StoryScript(
+            { instant: (key: string) => key },
+            {
+                hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+                partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+            },
+        );
+        const ctx: GuildInductionContext = {
+            scene: { cameras: { main: camera } } as unknown as Phaser.Scene,
+            stage: {
+                spotFor: (at: { x: number; y: number }) => ({ x: at.x, y: at.y + 1 }),
+                spawn: vi.fn(async (species: string, at: { x: number; y: number }, opts: Record<string, unknown>) => {
+                    spawned.push({ species, at, opts });
+                    events.push(`spawn ${species}`);
+                    return { sprite: {} };
+                }),
+                destroyAll: vi.fn(() => void events.push('destroy')),
+            } as unknown as GuildInductionContext['stage'],
+            director: {
+                wait: vi.fn(async () => undefined),
+                flashWhite: vi.fn(async () => undefined),
+                exclaim: vi.fn(async () => undefined),
+            } as unknown as GuildInductionContext['director'],
+            script,
+            speciesName: species => species,
+            say: vi.fn(async (lines: (string | StoryLine)[]) => {
+                const first = lines[0];
+                const text = typeof first === 'string' ? first : first.text;
+                events.push(`say ${text}`);
+                if (options.failAt === text) throw new Error('box gone');
+                return {};
+            }),
+            setPlayerVisible: visible => void events.push(`player ${visible}`),
+            setKeeperVisible: visible => void events.push(`keeper ${visible}`),
+            standPlayer: (at, facing) => void events.push(`stand ${at.x},${at.y} ${facing}`),
+            playSfx: vi.fn(),
+            restoreCamera: () => void events.push('restore'),
+            staged: () => void events.push('staged'),
+        };
+        return { ctx, events, camera, spawned };
+    }
 
-        const image = f.made.find(o => o.kind === 'image')!;
-        expect(image.args[0]).toBe('guild');
-        expect(image.scaled).toBe(false);
-        expect(Number.isInteger(image.x) && Number.isInteger(image.y)).toBe(true);
-        expect(camera.zoom).toBe(guildInteriorZoom(camera));
-        expect(camera.useBounds).toBe(false);
-        expect(camera.centred).toEqual({
-            x: image.x + GUILD_INTERIOR_ROOM.x + GUILD_INTERIOR_ROOM.width / 2,
-            y: image.y + GUILD_INTERIOR_ROOM.y + GUILD_INTERIOR_ROOM.height / 2,
-        });
-        expect(interior.at(GUILD_INTERIOR_MARKS.master)).toEqual({
-            x: image.x + GUILD_INTERIOR_MARKS.master.x,
-            y: image.y + GUILD_INTERIOR_MARKS.master.y,
-        });
-        expect(f.made.map(o => o.kind).sort()).toEqual(['image', 'rectangle']);
+    it('sets the room before the hall fades in, on its own floor, and hands the hall back with the team where it stood', async () => {
+        const { ctx, events, camera, spawned } = context();
+        await playGuildInduction(ctx);
+
+        // The walker and the hall's Ampharos step aside, the cast is placed,
+        // and only then does the hall reveal: nothing pops in after it.
+        expect(events.slice(0, 6)).toEqual([
+            'player false', 'keeper false', 'spawn Sentret', 'spawn Pikachu', 'spawn Eevee', 'staged',
+        ]);
+        expect(events[6]).toBe('say story.act1.guild.forms.1');
+        // On the hall's floor, in painting px (= world px): posts sorted with the room, not 'air' over it.
+        expect(spawned.map(s => s.at)).toEqual([
+            GUILD_INTERIOR_MARKS.clerk, GUILD_INTERIOR_MARKS.hero, GUILD_INTERIOR_MARKS.partner, GUILD_INTERIOR_MARKS.master,
+        ]);
+        for (const s of spawned) expect(s.opts['footing']).toBe('post');
+        // Ampharos makes his entrance at the foot of the ladder, where his post is.
+        expect(spawned[3].species).toBe('Ampharos');
+        expect(events.indexOf('spawn Ampharos')).toBeGreaterThan(events.indexOf('say story.act1.guild.forms.1'));
+        // The badge is the last line, then the hall is the player's again.
+        expect(events.slice(-6)).toEqual([
+            'destroy', 'staged', `stand ${GUILD_INTERIOR_MARKS.hero.x},${GUILD_INTERIOR_MARKS.hero.y + 1} up`,
+            'player true', 'keeper true', 'restore',
+        ]);
+        expect(events).toContain('say story.act1.guild.badge.1');
+        expect(camera.zoom).toBe(3);
+        expect(camera.fadeIn).toHaveBeenCalledOnce();
     });
 
-    it("centres the hall on a player at the desk's new home, by the square's south-east edge (owner 2026-11-22)", () => {
-        // Ampharos is behind his counter at (760,479) on v5 now, so the
-        // player who talks to him stands on its frontage, 184 px from the
-        // square's east edge (944): the room (542 wide) runs past it. The
-        // bounds are off, so the camera still centres the room rather than
-        // the square pulling it west.
-        const desk = LIVE.stations.guild;
-        expect(desk).toEqual({ x: 760, y: 479 });
-        const frontage = { x: desk.x, y: 505 };
-        const f = fakeScene();
-        const camera = fakeCamera();
-        buildInterior(f.scene, camera as unknown as Phaser.Cameras.Scene2D.Camera, frontage, 'guild');
-        const image = f.made.find(o => o.kind === 'image')!;
-        expect(camera.useBounds).toBe(false);
-        expect(camera.centred).toEqual({ x: frontage.x, y: frontage.y });
-        expect(image.x + GUILD_INTERIOR_ROOM.x + GUILD_INTERIOR_ROOM.width).toBeGreaterThan(LIVE.size[0]);
-    });
-
-    it('falls back to the plain dark fill alone when the painting failed', () => {
-        const f = fakeScene();
-        buildInterior(f.scene, fakeCamera() as unknown as Phaser.Cameras.Scene2D.Camera, near, null);
-        expect(f.made.map(o => o.kind)).toEqual(['rectangle']);
-        expect(f.made[0].args[2]).toBe(GUILD_INTERIOR_SURROUND);
-    });
-
-    it('gives the camera its zoom and bounds back on destroy', () => {
-        const f = fakeScene();
-        const camera = fakeCamera();
-        const interior = buildInterior(f.scene, camera as unknown as Phaser.Cameras.Scene2D.Camera, near, 'guild');
-        interior.destroy();
-        expect(camera.zoom).toBe(4);
+    it('a scene that fails still gives the hall back (and lets it fade in), and throws for the hall to record nothing', async () => {
+        const { ctx, events, camera } = context({ failAt: 'story.act1.guild.master.3' });
+        await expect(playGuildInduction(ctx)).rejects.toThrow('box gone');
+        expect(events).not.toContain('say story.act1.guild.badge.1');
+        expect(events.slice(-5)).toEqual(['staged', `stand ${GUILD_INTERIOR_MARKS.hero.x},${GUILD_INTERIOR_MARKS.hero.y + 1} up`, 'player true', 'keeper true', 'restore']);
         expect(camera.useBounds).toBe(true);
-        expect(f.made.every(o => o.destroyed)).toBe(true);
     });
 });
