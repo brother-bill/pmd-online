@@ -26,10 +26,25 @@ import { districtPropDepth } from '../../../../core/scenes/district-kit/district
  *   Jirachi goes to sleep on day 7 (`act2.jirachi-day-7`);
  * - **remembered** (its colour back) after.
  *
- * Art is the 2026-11-03 PixelLab well (`objects/Well_Old`). A sheet that is
- * not on the CDN draws nothing, and the stone's own narration still plays.
+ * Art is the 2026-11-03 PixelLab well (`objects/Well_Old`, uploaded in art
+ * pass 2). While its sheet is unavailable (not in the objects manifest yet,
+ * or the load failed), the CDN's own stone well (`OLD_WELL_STAND_IN`) stands
+ * in at the same point with the same rim, so the scenes that talk about a
+ * well never frame an empty corner (owner, #5072 R35). The real sheet takes
+ * over on the next square entry that finds it.
  */
 export const OLD_WELL_POINT = { x: 547, y: 352 } as const;
+
+/** `Well_Old.None` / `Well_Old_Gray.None`: one 42×52 frame. The rim and the depth are this box's. */
+export const OLD_WELL_ART = { w: 42, h: 52 } as const;
+
+/**
+ * What stands in while the well's own sheet is unavailable: `Well_Stone`, a
+ * 48×48 stone well already on the CDN, scaled into the art's box and standing
+ * on its feet line. The gray look is a cool gray tint (the stand-in has no
+ * pre-baked gray copy).
+ */
+export const OLD_WELL_STAND_IN = { sheet: 'Well_Stone', grayTint: 0x9ca3ab } as const;
 
 export type OldWellLook = 'hidden' | 'gray' | 'remembered';
 
@@ -51,9 +66,25 @@ export function oldWellSheet(look: Exclude<OldWellLook, 'hidden'>): string {
     return look === 'gray' ? 'Well_Old_Gray' : 'Well_Old';
 }
 
+/** How a sheet is drawn in the well's box: the real art as it is, the stand-in scaled to fit and maybe tinted. */
+export function oldWellDraw(
+    look: Exclude<OldWellLook, 'hidden'>,
+    sheet: string,
+    size: { w: number; h: number },
+): { scale: number; tint: number | null } {
+    if (sheet === oldWellSheet(look)) return { scale: 1, tint: null };
+    return {
+        scale: Math.min(1, OLD_WELL_ART.w / size.w, OLD_WELL_ART.h / size.h),
+        tint: look === 'gray' ? OLD_WELL_STAND_IN.grayTint : null,
+    };
+}
+
 /**
- * Draw the well for `look`, or nothing. Resolves the image (the caller owns
- * and destroys it) or null when hidden, unavailable or the visit ended.
+ * Draw the well for `look`: its own sheet, else the stand-in, else nothing.
+ * Resolves the image (the caller owns and destroys it) or null when hidden,
+ * neither sheet is available or the visit ended. Either way the image stands
+ * centered on `OLD_WELL_POINT.x` with its feet on the art's bottom row, so the
+ * rim (`oldWellFootprint(OLD_WELL_ART.h)`) is the same under both.
  */
 export async function mountOldWell(
     scene: Phaser.Scene,
@@ -62,14 +93,21 @@ export async function mountOldWell(
     alive: () => boolean,
 ): Promise<Phaser.GameObjects.Image | null> {
     if (look === 'hidden') return null;
-    const key = objectSheetFor(loader, oldWellSheet(look));
-    if (!key) return null;
-    const ok = await loader.ensureLoaded(scene, 'objects', key);
-    if (!ok || !alive()) return null;
-    const frame = loader.frameNames('objects', key)[0];
-    const image = scene.add.image(OLD_WELL_POINT.x, OLD_WELL_POINT.y, loader.textureKey('objects', key), frame);
-    const feetY = OLD_WELL_POINT.y + image.height / 2;
-    return image.setDepth(districtPropDepth(feetY));
+    const feetY = OLD_WELL_POINT.y + OLD_WELL_ART.h / 2;
+    for (const sheet of [oldWellSheet(look), OLD_WELL_STAND_IN.sheet]) {
+        const key = objectSheetFor(loader, sheet);
+        if (!key) continue;
+        const ok = await loader.ensureLoaded(scene, 'objects', key);
+        if (!alive()) return null;
+        if (!ok) continue;
+        const frame = loader.frameNames('objects', key)[0];
+        const image = scene.add.image(OLD_WELL_POINT.x, feetY, loader.textureKey('objects', key), frame).setOrigin(0.5, 1);
+        const draw = oldWellDraw(look, sheet, { w: image.width, h: image.height });
+        image.setScale(draw.scale);
+        if (draw.tint !== null) image.setTint(draw.tint);
+        return image.setDepth(districtPropDepth(feetY));
+    }
+    return null;
 }
 
 /**
@@ -102,5 +140,5 @@ export async function mountCrackedBell(
     const y = OLD_WELL_POINT.y + CRACKED_BELL_HANG.dy;
     const image = scene.add.image(x, y, loader.textureKey('objects', key), frame).setScale(CRACKED_BELL_HANG.scale);
     // Drawn with the well's front rim: the post it hangs from is the well's own.
-    return image.setDepth(districtPropDepth(OLD_WELL_POINT.y + 26) + 0.01);
+    return image.setDepth(districtPropDepth(OLD_WELL_POINT.y + OLD_WELL_ART.h / 2) + 0.01);
 }

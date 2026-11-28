@@ -11,6 +11,7 @@ import type { RescueJob } from '../../../services/rescue.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../services/rescue-claim-time';
 import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 
 /** One parked expedition, decorated with its rescue-job status. */
 export interface ExpeditionRow {
@@ -164,7 +165,8 @@ export class ExpeditionBoardDialogComponent {
 
     protected displayName(state: PmdRunState): string {
         if (state.dungeonId === PIT_ID) return PIT_NAME;
-        return dungeonNameById(key => String(this.trans.instant(key)), state.dungeonId) ?? state.dungeonId;
+        const translate = (key: string) => String(this.trans.instant(key));
+        return storyRunDisplayName(state.dungeonId, translate) ?? dungeonNameById(translate, state.dungeonId) ?? state.dungeonId;
     }
 
     protected pitLeaderLevel(state: PmdRunState): number {

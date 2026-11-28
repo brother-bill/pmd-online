@@ -130,6 +130,11 @@ describe('scene ledger replay', () => {
         ]);
     });
 
+    it('speaks a voice with no single face with the "?" portrait and its translated name', () => {
+        const [said] = ledgerReplayLines([line('k.all', { voice: 'story.speaker.everyone' })], ctx());
+        expect(said).toEqual({ text: 'k.all', speaker: { name: 'story.speaker.everyone' } });
+    });
+
     it('passes a line its params', () => {
         const [said] = ledgerReplayLines([{ kind: 'line', who: 'narrator', key: 'k.p', params: { species: 'Bidoof' } }], ctx());
         expect(said.text).toBe('k.p|species=Bidoof');

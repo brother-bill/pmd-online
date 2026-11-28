@@ -31,8 +31,8 @@ import { NORTH_HUB_SPAWN } from '../../config/town-arrivals';
  * (2026-09-15) sent Chansey's register back to the square, and the door is a
  * station rather than a hole in the table because a painted door with a
  * walk-up prompt that vanished is a dead door: doc 32 §3's correction keeps
- * "the guild" here and has it open what the guild actually holds for you, the
- * Team Log.
+ * "the guild" here. It opened the Team Log until R83, and leads into the
+ * guild hall now, where the notice board opens it.
  */
 export type NorthStationKey =
     | 'guildhall'
@@ -69,6 +69,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // and deliberately still a station: the guild hall is the one building on
     // this map a player walks up to, and a door whose prompt disappeared with
     // the clerk reads as scenery. The walk-up prompt still names the guild.
+    //
+    // Since R83 it is a real door: it leads down into the guild hall
+    // (`Scenes.GuildHall`, the induction's room), whose notice board opens
+    // the Team Log this door used to open itself.
     {
         key: 'guildhall',
         anchor: 'entrance_post_office',
@@ -539,6 +543,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         [Scenes.PersonalityQuiz]: 'down',
         [Scenes.Restaurant]: 'down',
         [Scenes.Colosseum]: 'down',
+        [Scenes.GuildHall]: 'down',
     },
     spawns: {
         // Up the square's north road → in at the carved south opening.
@@ -580,12 +585,21 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,
         // and the point below until it does.
         [Scenes.PersonalityQuiz]: 'quiz-tent',
+        // Up out of the guild hall (R83) and out of the tree-hut door: on
+        // the lawn below it, outside the walk-up radius for the
+        // `stadium-door` reason. A name for a re-cut of `north.json` to
+        // honour, and the fallback point below until it does.
+        [Scenes.GuildHall]: 'guild-door',
     },
     spawnFallbacks: {
         // Out of the tent and onto the lawn below it: 28px south of
         // Wobbuffet's post, facing away, close enough that the `[E]` prompt
         // is right there for a second retake.
         [Scenes.PersonalityQuiz]: { x: 352, y: 248 },
+        // 64px due south of the door's marker (`entrance_post_office`), so
+        // just out of its 56px prompt, and as far from the quiz tent's and
+        // the yard notice's (67px and 81px).
+        [Scenes.GuildHall]: { x: 416, y: 240 },
     },
     exits: {
         /**

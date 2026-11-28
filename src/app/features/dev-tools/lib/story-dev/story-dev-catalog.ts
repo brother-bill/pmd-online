@@ -20,7 +20,9 @@
  * Developer-only, so English inline (no i18n keys). Pure: no Angular.
  */
 import type { StoryCampaign } from '../../../story/lib/campaign';
+import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
+import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
 export interface StoryBeatDevInfo {
     /** Doc 15's / doc 19's numbering, e.g. 'A1-4'. */
@@ -122,27 +124,27 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'square.pond': {
         chapter: 'S-4',
         title: 'Whiscash Pond opens',
-        scene: 'The Landing (south road) after Frosty Forest falls.',
+        scene: "Landing arrival once the pond's door is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen.",
     },
     'square.yard': {
         chapter: 'S-5',
         title: 'The Play Yard opens',
-        scene: 'The Guild Grounds (north road) after Mt. Thunder falls.',
+        scene: "The Play Yard's table on the Guild Grounds (north road), after Mt. Thunder falls.",
     },
     'square.post-intro': {
         chapter: 'S-6',
         title: "Pelipper's post station",
-        scene: 'The Landing (south road).',
+        scene: "Pelipper's Trade Post counter on the Landing (south road).",
     },
     'act2.sea-sound': {
         chapter: 'A2-0a',
         title: 'The sea sound',
-        scene: 'Planned. The Landing at dawn, the first visit after Lugia.',
+        scene: 'Landing arrival, the first visit after Lugia: the sea heard at dawn (found there, never pushed).',
     },
     'act2.team-alakazam': {
         chapter: 'A2-0b',
         title: 'Team Alakazam, again',
-        scene: 'Planned. Square entry after Act 1: the team walks in by the gate.',
+        scene: 'Square entry after Act 1: the team walks in by the gate.',
     },
     'act2.jirachi-day-1': {
         chapter: 'A2-0c',
@@ -152,67 +154,67 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.saltlight': {
         chapter: 'A2-1a',
         title: 'Saltlight',
-        scene: 'Planned. The Saltlight region map, first visit, at dusk.',
+        scene: 'Landing arrival, the visit after the sea sound, told over the Saltlight dusk painting (found there, never pushed).',
     },
     'act2.ho-oh': {
         chapter: 'A2-1b',
         title: 'Ho-Oh on the burned tower',
-        scene: 'Planned. Boss floor of Mt. Faraway.',
+        scene: 'Boss floor of Mt. Faraway.',
     },
     'act2.celebi': {
         chapter: 'A2-1c',
         title: 'Celebi (optional)',
-        scene: 'Planned. Boss floor of Purity Forest.',
+        scene: 'Boss floor of Purity Forest (optional).',
     },
     'act2.cafe-visitor': {
         chapter: 'A2-2a',
         title: 'A legendary customer',
-        scene: 'Planned. The café, Latias having tea at the front table.',
+        scene: "Guild Grounds arrival: Latias having tea at the café's front table (found there, never pushed).",
     },
     'act2.latias': {
         chapter: 'A2-2b',
         title: 'Latias at Pitfall Valley',
-        scene: 'Planned. Boss floor of Pitfall Valley (the choice latias-home).',
+        scene: 'Boss floor of Pitfall Valley (the choice latias-home).',
     },
     'act2.rascal-heist': {
         chapter: 'A2-2c',
         title: "Team Rascal's heist",
-        scene: 'Planned. Square entry the night after Pitfall Valley.',
+        scene: 'Square entry the night after Pitfall Valley; its "after them?" offers the chase.',
     },
     'act2.rascal-chase': {
         chapter: 'A2-2c+',
         title: 'The back-lanes chase',
-        scene: 'Planned. A new three-floor chase and the Team Rascal fight.',
+        scene: "Offered on square entry after the heist: a solo three-floor story run through the back lanes; the gang's fall plays it.",
     },
     'act2.latios': {
         chapter: 'A2-2d',
         title: 'Latios at Northern Range',
-        scene: 'Planned. Boss floor of Northern Range.',
+        scene: 'Boss floor of Northern Range.',
     },
     'act2.two-weathers': {
         chapter: 'A2-3a',
         title: 'Two weathers',
-        scene: 'Planned. The square, once Movement 1 or 2 is done.',
+        scene: 'Square entry, once Movement 1 or 2 is done.',
     },
     'act2.kyogre': {
         chapter: 'A2-3b',
         title: 'Kyogre at Stormy Sea',
-        scene: 'Planned. Boss floor of Stormy Sea.',
+        scene: 'Boss floor of Stormy Sea.',
     },
     'act2.groudon': {
         chapter: 'A2-3c',
         title: 'Groudon at Magma Cavern',
-        scene: 'Planned. Boss floor of Magma Cavern.',
+        scene: 'Boss floor of Magma Cavern.',
     },
     'act2.clash': {
         chapter: 'A2-3d',
         title: 'The Clash',
-        scene: 'Planned. The Sealed Coast, after Kyogre and Groudon.',
+        scene: 'Square entry after Kyogre and Groudon, told over the Sealed Coast painting.',
     },
     'act2.rayquaza': {
         chapter: 'A2-3e',
         title: 'Rayquaza at Sky Tower',
-        scene: 'Planned. Boss floor of Sky Tower.',
+        scene: 'Boss floor of Sky Tower.',
     },
     'act2.jirachi-day-2': {
         chapter: 'A2-4 d2',
@@ -227,7 +229,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.jirachi-day-4': {
         chapter: 'A2-4b',
         title: "The Lantern Festival (Jirachi's Week, day 4)",
-        scene: 'Planned. The Landing pond, the evening of day 4.',
+        scene: 'Landing arrival, the evening of day 4: the festival on the pond (found there, never pushed).',
     },
     'act2.jirachi-day-5': {
         chapter: 'A2-4 d5',
@@ -242,27 +244,27 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.jirachi-day-7': {
         chapter: 'A2-4c',
         title: "Wish Cave (Jirachi's Week, day 7)",
-        scene: 'Planned. Boss floor of Wish Cave; also needs Sky Tower.',
+        scene: 'Boss floor of Wish Cave; also needs Sky Tower.',
     },
     'act2.uxie': {
         chapter: 'A2-5a',
         title: 'Uxie, knowledge',
-        scene: 'Planned. Boss floor of Foggy Forest.',
+        scene: 'Boss floor of Foggy Forest.',
     },
     'act2.mesprit': {
         chapter: 'A2-5b',
         title: 'Mesprit, emotion',
-        scene: 'Planned. Boss floor of Quicksand Cave.',
+        scene: 'Boss floor of Quicksand Cave.',
     },
     'act2.azelf': {
         chapter: 'A2-5c',
         title: 'Azelf, willpower: the first vow',
-        scene: 'Planned. Boss floor of Crystal Crossing.',
+        scene: 'Boss floor of Crystal Crossing.',
     },
     'act2.old-well': {
         chapter: 'A2-5d',
         title: 'The old well',
-        scene: 'Planned. Square entry at night, after the three lakes.',
+        scene: 'Square entry at night, after the three lakes.',
     },
     'act2.epilogue.kecleon-dinner': {
         chapter: 'A2-5e',
@@ -273,7 +275,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         chapter: 'A2-5e',
         title: 'Ampharos goes to Saltlight',
         scene: 'Landing arrival after the act card, told over the Saltlight dusk painting.',
-    },    'act3.square-skips': {
+    },
+    'act3.square-skips': {
         chapter: 'A3-0a',
         title: 'The square skips',
         scene: 'Square entry after the act card (after the Kecleon dinner, when that is due): the light stutters, the brothers side by side.',
@@ -426,12 +429,12 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.kyurem': {
         chapter: 'A3-7d',
         title: 'Kyurem',
-        scene: 'Vast Ice Mountain boss floor.',
+        scene: 'Vast Ice Mountain boss floor; Alakazam and Tyranitar shown on the summit painting.',
     },
     'act3.map': {
         chapter: 'A3-7e',
         title: 'The map',
-        scene: 'Square entry after Kyurem with the eight dungeons cleared, over gray; the act card.',
+        scene: 'Square entry after Kyurem with the eight dungeons cleared, over the summit painting: Alakazam goes gray from the feet up and is gone; the act card.',
     },
     'act3.epilogue.charizard-letter': {
         chapter: '§10.1',
@@ -569,11 +572,85 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     },
 };
 
+/**
+ * What sets off a beat whose home is a MAP (`home.kind === 'district'`),
+ * which the registry cannot say: the director only knows the map, and a map
+ * can play its beat on arrival or at one of its stations (R76, owner: "Not
+ * sure why it says Waiting for: entering DistrictSouthScene"; "Nothing plays
+ * here"). Read from the scenes that play them:
+ *
+ * - `LandingScene.raiseArrivalMoment` plays the Act 2 Landing scenes, the
+ *   festivals and the pond's unlock on arrival, and Pelipper's introduction
+ *   at the Trade Post counter (`openTradePost`).
+ * - `GuildGroundsScene.raiseArrivalMoment` plays the café visitor and the
+ *   Soul Dew on arrival, and Munchlax's opening at the Play Yard's table
+ *   (`openPlayYard`).
+ * - The beach cold open and the plot's welcome home play as their maps load.
+ *
+ * Every district beat has a row (`story-dev-catalog.spec.ts`). Developer
+ * text, English inline.
+ */
+export interface StoryBeatTrigger {
+    /**
+     * The station on the beat's home map whose walk-up plays the scene. A
+     * jump opens it for real (`StoryDevService.openStationIn`'s path, gates
+     * and all). Absent: the scene plays on arrival.
+     */
+    station?: string;
+    /** What the player does, after "Waiting for:", with map names, never scene keys. */
+    does: string;
+    /**
+     * The town feature whose door the scene stands behind
+     * (`FeatureGateService.isRemembered`): while it is shut, nothing plays.
+     */
+    door?: 'pond';
+}
+
+export const STORY_BEAT_TRIGGERS: Readonly<Record<string, StoryBeatTrigger>> = {
+    'act1.awakening': { does: 'the beach cold open, which plays as the beach loads' },
+    'home.arrival': { does: 'arriving at your camp, once Persian has granted it' },
+    'square.pond': { does: 'arriving on the Landing (south road) with the pond open', door: 'pond' },
+    'square.yard': { station: 'yard', does: "walking up to the Play Yard's table on the Guild Grounds (north road)" },
+    'square.post-intro': { station: 'post', does: "walking up to Pelipper's Trade Post counter on the Landing (south road)" },
+    'act2.sea-sound': { does: 'arriving on the Landing (south road)' },
+    'act2.saltlight': { does: 'arriving on the Landing (south road)' },
+    'act2.cafe-visitor': { does: 'arriving on the Guild Grounds (north road)' },
+    'act2.jirachi-day-4': { does: 'arriving on the Landing (south road)' },
+    'act2.epilogue.saltlight': { does: 'arriving on the Landing (south road)' },
+    'act3.soul-dew': { does: 'arriving on the Guild Grounds (north road)' },
+    'act4.festival': { does: 'arriving on the Landing (south road)' },
+};
+
 /** Effects keyed by beat id, for `buildStoryTimeline`. */
 export function storyBeatEffects(): Record<string, StoryBeatEffects> {
     const out: Record<string, StoryBeatEffects> = {};
     for (const [id, info] of Object.entries(STORY_BEAT_DEV_INFO)) {
         if (info.effects) out[id] = info.effects;
+    }
+    return out;
+}
+
+/**
+ * Beats the square plays straight on from another beat's scene, in the same
+ * sitting: `hub-world.scene.ts`'s `act4.three-seats` case plays the Return
+ * right after Three seats when it is due (the credits' mid- and post-credits
+ * scenes).
+ */
+const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
+    'act4.three-seats': ['act4.return'],
+};
+
+/**
+ * Every beat whose scene plays other beats in the same sitting, keyed by the
+ * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
+ * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell) and the square's
+ * chained scenes. Each sitting is one point on the line (R62).
+ */
+export function storySittings(): Record<string, readonly string[]> {
+    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS };
+    for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
+        const story = encounter.story;
+        if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
     }
     return out;
 }
@@ -597,6 +674,11 @@ export interface StoryPointRow {
     note: string;
     /** A cutscene plays here (every beat and every story boss; not a plain clear). */
     cutscene: boolean;
+    /**
+     * The beats this point's scene also plays, in the same sitting (`alsoPlays`):
+     * "Same sitting: then A4-5c The unbinding, A4-5d The farewell." Absent when none.
+     */
+    sitting?: string;
     beatId?: string;
     dungeonId?: string;
 }
@@ -619,6 +701,7 @@ export function storyPointRows(
                 title: info?.title ?? prettyId(step.beat.id),
                 note: info?.scene ?? `Home: ${describeHome(step.beat.home)}`,
                 cutscene: true,
+                ...(step.alsoPlays?.length ? { sitting: sittingText(step.alsoPlays) } : {}),
                 beatId: step.beat.id,
                 ...(step.dungeonId ? { dungeonId: step.dungeonId } : {}),
             };
@@ -642,6 +725,15 @@ export function storyPointRows(
             dungeonId: step.dungeonId,
         };
     });
+}
+
+/** "Same sitting: then A4-5c The unbinding, A4-5d The farewell." */
+function sittingText(beats: readonly string[]): string {
+    const names = beats.map(id => {
+        const info = STORY_BEAT_DEV_INFO[id];
+        return info ? `${info.chapter} ${info.title}` : prettyId(id);
+    });
+    return `Same sitting: then ${names.join(', ')}. Each is recorded here, not a point of its own.`;
 }
 
 function describeHome(home: StoryCampaign['beats'][number]['home']): string {
@@ -694,7 +786,7 @@ export interface DialogEntry {
     title: string;
     /** Full keys of its lines, in order. */
     lines: readonly string[];
-    /** The English text of each line, as the pack holds it (placeholders kept). */
+    /** The English text of each line, as the pack holds it (placeholders kept), its markup tags taken out. */
     text: readonly string[];
 }
 
@@ -737,7 +829,8 @@ export function buildDialogCatalog(
                     namespace: namespace.id,
                     title: path.length ? path.join(' › ') : namespace.label,
                     lines: lineKeys.map(line => `${key}.${line}`),
-                    text: lineKeys.map(line => node[line] as string),
+                    // Plain, as the player reads it (the search matches words, not tags).
+                    text: lineKeys.map(line => plainStoryText(node[line] as string)),
                 });
             }
             for (const key of keys) {

@@ -16,7 +16,8 @@
  *   beach) play one after another, in catalog order.
  *
  * Speakers resolve to a portrait: the hero, the Partner, the narrator, the
- * scene's own cast (`ScriptLine.cast`), or a species by its registry name.
+ * scene's own cast (`ScriptLine.cast`), a voice with no face (`ScriptLine.voice`,
+ * the "?" portrait), or a species by its registry name.
  * A proper name the registry does not know is in `NAMED_SPEAKERS`;
  * `scene-ledger-scripts.spec.ts` fails a speaker that resolves to nothing.
  */
@@ -33,9 +34,10 @@ const NAMED_SPEAKERS: Readonly<Record<string, string>> = {
 const PLAIN_SPEAKERS = ['hero', 'partner', 'narrator'] as const;
 
 /** A speaker as a portrait: null when nothing resolves it. */
-export function ledgerSpeaker(speaker: ScriptSpeaker, cast?: ScriptCast): LedgerSpeaker | null {
+export function ledgerSpeaker(speaker: ScriptSpeaker, cast?: ScriptCast, voice?: string): LedgerSpeaker | null {
     const plain = PLAIN_SPEAKERS.find(id => id === speaker);
     if (plain) return plain;
+    if (voice) return { voice };
     if (cast) return { species: cast.species, dexNo: cast.dexNo, ...(cast.name ? { name: cast.name } : {}) };
     const named = NAMED_SPEAKERS[speaker];
     const species = getPMDSpecies(named ?? speaker);
@@ -79,7 +81,7 @@ function convert(entries: readonly ScriptEntry[], sceneParams: Readonly<Record<s
         } else if (isScriptLine(entry)) {
             out.push({
                 kind: 'line',
-                who: ledgerSpeaker(entry.speaker, entry.cast) ?? 'narrator',
+                who: ledgerSpeaker(entry.speaker, entry.cast, entry.voice) ?? 'narrator',
                 key: entry.key,
                 ...(entry.emotion ? { emotion: entry.emotion } : {}),
                 ...withParams(entry.params, sceneParams),

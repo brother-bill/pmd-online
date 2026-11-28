@@ -20,6 +20,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { TranslationPack } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
+import { storyMarkupCounts, storyMarkupProblems } from './features/story/ui/dialog/story-text-dialog/story-markup';
 import { KITCHEN_KEYS } from './features/restaurant/scenes/input/kitchen-bindings';
 import type { StationTag } from './features/restaurant/scenes/stations/station-tags';
 import { COACH_STEPS } from './features/restaurant/scenes/tutorial/tutorial-coach';
@@ -841,6 +842,46 @@ describe('no em dashes in translations', () => {
             dashed(readPack(lang), '', []),
             `${lang}: owner rule 2026-11-03, no em dashes in translations; use an ellipsis, comma, colon or full stop`,
         ).toEqual([]);
+    });
+});
+
+/**
+ * The story box's inline markup (#5072 R32, `story-markup.ts`): the unit
+ * suite's half of the check `validate-story-keys.ts` runs. Every string of
+ * every pack, because the box can be handed a line from any namespace and a
+ * broken tag is a bracket on a player's screen: its tags balance and never
+ * nest, and a translation marks what its English marks, so a key term
+ * highlighted in en is highlighted in es and ja too.
+ */
+describe('story box markup in the packs', () => {
+    const LOCALES = ['en', 'es', 'ja'] as const;
+    function flatten(node: Tree, path: string, out: Map<string, string>): Map<string, string> {
+        for (const [key, child] of Object.entries(node)) {
+            const at = path ? `${path}.${key}` : key;
+            if (typeof child === 'string') out.set(at, child);
+            else flatten(child, at, out);
+        }
+        return out;
+    }
+    const FLAT = Object.fromEntries(LOCALES.map(lang => [lang, flatten(lang === 'en' ? EN : readPack(lang), '', new Map())]));
+
+    it.each(LOCALES)('every %s.json line balances its tags and never nests them', lang => {
+        const broken = [...FLAT[lang]].flatMap(([key, text]) => storyMarkupProblems(text).map(problem => `${key}: ${problem}`));
+        expect(broken).toEqual([]);
+    });
+
+    it.each(['es', 'ja'] as const)('every %s.json line marks what its English marks', lang => {
+        const differ = [...FLAT['en']].flatMap(([key, en]) => {
+            const other = FLAT[lang].get(key);
+            if (other === undefined) return [];
+            const [want, got] = [storyMarkupCounts(en), storyMarkupCounts(other)];
+            return want.item === got.item && want.key === got.key ? [] : [`${key}: en ${JSON.stringify(want)}, ${lang} ${JSON.stringify(got)}`];
+        });
+        expect(differ).toEqual([]);
+    });
+
+    it('reads lines that carry marks (the scan is not reading nothing)', () => {
+        expect([...FLAT['en'].values()].filter(text => storyMarkupCounts(text).key > 0).length).toBeGreaterThan(0);
     });
 });
 

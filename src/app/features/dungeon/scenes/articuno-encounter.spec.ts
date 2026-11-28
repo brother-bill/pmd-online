@@ -7,6 +7,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
+import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 
 function harness(cleared: string[] = []) {
@@ -24,6 +25,7 @@ function harness(cleared: string[] = []) {
             fadeToWhite: beat('fadeToWhite'), fadeFromWhite: beat('fadeFromWhite'), clearStripes: vi.fn(),
         },
         music: { play: vi.fn() },
+        sfx: { play: vi.fn(async () => undefined) },
         player: { sprite: {}, turnLocked: false, face: vi.fn(), cinematicWalkTo: beat('heroWalk') },
         boss: { species: 'Articuno', dexNo: 144 }, dungeonId: 'frosty-forest', firstVisit: true,
         script: new StoryScript({ instant: (key: string) => key }, { hero: speaker, partner: speaker }),
@@ -48,7 +50,12 @@ describe('Articuno’s first encounter', () => {
         expect(h.ctx.awardMoney).not.toHaveBeenCalled();
         expect(h.ctx.placeGoldenChest).not.toHaveBeenCalled();
         expect(h.guide.destroy).toHaveBeenCalledTimes(1);
-        const beats = h.calls.slice(h.calls.indexOf('exclaim'));
+        // The arrival's reveal "!" over Articuno, then the hero's as it sets off.
+        const beats = h.calls.slice(h.calls.lastIndexOf('exclaim'));
+        expect(h.calls.filter(call => call === 'exclaim')).toHaveLength(2);
+        expect(h.ctx.director.exclaim.mock.calls[0]).toEqual([h.guide.sprite]);
+        expect(h.ctx.director.exclaim.mock.calls[1]).toEqual([h.ctx.player.sprite]);
+        expect(h.ctx.sfx.play).toHaveBeenCalledWith('EVT_Fade_White', { volume: 0.28 });
         expect(beats).toEqual(['exclaim', 'turn', 'walkPath', 'panTo', 'heroWalk', 'alliesWalk', 'emote', 'flashWhite', 'stripeWipe', 'fadeToWhite', 'pass']);
         expect(h.ctx.setEncounterStep.mock.calls.map(([step]) => step)).toEqual([
             'articuno.greeting', 'articuno.leading', 'articuno.pass',
@@ -61,8 +68,9 @@ describe('Articuno’s first encounter', () => {
             scene: { isActive: () => true },
             run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
             turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
-            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn(), floorNumber: () => 6 },
             session: { isActive: () => false, updateLocalStatus: vi.fn() },
+            floorSync: sceneFloorSync(),
             preloadCutscenePortraits: vi.fn(), refreshLeaderSwitchLock: vi.fn(),
             resyncPlayerGrid: vi.fn(), grants: { grant: vi.fn() }, saveService: { setStoryFlag: vi.fn() },
         });

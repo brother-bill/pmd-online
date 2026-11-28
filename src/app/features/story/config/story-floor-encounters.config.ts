@@ -46,6 +46,28 @@ export const FLOOR_ENCOUNTERS: readonly FloorEncounterDef[] = [
     { beat: 'act4.lost-and-found', kind: 'scene', species: 'Chimecho', dexNo: 358, scene: CHIME_LOST_AND_FOUND },
 ];
 
+/**
+ * Every story object a floor needs for the plot (R81, owner: "we should make
+ * sure these story elements are easily findable"), the A1-5 graypatch room
+ * and the encounters above. Each one stands in the room of the floor's real
+ * exit, so a player heading down is guaranteed to come across it, and when
+ * the stairs share the spawn room it stands in that shared room
+ * (`storyObjectRoom` / `storyObjectTiles`, `features/dungeon/lib/
+ * story-floor-placement.ts`). A beat whose home is a floor and that is not
+ * listed here fails `story-floor-encounters.config.spec.ts`.
+ */
+export interface StoryFloorObject {
+    beat: string;
+    /** `patch-room` is the graypatch: a whole room, not a body on a tile. */
+    kind: 'patch-room' | FloorEncounterDef['kind'];
+    placement: 'stairs-room';
+}
+
+export const STORY_FLOOR_OBJECTS: readonly StoryFloorObject[] = [
+    { beat: 'act1.first-graypatch', kind: 'patch-room', placement: 'stairs-room' },
+    ...FLOOR_ENCOUNTERS.map(def => ({ beat: def.beat, kind: def.kind, placement: 'stairs-room' as const })),
+];
+
 const BY_BEAT = new Map(FLOOR_ENCOUNTERS.map(def => [def.beat, def]));
 
 /** The encounter a beat stages, or undefined for any other beat. */

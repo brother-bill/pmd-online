@@ -7,6 +7,7 @@ import { STORY_SCRIPT } from '../../../../town/lib/story-script/story-script-cat
 import type { ScriptSection } from '../../../../town/lib/story-script/story-script-catalog';
 import type { StoryStep } from '../../../lib/story-dev/story-timeline';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
+import { plainStoryText } from '../../../../story/ui/dialog/story-text-dialog/story-markup';
 
 /**
  * The Script tab's reader (owner 2026-11-03: "showcase the entire story for
@@ -69,6 +70,15 @@ describe('StoryScriptReaderComponent', () => {
         // It ends on the pointer to the guild desk (owner 2026-11-22).
         expect(lines.at(-1)).toBe(`Eevee: ${instant('story.act1.alakazam.after.2', { player: 'Pikachu', partner: 'Eevee', way: 'southeast' })}`);
         expect(lines[0]).toMatch(/^\(A flash at the dungeon gate/);
+    });
+
+    it('prints a line as the player reads it, the box\'s markup tags taken out (#5072 R32)', async () => {
+        const { rows } = await mount();
+        const raw = instant('story.act1.guild.forms.1') as string;
+        expect(raw).toContain('[key]');
+        const lines = rows('guild-induction');
+        expect(lines).toContain(`Sentret: ${plainStoryText(raw)}`);
+        expect(lines.some(line => line.includes('[key]') || line.includes('[/key]'))).toBe(false);
     });
 
     it('marks the Lantern Festival\'s overhead lines as bubbles, and only those (A2-4b)', async () => {

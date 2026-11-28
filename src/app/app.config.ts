@@ -20,6 +20,7 @@ import { authInterceptor } from '@singularity/ngx-auth';
 import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shell/pmd-sound-fx.provider';
+import { provideAmbience } from './core/services/ambience/ambience.providers';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
@@ -116,6 +117,8 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         providePmdSoundFx(),
+        // The sea at the Landing and the lake at the pond, at master × SFX, live (`AmbienceService`).
+        provideAmbience(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
         // The game reads the server's clock (`GAME_CLOCK`); without this it is the device's.

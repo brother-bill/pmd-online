@@ -28,6 +28,8 @@ import { GraphicsSettingsService } from '../../../core/services/graphics/graphic
 import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { LakesideViewComponent } from './lakeside-view.component';
+import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
+import type { FestivalId } from '../../story/lib/festival-afterglow';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -73,7 +75,7 @@ function fakeClock(iso: string) {
 }
 let clock = fakeClock('2026-09-25T16:00:00.000Z');
 
-function render(opts: { touch?: boolean } = {}) {
+function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
     // Noon in New York (EDT): day.
@@ -89,6 +91,7 @@ function render(opts: { touch?: boolean } = {}) {
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
+            { provide: FestivalAfterglowService, useValue: { current: () => Promise.resolve(opts.afterglow ?? null) } },
         ],
     });
     // jsdom has no WebGL. The renderer failure path still mounts accessible
@@ -168,6 +171,19 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.componentInstance.setSceneDescription(null);
         fixture.detectChanges();
         expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.day');
+    });
+
+    it("says the festival's lanterns are in the sky while its afterglow lasts, and only then", async () => {
+        const lit = render({ afterglow: 'act2' });
+        await lit.fixture.whenStable();
+        lit.fixture.detectChanges();
+        expect(lit.el.querySelector('canvas')!.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.lanterns');
+        lit.fixture.destroy();
+        TestBed.resetTestingModule();
+        const plain = render({ afterglow: null });
+        await plain.fixture.whenStable();
+        plain.fixture.detectChanges();
+        expect(plain.el.querySelector('canvas')!.getAttribute('aria-label')).not.toContain('lanterns');
     });
 
     it('reads ServerClock in New York time and repaints when a re-sync moves it', async () => {

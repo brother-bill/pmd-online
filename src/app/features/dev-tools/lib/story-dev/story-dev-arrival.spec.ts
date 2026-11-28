@@ -4,7 +4,8 @@ import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate'
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { buildStoryTimeline, stateBefore, stepId } from './story-timeline';
 import type { StoryPointState, TimelineDungeon } from './story-timeline';
-import { arrivalExpectation, pointForBeat, pointForFlag } from './story-dev-arrival';
+import { STORY_MAP_NAMES, arrivalExpectation, pointForBeat, pointForFlag } from './story-dev-arrival';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
 
 /**
  * The banner's arrival line (owner 2026-11-01: "it teleports me to the hub
@@ -84,9 +85,12 @@ describe('arrivalExpectation — what the point waits for, per home', () => {
         expect(got.text).not.toContain('also pushed');
     });
 
-    it('a district entry', () => {
+    it('a district entry with no trigger row: arriving on the map, by its key only when it has no name', () => {
         const got = arrivalExpectation(stepOf('beat:main.wake'), CAMPAIGNS, before('beat:main.wake'), names);
-        expect(got).toEqual({ canFire: true, text: 'Waiting for: entering Beach. The trigger arms as that map loads.' });
+        expect(got).toEqual({
+            canFire: true,
+            text: 'Waiting for: arriving on Beach. The jump took you there and the trigger arms as Beach loads; if nothing starts, leave by a road and come back.',
+        });
     });
 
     it('a station, with its push on square entry and its patience named', () => {
@@ -107,7 +111,7 @@ describe('arrivalExpectation — what the point waits for, per home', () => {
             'On the boss floor of WOODS: the scene plays as the boss floor is entered.',
         );
         expect(arrivalExpectation(stepOf('beat:main.room'), CAMPAIGNS, before('beat:main.room'), names).text).toBe(
-            'On floor 3 of PEAK: the room is on this floor; explore to find it.',
+            "On floor 3 of PEAK: it is in the stairs' room.",
         );
         expect(arrivalExpectation(stepOf('boss:cave'), CAMPAIGNS, before('boss:cave'), names).text).toBe(
             'On the boss floor of CAVE: its own story scene plays on this first visit.',
@@ -151,5 +155,54 @@ describe('pointForBeat / pointForFlag — the step of the line that records a be
         expect(pointForFlag(timeline.steps, 'met.cave')).toBe(stepOf('boss:cave').index);
         expect(pointForFlag(timeline.steps, 'met.woods')).toBe(stepOf('beat:main.boss').index);
         expect(pointForFlag(timeline.steps, 'nobody-writes-this')).toBeNull();
+    });
+});
+
+/**
+ * The real campaigns' map beats (R76, owner: "Waiting for: entering
+ * DistrictSouthScene", "Nothing plays here"): names in place of scene keys,
+ * the station a beat plays at, and the pond's door.
+ */
+describe('arrivalExpectation — the real map beats', () => {
+    const square = BUILT_IN_STORY_CAMPAIGNS.find(c => c.id === 'square')!;
+    const step = (beatId: string) => {
+        const campaign = BUILT_IN_STORY_CAMPAIGNS.find(c => c.beats.some(b => b.id === beatId))!;
+        return { kind: 'beat' as const, index: 0, campaignId: campaign.id, beat: campaign.beats.find(b => b.id === beatId)!, adds: { beats: [], flags: [], clears: [], grants: [] } };
+    };
+    const squareOpen = (over: Partial<GateSnapshot>): GateSnapshot => ({
+        ...emptyGateSnapshot(),
+        ...over,
+        beats: new Set(['act1.guild-induction', 'square.charter', ...(over.beats ?? [])]),
+    });
+
+    it('every district home has a map name, so no banner shows a scene key', () => {
+        for (const campaign of BUILT_IN_STORY_CAMPAIGNS) {
+            for (const beat of campaign.beats) {
+                if (beat.home.kind === 'district') expect(STORY_MAP_NAMES[beat.home.id], beat.id).toBeDefined();
+            }
+        }
+    });
+
+    it("S-5: the Play Yard's opening names its table, never the scene key", () => {
+        const snapshot = squareOpen({ clearedCounts: { 'mt-thunder': 1 } });
+        const got = arrivalExpectation(step('square.yard'), [square], snapshot);
+        expect(got.canFire).toBe(true);
+        expect(got.text).toMatch(/^Waiting for: walking up to the Play Yard's table on the Guild Grounds \(north road\)\./);
+        expect(got.text).not.toContain('Scene');
+    });
+
+    it('S-4: the pond plays on arrival once its door is open, and says the door when it is shut', () => {
+        const open = squareOpen({ beats: new Set(['act1.first-graypatch']), clearedCounts: { 'tiny-woods': 1, 'frosty-forest': 1 } });
+        const got = arrivalExpectation(step('square.pond'), [square], open);
+        expect(got.canFire).toBe(true);
+        expect(got.text).toMatch(/^Waiting for: arriving on the Landing \(south road\) with the pond open\./);
+        expect(got.text).not.toContain('Scene');
+
+        // A save the campaign alone would not catch (no campaign given): the
+        // door is shut, and the banner says so instead of "waiting".
+        const shut = squareOpen({ clearedCounts: { 'tiny-woods': 1, 'frosty-forest': 1 } });
+        const refused = arrivalExpectation(step('square.pond'), [], shut);
+        expect(refused.canFire).toBe(false);
+        expect(refused.text).toContain('Whiscash Pond is still closed');
     });
 });

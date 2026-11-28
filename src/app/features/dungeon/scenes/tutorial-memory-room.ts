@@ -29,6 +29,12 @@ export interface TutorialMemoryRoomDeps {
     script: Pick<StoryScript, 'partner' | 'hero' | 'as'>;
     child: { species: string; dexNo: number };
     onFound(): Promise<void>;
+    /**
+     * The graypatch reveal cue (`GRAYPATCH_REVEAL_SFX`), played as the
+     * child's agreement starts giving the room its color back. Leaving the
+     * room before that only steps the gray aside, and stays silent.
+     */
+    revealCue?(): void;
 }
 
 /** A staged child, never a combat entity. The scene owns input locking. */
@@ -95,10 +101,11 @@ export class TutorialMemoryRoom {
         if (this.healed || this.isDestroyed() || inside === this.leaderInside) return;
         this.leaderInside = inside;
         if (inside) {
-            this.wash ??= new GraypatchWash(this.deps.scene);
+            this.wash ??= new GraypatchWash(this.deps.scene, { revealCue: () => this.deps.revealCue?.() });
             void this.wash.wash(MEMORY_WASH_AMOUNT, MEMORY_WASH_IN_MS);
         } else {
-            void this.wash?.heal(MEMORY_WASH_OUT_MS);
+            // The gray steps aside for a leader walking out; nothing was healed
+            void this.wash?.heal(MEMORY_WASH_OUT_MS, { silent: true });
         }
     }
 

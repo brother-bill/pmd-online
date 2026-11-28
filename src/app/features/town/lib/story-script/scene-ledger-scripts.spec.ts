@@ -63,7 +63,7 @@ describe('scene ledger scripts', () => {
         const walk = (entries: readonly ScriptEntry[]): void => {
             for (const entry of entries) {
                 if (isScriptLine(entry)) {
-                    if (!ledgerSpeaker(entry.speaker, entry.cast)) unresolved.add(entry.speaker);
+                    if (!ledgerSpeaker(entry.speaker, entry.cast, entry.voice)) unresolved.add(entry.speaker);
                 } else if (isScriptChoice(entry)) {
                     if (!ledgerSpeaker(entry.speaker ?? 'narrator')) unresolved.add(entry.speaker ?? 'narrator');
                     for (const option of entry.options) walk(option.replies);
@@ -124,6 +124,12 @@ describe('scene ledger scripts', () => {
                 otherwise: [{ kind: 'line', who: { species: 'Moltres', dexNo: 146 }, key: 'k.moltres', params: { species: 'Bidoof' } }],
             },
         ]);
+    });
+
+    it('speaks A4-7a\'s "Everyone" as the scene does: a voice, the "?" face', () => {
+        const names = (scripts.get('epilogue.names') ?? []).filter(entry => entry.kind === 'line');
+        expect(names.some(entry => typeof entry.who === 'object' && 'voice' in entry.who && entry.who.voice === 'story.speaker.everyone')).toBe(true);
+        expect(ledgerSpeaker('Everyone', undefined, 'story.speaker.everyone')).toEqual({ voice: 'story.speaker.everyone' });
     });
 
     it('names a proper-named speaker by its name, with its species portrait', () => {

@@ -108,6 +108,7 @@ import type {
     TableState,
 } from './seq-table';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
 /**
  * The parse gate for every UNTRUSTED multiplayer payload (doc 19 §1, MP-1).
@@ -1554,6 +1555,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             // Bodyless by design (doc 30 §1.3): the clock is shared, only the
             // verdict is the host's
             return { kind: 'windEjected' };
+        case 'scenePhase': {
+            const scene = sceneState(raw);
+            return scene ? { kind: 'scenePhase', ...scene } : null;
+        }
         case 'peerLeftFloor': {
             const peerId = id(raw['peerId']);
             if (!peerId) return null;
@@ -1878,6 +1883,15 @@ function matchState(value: unknown): DojoMatchState | null {
     };
 }
 
+/** The story scene's shared record (`scene-sync.ts`): an event body or a snapshot field. */
+function sceneState(raw: unknown): FloorSceneState | null {
+    if (!isRecord(raw)) return null;
+    const sceneId = id(raw['sceneId']);
+    const phase = oneOf(raw['phase'], SCENE_PHASES);
+    const step = int(raw['step'], 0, Number.MAX_SAFE_INTEGER);
+    return sceneId && phase && step !== null ? { sceneId, phase, step } : null;
+}
+
 /**
  * A host snapshot of the whole floor. The optional fields stay optional on
  * purpose: `floorStateHash` branches on `teams !== undefined` and reads
@@ -1989,12 +2003,15 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const match = optional(raw['match'], matchState);
     // Who resolves strikes (doc 55 §4.11). Absent is the legacy floor.
     const combat = optional(raw['combat'], v => oneOf(v, ['host'] as const));
+    // The story scene's phase (owner report 2026-11-28): a client that
+    // missed the host's `scenePhase` learns it here. Absent is no scene.
+    const scene = optional(raw['scene'], sceneState);
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
-    if (bad(atStairs) || bad(stairsTransitions) || bad(combat)) return null;
+    if (bad(atStairs) || bad(stairsTransitions) || bad(combat) || bad(scene)) return null;
     if (
         bad(enemyParticipants) ||
         bad(traps) ||
@@ -2040,6 +2057,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     if (shopDebts !== undefined) state.shopDebts = shopDebts;
     if (shopTransactions !== undefined) state.shopTransactions = shopTransactions;
     if (combat !== undefined) state.combat = combat;
+    if (scene !== undefined) state.scene = scene;
     return state;
 }
 
@@ -2601,6 +2619,8 @@ const PRESENCE_OPTIONAL: {
     vf: bit,
     // Doc 62 §10.2a: the seal capability has exactly one version so far.
     dsv: v => int(v, 1, 1),
+    // The ordered party scene (`scene-sync.ts`): one version so far.
+    ssv: v => int(v, 1, 1),
     fs: v => int(v, 0, 2),
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).

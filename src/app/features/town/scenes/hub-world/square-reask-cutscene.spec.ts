@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { stageDirection, type CutsceneStage, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { playOnSquare, SQUARE_CASES, squareSceneFaults, type SquareCase } from '../../../../../testing/square-stage-cases';
+import { playOnSquare, SQUARE_CASES, squareGate, squareSceneFaults, type SquareCase } from '../../../../../testing/square-stage-cases';
 import {
     ACT2_SQUARE_LINES,
     RASCAL_CHASE_CHOICE,
@@ -40,10 +40,7 @@ const OFFERS: Record<
         play: playRascalChaseOffer,
         choiceId: RASCAL_CHASE_CHOICE.id,
         lines: ACT2_SQUARE_LINES.offer,
-        out: square => {
-            const gate = square.layout.stageGate ?? { x: 300, y: 150 };
-            return { x: gate.x, y: gate.y };
-        },
+        out: square => squareGate(square),
     },
     climb: {
         play: playChimeClimbOffer,
@@ -198,7 +195,7 @@ describe('the square re-asks — act2.rascal-chase and act3.chime, staged with t
                     expect(emotes).toEqual([{ species: 'Eevee', glyph: '…' }]);
                     expect(cast[0].walks).toEqual([]);
                     expect(facePlayer).toHaveBeenCalledTimes(1);
-                    expect(keys(said)).toEqual([OFFERS[offer].choiceId, OFFERS[offer].lines.later[0].key]);
+                    expect(keys(said)).toEqual([OFFERS[offer].choiceId, ...OFFERS[offer].lines.later.map(line => line.key)]);
                 }
             });
 

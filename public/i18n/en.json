@@ -529,6 +529,11 @@
             "visit_aria": "Visit {{region}}: walk to its map",
             "browse": "Enter a dungeon",
             "browse_aria": "Enter a dungeon in {{region}}: show its places"
+        },
+        "story_run": {
+            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
+            "floors": "Floors: {{floors}}",
+            "solo": "A story run is your team alone: no party, and no rescue requests."
         }
     },
     "world_map": {
@@ -1879,7 +1884,8 @@
             "party-time": "{{seconds}} seconds left",
             "party-waiting": "Waiting for the party’s choice…",
             "party-start": "Your party is choosing a reply.",
-            "party-result": "The party chose: {{option}}"
+            "party-result": "The party chose: {{option}}",
+            "speaker": "{{name}}:"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -2157,7 +2163,7 @@
                     "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
                 },
                 "forms": {
-                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
+                    "1": "Welcome to the [key]Lampkeepers' Guild[/key]! Registering a team? You LOOK like a team. Here's form R-1.",
                     "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
                     "3": "We just want jobs. Do we need ALL the forms for jobs?",
                     "4": "Yes."
@@ -2314,7 +2320,7 @@
                 "outro": {
                     "1": "Enough. You fight like something that intends to stay.",
                     "2": "Crossing here cost you your memories. Missing is not the same as destroyed.",
-                    "3": "Go to the sea. Its Keeper will show you what remembering together can do.",
+                    "3": "Go to the sea. Its [key]Keeper[/key] will show you what remembering together can do.",
                     "4": "And when you know who called you, come back. I would like to hear it."
                 },
                 "reward": {
@@ -2482,7 +2488,7 @@
                 "10": "ONE time!",
                 "11": "Go and see. Report back. Use full sentences.",
                 "after": {
-                    "1": "The Charter has a new row: The Old Well: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
+                    "1": "The Charter has a new row: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
                     "2": "{{partner}} does not look at it."
                 }
             },
@@ -2574,7 +2580,8 @@
                         "1": "Come on!"
                     },
                     "later": {
-                        "1": "…Tomorrow, then. First thing. They won't get far in this."
+                        "1": "…Tomorrow, then. First thing. They won't get far in this.",
+                        "2": "And if tomorrow gets away from us, the back lanes are on the Story tab at the Dungeon Gate."
                     }
                 },
                 "offer": {
@@ -2587,7 +2594,8 @@
                         "1": "Right. Into the lanes."
                     },
                     "later": {
-                        "1": "Okay. Soon, though. Latias needs that back."
+                        "1": "Okay. Soon, though. Latias needs that back.",
+                        "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
                     },
                     "company": {
                         "1": "Team Rascal can wait until it's just us. That chase is ours."
@@ -2724,7 +2732,7 @@
                 },
                 "bell": {
                     "1": "I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.",
-                    "2": "It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since."
+                    "2": "It's mine. Someone small's. I rang it here, [key]the night I wished[/key]. It hasn't rung since."
                 },
                 "ask": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
                 "ask-opt": {
@@ -3010,7 +3018,13 @@
                         "complete": "Complete",
                         "in-progress": "In progress",
                         "locked": "Locked",
-                        "coming-soon": "Coming soon"
+                        "coming-soon": "Coming soon",
+                        "waiting": "Waiting"
+                    },
+                    "waiting": {
+                        "rascal-chase": "Team Rascal's trail is still warm.",
+                        "skyreach-bell": "Chime is still waiting under the bell.",
+                        "where": "Start it from the Story tab at the Dungeon Gate."
                     }
                 }
             },
@@ -3023,7 +3037,7 @@
                 "3": "Mm.",
                 "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
                 "5": "Third shelf. It was never lost. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "6": "The [key]Town Charter[/key]. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. Signed, Ampharos"
             },
@@ -6278,7 +6292,8 @@
                         "day": "A wooden jetty running out over a lake by day, an iron lantern on its boards and a bench, a crate and a barrel at its foot, reeds and rocks along the near shore, bushes, ferns and pines behind, and a wooded far bank in the haze beyond.",
                         "dawn": "A wooden jetty running out over a lake at dawn, the sun just up on the left and a pink mist over the far bank.",
                         "dusk": "A wooden jetty running out over a lake at dusk, the sun setting beyond the far bank and the water turned to copper.",
-                        "night": "A wooden jetty running out over a lake at night, under the moon and stars."
+                        "night": "A wooden jetty running out over a lake at night, under the moon and stars.",
+                        "lanterns": "Paper lanterns from the festival drift up into the sky over the far bank."
                     },
                     "controls": {
                         "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: {{turnLeft}} and {{turnRight}} turn it, {{zoomIn}} and {{zoomOut}} zoom, and {{recentre}} recenters. You can also scroll to zoom.",
@@ -6501,7 +6516,8 @@
                 "floor": "B{{floor}}F",
                 "restaurant": "Spinda's Café",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
-                "raid": "Weekly Raid"
+                "raid": "Weekly Raid",
+                "guildHall": "Lampkeepers' Guild"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -6838,6 +6854,13 @@
                 "action-held": "The floor is catching up with the host. Nothing was spent: try again in a moment.",
                 "revive-unanswered": "{{name}}'s revive never reached the host. The {{item}} is back in your bag.",
                 "revive-unanswered-full": "{{name}}'s revive never reached the host, but your bag is too full to take the {{item}} back!"
+            },
+            "scene-wait": {
+                "host": "Waiting for {{names}} to finish the scene…",
+                "readers": "Waiting for {{names}} to finish the scene…",
+                "link": "Lost the link to {{names}}. Reconnecting…",
+                "leave": "Return to town",
+                "someone": "a teammate"
             }
         },
         "settings": {
@@ -7910,7 +7933,20 @@
                     "down": "south"
                 }
             },
-            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them."
+            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them.",
+            "guildHall": {
+                "station": {
+                    "noticeboard": "Notice Board (Team Log)",
+                    "ampharos": "The Lampkeeper"
+                },
+                "ampharos": {
+                    "greeting": {
+                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. The board on the left wall keeps your Team Log. Read it, then go and keep things lit.",
+                        "2": "A lamp for every name. The ones written on that board are the names that need you most. Go and have a look.",
+                        "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
+                    }
+                }
+            }
         },
         "grounds": {
             "road-west": {
@@ -11257,7 +11293,8 @@
                 "south": "The Landing",
                 "club": "The Stadium",
                 "restaurant": "Spinda's Café",
-                "colosseum": "Marowak's Colosseum"
+                "colosseum": "Marowak's Colosseum",
+                "guildHall": "Lampkeepers' Guild"
             },
             "status": {
                 "loading": "Loading…",
@@ -13409,7 +13446,7 @@
             "refrain": {
                 "1": "(a spoon turning in the air beside him) Sit. This will take four sentences. Possibly five.",
                 "2": "It's never four.",
-                "3": "Every Keeper holds a Refrain. A song a place uses to remember what it is. Lugia's is the sea's. You heard it.",
+                "3": "Every Keeper holds a [key]Refrain[/key]. [key]A song a place uses to remember what it is.[/key] Lugia's is the sea's. You heard it.",
                 "4": "The singing at Surrounded Sea… that was a Refrain?",
                 "5": "That was the sea remembering it was the sea. With help. Yours, I'm told.",
                 "6": "East of the Spine, two Keepers are pulling at one hour from both ends. In Halfturn the ferry arrives before it leaves.",
@@ -13588,7 +13625,8 @@
                     "1": "Then we go up. Both of us."
                 },
                 "later": {
-                    "1": "…Okay. It isn't going anywhere. Neither is the bell."
+                    "1": "…Okay. It isn't going anywhere. Neither is the bell.",
+                    "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
                 },
                 "company": {
                     "1": "This one's just us two. Chime counts heads."
@@ -13668,7 +13706,7 @@
                 "7": "I never wrote mine.",
                 "8": "…{{nib}}. Okay. I'll be that for a bit.",
                 "open": {
-                    "1": "In the night, something reached for the stash. A graypatch bloomed in the hideout, and Nib stayed to keep the labels straight.",
+                    "1": "In the night, something reached for the stash. A [key]graypatch[/key] bloomed in the hideout, and Nib stayed to keep the labels straight.",
                     "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf."
                 },
                 "sit": {
@@ -14232,7 +14270,7 @@
                     "kind": {
                         "1": "…Guard them for me."
                     },
-                    "pulled": "The chain pulls Okidogi away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Okidogi away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up."
                 },
@@ -14302,7 +14340,7 @@
                     "kind": {
                         "1": "…Ki. Thanks. Forget I said that. No. Don't."
                     },
-                    "pulled": "The chain pulls Munkidori away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Munkidori away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up."
                 },
@@ -14367,7 +14405,7 @@
                     "kind": {
                         "1": "…You can look. Just for a second."
                     },
-                    "pulled": "The chain pulls Fezandipiti away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Fezandipiti away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up."
                 },
@@ -15433,6 +15471,9 @@
                 "epilogue-evensong": "Evensong",
                 "epilogue-well": "The well"
             }
+        },
+        "speaker": {
+            "everyone": "Everyone"
         }
     },
     "species": {
@@ -17289,7 +17330,8 @@
             "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
             "nextFloor": "Next floor",
             "bossFloor": "Boss floor",
-            "generator": "Dungeon generator"
+            "generator": "Dungeon generator",
+            "defeatAll": "Defeat every enemy on this floor"
         },
         "toggle": {
             "tileGrid": "Tile grid",
@@ -17328,7 +17370,10 @@
             "gate": "Dev tools are closed.",
             "not-in-dungeon": "Only on a dungeon floor.",
             "no-run": "No run is active.",
-            "boss-floor": "Already on the boss floor."
+            "boss-floor": "Already on the boss floor.",
+            "party-guest": "Only the party's host can do that: the host's game owns the enemies.",
+            "not-your-turn": "Wait for your turn, then try again.",
+            "no-enemies": "No enemies are left on this floor."
         },
         "furniture3d": {
             "group": "Furniture in 3D",

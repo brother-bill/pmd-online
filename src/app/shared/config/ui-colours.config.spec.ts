@@ -320,6 +320,71 @@ describe('game button text contrast', () => {
         expect(colour, 'the walk host :host declares color').toBeDefined();
         expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
     });
+
+    /**
+     * The notice and info card (owner R71, 2026-11-28): the Trade Post's
+     * "How the Post works" popover named no surface, so ngx-ui fell back to
+     * the system Canvas, white, and its secondary "Got it" (white on a white
+     * wash) could not be seen at all. One declaration in styles.scss names
+     * every popover's surface, and the board's pinned notes wear the same.
+     */
+    describe('the notice and info card surface (R71)', () => {
+        const PLAIN = withoutComments(STYLES);
+        const rule = (selector: string) => {
+            const body = new RegExp(`^${selector.replace(/[.-]/g, m => `\\${m}`)} \\{([^}]*)\\}`, 'm').exec(PLAIN)?.[1];
+            expect(body, `styles.scss declares ${selector}`).toBeDefined();
+            return body!;
+        };
+        const SURFACES = [rgb(token('pmd-panel-bg')), rgb(token('pmd-panel-top'))];
+        const PANEL_TEXT = rgb(token('pmd-panel-text'));
+
+        it('names every popover\'s fill, text and frame from the shared panel tokens', () => {
+            const popover = rule('lib-game-popover');
+            expect(popover).toMatch(/--lib-game-popover-bg: var\(--pmd-panel-surface\);/);
+            expect(popover).toMatch(/--lib-game-popover-color: var\(--pmd-panel-text\);/);
+            expect(popover).toMatch(/--lib-game-popover-border-color: var\(--pmd-panel-frame\);/);
+            const card = rule('.pmd-notice-card');
+            expect(card).toMatch(/background: var\(--pmd-panel-surface\);/);
+            expect(card).toMatch(/color: var\(--pmd-panel-text\);/);
+            expect(card).toMatch(/border: 1px solid var\(--pmd-panel-frame\);/);
+        });
+
+        it('leaves no component a copy of the popover surface', () => {
+            const copies = FILES.filter(
+                file => file.path !== 'styles.scss' && /--lib-game-popover-(?:bg|color|border-color)\s*:/.test(withoutComments(file.text)),
+            ).map(file => file.path);
+            expect(copies).toEqual([]);
+        });
+
+        it('holds the card\'s text to 4.5:1 on both gradient ends', () => {
+            for (const surface of SURFACES) {
+                expect(contrast(PANEL_TEXT, surface)).toBeGreaterThanOrEqual(4.5);
+                expect(contrast(rgb(GOLD!), surface), 'a gold title').toBeGreaterThanOrEqual(4.5);
+            }
+        });
+
+        it('holds a secondary button (the How card\'s "Got it") to 4.5:1 at rest and hovered, its ring to 3:1', () => {
+            for (const surface of SURFACES) {
+                for (const fill of [btnToken('bg'), btnToken('bg-hover'), btnToken('bg-active')]) {
+                    expect(contrast(rgb(btnToken('color')), over(fill, surface)), fill).toBeGreaterThanOrEqual(4.5);
+                }
+                expect(contrast(rgb(GOLD!), over(btnToken('bg'), surface)), 'the focus ring').toBeGreaterThanOrEqual(3);
+            }
+        });
+
+        it('puts the board\'s notes on the card, the paper an accent and never a fill', () => {
+            const BOARD = source('app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts');
+            const notes = [...BOARD.matchAll(/<div class="((?:post-notice|wrongness-note)[^"]*)"/g)].map(m => m[1]);
+            expect(notes).toEqual(['post-notice pmd-notice-card', 'wrongness-note pmd-notice-card', 'wrongness-note pmd-notice-card']);
+            const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(BOARD)?.[1] ?? '');
+            for (const selector of ['.post-notice', '.wrongness-note', '.wrongness-note .wrongness-talk']) {
+                const body = new RegExp(`\\n\\s*${selector.replace(/[.-]/g, m => `\\${m}`)} \\{([^}]*)\\}`).exec(css)?.[1];
+                expect(body, selector).toBeDefined();
+                expect(body, selector).not.toMatch(/(?:^|[;\s])(?:background|color|border)(?:-color)?\s*:/);
+            }
+            expect(css.toLowerCase()).not.toMatch(/#f3e7c8|#ead9b3/);
+        });
+    });
 });
 
 /**
@@ -568,5 +633,43 @@ describe('dungeon HUD panel family over a pure white floor', () => {
     it('keeps the 2px frame and the text shadow the menus and notices wear', () => {
         expect(raw('hud-panel-border')).toBe('2px solid var(--pmd-panel-frame)');
         expect(raw('hud-text-shadow')).toBe('1px 1px 0 rgba(0, 0, 0, 0.85)');
+    });
+});
+
+/**
+ * The story box's key-term mark (#5072 R32, story-markup.ts's `[key]` tag):
+ * a token of its own, AA on the box's own panel whatever the scene behind
+ * that 0.95 fill is, and an underline as well, so the mark is never color
+ * alone (1.4.1). The typed line and its sizer both keep a newline
+ * (`white-space: pre-line`), which is what lets the slot reserve a haiku's
+ * three lines.
+ */
+describe('story box key terms (#5072 R32)', () => {
+    const BOX = readFileSync(join(SRC, 'app/features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts'), 'utf8');
+    const css = withoutComments(BOX);
+    const rule = (selector: string) => new RegExp(`\\n\\s*${selector.replace(/[.>]/g, m => `\\${m}`)} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+
+    it('draws a key term in --pmd-key-term and underlined', () => {
+        const keyTerm = rule('.key-term');
+        expect(keyTerm).toMatch(/color: var\(--pmd-key-term\);/);
+        expect(keyTerm).toMatch(/text-decoration: underline;/);
+        expect(keyTerm).not.toMatch(/font-weight/);
+        expect(BOX).toContain('<mark class="key-term">{{ part.text }}</mark>');
+    });
+
+    it('holds --pmd-key-term to 4.5:1 on the box panel over a white and a black scene', () => {
+        const fill = /--pmd-dialog-frame-bg: rgba\(([^)]+)\);/.exec(rule('.story-box'))?.[1].split(',').map(Number);
+        expect(fill, 'the story box names its panel fill').toHaveLength(4);
+        const [r, g, b, a] = fill!;
+        for (const scene of [0, 255]) {
+            const panel = [r, g, b].map(channel => channel * a + scene * (1 - a)) as Rgb;
+            expect(contrast(rgb(token('pmd-key-term')), panel), `over a scene of ${scene}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('keeps a newline on the typed line and its sizer', () => {
+        expect(rule('.story-line')).toMatch(/white-space: pre-line;/);
+        expect(BOX).toMatch(/<p class="story-line">/);
+        expect(BOX).toMatch(/<p class="story-line story-line-sizer"/);
     });
 });

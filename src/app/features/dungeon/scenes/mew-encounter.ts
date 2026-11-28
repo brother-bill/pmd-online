@@ -1,6 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../../../shared/lib/util/rng';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 
 /** No oath questions: ACT1_CAMPAIGN summons induction, but does not gate dungeon 6 on it. */
@@ -61,6 +62,9 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
         await director.fadeFromWhite(500);
         if (!active()) return;
         player.face('up');
+        // The reveal beat (`boss-reveal.ts`), playful as Mew's Keeper scenes.
+        await playRevealBeat(ctx, lone, KEEPER_REVEAL_CUES.playful);
+        if (!active()) return;
         await ctx.say([mew('story.act1.mew.intro.1'), mew('story.act1.mew.intro.2')]);
         if (!active()) return;
         const offer = await ctx.partyChoice({

@@ -7,8 +7,9 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
  *
  * A story run is NOT a registry dungeon, and the run keeps it that way:
  * its own id (so no mission, parked run, clear or first-clear reward of a
- * real dungeon can ever attach to it), its own small spawn pool, no
- * quicksave and no SOS (`DungeonRunService.isStoryRun`), and a solo party
+ * real dungeon can ever attach to it), its own small spawn pool, no SOS
+ * (`DungeonRunService.isStoryRun`), a quicksave under that id so a reload
+ * resumes the same run (R73), and a solo party
  * (doc 68 §3.8 wants host-driven story scenes; a story run in a party is
  * the next step, see doc 68 §3.2). Its boss fight is a Keeper scene keyed by
  * the run's id in `boss-encounters.config.ts`, and the gang's fall plays the
@@ -35,6 +36,22 @@ export interface StoryRunDef {
      * story tileset ships before its upload, and the run must still build.
      */
     fallbackTileset?: string;
+    /**
+     * The line that says the run is still there to start (R74): the Team
+     * Log's Story page and the gate's Story row, while its beat is due.
+     */
+    waitingKey: string;
+}
+
+/**
+ * A story run its beat still waits on (R74): the square asked, the player
+ * said "later" (or has not gone yet), and the gate's Story tab and the Team
+ * Log list it so it can be started from there. `campaignId` places it under
+ * its act.
+ */
+export interface WaitingStoryRun {
+    readonly runId: string;
+    readonly campaignId: string;
 }
 
 export const RASCAL_CHASE_ID = 'rascal-chase';
@@ -79,6 +96,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
         beat: 'act2.rascal-chase',
         crew: RASCAL_CREW,
         fallbackTileset: 'ConcealedRuins',
+        waitingKey: 'story.square.log.story.waiting.rascal-chase',
     },
     [SKYREACH_BELL_ID]: {
         def: {
@@ -100,6 +118,7 @@ export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
         ],
         beat: 'act3.chime',
         crew: CHIME_CREW,
+        waitingKey: 'story.square.log.story.waiting.skyreach-bell',
     },
 };
 

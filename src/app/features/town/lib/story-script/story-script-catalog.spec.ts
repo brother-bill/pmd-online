@@ -131,6 +131,32 @@ describe('story script catalog', () => {
         ]);
     });
 
+    it('renders the set pieces: the legendaries\' rings and a fire on the stage', () => {
+        const rows = scriptRows(
+            keeperSceneEntries(
+                {
+                    mood: 'calm',
+                    cast: [{ id: 'cub', species: 'Pichu', dexNo: 172, name: 'Nib', offset: { x: 2, y: 0 } }],
+                    intro: [{ rings: 'sea' }, { rings: 'magma', on: 'cub' }, { rings: 'storm' }, { fire: 'lit' }, { fire: 'lit', at: { x: -1, y: 2 } }, { fire: 'out' }],
+                    challenge: [],
+                    outro: [],
+                },
+                'Kyogre',
+            ),
+        );
+        const directions = rows.filter(row => row.kind === 'direction').map(row => ('text' in row ? row.text : ''));
+        expect(directions).toEqual([
+            'Kyogre arrives (calm).',
+            'Kyogre surges: rings of sea spread across the floor.',
+            'Nib roars: rings of heat spread across the floor.',
+            'Lightning down the sky behind Kyogre, and a shockwave.',
+            'A fire burns 1 down of Kyogre, and stays lit.',
+            'A fire burns 1 left and 2 down of Kyogre, and stays lit.',
+            'The fire dies down to a cold ring of ash.',
+            'The fight.',
+        ]);
+    });
+
     it('labels options as the story box does', () => {
         expect(optionLabelKey('story.act1.bell.5', 'ask')).toBe('story.act1.bell.5-opt.ask');
         expect(optionLabelKey('story.act1.mew.offer.prompt', 'story.act1.mew.offer.quiz')).toBe('story.act1.mew.offer.quiz');

@@ -19,6 +19,7 @@ import { environment } from '../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BossEncounterState } from '../../features/dungeon/scenes/boss-cutscene';
+import type { StoryObjectRoom } from '../../features/dungeon/lib/story-floor-placement';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
@@ -50,6 +51,7 @@ import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
 import { ProgressionService } from '../../features/story/services/progression.service';
 import { StoryStateService } from '../../features/story/services/story-state.service';
+import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../shared/config/dungeon-registry';
@@ -355,6 +357,9 @@ export class TestApiService implements TestApiHookSink {
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
+    private readonly tutorialSkip = inject(TutorialSkipControlsService);
+    /** `offerTutorialSkip`'s stand-in registration, while it stands. */
+    private disposeOfferedSkip?: () => void;
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
     private readonly assets = inject(AssetService);
@@ -756,6 +761,30 @@ export class TestApiService implements TestApiHookSink {
             }));
     }
 
+    /**
+     * Where this floor put its story objects (R81): the armed graypatch room
+     * and the staged floor encounter, each with its room and whether that is
+     * the stairs' room and the spawn room. Copies, so a caller cannot reach
+     * into the scene.
+     */
+    private storyObjectDiagnostics(): {
+        graypatchArmed: false | StoryObjectRoom;
+        floorEncounter: (StoryObjectRoom & { tile: { x: number; y: number }; beat: string; phase: string }) | null;
+    } {
+        const scene = this.scenes.getCurrentScene() as unknown as
+            | {
+                  graypatchArmed?: false | StoryObjectRoom;
+                  floorEncounterPlaced?: (StoryObjectRoom & { tile: { x: number; y: number }; beat: string; phase: string }) | null;
+              }
+            | undefined;
+        const patch = scene?.graypatchArmed;
+        const encounter = scene?.floorEncounterPlaced;
+        return {
+            graypatchArmed: patch ? { room: patch.room, stairsRoom: patch.stairsRoom, spawnRoom: patch.spawnRoom } : false,
+            floorEncounter: encounter ? { ...encounter, tile: { ...encounter.tile } } : null,
+        };
+    }
+
     /** The live dungeon scene's leader (`DungeonScene.player`), or null off a dungeon floor. */
     private liveDungeonLeader(): { readonly direction: Direction8 } | null {
         const scene = this.scenes.getCurrentScene() as unknown as
@@ -950,11 +979,14 @@ export class TestApiService implements TestApiHookSink {
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
-                // The A1-5 graypatch room is armed on this floor
-                // (`DungeonScene.graypatchArmed`); false off a floor.
-                graypatchArmed:
-                    (this.scenes.getCurrentScene() as unknown as { graypatchArmed?: boolean } | undefined)
-                        ?.graypatchArmed ?? false,
+                // The A1-5 graypatch room armed on this floor, with the room
+                // it chose and whether that is the stairs' room and the spawn
+                // room (`DungeonScene.graypatchArmed`, R81); false when none
+                // is armed or off a floor.
+                graypatchArmed: this.storyObjectDiagnostics().graypatchArmed,
+                // This floor's mid-run story encounter: beat, phase, room and
+                // tile (`DungeonScene.floorEncounterPlaced`); null when none.
+                floorEncounter: this.storyObjectDiagnostics().floorEncounter,
                 turnNumber: this.store.turnNumber(),
                 phase: this.store.phase(),
                 endReason: this.store.endReason(),
@@ -1148,6 +1180,19 @@ export class TestApiService implements TestApiHookSink {
                     bossEncounter?: () => BossEncounterState | null;
                 } | undefined;
                 return scene?.bossEncounter?.() ?? null;
+            },
+
+            /**
+             * The party's story scene on a boss floor (`scene-sync.ts`): this
+             * client's phase, the host's ordered one, the actors on the board
+             * and the cutscene stage, and the waiting notice. Null off a floor.
+             * Two clients compare these (`boss-scene-party.spec.ts`).
+             */
+            partyScene: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    partyScene?: () => unknown;
+                } | undefined;
+                return scene?.partyScene?.() ?? null;
             },
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
@@ -2020,6 +2065,17 @@ export class TestApiService implements TestApiHookSink {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             /**
+             * Stamp the game day a clock-anchor beat played on (today's on
+             * `ServerClock` when `day` is absent; null forgets it), as the
+             * director does after the beat plays. With `markStoryBeat`, a
+             * Lantern Festival played today, whose lanterns linger
+             * (`festival-afterglow.ts`):
+             *   await __pmdTestApi.markStoryBeat('act2.jirachi-day-4')
+             *   await __pmdTestApi.setStoryClockDay('act2.jirachi-day-4')
+             */
+            setStoryClockDay: (beat: string, day?: string | null) =>
+                this.storyState.setClockDay(beat, day === undefined ? this.serverClock.gameDay() : day, { overwrite: true }),
+            /**
              * The story browser's "Play" for one beat, headless (needs `?dev`):
              * park the real save in the dev slot, write the state just before
              * `beatId` and travel where it plays, so the real scene code plays
@@ -2270,6 +2326,28 @@ export class TestApiService implements TestApiHookSink {
                 };
                 return scene?.tutorialState?.() ?? null;
             },
+            /**
+             * Offer the tutorial skip on the live floor without a tutorial
+             * run (R70's layout probe, `ui-scale-probe`): a stand-in
+             * registration with the real `TutorialSkipControlsService`, so
+             * the HUD draws its real Skip button beside Face. It never
+             * admits: a confirmed warning changes nothing. It lasts until
+             * the floor's scene shuts down (the next reset walks home), or
+             * until the returned dispose. False off a dungeon floor.
+             */
+            offerTutorialSkip: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene || scene.scene.key !== Scenes.Dungeon) return false;
+                this.disposeOfferedSkip?.();
+                const dispose = this.tutorialSkip.register({
+                    scene, isActive: () => true, eligible: () => true, admit: () => false,
+                    capture: () => { throw new Error('offerTutorialSkip never admits'); },
+                    retire: () => undefined, restore: () => undefined, routeHome: () => Promise.resolve(),
+                });
+                this.disposeOfferedSkip = () => { dispose(); this.disposeOfferedSkip = undefined; };
+                return true;
+            },
+            withdrawTutorialSkip: () => { this.disposeOfferedSkip?.(); },
             /**
              * Enter the live scene again, from the save as it is now
              * (`BaseScene.rebuildDebugScene`, the rebuild `resetGame` does
@@ -3722,6 +3800,13 @@ export class TestApiService implements TestApiHookSink {
             clearEnemies: (keep: readonly string[] = []) =>
                 this.turnEngine?.debugClearEnemies(keep) ?? 0,
             /**
+             * KO every wild Pokémon through the ordinary faint, as the
+             * leader's kills (`TurnEngine.debugDefeatEnemies`): in a party
+             * the floor host orders each kill to every client, and the last
+             * one ends a boss fight. How many fell; zero outside a run.
+             */
+            defeatEnemies: () => this.turnEngine?.debugDefeatEnemies() ?? 0,
+            /**
              * Stand enemy `enemyId` on tile (x, y). Floor host or solo only,
              * and announced as an ordinary move, so a teammate's copy lands
              * there too; false on a puppet, a wall or an occupied tile. See
@@ -3809,14 +3894,23 @@ export class TestApiService implements TestApiHookSink {
              *
              *   await __pmdTestApi.jumpToFloor(99)   // → the guardian's arena
              *   __pmdTestApi.runState().onBossFloor  // true once it is built
+             *
+             * A PARTY goes down together the way a party does: every member
+             * jumps with `{ takeStairs: false }` (the floor counter only, which
+             * presence then reports), and once each sees the others on that
+             * floor, each takes the stairs with `advanceFloor`. That is the
+             * stairs vote, so the whole party resolves it and builds the next
+             * floor together; one member's lone jump would leave the others a
+             * floor apart and outside the vote (`boss-scene-party.spec.ts`).
              */
-            jumpToFloor: async (floor: number) => {
+            jumpToFloor: async (floor: number, options: { takeStairs?: boolean } = {}) => {
                 const def = this.run.dungeon();
                 const onFloor = this.scenes.getCurrentScene()?.scene.key === Scenes.Dungeon;
                 if (!def || !onFloor || !this.run.isActive() || this.run.isDojo()) return false;
                 if (this.run.onBossFloor()) return false;
                 const target = Math.max(2, Math.min(Math.floor(floor), def.floors + 1));
                 this.store.jumpToFloor(target - 1);
+                if (options.takeStairs === false) return true;
                 const { EventBus } = await import('../../shared/events/event-bus');
                 const { AppEvents } = await import('../../shared/events/event-types');
                 EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });

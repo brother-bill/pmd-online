@@ -39,7 +39,13 @@ export interface LedgerCast {
     name?: string;
 }
 
-export type LedgerSpeaker = 'hero' | 'partner' | 'narrator' | LedgerCast;
+/** A voice with no single face ("Everyone"): the "?" portrait and this name (`StoryScript.voice`). */
+export interface LedgerVoice {
+    /** The i18n key of the name the box shows. */
+    voice: string;
+}
+
+export type LedgerSpeaker = 'hero' | 'partner' | 'narrator' | LedgerCast | LedgerVoice;
 
 export interface LedgerLine {
     kind: 'line';
@@ -241,5 +247,6 @@ function speak(
     if (who === 'hero') return ctx.script.hero(key, face, extra);
     if (who === 'partner') return ctx.script.partner(key, face, extra);
     if (who === 'narrator') return { text: ctx.script.t(key, extra) };
+    if ('voice' in who) return ctx.script.voice(who.voice)(key, extra);
     return ctx.script.as({ species: who.species, dexNo: who.dexNo, name: who.name ?? ctx.speciesName(who.species) })(key, face, extra);
 }

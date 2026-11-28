@@ -33,6 +33,7 @@ function fakeScene(def: DungeonDef) {
     const buildDungeon = vi.fn(async () => {
         throw STOP;
     });
+    const crashReports = { captureDegradation: vi.fn() };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         currentMapName: 'DeepDuskForest1',
         run: {
@@ -47,6 +48,7 @@ function fakeScene(def: DungeonDef) {
         floorEntry: { begin: vi.fn() },
         nameText: (key: string) => key,
         dungeonLoader,
+        crashReports,
         // The rest of the preload (roster, textures, the loader pass) is not
         // the subject: it waits here for good.
         resolveFirstClearCap: () => new Promise(() => {}),
@@ -56,7 +58,7 @@ function fakeScene(def: DungeonDef) {
         buildDungeon,
     }) as unknown as DungeonScene;
     const phases = scene as unknown as { onPreload(): Promise<void>; onCreate(): Promise<void> };
-    return { phases, exists, dungeonLoader, buildDungeon };
+    return { phases, exists, dungeonLoader, buildDungeon, crashReports };
 }
 
 /** `BaseScene.preload` then `create`, as Phaser runs them on an empty loader queue. */
@@ -80,20 +82,35 @@ describe('a story run whose own tileset is missing still starts (2026-11-10)', (
         expect(dungeonLoader.load).not.toHaveBeenCalledWith(expect.anything(), 'BackLanes');
     });
 
-    it('they wear their own tileset once it is on the CDN', async () => {
-        const { phases, exists, buildDungeon } = fakeScene(chase.def);
+    it('says so once: one report naming the run, the missing tileset and the stand-in (R73)', async () => {
+        const { phases, exists, crashReports } = fakeScene(chase.def);
+        const created = enter(phases);
+        exists.resolve(false);
+
+        await expect(created).rejects.toBe(STOP);
+        expect(crashReports.captureDegradation).toHaveBeenCalledExactlyOnceWith(
+            'dungeon/tileset-stand-in',
+            `Story run ${RASCAL_CHASE_ID} wore its stand-in tileset ConcealedRuins: BackLanes is not on the CDN`,
+            { 'run.id': RASCAL_CHASE_ID, 'tileset.missing': 'BackLanes', 'tileset.standIn': 'ConcealedRuins' },
+        );
+    });
+
+    it('they wear their own tileset once it is on the CDN, and report nothing', async () => {
+        const { phases, exists, buildDungeon, crashReports } = fakeScene(chase.def);
         const created = enter(phases);
         exists.resolve(true);
 
         await expect(created).rejects.toBe(STOP);
         expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('BackLanes', null);
+        expect(crashReports.captureDegradation).not.toHaveBeenCalled();
     });
 
     it('a run with no stand-in asks the CDN nothing and builds on its own tileset', async () => {
-        const { phases, dungeonLoader, buildDungeon } = fakeScene(getDungeonById('tiny-woods')!);
+        const { phases, dungeonLoader, buildDungeon, crashReports } = fakeScene(getDungeonById('tiny-woods')!);
 
         await expect(enter(phases)).rejects.toBe(STOP);
         expect(dungeonLoader.exists).not.toHaveBeenCalled();
         expect(buildDungeon).toHaveBeenCalledExactlyOnceWith('TinyWoods', null);
+        expect(crashReports.captureDegradation).not.toHaveBeenCalled();
     });
 });

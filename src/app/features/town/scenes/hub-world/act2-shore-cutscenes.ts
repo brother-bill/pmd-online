@@ -7,6 +7,8 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-anima
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop, placeStoryActor } from '../../../story/scenes/story-backdrops';
+import { BACKDROP_UNDER_CAST_DEPTH } from '../../../story/scenes/story-staging';
+import { legendRingFrame, playLegendRings, type LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 
 /**
@@ -21,7 +23,11 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
  *   are a pre-rendered film, so it is told over the coast's painting with
  *   the three's own PMD sprites pinned on it (Kyogre in the surf, Groudon
  *   on the rocks, Rayquaza coming down the light; art pass 2) and the
- *   weather flaring over them. Without the painting it is plain black.
+ *   weather flaring over them. Each plays its title-film set piece on the
+ *   painting (owner R12, `legend-rings.ts`): Kyogre's surge and Groudon's
+ *   heat as the weathers clash, again on the thunder and the earthquake,
+ *   and Rayquaza's storm as it lands (`CLASH_RINGS`). Without the painting
+ *   it is plain black, with no rings.
  *
  * Every line is a key in `ACT2_SHORE_LINES` (the Script tab imports it).
  */
@@ -123,6 +129,35 @@ export const CLASH_STAGING = {
     rayquaza: { species: 'Rayquaza', facing: 'down', at: { x: 160, y: -40 }, land: { x: 160, y: 58 }, exit: { x: 160, y: -60 } },
 } as const satisfies Record<string, { species: string; facing: Direction8; at: BackdropPoint; exit: BackdropPoint; land?: BackdropPoint }>;
 
+/**
+ * The Clash's set pieces (owner R12): which look plays where on the
+ * painting, in the order the scene plays them. `beat` names the moment:
+ * `clash` with the rain-and-sun flares, `quake` on the thunder and the
+ * earthquake, `land` once Rayquaza is down. Each is centered on where its
+ * guardian stands (`CLASH_STAGING`), so it plays even when a sprite is late.
+ */
+export const CLASH_RINGS: readonly { beat: 'clash' | 'quake' | 'land'; look: LegendRingLook; at: BackdropPoint }[] = [
+    { beat: 'clash', look: 'sea', at: CLASH_STAGING.kyogre.at },
+    { beat: 'clash', look: 'magma', at: CLASH_STAGING.groudon.at },
+    { beat: 'quake', look: 'sea', at: CLASH_STAGING.kyogre.at },
+    { beat: 'quake', look: 'magma', at: CLASH_STAGING.groudon.at },
+    { beat: 'land', look: 'storm', at: CLASH_STAGING.rayquaza.land },
+];
+
+/** Play one beat's rings on the painting, under the cast; nothing on plain black. */
+function clashRings(ctx: Pick<Act2SquareContext, 'scene'>, held: HeldBlack, beat: (typeof CLASH_RINGS)[number]['beat'], still: boolean): Promise<void> {
+    const frame = legendRingFrame(ctx.scene.cameras.main, 0);
+    return Promise.all(
+        CLASH_RINGS.filter(ring => ring.beat === beat).map(ring => {
+            const point = held.screenPoint(ring.at);
+            if (!point) return Promise.resolve();
+            return bounded(
+                playLegendRings(ctx.scene, ring.look, point, { frame, depth: BACKDROP_UNDER_CAST_DEPTH, scrollFactor: 0, reducedMotion: still }).done,
+            );
+        }),
+    ).then(() => undefined);
+}
+
 /** What the Clash loads before it plays (the hub passes it to `playAct2Square`). */
 export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGING).map(member => ({
     species: member.species,
@@ -134,11 +169,13 @@ export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGI
  * sprite that will not load in time (a late one is struck as it lands), or
  * the painting gone. `member.variant` is a coat (the player's own hero and
  * Partner: `spriteVariantFor`); the Clash's three and A3-3b's gang have none.
+ * `member.scale` sizes it against the painting (A2-5e's Ampharos is small
+ * under his lighthouse); absent, one sprite pixel to a painting pixel.
  */
 export async function stageInPainting(
     ctx: Pick<Act2SquareContext, 'stage' | 'waypoint'>,
     held: HeldBlack,
-    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant },
+    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant; scale?: number },
     inMs: number,
 ): Promise<StageActor | null> {
     if (!held.hasBackdrop) return null;
@@ -153,7 +190,7 @@ export async function stageInPainting(
         late = true;
         return null;
     }
-    if (!(await placeStoryActor(held, actor, member.at, { inMs }))) {
+    if (!(await placeStoryActor(held, actor, member.at, { inMs, scale: member.scale }))) {
         ctx.stage.remove(actor);
         return null;
     }
@@ -179,21 +216,25 @@ export async function playClash(ctx: Act2SquareContext): Promise<void> {
             stageInPainting(ctx, black, S.groudon, still ? 0 : 600).then(keep),
         ]);
         await ctx.say(say(L.open));
-        // Rain and sun across the screen at once.
+        // Rain and sun across the screen at once, the surge and the heat off each of them.
         await Promise.all([
             black.flare(CLASH_LIGHT.rain, { peak: 0.45, inMs: still ? 0 : 500, holdMs: 300, outMs: still ? 0 : 700 }),
             black.flare(CLASH_LIGHT.sun, { peak: 0.35, inMs: still ? 0 : 700, holdMs: 300, outMs: still ? 0 : 700 }),
+            clashRings(ctx, black, 'clash', still),
         ]);
         await ctx.say(say(L.fight));
-        // Thunder and an earthquake, the same rumble.
+        // Thunder and an earthquake, the same rumble, and both of them again.
         if (!still) ctx.scene.cameras.main.shake(900, 0.008);
-        await ctx.director.wait(still ? 300 : 1200);
+        await Promise.all([ctx.director.wait(still ? 300 : 1200), clashRings(ctx, black, 'quake', still)]);
         await ctx.say(say(L.silence));
         // A roar from straight above: the sky comes down, down the light.
         const rayquaza = keep(await stageInPainting(ctx, black, S.rayquaza, 0));
         await Promise.all([
             black.flare(CLASH_LIGHT.sky, { peak: 0.5, inMs: still ? 0 : 900, holdMs: 400, outMs: still ? 0 : 1200 }),
-            rayquaza ? black.moveTo(rayquaza.sprite, S.rayquaza.land, still ? 0 : 1600) : Promise.resolve(),
+            // Its storm breaks the moment it is down.
+            (rayquaza ? black.moveTo(rayquaza.sprite, S.rayquaza.land, still ? 0 : 1600) : Promise.resolve()).then(() =>
+                clashRings(ctx, black, 'land', still),
+            ),
         ]);
         await ctx.say(say(L.sky));
         // Kyogre sinks, Groudon stomps off inland, Rayquaza goes back up.

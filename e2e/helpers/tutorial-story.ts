@@ -5,6 +5,19 @@ import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
 import { awaitStoryLine, lineState, storyTurnState, type EncounterEnd } from './story-line-state';
 import EN from '../../public/i18n/en.json';
 import { closeDialog } from './close-dialog';
+import { plainStoryText as plainBoxText } from '../../src/app/features/story/ui/dialog/story-text-dialog/story-markup';
+
+/**
+ * A pack line as the story box shows it: the box's inline markup tags
+ * (`[key]…[/key]`, `[item]…[/item]`, #5072 R32) taken out, newlines kept.
+ * The box's sizer (`data-text`), its typed line and its live region all hold
+ * this, never the raw pack string, so every e2e comparison of a story line
+ * with en.json goes through here. The one parser is the app's own
+ * (`story-markup.ts`); this is its door for the suite.
+ */
+export function plainStoryText(text: string): string {
+    return plainBoxText(text);
+}
 
 /**
  * The coach's Wiki tip as the box renders it. Its replies (Keep going /
@@ -13,7 +26,7 @@ import { closeDialog } from './close-dialog';
  * Keep going. So a reader never presses through this line: it waits for the
  * replies and chooses.
  */
-export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
+export const JOURNAL_TIP_TEXT = plainStoryText(EN.story.act1.tutorial.tips.journal);
 
 /** The Wiki tip's reply that opens the Wiki, as en.json words it. */
 const READ_JOURNAL = EN.story.act1.tutorial['journal-choice'].read;

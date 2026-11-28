@@ -23,6 +23,7 @@ import {
     CORSOLA_BOUND,
     DARKRAI_FIRST,
     DIALGA_FIRST,
+    KYUREM_FIRST,
     PACHIRISU_BOUND,
     PALKIA_FIRST,
     WINGULL_BOUND,
@@ -34,6 +35,7 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animatio
 import { TerrainType } from '../../../shared/lib/floor-generator';
 import { BOSS_ENCOUNTERS, bossStoryBeatOf } from '../config/boss-encounters.config';
 import { SKYREACH_BELL_ID, storyRun } from '../../story/config/story-runs.config';
+import { SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 
@@ -227,6 +229,55 @@ describe("Act 3's key Keepers, staged (Arceus, Dialga, Darkrai)", () => {
             expect(needs.partner, name).toEqual([]);
             for (const body of needs.stage) expect([...body.animations].sort(), name).toEqual([...CUTSCENE_WALK_ANIMATIONS].sort());
         }
+    });
+});
+
+describe('Kyurem shows the two it guards (A3-7d, owner R18)', () => {
+    /** A block as the runner reads it: each line's key, or the direction's own kind. */
+    const shape = (block: KeeperBlock) =>
+        block.map(entry => {
+            if (isKeeperVariant(entry)) return 'variant';
+            if (!isKeeperDirection(entry)) return entry.key;
+            if ('black' in entry) return entry.black ? `black:${entry.backdrop ?? ''}` : 'room';
+            if ('cameo' in entry) return `cameo:${entry.cameo.species}@${entry.cameo.at.x},${entry.cameo.at.y}`;
+            return Object.keys(entry)[0];
+        });
+    const A = SUMMIT_STAGING.alakazam;
+    const T = SUMMIT_STAGING.tyranitar;
+
+    it('opens on the summit with Alakazam and Tyranitar on the map\'s marks, then comes back to the room for Kyurem', () => {
+        expect(shape(KYUREM_FIRST.intro).slice(0, 7)).toEqual([
+            'black:sky-of-wells',
+            `cameo:Alakazam@${A.x},${A.y}`,
+            `cameo:Tyranitar@${T.x},${T.y}`,
+            'story.keeper.kyurem.first.intro.0',
+            'room',
+            'story.keeper.kyurem.first.intro.1',
+            'story.keeper.kyurem.first.intro.2',
+        ]);
+    });
+
+    it('turns back to the summit for the line that names Alakazam, and the block\'s end lifts it', () => {
+        expect(shape(KYUREM_FIRST.outro)).toEqual([
+            'story.keeper.kyurem.first.outro.1',
+            'black:sky-of-wells',
+            `cameo:Alakazam@${A.x},${A.y}`,
+            `cameo:Tyranitar@${T.x},${T.y}`,
+            'story.keeper.kyurem.first.outro.2',
+        ]);
+    });
+
+    it('says the same lines as before: the staging is only between them', () => {
+        expect(keeperSceneKeys(KYUREM_FIRST)).toEqual(
+            expect.arrayContaining([
+                'story.keeper.kyurem.first.intro.0',
+                'story.keeper.kyurem.first.intro.4',
+                'story.keeper.kyurem.first.intro.zekrom',
+                'story.keeper.kyurem.first.intro.reshiram',
+                'story.keeper.kyurem.first.outro.1',
+                'story.keeper.kyurem.first.outro.2',
+            ]),
+        );
     });
 });
 

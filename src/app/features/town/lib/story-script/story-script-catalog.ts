@@ -41,8 +41,9 @@ import type {
     KeeperSceneSpec,
     KeeperStagingDirection,
 } from '../../../dungeon/scenes/keeper-scene';
-import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
+import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
@@ -140,7 +141,7 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES } from '../../scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
@@ -195,6 +196,8 @@ export interface ScriptLine {
     emotion?: string;
     /** Who `speaker` names, when the scene file says (a cast table, a Keeper's cast). */
     cast?: ScriptCast;
+    /** A voice with no single face (`StoryScript.voice`): the i18n key of the name the box shows. */
+    voice?: string;
     /** Params beside the cast's (`player`, `partner`), e.g. `{ rank: 'Normal' }`. */
     params?: Readonly<Record<string, string>>;
     /** Said over the speaker's head on the map, never in the dialog box (A2-4b's crowd). */
@@ -378,6 +381,11 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('white' in entry) return stage(entry.white ? 'The light goes white.' : 'The light comes back.');
     if ('music' in entry) return stage(entry.music ? `Music: ${entry.music.split('/').pop()}.` : 'The music fades out.');
     if ('sfx' in entry) return stage(`Sound: ${entry.sfx}.`);
+    if ('fire' in entry) {
+        if (entry.fire === 'out') return stage('The fire dies down to a cold ring of ash.');
+        const at = entry.at ?? KEEPER_FIRE_OFFSET;
+        return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
+    }
     if ('prompt' in entry) {
         return {
             choiceId: '(one option, recorded nowhere)',
@@ -409,6 +417,13 @@ function keeperOffsetWords(to: { x: number; y: number }, keeper: string): string
     return parts.length ? `${parts.join(' and ')} of ${keeper}` : `${keeper}'s own tile`;
 }
 
+/** A `{ rings }` look (`legend-rings.ts`) as the stage direction a reader sees. */
+function legendRingWords(look: LegendRingLook, who: string): string {
+    if (look === 'sea') return `${who} surges: rings of sea spread across the floor.`;
+    if (look === 'magma') return `${who} roars: rings of heat spread across the floor.`;
+    return `Lightning down the sky behind ${who}, and a shockwave.`;
+}
+
 /** A staging direction (`KeeperStagingDirection`) as the stage direction a reader sees. */
 function keeperStaging(spec: KeeperSceneSpec, entry: KeeperStagingDirection, keeper: string): string {
     return stagingWords(entry, id => keeperActorName(spec, id, keeper));
@@ -422,6 +437,7 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
     if ('pan' in entry) return `The camera pans to ${who(entry.pan)}.`;
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
     if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
+    if ('rings' in entry) return legendRingWords(entry.rings, who(entry.on ?? 'keeper'));
     return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
@@ -878,7 +894,7 @@ const SQUARE: ScriptSection = {
         {
             id: 'square-pond',
             title: 'Whiscash Pond opens',
-            where: 'The Landing (south road), after Frosty Forest falls (pond-cutscene.ts).',
+            where: 'The Landing (south road), on arrival once the pond is open (the first graypatch and Tiny Woods, or Bronze rank) and Frosty Forest has fallen (pond-cutscene.ts).',
             beatId: 'square.pond',
             entries: [
                 narrator('story.square.pond.unlock.narrator'),
@@ -1511,11 +1527,11 @@ const ACT2: ScriptSection = {
             entries: [
                 stage('Black. The Sealed Coast at dusk, heard rather than seen.'),
                 ...table(L_CLASH.open, ACT2_SHORE_CAST),
-                stage('A blue flare and an orange one, at once: rain and sun across the dark.'),
+                stage('A blue flare and an orange one, at once: rain and sun across the dark. Rings of sea spread from Kyogre and rings of heat from Groudon.'),
                 ...table(L_CLASH.fight, ACT2_SHORE_CAST),
-                stage('A rumble that is thunder and an earthquake both. The screen shakes.'),
+                stage('A rumble that is thunder and an earthquake both. The screen shakes, and the rings spread again.'),
                 ...table(L_CLASH.silence, ACT2_SHORE_CAST),
-                stage('A green flare from straight above.'),
+                stage('A green flare from straight above. Rayquaza comes down the light, and lightning breaks behind it with a shockwave.'),
                 ...table(L_CLASH.sky, ACT2_SHORE_CAST),
                 ...table(L_CLASH.apart, ACT2_SHORE_CAST),
                 stage('The black lifts on the square. The weathers have stopped.'),
@@ -1683,16 +1699,18 @@ const ACT2: ScriptSection = {
             where: 'The Landing, on arrival after the act card, told over the Saltlight dusk painting (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Never pushed, the square nudges.',
             beatId: SALTLIGHT_EPILOGUE_BEAT,
             entries: [
-                stage('Black. Saltlight at dusk, up the coast.'),
+                stage('Black. Saltlight at dusk, up the coast. Ampharos walks up the cliff path to the lighthouse.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.open, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.meet, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The lamp flares in the dark, brighter than before.'),
+                stage('The lamp comes up on the glass, brighter than before: a halo, and a beam turning over the sea.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.lit, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The second bell. The light holds.'),
+                stage('The second bell. The light dips, where it always went out, and holds.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.bell, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.thanks, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The black lifts on the Landing.'),
-                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('Ampharos walks home down the path; the lamp burns on.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(0, 1), ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The painting lifts on the Landing, the lamp still lit on it.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(1), ACT2_SALTLIGHT_EPILOGUE_CAST),
             ],
         },
     ],
@@ -2078,7 +2096,18 @@ const ACT3: ScriptSection = {
 };
 
 const A4 = ACT4_SQUARE_LINES;
-const t4 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_SQUARE_CAST);
+/** `ACT4_SQUARE_VOICES`, named as the box names them: the "?" face and this name. */
+const A4_VOICE_NAMES: Readonly<Record<keyof typeof ACT4_SQUARE_VOICES, string>> = { everyone: 'Everyone' };
+const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
+    table(lines, ACT4_SQUARE_CAST).map(line =>
+        Object.hasOwn(A4_VOICE_NAMES, line.speaker)
+            ? {
+                  ...line,
+                  speaker: A4_VOICE_NAMES[line.speaker as keyof typeof A4_VOICE_NAMES],
+                  voice: ACT4_SQUARE_VOICES[line.speaker as keyof typeof ACT4_SQUARE_VOICES],
+              }
+            : line,
+    );
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_CAST);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
