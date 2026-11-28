@@ -266,7 +266,7 @@ describe('AmbienceService', () => {
         }
 
         function musicElement(track: string): HTMLMediaElement {
-            const source = audio.context().sources.findLast(s => s.mediaElement.src.includes(track));
+            const source = [...audio.context().sources].reverse().find(s => s.mediaElement.src.includes(track));
             if (!source) throw new Error(`${track} never played`);
             return source.mediaElement;
         }
