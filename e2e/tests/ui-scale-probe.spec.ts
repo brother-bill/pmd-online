@@ -520,7 +520,12 @@ test.describe('desktop, 2560x1440', () => {
         // The same floor in a 1280x720 window, the size a laptop plays at.
         const SMALL = { width: 1280, height: 720 };
         await page.setViewportSize(SMALL);
-        await settledLayout(page, SMALL);
+        // Not settledLayout: on a floor its first canvas is the minimap's.
+        await expect
+            .poll(() => page.evaluate(() => Math.round(document.querySelector('#game-container')?.getBoundingClientRect().width ?? 0)), {
+                message: 'the game box never followed the 1280px window',
+            })
+            .toBe(SMALL.width);
         await expectHudClearOfChat(page, 'desktop 1280x720', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
     });
 
