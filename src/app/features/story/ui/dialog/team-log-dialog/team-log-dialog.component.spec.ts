@@ -14,6 +14,7 @@ import { FLOWER_SPECIES_DEFS } from '../../../../../shared/config/flower-genetic
 import type { PmdGardenRecord } from '../../../../../shared/types/records/garden';
 import { enText } from '../../../../../../testing/en-pack';
 import { StoryDirectorService } from '../../../services/story-director.service';
+import type { WaitingStoryRun } from '../../../config/story-runs.config';
 import type { StoryJournalRow } from '../../../lib/story-journal';
 
 /**
@@ -62,6 +63,7 @@ async function render(
     rememberedIds: TownFeatureId[],
     overheard: OverheardLine[] = [],
     garden: PmdGardenRecord = emptyGardenRecord(),
+    waiting: WaitingStoryRun[] = [],
 ) {
     await TestBed.configureTestingModule({
         imports: [TeamLogDialogComponent],
@@ -71,7 +73,10 @@ async function render(
             { provide: FeatureGateService, useValue: gatesStub(rememberedIds) },
             { provide: HubChatterService, useValue: { overheard: signal(overheard) } },
             { provide: TownRecordsService, useValue: recordsStub(garden) },
-            { provide: StoryDirectorService, useValue: { journal: async () => JOURNAL } },
+            {
+                provide: StoryDirectorService,
+                useValue: { journal: async () => JOURNAL, waitingStoryRuns: async () => waiting },
+            },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -283,5 +288,27 @@ describe('TeamLogDialogComponent', () => {
         const frame = el.querySelector('app-pmd-dialog-frame')!;
         expect(frame.classList.contains('scroll-child')).toBe(false);
         expect(frame.classList.contains('scroll-none')).toBe(false);
+    });
+
+    it('the Story tab names a story run left for later as waiting, and where to start it (R74)', async () => {
+        const { fixture, el } = await render([], [], emptyGardenRecord(), [{ runId: 'rascal-chase', campaignId: 'act2' }]);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const rows = el.querySelectorAll('.feature-row');
+        // Above the campaigns.
+        expect(rows.length).toBe(JOURNAL.length + 1);
+        const waiting = rows[0];
+        expect(waiting.hasAttribute('data-team-log-waiting')).toBe(true);
+        expect(waiting.textContent).toContain('The Back Lanes');
+        expect(waiting.textContent).toContain(enText('story.square.log.story.state.waiting'));
+        expect(waiting.textContent).toContain("Team Rascal's trail is still warm.");
+        expect(waiting.textContent).toContain(enText('story.square.log.story.waiting.where'));
+    });
+
+    it('with nothing left for later, the Story tab lists the campaigns alone', async () => {
+        const { fixture, el } = await render([]);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(el.querySelector('[data-team-log-waiting]')).toBeNull();
     });
 });

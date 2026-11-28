@@ -649,9 +649,12 @@ describe('Act 2 Movements 0 to 2 on the dev story path (doc 68 §2.2 to §2.4, �
         // The chase is offered by the square until the gang falls in the story run.
         expect((await director.moment(HUB)).due?.beat.id).toBe('act2.rascal-chase');
         expect(await director.dueBeat('act2.rascal-chase')).not.toBeNull();
+        // ...and listed on the gate's Story tab and the Team Log meanwhile (R74).
+        expect(await director.waitingStoryRuns()).toEqual([{ runId: 'rascal-chase', campaignId: 'act2' }]);
         await director.playedBeat('act2.rascal-chase');
         expect(await storyState.hasBeat('act2.rascal-chase')).toBe(true);
         expect(await director.dueBeat('act2.rascal-chase')).toBeNull();
+        expect(await director.waitingStoryRuns()).toEqual([]);
 
         // Latios is due (Chime's guest run reads this), then played on his floor.
         expect(await director.dueBeat('act2.latios')).not.toBeNull();
