@@ -2163,7 +2163,7 @@
                     "1": "Lamps lit, friend? The board posts new work daily. …And the pen came back. It always does."
                 },
                 "forms": {
-                    "1": "Welcome to the Lampkeepers' Guild! Registering a team? You LOOK like a team. Here's form R-1.",
+                    "1": "Welcome to the [key]Lampkeepers' Guild[/key]! Registering a team? You LOOK like a team. Here's form R-1.",
                     "2": "Also form R-2, and incident form W-4, in case anything un-happens to you. And a pen. The pen comes back. The pen ALWAYS comes back.",
                     "3": "We just want jobs. Do we need ALL the forms for jobs?",
                     "4": "Yes."
@@ -2320,7 +2320,7 @@
                 "outro": {
                     "1": "Enough. You fight like something that intends to stay.",
                     "2": "Crossing here cost you your memories. Missing is not the same as destroyed.",
-                    "3": "Go to the sea. Its Keeper will show you what remembering together can do.",
+                    "3": "Go to the sea. Its [key]Keeper[/key] will show you what remembering together can do.",
                     "4": "And when you know who called you, come back. I would like to hear it."
                 },
                 "reward": {
@@ -2488,7 +2488,7 @@
                 "10": "ONE time!",
                 "11": "Go and see. Report back. Use full sentences.",
                 "after": {
-                    "1": "The Charter has a new row: The Old Well: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
+                    "1": "The Charter has a new row: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
                     "2": "{{partner}} does not look at it."
                 }
             },
@@ -2732,7 +2732,7 @@
                 },
                 "bell": {
                     "1": "I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.",
-                    "2": "It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since."
+                    "2": "It's mine. Someone small's. I rang it here, [key]the night I wished[/key]. It hasn't rung since."
                 },
                 "ask": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
                 "ask-opt": {
@@ -3196,7 +3196,7 @@
                 "3": "Mm.",
                 "4": "…You've kept it safe. That was the right thing. Now I'll keep it lit, which is also the right thing. They're different jobs.",
                 "5": "Third shelf. It was never lost. It was waiting to be asked for.",
-                "6": "The Town Charter. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
+                "6": "The [key]Town Charter[/key]. Every place a Lampkeepers' town keeps lit. …We've been keeping fewer of them than we ought. I'd like that corrected. Slowly.",
                 "7": "(The Town Charter has been copied into your Team Log.)",
                 "notice": "NOTICE: Has anyone seen the guild's founding ledger? Green cover. Smells of lamp oil. I am not accusing anyone. Signed, Ampharos"
             },
@@ -13598,7 +13598,7 @@
             "refrain": {
                 "1": "(a spoon turning in the air beside him) Sit. This will take four sentences. Possibly five.",
                 "2": "It's never four.",
-                "3": "Every Keeper holds a Refrain. A song a place uses to remember what it is. Lugia's is the sea's. You heard it.",
+                "3": "Every Keeper holds a [key]Refrain[/key]. [key]A song a place uses to remember what it is.[/key] Lugia's is the sea's. You heard it.",
                 "4": "The singing at Surrounded Sea… that was a Refrain?",
                 "5": "That was the sea remembering it was the sea. With help. Yours, I'm told.",
                 "6": "East of the Spine, two Keepers are pulling at one hour from both ends. In Halfturn the ferry arrives before it leaves.",
@@ -13858,7 +13858,7 @@
                 "7": "I never wrote mine.",
                 "8": "…{{nib}}. Okay. I'll be that for a bit.",
                 "open": {
-                    "1": "In the night, something reached for the stash. A graypatch bloomed in the hideout, and Nib stayed to keep the labels straight.",
+                    "1": "In the night, something reached for the stash. A [key]graypatch[/key] bloomed in the hideout, and Nib stayed to keep the labels straight.",
                     "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf."
                 },
                 "sit": {
@@ -14422,7 +14422,7 @@
                     "kind": {
                         "1": "…Guard them for me."
                     },
-                    "pulled": "The chain pulls Okidogi away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Okidogi away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up."
                 },
@@ -14492,7 +14492,7 @@
                     "kind": {
                         "1": "…Ki. Thanks. Forget I said that. No. Don't."
                     },
-                    "pulled": "The chain pulls Munkidori away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Munkidori away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up."
                 },
@@ -14557,7 +14557,7 @@
                     "kind": {
                         "1": "…You can look. Just for a second."
                     },
-                    "pulled": "The chain pulls Fezandipiti away up the path, toward the Chasm.",
+                    "pulled": "The chain pulls Fezandipiti away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
                     "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up."
                 },
@@ -17364,7 +17364,8 @@
             "onFloorOnly": "These buttons act on a dungeon floor only, with or without the switches below.",
             "nextFloor": "Next floor",
             "bossFloor": "Boss floor",
-            "generator": "Dungeon generator"
+            "generator": "Dungeon generator",
+            "defeatAll": "Defeat every enemy on this floor"
         },
         "toggle": {
             "tileGrid": "Tile grid",
@@ -17403,7 +17404,10 @@
             "gate": "Dev tools are closed.",
             "not-in-dungeon": "Only on a dungeon floor.",
             "no-run": "No run is active.",
-            "boss-floor": "Already on the boss floor."
+            "boss-floor": "Already on the boss floor.",
+            "party-guest": "Only the party's host can do that: the host's game owns the enemies.",
+            "not-your-turn": "Wait for your turn, then try again.",
+            "no-enemies": "No enemies are left on this floor."
         },
         "furniture3d": {
             "group": "Furniture in 3D",

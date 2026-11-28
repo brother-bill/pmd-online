@@ -229,6 +229,64 @@ describe('GraypatchWash — fallback (no WebGL camera filters)', () => {
     });
 });
 
+describe('GraypatchWash — the reveal cue', () => {
+    it('fires once as a heal starts, before the colour has come back', async () => {
+        const { scene, harness } = canvasScene();
+        const revealCue = vi.fn();
+        const wash = new GraypatchWash(scene, { revealCue });
+        await wash.wash(1, 0);
+        expect(revealCue).not.toHaveBeenCalled();
+
+        const healed = wash.heal(900);
+        expect(revealCue).toHaveBeenCalledOnce();
+        expect(wash.amount).toBe(1);
+        harness.finish(0);
+        await healed;
+        expect(revealCue).toHaveBeenCalledOnce();
+    });
+
+    it('a silent heal gives the colour back without it', async () => {
+        const { scene, harness } = canvasScene();
+        const revealCue = vi.fn();
+        const wash = new GraypatchWash(scene, { revealCue });
+        await wash.wash(0.55, 0);
+        const healed = wash.heal(600, { silent: true });
+        harness.finish(0);
+        await healed;
+        expect(wash.active).toBe(false);
+        expect(revealCue).not.toHaveBeenCalled();
+    });
+
+    it('says nothing with no gray to lift: a clear view, a heal already under way, a destroyed wash', async () => {
+        const { scene, harness } = canvasScene();
+        const revealCue = vi.fn();
+        const wash = new GraypatchWash(scene, { revealCue });
+        await wash.heal(0);
+        expect(revealCue).not.toHaveBeenCalled();
+
+        await wash.wash(1, 0);
+        void wash.heal(900);
+        harness.run(0, 0.3);
+        void wash.heal(400);
+        expect(revealCue).toHaveBeenCalledOnce();
+
+        await wash.wash(1, 0);
+        wash.destroy();
+        await wash.heal(900);
+        expect(revealCue).toHaveBeenCalledOnce();
+    });
+
+    it('a partial heal mid-wash still counts: the gray was coming in', async () => {
+        const { scene, harness } = canvasScene();
+        const revealCue = vi.fn();
+        const wash = new GraypatchWash(scene, { revealCue });
+        void wash.wash(1, 600);
+        harness.run(0, 0.4);
+        void wash.heal(900);
+        expect(revealCue).toHaveBeenCalledOnce();
+    });
+});
+
 describe('GraypatchWash — camera filters (WebGL)', () => {
     it('adds a grayscale ColorMatrix and a cool vignette, both driven by the amount', async () => {
         const { scene, harness, internal } = webglScene();

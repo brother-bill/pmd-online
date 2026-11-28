@@ -191,6 +191,15 @@ const REFUSAL_KEYS: Readonly<Record<DungeonDevRefusal, string>> = {
     'not-in-dungeon': 'devTools.refusal.not-in-dungeon',
     'no-run': 'devTools.refusal.no-run',
     'boss-floor': 'devTools.refusal.boss-floor',
+    'party-guest': 'devTools.refusal.party-guest',
+    'not-your-turn': 'devTools.refusal.not-your-turn',
+    'no-enemies': 'devTools.refusal.no-enemies',
+};
+
+/** What a dungeon button says when it acted (the dialog ones close the hub instead). */
+const DONE_KEYS: Readonly<Partial<Record<DungeonDevAction, string>>> = {
+    nextFloor: 'devTools.dungeon.nextFloor',
+    bossFloor: 'devTools.dungeon.bossFloor',
 };
 
 /** What a café button says when it did nothing (`cafe-dev-actions.ts`). */
@@ -585,6 +594,9 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     </button>
                     <button type="button" libGameBtn variant="secondary" (click)="dungeon('generator')">
                         {{ t('devTools.dungeon.generator') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" data-testid="dev-dungeon-defeat-all" (click)="dungeon('defeatAll')">
+                        {{ t('devTools.dungeon.defeatAll') }}
                     </button>
                     <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: dungeonToggles }" />
                 </section>
@@ -1180,8 +1192,10 @@ export class DebugMenuComponent {
 
     /**
      * A dungeon button (`dungeon-dev-actions.ts`): next floor, boss floor,
-     * the generator. Off a floor it says so; one that
-     * opens a dialog closes the hub so the dialog has the pad.
+     * the generator, defeat every enemy. Off a floor it says so; one that
+     * opens a dialog closes the hub so the dialog has the pad, and so does
+     * defeating every enemy, whose faints, recruit offers and boss outro
+     * are for the player to watch and answer.
      */
     protected dungeon(action: DungeonDevAction): void {
         this.wipeArmed.set(false);
@@ -1190,11 +1204,12 @@ export class DebugMenuComponent {
             this.status.set(`✖ ${this.t(REFUSAL_KEYS[refusal])}`);
             return;
         }
-        if (action === 'generator' || action === 'spriteViewer') {
+        const done = DONE_KEYS[action];
+        if (!done) {
             this.close();
             return;
         }
-        this.status.set(`✔ ${this.t(action === 'nextFloor' ? 'devTools.dungeon.nextFloor' : 'devTools.dungeon.bossFloor')}`);
+        this.status.set(`✔ ${this.t(done)}`);
     }
 
     protected onCafeDay(event: Event): void {

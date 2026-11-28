@@ -9,6 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import { TurnEngine } from './turn-engine';
+import { AppEvents, EventBus } from '../../../../shared/events';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
@@ -65,7 +66,9 @@ function makeEngine(enemies: DungeonEntity[], tileType = 0) {
         isAlly: false,
         statuses: [],
         lockInput: vi.fn(),
+        holdPrompt: vi.fn(() => releasePrompt),
     };
+    const releasePrompt = vi.fn();
 
     const engine = new TurnEngine(
         store as never,
@@ -76,7 +79,7 @@ function makeEngine(enemies: DungeonEntity[], tileType = 0) {
         {} as never,
     );
     engine.setEnemies(enemies);
-    return { engine, grid, store };
+    return { engine, grid, store, playerAdapter, releasePrompt };
 }
 
 describe('debugClearEnemies (the clearEnemies debug hook, doc 11)', () => {
@@ -154,5 +157,76 @@ describe('debugStageEnemy (the stageEnemy debug hook, doc 55 §6.1)', () => {
         const { engine } = makeEngine([makeEnemy('enemy-0', 4), makeEnemy('enemy-1', 6)], 2);
         expect(engine.debugStageEnemy('enemy-0', { x: 6, y: 3 })).toBe(false);
         expect(engine.debugStageEnemy('enemy-9', { x: 2, y: 4 })).toBe(false);
+    });
+});
+
+describe('debugDefeatAllEnemies (Dev tools → Defeat every enemy, R79)', () => {
+    /** The engine as it stands mid-floor: `running` is what `start()` sets. */
+    function liveEngine(enemies: DungeonEntity[]) {
+        const made = makeEngine(enemies);
+        (made.engine as unknown as { running: boolean }).running = true;
+        return made;
+    }
+
+    it('fells every enemy through defeatEntity, credited to the leader', async () => {
+        const enemies = [makeEnemy('enemy-0', 4), makeEnemy('enemy-1', 6)];
+        const { engine, playerAdapter } = liveEngine(enemies);
+        const defeat = vi.spyOn(engine, 'defeatEntity');
+
+        expect(await engine.debugDefeatAllEnemies()).toBe(2);
+        expect(defeat.mock.calls.map(([who, killer]) => [who.id, killer])).toEqual([
+            ['enemy-0', playerAdapter],
+            ['enemy-1', playerAdapter],
+        ]);
+        expect(enemies.every(e => e.stats.hp === 0)).toBe(true);
+        expect(engine.getAllEnemies()).toEqual([]);
+    });
+
+    it('announces each KO as a landed blow does, so a host\'s kills replicate', async () => {
+        const { engine } = liveEngine([makeEnemy('enemy-0', 4)]);
+        const seen: unknown[] = [];
+        const listener = (data: unknown) => seen.push(data);
+        EventBus.on(AppEvents.ENTITY_DEFEATED, listener);
+        await engine.debugDefeatAllEnemies();
+        expect(seen).toEqual([{ entityId: 'enemy-0', defeatedBy: 'player' }]);
+    });
+
+    it('holds the leader\'s prompt for the whole sequence and lets it go after', async () => {
+        const { engine, playerAdapter, releasePrompt } = liveEngine([makeEnemy('enemy-0', 4)]);
+        vi.spyOn(engine, 'defeatEntity').mockImplementation(async () => {
+            expect(playerAdapter.holdPrompt).toHaveBeenCalledOnce();
+            expect(releasePrompt).not.toHaveBeenCalled();
+        });
+        await engine.debugDefeatAllEnemies();
+        expect(releasePrompt).toHaveBeenCalledOnce();
+    });
+
+    it('spares the calm shopkeeper, who is nobody\'s opponent', async () => {
+        const keeper = Object.assign(makeEnemy('kecleon', 8), { isPassive: true });
+        const { engine } = liveEngine([makeEnemy('enemy-0', 4), keeper]);
+        expect(engine.debugDefeatTargets().map(e => e.id)).toEqual(['enemy-0']);
+        expect(await engine.debugDefeatAllEnemies()).toBe(1);
+        expect(engine.getAllEnemies()).toEqual([keeper]);
+    });
+
+    it('stops once the run ends (a boss falling clears the room)', async () => {
+        const { engine } = liveEngine([makeEnemy('enemy-0', 4), makeEnemy('enemy-1', 6)]);
+        const defeat = vi.spyOn(engine, 'defeatEntity').mockImplementation(async () => {
+            (engine as unknown as { running: boolean }).running = false;
+        });
+        expect(await engine.debugDefeatAllEnemies()).toBe(1);
+        expect(defeat).toHaveBeenCalledOnce();
+    });
+
+    it('does nothing on a puppet, or with the engine stopped', async () => {
+        const puppet = liveEngine([makeEnemy('enemy-0', 4)]);
+        puppet.engine.puppetEnemyPhase = () => true;
+        expect(await puppet.engine.debugDefeatAllEnemies()).toBe(0);
+        expect(puppet.engine.getAllEnemies()).toHaveLength(1);
+
+        const stopped = makeEngine([makeEnemy('enemy-0', 4)]);
+        expect(stopped.engine.debugDefeatTargets()).toEqual([]);
+        expect(await stopped.engine.debugDefeatAllEnemies()).toBe(0);
+        expect(stopped.engine.getAllEnemies()).toHaveLength(1);
     });
 });
