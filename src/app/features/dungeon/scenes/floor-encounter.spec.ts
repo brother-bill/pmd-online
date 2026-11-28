@@ -6,7 +6,7 @@ import { parseRunStart } from '../../multiplayer/lib/parse';
 import type { GridPosition } from '../lib/turn-system';
 import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
-import { FloorEncounter, floorEncounterBeats, floorEncounterTile } from './floor-encounter';
+import { FloorEncounter, floorEncounterBeats } from './floor-encounter';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperBlock, KeeperLine, KeeperSceneSpec } from './keeper-scene';
@@ -114,16 +114,6 @@ describe('floorEncounterBeats', () => {
                 expect(floorEncounterBeats(block), beat).toEqual(block);
             }
         }
-    });
-});
-
-describe('floorEncounterTile', () => {
-    it('picks the free tile nearest the stairs, never the stairs, the same way every time', () => {
-        const stairs = { x: 5, y: 5 };
-        const tiles = [{ x: 7, y: 5 }, { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 4, y: 5 }, { x: 9, y: 9 }];
-        expect(floorEncounterTile(tiles, stairs)).toEqual({ x: 4, y: 5 });
-        expect(floorEncounterTile([...tiles].reverse(), stairs)).toEqual({ x: 4, y: 5 });
-        expect(floorEncounterTile([], stairs)).toBeNull();
     });
 });
 

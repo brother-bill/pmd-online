@@ -643,10 +643,13 @@ export class LandingScene extends DistrictScene {
      *
      * It plays when the pond's DOOR is open and the scene has not played yet
      * — the door being the pond's town-feature row (first graypatch + Tiny
-     * Woods cleared, or Bronze rank). That is NOT the gate the campaign
-     * registry declares for `square.pond` (the charter + Frosty Forest), so
-     * the beat is recorded through the director when this arrival's answer
-     * was the pond, and straight onto the save when only the door opened it.
+     * Woods cleared, or Bronze rank). The campaign registry's gate for
+     * `square.pond` requires that door too, plus the charter and Frosty
+     * Forest (R76), so the director never hands the pond to a shut door; a
+     * door opened before Frosty Forest (the Bronze road) still plays it
+     * here. So the beat is recorded through the director when this
+     * arrival's answer was the pond, and straight onto the save when only
+     * the door opened it.
      */
     private async maybePlayPondUnlock(due: DueStoryBeat | null): Promise<void> {
         if (!this.scene.isActive()) return;

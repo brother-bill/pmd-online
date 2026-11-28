@@ -147,20 +147,6 @@ function namesKeeper(beats: readonly KeeperBeat[]): boolean {
 }
 
 /**
- * A free tile for a floor encounter: the walkable tile nearest the stairs
- * (never the stairs themselves), ties broken by x then y, so every client of
- * a party picks the same one from the same floor.
- */
-export function floorEncounterTile(candidates: readonly GridPosition[], stairs: GridPosition | null): GridPosition | null {
-    const near = stairs ?? candidates[0];
-    if (!near) return null;
-    const dist = (p: GridPosition) => Math.abs(p.x - near.x) + Math.abs(p.y - near.y);
-    const pool = candidates.filter(p => !stairs || p.x !== stairs.x || p.y !== stairs.y);
-    pool.sort((a, b) => dist(a) - dist(b) || a.x - b.x || a.y - b.y);
-    return pool[0] ?? null;
-}
-
-/**
  * Mid-run story encounters (doc 70 §8.1, A3-5c; `story-floor-encounters.config.ts`).
  *
  * `arm` runs on every floor build with the beat the director handed that

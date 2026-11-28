@@ -1,0 +1,360 @@
+import { describe, expect, it, vi } from 'vitest';
+import { backdropTextureKey } from '../../../story/scenes/story-backdrops';
+import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
+import { GRAYPATCH_WASH_COLOR } from '../../../story/lib/graypatch-wash';
+import type { BackdropPoint } from '../../../story/scenes/story-staging';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { ACT3_NORTH_LINES, MAP_ANIMATIONS, MAP_DRAIN, playMap } from './act3-north-cutscenes';
+import type { Act2SquareContext } from './act2-square-cutscenes';
+
+/**
+ * A3-7e "The map" (owner R18: "more emotional … make it more apparent what
+ * is happening"): Alakazam and Tyranitar on the summit's painting, the gray
+ * taking Alakazam from the feet up once he is Silenced, Alakazam gone as
+ * the line says so, and Tyranitar walking home. Its marks are held to the
+ * painting's pixels by `story-backdrop-anchors.spec.ts`; this is that the
+ * scene puts its cast on them and plays the loss in order.
+ *
+ * The fake camera is the painting's own 320×180, so a pinned object's
+ * screen position IS its painting point. Tweens land at once (their
+ * durations are recorded), and the log records the sweep's end, the lift
+ * and the camera handback between the lines.
+ */
+
+interface FakeObject {
+    name: string;
+    x: number;
+    y: number;
+    alpha: number;
+    active: boolean;
+    visible: boolean;
+    width: number;
+    height: number;
+    crop: [number, number, number, number] | null;
+    tint: number | null;
+    [setter: string]: unknown;
+}
+
+const FRAME = { name: 'idle-0', width: 40, height: 56, realWidth: 40, realHeight: 56 };
+
+function fakeObject(name: string, size = { width: 32, height: 32 }): FakeObject {
+    const object: FakeObject = { name, x: 0, y: 0, alpha: 1, active: true, visible: true, crop: null, tint: null, ...size };
+    const chain = (fn: (...args: number[]) => void) => (...args: number[]) => {
+        fn(...args);
+        return object;
+    };
+    Object.assign(object, {
+        setScrollFactor: chain(() => undefined),
+        setDepth: chain(() => undefined),
+        setAngle: chain(() => undefined),
+        setVisible: chain(visible => void (object.visible = !!visible)),
+        setOrigin: chain(() => undefined),
+        setFlip: chain(() => undefined),
+        setFrame: chain(() => undefined),
+        setTint: chain(tint => void (object.tint = tint)),
+        setCrop: chain((x, y, w, h) => void (object.crop = [x, y, w, h])),
+        setAlpha: chain(alpha => void (object.alpha = alpha)),
+        setScale: chain(() => undefined),
+        setPosition: chain((x, y) => void ((object.x = x), (object.y = y))),
+        destroy: vi.fn(() => void (object.active = false)),
+    });
+    return object;
+}
+
+interface Cast {
+    species: string;
+    opts: { facing?: string; footing?: string };
+    sprite: FakeObject;
+    walks: string[];
+    facing: string | undefined;
+    paused: boolean;
+}
+
+/** Where each of them stood and faced, and the gray copy's state, as one line was said. */
+interface Snapshot {
+    at: BackdropPoint;
+    alpha: number;
+    facing: string | undefined;
+}
+interface GraySnapshot {
+    at: BackdropPoint;
+    alpha: number;
+    visible: boolean;
+    /** The rows of the frame shown gray, from the bottom. */
+    rows: number;
+}
+
+function context(opts: { still?: boolean; painting?: boolean } = {}) {
+    const { still = false, painting: paintingLoaded = true } = opts;
+    const cast: Cast[] = [];
+    const removed: string[] = [];
+    const log: string[] = [];
+    const camera = { width: 320, height: 180, shake: vi.fn() };
+    const grays: FakeObject[] = [];
+    // A loader asked only for what is not cached: it answers a 404 at once.
+    const errorHandlers = new Set<(file: { key?: string }) => void>();
+    const load = {
+        isLoading: () => false,
+        once: vi.fn(),
+        on: vi.fn((_event: string, fn: (file: { key?: string }) => void) => void errorHandlers.add(fn)),
+        off: vi.fn((_event: string, fn: (file: { key?: string }) => void) => void errorHandlers.delete(fn)),
+        image: vi.fn((key: string) => {
+            for (const fn of [...errorHandlers]) fn({ key });
+        }),
+        start: vi.fn(),
+    };
+    const durations: { what: string; ms: number }[] = [];
+    const scene = {
+        cameras: { main: camera },
+        assetUrl: (path: string) => `https://cdn.test/${path}`,
+        load,
+        textures: { exists: (key: string) => key === backdropTextureKey('sky-of-wells') && paintingLoaded },
+        add: {
+            rectangle: vi.fn((_x: number, _y: number, _w: number, _h: number, _color: number) => fakeObject('sheet')),
+            image: vi.fn((_x: number, _y: number, key: string) => {
+                const image = fakeObject(key, { width: 320, height: 180 });
+                const destroy = image['destroy'] as () => void;
+                image['destroy'] = vi.fn(() => {
+                    if (image.active && image.alpha === 0) log.push('lift');
+                    destroy();
+                });
+                return image;
+            }),
+            sprite: vi.fn((_x: number, _y: number, key: string, frame: string) => {
+                const gray = fakeObject(`gray:${key}`);
+                Object.assign(gray, { frame: { ...FRAME, name: frame }, texture: { key } });
+                grays.push(gray);
+                return gray;
+            }),
+        },
+        tweens: {
+            // A tween that lands at once, as a finished one would.
+            add: vi.fn((tween: { targets: object; duration: number; onUpdate?: () => void; onComplete?: () => void; [prop: string]: unknown }) => {
+                const { targets, duration, onUpdate, onComplete, ease: _ease, ...props } = tween;
+                durations.push({ what: Object.keys(props).join(','), ms: duration });
+                Object.assign(targets, props);
+                onUpdate?.();
+                onComplete?.();
+            }),
+            killTweensOf: vi.fn(),
+        },
+        time: { delayedCall: vi.fn() },
+    };
+    const stage = {
+        ensureLoaded: vi.fn(async () => void log.push('ensureLoaded')),
+        spawn: vi.fn(async (species: string, _at: BackdropPoint, spawnOpts: Cast['opts']) => {
+            const sprite = fakeObject(species);
+            const member: Cast = { species, opts: spawnOpts, sprite, walks: [], facing: spawnOpts.facing, paused: false };
+            Object.assign(sprite, {
+                frame: FRAME,
+                texture: { key: `pmd-${species}` },
+                originX: 0.5,
+                originY: 0.5,
+                flipX: false,
+                flipY: false,
+                anims: { pause: () => void (member.paused = true) },
+            });
+            log.push(`spawn:${species}`);
+            cast.push(member);
+            return {
+                sprite,
+                shadow: fakeObject(`${species}-shadow`),
+                driver: { pinDepth: vi.fn(), playWalk: (direction: string) => void member.walks.push(direction) },
+                face: (direction: string) => void (member.facing = direction),
+                species,
+            };
+        }),
+        remove: vi.fn((actor: { species: string }) => void removed.push(actor.species)),
+    };
+    const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
+    const partner = { species: 'Eevee', dexNo: 133, name: 'Partner' };
+    const marks = new Map<string, Record<string, Snapshot>>();
+    const grayAt = new Map<string, GraySnapshot>();
+    const snapshotGray = (): GraySnapshot | null => {
+        const gray = grays[0];
+        if (!gray) return null;
+        return {
+            at: { x: Math.round(gray.x), y: Math.round(gray.y) },
+            alpha: gray.alpha,
+            visible: gray.visible,
+            rows: gray.crop ? gray.crop[3] : FRAME.height,
+        };
+    };
+    const ctx = {
+        scene,
+        stage,
+        director: {
+            wait: vi.fn(async (ms: number) => void log.push(`wait:${ms}`)),
+            emote: vi.fn(async () => undefined),
+        },
+        script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
+        speciesName: (species: string) => species,
+        say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
+            for (const line of lines) {
+                const key = typeof line === 'string' ? line : line.text;
+                log.push(key);
+                const snapshot: Record<string, Snapshot> = {};
+                for (const member of cast) {
+                    snapshot[member.species] = {
+                        at: { x: Math.round(member.sprite.x), y: Math.round(member.sprite.y) },
+                        alpha: member.sprite.alpha,
+                        facing: member.facing,
+                    };
+                }
+                marks.set(key, snapshot);
+                const gray = snapshotGray();
+                if (gray) grayAt.set(key, gray);
+            }
+            return {};
+        }),
+        waypoint: () => ({ x: 500, y: 500 }),
+        npcAt: () => null,
+        playerSprite: { x: 500, y: 500 },
+        reducedMotion: () => still,
+        setPlayerVisible: vi.fn(),
+        playNightTheme: vi.fn(),
+        restoreTheme: vi.fn(() => void log.push('restoreTheme')),
+        restoreCamera: vi.fn(() => void log.push('restoreCamera')),
+    };
+    return { ctx: ctx as unknown as Act2SquareContext, scene, stage, cast, removed, log, marks, grays, grayAt, durations };
+}
+
+const S = SUMMIT_STAGING;
+const D = MAP_DRAIN;
+const LINE = 'story.act3.map';
+const member = (cast: Cast[], species: string) => cast.find(m => m.species === species)!;
+
+describe('playMap — A3-7e, the Silencing seen on the summit', () => {
+    it('paints the summit, loads its own cast, and pins Alakazam and Tyranitar on their marks, in the air (off the square)', async () => {
+        const { ctx, scene, stage, cast, marks, log } = context();
+        await playMap(ctx);
+        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey('sky-of-wells'));
+        // Declared inside the scene, before anyone spawns (the hub passes nothing).
+        expect(stage.ensureLoaded).toHaveBeenCalledWith(MAP_ANIMATIONS);
+        expect(log.indexOf('ensureLoaded')).toBeLessThan(log.findIndex(entry => entry.startsWith('spawn:')));
+        expect(cast.map(m => m.species).sort()).toEqual(['Alakazam', 'Tyranitar']);
+        for (const m of cast) expect(m.opts.footing, m.species).toBe('air');
+        expect(marks.get(`${LINE}.open.1`)).toMatchObject({
+            Alakazam: { at: S.alakazam, facing: 'down', alpha: 1 },
+            Tyranitar: { at: S.tyranitar, facing: 'left', alpha: 1 },
+        });
+        // Tyranitar at his right shoulder, turned to him.
+        expect(S.tyranitar.x).toBeGreaterThan(S.alakazam.x);
+    });
+
+    it('has the gray already creeping up him from the feet while the summit is read', async () => {
+        const { ctx, grays, grayAt } = context();
+        await playMap(ctx);
+        expect(grays).toHaveLength(1);
+        // A copy of his own sprite, pinned on his mark; the graypatch's gray where there are no object filters.
+        expect(grays[0].name).toBe('gray:pmd-Alakazam');
+        expect(grays[0].tint).toBe(GRAYPATCH_WASH_COLOR);
+        const open = grayAt.get(`${LINE}.open.1`)!;
+        expect(open.at).toEqual(S.alakazam);
+        expect(open.rows).toBe(Math.round(FRAME.height * D.creep));
+        // Cropped from the bottom of the frame: the feet go first.
+        expect(grays[0].crop).not.toBeNull();
+        expect(grayAt.get(`${LINE}.8`)?.rows).toBe(Math.round(FRAME.height * D.creep));
+    });
+
+    it('turns Alakazam to Tyranitar for the spoons and to the hero for the map', async () => {
+        const { ctx, marks } = context();
+        await playMap(ctx);
+        expect(marks.get(`${LINE}.5`)?.['Alakazam'].facing).toBe('down');
+        expect(marks.get(`${LINE}.6`)?.['Alakazam'].facing).toBe('right');
+        expect(marks.get(`${LINE}.7`)?.['Alakazam'].facing).toBe('right');
+        expect(marks.get(`${LINE}.8`)?.['Alakazam'].facing).toBe('down');
+    });
+
+    it('once Silenced, he stops and the gray takes the rest of him slowly, with no box up, then holds', async () => {
+        const { ctx, cast, log, grayAt, durations } = context();
+        await playMap(ctx);
+        // The unfinished line again, under ▯▯▯, still in color above the knees.
+        expect(log.filter(entry => entry === `${LINE}.8`)).toHaveLength(2);
+        expect(member(cast, 'Alakazam').paused).toBe(true);
+        expect(durations).toContainEqual({ what: 'level', ms: D.sweepMs });
+        // Nothing is said between the ▯▯▯ line and the narration: the sweep and the hold.
+        const silenced = log.lastIndexOf(`${LINE}.8`);
+        const grey = log.indexOf(`${LINE}.grey.1`);
+        expect(log.slice(silenced + 1, grey)).toEqual([`wait:${D.holdMs}`]);
+        // All of him is gray by the time the line says so.
+        expect(grayAt.get(`${LINE}.grey.1`)?.rows).toBe(FRAME.height);
+    });
+
+    it('is gone as the narration says so: the color under the gray goes at once, the gray fades drifting up', async () => {
+        const { ctx, marks, grayAt, durations } = context();
+        await playMap(ctx);
+        expect(marks.get(`${LINE}.grey.1`)?.['Alakazam'].alpha).toBe(0);
+        expect(durations).toContainEqual({ what: 'x,y,alpha', ms: D.vanishMs });
+        const boss = grayAt.get(`${LINE}.9`)!;
+        expect(boss).toMatchObject({ alpha: 0, at: { x: S.alakazam.x, y: S.alakazam.y - D.driftPx } });
+        // Tyranitar is left facing the place he sat.
+        expect(marks.get(`${LINE}.9`)?.['Tyranitar'].facing).toBe('left');
+        expect(marks.get(`${LINE}.10`)?.['Tyranitar'].facing).toBe('left');
+    });
+
+    it('walks Tyranitar home off the right of the frame on the last line, then lifts the painting and hands the camera back', async () => {
+        const { ctx, cast, marks, log } = context();
+        await playMap(ctx);
+        const tyranitar = member(cast, 'Tyranitar');
+        expect(tyranitar.walks).toEqual(['right']);
+        expect(marks.get(`${LINE}.walk.1`)?.['Tyranitar']).toMatchObject({ at: S.walkOff, alpha: 0, facing: 'right' });
+        expect(S.walkOff.x).toBeGreaterThan(320);
+        expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('lets the faces carry it: the Partner pleads in tears, and Tyranitar is in tears after', () => {
+        const L = ACT3_NORTH_LINES.map;
+        const emotion = (key: string) => [...L.hold, ...L.boss].find(line => line.key === `${LINE}.${key}`)?.emotion;
+        expect(emotion('4')).toBe('Teary-Eyed');
+        expect(emotion('7')).toBe('Sad');
+        expect(emotion('9')).toBe('Teary-Eyed');
+        expect(emotion('10')).toBe('Crying');
+    });
+
+    it('under reduced motion nothing sweeps, flares or walks: the color drains as a slow fade, and they are gone where they stood', async () => {
+        const { ctx, scene, cast, marks, grayAt, durations, log } = context({ still: true });
+        await playMap(ctx);
+        // Only the black: no blizzard sheet.
+        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([0x000000]);
+        // The whole body at once, shown by its alpha, never a crop that moves.
+        expect(durations.some(d => d.what === 'level')).toBe(false);
+        expect(grayAt.get(`${LINE}.open.1`)).toMatchObject({ rows: FRAME.height, alpha: D.creep });
+        expect(durations).toContainEqual({ what: 'alpha', ms: D.creepMs });
+        expect(durations).toContainEqual({ what: 'alpha', ms: D.fadeMs });
+        expect(grayAt.get(`${LINE}.grey.1`)).toMatchObject({ rows: FRAME.height });
+        // He fades where he sat: no drift.
+        expect(grayAt.get(`${LINE}.9`)).toMatchObject({ alpha: 0, at: S.alakazam });
+        // Tyranitar is gone from his mark on the last line, never walking.
+        const tyranitar = member(cast, 'Tyranitar');
+        expect(tyranitar.walks).toEqual([]);
+        expect(marks.get(`${LINE}.walk.1`)?.['Tyranitar']).toMatchObject({ at: S.tyranitar, alpha: 0, facing: 'right' });
+        expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('on plain black stages nobody, loads nothing and says every line', async () => {
+        const { ctx, stage, scene, log } = context({ painting: false });
+        await playMap(ctx);
+        expect(stage.ensureLoaded).not.toHaveBeenCalled();
+        expect(stage.spawn).not.toHaveBeenCalled();
+        expect(scene.add.sprite).not.toHaveBeenCalled();
+        for (const key of ['open.1', '1', '4', '7', '8', 'grey.1', '9', '10', 'after.1', 'walk.1']) expect(log).toContain(`${LINE}.${key}`);
+        expect(log.at(-1)).toBe('restoreCamera');
+    });
+
+    it('strikes the cast and the gray, and hands the camera back', async () => {
+        const { ctx, removed, grays, log } = context();
+        await playMap(ctx);
+        expect(removed.sort()).toEqual(['Alakazam', 'Tyranitar']);
+        expect(grays[0].active).toBe(false);
+        expect(log.at(-1)).toBe('restoreCamera');
+    });
+
+    it('declares every species it stages: Tyranitar with his walk, Alakazam standing', () => {
+        const by = new Map(MAP_ANIMATIONS.map(need => [need.species, need.animations]));
+        expect([...by.keys()].sort()).toEqual(['Alakazam', 'Tyranitar']);
+        expect(by.get('Alakazam')).toEqual(['Idle']);
+        expect(by.get('Tyranitar')).toEqual(['Idle', 'Walk']);
+    });
+});

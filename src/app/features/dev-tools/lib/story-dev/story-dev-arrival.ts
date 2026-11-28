@@ -14,9 +14,36 @@
  * Developer-only, so English inline. Pure: no Angular.
  */
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { getTownFeature, isFeatureRemembered } from '../../../../shared/config/town/town-features';
 import type { StoryBeatDef, StoryCampaign } from '../../../story/lib/campaign';
 import { beatPushMoments, dueBeats, isCampaignActive } from '../../../story/lib/campaign';
+import { STORY_BEAT_TRIGGERS } from './story-dev-catalog';
 import type { StoryStep } from './story-timeline';
+
+/**
+ * The maps a beat's `home` can name, as the panel says them: never a scene
+ * key (R76, "Waiting for: entering DistrictSouthScene"). A map missing here
+ * falls back to its key, and `story-dev-arrival.spec.ts` fails on any
+ * district home without a name.
+ */
+export const STORY_MAP_NAMES: Readonly<Record<string, string>> = {
+    [Scenes.HubWorld]: 'the square',
+    [Scenes.DistrictNorth]: 'the Guild Grounds (north road)',
+    [Scenes.DistrictSouth]: 'the Landing (south road)',
+    [Scenes.BeachIntro]: 'the beach',
+    [Scenes.Plot]: 'your camp',
+};
+
+/** A map's name for the panel, or its key when it has none yet. */
+export function storyMapName(key: string): string {
+    return STORY_MAP_NAMES[key] ?? key;
+}
+
+/** The pond's door, as the panel says it when it is shut. */
+const DOOR_TEXT: Readonly<Record<'pond', string>> = {
+    pond: 'Whiscash Pond is still closed with the save as written (it opens on the first graypatch with Tiny Woods cleared, or at Bronze rank)',
+};
 
 export interface ArrivalExpectation {
     /** The point's trigger can fire from the save as written. */
@@ -65,6 +92,12 @@ export function arrivalExpectation(
             };
         }
     }
+    // The scene's own door, which the campaign's gate does not always cover:
+    // a place that is shut plays nothing however due its beat is.
+    const door = STORY_BEAT_TRIGGERS[beat.id]?.door;
+    if (door && !isFeatureRemembered(getTownFeature(door), snapshot)) {
+        return { canFire: false, text: `Nothing will play here: ${DOOR_TEXT[door]}.` };
+    }
     return { canFire: true, text: `${homeText(beat, names)}${pushText(beat)}` };
 }
 
@@ -73,8 +106,15 @@ function homeText(beat: StoryBeatDef, names: ArrivalNames): string {
     switch (home.kind) {
         case 'hub':
             return 'Waiting for: square entry. The trigger arms as the square loads; if nothing starts, leave and re-enter the square.';
-        case 'district':
-            return `Waiting for: entering ${home.id}. The trigger arms as that map loads.`;
+        case 'district': {
+            const trigger = STORY_BEAT_TRIGGERS[beat.id];
+            const map = storyMapName(home.id);
+            if (trigger?.station) {
+                return `Waiting for: ${trigger.does}. The jump took you there and opened it, so the scene plays now; if it did not start, walk up to it and interact.`;
+            }
+            const does = trigger?.does ?? `arriving on ${map}`;
+            return `Waiting for: ${does}. The jump took you there and the trigger arms as ${map} loads; if nothing starts, leave by a road and come back.`;
+        }
         case 'station':
             return `Waiting for: the ${home.id} station. It was opened for you and the scene plays inside it; walk up and interact to open it again.`;
         case 'board':
@@ -82,7 +122,7 @@ function homeText(beat: StoryBeatDef, names: ArrivalNames): string {
         case 'boss':
             return `On the boss floor of ${names.dungeon(home.dungeonId)}: the scene plays as the boss floor is entered.`;
         case 'floor':
-            return `On floor ${home.floor} of ${names.dungeon(home.dungeonId)}: the room is on this floor; explore to find it.`;
+            return `On floor ${home.floor} of ${names.dungeon(home.dungeonId)}: it is in the stairs' room.`;
     }
 }
 
