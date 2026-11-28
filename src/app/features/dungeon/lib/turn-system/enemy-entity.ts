@@ -16,7 +16,7 @@ import type { DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatS
 import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
-import { nameplateIfPlaceholder, type SpeciesNameplate } from '../badges/species-nameplate';
+import { SpeciesNameplate, nameplateIfPlaceholder } from '../badges/species-nameplate';
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import {
@@ -527,6 +527,23 @@ export class EnemyEntity implements DungeonEntity {
         if (this.nameplate && !this.nameplate.isDestroyed) return;
         if (!this.sprite?.scene) return;
         this.nameplate = nameplateIfPlaceholder(this.scene, this.sprite, this.speciesName);
+    }
+
+    /**
+     * A boss forme the CDN has no sprite of (owner R82, `BossDef.phases`):
+     * the base sprite stands in, so the forme is told apart by its tint and
+     * its name written over it (`speciesName`: 'Deoxys-Attack'). Never
+     * throws; a body with no live sprite is left as it is.
+     */
+    dressAsForme(tint: number): void {
+        if (!this.sprite?.scene) return;
+        this.sprite.setTint(tint);
+        if (this.nameplate && !this.nameplate.isDestroyed) return;
+        try {
+            this.nameplate = new SpeciesNameplate(this.scene, this.sprite, this.speciesName);
+        } catch {
+            this.nameplate = null;
+        }
     }
 
     /** The name written over this body, or null (specs, the test API). */

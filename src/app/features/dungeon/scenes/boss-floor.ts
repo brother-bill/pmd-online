@@ -3,7 +3,13 @@ import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate } from '../config/boss-encounters.config';
+import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
+import { floorEncounterBeats } from './floor-encounter';
+import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
+import type { FloorStage } from './floor-staging';
+import { isKeeperDirection } from './keeper-scene';
+import type { KeeperLine } from './keeper-scene';
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
@@ -243,6 +249,8 @@ export interface BossFloorHost {
     healGraypatch(ms: number): Promise<void>;
     /** A waiting party scene's Return to town: Rest, and home (`PartySceneWaitService`). */
     leaveSceneToTown?(): void;
+    /** The live floor's stage for a staging direction (`floor-staging.ts`): a forme change's beat (owner R82). */
+    floorStage?(): FloorStage | null;
 }
 
 /** A boss scene's hold on the camera — `BossFloor.bossScene`. */
@@ -304,6 +312,23 @@ export class BossFloor {
     private bossSceneBoxCovers: CssRect[] | null = null;
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
+    /**
+     * A `phases` boss (owner R82, `boss-phases.ts`), for this arena visit:
+     * the forme the fight is on (`formeIndex`, into `BossDef.phases`), the
+     * one whose body actually stands (`formeStanding`: behind `formeIndex`
+     * only while the next forme loads), that body, the tile the fallen one
+     * stood on, the HP scale and coat the first forme was built with (each
+     * later forme is built with the same, so a member leaving mid-fight
+     * cannot give two clients two max HPs), and the change in flight.
+     * Kept across a same-floor rebuild; cleared by a new arena.
+     */
+    private formeIndex = 0;
+    private formeStanding = 0;
+    private formeBody: EnemyEntity | null = null;
+    private formeTile: GridPosition | null = null;
+    private formeHpScale = 1;
+    private formeShiny = false;
+    private formeChange: Promise<void> | null = null;
     /**
      * The story beat this boss-floor visit is (doc 35 §2.1 `boss-floor`),
      * asked of the director when the intro starts and played when the
@@ -641,6 +666,7 @@ export class BossFloor {
         this.stopSceneWatch();
         this.scenePhase = null;
         this.host.bossCarry = null;
+        this.resetFormes();
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
         this.host.cleanupTurnSystem(true);
 
@@ -722,7 +748,16 @@ export class BossFloor {
         // slot, each with its own kit. Everyone else: the def's one species.
         const descentCrew = this.host.run.descent?.()?.crew;
         const crew = this.host.run.storyRun?.()?.crew ?? descentCrew;
-        const speciesAt = (i: number): string => crew?.[i]?.species ?? def.boss.species;
+        // A `phases` boss (owner R82) stands as the forme the fight is on:
+        // the first on a fresh arena, the carried one after a rebuild.
+        const phases = bossFloorPhases(def.boss, !!crew);
+        const formeOf = (i: number): number => {
+            if (!phases || i > 0) return 0;
+            const carried = carry?.map(c => bossFormeOf(c.id)).find(f => f?.slot === i);
+            return carried ? carried.forme : this.formeIndex;
+        };
+        const speciesAt = (i: number): string =>
+            phases && i === 0 ? phases[Math.min(formeOf(i), phases.length - 1)] : crew?.[i]?.species ?? def.boss.species;
         // `loyal-mercy` (doc 71 A4-5c): a friend the team was kind to comes
         // in weaker. Solo only: every client of a party must build the same HP.
         const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
@@ -735,6 +770,7 @@ export class BossFloor {
         const movesFor = (species: string) => isSwarm
             ? getDefaultMoveset(species, level)
             : getBossMoveset(species, level, 9, bossBpCap);
+        if (!carry) this.resetFormes();
         const kits = new Map<string, string[]>();
         for (let i = 0; i < arena.bossSpawns.length; i++) {
             const species = speciesAt(i);
@@ -748,9 +784,14 @@ export class BossFloor {
             return [];
         };
         for (let i = 0; i < arena.bossSpawns.length; i++) {
+            const forme = formeOf(i);
+            const id = phases && i === 0 ? bossFormeId(i, forme) : `boss-${i}`;
             // Rebuild path: a boss missing from the carry was already defeated
-            const carried = carry?.find(c => c.id === `boss-${i}`);
-            if (carry && !carried) continue;
+            // — unless its next forme was still loading when the floor was
+            // rebuilt, and then that forme stands now, on the fallen one's tile.
+            const carried = carry?.find(c => c.id === id);
+            const changing = !!phases && i === 0 && this.formeIndex > this.formeStanding;
+            if (carry && !carried && !changing) continue;
 
             // Pit trials guard SHINY legendaries (guaranteed prize); story
             // bosses roll BALANCE.shinyBossChance from the run seed — a pure
@@ -769,45 +810,261 @@ export class BossFloor {
             // guardian rendering a frozen frame mid-fight is the failure
             // this whole narrowing has to not cause.
             const species = speciesAt(i);
-            const sprite = getPMDSpriteInfo(species);
             const moves = kits.get(species) ?? [];
-            const manager = await this.host.pokemonLoader.loadPokemon(
-                this.host.stage,
-                sprite.spriteId,
+            const hpScale = hpMultiplier * (hpScales[i] ?? 1);
+            const boss = await this.buildBossBody({
+                id,
                 species,
-                { shiny: bossShiny, animations: animationsForMoves(moves) },
-            );
-            if (!active()) return discard();
-            if (!manager) continue;
-
-            const stats = createEntityStats(species, level);
-            stats.maxHp = Math.round(stats.maxHp * hpMultiplier * (hpScales[i] ?? 1));
-            stats.hp = carried ? Math.min(stats.maxHp, Math.max(1, carried.hp)) : stats.maxHp;
-
-            const driver = new PMDAnimationDriver(this.host.stage, manager);
-            const boss = new EnemyEntity(
-                `boss-${i}`,
-                species,
-                sprite.spriteId,
-                carried ? { ...carried.position } : { ...arena.bossSpawns[i] },
-                this.host.stage,
-                driver,
-                stats,
-                [...moves],
-            );
-            boss.isBoss = true;
-            boss.isRaidBoss = isRaid;
-            boss.isShiny = bossShiny;
-            boss.direction = 'down';
-            // A guardian with no sprite on the CDN stands as the Substitute
-            // doll: its name goes over it, so the player knows who they
-            // face (owner R7). Nothing for a guardian with its own art.
-            boss.showNameplate();
-            if (!active()) { boss.destroy(); return discard(); }
+                level,
+                moves,
+                shiny: bossShiny,
+                isRaid,
+                hpScale,
+                hp: carried?.hp,
+                position: carried ? carried.position : (changing && this.formeTile) || arena.bossSpawns[i],
+                alive: active,
+            });
+            if (!active()) { boss?.destroy(); return discard(); }
+            if (!boss) continue;
+            if (phases && i === 0) {
+                this.formeHpScale = hpScale;
+                this.formeShiny = bossShiny;
+                this.formeStanding = this.formeIndex = forme;
+                this.formeBody = boss;
+            }
             grid.add(boss);
             bosses.push(boss);
         }
         return bosses;
+    }
+
+    /**
+     * One boss body, as `spawnBosses` builds it and a `phases` boss's next
+     * forme is built: its sprite (in the forme's own art when the CDN has
+     * it), stats by species name scaled by `hpScale`, full HP or the carried
+     * `hp`, the boss flags, and the name over a body drawn as a stand-in.
+     * Null when the sprite did not load; the body is not on the board yet.
+     */
+    private async buildBossBody(opts: {
+        id: string;
+        species: string;
+        level: number;
+        moves: readonly string[];
+        shiny: boolean;
+        isRaid: boolean;
+        hpScale: number;
+        hp?: number;
+        position: GridPosition;
+        /** Still this visit? Asked once the sprite has loaded, before a body is built. */
+        alive: () => boolean;
+    }): Promise<EnemyEntity | null> {
+        const { species } = opts;
+        // A boss fights with its real kit (getBossMoveset), and that kit is
+        // what its sprite has to be able to play — a guardian rendering a
+        // frozen frame mid-fight is the failure this narrowing must not cause.
+        const sprite = getPMDSpriteInfo(species);
+        const form = bossFormeForm(species);
+        const manager = await this.host.pokemonLoader.loadPokemon(
+            this.host.stage,
+            sprite.spriteId,
+            species,
+            { shiny: opts.shiny, animations: animationsForMoves(opts.moves), ...(form ? { form } : {}) },
+        );
+        if (!manager || !opts.alive()) return null;
+
+        const stats = createEntityStats(species, opts.level);
+        stats.maxHp = Math.round(stats.maxHp * opts.hpScale);
+        stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
+
+        const driver = new PMDAnimationDriver(this.host.stage, manager);
+        const boss = new EnemyEntity(
+            opts.id,
+            species,
+            sprite.spriteId,
+            { ...opts.position },
+            this.host.stage,
+            driver,
+            stats,
+            [...opts.moves],
+        );
+        boss.isBoss = true;
+        boss.isRaidBoss = opts.isRaid;
+        boss.isShiny = opts.shiny;
+        boss.direction = 'down';
+        // A guardian with no sprite on the CDN stands as the Substitute
+        // doll: its name goes over it, so the player knows who they
+        // face (owner R7). Nothing for a guardian with its own art.
+        boss.showNameplate();
+        // A forme the CDN has no art for stands as the base sprite, told
+        // apart by its tint and its name (owner R82).
+        if (!drawsForme(form, manager.getCurrentVariantId?.())) {
+            boss.dressAsForme(BOSS_FORME_TINTS[species] ?? 0xffffff);
+        }
+        return boss;
+    }
+
+    // ─── A `phases` boss's formes (owner R82, boss-phases.ts) ───
+
+    /** A new arena, or a fresh spawn on this one: the fight starts on the first forme. */
+    private resetFormes(): void {
+        this.formeIndex = 0;
+        this.formeStanding = 0;
+        this.formeBody = null;
+        this.formeTile = null;
+        this.formeHpScale = 1;
+        this.formeShiny = false;
+        this.formeChange = null;
+    }
+
+    /** The formes this floor's boss is fought as, or null (`bossFloorPhases`). */
+    private livePhases(): readonly string[] | null {
+        const def = this.host.run.dungeon();
+        const crew = this.host.run.storyRun?.()?.crew ?? this.host.run.descent?.()?.crew;
+        return bossFloorPhases(def?.boss, !!crew);
+    }
+
+    /** The phases snapshot, for the test API and the specs. */
+    formeSnapshot(): { formes: readonly string[]; index: number; standing: number; changing: boolean } | null {
+        const formes = this.livePhases();
+        if (!formes) return null;
+        return { formes, index: this.formeIndex, standing: this.formeStanding, changing: this.formeChange !== null };
+    }
+
+    /**
+     * The engine's annihilation gate asks this first (`DungeonScene`): the
+     * board has emptied. With a forme still to come, the defeat is not a
+     * win: the next forme is set standing on the fallen one's tile, and the
+     * fight goes on (true). False when there is no forme left, which is the
+     * only fall that ends a `phases` fight.
+     *
+     * Every client gets here from its own copy of the same defeat (its own
+     * kill, or the host's ordered `enemyDefeated`), whatever path took the
+     * body off, so every client stands the same forme under the same id
+     * with the same HP. Nothing goes on the wire for it.
+     */
+    holdForNextForme(): boolean {
+        if (this.formeChange) return true;
+        const formes = this.livePhases();
+        const engine = this.host.turnEngine;
+        if (!formes || !engine || !this.host.bossArena) return false;
+        const next = this.formeIndex + 1;
+        if (next >= formes.length) return false;
+        const tile = this.formeBody ? { ...this.formeBody.position } : { ...this.host.bossArena.bossSpawns[0] };
+        this.formeIndex = next;
+        this.formeTile = tile;
+        const change = this.standForme(next, formes[next], tile, engine)
+            .catch(this.host.crashReports.reportRejection('dungeon/boss-forme'))
+            .finally(() => {
+                if (this.formeChange === change) this.formeChange = null;
+                // A forme that could not stand leaves the board empty: the
+                // gate is asked again, and the fight goes on to the next one
+                // or ends. A rebuilt floor stands it itself (`spawnBosses`).
+                if (this.host.turnEngine === engine && this.formeStanding < next) engine.recheckAnnihilation();
+            });
+        this.formeChange = change;
+        return true;
+    }
+
+    /** Build forme `index` and put it on the board, then let it say its line. */
+    private async standForme(index: number, species: string, tile: GridPosition, engine: TurnEngine): Promise<void> {
+        const runId = this.host.run.runInstanceId();
+        const active = () => this.host.turnEngine === engine && this.host.run.runInstanceId() === runId && engine.isLive();
+        const level = this.host.run.bossLevel();
+        const isRaid = this.host.run.isRaid();
+        const bossBpCap = isRaid
+            ? BALANCE.raidBossMoveBpCap
+            : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
+        const moves = await getBossMoveset(species, level, 9, bossBpCap);
+        if (!active()) return;
+        const boss = await this.buildBossBody({
+            id: bossFormeId(0, index),
+            species,
+            level,
+            moves,
+            shiny: this.formeShiny,
+            isRaid,
+            hpScale: this.formeHpScale,
+            position: tile,
+            alive: active,
+        });
+        if (!boss) return;
+        if (!active()) { boss.destroy(); return; }
+        // The roster repair may have stood a plain copy under this id from
+        // the host's snapshot while ours loaded: ours, the boss, replaces it.
+        const copy = engine.getAllEnemies().find(enemy => enemy.id === boss.id);
+        if (copy) boss.stats.hp = Math.min(boss.stats.maxHp, Math.max(1, copy.stats.hp));
+        if (!(copy ? engine.replaceEnemy(copy, boss) : engine.addReplicatedEnemy(boss))) return;
+        this.formeStanding = index;
+        this.formeBody = boss;
+        this.host.enemies = engine.getAllEnemies() as EnemyEntity[];
+        // The shared roster names the forme on every client from its own
+        // stand-up, as the opening seed named the first.
+        this.host.seedFloorSyncEnemies();
+        engine.addMessage('dungeon.log.boss.forme-change', { name: boss.speciesName });
+        await this.sayFormeChange(species, boss, active);
+    }
+
+    /**
+     * The forme's line (`KeeperFormeChange`), on the live floor: a staging
+     * beat between story boxes, as a floor encounter plays one, holding the
+     * input while it is up. Nothing for a forme with no line (a raid or a
+     * Pit trial wearing the dungeon's boss).
+     */
+    private async sayFormeChange(species: string, boss: EnemyEntity, active: () => boolean): Promise<void> {
+        const def = this.host.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return;
+        const change = bossFormeChange(def.id, species);
+        if (!change) return;
+        const beats = floorEncounterBeats(change.beats);
+        if (beats.length === 0) return;
+        const script = await this.host.buildDungeonStoryScript();
+        if (!active()) return;
+        const form = bossFormeForm(species);
+        const coat = form || boss.isShiny ? { ...(form ? { variantId: form } : {}), ...(boss.isShiny ? { shiny: true } : {}) } : undefined;
+        const speaker = { species, dexNo: def.boss.dexNo, name: def.boss.species, ...(coat ? { variant: coat } : {}) };
+        const stage = this.host.floorStage?.() ?? null;
+        const staging = newStagingState();
+        const host = stage
+            ? floorStagingHost(stage, {
+                  origin: { ...boss.position },
+                  body: () => (boss.stats.hp > 0 && typeof boss.cinematicTarget === 'function' ? liveEntityBody(boss) : null),
+                  displayOnly: false,
+              })
+            : null;
+        const release = this.host.playerAdapter?.holdPrompt();
+        const held = this.host.cutsceneActive;
+        this.host.cutsceneActive = true;
+        let batch: KeeperLine[] = [];
+        const flush = async () => {
+            if (batch.length === 0) return;
+            const lines = batch.map(line => {
+                const emotion = line.emotion ?? 'Normal';
+                if (line.who === 'hero') return script.hero(line.key, emotion);
+                if (line.who === 'partner') return script.partner(line.key, emotion);
+                if (line.who === 'narrator') return script.narrator(line.key);
+                return script.as(speaker)(line.key, emotion);
+            });
+            batch = [];
+            await this.host.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+        };
+        try {
+            for (const entry of beats) {
+                if (!active()) return;
+                if (!isKeeperDirection(entry)) {
+                    batch.push(entry);
+                    continue;
+                }
+                await flush();
+                if ('sfx' in entry) void this.host.battleSfx.play(entry.sfx);
+                else if (host) await bounded(playStagingDirection(host, entry, staging));
+            }
+            await flush();
+        } finally {
+            this.host.storySay.close();
+            if (host && active()) endStaging(host, staging);
+            this.host.cutsceneActive = held;
+            release?.();
+        }
     }
 
     /** Each descent crew member's HP scale from this save's `loyal-mercy-*` answers. */
@@ -826,7 +1083,8 @@ export class BossFloor {
      */
     armBossScript(enemyPool: PokemonConfig[], spawnOptions?: SpawnOptions): void {
         const script = this.host.run.dungeon()?.boss.script;
-        if (!script || !this.host.turnEngine) return;
+        // A `phases` boss's changes run off its falls (`holdForNextForme`), not HP thresholds.
+        if (!script || script === 'phases' || !this.host.turnEngine) return;
         this.bossScriptThresholds = [0.66, 0.33];
         this.host.turnEngine.onWorldPhaseEnd = () =>
             this.runBossScript(script, enemyPool, spawnOptions);

@@ -794,6 +794,15 @@ export class TurnEngine implements TurnEngineContext {
         this.wakeTurnGate?.();
     }
 
+    /**
+     * Is the turn loop on: started, and not stopped (a boss floor's win, a
+     * floor on its way out) or halted? Not `isRunning`, which is the
+     * leader's run mode. A boss's next forme stands up only on a live loop.
+     */
+    isLive(): boolean {
+        return this.running && !this.halted;
+    }
+
     /** Has this engine stopped for good (`halt`)? A halted engine never runs again. */
     isHalted(): boolean {
         return this.halted;

@@ -1,4 +1,4 @@
-import type { KeeperCastMember, KeeperDirection, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperCastMember, KeeperDirection, KeeperFormeChange, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 
 /**
  * Act 2's Keeper scenes (doc 68 §2.3, §2.4), Movements 1 and 2: Ho-Oh,
@@ -1163,6 +1163,18 @@ export const REGISTEEL_REVISIT: KeeperSceneSpec = {
 // clinical, polite; wants to find which way is up; switches Forme
 // mid-sentence when it changes its mind.
 
+/**
+ * The fight is three formes in a row (owner R82: "killing the first one
+ * creates the next form (defense, attack, speed)"): Deoxys-Defense stands at
+ * the fight's start, and each fall stands the next up on its tile at full
+ * HP (`BossDef.phases`). One line per change, in the new forme's face, said
+ * on the live floor with a white flash for the change.
+ */
+export const DEOXYS_FORME_CHANGES: readonly KeeperFormeChange[] = [
+    { forme: 'Deoxys-Attack', beats: [{ flash: 1 }, k('story.keeper.deoxys.forme.attack', 'Determined')] },
+    { forme: 'Deoxys-Speed', beats: [{ flash: 1 }, k('story.keeper.deoxys.forme.speed', 'Happy')] },
+];
+
 export const DEOXYS_FIRST: KeeperSceneSpec = {
     mood: 'swift',
     intro: [
@@ -1177,6 +1189,7 @@ export const DEOXYS_FIRST: KeeperSceneSpec = {
         k('story.keeper.deoxys.first.outro.1'),
         k('story.keeper.deoxys.first.outro.2'),
     ],
+    formeChanges: DEOXYS_FORME_CHANGES,
     reward: { money: 1000, key: 'story.keeper.deoxys.first.reward' },
     after: [partner('story.keeper.deoxys.first.after.1')],
 };
@@ -1185,6 +1198,7 @@ export const DEOXYS_REVISIT: KeeperSceneSpec = {
     mood: 'swift',
     intro: [k('story.keeper.deoxys.revisit.intro.1')],
     challenge: [k('story.keeper.deoxys.revisit.challenge.1', 'Determined')],
+    formeChanges: DEOXYS_FORME_CHANGES,
     outro: [k('story.keeper.deoxys.revisit.outro.1')],
     reward: REVISIT_REWARD,
 };

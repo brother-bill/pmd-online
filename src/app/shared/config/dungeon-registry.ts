@@ -57,15 +57,36 @@ export interface SpawnEntry {
  * Scripted gimmick for stat-weak bosses (doc 03 §1): flee-and-chase warps
  * the boss across the arena at HP thresholds; add-waves calls dungeon mobs
  * as reinforcements at the same thresholds. Swarms use `count` instead.
+ *
+ * `phases` (owner R82, Deoxys at Meteor Cave) is a boss fought as a row of
+ * formes, `BossDef.phases`: the first stands at the fight's start, and each
+ * one's fall stands the next up on its tile at full HP. Only the last
+ * forme's fall ends the fight.
  */
-export type BossScript = 'flee-and-chase' | 'add-waves';
+export type BossScript = 'flee-and-chase' | 'add-waves' | 'phases';
 
 export interface BossDef {
+    /** The guardian as the story knows it: its scenes, its portrait, its recruit (Normal Forme for Deoxys). */
     species: string;
     dexNo: number;
     /** Number of copies for swarm fights (Bidoof ×2, Meltan ×4). */
     count?: number;
     script?: BossScript;
+    /**
+     * The formes a `phases` boss is fought as, in order, by their dex names
+     * (`createEntityStats` and `getBossMoveset` read each by name). Present
+     * exactly when `script` is `phases`.
+     */
+    phases?: readonly string[];
+}
+
+/** Deoxys's three fighting formes, in the order they stand up (owner R82: "defense, attack, speed"). */
+export const DEOXYS_PHASES: readonly string[] = ['Deoxys-Defense', 'Deoxys-Attack', 'Deoxys-Speed'];
+
+/** The formes a boss is fought as, in order, or null for a boss fought as itself. */
+export function bossPhasesOf(boss: BossDef | undefined): readonly string[] | null {
+    if (!boss || boss.script !== 'phases' || !boss.phases || boss.phases.length === 0) return null;
+    return boss.phases;
 }
 
 /** Floor weather candidates (doc 02 §2). Matches the store's WeatherType. */
@@ -504,10 +525,12 @@ function def(
     themeTags: ThemeTag[],
     count?: number,
     script?: BossScript,
+    phases?: readonly string[],
 ): DungeonDef {
     const boss: BossDef = { species, dexNo };
     if (count) boss.count = count;
     if (script) boss.script = script;
+    if (phases) boss.phases = phases;
     const id = displayName
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
@@ -547,7 +570,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(19, 'Magma Cavern', 'MagmaCavern2', 'Groudon', 383, ['fire', 'cave']),
     def(20, 'Sky Tower', 'SkyTower', 'Rayquaza', 384, ['sky']),
     def(21, 'Wish Cave', 'WishCave1', 'Jirachi', 385, ['cave']),
-    def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave']),
+    def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave'], undefined, 'phases', DEOXYS_PHASES),
     def(23, 'Foggy Forest', 'FoggyForest', 'Uxie', 480, ['forest', 'spooky']),
     def(24, 'Quicksand Cave', 'QuicksandCave', 'Mesprit', 481, ['desert', 'cave']),
     def(25, 'Crystal Crossing', 'CrystalCrossing', 'Azelf', 482, ['crystal']),
