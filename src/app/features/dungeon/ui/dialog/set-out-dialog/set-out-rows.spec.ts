@@ -6,7 +6,9 @@ import { REGIONS, type RegionDef } from '../../../../../shared/config/regions/re
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { requestCounts } from './detail/place-requests';
-import { actDetail, visitDetail } from './detail/route-detail';
+import { actDetail, storyRunDetail, visitDetail } from './detail/route-detail';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from '../../../../story/config/story-runs.config';
+import type { RouteActState } from '../../../../story/lib/campaigns/campaign-route';
 import {
     actRow,
     eventItems,
@@ -19,6 +21,7 @@ import {
     type ActRow,
     type RegionVisitRow,
     type SetOutListContext,
+    type StoryRunRow,
 } from './set-out-rows';
 
 /**
@@ -195,5 +198,84 @@ describe('set out rows', () => {
         const detail = actDetail(t, actRow(ctx, act), act);
         expect(detail.subtitle).toBe(t('set_out.story.required_line', { met: 0, needed: 7, total: 10 }));
         expect(detail.lines.some(line => line.startsWith(t('set_out.story.regions_line', { regions: '' }).trim()))).toBe(true);
+    });
+
+    describe('a story run left for later (R74)', () => {
+        /** Act 1 done, Act 2 under way: the night of the heist. */
+        const act2Now = new Map<number, RouteActState>([
+            [1, 'done'],
+            [2, 'current'],
+            [3, 'locked'],
+        ]);
+        const chase = { runId: RASCAL_CHASE_ID, campaignId: 'act2' };
+
+        it("is the first row under its act, with the beacon and its waiting line", () => {
+            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase] }));
+            const act2 = items.findIndex(entry => entry.row.kind === 'act' && entry.row.act === 2);
+            const first = items[act2 + 1];
+            expect(first.row.kind).toBe('story-run');
+            const row = first.row as StoryRunRow;
+            expect(row).toMatchObject({
+                id: `story-run:${RASCAL_CHASE_ID}`,
+                runId: RASCAL_CHASE_ID,
+                act: 2,
+                label: 'The Back Lanes',
+                blurb: t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
+                floors: 3,
+                blocked: false,
+            });
+            expect(first).toMatchObject({ beacon: true, act: 2, depth: 1 });
+            expect(t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey)).toBe("Team Rascal's trail is still warm.");
+            // Only once, and under no other act.
+            expect(items.filter(entry => entry.row.kind === 'story-run')).toHaveLength(1);
+        });
+
+        it('a run of a later act is listed under that act, never under the current one', () => {
+            const states = new Map<number, RouteActState>([
+                [1, 'done'],
+                [2, 'done'],
+                [3, 'current'],
+            ]);
+            const items = storyItems(context({ actStates: states, storyRuns: [{ runId: SKYREACH_BELL_ID, campaignId: 'act3' }] }));
+            const run = items.find(entry => entry.row.kind === 'story-run')!;
+            expect(run.act).toBe(3);
+            expect((run.row as StoryRunRow).label).toBe('Skyreach Steps, at Night');
+        });
+
+        it('"Has requests" keeps it: a scene put off is never filtered out of sight', () => {
+            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase], noticesOnly: true }));
+            expect(items.map(entry => entry.row.kind)).toEqual(['act', 'story-run']);
+        });
+
+        it('in a party it says story runs are solo, and is marked blocked', () => {
+            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase], inParty: true }));
+            const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
+            expect(row.blocked).toBe(true);
+            expect(row.blurb).toBe(t('set_out.story_run.party'));
+        });
+
+        it('makes Story the default tab, as a waiting place does', () => {
+            expect(storyWaiting(context({ actStates: act2Now, storyRuns: [chase] }))).toBe(true);
+            expect(storyWaiting(context({ actStates: act2Now }))).toBe(false);
+            // An id that is no story run's lists nothing and waits for nothing.
+            const ghost = { runId: 'no-such-run', campaignId: 'act2' };
+            expect(storyWaiting(context({ actStates: act2Now, storyRuns: [ghost] }))).toBe(false);
+            expect(storyItems(context({ actStates: act2Now, storyRuns: [ghost] })).some(e => e.row.kind === 'story-run')).toBe(false);
+        });
+
+        it('its detail: the waiting line, the floors and that it is solo, under its act', () => {
+            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase] }));
+            const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
+            const detail = storyRunDetail(t, row, 'Act 2 · The Toll');
+            expect(detail.title).toBe('The Back Lanes');
+            expect(detail.subtitle).toBe('Act 2 · The Toll');
+            expect(detail.kickers.map(kicker => kicker.key)).toEqual(['story']);
+            expect(detail.lines).toEqual([
+                "Team Rascal's trail is still warm.",
+                t('set_out.story_run.floors', { floors: 3 }),
+                t('set_out.story_run.solo'),
+            ]);
+            expect(storyRunDetail(t, { ...row, blocked: true }, '').lines[0]).toBe(t('set_out.story_run.party'));
+        });
     });
 });

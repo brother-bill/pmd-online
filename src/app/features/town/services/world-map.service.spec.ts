@@ -6,7 +6,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { placementFor } from '../../../shared/config/regions/regions.config';
 import { WorldMapHereService } from './world-map-here.service';
-import { WorldMapService, isRegionVisit, setOutRegion } from './world-map.service';
+import { WorldMapService, isRegionVisit, isStoryRunChoice, setOutRegion } from './world-map.service';
 
 /** The gate's door (doc 69 G1, R2): what each way out of Set Out Exploring resolves to. */
 describe('WorldMapService.openGate', () => {
@@ -40,6 +40,17 @@ describe('WorldMapService.openGate', () => {
         expect(isRegionVisit(result)).toBe(true);
         expect(isRegionVisit(DUNGEON_REGISTRY[0])).toBe(false);
         expect(isRegionVisit(undefined)).toBe(false);
+    });
+
+    it('a story run from the Story tab resolves as itself, and sets out to no region (R74)', async () => {
+        const pending = service.openGate();
+        closed.next({ kind: 'story-run', runId: 'rascal-chase' });
+        const result = await pending;
+        expect(isStoryRunChoice(result)).toBe(true);
+        expect(isRegionVisit(result)).toBe(false);
+        expect(setOutRegion(result)).toBeNull();
+        expect(isStoryRunChoice(DUNGEON_REGISTRY[0])).toBe(false);
+        expect(isStoryRunChoice(undefined)).toBe(false);
     });
 
     it('close() takes the gate down with no answer; a second ask reuses the open gate', async () => {

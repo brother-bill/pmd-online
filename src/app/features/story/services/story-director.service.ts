@@ -6,6 +6,7 @@ import { StoryStateService } from './story-state.service';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { floorEncounterDef } from '../config/story-floor-encounters.config';
+import { STORY_RUNS, type WaitingStoryRun } from '../config/story-runs.config';
 import type { StoryBeatDef, StoryCampaign, StoryClockGate, StoryClockReading, StoryMoment, StorySnapshot } from '../lib/campaign';
 import { duskKey } from '../lib/story-dusk';
 import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campaign-registry';
@@ -181,6 +182,22 @@ export class StoryDirectorService {
             }
         }
         return null;
+    }
+
+    /**
+     * The story runs whose beat is due right now (R74), in `STORY_RUNS`
+     * order: the Back Lanes after a "later" at the heist, Skyreach Steps at
+     * Night once the climb is due. The square offers each on an entry; the
+     * gate's Story tab and the Team Log list them, so a "later" never leaves
+     * the run out of reach. Read only; never throws (`dueBeat` does not).
+     */
+    async waitingStoryRuns(): Promise<WaitingStoryRun[]> {
+        const out: WaitingStoryRun[] = [];
+        for (const [runId, run] of Object.entries(STORY_RUNS)) {
+            const due = await this.dueBeat(run.beat);
+            if (due) out.push({ runId, campaignId: due.campaignId });
+        }
+        return out;
     }
 
     /**

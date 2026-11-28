@@ -76,6 +76,7 @@ import { ParticleLoaderService } from '../lib/particle/particle-loader.service';
 import { playParticleEvent } from '../lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { provideBadgeSheets } from '../lib/badges/badge-sheets';
+import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
@@ -11811,6 +11812,7 @@ export class DungeonScene extends BaseScene {
         const carried = engine.getAllEnemies().find(e => e.id === id);
         if (carried) {
             carried.isBoss = true;
+            if (carried instanceof EnemyEntity) carried.showNameplate();
             return true;
         }
         const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
@@ -11828,6 +11830,7 @@ export class DungeonScene extends BaseScene {
         stats.hp = stats.maxHp;
         const enemy = new EnemyEntity(id, def.species, sprite.spriteId, { ...tile }, this, new PMDAnimationDriver(this, manager), stats, moves);
         enemy.isBoss = true;
+        enemy.showNameplate();
         if (!engine.addEnemy(enemy)) {
             enemy.destroy();
             return false;
@@ -11845,7 +11848,9 @@ export class DungeonScene extends BaseScene {
      */
     private declareFloorEncounterAnimations(def: FloorEncounterDef): { keeper: readonly string[] } {
         const needs = keeperSceneAnimations(def.scene, def.species);
-        if (getPMDSpriteInfo(def.species).hasSprite) this.declareCutsceneAnimations(needs.stage, 'Floor encounter animation declaration failed');
+        // A species with no sprite stands as the placeholder (owner R7); the
+        // loader skips the names the placeholder does not have.
+        this.declareCutsceneAnimations(needs.stage, 'Floor encounter animation declaration failed');
         if (needs.hero.length) void this.player?.preloadAnimations(needs.hero);
         if (needs.partner.length) void this.floorEncounterPartner()?.preloadAnimations(needs.partner);
         return { keeper: needs.stage.find(need => need.species === def.species)?.animations ?? [] };
@@ -12196,11 +12201,15 @@ export class DungeonScene extends BaseScene {
         await this.cutsceneStage.ensureLoaded([
             { species, animations: CUTSCENE_WALK_ANIMATIONS },
         ]);
-        return this.cutsceneStage.spawn(
+        const actor = await this.cutsceneStage.spawn(
             species,
             { x: tileToWorld(pos.x), y: tileToWorld(pos.y) },
             { variant },
         );
+        // A species with no sprite stands as the placeholder: its name goes
+        // over it (owner R7), and leaves with the body.
+        if (actor) nameplateIfPlaceholder(this, actor.sprite, species);
+        return actor;
     }
 
     /** Switch dungeon: load tiles, rebuild, respawn at new spawn */

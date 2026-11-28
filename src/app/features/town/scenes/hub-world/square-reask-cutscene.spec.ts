@@ -195,7 +195,7 @@ describe('the square re-asks — act2.rascal-chase and act3.chime, staged with t
                     expect(emotes).toEqual([{ species: 'Eevee', glyph: '…' }]);
                     expect(cast[0].walks).toEqual([]);
                     expect(facePlayer).toHaveBeenCalledTimes(1);
-                    expect(keys(said)).toEqual([OFFERS[offer].choiceId, OFFERS[offer].lines.later[0].key]);
+                    expect(keys(said)).toEqual([OFFERS[offer].choiceId, ...OFFERS[offer].lines.later.map(line => line.key)]);
                 }
             });
 

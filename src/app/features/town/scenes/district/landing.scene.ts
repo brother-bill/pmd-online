@@ -24,6 +24,7 @@ import { belowTextureKey } from '../../../../core/scenes/district-kit/district-d
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FishingService } from '../../../fishing/services/fishing.service';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
+import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
@@ -70,6 +71,12 @@ import {
     pondCutsceneAnimations,
 } from '../hub-world/pond-cutscene';
 
+/**
+ * A2-0a, "The sea sound" (`act2.campaign.ts`): the sea is heard here from
+ * that scene on, and never before it ("It was always just… flat").
+ */
+const SEA_SOUND_BEAT = 'act2.sea-sound';
+
 /** A4-4a's beat (`act4.campaign.ts`): its home is this district. */
 const ACT4_FESTIVAL_BEAT = 'act4.festival';
 
@@ -105,6 +112,7 @@ export class LandingScene extends DistrictScene {
     private readonly fishing = inject(FishingService);
     private readonly pond = inject(PondOverlayService);
     private readonly battleSfx = inject(BattleSfxService);
+    private readonly ambience = inject(AmbienceService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly sheetLoader = inject(SheetLoaderService);
     /** A festival bubble's words, for a screen reader (`bubbleOver`). */
@@ -228,6 +236,8 @@ export class LandingScene extends DistrictScene {
         // would trade a visible delay for a ripple.
         void this.createSea();
         void this.createSetDressing();
+        // The sea's sound, once its scene has played (owner R21 point 33).
+        void this.startSeaBed();
         // A festival played today still has its lanterns on the water.
         void this.mountFestivalAfterglow();
         // …and the arrival's story moment, whose one beat here (the pond's
@@ -244,7 +254,7 @@ export class LandingScene extends DistrictScene {
      */
     private async raiseArrivalMoment(): Promise<void> {
         const due = await this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key });
-        if (due && (due.beat.id === 'act2.sea-sound' || due.beat.id === 'act2.saltlight')) {
+        if (due && (due.beat.id === SEA_SOUND_BEAT || due.beat.id === 'act2.saltlight')) {
             await this.playAct2Landing(due);
             return;
         }
@@ -272,7 +282,11 @@ export class LandingScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            const play = due.beat.id === 'act2.sea-sound' ? playSeaSound : playSaltlight;
+            const seaSound = due.beat.id === SEA_SOUND_BEAT;
+            const play = seaSound ? playSeaSound : playSaltlight;
+            // A2-0a opens on "Waves come in, and go out… You can hear them":
+            // the bed swells in with that line and stays for the visit.
+            if (seaSound) this.ambience.play('landing-sea');
             await this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
                 play({ ...this.act2LandingContext(script), playNightTheme: undefined, restoreTheme: undefined }),
             );
@@ -588,6 +602,21 @@ export class LandingScene extends DistrictScene {
     }
 
     /**
+     * The sea's bed (`AmbienceService`, owner R21 point 33), on every visit
+     * from the one where A2-0a played; that scene starts it itself. The
+     * shutdown lets it go.
+     */
+    private async startSeaBed(): Promise<void> {
+        let heard: boolean;
+        try {
+            heard = await this.storyState.hasBeat(SEA_SOUND_BEAT);
+        } catch {
+            return; // an unreadable save keeps the old, quiet Landing
+        }
+        if (heard && this.scene.isActive()) this.ambience.play('landing-sea');
+    }
+
+    /**
      * Has the unlock scene played? NOT the door — the door opens the moment
      * the gate passes, which is exactly when this scene is still due. The
      * beat is the scene's own "already played" guard and it is the beat's
@@ -834,6 +863,7 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.ambience.stop('landing-sea');
         this.sea?.destroy();
         this.sea = undefined;
         this.ambientNpcs?.destroy();
