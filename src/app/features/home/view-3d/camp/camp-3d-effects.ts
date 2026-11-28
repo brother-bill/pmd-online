@@ -208,6 +208,7 @@ export class Camp3dWater {
             meshName: part => `camp-3d-water-${part}`,
             worldPerPx: HOME_3D_WORLD_PER_PX,
             opacity: CAMP_3D.effects.waterOpacity,
+            brightness: CAMP_3D.effects.waterBrightness,
         });
         this.group = this.player.group;
     }

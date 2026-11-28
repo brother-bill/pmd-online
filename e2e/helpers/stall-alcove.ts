@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test';
+import { appendFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { leanInto, requirePlayerPos, walkTo } from './walk';
 import type { Point } from './walk';
@@ -58,6 +59,7 @@ export async function enterStallAlcove(page: Page): Promise<Point> {
     // Only walked when it is needed. A short `walkTo` leg is the one shape of
     // walk a 4fps box cannot do: its bursts are shorter than a frame, and a
     // key that goes down and up between two frames is never seen as down.
+    await page.evaluate(() => (window as any).__pmdTestApi.traceWalkerStart());
     const start = await requirePlayerPos(page, 'the Kecleon stall alcove');
     const onFunnel =
         start.x >= FUNNEL.xMin &&
@@ -66,10 +68,74 @@ export async function enterStallAlcove(page: Page): Promise<Point> {
         start.y <= FUNNEL.yMax;
     if (!onFunnel) await walkTo(page, ALCOVE_APPROACH, 'the road below the Kecleon stall', 24);
     const at = await leanInto(page, ['ArrowUp', 'ArrowLeft'], 'up into the Kecleon stall alcove');
+    const trace: WalkerTraceRow[] = await page.evaluate(() => (window as any).__pmdTestApi.traceWalkerStop());
     const inside =
         at.x >= ALCOVE_X.min && at.x <= ALCOVE_X.max && at.y < ALCOVE_MOUTH_Y;
-    expect(inside, `the walker is inside the stall alcove — parked at (${at.x},${at.y})`).toBe(
+    if (!inside || process.env['PMD_E2E_WALKER_TRACE']) {
+        await test.info().attach('walker-trace.json', { body: JSON.stringify(trace), contentType: 'application/json' });
+        const line = `[stall-alcove] ${inside ? 'inside' : 'OUTSIDE'} ${traceSummary(trace)}`;
+        console.log(line);
+        // A path collects every run's line, passing ones too, which the line
+        // reporter only prints for a failure: a measuring loop reads it.
+        const traceTo = process.env['PMD_E2E_WALKER_TRACE'];
+        if (traceTo?.includes('/')) appendFileSync(traceTo, `${line}\n`);
+    }
+    // Said in the failure, with the walk's per-step trace attached
+    // (`walker-trace.json`, and a summary on the console), because the walk
+    // the sprite shows is only its two ends. The nightly of 2026-11-26 (run
+    // 45897384232) parked the walker at (8,0), the world's corner: the trace
+    // showed the body under its sprite throughout and the collider attached,
+    // and the walker sliding 55px a frame along the fences' bottom edge,
+    // straight past the alcove's 24px mouth, because Arcade zeroed its
+    // upward velocity at the first of a slow frame's many steps
+    // (`HubWorldPlayer.restoreWalledVelocity` is the fix).
+    const collision = inside
+        ? null
+        : await page.evaluate(() => (window as any).__pmdTestApi.walkerCollision());
+    expect(
+        inside,
+        `the walker is inside the stall alcove — parked at (${at.x},${at.y}), ` +
+            `from (${start.x},${start.y}), collision ${JSON.stringify(collision)}`,
+    ).toBe(
         true,
     );
     return at;
+}
+
+/** A row of `__pmdTestApi.traceWalkerStop()` (`walker-trace-hooks.ts`). */
+interface WalkerTraceRow {
+    k: 's' | 'p';
+    f: number;
+    sx: number;
+    sy: number;
+    bx: number;
+    by: number;
+    fw: number;
+    dox: number;
+    ox: number;
+    anim: string;
+    blk: string;
+}
+
+/**
+ * The trace in one line: how many steps, and the first row whose body is
+ * not under its sprite (`bx = sx - 8`, `by = sy` on every frame size) —
+ * the evidence for or against a body that met the walls somewhere else.
+ */
+function traceSummary(trace: readonly WalkerTraceRow[]): string {
+    // Postupdate rows only: a step row is read before Arcade writes the body
+    // back to the sprite, so it is off by that step's own motion.
+    const off = trace.find(r => r.k === 'p' && (Math.abs(r.bx - (r.sx - 8)) > 0.5 || Math.abs(r.by - r.sy) > 0.5));
+    const show = (r: WalkerTraceRow | undefined) => (r ? JSON.stringify(r) : 'none');
+    // The most physics steps one frame took: the regime the walk ran in. A
+    // wall zeroing an axis at the first of many steps is what slid the walker
+    // past the mouth, so a run is only evidence about that if this is high.
+    let steps = 0;
+    let maxSteps = 0;
+    for (const r of trace) {
+        if (r.k === 's') maxSteps = Math.max(maxSteps, ++steps);
+        else steps = 0;
+    }
+    return `rows ${trace.length} · max steps in a frame ${maxSteps} · first ${show(trace[0])} · ` +
+        `first body off its sprite ${show(off)} · last ${show(trace.at(-1))}`;
 }

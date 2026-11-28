@@ -894,6 +894,54 @@ describe('Home3dScene — the leader runs and sits as 2D shows it (doc 77 §6)',
         }
     });
 
+    it('holds every actor\'s sprite at one whole size as it walks the room\'s depth, and lifts a head mark to the drawn head (owner 2026-11-27)', async () => {
+        let row = 0.5;
+        const h = await harness({ ...ROOM, placed: [] }, () => ({
+            roomId: 'main',
+            leader: { ...body, y: row * CELL_PX, running: false, sitting: false },
+            // A ghost standing still by the back wall, and a resident by the front.
+            ghosts: [{ ...body, id: 'mate', y: 0.5 * CELL_PX, moving: false }],
+            residents: [{ ...body, id: 'pal', y: (ROOM.h - 0.5) * CELL_PX, moving: false }],
+            prompt: null,
+        }), startPose);
+        try {
+            const scene = h.internals as unknown as Home3dScene;
+            scene.resize(1280, 720, 1);
+            h.tick(1000);
+            await settle();
+            const viewScale = () => (scene as unknown as { steady: { pxPerTexel: number } }).steady.pxPerTexel;
+            // The drawing buffer's height: what the sprite's whole pixels are counted in.
+            const bufferHeight = (scene as unknown as { stage: { viewport: THREE.Vector2 } }).stage.viewport.y;
+            const sizes = new Set<number>();
+            const lifts: number[] = [];
+            const ownSizes = new Set<number>();
+            const fov = THREE.MathUtils.degToRad(h.internals.camera.fov);
+            for (row = 0.5; row <= ROOM.h - 0.5; row += 0.25) {
+                h.tick(1000 + row * 400);
+                for (const id of ['leader', 'peer:mate', 'roster:pal']) sizes.add(h.billboard(id).pxPerTexel);
+                const z = (row - ROOM.h / 2) * HOME_3D.cellWorld;
+                lifts.push(scene.actorLift(0, z, HOME_3D.chatHeadWorld));
+                // What the leader was drawn at before: its own distance, rounded.
+                const own = h.internals.camera.position.distanceTo(new THREE.Vector3(0, 0, z));
+                ownSizes.add(Math.max(1, Math.round(HOME_3D.worldPerTexel / (2 * own * Math.tan(fov / 2)) * bufferHeight)));
+                // The mark is where 28 texels of the DRAWN sprite reach: lift over the world a screen px spans there.
+                const worldPerPx = (2 * own * Math.tan(fov / 2)) / bufferHeight;
+                expect(lifts.at(-1)! / worldPerPx).toBeCloseTo(28 * h.billboard('leader').pxPerTexel, 6);
+            }
+            // One size for the walk, the same for all three, a whole number of px a texel.
+            expect(sizes.size).toBe(1);
+            expect(Number.isInteger([...sizes][0])).toBe(true);
+            expect([...sizes][0]).toBeGreaterThan(1);
+            expect([...sizes][0]).toBe(viewScale());
+            // By its own distance the same walk went through several sizes.
+            expect(ownSizes.size).toBeGreaterThan(1);
+            // The head mark hangs higher over feet by the back wall than by the front: the body is drawn bigger than perspective there.
+            for (let i = 1; i < lifts.length; i++) expect(lifts[i]).toBeLessThan(lifts[i - 1]);
+        } finally {
+            h.dispose();
+        }
+    });
+
     it('seats the leader facing down on Idle, drawn over the seat model standing on its cell from every azimuth stop', async () => {
         const chair: PlacedItem = { instanceId: 'chair-1', furnitureId: 'stump_chair', x: 3, y: 3, rot: 0, layer: 'object' };
         let pose = startPose();

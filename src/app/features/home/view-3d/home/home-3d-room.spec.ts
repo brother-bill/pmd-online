@@ -5,7 +5,7 @@ import type { Home3dArt } from './home-3d-art';
 import { HOME_3D_WORLD_PER_PX, home3dPieces, home3dShell, home3dYardShell } from './home-3d-layout';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { WATERING } from '../../lib/watering';
+import { WATERING, wateredSparkleAt, wateredSparklePhaseMs } from '../../lib/watering';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
@@ -175,6 +175,12 @@ describe('an indoor bed watered today (owner #4607)', () => {
         await tick();
         room.garden.step(250);
         expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
+        // The camp's and the 2D bed's own twinkle (`wateredSparkleAt`), never brighter than its quiet peak.
+        expect(room.garden.sparkleAlphas()).toEqual([Math.fround(wateredSparkleAt(250 + wateredSparklePhaseMs('wet')).alpha)]);
+        for (let ms = 0; ms < 6000; ms += 1000 / 30) {
+            room.garden.step(ms);
+            expect(room.garden.sparkleAlphas()[0]).toBeLessThanOrEqual(WATERING.sparklePeakAlpha);
+        }
         expect(room.group.getObjectByName('camp-3d-sparkle')?.visible).toBe(true);
         // The day rolls: dry soil and no sparkle.
         room.syncGarden(layout, '2026-11-23');

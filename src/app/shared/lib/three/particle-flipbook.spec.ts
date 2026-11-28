@@ -129,12 +129,51 @@ describe('ParticleFlipbook — a 2D particle sheet as camera-facing frames in on
         book.dispose();
     });
 
+    it('draws a spot at full share without an envelope', () => {
+        const book = flipbook();
+        book.setSpots([{ x: 0, y: 0, z: 0, startedMs: 0 }, { x: 1, y: 0, z: 0, startedMs: 0 }]);
+        book.step(FRAME_MS * 2);
+        expect(book.drawnAlphas()).toEqual([1, 1]);
+        expect(book.mesh.material.uniforms['uBrightness']!.value).toBe(1);
+        book.dispose();
+    });
+
+    it('with an envelope, reads each spot\'s frame and opacity from it and keeps a spot at alpha 0 listed', () => {
+        const seen: number[] = [];
+        const book = new ParticleFlipbook(PETALS, new THREE.Texture(), {
+            name: 'enveloped', worldPerPx: 1, loop: true, fps: 5, brightness: 0.8,
+            envelope: (elapsedMs, frames) => {
+                seen.push(elapsedMs);
+                expect(frames).toBe(8);
+                return elapsedMs < 100 ? { frame: 0, alpha: 0 } : { frame: 99, alpha: elapsedMs / 400 };
+            },
+        });
+        book.setSpots([
+            { x: 0, y: 0, z: 0, startedMs: 0 },
+            { x: 1, y: 0, z: 0, startedMs: 150 },
+            { x: 2, y: 0, z: 0, startedMs: 500 },
+        ]);
+        book.step(200);
+        // The third has not started. The second rests at alpha 0 and still counts. A frame past the row is held to its last.
+        expect(seen).toEqual([200, 50]);
+        expect(book.playing).toBe(2);
+        expect(book.drawnFrames()).toEqual([7, 0]);
+        expect(book.drawnAlphas()).toEqual([0.5, 0]);
+        expect(book.mesh.material.uniforms['uBrightness']!.value).toBe(0.8);
+        // An opacity past 1 is held to the layer's own.
+        book.step(900);
+        expect(book.drawnAlphas()).toEqual([1, 1, 1]);
+        book.dispose();
+    });
+
     it('grows its instance list when more spots play than it was built for', () => {
         const book = flipbook();
         book.setSpots(Array.from({ length: 12 }, (_, i) => ({ x: i, y: 0, z: 0, startedMs: 0 })));
         book.step(0);
         expect(book.playing).toBe(12);
         expect(book.mesh.geometry.getAttribute('aCentre').getX(11)).toBe(11);
+        expect(book.mesh.geometry.getAttribute('aAlpha').count).toBeGreaterThanOrEqual(12);
+        expect(book.drawnAlphas()).toEqual(Array.from({ length: 12 }, () => 1));
         book.dispose();
     });
 

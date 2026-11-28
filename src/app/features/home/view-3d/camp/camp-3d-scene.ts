@@ -25,6 +25,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
+import { ActorSteadyScale } from '../../../../shared/lib/three/pmd-actor-scale';
 import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
@@ -385,6 +386,8 @@ export class Camp3dScene {
     }>();
     /** Scratch for `plotToCanvas`. */
     private readonly projected = new THREE.Vector3();
+    /** The one size every actor's sprite is drawn at this draw, whatever its depth (`HOME_3D.actorSteadySize`). */
+    private readonly steady = new ActorSteadyScale(HOME_3D.actorSteadySize);
     /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the props. */
     private readonly rocks = new Map<string, number>();
     /**
@@ -790,6 +793,18 @@ export class Camp3dScene {
         const at = this.projected.set(ground.x, ground.y + lift, ground.z).project(this.camera);
         if (!(at.z > -1 && at.z < 1)) return null;
         return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
+    }
+
+    /**
+     * A height over an actor's feet at a plot-world px (a chat line's, a
+     * story glyph's: `CAMP_3D.chatHeadWorld`), as high as the body is DRAWN
+     * there: the actors hold one size whatever their depth
+     * (`ActorSteadyScale`), so a head far behind the pivot is higher over
+     * its feet than perspective puts it, and one in front lower.
+     */
+    actorLift(px: number, py: number, lift: number): number {
+        const feet = this.field.toWorld(px, py);
+        return lift * this.steady.worldScaleAt(this.camera.position.distanceTo(this.projected.set(feet.x, feet.y, feet.z)));
     }
 
     /**
@@ -1200,6 +1215,11 @@ export class Camp3dScene {
         await this.props.settled();
     }
 
+    /** Resolves once the house has its model's answer (`Camp3dProps.houseSettled`). Never rejects. */
+    houseSettled(): Promise<void> {
+        return this.props.houseSettled();
+    }
+
     /**
      * The biome's light column on its point of the camp: its foot on the
      * water of the pool it stands in, or on the ground; that pool's surface
@@ -1307,7 +1327,9 @@ export class Camp3dScene {
         const texture = (art: ParticleFlipbookSheet) => this.textures.image(particleSheetPath(art));
         const dig = new chunk.Camp3dDigOutline(this.field);
         const water = new chunk.Camp3dWater(this.field, { sheet, texture });
-        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y) });
+        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y),
+            liftScale: feet => this.steady.worldScaleAt(this.camera.position.distanceTo(this.projected.set(feet.x, feet.y, feet.z))),
+        });
         this.scene.add(dig.mesh, water.group, emotes.group);
         this.walkEffects = { dig, water, emotes };
         return this.walkEffects;
@@ -1529,6 +1551,9 @@ export class Camp3dScene {
             lights: this.lights,
             // Sorted upright, so the house behind the doorstep never cuts a tall Pokémon's head (owner 2026-11-21).
             upright: PMD_BILLBOARD_SET_FRONT,
+            // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
+            scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
+            scaleHysteresisPx: this.steady.hysteresisPx,
         });
     };
 
@@ -1582,6 +1607,8 @@ export class Camp3dScene {
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
+        // The actors' one size this draw, off the lens as it now stands from its pivot.
+        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.viewport.y);
         this.look.follow(this.pivot, this.camera);
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);

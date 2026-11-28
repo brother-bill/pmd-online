@@ -52,6 +52,7 @@ export class FakeCamp3dScene {
     readonly stageCamera = new StageSetCamera({ reducedMotion: true });
     readonly start: Mock<() => void> = vi.fn();
     readonly propsSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
+    readonly houseSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
@@ -69,6 +70,8 @@ export class FakeCamp3dScene {
     }));
     /** Where a plot px lands on the canvas: x as is, y lifted by 100 px a world unit. */
     readonly plotToCanvas = vi.fn((px: number, py: number, lift: number) => ({ x: px + 0.4, y: py - lift * 100 }));
+    /** A head's height as the scene draws its actors (`Camp3dScene.actorLift`): this fake draws them true to size. */
+    readonly actorLift = vi.fn((_px: number, _py: number, lift: number) => lift);
     /** The walk's click (`Camp3dScene.walkPick`): the client point itself as plot px, nothing hit. */
     readonly walkPick = vi.fn((_rect: Home3dViewRect, x: number, y: number): { point: { x: number; y: number }; piece: string | null } | null => ({ point: { x, y }, piece: null }));
     /** The held right button's ground (`Camp3dScene.groundAt`): the client point itself as plot px. */

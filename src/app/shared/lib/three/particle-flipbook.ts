@@ -57,6 +57,29 @@ export interface ParticleFlipbookOptions {
     readonly fps?: number;
     /** The row to play, by direction. Default `down`, else row 0. */
     readonly direction?: string;
+    /**
+     * Multiplies the sheet's colors, under the tint. Default 1. A sheet is
+     * display art: its whites are 1.0, and through a post chain a full 1.0
+     * clears the bloom threshold and blooms as a lamp does. A view that
+     * wants its sheet to stay a drawing holds it under the threshold here
+     * (the camp's watering splash, `CAMP_3D.effects.waterBrightness`).
+     */
+    readonly brightness?: number;
+    /**
+     * A spot's own look in place of the plain frame clock: which frame it
+     * shows `elapsedMs` after it started, and how much of the layer's
+     * opacity it takes (a watered bed's twinkle, `wateredSparkleAt`). An
+     * alpha of 0 draws nothing, and the spot still counts as playing.
+     * `fps` and `loop` are not read with it.
+     */
+    readonly envelope?: (elapsedMs: number, frames: number) => ParticleFlipbookLook;
+}
+
+/** One spot's look at one moment (`ParticleFlipbookOptions.envelope`). */
+export interface ParticleFlipbookLook {
+    readonly frame: number;
+    /** 0 to 1 of the layer's opacity. */
+    readonly alpha: number;
 }
 
 /** One spot: where the quad's centre is, in the mesh's space, and when it started (the view's frame clock, ms). */
@@ -101,11 +124,14 @@ export function particleFlipbookRow(sheet: ParticleFlipbookSheet, direction = 'd
 const VERTEX = /* glsl */ `
 attribute vec3 aCentre;
 attribute float aFrame;
+attribute float aAlpha;
 uniform vec2 uSize;
 uniform vec2 uGrid;
 uniform float uRow;
 varying vec2 vUv;
+varying float vAlpha;
 void main() {
+    vAlpha = aAlpha;
     vec4 view = modelViewMatrix * vec4(aCentre, 1.0);
     view.xy += position.xy * uSize;
     gl_Position = projectionMatrix * view;
@@ -118,12 +144,14 @@ const FRAGMENT = /* glsl */ `
 uniform sampler2D uMap;
 uniform vec3 uTint;
 uniform float uOpacity;
+uniform float uBrightness;
 varying vec2 vUv;
+varying float vAlpha;
 void main() {
     vec4 c = texture2D(uMap, vUv);
-    float a = c.a * uOpacity;
+    float a = c.a * uOpacity * vAlpha;
     if (a < 0.01) discard;
-    gl_FragColor = vec4(c.rgb * uTint, a);
+    gl_FragColor = vec4(c.rgb * uTint * uBrightness, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }
@@ -138,6 +166,7 @@ export class ParticleFlipbook {
     private spots: readonly ParticleFlipbookSpot[] = [];
     private centres: THREE.InstancedBufferAttribute;
     private frameOf: THREE.InstancedBufferAttribute;
+    private alphaOf: THREE.InstancedBufferAttribute;
     private disposed = false;
 
     constructor(
@@ -153,8 +182,10 @@ export class ParticleFlipbook {
         this.geometry.setAttribute('uv', quad.getAttribute('uv'));
         this.centres = this.instanceAttribute(1, 3);
         this.frameOf = this.instanceAttribute(1, 1);
+        this.alphaOf = this.instanceAttribute(1, 1);
         this.geometry.setAttribute('aCentre', this.centres);
         this.geometry.setAttribute('aFrame', this.frameOf);
+        this.geometry.setAttribute('aAlpha', this.alphaOf);
         this.geometry.instanceCount = 0;
         this.material = new THREE.ShaderMaterial({
             uniforms: {
@@ -164,6 +195,7 @@ export class ParticleFlipbook {
                 uRow: { value: particleFlipbookRow(sheet, options.direction) },
                 uTint: { value: new THREE.Color(0xffffff) },
                 uOpacity: { value: options.opacity ?? 1 },
+                uBrightness: { value: options.brightness ?? 1 },
                 // The stage's time-of-day grade, which its tone mapping chunk applies (`stage-grade.ts`).
                 ...stageGradeUniforms(),
             },
@@ -196,8 +228,10 @@ export class ParticleFlipbook {
         if (spots.length > this.centres.count) {
             this.centres = this.instanceAttribute(spots.length, 3);
             this.frameOf = this.instanceAttribute(spots.length, 1);
+            this.alphaOf = this.instanceAttribute(spots.length, 1);
             this.geometry.setAttribute('aCentre', this.centres);
             this.geometry.setAttribute('aFrame', this.frameOf);
+            this.geometry.setAttribute('aAlpha', this.alphaOf);
         }
     }
 
@@ -209,16 +243,29 @@ export class ParticleFlipbook {
     step(nowMs: number): boolean {
         if (this.disposed) return false;
         let count = 0;
+        const { envelope } = this.options;
         for (const spot of this.spots) {
-            const frame = particleFlipbookFrame(nowMs - spot.startedMs, this.frames, this.options.loop, this.fps);
-            if (frame < 0) continue;
+            const elapsedMs = nowMs - spot.startedMs;
+            let frame: number;
+            let alpha = 1;
+            if (envelope) {
+                if (!(elapsedMs >= 0)) continue;
+                const look = envelope(elapsedMs, this.frames);
+                frame = Math.min(this.frames - 1, Math.max(0, Math.floor(look.frame)));
+                alpha = Math.min(1, Math.max(0, look.alpha));
+            } else {
+                frame = particleFlipbookFrame(elapsedMs, this.frames, this.options.loop, this.fps);
+                if (frame < 0) continue;
+            }
             this.centres.setXYZ(count, spot.x, spot.y, spot.z);
             this.frameOf.setX(count, frame);
+            this.alphaOf.setX(count, alpha);
             count++;
         }
         if (count > 0) {
             this.centres.needsUpdate = true;
             this.frameOf.needsUpdate = true;
+            this.alphaOf.needsUpdate = true;
         }
         this.geometry.instanceCount = count;
         this.mesh.visible = count > 0;
@@ -228,6 +275,11 @@ export class ParticleFlipbook {
     /** The frame each drawn spot shows, in draw order: for a spec and the probe. */
     drawnFrames(): number[] {
         return Array.from({ length: this.geometry.instanceCount }, (_, i) => this.frameOf.getX(i));
+    }
+
+    /** The share of the layer's opacity each drawn spot takes, in draw order (1 without an envelope): for a spec and the probe. */
+    drawnAlphas(): number[] {
+        return Array.from({ length: this.geometry.instanceCount }, (_, i) => this.alphaOf.getX(i));
     }
 
     /** Frees the geometry and the material; the texture is its loader's. */

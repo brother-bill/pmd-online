@@ -942,7 +942,9 @@ export class Camp3dViewComponent implements OnInit {
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.
-            this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
+            // The yard waits within the limit; the house is waited for whatever it
+            // takes, as a curtain lifting before it shows a camp with no house.
+            this.walk.holdFirstFrame(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs, scene.houseSettled());
         }
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
@@ -1164,7 +1166,7 @@ export class Camp3dViewComponent implements OnInit {
         } else {
             // Whole px: a camera easing to rest moves the point by fractions
             // of one for many frames, and each would be a change-detection pass.
-            const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
+            const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, scene.actorLift(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld), width, height);
             const chipX = Math.round(at.x);
             const chipY = Math.round(promptChipFootY(at.y, head?.y ?? null));
             const chip = this.promptChip();
@@ -1173,7 +1175,7 @@ export class Camp3dViewComponent implements OnInit {
         const chips: ChatChip[] = [];
         for (const line of frame.chat) {
             const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
-            const spot = body ? scene.plotToCanvas(body.x, body.y, CAMP_3D.chatHeadWorld, width, height) : null;
+            const spot = body ? scene.plotToCanvas(body.x, body.y, scene.actorLift(body.x, body.y, CAMP_3D.chatHeadWorld), width, height) : null;
             if (!spot) continue;
             const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
             chips.push({
@@ -1197,7 +1199,7 @@ export class Camp3dViewComponent implements OnInit {
     private updateEmoteChips(scene: Camp3dScene, frame: PlotFrame, width: number, height: number): void {
         const chips: EmoteChip[] = [];
         for (const emote of frame.emotes ?? []) {
-            const at = scene.plotToCanvas(emote.x, emote.y, CAMP_3D.chatHeadWorld, width, height);
+            const at = scene.plotToCanvas(emote.x, emote.y, scene.actorLift(emote.x, emote.y, CAMP_3D.chatHeadWorld), width, height);
             if (at) chips.push({ glyph: emote.glyph, color: emote.color, x: Math.round(at.x), y: Math.round(at.y) });
         }
         const current = this.emoteChips();

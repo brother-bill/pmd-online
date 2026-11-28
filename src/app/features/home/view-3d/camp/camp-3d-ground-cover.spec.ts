@@ -575,7 +575,7 @@ describe('the ground cover\'s shader', () => {
         const between = (source: string, from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
         // Both faces lit by the plant's own normal, and the sun through it, as a blade.
         expect(between(shader.fragmentShader, 'float faceDirection', 'vec3 nonPerturbedNormal')).toBe(between(blades.fragmentShader, 'float faceDirection', 'vec3 nonPerturbedNormal'));
-        expect(shader.fragmentShader.split('vCoverUp').join('vBlade.y').includes(between(blades.fragmentShader, '#include <lights_fragment_end>', '#endif'))).toBe(true);
+        expect(shader.fragmentShader.split('clamp(vCoverUp, 0.0, 1.0)').join('bgUv.y').includes(between(blades.fragmentShader, '#include <lights_fragment_end>', '#endif'))).toBe(true);
         // The blades' distance fade, by the same numbers.
         expect(shader.vertexShader).toContain(`vCoverFade = smoothstep(${CAMP_3D.blades.fade.from.toFixed(4)}, ${CAMP_3D.blades.fade.to.toFixed(4)}, length(gcEye) - distance(uFocus, cameraPosition));`);
         expect(shader.fragmentShader).toContain('diffuseColor.rgb *= mix(gcC, vCoverGround, vCoverFade);');

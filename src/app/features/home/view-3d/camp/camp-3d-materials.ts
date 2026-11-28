@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
+import { guardVertexColor } from '../../../../shared/lib/three/varying-domain';
 
 /**
  * The foliage's materials (ticket #3338): Lambert with vertex colour, plus
@@ -218,6 +219,9 @@ export function stylize<M extends THREE.MeshLambertMaterial>(material: M, unifor
         shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>\n${FADE_FRAGMENT_PARS}${rim > 0 ? RIM_PARS : ''}`)
             .replace('#include <clipping_planes_fragment>', fadeFragment());
+        // A card the wind turns edge-on is a sliver under the post chain's MSAA: its vertex
+        // color, read past its vertices there, lit one sample many times over (`varying-domain.ts`).
+        shader.fragmentShader = guardVertexColor(shader.fragmentShader);
         if (rim > 0) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM_FRAGMENT);
     };
     material.customProgramCacheKey = () => `camp-foliage-${options.key}-${options.amp}-${rim}${field ? '-field' : ''}`;

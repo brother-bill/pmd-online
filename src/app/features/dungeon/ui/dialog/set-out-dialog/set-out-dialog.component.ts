@@ -115,6 +115,7 @@ import {
 import { GateThumbComponent } from './gate-thumb.component';
 import { readGateNoticesOnly, writeGateNoticesOnly } from './gate-prefs';
 import { SetOutFooterComponent } from './footer/set-out-footer.component';
+import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -129,32 +130,8 @@ export interface SetOutVisit {
 /** What the gate closes with: a place (or the Pit/Raid sentinel), a visit, or nothing. */
 export type SetOutResult = DungeonDef | SetOutVisit;
 
-/** The pane's layout, from its own width in zoomed px (doc 69 §7 "Gate breakpoints"). */
-export type SetOutLayout = 'wide' | 'narrow';
-
 /** List or Map: the two views of the one gate (doc 69 §9, decided 2026-11-03). */
 export type SetOutView = 'list' | 'map';
-
-/**
- * The breakpoint, in the pane's own CSS px (zoomed: a 1080p screen gives
- * the pane about 614 of them, a 1440p one about 710). ≥ 560 is the rail on
- * the left with the list and the detail beside it, which the owner's 1440p
- * monitor must get (playtest 2026-11-03); below it, a phone: the rail as a
- * strip over the list, and the detail as its own page.
- */
-export function setOutLayoutFor(width: number): SetOutLayout {
-    return width >= 560 ? 'wide' : 'narrow';
-}
-
-/**
- * A short pane, in its own CSS px: a 1080p screen gives the gate about 330
- * of them and a phone held sideways under 300, the owner's 1440p about 380.
- * Short, the footer folds to one line so the list keeps its rows (owner:
- * "several places" at 1080p, not four).
- */
-export function setOutShortFor(height: number): boolean {
-    return height < 350;
-}
 
 /** The pad button that is Play Together (doc 69 §6.2 "Gate"). */
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';

@@ -8,6 +8,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
+import { CAMP_3D_WATER } from '../../config/camp-3d-water.config';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { FIRE_COLOURS } from './camp-3d-flame';
 import { createCampPost, type CampMist } from './camp-3d-post';
 
 /**
@@ -61,6 +64,35 @@ describe('createCampPost', () => {
         const { post, gtao, bloom } = await build();
         expect(gtao.blendIntensity).toBe(CAMP_3D.post.ambientOcclusion.blend);
         expect([bloom.strength, bloom.radius, bloom.threshold]).toEqual([0.42, 0.55, 0.92]);
+        post.dispose();
+    });
+
+    it('caps what one texel hands the bloom over every highlight the camp and the room draw on purpose, a few thresholds up', async () => {
+        const { maxLuminance, threshold } = CAMP_3D.post.bloom;
+        const times = Object.values(CAMP_3D.look.times);
+        const sun = Math.max(...times.map(row => row.sunIntensity));
+        const fill = Math.max(...times.map(row => row.hemiIntensity));
+        const { sunPath } = CAMP_3D_WATER;
+        const { glow } = CAMP_3D.look.sky;
+        const bright = {
+            // The water's own color (under 1) plus the sun path, broad and sharp, of the key over 3 (`camp-3d-water.ts`).
+            glitter: 1 + (sun / 3) * (sunPath.broad + sunPath.sharp),
+            // The horizon (under 1) plus both lobes of the glow round the sun (`camp-3d-sky-glsl.ts`).
+            sky: 1 + glow.soft + glow.sharp,
+            // A white Lambert surface facing the key, under the whole fill.
+            surface: (sun + fill) / Math.PI,
+            ember: Math.max(...FIRE_COLOURS.ember) * FIRE_COLOURS.emberGain,
+            flame: Math.max(...FIRE_COLOURS.root) * FIRE_COLOURS.flameGain,
+            // The room's white wall in its key, under its whole fill (`HOME_3D.lighting`).
+            room: Math.max(...[HOME_3D.lighting.indoor, HOME_3D.lighting.outdoor].map(row => (row.keyIntensity + row.fillIntensity) / Math.PI)),
+        };
+        expect(Math.max(...Object.values(bright))).toBeCloseTo(2.46, 1);
+        for (const [name, value] of Object.entries(bright)) expect(value, name).toBeLessThan(maxLuminance);
+        expect(maxLuminance / threshold).toBeGreaterThan(2);
+        expect(maxLuminance / threshold).toBeLessThan(6);
+        expect(HOME_3D.post.bloom.maxLuminance).toBe(maxLuminance);
+        const { post, bloom } = await build();
+        expect(bloom.materialHighPassFilter.uniforms['pmdBloomMax'].value).toBe(maxLuminance);
         post.dispose();
     });
 

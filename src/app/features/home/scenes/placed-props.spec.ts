@@ -4,7 +4,7 @@ import { drawPlacedItem } from './placed-props';
 import type { PlacedPropOptions, SparkleArt } from './placed-props';
 import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { FlowerState } from '../../../shared/lib/garden/garden';
-import { WATERING, wateredSparkleFrame } from '../lib/watering';
+import { WATERED_SPARKLE_PERIOD_MS, WATERING, wateredSparkleAt, wateredSparklePhaseMs } from '../lib/watering';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 describe('bed floor and front composition', () => {
@@ -53,19 +53,32 @@ describe('bed floor and front composition', () => {
     });
 });
 
-describe('a watered bed (owner #4607): wet soil always, a sparkle unless motion is reduced', () => {
+describe('a watered bed (owner #4607): wet soil always, a twinkling sparkle unless motion is reduced', () => {
     const DAY = '2026-11-22';
-    const SPARKLE: SparkleArt = { texture: 'Screen_Sparkle_RSE.None', frame: 'Screen_Sparkle_RSE.None_000_000.png', anim: 'particle:Screen_Sparkle_RSE.None:down', frames: 4 };
-    interface Drawn { kind: string; args: unknown[]; name?: string; depth?: number; size?: number[]; play?: unknown }
-    function fakeScene(): { scene: Phaser.Scene; drawn: Drawn[] } {
+    const SPARKLE: SparkleArt = {
+        texture: 'Screen_Sparkle_RSE.None',
+        frames: [0, 1, 2, 3].map(frame => `Screen_Sparkle_RSE.None_000_00${frame}.png`),
+    };
+    interface Drawn {
+        kind: string; args: unknown[]; name?: string; depth?: number; size?: number[]; play?: unknown;
+        alpha?: number; frame?: string; destroy?: () => void;
+    }
+    interface Counter { config: { duration: number; repeat: number; to: number; onUpdate: (tween: { getValue: () => number }) => void }; removed: boolean }
+    function fakeScene(): { scene: Phaser.Scene; drawn: Drawn[]; counters: Counter[] } {
         const drawn: Drawn[] = [];
+        const counters: Counter[] = [];
         const object = (kind: string) => (...args: unknown[]) => {
             const record: Drawn = { kind, args };
             drawn.push(record);
-            const self: Record<string, unknown> = {};
+            const self: Record<string, unknown> = { active: true };
+            const gone: (() => void)[] = [];
+            record.destroy = () => { self['active'] = false; for (const listener of gone.splice(0)) listener(); };
             Object.assign(self, {
-                setOrigin: () => self, setTint: () => self, setAlpha: () => self, setStrokeStyle: () => self,
+                setOrigin: () => self, setTint: () => self, setStrokeStyle: () => self,
                 setBlendMode: () => self, setFlipX: () => self,
+                setAlpha: (alpha: number) => { record.alpha = alpha; return self; },
+                setFrame: (frame: string) => { record.frame = frame; return self; },
+                once: (event: string, listener: () => void) => { if (event === 'destroy') gone.push(listener); return self; },
                 setDisplaySize: (...size: number[]) => { record.size = size; return self; },
                 setDepth: (depth: number) => { record.depth = depth; return self; },
                 setName: (name: string) => { record.name = name; return self; },
@@ -77,8 +90,15 @@ describe('a watered bed (owner #4607): wet soil always, a sparkle unless motion 
         const scene = {
             textures: { exists: () => true, get: () => texture },
             add: { image: object('image'), star: object('star'), ellipse: object('ellipse'), sprite: object('sprite') },
+            tweens: {
+                addCounter: (config: Counter['config']) => {
+                    const counter: Counter = { config, removed: false };
+                    counters.push(counter);
+                    return { remove: () => { counter.removed = true; } };
+                },
+            },
         } as unknown as Phaser.Scene;
-        return { scene, drawn };
+        return { scene, drawn, counters };
     }
     function options(scene: Phaser.Scene, reducedMotion: boolean): PlacedPropOptions {
         return {
@@ -92,8 +112,8 @@ describe('a watered bed (owner #4607): wet soil always, a sparkle unless motion 
         state: { genes: '111', stage, birthDay: DAY, wateredDay },
     });
 
-    it.each(['seed', 'sprout', 'bloom'] as const)('a watered %s draws garden-damp under the plant and a looping garden-sparkle over it', stage => {
-        const { scene, drawn } = fakeScene();
+    it.each(['seed', 'sprout', 'bloom'] as const)('a watered %s draws garden-damp under the plant and a twinkling garden-sparkle over it', stage => {
+        const { scene, drawn, counters } = fakeScene();
         drawPlacedItem(bed(stage, DAY), options(scene, false));
         const plant = drawn.find(entry => entry.kind === 'image')!;
         const soil = drawn.filter(entry => entry.name === 'garden-damp');
@@ -106,7 +126,10 @@ describe('a watered bed (owner #4607): wet soil always, a sparkle unless motion 
         expect(sparkle[0].kind).toBe('sprite');
         expect(sparkle[0].args[2]).toBe(SPARKLE.texture);
         expect(sparkle[0].depth!).toBeGreaterThan(plant.depth!);
-        expect(sparkle[0].play).toMatchObject({ key: SPARKLE.anim, repeat: -1, frameRate: WATERING.sparkleFps });
+        // Never the sheet's own combat loop: one endless counter over the twinkle's period drives it.
+        expect(sparkle[0].play).toBeUndefined();
+        expect(counters).toHaveLength(1);
+        expect(counters[0].config).toMatchObject({ to: WATERED_SPARKLE_PERIOD_MS, duration: WATERED_SPARKLE_PERIOD_MS, repeat: -1 });
         // The radiant star is a different, still shape, and only on a radiant flower.
         expect(drawn.some(entry => entry.name === 'garden-radiant')).toBe(false);
     });
@@ -128,15 +151,57 @@ describe('a watered bed (owner #4607): wet soil always, a sparkle unless motion 
         expect(noArt.drawn.some(entry => entry.name === 'garden-sparkle')).toBe(false);
     });
 
-    it('starts each bed\'s sparkle out of step by its id', () => {
-        const frames = new Set<number>();
-        for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
-            const { scene, drawn } = fakeScene();
-            drawPlacedItem({ ...bed('bloom', DAY), instanceId: id }, options(scene, false));
-            const play = drawn.find(entry => entry.name === 'garden-sparkle')!.play as { startFrame: number };
-            expect(play.startFrame).toBe(wateredSparkleFrame(id, SPARKLE.frames));
-            frames.add(play.startFrame);
+    it('draws the shared envelope every frame: it eases in, fades, rests at alpha 0, and never cuts or passes the peak', () => {
+        const { scene, drawn, counters } = fakeScene();
+        const item = bed('bloom', DAY);
+        drawPlacedItem(item, options(scene, false));
+        const sparkle = drawn.find(entry => entry.name === 'garden-sparkle')!;
+        const phase = wateredSparklePhaseMs(item.instanceId);
+        expect(sparkle.alpha).toBe(wateredSparkleAt(phase).alpha);
+        expect(sparkle.args[3]).toBe(SPARKLE.frames[wateredSparkleAt(phase).frame]);
+        let last = sparkle.alpha!;
+        let peak = 0;
+        let rested = 0;
+        // A 60 fps walk through two periods.
+        for (let ms = 0; ms <= WATERED_SPARKLE_PERIOD_MS * 2; ms += 1000 / 60) {
+            counters[0].config.onUpdate({ getValue: () => ms % WATERED_SPARKLE_PERIOD_MS });
+            const look = wateredSparkleAt(phase + (ms % WATERED_SPARKLE_PERIOD_MS));
+            expect(sparkle.alpha).toBe(look.alpha);
+            if (look.alpha > 0) expect(sparkle.frame ?? sparkle.args[3]).toBe(SPARKLE.frames[look.frame]);
+            // No frame of it is a cut: a 60 fps step moves the opacity by a few hundredths at most.
+            expect(Math.abs(sparkle.alpha! - last)).toBeLessThan(0.06);
+            last = sparkle.alpha!;
+            peak = Math.max(peak, last);
+            if (last === 0) rested++;
         }
-        expect(frames.size).toBeGreaterThan(1);
+        expect(peak).toBeLessThanOrEqual(WATERING.sparklePeakAlpha);
+        expect(peak).toBeGreaterThan(WATERING.sparklePeakAlpha * 0.95);
+        expect(rested).toBeGreaterThan(60);
+    });
+
+    it('stops its counter with the sprite, and a destroyed sprite is never written', () => {
+        const { scene, drawn, counters } = fakeScene();
+        drawPlacedItem(bed('bloom', DAY), options(scene, false));
+        const sparkle = drawn.find(entry => entry.name === 'garden-sparkle')!;
+        sparkle.destroy!();
+        expect(counters[0].removed).toBe(true);
+        const before = sparkle.alpha;
+        counters[0].config.onUpdate({ getValue: () => 400 });
+        expect(sparkle.alpha).toBe(before);
+    });
+
+    it('starts each bed\'s sparkle out of step by its id', () => {
+        const phases = new Set<number>();
+        for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+            const { scene, drawn, counters } = fakeScene();
+            drawPlacedItem({ ...bed('bloom', DAY), instanceId: id }, options(scene, false));
+            const sparkle = drawn.find(entry => entry.name === 'garden-sparkle')!;
+            const phase = wateredSparklePhaseMs(id);
+            // The same moment of the scene's clock is a different moment of each bed's twinkle.
+            counters[0].config.onUpdate({ getValue: () => 0 });
+            expect(sparkle.alpha).toBe(wateredSparkleAt(phase).alpha);
+            phases.add(phase);
+        }
+        expect(phases.size).toBeGreaterThan(4);
     });
 });

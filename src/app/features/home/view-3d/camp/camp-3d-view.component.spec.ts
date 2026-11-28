@@ -69,8 +69,12 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.scene().start).toHaveBeenCalledOnce();
             // The first frame counts as drawn only once the house and the yard
             // have their models (owner 2026-11-05: no 2D-art house before the 3D one).
+            // The yard within the limit, the house with no limit of its own: a
+            // curtain lifted with the house still out shows a camp with no house.
             expect(rig.scene().propsSettled).toHaveBeenCalledOnce();
-            expect(rig.holdFirstFrame).toHaveBeenCalledExactlyOnceWith(rig.scene().propsSettled.mock.results[0]?.value, HOME_3D_WALK.firstFrameSettleMs);
+            expect(rig.scene().houseSettled).toHaveBeenCalledOnce();
+            expect(rig.holdFirstFrame).toHaveBeenCalledExactlyOnceWith(
+                rig.scene().propsSettled.mock.results[0]?.value, HOME_3D_WALK.firstFrameSettleMs, rig.scene().houseSettled.mock.results[0]?.value);
             expect(rig.holdFirstFrame.mock.invocationCallOrder[0]).toBeLessThan(rig.scene().start.mock.invocationCallOrder[0]);
             // Phaser keeps stepping, headless; its canvas is hidden, never destroyed.
             expect(rig.game.loop.callback).not.toBe(rig.ownStep);
@@ -183,6 +187,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The point (95) is below the leader's head (136 - 87.5): the
             // chip's foot goes over the head instead, never on the walker.
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld, expect.any(Number), expect.any(Number));
+            // The head's height is asked of the scene, which knows the size it draws its actors at (`actorLift`).
+            expect(rig.scene().actorLift).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld);
             expect(prompt.style.top).toBe(`${Math.round(136 - CAMP_3D.chatHeadWorld * 100 - 4)}px`);
             const chips = [...rig.el.querySelectorAll<HTMLElement>('.chat-chip')];
             // A speaker the frame does not carry is skipped.

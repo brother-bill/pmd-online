@@ -1,3 +1,5 @@
+import { ACTOR_LIGHT_GLSL } from './pmd-actor-light';
+
 /**
  * The PMD sprite billboard's GLSL (doc 44 §5), promoted from the spike with
  * `pmd-billboard.ts` by F3D-2.
@@ -97,7 +99,11 @@ void main() {
  * albedo, times the Lambert light a standing card takes at its leaned
  * normal (`uLight`, worked out on the CPU from the scene's own lights),
  * plus the one shadow-casting light's share (`uSunLight`) times the sun's
- * shadow map where the renderer has one, plus the rim as light. Either way
+ * shadow map where the renderer has one, plus the rim as light. The light
+ * goes through a soft shoulder first and the finished color is held to its
+ * cap (`pmd-actor-light.ts`, `uLightCap`): a sprite's texels are authored
+ * display colors, and uncapped, the day room's light took a bright sprite
+ * over the bloom threshold whole (owner capture 2026-11-27). Either way
  * it ends in three's tone mapping and colour-space chunks, so the exposure
  * and the output encoding are the renderer's, as they are for every model:
  * ACES straight to the screen, or linear into a post chain whose output
@@ -119,6 +125,7 @@ uniform vec4 uUvRect;
 uniform vec3 uLight;
 uniform vec3 uSunLight;
 varying vec2 vUv;
+${ACTOR_LIGHT_GLSL}
 void main() {
     vec4 c = texture2D(uMap, vUv);
     if (c.a < 0.5) discard;
@@ -132,7 +139,7 @@ void main() {
         sunShade = getShadow( directionalShadowMap[ 0 ], cardShadow.shadowMapSize, cardShadow.shadowIntensity, cardShadow.shadowBias, cardShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
     #endif
     vec3 albedo = sRGBTransferEOTF(vec4(c.rgb * uTint, 1.0)).rgb;
-    vec3 col = albedo * (uLight + uSunLight * sunShade) + uRim * open;
+    vec3 col = pmdActorHold(albedo * pmdActorLight(uLight + uSunLight * sunShade) + uRim * open);
 #else
     vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;
 #endif

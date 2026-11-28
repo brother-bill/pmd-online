@@ -194,14 +194,14 @@ describe('The home in 3D — accessibility', () => {
             fixture.componentRef.setInput('walk', true);
             const component = fixture.componentInstance as unknown as {
                 updateWalkFrame(frame: Home3dRoomFrame | null): void;
-                scene: { cameraState(): { x: number; y: number; z: number }; dispose(): void; setCursor(): void } | null;
+                scene: { cameraState(): { x: number; y: number; z: number }; actorLift(x: number, z: number, lift: number): number; dispose(): void; setCursor(): void } | null;
                 cameraFrame(dt: number): unknown;
                 aspect: number;
             };
             const leader = { species: 'Pikachu', variant: {}, x: 32, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
             const frame: Home3dRoomFrame = { roomId: 'main', leader, residents: [], ghosts: [], prompt: { text: '[E] Crafting Table', x: 48, y: 48 } };
             // A camera boundary, without requiring WebGL in jsdom.
-            component.scene = { cameraState: () => ({ x: 0, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
+            component.scene = { cameraState: () => ({ x: 0, y: 4, z: 5 }), actorLift: (_x, _z, lift) => lift, dispose: vi.fn(), setCursor: vi.fn() };
             Object.defineProperty(canvas, 'clientWidth', { configurable: true, value: 800 });
             Object.defineProperty(canvas, 'clientHeight', { configurable: true, value: 600 });
             component.updateWalkFrame(frame);
@@ -218,7 +218,7 @@ describe('The home in 3D — accessibility', () => {
             expect(chip.hasAttribute('role')).toBe(false);
             expect(canvas.tabIndex).toBe(-1);
             const left = chip.style.left;
-            component.scene = { cameraState: () => ({ x: 2, y: 4, z: 5 }), dispose: vi.fn(), setCursor: vi.fn() };
+            component.scene = { cameraState: () => ({ x: 2, y: 4, z: 5 }), actorLift: (_x, _z, lift) => lift, dispose: vi.fn(), setCursor: vi.fn() };
             component.updateWalkFrame(frame);
             fixture.detectChanges();
             expect(chip.style.left).not.toBe(left);
