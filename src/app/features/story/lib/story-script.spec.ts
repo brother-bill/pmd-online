@@ -28,6 +28,19 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
         expect(script.partner('story.x.1').text).toBe('Hi Charmander, I am Pikachu!');
     });
 
+    it('a voice with no single face speaks with a name and no dex number (the "?" face)', () => {
+        const script = new StoryScript(
+            translator({ 'story.speaker.everyone': 'Everyone', 'story.x.nib': '(Everyone, together.) Nib, {{partner}}.' }),
+            cast,
+        );
+        const everyone = script.voice('story.speaker.everyone');
+        const line = everyone('story.x.nib');
+        expect(line).toEqual({ text: '(Everyone, together.) Nib, Pikachu.', speaker: { name: 'Everyone' } });
+        expect(line.speaker?.dexNo).toBeUndefined();
+        // Narration is a different thing: no speaker, so no frame at all.
+        expect(script.narrator('story.x.nib').speaker).toBeUndefined();
+    });
+
     it('renders a missing key AS the key so authors see the gap', () => {
         const script = new StoryScript(translator({}), cast);
         expect(script.hero('story.missing.9').text).toBe('story.missing.9');

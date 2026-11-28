@@ -9,11 +9,11 @@ import { StoryScript } from '../app/features/story/lib/story-script';
 import { arrivalPoint } from '../app/core/scenes/district-kit/district-descriptor';
 import { readDistrictMap } from '../app/core/scenes/district-kit/district-map';
 import type { ColliderSpec, MapPoint } from '../app/core/scenes/district-kit/district-map';
-import { SQUARE_LAYOUT, squareV5Layout } from '../app/features/town/scenes/hub-world/square-layout';
+import { SQUARE_LAYOUT, squareV5Layout, storyGatePoint } from '../app/features/town/scenes/hub-world/square-layout';
 import type { SquareLayout } from '../app/features/town/scenes/hub-world/square-layout';
 import { v4TiledMap } from '../app/features/town/scenes/hub-world/square-v4-layout';
 import { parseSquareV5Contract } from '../app/features/town/scenes/hub-world/square-v5-contract';
-import { oldWellFootprint } from '../app/features/town/scenes/hub-world/square-old-well';
+import { OLD_WELL_ART, oldWellFootprint } from '../app/features/town/scenes/hub-world/square-old-well';
 import { BELL_CHOICE_ID } from '../app/features/town/scenes/hub-world/vignette-bell-cutscene';
 
 /**
@@ -37,7 +37,7 @@ const { contract } = parseSquareV5Contract(LIVE);
 const V5 = squareV5Layout(contract!, path => path);
 
 /** The Old Well's art is 42×52 (`square-old-well.ts`); its rim is a solid the square stands up. */
-const OLD_WELL = { kind: 'rect' as const, ...oldWellFootprint(52) };
+const OLD_WELL = { kind: 'rect' as const, ...oldWellFootprint(OLD_WELL_ART.h) };
 
 export interface SquareCase {
     name: string;
@@ -97,6 +97,22 @@ export function squareGrid(square: SquareCase): ReachGrid {
     return grid;
 }
 
+/** A station's point on this square, keeper or not (`DistrictScene.stationAt`). */
+export function squareStationAt(square: SquareCase, key: string): MapPoint | null {
+    const row = square.layout.stations.find(candidate => candidate.key === key);
+    const at = row ? (square.anchors.get(row.anchor) ?? row) : null;
+    return at ? { x: at.x, y: at.y } : null;
+}
+
+/**
+ * "The gate" a scene's `waypoint('gate')` reads on this square, by
+ * `storyWaypoint`'s own rule (`storyGatePoint`). The gate station has no
+ * keeper, so it is a station point, never `npcAt`'s.
+ */
+export function squareGate(square: SquareCase): MapPoint {
+    return storyGatePoint(square.layout, squareStationAt(square, 'gate')) ?? { x: 300, y: 150 };
+}
+
 /**
  * The context every square scene takes, on this square, with the player
  * standing at `player`: a superset of the square's scene contexts (Act 2-4,
@@ -110,7 +126,8 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
         const at = square.anchors.get(row.anchor) ?? row;
         return { x: at.x, y: at.y };
     };
-    const gate = square.layout.stageGate ?? station('gate') ?? { x: 300, y: 150 };
+    const stationAt = (key: string): MapPoint | null => squareStationAt(square, key);
+    const gate = squareGate(square);
     // Where the scene reads them: Jirachi's own spot on the stone, the south road's landing, the hill.
     const stone = square.layout.jirachiStone;
     const southRoad = square.layout.roads.find(road => road.name === 'south')?.returnSpawn ?? square.layout.descriptor.spawnDefault;
@@ -127,11 +144,7 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
             return { x: at.x + dx, y: at.y + dy };
         },
         npcAt: station,
-        stationAt: (key: string) => {
-            const row = square.layout.stations.find(candidate => candidate.key === key);
-            const at = row ? (square.anchors.get(row.anchor) ?? row) : null;
-            return at ? { x: at.x, y: at.y } : null;
-        },
+        stationAt,
         stone: () => ({ x: stone.x, y: stone.y }),
         hill: () => ({ x: hill.x, y: hill.y }),
         southRoad: () => ({ x: southRoad.x, y: southRoad.y }),

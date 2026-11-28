@@ -1857,10 +1857,14 @@ plus reuse, 160 plan generations, $0 of credits):**
   A4-7c Evensong (`partner-town-dusk`). `inverted-world` (Giratina, doc 70
   item 11) was made here and wired in art pass 2, and the hill, the masks
   and Nib's names got their paintings there too (below).
-- **The Old Well** (item 7): `objects/Well_Old` drawn on the crossroads
-  stone's east half (`hub-world/square-old-well.ts`), hidden until
+- **The Old Well** (item 7): `objects/Well_Old` drawn in the plaza's
+  bottom-right corner (`hub-world/square-old-well.ts`, moved there from the
+  crossroads stone's east half by the owner on 2026-11-04), hidden until
   `act2.team-alakazam`, a pre-baked gray copy (`Well_Old_Gray`) until
-  `act2.jirachi-day-7`, its color after; a small rim collider.
+  `act2.jirachi-day-7`, its color after; a small rim collider. While its
+  sheet is unavailable the CDN's `Well_Stone` stands in at the same point
+  with the same rim (gray-tinted for the gray look), so the scenes that
+  speak of a well never frame an empty corner (#5072 R35).
 - **Props staged for later** (`objects/`): `Bell_Cracked`, `Telescope_Brass`,
   `Lantern_Stone_Lit`, `Lamp_Post_Lastlight`, `Stellar_Lamp`,
   `Mask_Wellspring`, `Mask_Hearthflame`, `Mask_Cornerstone`, `Door_Dusk`,

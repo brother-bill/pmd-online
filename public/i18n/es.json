@@ -598,7 +598,8 @@
             "party-time": "Quedan {{seconds}} segundos",
             "party-waiting": "Esperando la decisión del grupo…",
             "party-start": "Tu grupo está eligiendo una respuesta.",
-            "party-result": "El grupo eligió: {{option}}"
+            "party-result": "El grupo eligió: {{option}}",
+            "speaker": "{{name}}:"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}}, en el aire…",
@@ -3899,7 +3900,8 @@
                         "day": "Un embarcadero de madera que se adentra en un lago de día, con juncos y rocas en la orilla cercana, árboles detrás y una orilla lejana boscosa en la bruma.",
                         "dawn": "Un embarcadero de madera que se adentra en un lago al amanecer, con el sol recién salido a la izquierda y una neblina rosada sobre la orilla lejana.",
                         "dusk": "Un embarcadero de madera que se adentra en un lago al atardecer, con el sol poniéndose tras la orilla lejana y el agua color cobre.",
-                        "night": "Un embarcadero de madera que se adentra en un lago de noche, bajo la luna y las estrellas."
+                        "night": "Un embarcadero de madera que se adentra en un lago de noche, bajo la luna y las estrellas.",
+                        "lanterns": "Farolillos de papel del festival suben flotando al cielo sobre la otra orilla."
                     },
                     "controls": {
                         "keyboard": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para engancharlo. Después MANTÉN {{strike}} para subir la franja verde y suéltalo para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
@@ -8521,6 +8523,9 @@
             },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque."
+        },
+        "speaker": {
+            "everyone": "Todos"
         }
     },
     "species": {

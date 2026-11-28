@@ -5,7 +5,19 @@ import { oldWellAnimations, oldWellMark, playOldWell, WELL_REPLY_CHOICE } from '
 import type { OLD_WELL_MARKS, WellReply } from './act2-well-cutscene';
 import { aboveFrameY, act4WellAnimations, playWell, WELL_STAGING } from './act4-square-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
-import { CRACKED_BELL_HANG, oldWellFootprint, oldWellLook, oldWellSheet, OLD_WELL_POINT } from './square-old-well';
+import {
+    CRACKED_BELL_HANG,
+    mountOldWell,
+    OLD_WELL_ART,
+    OLD_WELL_POINT,
+    OLD_WELL_STAND_IN,
+    oldWellFootprint,
+    oldWellLook,
+    oldWellSheet,
+    type OldWellLook,
+} from './square-old-well';
+import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
+import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -47,6 +59,120 @@ describe('the Old Well (doc 68 §3.2 item 7)', () => {
         const y = OLD_WELL_POINT.y + CRACKED_BELL_HANG.dy;
         expect(Math.abs(x - OLD_WELL_POINT.x)).toBeLessThanOrEqual(ART.w / 2);
         expect(Math.abs(y - OLD_WELL_POINT.y)).toBeLessThanOrEqual(ART.h / 2);
+    });
+});
+
+/** The objects manifest as the square sees it: which sheets it lists, how big, and which of them fail to load. */
+function wellLoader(sheets: Record<string, { w: number; h: number }>, failing: readonly string[] = []) {
+    const ensureLoaded = vi.fn(async (_scene: unknown, _category: string, key: string) => !failing.includes(key));
+    const loader = {
+        exists: (_category: string, key: string) => Object.hasOwn(sheets, key),
+        ensureLoaded,
+        frameNames: (_category: string, key: string) => [`${key}-0`],
+        textureKey: (category: string, key: string) => `${category}/${key}`,
+    } as unknown as SheetLoaderService;
+    /** Every image the scene drew, with what it was told. */
+    const images: { texture: string; x: number; y: number; width: number; height: number; origin?: [number, number]; scale: number; tint: number | null; depth?: number }[] = [];
+    const scene = {
+        add: {
+            image: (x: number, y: number, texture: string) => {
+                const key = texture.replace(/^objects\//, '');
+                const size = sheets[key]!;
+                const record: (typeof images)[number] = { texture, x, y, width: size.w, height: size.h, scale: 1, tint: null };
+                images.push(record);
+                const image = {
+                    width: size.w,
+                    height: size.h,
+                    setOrigin: (ox: number, oy: number) => ((record.origin = [ox, oy]), image),
+                    setScale: (scale: number) => ((record.scale = scale), image),
+                    setTint: (tint: number) => ((record.tint = tint), image),
+                    setDepth: (depth: number) => ((record.depth = depth), image),
+                };
+                return image;
+            },
+        },
+    } as unknown as Phaser.Scene;
+    return { loader, scene, images, ensureLoaded };
+}
+
+/** The box an image covers on the map, from what it was told. */
+function drawnBox(image: { x: number; y: number; width: number; height: number; origin?: [number, number]; scale: number }) {
+    const [ox, oy] = image.origin ?? [0.5, 0.5];
+    const w = image.width * image.scale;
+    const h = image.height * image.scale;
+    return { left: image.x - w * ox, top: image.y - h * oy, right: image.x + w * (1 - ox), bottom: image.y + h * (1 - oy) };
+}
+
+describe('the Old Well stands in the square while its own art is unavailable (#5072 R35)', () => {
+    const REAL = { 'Well_Old.None': ART, 'Well_Old_Gray.None': ART };
+    const STAND_IN = { 'Well_Stone.None': { w: 48, h: 48 } };
+    const live = () => true;
+    const artBox = {
+        left: OLD_WELL_POINT.x - ART.w / 2,
+        top: OLD_WELL_POINT.y - ART.h / 2,
+        right: OLD_WELL_POINT.x + ART.w / 2,
+        bottom: OLD_WELL_POINT.y + ART.h / 2,
+    };
+
+    it('reads the art box the rim and the depth are cut from', () => {
+        expect(OLD_WELL_ART).toEqual(ART);
+        expect(OLD_WELL_STAND_IN.sheet).toBe('Well_Stone');
+    });
+
+    it.each<[Exclude<OldWellLook, 'hidden'>, string]>([
+        ['gray', 'Well_Old_Gray.None'],
+        ['remembered', 'Well_Old.None'],
+    ])('draws its own %s sheet, untouched, exactly where the art always stood', async (look, key) => {
+        const { loader, scene, images } = wellLoader({ ...REAL, ...STAND_IN });
+        expect(await mountOldWell(scene, loader, look, live)).not.toBeNull();
+        expect(images).toHaveLength(1);
+        expect(images[0]!.texture).toBe(`objects/${key}`);
+        expect(images[0]!.scale).toBe(1);
+        expect(images[0]!.tint).toBeNull();
+        expect(drawnBox(images[0]!)).toEqual(artBox);
+        expect(images[0]!.depth).toBe(districtPropDepth(artBox.bottom));
+    });
+
+    it.each<[Exclude<OldWellLook, 'hidden'>, number | null]>([
+        ['gray', OLD_WELL_STAND_IN.grayTint],
+        ['remembered', null],
+    ])('stands the stone well in for the %s look when the manifest does not list the sheet', async (look, tint) => {
+        const { loader, scene, images } = wellLoader(STAND_IN);
+        expect(await mountOldWell(scene, loader, look, live)).not.toBeNull();
+        expect(images).toHaveLength(1);
+        const image = images[0]!;
+        expect(image.texture).toBe('objects/Well_Stone.None');
+        expect(image.tint).toBe(tint);
+        // Inside the art's box, centered on the point, its feet on the art's bottom row: the same rim stands under it.
+        const box = drawnBox(image);
+        expect(box.left).toBeGreaterThanOrEqual(artBox.left);
+        expect(box.right).toBeLessThanOrEqual(artBox.right);
+        expect(box.top).toBeGreaterThanOrEqual(artBox.top);
+        expect(box.bottom).toBe(artBox.bottom);
+        expect((box.left + box.right) / 2).toBe(OLD_WELL_POINT.x);
+        expect(box.right - box.left).toBe(ART.w);
+        expect(image.depth).toBe(districtPropDepth(artBox.bottom));
+        const rim = oldWellFootprint(OLD_WELL_ART.h);
+        expect(rim.y + rim.h).toBeLessThanOrEqual(box.bottom);
+        expect(rim.y).toBeGreaterThanOrEqual(box.top);
+    });
+
+    it('stands in too when the listed sheet fails to load', async () => {
+        const { loader, scene, images, ensureLoaded } = wellLoader({ ...REAL, ...STAND_IN }, ['Well_Old_Gray.None']);
+        expect(await mountOldWell(scene, loader, 'gray', live)).not.toBeNull();
+        expect(ensureLoaded.mock.calls.map(call => call[2])).toEqual(['Well_Old_Gray.None', 'Well_Stone.None']);
+        expect(images.map(image => image.texture)).toEqual(['objects/Well_Stone.None']);
+    });
+
+    it('draws nothing while hidden, with neither sheet, or once the visit ended', async () => {
+        const all = wellLoader({ ...REAL, ...STAND_IN });
+        expect(await mountOldWell(all.scene, all.loader, 'hidden', live)).toBeNull();
+        expect(all.ensureLoaded).not.toHaveBeenCalled();
+        const none = wellLoader({});
+        expect(await mountOldWell(none.scene, none.loader, 'gray', live)).toBeNull();
+        const gone = wellLoader({ ...REAL, ...STAND_IN });
+        expect(await mountOldWell(gone.scene, gone.loader, 'gray', () => false)).toBeNull();
+        expect([...all.images, ...none.images, ...gone.images]).toEqual([]);
     });
 });
 
