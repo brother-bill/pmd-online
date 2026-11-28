@@ -13,7 +13,7 @@ import { SQUARE_LAYOUT, squareV5Layout, storyGatePoint } from '../app/features/t
 import type { SquareLayout } from '../app/features/town/scenes/hub-world/square-layout';
 import { v4TiledMap } from '../app/features/town/scenes/hub-world/square-v4-layout';
 import { parseSquareV5Contract } from '../app/features/town/scenes/hub-world/square-v5-contract';
-import { oldWellFootprint } from '../app/features/town/scenes/hub-world/square-old-well';
+import { OLD_WELL_ART, oldWellFootprint } from '../app/features/town/scenes/hub-world/square-old-well';
 import { BELL_CHOICE_ID } from '../app/features/town/scenes/hub-world/vignette-bell-cutscene';
 
 /**
@@ -37,7 +37,7 @@ const { contract } = parseSquareV5Contract(LIVE);
 const V5 = squareV5Layout(contract!, path => path);
 
 /** The Old Well's art is 42×52 (`square-old-well.ts`); its rim is a solid the square stands up. */
-const OLD_WELL = { kind: 'rect' as const, ...oldWellFootprint(52) };
+const OLD_WELL = { kind: 'rect' as const, ...oldWellFootprint(OLD_WELL_ART.h) };
 
 export interface SquareCase {
     name: string;
