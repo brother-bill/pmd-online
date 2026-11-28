@@ -4567,8 +4567,32 @@ export class HubWorldScene extends DistrictScene {
         return Number.isFinite(seed) ? seed | 0 : null;
     }
 
-    async changeScene() {
-        await this.transitionToLazy(Scenes.Dungeon);
+    /**
+     * Into the dungeon for the run just started: every launch from the
+     * square ends here (the gate's `launchRun`, `launchStoryRun`, a parked
+     * run resumed, the pit, the raid, a party follow).
+     *
+     * The square marks the departure first, as a road out does (`depart`):
+     * no walk-up, road, gate step or click walk starts while the dungeon
+     * loads behind the curtain (R73: the story run and the gate's run never
+     * did, and the square went on reading its keepers under the pointer).
+     * A handoff that never happened (another took the curtain, or Phaser
+     * refused it) gives the square back.
+     */
+    async changeScene(): Promise<void> {
+        const visit = this.hubVisitId;
+        this.departing = true;
+        const player = this.player;
+        const locked = !!player && !player.inputLocked;
+        if (locked) player.inputLocked = true;
+        try {
+            await this.transitionToLazy(Scenes.Dungeon);
+        } finally {
+            if (visit === this.hubVisitId && !this.handingOff && this.scene.isActive()) {
+                this.departing = false;
+                if (locked && this.player === player) player.inputLocked = false;
+            }
+        }
     }
 
     protected override onShutdown(): void {

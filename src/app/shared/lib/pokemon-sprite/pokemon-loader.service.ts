@@ -15,6 +15,28 @@ function baseSpeciesOf(cacheKey: string): string {
     return colon === -1 ? cacheKey : cacheKey.slice(0, colon);
 }
 
+/**
+ * Whether `scene` still draws what it loaded: running, and not on its way
+ * out. A scene that is leaving (Phaser's transition out is pending) or no
+ * longer running (stopped, asleep, gone) does not; its own shutdown frees
+ * its loads anyway (`loadPokemon` ties every entry to it).
+ *
+ * The holder rule (R73): no other scene frees the sprite sheets of a scene
+ * that still draws them. A swept sheet leaves its sprites active and
+ * visible with no frame data, so the scene's next read of one threw (the
+ * square's click cursor, "Cannot read properties of null (reading
+ * 'sourceSize')" in `getBounds`). A scene with no Phaser systems (a spec's
+ * double) does not count as one that still draws.
+ */
+function sceneStillDraws(scene: Phaser.Scene): boolean {
+    const sys = (scene as { sys?: Partial<Phaser.Scenes.Systems> }).sys;
+    if (typeof sys?.isActive !== 'function' || !sys.isActive()) return false;
+    // Transitioning, and not because something is transitioning INTO it:
+    // the same reading as `BaseScene.handingOff`.
+    const leaving = !!sys.isTransitioning?.() && !sys.settings?.isTransition;
+    return !leaving;
+}
+
 interface LoadedPokemon {
     id: string;
     name: string;
@@ -91,7 +113,11 @@ export class PokemonLoaderService {
         if (existing?.scene === scene && existing.loadState !== 'error') {
             return existing.pending;
         }
-        existing?.cancel();
+        // Another scene's entry that it still draws with is left to that
+        // scene (`sceneStillDraws`): it drops out of the cache and is freed
+        // at that scene's shutdown, which it is already tied to. The holder
+        // counts keep the sheets both managers share until the last goes.
+        if (existing && (existing.scene === scene || !sceneStillDraws(existing.scene))) existing.cancel();
 
         const manager = new PokemonSpriteManager(scene, paddedId, {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
@@ -189,6 +215,15 @@ export class PokemonLoaderService {
      *
      * Pass the species the NEXT scene will certainly want (the party) —
      * everything else is cheaper to re-request than to hold.
+     *
+     * Only the loads of a scene that no longer draws them go
+     * (`sceneStillDraws`): a scene that is leaving or stopped. One still
+     * running and staying keeps every sheet it holds, the caller's own
+     * included, so a live map's keepers are never left standing with no
+     * frames (R73). The outgoing scene of a handoff IS swept, as before;
+     * it hears no pointer from the moment it began leaving
+     * (`BaseScene.holdHandOff`) and its objects stop stepping
+     * (`stillObjectsForHandoff`).
      */
     unloadAllExcept(keepIds: string[]): void {
         const keepSet = new Set(keepIds.map(id => id.padStart(4, '0')));
@@ -197,6 +232,7 @@ export class PokemonLoaderService {
             // ':shiny', ':mega:…' and ':anims:…' entries survive with their
             // base species, and are evicted with it.
             if (keepSet.has(baseSpeciesOf(key))) continue;
+            if (sceneStillDraws(pokemon.scene)) continue;
             pokemon.cancel();
         }
     }

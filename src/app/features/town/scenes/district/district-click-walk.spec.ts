@@ -286,6 +286,25 @@ describe('what a click never does', () => {
         expect(setDefaultCursor.mock.calls).toEqual([['pointer'], ['']]);
     });
 
+    it('reads no keeper under the pointer once the map is handing off (R73)', () => {
+        // The next scene's entry sweeps this map's sheets while Phaser's
+        // transition out is pending; a swept keeper is still active and
+        // visible, and its getBounds threw on the frame data it lost.
+        const h = standIn();
+        const setDefaultCursor = vi.fn();
+        const getBounds = vi.fn(() => { throw new TypeError("Cannot read properties of null (reading 'sourceSize')"); });
+        h.scene.stationNpcs.set(SHOP.key, { sprite: { visible: true, active: true, getBounds } });
+        Object.assign(h.scene, {
+            input: { setDefaultCursor },
+            cameras: { main: { getWorldPoint: (x: number, y: number) => ({ x, y }) } },
+            sys: { isTransitioning: () => true, settings: { isTransition: false } },
+        });
+        expect(() => h.call('updateClickCursor', { x: SHOP.x, y: SHOP.y })).not.toThrow();
+        expect(h.call('clickWalkTo', { x: SHOP.x, y: SHOP.y })).toBe(false);
+        expect(getBounds).not.toHaveBeenCalled();
+        expect(setDefaultCursor).not.toHaveBeenCalledWith('pointer');
+    });
+
     it('a route that brushes a road it was not sent to does not leave by it', () => {
         const h = standIn();
         h.scene.player.isMoving = true;

@@ -2286,12 +2286,14 @@ export class ClubScene extends BaseScene {
     /**
      * Whether a press may start a walk now: never during a song (the
      * highway owns the room, `canInteract`), nor while a dialog or the menu
-     * owns input, nor before the walker has a body. Keys and the stick are
-     * refused by the same gates (`HubWorldPlayer.update`).
+     * owns input, nor before the walker has a body, nor once the room is
+     * handing off (`handingOff`: the next scene may already have swept its
+     * sprite sheets, and `spriteBox` would read a swept frame). Keys and the
+     * stick are refused by the same gates (`HubWorldPlayer.update`).
      */
     private clickWalkAllowed(): boolean {
         const player = this.player;
-        return this.canInteract() && !!player?.isReady() && !player.inputLocked && !player.isUiCaptured?.();
+        return this.canInteract() && !this.handingOff && !!player?.isReady() && !player.inputLocked && !player.isUiCaptured?.();
     }
 
     /**
