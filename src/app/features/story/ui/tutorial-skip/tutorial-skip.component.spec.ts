@@ -59,6 +59,17 @@ describe('tutorial skip launcher and Beach-only menu', () => {
         expect(view.menuOpen()).toBe(false);
     });
 
+    it('draws nothing on a tutorial floor, whose skip is the HUD toolbar\'s (R70)', () => {
+        const view = render();
+        expect(view.host.querySelector('.tutorial-skip-launcher')).not.toBeNull();
+        view.scene.set({ scene: { key: Scenes.Dungeon } });
+        view.failed.set(true);
+        view.fixture.detectChanges();
+        // Not the launcher, and not the failure note: the toolbar says that.
+        expect(view.host.querySelector('button')).toBeNull();
+        expect(view.host.querySelector('[role="status"]')).toBeNull();
+    });
+
     it('uses START/A on the real focused menu action and unregisters on teardown', () => {
         const view = render();
         view.pad.next({ type: 'down', action: 'tutorialSkipMenu' }); view.fixture.detectChanges();

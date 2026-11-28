@@ -247,6 +247,25 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     { key: Scenes.Colosseum, world: false },
     /**
+     * The Lampkeepers' Guild's hall (R83), down the Guild Grounds' tree-hut
+     * door. A town map like the districts: the menu, Escape, the clock and
+     * ghosts. Its presence is a `zone` location whose `zoneId` is
+     * `guild-hall` (`GUILD_HALL_ZONE_ID`), the region maps' shape, because a
+     * presence tag of its own is a `pmd-contracts` change
+     * (`WORLD_PRESENCE_LOCATIONS`, which the relay validates). So in Zosma
+     * the hall is in no world room, as a region map is, and the party sees
+     * whoever is in the hall with them.
+     */
+    {
+        key: Scenes.GuildHall,
+        world: true,
+        townClock: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    /**
      * The region maps (doc 68 §5, `features/town/scenes/region/`). A `zone` location
      * whose `zoneId` is `region:<id>`, so ghosts stay on their own map, and
      * whose `placeKey` names the region on party cards.

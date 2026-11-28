@@ -54,7 +54,6 @@ import { dailySpecial } from '../../../restaurant/scenes/daily-special';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { stillFrameName } from '../../../dungeon/lib/sheets/animated-prop';
 import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { KecleonShopDialogComponent } from '../../ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { TableDialogComponent } from '../../ui/dialog/table-dialog/table-dialog.component';
 import { CasinoDialogComponent } from '../../ui/dialog/casino-dialog/casino-dialog.component';
@@ -91,7 +90,7 @@ import { ServerClock } from '../../../../core/services/clock/server-clock.servic
  * moved the training-and-guild-business half up here, onto a painting that
  * already has the places to put them — a plaza for the dojo, a fenced lawn
  * for the yard, a market stall for the mega stones, and a guild tree-hut
- * whose door opens the team's own book.
+ * whose door leads down into the guild hall (R83).
  *
  * (That door held Chansey's register until the owner's 2026-09-15 playtest
  * sent it back to the square — parties are made and dispatched at the
@@ -734,12 +733,14 @@ export class GuildGroundsScene extends DistrictScene {
     protected override async openStation(key: string): Promise<void> {
         switch (key as NorthStationKey) {
             // The tree-hut door. Chansey's register went back to the square
-            // (owner playtest 2026-09-15) and the door stayed: the guild
-            // keeps the team's book, so this opens the Team Log — the
-            // Charter page of what the town has and has not remembered, and
-            // the transcript of what it has been saying (doc 19, doc 20 §5).
+            // (owner playtest 2026-09-15) and the door stayed. It opened the
+            // Team Log itself until R83; now it leads down into the guild
+            // hall, the induction's room, whose notice board opens it.
+            // `from` is the return address: the hall's way out hands back
+            // with it, and `spawns[GuildHall]` puts the player outside this
+            // door rather than at the south gate.
             case 'guildhall':
-                this.openSimpleDialog(TeamLogDialogComponent);
+                await this.transitionToLazy(Scenes.GuildHall, { from: this.scene.key });
                 return;
             case 'megashop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });

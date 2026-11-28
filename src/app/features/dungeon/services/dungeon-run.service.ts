@@ -594,8 +594,10 @@ export class DungeonRunService {
 
     /**
      * Enter a story run (doc 68 §1.2: Team Rascal's chase), solo, like the
-     * tutorial: no missions, no quicksave, no party, no Well rested. False
-     * for an id `story-runs.config.ts` does not declare.
+     * tutorial: no missions, no party, no Well rested. It quicksaves under
+     * its own id like an expedition (R73), and a parked one comes back with
+     * its seed here and its floor through `setResume`. False for an id
+     * `story-runs.config.ts` does not declare.
      */
     startStoryRun(id: string, runSeed?: number): boolean {
         const story = storyRun(id);

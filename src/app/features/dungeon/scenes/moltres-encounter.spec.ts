@@ -17,7 +17,7 @@ import type { PmdProfile } from '../../../core/services/database/database.servic
 
 function harness(side: MoltresSide) {
     const said: string[] = [];
-    const actor = () => ({ destroy: vi.fn() });
+    const actor = () => ({ sprite: { x: 0, y: 0 }, destroy: vi.fn() });
     const boss = actor();
     const cameo = actor();
     const story = {
@@ -32,9 +32,10 @@ function harness(side: MoltresSide) {
         director: {
             fadeToWhite: vi.fn(async () => undefined), fadeFromWhite: vi.fn(async () => undefined),
             flashWhite: vi.fn(async () => undefined), stripeWipe: vi.fn(async () => undefined),
-            clearStripes: vi.fn(),
+            clearStripes: vi.fn(), exclaim: vi.fn(async () => undefined),
         },
         music: { play: vi.fn(), stop: vi.fn(async () => undefined) },
+        sfx: { play: vi.fn(async () => undefined) },
         player: { turnLocked: false, cinematicWalkTo: vi.fn(async () => undefined), face: vi.fn() },
         walkAlliesTo: vi.fn(async () => undefined), walkInTarget: { x: 5, y: 5 }, bossTile: { x: 5, y: 2 },
         spawnLoneBoss: vi.fn(async () => boss), spawn: vi.fn(async () => cameo),
@@ -148,6 +149,10 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.said).not.toContain(`story.act1.moltres.challenge.${side === 'moltres' ? 'zapdos' : 'moltres'}`);
         expect(h.ctx.spawn).toHaveBeenCalledWith('Zapdos', { x: 6, y: 2 });
         expect(h.ctx.say.mock.calls[0][0][1].speaker?.dexNo).toBe(145);
+        // The reveal beat over Moltres, before its first line (owner R11).
+        expect(h.ctx.director.exclaim).toHaveBeenCalledExactlyOnceWith(h.boss.sprite);
+        expect(h.ctx.sfx.play).toHaveBeenCalledWith('EVT_Roar');
+        expect(h.ctx.director.exclaim.mock.invocationCallOrder[0]).toBeLessThan(h.ctx.say.mock.invocationCallOrder[0]);
         expect(h.ctx.scene.cameras.main.shake).toHaveBeenCalled();
         expect(h.ctx.director.flashWhite).toHaveBeenCalled();
         expect(h.cameo.destroy).toHaveBeenCalledTimes(1);

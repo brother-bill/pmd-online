@@ -357,12 +357,12 @@ interface BoardRow {
                 <!-- Trade Post opening notice (doc 24 §5): the town learns about
                      the counter from the board, and regulation 7-C is stated where
                      everyone reads it. -->
-                <div class="post-notice" role="note">
+                <div class="post-notice pmd-notice-card" role="note">
                     <span class="pin" aria-hidden="true">📮</span>
                     <span class="note-body">{{ postNotice }}</span>
                 </div>
                 @if (wrongnessNote(); as note) {
-                <div class="wrongness-note" role="note">
+                <div class="wrongness-note pmd-notice-card" role="note">
                     <span class="pin" aria-hidden="true">📌</span>
                     <div class="note-body wrongness-body">
                         <span>{{ note }}</span>
@@ -377,7 +377,7 @@ interface BoardRow {
                      never an acceptable mission — town-feature announcements
                      ride here (board-notices.ts). -->
                 @for (note of boardNotices(); track note.id) {
-                <div class="wrongness-note" role="note">
+                <div class="wrongness-note pmd-notice-card" role="note">
                     <span class="pin" aria-hidden="true">📌</span>
                     <span class="note-body">{{ note.text }}</span>
                 </div>
@@ -524,14 +524,14 @@ interface BoardRow {
                 margin-bottom: 0;
             }
 
-            /* Trade Post notice: a pinned card, same paper family as the
-               wrongness note but cooler — it is ordinary town business. */
+            /* Trade Post notice: a pinned card on the shared notice surface
+               (.pmd-notice-card in styles.scss: fill, text and its 1px
+               frame, which the floor's arithmetic above counts). Plain, as
+               ordinary town business is; the wrongness note is the warmer one. */
             .post-notice {
                 display: flex;
                 gap: var(--ui-space-4);
                 align-items: flex-start;
-                background: rgba(255, 255, 255, 0.1);
-                border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
                 margin-bottom: var(--ui-space-4);
@@ -539,15 +539,16 @@ interface BoardRow {
                 line-height: 1.45;
             }
 
-            /* A1-8 wrongness posting: a pinned paper note, visibly NOT a
-               mission row (no accept button, warmer paper tone) */
+            /* A1-8 wrongness posting (and the generic board notices): a
+               pinned note, visibly NOT a mission row (no accept button). The
+               shared dark notice surface (R71: the cream paper fill read as
+               light mode against every other notice); the paper survives as
+               an accent, a paper-toned edge beside the pin, never a fill. */
             .wrongness-note {
                 display: flex;
                 gap: var(--ui-space-4);
                 align-items: flex-start;
-                background: #f3e7c8;
-                color: #4a3b22;
-                border: 2px solid #c9b280;
+                border-inline-start: 4px solid #c9b280;
                 border-radius: var(--ui-radius-sm);
                 padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 margin-bottom: calc(10px * var(--ui-chrome, 1));
@@ -563,23 +564,18 @@ interface BoardRow {
                 flex-direction: column;
                 gap: var(--ui-space-4);
             }
+            /* The game's own secondary button on the dark note: its fill,
+               text, frame, ring and disabled look are ngx-ui's tokens. Only
+               the size is the note's. */
             .wrongness-note .wrongness-talk {
-                --pmd-gold: #4a3b22;
                 align-self: flex-start;
                 max-width: 100%;
                 min-height: calc(44 * var(--ui-real-px, 1px));
                 padding: var(--ui-space-4) var(--ui-space-5);
-                color: #4a3b22;
-                background: #ead9b3;
-                border: 2px solid #6b5734;
                 font: inherit;
                 font-weight: 600;
                 line-height: 1.3;
                 white-space: normal;
-            }
-            .wrongness-note .wrongness-talk:disabled {
-                color: #4a3b22;
-                opacity: 0.7;
             }
 
             .missions {

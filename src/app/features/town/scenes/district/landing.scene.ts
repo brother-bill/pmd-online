@@ -61,7 +61,7 @@ import { FestivalAfterglowService } from '../../../story/services/festival-after
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { POST_INTRO_CAST, POST_INTRO_DEX_NOS, playPostIntro } from './post-intro-cutscene';
 
-import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
+import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, SALTLIGHT_EPILOGUE_ANIMATIONS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { jirachiDayBeat } from '../../../story/lib/jirachi-week';
 import {
@@ -292,6 +292,7 @@ export class LandingScene extends DistrictScene {
                 script,
                 [...ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
                 () => playSaltlightEpilogue(this.act2LandingContext(script)),
+                SALTLIGHT_EPILOGUE_ANIMATIONS,
             );
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);

@@ -145,6 +145,18 @@ describe('click to walk in the Stadium', () => {
         }
     });
 
+    it('reads no body under the pointer once the room is handing off (R73)', () => {
+        // The next scene's entry may already have swept the barfly's sheet.
+        const h = stage();
+        const getBounds = vi.fn(() => { throw new TypeError("Cannot read properties of null (reading 'sourceSize')"); });
+        Object.assign(h.scene, {
+            barflySprite: { active: true, visible: true, getBounds },
+            sys: { isTransitioning: () => true, settings: { isTransition: false } },
+        });
+        expect(h.scene.clickWalkTo({ x: 1100, y: 820 })).toBe(false);
+        expect(getBounds).not.toHaveBeenCalled();
+    });
+
     it('walks on a left click, a right click and a tap; never on the middle button, nor on the chip', () => {
         const h = stage();
         h.self.installClickWalk();

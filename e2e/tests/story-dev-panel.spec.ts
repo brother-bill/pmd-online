@@ -59,6 +59,26 @@ function cleared(page: Page, dungeonId: string): Promise<boolean> {
     return page.evaluate(id => (window as any).__pmdTestApi.isDungeonCleared(id), dungeonId);
 }
 
+/** The team's levels by role, read off the live save. */
+function teamLevels(page: Page): Promise<{ hero: number | undefined; partner: number | undefined }> {
+    return page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const profile = await api.getProfile();
+        const roster: { id: string; level: number }[] = await api.getRoster();
+        const level = (id: string) => roster.find(entry => entry.id === id)?.level;
+        return { hero: level(profile.heroRosterId), partner: level(profile.partnerRosterId) };
+    });
+}
+
+/** Dev tools -> Progress, as the owner raised the team (R75): both members' levels in the slot. */
+function raiseTeam(page: Page, level: number): Promise<void> {
+    return page.evaluate(async to => {
+        const api = (window as any).__pmdTestApi;
+        const profile = await api.getProfile();
+        for (const id of [profile.heroRosterId, profile.partnerRosterId]) await api.updateRosterEntry(id, { level: to });
+    }, level);
+}
+
 /** The real save is parked (`STORY_DEV_BACKUP_KEY`): the dev slot is up. */
 function slotParked(page: Page): Promise<boolean> {
     return page.evaluate(() => localStorage.getItem('pmd.storyDev.realSave.v1') !== null);
@@ -121,6 +141,18 @@ test.describe('the developer story browser', () => {
             // The banner steps aside while the panel owns the screen.
             await expect(page.getByTestId('story-dev-banner')).toHaveCount(0);
 
+            // R75 / R77: levels raised in the slot hold across a jump to
+            // the first graypatch (it recommends Lv. 5), and the jump after
+            // a square-entry ledger pass does not report the Partner's camp
+            // flag as cleared.
+            await raiseTeam(page, 30);
+            await setOnly(page, panel, 'beat:act1.first-graypatch');
+            expect(await teamLevels(page)).toEqual({ hero: 30, partner: 30 });
+            const change = panel.getByTestId('story-dev-change');
+            await expect(change).toContainText('Team levels:');
+            await expect(change).toContainText('Lv. 30 (kept from the slot');
+            await expect(change).not.toContainText('camp.owned.');
+
             // The Square: just before the Play Yard, after Frosty Forest and
             // Mt. Thunder fell on the way.
             await setOnly(page, panel, 'beat:square.yard');
@@ -129,6 +161,8 @@ test.describe('the developer story browser', () => {
             expect(square).not.toContain('square.yard');
             expect(await cleared(page, 'mt-thunder')).toBe(true);
             expect(await cleared(page, 'mt-blaze')).toBe(false);
+            expect((await teamLevels(page)).hero).toBe(30);
+            await expect(panel.getByTestId('story-dev-change')).not.toContainText('camp.owned.');
 
             // Late Act 1: just before the Lugia finale, the whole line but it.
             await setOnly(page, panel, 'beat:act1.lugia');

@@ -224,6 +224,63 @@ describe('PokemonLoaderService eviction', () => {
         expect(again).toBe(kept);
     });
 
+    /** Phaser's systems as the holder rule reads them (R73). */
+    function systemsOf(scene: Phaser.Scene, state: 'staying' | 'leaving' | 'stopped' | 'entering') {
+        Object.assign(scene, {
+            sys: {
+                isActive: () => state !== 'stopped',
+                isTransitioning: () => state === 'leaving' || state === 'entering',
+                settings: { isTransition: state === 'entering' },
+            },
+        });
+    }
+
+    it.each(['staying', 'entering'] as const)(
+        'leaves every sheet of a scene that still draws them (%s), the caller\'s own included (R73)', async state => {
+            // The square's keepers stayed active and visible with their
+            // atlas removed, and its click cursor threw in getBounds.
+            const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
+            systemsOf(scene, state);
+            const managers = await loadThreeWays(scene, '0352');
+            const destroys = managers.map(m => vi.spyOn(m as { destroy(): void }, 'destroy'));
+
+            service.unloadAllExcept(['0025']);
+
+            for (const destroy of destroys) expect(destroy).not.toHaveBeenCalled();
+            expect(await service.loadPokemon(scene, '0352', 'Kecleon')).toBe(managers[2]);
+        },
+    );
+
+    it.each(['leaving', 'stopped'] as const)('sweeps a scene that no longer draws them (%s)', async state => {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        systemsOf(scene, state);
+        const manager = await service.loadPokemon(scene, '0352', 'Kecleon');
+        const destroy = vi.spyOn(manager as unknown as { destroy(): void }, 'destroy');
+
+        service.unloadAllExcept([]);
+
+        expect(destroy).toHaveBeenCalled();
+        expect(service.getLoadedPokemon('352')).toBeUndefined();
+    });
+
+    it('a second scene asking for the same key leaves the first one\'s manager to its own shutdown', async () => {
+        const live = makeFakeScene(makeManifest(['Idle']));
+        const next = makeFakeScene(makeManifest(['Idle']));
+        systemsOf(live.scene, 'staying');
+        const first = await service.loadPokemon(live.scene, '352', 'Kecleon');
+        const destroy = vi.spyOn(first as unknown as { destroy(): void }, 'destroy');
+
+        const second = await service.loadPokemon(next.scene, '352', 'Kecleon');
+
+        expect(second).not.toBe(first);
+        expect(destroy).not.toHaveBeenCalled();
+        expect(service.getLoadedPokemon('352')?.manager).toBe(second);
+        // Its own shutdown frees it, and leaves the second scene's entry alone.
+        live.events.emit('shutdown');
+        expect(destroy).toHaveBeenCalledTimes(1);
+        expect(service.getLoadedPokemon('352')?.manager).toBe(second);
+    });
+
     it('unloadPokemon takes the whole species, not just the default entry', async () => {
         const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
         const managers = await loadThreeWays(scene, '0352');

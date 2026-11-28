@@ -314,6 +314,38 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(document.activeElement).toBe(game);
     });
 
+    it('F6 lands on Skip tutorial while it is offered, the key its glyph names (R70)', () => {
+        const { store, host, map, f6 } = setup();
+        // Put after the group's other buttons, so landing on it is the
+        // overlay's choice, not document order.
+        const skip = document.createElement('button');
+        skip.dataset['hudTool'] = 'skip';
+        host.querySelector('[data-hud-group="toolbar"]')!.append(skip);
+        f6();
+        expect(store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(skip);
+        // Out past the last group, then in again while a skip is finishing
+        // (Skip disabled): the toolbar's own focus takes it.
+        f6();
+        f6();
+        f6();
+        expect(store.hudFocusActive()).toBe(false);
+        skip.disabled = true;
+        f6();
+        expect(document.activeElement).toBe(map);
+    });
+
+    it('a toolbar press hands focus back first, so a skip warning closes onto the game, not Skip', () => {
+        const { store, host, game, f6, fixture } = setup();
+        f6();
+        expect(store.hudFocusActive()).toBe(true);
+        // The stubbed toolbar's output, as the DOM event the binding hears.
+        host.querySelector('app-dungeon-hud-toolbar')!.dispatchEvent(new CustomEvent('activated'));
+        fixture.detectChanges();
+        expect(store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(game);
+    });
+
     it('collapses the party panel from its tab, saying its state and what it controls', () => {
         const { host, fixture } = setup();
         const tab = host.querySelector<HTMLButtonElement>('.side-collapse')!;

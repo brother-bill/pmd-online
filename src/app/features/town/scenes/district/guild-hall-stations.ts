@@ -1,0 +1,115 @@
+import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { STORY_BGM } from '../../../../shared/config/music-registry';
+import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
+
+/**
+ * The Lampkeepers' Guild's hall (R83), as data.
+ *
+ * The owner, on the A1-4 induction: "Is that area visitable in the hub world?
+ * it would be nice if the guild in the guild grounds north of the hub would
+ * take you to that area in that cutscene (the billboard in that map can be
+ * used for the guild dialog that currently opens when touching the guild
+ * entrance in the north side)."
+ *
+ * So the room the induction is played in is a map now. Its painting is the
+ * induction's own (`GUILD_INTERIOR_ZONE`, Explorers' "Guild middle level",
+ * already on the CDN), drawn 1:1 like every town painting, and
+ * `public/maps/guild-hall.json` adds what a walkable map needs: colliders
+ * from a hand-drawn floor mask (`author:zone-collision`), the walls, the
+ * back wall's hedges, the ladder's alcove, the sign and the stone seat
+ * ruled out, and three points on its "Stations" layer.
+ *
+ * It is NOT a zone visit: the painting is reused, the zone registry row is
+ * not entered, and `ZoneAccessService` stays uncalled as the owner wants.
+ *
+ * Phaser- and Angular-free for the reason `guild-grounds-stations.ts` is:
+ * the reach spec walks these rows over the frozen collider fixture
+ * (`pnpm run emit:map-obstacles guild-hall`).
+ */
+
+export type GuildHallStationKey = 'noticeboard' | 'ampharos';
+
+/** The presence `zoneId` the hall sends (see its `scene-registry.ts` row). */
+export const GUILD_HALL_ZONE_ID = 'guild-hall';
+
+
+/** The painting: the induction's (`GUILD_INTERIOR_ZONE`'s registry row, held equal by its spec). */
+export const GUILD_HALL_IMAGE = 'feature/zone/eos/g01p03a-png-878/frame0.png';
+
+export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKey>[] = [
+    // The left notice board on the back wall, the one the induction's clerk
+    // works and the partner runs off to ("The board! Jobs! US!"). The owner's
+    // "billboard": walking up to it opens the Team Log, which is what the
+    // tree-hut door opened before it became a door. The point is on the
+    // board's foot, inside the wall, so it is read from the floor in front.
+    {
+        key: 'noticeboard',
+        anchor: 'noticeboard',
+        x: 251,
+        y: 178,
+        labelKey: 'story.district.guildHall.station.noticeboard',
+    },
+    // The Lampkeeper himself, at the foot of the ladder where the induction
+    // has him make his entrance (`GUILD_INTERIOR_MARKS.master`), facing the
+    // room. Open floor, so walking into him trades places.
+    {
+        key: 'ampharos',
+        anchor: 'ampharos',
+        x: 344,
+        y: 228,
+        labelKey: 'story.district.guildHall.station.ampharos',
+        npcId: '0181',
+        npcName: 'Ampharos',
+        swappable: true,
+    },
+];
+
+/**
+ * Ampharos's greetings, the next one each time he is spoken to in a visit:
+ * the induction's voice (too loud, then sorry, and literal about lamps).
+ */
+export const AMPHAROS_GREETINGS: readonly string[] = [
+    'story.district.guildHall.ampharos.greeting.1',
+    'story.district.guildHall.ampharos.greeting.2',
+    'story.district.guildHall.ampharos.greeting.3',
+];
+
+/**
+ * The hall. Interiors take no `lighting` (no outdoor controller or cycle).
+ * Town zoom 3, which shows the whole room on a 1080p view and follows the
+ * walker on a smaller one. The music is the guild's theme, the induction's
+ * and the Guild Grounds' own, so walking in does not change the track.
+ */
+export const GUILD_HALL_DESCRIPTOR: DistrictDescriptor = {
+    key: Scenes.GuildHall,
+    mapJson: 'maps/guild-hall.json',
+    image: GUILD_HALL_IMAGE,
+    zoom: 3,
+    bgm: STORY_BGM.guild,
+    presence: 'zone',
+    // What a party card names the place by (`location-label.ts`'s town
+    // rooms), since the presence is a `zone`.
+    placeKey: GUILD_HALL_PLACE_KEY,
+    stationsOnMap: true,
+    // The `spawn` point: on the cobbles at the front of the hall, a step
+    // above the way out, looking in at the room.
+    spawnDefault: { x: 352, y: 300 },
+    spawns: { [Scenes.DistrictNorth]: 'spawn' },
+    spawnFacings: { [Scenes.DistrictNorth]: 'up' },
+    exits: {
+        /**
+         * Back out to the Guild Grounds, walking down off the front of the
+         * hall (the map's `grounds` rect, across the foot of the cobbles).
+         * The Grounds put the player outside the tree-hut door
+         * (`NORTH_DESCRIPTOR.spawns[GuildHall]`).
+         */
+        grounds: {
+            to: Scenes.DistrictNorth,
+            spawnOnArrival: Scenes.GuildHall,
+            intent: 'down',
+            rect: { x: 320, y: 320, w: 64, h: 16 },
+        },
+    },
+};

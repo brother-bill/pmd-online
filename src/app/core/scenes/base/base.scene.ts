@@ -281,6 +281,21 @@ export class BaseScene extends Scene {
         this.releaseHandoffStill?.();
         const updateList = this.sys?.updateList;
         if (updateList) this.events.off(Phaser.Scenes.Events.UPDATE, updateList.sceneUpdate, updateList);
+        // Phaser's own `transitionOut` does this too (no `allowInput`), and
+        // the hold already did (`holdHandOff`); said here as well so the
+        // rule stands on its own: a scene that is leaving hears no pointer.
+        this.setPointerInput(false);
+    }
+
+    /**
+     * Turn this scene's pointer input on or off (`InputPlugin.enabled`).
+     * Off, Phaser hands it no `pointermove` or `pointerdown` at all, so no
+     * listener of the scene reads a sprite under the pointer. `InputPlugin.
+     * start` turns it back on at the scene's next start.
+     */
+    private setPointerInput(enabled: boolean): void {
+        const input = this.sys ? this.input as Partial<Phaser.Input.InputPlugin> | undefined : undefined;
+        if (input && typeof input.enabled === 'boolean') input.enabled = enabled;
     }
 
     /**
@@ -438,14 +453,27 @@ export class BaseScene extends Scene {
     /** Handoffs this scene has started and not yet handed to Phaser (`handingOff`). */
     private pendingHandOffs = 0;
 
-    /** Count one handoff in flight until the returned release is called (once). */
+    /**
+     * Count one handoff in flight until the returned release is called (once).
+     *
+     * Pointer input stops with the first hold (R73). From here the next
+     * scene may already be building, and its entry sweeps every sprite sheet
+     * but its own (`PokemonLoaderService.unloadAllExcept`): a leaving scene
+     * that still read its sprites under the pointer threw on a swept frame
+     * ("Cannot read properties of null (reading 'sourceSize')" in
+     * `getBounds`, from the square's click cursor). A handoff that never
+     * reached Phaser (cancelled, refused, a chunk that failed) gives the
+     * scene its pointer back on release; one that did is Phaser's to finish.
+     */
     private holdHandOff(): () => void {
         this.pendingHandOffs = (this.pendingHandOffs ?? 0) + 1;
+        this.setPointerInput(false);
         let held = true;
         return () => {
             if (!held) return;
             held = false;
             this.pendingHandOffs--;
+            if (!this.handingOff && this.sys?.isActive?.()) this.setPointerInput(true);
         };
     }
 

@@ -150,7 +150,7 @@ import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
 import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
 import {
     ACT3_SQUARE_DEX_NOS,
     NIB_NICKNAME_CHOICE,
@@ -3638,9 +3638,29 @@ export class HubWorldScene extends DistrictScene {
         await this.launchStoryRun(RASCAL_CHASE_ID);
     }
 
-    /** A solo story run from the square, through the gate's own handoff (Square → Dungeon). */
-    private async launchStoryRun(id: string): Promise<void> {
-        if (!this.run.startStoryRun(id)) return;
+    /**
+     * A solo story run from the square, through the gate's own handoff
+     * (Square → Dungeon). A run of it already parked (a reload, a Rest) is
+     * resumed rather than started over (R73): a fresh run's first quicksave
+     * would overwrite it, and the player asked for the same chase.
+     * `parked` is the board's Resume, which already holds the state.
+     */
+    private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
+        const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
+        if (!this.run.startStoryRun(id, state?.runSeed)) return;
+        if (state) {
+            this.run.setResume({
+                floor: Math.min(state.floorNumber, this.run.totalFloors()),
+                belly: state.belly,
+                inventory: state.inventory,
+                party: state.party,
+                turnCount: state.turnCount,
+                turnsOnFloor: state.turnsOnFloor,
+                shopHostile: state.shopHostile,
+                shopTheftValue: state.shopTheftValue,
+                lootedTiles: state.lootedTiles,
+            });
+        }
         await this.changeScene();
     }
 
@@ -3959,7 +3979,12 @@ export class HubWorldScene extends DistrictScene {
             const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
             if (!alive()) return;
             for (const state of states) {
-                if (state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId)) {
+                // A parked story run (R73) is kept while its scene is still
+                // to play; one whose beat is already recorded is spent.
+                const story = storyRun(state.dungeonId);
+                const spent = story ? await this.storyState.hasBeat(story.beat) : false;
+                if (!alive()) return;
+                if (spent || (!story && state.dungeonId !== PIT_ID && !getDungeonById(state.dungeonId))) {
                     await this.db.clearRunState(state.dungeonId);
                     continue;
                 }
@@ -3975,6 +4000,9 @@ export class HubWorldScene extends DistrictScene {
                 }
             }
             if (rows.length === 0) return;
+            // The story run the player was in is what they came back for:
+            // first on the board (R73).
+            rows.sort((a, b) => Number(!!storyRun(b.state.dungeonId)) - Number(!!storyRun(a.state.dungeonId)));
 
             const ref = this.dialogService.open<
                 ExpeditionBoardDialogComponent,
@@ -4000,6 +4028,10 @@ export class HubWorldScene extends DistrictScene {
                 }
                 if (result.state.dungeonId === PIT_ID) {
                     this.launchFrozenPit(result.state);
+                } else if (storyRun(result.state.dungeonId)) {
+                    // The story run's own path, never the gate's: its def,
+                    // its pool and its boss scene come from its id.
+                    void this.launchStoryRun(result.state.dungeonId, result.state);
                 } else {
                     const def = getDungeonById(result.state.dungeonId);
                     if (def) void this.launchFrozenRun(def, result.state);
@@ -4567,8 +4599,32 @@ export class HubWorldScene extends DistrictScene {
         return Number.isFinite(seed) ? seed | 0 : null;
     }
 
-    async changeScene() {
-        await this.transitionToLazy(Scenes.Dungeon);
+    /**
+     * Into the dungeon for the run just started: every launch from the
+     * square ends here (the gate's `launchRun`, `launchStoryRun`, a parked
+     * run resumed, the pit, the raid, a party follow).
+     *
+     * The square marks the departure first, as a road out does (`depart`):
+     * no walk-up, road, gate step or click walk starts while the dungeon
+     * loads behind the curtain (R73: the story run and the gate's run never
+     * did, and the square went on reading its keepers under the pointer).
+     * A handoff that never happened (another took the curtain, or Phaser
+     * refused it) gives the square back.
+     */
+    async changeScene(): Promise<void> {
+        const visit = this.hubVisitId;
+        this.departing = true;
+        const player = this.player;
+        const locked = !!player && !player.inputLocked;
+        if (locked) player.inputLocked = true;
+        try {
+            await this.transitionToLazy(Scenes.Dungeon);
+        } finally {
+            if (visit === this.hubVisitId && !this.handingOff && this.scene.isActive()) {
+                this.departing = false;
+                if (locked && this.player === player) player.inputLocked = false;
+            }
+        }
     }
 
     protected override onShutdown(): void {

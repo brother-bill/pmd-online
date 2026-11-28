@@ -3,6 +3,7 @@ import type { BossEncounterScript } from '../config/boss-encounters.config';
 import type { StoryStateService } from '../../story/services/story-state.service';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 
 export const MOLTRES_QUARREL_CHOICE_ID = 'mt-blaze-quarrel';
 export const MOLTRES_SIDES = ['moltres', 'zapdos'] as const;
@@ -63,6 +64,9 @@ export async function playMoltresIntro(ctx: BossEncounterContext, storyState: En
         await bounded(director.fadeFromWhite(500));
         if (!active()) return;
         player.face('up');
+        // The reveal beat (`boss-reveal.ts`): the quarrel is loud.
+        await playRevealBeat(ctx, lone, KEEPER_REVEAL_CUES.loud);
+        if (!active()) return;
         await ctx.say([
             moltres('story.act1.moltres.intro.1', 'Angry'),
             zapdos('story.act1.moltres.intro.2', 'Angry'),

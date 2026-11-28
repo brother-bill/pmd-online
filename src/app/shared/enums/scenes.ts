@@ -48,6 +48,12 @@ export enum Scenes {
      */
     Colosseum = 'ColosseumScene',
     /**
+     * The Lampkeepers' Guild's hall (R83): the room the A1-4 induction is
+     * played in, walkable. Reached through the tree-hut door on the Guild
+     * Grounds, and a district map like any other (`guild-hall.scene.ts`).
+     */
+    GuildHall = 'GuildHallScene',
+    /**
      * A developer map preview of a painting with no walkable map of its own
      * (a boss arena's backdrop, a story stage): Dev tools → Maps → Map
      * browser, behind the developer-settings gate. Never reached in play.

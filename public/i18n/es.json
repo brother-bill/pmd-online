@@ -4121,7 +4121,8 @@
                 "south": "El Embarcadero",
                 "club": "El Estadio",
                 "floor": "S{{floor}}",
-                "restaurant": "Café de Spinda"
+                "restaurant": "Café de Spinda",
+                "guildHall": "Gremio de los Fareros"
             },
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
@@ -5281,7 +5282,20 @@
                     "down": "sur"
                 }
             },
-            "paintingMissing": "La pintura de este lugar no se ha cargado. Los caminos se ven en plano, y aún puedes recorrerlos."
+            "paintingMissing": "La pintura de este lugar no se ha cargado. Los caminos se ven en plano, y aún puedes recorrerlos.",
+            "guildHall": {
+                "station": {
+                    "noticeboard": "Tablón (Diario del equipo)",
+                    "ampharos": "El Farero"
+                },
+                "ampharos": {
+                    "greeting": {
+                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. El tablón de la pared izquierda guarda vuestro Diario del equipo. Leedlo, y luego id a mantener las cosas encendidas.",
+                        "2": "Un farol por cada nombre. Los que están escritos en ese tablón son los nombres que más os necesitan. Id a echar un vistazo.",
+                        "3": "Sentret dice que no debo gritar a los miembros bajo techo. No estoy gritando. Esta es mi VOZ DE INTERIOR."
+                    }
+                }
+            }
         },
         "town": {
             "talkTo": "Hablar con {{name}}",
@@ -8473,7 +8487,8 @@
                 "south": "El Embarcadero",
                 "club": "El Estadio",
                 "restaurant": "Café de Spinda",
-                "colosseum": "Coliseo de Marowak"
+                "colosseum": "Coliseo de Marowak",
+                "guildHall": "Gremio de los Fareros"
             },
             "status": {
                 "loading": "Cargando…",

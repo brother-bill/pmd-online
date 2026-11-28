@@ -134,11 +134,13 @@ export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGI
  * sprite that will not load in time (a late one is struck as it lands), or
  * the painting gone. `member.variant` is a coat (the player's own hero and
  * Partner: `spriteVariantFor`); the Clash's three and A3-3b's gang have none.
+ * `member.scale` sizes it against the painting (A2-5e's Ampharos is small
+ * under his lighthouse); absent, one sprite pixel to a painting pixel.
  */
 export async function stageInPainting(
     ctx: Pick<Act2SquareContext, 'stage' | 'waypoint'>,
     held: HeldBlack,
-    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant },
+    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant; scale?: number },
     inMs: number,
 ): Promise<StageActor | null> {
     if (!held.hasBackdrop) return null;
@@ -153,7 +155,7 @@ export async function stageInPainting(
         late = true;
         return null;
     }
-    if (!(await placeStoryActor(held, actor, member.at, { inMs }))) {
+    if (!(await placeStoryActor(held, actor, member.at, { inMs, scale: member.scale }))) {
         ctx.stage.remove(actor);
         return null;
     }
