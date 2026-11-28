@@ -218,10 +218,19 @@ test.describe('the developer story browser', () => {
             // win is pressed, and the outro's first line is next in the box.
             const sizer = page.locator('app-story-text-dialog .story-line-sizer');
             await expect(sizer).toHaveAttribute('data-text', plainStoryText(copy.aftermath['1']), { timeout: 30_000 });
-            for (const key of ['1', '2', '3', '4', '5', '6'] as const) {
-                expect(await advanceReadyLine(page, { shows: plainStoryText(copy.aftermath[key]) })).toBe('read');
+            // The whole outro, every line by its pack key, in the order the
+            // scene plays it (`lugia-finale.spec.ts` owns that order): the
+            // aftermath, the heal, Lugia on the healed sea, the Partner's
+            // last aftermath line, then the reward.
+            const outro = [
+                ...(['1', '2', '3', '4', '5'] as const).map(key => copy.aftermath[key]),
+                ...(['1', '2', '3', '4'] as const).map(key => copy.healed[key]),
+                copy.aftermath['6'],
+                copy.reward['1'],
+            ];
+            for (const line of outro) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
             }
-            expect(await advanceReadyLine(page, { shows: plainStoryText(copy.reward['1']) })).toBe('read');
             // Recorded as the win records it: the finale and Act 1's end.
             await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toEqual(expect.arrayContaining(['act1.lugia', 'act1.complete']));
             expect(await slotParked(page)).toBe(true);
