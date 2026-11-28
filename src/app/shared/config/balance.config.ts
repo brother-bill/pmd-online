@@ -1235,6 +1235,18 @@ export const BALANCE = {
         checkIntervalMs: 15 * 60_000,
     },
 
+    /**
+     * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
+     * Landing, the lake at Whiscash Pond. Each bed's own level is its row in
+     * `ambience-registry.ts`; these are how it comes and goes.
+     */
+    ambience: {
+        /** A bed swells in over this long, ms: on arrival, after a scene, when the pond opens. */
+        fadeInMs: 2_500,
+        /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
+        fadeOutMs: 1_200,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
