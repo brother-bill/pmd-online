@@ -4,6 +4,7 @@ import { WorldMapArtService } from './world-map-art.service';
 import {
     WORLD_MAP_ART,
     WORLD_MAP_EMBLEM_KEYS,
+    WORLD_MAP_STRIPS,
 } from '../../../shared/config/town/world-map.config';
 
 /**
@@ -88,12 +89,24 @@ describe('WorldMapArtService', () => {
         byPath(WORLD_MAP_ART.nodeFrame).load();
         await flush();
         expect(art.status()).toBe('ready');
-        // The optional strips and the flag are not waited on.
-        expect(art.url(WORLD_MAP_ART.sea)).toBeNull();
+        // The optional strips are not waited on.
+        expect(art.url(WORLD_MAP_STRIPS.sea.file)).toBeNull();
         // No emblem PNG is asked for (doc 69 R4: the region icons replaced them).
         for (const key of WORLD_MAP_EMBLEM_KEYS) {
             expect(Object.keys(art.snapshot()).some(path => path.includes(`/emblem/${key}`))).toBe(false);
         }
+    });
+
+    it('never asks for a strip that is not shipped, even once the backdrop has loaded', async () => {
+        art.ensureLoaded();
+        byPath(WORLD_MAP_ART.backdrop).load();
+        byPath(WORLD_MAP_ART.nodeFrame).load();
+        await flush();
+        // 2026-11-28: the unmade strips (and the party flag) 404'd on every open.
+        const strips = Object.values(WORLD_MAP_STRIPS);
+        const asked = FakeImage.all.map(image => image.src);
+        for (const strip of strips) expect(asked.includes(`cdn/${strip.file}`)).toBe(strip.shipped);
+        expect(asked).toHaveLength(2 + strips.filter(strip => strip.shipped).length);
     });
 
     it('is missing as soon as the backdrop fails — the placeholder is the map', () => {

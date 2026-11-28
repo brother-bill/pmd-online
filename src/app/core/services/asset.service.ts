@@ -119,7 +119,7 @@ export class AssetService {
 
     /**
      * Get the full URL for any asset
-     * @param path The relative path to the asset (e.g., 'sprites/0001/Walk-Anim.png')
+     * @param path The relative path to the asset (e.g., 'sprites/0001/0000/Walk-Anim.png')
      * @returns The complete URL to the asset
      *
      * An absolute http(s) URL is returned as it is: a caller that already

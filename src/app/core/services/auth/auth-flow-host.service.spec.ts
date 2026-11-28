@@ -109,3 +109,31 @@ it('a bare return from Google sign-in checks the session, and treats a signed-in
     expect(callbacks.takeBareGoogleReturn()).toBe(false);
     window.history.replaceState({}, '', '/');
 });
+
+it('openSignIn opens the sign-in dialog, asking the server again first on a page that still reads as signed in', async () => {
+    const open = vi.fn();
+    const recheckSession = vi.fn();
+    let signedIn = false;
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [
+        { provide: Router, useValue: { events: new Subject() } },
+        { provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, recheckSession } },
+        { provide: DialogService, useValue: { open } },
+        { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+    ] });
+    const host = TestBed.inject(AuthFlowHostService);
+
+    // Signed out (the renewal was refused): straight to the dialog.
+    await host.openSignIn();
+    expect(recheckSession).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
+    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true });
+
+    // Still signed in on the hint while api-time refused the save: the
+    // dialog would show the account and no Sign in, so the session is asked
+    // about again and the dialog shows its answer.
+    signedIn = true;
+    await host.openSignIn();
+    expect(recheckSession).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledTimes(2);
+});

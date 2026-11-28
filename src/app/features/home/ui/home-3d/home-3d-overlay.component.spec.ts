@@ -322,12 +322,13 @@ describe('The home in 3D — full view', () => {
         // The filled call to action: the lib's primary, never the everyday secondary.
         expect(done.getAttribute('data-variant')).toBe('primary');
         expect(done.disabled).toBe(false);
-        // Named "Done": the keycap is aria-hidden, the art has an empty alt.
+        // Named "Done": the keycap and the glyph (an ngx-ui icon, never CDN art) are hidden from it.
         const bindings = TestBed.inject(InputBindingsService);
         const editorKey = bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)[0].toUpperCase();
         expect(done.querySelector('.glyph')?.getAttribute('aria-hidden')).toBe('true');
         expect(done.querySelector('.glyph')?.textContent?.trim()).toBe(editorKey);
-        expect(done.querySelector('img')?.getAttribute('alt')).toBe('');
+        expect(done.querySelector('img')).toBeNull();
+        expect(done.querySelector('lib-icon svg')?.getAttribute('aria-hidden')).toBe('true');
         const words = [...done.childNodes]
             .filter(node => node.nodeType === Node.TEXT_NODE)
             .map(node => node.textContent ?? '').join('').trim();

@@ -19,6 +19,7 @@ import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dia
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 
 import { quizExit } from './quiz-return';
+import { quizRevealLines } from './quiz-reveal';
 import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
@@ -176,7 +177,10 @@ export class PersonalityQuizScene extends BaseScene {
         await this.changeScene();
     }
 
-    /** The quiz verdict, with the starter's own portrait doing the talking. */
+    /**
+     * The quiz verdict, with the starter's own portrait doing the talking,
+     * and the line that says the tent can be revisited (`quiz-reveal.ts`).
+     */
     private async revealStarter(nature: string, species: string): Promise<void> {
         const dexNo = parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0;
         const natureLabel = this.trans.instant(`natures.${nature}`) || nature;
@@ -184,19 +188,11 @@ export class PersonalityQuizScene extends BaseScene {
             StoryTextDialogComponent,
             {
                 data: {
-                    lines: [
-                        {
-                            text: this.trans.instant('personality_quiz.reveal.nature', {
-                                nature: natureLabel,
-                            }),
-                        },
-                        {
-                            text: this.trans.instant('personality_quiz.reveal.species', {
-                                species,
-                            }),
-                            speaker: { dexNo, name: species },
-                        },
-                    ],
+                    lines: quizRevealLines((key, params) => this.trans.instant(key, params), {
+                        natureLabel,
+                        species,
+                        dexNo,
+                    }),
                 },
                 disableClose: true,
             },

@@ -206,11 +206,14 @@ export const WORLD_MAP_ROOT = 'the-hometown-wilds';
 
 /**
  * The CDN keys of the painting. `feature/` is the hand-managed prefix (no
- * manifest, no ingest category), so the game names every file. The backdrop,
- * the frame and the emblems are live (2026-10-04). The strips and the flag
- * are not made yet, so each of those 404s ONCE per session. Any file that
- * is missing keeps its CSS placeholder, so a blank map is never a possible
- * outcome (§9 W2).
+ * manifest, no ingest category), so the game names every file. The backdrop
+ * and the frame are live (2026-10-04), and the status waits on both. A file
+ * that is missing keeps its CSS placeholder, so a blank map is never a
+ * possible outcome (§9 W2).
+ *
+ * The party flag (§4.3, a 24x32 `marker-party.png`) was never made, and the
+ * "you are here" marker is drawn in CSS, so the game names no key for it:
+ * until 2026-11-28 it asked for one on every session and got a 404.
  */
 export const WORLD_MAP_ART_BASE = 'feature/world-map';
 
@@ -219,12 +222,6 @@ export const WORLD_MAP_ART = {
     backdrop: `${WORLD_MAP_ART_BASE}/backdrop.png`,
     /** 240x40: six 40x40 frames, locked/open/cleared x 2 (§4.3). */
     nodeFrame: `${WORLD_MAP_ART_BASE}/node-frame.png`,
-    /** 276x480: 8-frame vertical stack over the southern sea (§4.4). */
-    sea: `${WORLD_MAP_ART_BASE}/sea.png`,
-    /** 640x336: 4-frame vertical stack over the sky band (§4.4). */
-    sky: `${WORLD_MAP_ART_BASE}/sky.png`,
-    /** 24x32: two frames of a small waving flag on the current node (§4.3). */
-    markerParty: `${WORLD_MAP_ART_BASE}/marker-party.png`,
 } as const;
 
 /**
@@ -246,15 +243,40 @@ export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
     'raid',
 ];
 
+/** One animated strip over the painting (§4.4). */
+export interface WorldMapStrip {
+    /** CDN-relative path. */
+    readonly file: string;
+    /**
+     * On the CDN: asked for once the backdrop has loaded, and drawn. Not yet:
+     * never asked for. Flip it only once the file answers 200 at `file`;
+     * the asset check (`pnpm run audit:asset-refs`) fails a shipped row whose
+     * file the CDN key list does not hold.
+     */
+    readonly shipped: boolean;
+    /** The region it covers, in SOURCE px of the painting. */
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    /** Frames in its vertical stack, and their rate. */
+    readonly frames: number;
+    readonly fps: number;
+}
+
 /**
- * The animated strips, in SOURCE px of the painting (§4.4): the region each
- * one covers, and its frame count and rate. Mounted only once the strip has
- * loaded — the backdrop already paints sea and sky under them.
+ * The animated strips (§4.4): the file, the region each one covers, and its
+ * frame count and rate. Mounted only once the strip has loaded — the
+ * backdrop already paints sea and sky under them. Neither is made (motion is
+ * W3, doc 41 §9), so neither is shipped and the map asks for neither: until
+ * 2026-11-28 both 404'd on every session that opened the map.
  */
-export const WORLD_MAP_STRIPS = {
-    sea: { x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
-    sky: { x: 0, y: 0, w: 640, h: 84, frames: 4, fps: 3 },
-} as const;
+export const WORLD_MAP_STRIPS: { readonly sea: WorldMapStrip; readonly sky: WorldMapStrip } = {
+    /** 276x480: 8-frame vertical stack over the southern sea. */
+    sea: { file: `${WORLD_MAP_ART_BASE}/sea.png`, shipped: false, x: 156, y: 300, w: 276, h: 60, frames: 8, fps: 8 },
+    /** 640x336: 4-frame vertical stack over the sky band. */
+    sky: { file: `${WORLD_MAP_ART_BASE}/sky.png`, shipped: false, x: 0, y: 0, w: 640, h: 84, frames: 4, fps: 3 },
+};
 
 // ─── The graph (doc 41 §2) ───
 

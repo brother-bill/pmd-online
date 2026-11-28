@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { AuthFlowHostService } from '../../../../core/services/auth/auth-flow-host.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -12,6 +14,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * - a save push found Pokémon that are now in brobot (sent back from another
  *   device) and took them off this roster, and
  * - the Twitch link flow came back to the game with an outcome.
+ *
+ * It also carries the save-sync lines (`transfer.sync.*`), and one of those
+ * asks something of the player: the cloud save paused on a refused session
+ * carries a Sign in button (`TransferNotice.action`) that opens the sign-in
+ * dialog. The line stays up behind the dialog, so a player who closes it
+ * comes back to the button, and `SyncService` takes it down once a new
+ * session resumes the save.
  *
  * Screen space, a sibling of the canvas in `phaser-game.component.html`, in
  * the rejoin banner's idiom and one row below it so the two never cover each
@@ -30,6 +39,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         @if (notices.notice(); as notice) {
         <div class="banner" role="status">
             <span class="text">{{ t(notice.key, notice.params) }}</span>
+            @if (notice.action === 'sign-in') {
+            <button type="button" libGameBtn class="action" (click)="signIn()">
+                {{ t('transfer.banner.signIn') }}
+            </button>
+            }
             <button type="button" libGameBtn variant="secondary" class="action" (click)="notices.dismiss()">
                 {{ t('transfer.banner.dismiss') }}
             </button>
@@ -87,12 +101,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 export class TransferNoticeBannerComponent {
     protected readonly notices = inject(TransferNoticeService);
     private readonly trans = inject(TranslateService);
+    private readonly authFlow = inject(AuthFlowHostService);
+    private readonly crashReports = inject(CrashReportService);
 
     constructor() {
         // The banner is what reads the link outcome off the URL: it is
         // mounted once per page load, as soon as the overlay is ready, which
         // is exactly when there is somewhere to show it.
         inject(BrobotTransferService).consumeLinkResult();
+    }
+
+    protected signIn(): void {
+        this.authFlow.openSignIn().catch(this.crashReports.reportRejection('transfer-notice/sign-in'));
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
