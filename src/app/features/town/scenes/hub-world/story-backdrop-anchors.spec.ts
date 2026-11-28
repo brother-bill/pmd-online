@@ -12,6 +12,7 @@ import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardr
 import { CLASH_STAGING } from './act2-shore-cutscenes';
 import { STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
 import { CHARIZARD_GOES_STAGING } from './act3-north-cutscenes';
+import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
 import { SALTLIGHT_EPILOGUE_STAGING } from '../district/act2-saltlight-epilogue';
 
@@ -77,6 +78,9 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [110, 70, 71],
         [74, 48, 49],
     ],
+    // The summit (A3-7d, A3-7e): the light cloud bank across the middle of
+    // the frame, which Alakazam sits on and Tyranitar stands on.
+    'sky-of-wells': [[133, 141, 147]],
     // The middle shelf's top board, where the Partner's bell stands (A3-3b).
     hideout: [
         [83, 67, 52],
@@ -167,6 +171,8 @@ const SQUARE_ANCHORS: Anchor[] = [
     { what: 'Charizard goes: Alakazam by his telescope', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.alakazam, footing: 'ground' },
     { what: 'Charizard goes: Charizard across the fire', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.charizard, footing: 'ground' },
     { what: 'Charizard goes: Charizard rising', backdrop: 'observatory', at: CHARIZARD_GOES_STAGING.rise, footing: 'air' },
+    { what: 'The map: Alakazam in the snow', backdrop: 'sky-of-wells', at: SUMMIT_STAGING.alakazam, footing: 'ground' },
+    { what: 'The map: Tyranitar beside him', backdrop: 'sky-of-wells', at: SUMMIT_STAGING.tyranitar, footing: 'ground' },
 ];
 
 /** A3-3b on the hideout: every block's marks (Nib and Magnemite float), and the bell on its shelf. */
@@ -205,7 +211,14 @@ describe('story backdrop anchors', () => {
 
     it('finds every staged point, the Keeper cameos included', () => {
         expect(anchors.map(anchor => anchor.what)).toEqual(
-            expect.arrayContaining(['HO_OH_FIRST Lugia cameo (start)', 'HO_OH_FIRST Lugia cameo (end)', 'mask maskCornerstone', 'Evensong lamp 0']),
+            expect.arrayContaining([
+                'HO_OH_FIRST Lugia cameo (start)',
+                'HO_OH_FIRST Lugia cameo (end)',
+                'KYUREM_FIRST Alakazam cameo (start)',
+                'KYUREM_FIRST Tyranitar cameo (start)',
+                'mask maskCornerstone',
+                'Evensong lamp 0',
+            ]),
         );
     });
 
