@@ -55,6 +55,13 @@ export interface StorySpeaker {
      * Omit for the base coat. See `pickPortraitFace`.
      */
     variant?: PortraitCoat;
+    /**
+     * Who on stage says it, for talk staging (`talk-staging.ts`): the
+     * species as the stage draws it, and the cast id the scene knows the
+     * speaker by ('hero', 'partner', a `castLines` id). Neither is shown.
+     */
+    species?: string;
+    who?: string;
 }
 
 /** Which face a speaker wears: a shiny after the plain coat is a new speaker. */

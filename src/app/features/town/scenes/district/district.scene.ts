@@ -64,6 +64,9 @@ import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene
 import type { DirectorEmote } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
+import { TalkStaging, spriteTalkBody, stageActorTalkBody } from '../../../../shared/lib/cutscene-stage/talk-staging';
+import type { TalkBody } from '../../../../shared/lib/cutscene-stage/talk-staging';
+import { TalkFraming } from './talk-framing';
 import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
@@ -3297,6 +3300,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.sceneStage = stage;
         const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
             this.sceneStage === stage && this.sceneDirector === director;
+        // Speakers face whoever they talk to, and stay clear of the box
+        // (`talk-staging.ts`, owner R2/R3); scripts' own turns win.
+        const framing = new TalkFraming(() => this.cameras?.main ?? null, () => this.game.canvas ?? null, this.effectiveReducedMotion);
+        const talk = new TalkStaging({
+            bodies: () => this.talkBodies(stage, script),
+            speaker: () => this.storySay.currentSpeaker(),
+            hero: () => ({ who: 'hero', species: script.cast.hero.species }),
+            onLine: (speaker, addressee) => framing.line(speaker, addressee),
+        });
+        const stopTalk = this.onFrame('update', () => {
+            if (!ownsVisit()) return;
+            try {
+                talk.step();
+                framing.step();
+            } catch (error) {
+                // Presentation only: a fault stops the turning, never the scene, and is reported once.
+                stopTalk();
+                this.crashReports.reportRejection('district/talk-staging')(error);
+            }
+        });
         this.cutsceneActive = true;
         player.inputLocked = true;
         // A scene stages its OWN cast, on the same chairs the tables' sitters
@@ -3345,6 +3368,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // not start its callback on a replacement visit's stage/player.
             return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
+            stopTalk();
+            framing.clear();
+            if (ownsVisit()) talk.end();
             stage.destroyAll();
             director.clearStripes();
             if (ownsVisit()) {
@@ -3359,6 +3385,41 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.restoreCameraFollow();
             }
         }
+    }
+
+    /**
+     * Everyone on this map a story line can be said by (`talk-staging.ts`):
+     * the stage's actors, the walker as the hero, and every station keeper,
+     * who is turned back to the counter when the scene ends.
+     */
+    protected talkBodies(stage: CutsceneStage, script: StoryScript): TalkBody[] {
+        const bodies = stage.liveActors().map(actor => stageActorTalkBody(actor));
+        const walker = this.player;
+        if (walker?.sprite) {
+            bodies.push(spriteTalkBody({
+                sprite: walker.sprite,
+                species: script.cast.hero.species,
+                dexNo: script.cast.hero.dexNo,
+                who: 'hero',
+                facing: () => walker.direction,
+                turn: direction => walker.face(direction),
+                busy: () => walker.driver?.posed ?? false,
+            }));
+        }
+        for (const station of this.districtStations()) {
+            const npc = this.stationNpcs.get(station.key);
+            const driver = npc?.driver;
+            if (!npc || !driver || !station.npcName) continue;
+            bodies.push(spriteTalkBody({
+                sprite: npc.sprite,
+                species: station.npcName,
+                facing: () => driver.facing,
+                turn: direction => driver.setIdle(direction),
+                busy: () => driver.posed || this.tweens.isTweening(npc.sprite),
+                persistent: true,
+            }));
+        }
+        return bodies;
     }
 
     /**

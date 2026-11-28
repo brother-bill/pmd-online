@@ -32,6 +32,8 @@ import { BossSceneCamera } from '../lib/cutscene/boss-scene-camera';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { TalkStaging, spriteTalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
+import type { TalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
 import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
@@ -243,6 +245,8 @@ export interface BossSceneState {
     lastBossBounds: Rect | null;
     /** The hero's body on its combat slot, once `settleBossFormation` has placed it. */
     heroSlot: Rect | null;
+    /** Speakers face whoever they address (`talk-staging.ts`); the camera above frames them. */
+    talk: TalkStaging;
 }
 
 /**
@@ -266,6 +270,8 @@ export class BossFloor {
      * in), framed with the cast while the boss scene holds the camera.
      */
     private bossCameos: CutsceneActor[] = [];
+    /** The species each staged actor was spawned as, for talk staging's match. */
+    private readonly actorSpecies = new WeakMap<CutsceneActor, string>();
     /**
      * The boss scene's camera (boss-scene-camera.ts) while a boss intro or
      * outro holds it, with what it frames: the boss's species and tile, the
@@ -850,6 +856,7 @@ export class BossFloor {
                 const actor = await this.trackAssets(this.host.spawnCutsceneActor(species, pos));
                 if (!isActive()) { actor?.destroy(); return null; }
                 if (actor) {
+                    this.actorSpecies.set(actor, species);
                     this.bossCameos.push(actor);
                     this.bossScene?.camera.refresh();
                 }
@@ -879,6 +886,7 @@ export class BossFloor {
                 // named, and the reveal beat's "!" lands on that body.
                 const lone = await this.trackAssets(this.host.spawnCutsceneActor(def.boss.species, pos));
                 if (!isActive()) { lone?.destroy(); return null; }
+                if (lone) this.actorSpecies.set(lone, def.boss.species);
                 this.bossSceneStaged(lone);
                 return lone;
             },
@@ -1007,6 +1015,7 @@ export class BossFloor {
                 peerSpriteVariant(peer, 'dungeon'),
             );
             if (!actor) return;
+            this.actorSpecies.set(actor, peer.species);
             this.bossStandIns.push(actor);
             const targetX = tileToWorld(slot.x);
             const targetY = tileToWorld(slot.y);
@@ -1062,7 +1071,23 @@ export class BossFloor {
             refollow: () => this.host.followLeader(),
             stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
         });
-        const step = (_time: number, delta: number) => camera.step(delta);
+        const talk = new TalkStaging({
+            bodies: () => this.bossTalkBodies(ctx),
+            speaker: () => this.host.storySay.currentSpeaker(),
+            hero: () => ({ who: 'hero', dexNo: ctx.playerDexNo }),
+        });
+        let talking = true;
+        const step = (_time: number, delta: number) => {
+            camera.step(delta);
+            if (!talking) return;
+            try {
+                talk.step();
+            } catch (error) {
+                // Presentation only: a fault stops the turning, never the scene, and is reported once.
+                talking = false;
+                this.host.crashReports.reportRejection('dungeon/talk-staging')(error);
+            }
+        };
         const pin = () => camera.pin();
         this.bossScene = {
             camera,
@@ -1075,6 +1100,7 @@ export class BossFloor {
             lone: null,
             lastBossBounds: null,
             heroSlot: null,
+            talk,
         };
         this.host.stage.events.on('update', step);
         this.host.stage.events.on(Phaser.Scenes.Events.POST_UPDATE, pin);
@@ -1090,10 +1116,64 @@ export class BossFloor {
         const scene = this.bossScene;
         if (!scene) return;
         this.bossCameos = [];
+        scene.talk.end();
         await scene.camera.release(immediate);
         this.host.stage.events.off('update', scene.step);
         this.host.stage.events.off(Phaser.Scenes.Events.POST_UPDATE, scene.pin);
         if (this.bossScene === scene) this.bossScene = null;
+    }
+
+    /**
+     * Everyone in a boss or Keeper scene a line can be said by: the hero,
+     * the Partner (the run's first ally), the lone boss, the cast a scene
+     * spawned and the peers' stand-ins.
+     */
+    private bossTalkBodies(ctx: BossCutsceneContext): TalkBody[] {
+        const scene = this.host.stage;
+        const bodies: TalkBody[] = [];
+        const player = this.host.player;
+        if (player?.sprite) {
+            bodies.push(spriteTalkBody({
+                sprite: player.sprite,
+                species: ctx.script.cast.hero.species,
+                dexNo: ctx.playerDexNo,
+                who: 'hero',
+                facing: () => player.direction,
+                turn: direction => player.face(direction),
+                busy: () => scene.tweens.isTweening(player.sprite!),
+            }));
+        }
+        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
+        const allyAt = ally && typeof ally.cinematicTarget === 'function' ? ally.cinematicTarget() : null;
+        if (ally && allyAt) {
+            bodies.push({
+                ref: allyAt,
+                species: ally.speciesName,
+                who: 'partner',
+                at: () => {
+                    const at = ally.cinematicTarget();
+                    return at ? { x: at.x, y: at.y } : null;
+                },
+                facing: () => ally.direction,
+                turn: direction => ally.cinematicFace(direction),
+                busy: () => scene.tweens.isTweening(allyAt),
+            });
+        }
+        const lone = this.bossScene?.lone;
+        for (const actor of [...(lone ? [lone] : []), ...this.bossCameos, ...this.bossStandIns]) {
+            const species = this.actorSpecies.get(actor);
+            const driver = actor.driver;
+            if (!species || !driver || !actor.sprite.scene) continue;
+            bodies.push(spriteTalkBody({
+                sprite: actor.sprite,
+                species,
+                ...(actor === lone ? { dexNo: ctx.boss.dexNo } : {}),
+                facing: () => driver.facing,
+                turn: direction => driver.setIdle(direction),
+                busy: () => (driver.posed ?? false) || scene.tweens.isTweening(actor.sprite),
+            }));
+        }
+        return bodies;
     }
 
     /** The lone boss is on screen (or failed to load): frame the real cast. */

@@ -20,12 +20,14 @@ export interface StorySpeakerInfo {
  * A cast member as the box's speaker: a shiny one speaks with the shiny
  * portrait, the same coat `spriteVariantFor` draws their body in.
  */
-function speakerOf(who: StorySpeakerInfo, emotion: string): StorySpeaker {
+function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
     return {
         dexNo: who.dexNo,
         name: who.name,
         emotion,
         ...(who.shiny ? { variant: { shiny: true } } : {}),
+        species: who.species,
+        ...(castId ? { who: castId } : {}),
     };
 }
 
@@ -88,7 +90,7 @@ export class StoryScript {
 
     /** The hero speaks (portrait + name from the live cast). */
     hero(key: string, emotion = 'Normal', extra?: Record<string, string>): StoryLine {
-        return this.speak(this.cast.hero, key, emotion, extra);
+        return this.speak(this.cast.hero, key, emotion, extra, 'hero');
     }
 
     /** The Partner speaks — with the species cute-variant fallback. */
@@ -102,7 +104,7 @@ export class StoryScript {
                 : this.t(key, extra);
         return {
             text,
-            speaker: speakerOf(this.cast.partner, emotion),
+            speaker: speakerOf(this.cast.partner, emotion, 'partner'),
         };
     }
 
@@ -156,10 +158,11 @@ export class StoryScript {
         key: string,
         emotion: string,
         extra?: Record<string, string>,
+        castId?: string,
     ): StoryLine {
         return {
             text: this.t(key, extra),
-            speaker: speakerOf(who, emotion),
+            speaker: speakerOf(who, emotion, castId),
         };
     }
 
