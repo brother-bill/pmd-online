@@ -1879,7 +1879,8 @@
             "party-time": "{{seconds}} seconds left",
             "party-waiting": "Waiting for the party’s choice…",
             "party-start": "Your party is choosing a reply.",
-            "party-result": "The party chose: {{option}}"
+            "party-result": "The party chose: {{option}}",
+            "speaker": "{{name}}:"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -15315,6 +15316,9 @@
                 "load-error": "Could not open your wardrobe. Please try again.",
                 "save-error": "Could not save that look, so your Pokémon is still wearing the last one. Please try again."
             }
+        },
+        "speaker": {
+            "everyone": "Everyone"
         }
     },
     "species": {

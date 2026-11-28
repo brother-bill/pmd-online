@@ -598,7 +598,8 @@
             "party-time": "残り{{seconds}}秒",
             "party-waiting": "仲間の選択を待っています…",
             "party-start": "仲間と返答を選びます。",
-            "party-result": "仲間の選択：{{option}}"
+            "party-result": "仲間の選択：{{option}}",
+            "speaker": "{{name}}："
         },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ、コインは空中に…",
@@ -8506,6 +8507,9 @@
             },
             "vault-credit": "こうかんポストの金庫のおサイフにも{{poke}}ポケが届きました。",
             "vault-credit-item": "こうかんポストの金庫にも{{poke}}ポケとどうぐが届きました。"
+        },
+        "speaker": {
+            "everyone": "みんな"
         }
     },
     "species": {
