@@ -8,6 +8,7 @@ import type { SquareV4Contract } from './square-v4-contract';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
+import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
 
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art
@@ -257,8 +258,22 @@ export function v4Presence(
     return anchoredPresence(anchors, { wire: wireSize, here: contract.size });
 }
 
-/** Where Team Alakazam appear in act 1: just inside the gate, on the road. */
+/**
+ * Where a story stages "the gate" (`HubWorldScene.storyWaypoint('gate')`):
+ * the walker's feet box centered in the strip Set Out opens on
+ * (`v4GateTrigger`), so a cast walked to the gate ends where the player's
+ * own step would open it, and one spawned there comes out of it.
+ *
+ * Owner R8, point 163 (A4-4b, and A2-0b / A3-0b the same): the cast walked
+ * to the top right of the plaza instead. This was a point of its own, 48 px
+ * west and 120 px north of the gate's posts (the act-1 flash's spot), which
+ * on v5 is the open paving north of the gate's buildings, not the east road.
+ * Every scene's offset off it (`dy` 24 for an entrance, the flankers' 40)
+ * lands on the road now; `hub-cutscene-ground.spec.ts` walks them all over
+ * the live ground. A sprite's position is its feet box's top edge
+ * (`walker-body.ts`), hence the `WALKER_BODY_DY` up.
+ */
 export function v4StageGate(contract: SquareV4Contract): MapPoint {
-    const gate = contract.stations['gate'];
-    return { x: Math.round(gate.x - 48), y: Math.max(16, Math.round(gate.y - 120)) };
+    const strip = v4GateTrigger(contract);
+    return { x: Math.round(strip.x + strip.w / 2), y: Math.round(strip.y + strip.h / 2 - WALKER_BODY_DY) };
 }
