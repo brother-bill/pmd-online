@@ -10371,7 +10371,8 @@
             "hint": "Vincula la cuenta de Twitch cuyos Pokémon de brobot quieres traer. Necesita conexión."
         },
         "banner": {
-            "dismiss": "Cerrar"
+            "dismiss": "Cerrar",
+            "signIn": "Iniciar sesión"
         },
         "sync": {
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
@@ -10383,7 +10384,8 @@
             "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio.",
             "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
             "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
-            "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida mientras otra cuenta lo usaba, y ya la tienes de vuelta."
+            "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida mientras otra cuenta lo usaba, y ya la tienes de vuelta.",
+            "paused": "Guardado en la nube en pausa: tu sesión ha terminado. Tu progreso está a salvo en este dispositivo. Vuelve a iniciar sesión para guardarlo en la nube."
         }
     },
     "minecraftLink": {

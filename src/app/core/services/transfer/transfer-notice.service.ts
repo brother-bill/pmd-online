@@ -1,9 +1,18 @@
 import { Injectable, signal } from '@angular/core';
 
+/**
+ * A button the banner shows beside Dismiss, when the line asks the player to
+ * do something about it. `sign-in` opens the sign-in dialog
+ * (`AuthFlowHostService.openSignIn`): the cloud save paused on a refused
+ * session (`SyncService`, `CLOUD_SAVE_PAUSED_NOTICE`).
+ */
+export type TransferNoticeAction = 'sign-in';
+
 /** One line for the banner: a `transfer.*` key and its params. */
 export interface TransferNotice {
     key: string;
     params?: Record<string, string | number>;
+    action?: TransferNoticeAction;
 }
 
 /**
@@ -24,11 +33,16 @@ export class TransferNoticeService {
     private readonly _notice = signal<TransferNotice | null>(null);
     readonly notice = this._notice.asReadonly();
 
-    show(key: string, params?: Record<string, string | number>): void {
-        this._notice.set(params ? { key, params } : { key });
+    show(key: string, params?: Record<string, string | number>, action?: TransferNoticeAction): void {
+        this._notice.set({ key, ...(params ? { params } : {}), ...(action ? { action } : {}) });
     }
 
-    dismiss(): void {
+    /**
+     * Takes the line down. With a `key`, only when that line is the one up:
+     * a raiser withdrawing its own line never takes another raiser's.
+     */
+    dismiss(key?: string): void {
+        if (key !== undefined && this._notice()?.key !== key) return;
         this._notice.set(null);
     }
 }

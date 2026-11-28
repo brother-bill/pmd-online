@@ -56,6 +56,24 @@ export class AuthFlowHostService {
         await this.show('signed_in');
     }
 
+    /**
+     * The sign-in dialog, opened by a notice that asks the player to sign in
+     * again (the cloud save paused on a refused session, `SyncService`).
+     * The dialog stays a lazy chunk, as it is from every other door.
+     *
+     * A page can still read as signed in when api-time has refused the save:
+     * the session renewal that would have said so never got an answer, and
+     * the last-user hint stands in for it. Such a page would show the
+     * signed-in view and no way to sign in, so it asks the server again
+     * first (`recheckSession`). The dialog then shows whichever answer comes
+     * back, and a session the server still accepts resumes the save.
+     */
+    async openSignIn(): Promise<void> {
+        if (this.auth.isSignedIn()) this.auth.recheckSession();
+        const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
+        this.dialogs.open(SignInDialogComponent, { autoFocus: 'first-tabbable', restoreFocus: true });
+    }
+
     private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0]): Promise<void> {
         const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
         // The dialog installs the existing interactive save-resolution callback.
