@@ -34,6 +34,10 @@ export function fixturePage(overrides: Partial<SitePage> = {}): SitePage {
 export const FIXTURE_NAVIGATION_URLS = [
     { positive: true, regex: '^\\/.*$' },
     { positive: false, regex: '^\\/(?:.+\\/)?[^/]*\\.[^/]*$' },
+    // `/guide`, a page module's section (`pages/guide/`). `/about` stays out:
+    // check.spec.ts uses it as a path the worker still answers.
+    { positive: false, regex: '^\\/guide$' },
+    { positive: false, regex: '^\\/guide\\/.*$' },
     { positive: false, regex: '^\\/wiki\\/[^/][^/]*$' },
     { positive: false, regex: '^\\/wiki\\/[^/][^/]*\\/.*$' },
 ];
