@@ -167,6 +167,8 @@ import {
     TERAPAGOS_WILD_REVISIT,
 } from '../scenes/keeper-scenes.act4';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../story/config/story-runs.config';
+import { GUARDIAN_VOICES } from './guardian-voices.config';
+import type { GuardianVoiceId } from './guardian-voices.config';
 
 /**
  * Which boss scene a run gets (doc 03 §1, owner brief 2026-10-13): the
@@ -282,7 +284,8 @@ type WildPair = readonly [first: KeeperSceneSpec, revisit: KeeperSceneSpec];
  * The shared guardian confrontation ("You have come here to destroy me!"
  * … "PREPARE TO PERISH", then the life-savings chest), at full length.
  * Bidoof's first battle is the one place it plays this way; raids, the pit
- * and every Keeper without a scene yet get GUARDIAN_TEMPLATE_SHORT.
+ * and every Keeper without a scene yet get GUARDIAN_TEMPLATE_SHORT (or,
+ * on the story's path, the short template in the boss's own voice: `voicedRow`).
  */
 export const GUARDIAN_TEMPLATE: BossEncounterScript = {
     intro: playBossIntro,
@@ -298,6 +301,37 @@ export const GUARDIAN_TEMPLATE_SHORT: BossEncounterScript = {
     intro: ctx => playBossIntro(ctx, { dots: 1 }),
     outro: ctx => playBossOutro(ctx, { dots: 1 }),
 };
+
+/**
+ * The short template in one boss's own voice (`guardian-voices.config.ts`,
+ * #5072 R55): the same beats and the one box of dots, some lines its own.
+ */
+function voicedTemplate(dungeonId: GuardianVoiceId): BossEncounterScript {
+    const voice = { dungeonId, voice: GUARDIAN_VOICES[dungeonId] };
+    return {
+        intro: ctx => playBossIntro(ctx, { dots: 1, voice }),
+        outro: ctx => playBossOutro(ctx, { dots: 1, voice }),
+    };
+}
+
+/** Every voiced script, so `isGuardianTemplate` knows one when it sees it. */
+const VOICED_TEMPLATES = new Set<BossEncounterScript>();
+
+/** A voiced boss's row: its voice on the first visit and every one after. */
+function voicedRow(dungeonId: GuardianVoiceId): BossEncounter {
+    const script = voicedTemplate(dungeonId);
+    VOICED_TEMPLATES.add(script);
+    return { first: script, revisit: script };
+}
+
+/**
+ * Is this the guardian template, plain or voiced? It asks no party
+ * question, so a co-op floor with a peer that cannot vote still plays it
+ * (`boss-floor.ts`).
+ */
+export function isGuardianTemplate(script: BossEncounterScript): boolean {
+    return script === GUARDIAN_TEMPLATE || script === GUARDIAN_TEMPLATE_SHORT || VOICED_TEMPLATES.has(script);
+}
 
 /**
  * Bidoof's first battle IS the template — the joke is that the first
@@ -379,17 +413,29 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     // ─── Act 3 (doc 70), story Keepers ───
     'temporal-tower': storyKeeperRow('act3.dialga', DIALGA_FIRST, DIALGA_REVISIT, { wild: [DIALGA_WILD_FIRST, DIALGA_WILD_REVISIT] }),
     'spacial-rift': storyKeeperRow('act3.palkia', PALKIA_FIRST, PALKIA_REVISIT, { wild: [PALKIA_WILD_FIRST, PALKIA_WILD_REVISIT] }),
+    // The bosses on the path with no scene of their own say the template in
+    // their own voice (`guardian-voices.config.ts`, #5072 R55).
+    'magma-cavern-pit': voicedRow('magma-cavern-pit'),
     'miracle-sea': storyKeeperRow('act3.phione', PHIONE_FIRST, PHIONE_REVISIT, { wild: [PHIONE_WILD_FIRST, PHIONE_WILD_REVISIT] }),
+    'waterfall-pond': voicedRow('waterfall-pond'),
     'world-abyss': storyKeeperRow('act3.giratina', GIRATINA_FIRST, GIRATINA_REVISIT, { wild: [GIRATINA_WILD_FIRST, GIRATINA_WILD_REVISIT] }),
     'concealed-ruins': storyKeeperRow('act3.regigigas', REGIGIGAS_FIRST, REGIGIGAS_REVISIT, { wild: [REGIGIGAS_WILD_FIRST, REGIGIGAS_WILD_REVISIT] }),
     'the-nightmare': storyKeeperRow('act3.cresselia', CRESSELIA_FIRST, CRESSELIA_REVISIT, { wild: [CRESSELIA_WILD_FIRST, CRESSELIA_WILD_REVISIT] }),
     'dark-crater': storyKeeperRow('act3.darkrai', DARKRAI_FIRST, DARKRAI_REVISIT, { wild: [DARKRAI_WILD_FIRST, DARKRAI_WILD_REVISIT] }),
     'hidden-land': storyKeeperRow('act3.arceus', ARCEUS_FIRST, ARCEUS_REVISIT, { wild: [ARCEUS_WILD_FIRST, ARCEUS_WILD_REVISIT] }),
     'sky-peak-summit': storyKeeperRow('act3.shaymin', SHAYMIN_FIRST, SHAYMIN_REVISIT, { wild: [SHAYMIN_WILD_FIRST, SHAYMIN_WILD_REVISIT] }),
+    // The Northern Reach's first door, the Swords of Justice and the storm genies.
+    'final-maze': voicedRow('final-maze'),
+    'mt-steel-depths': voicedRow('mt-steel-depths'),
+    'great-canyon': voicedRow('great-canyon'),
+    'lush-prairie': voicedRow('lush-prairie'),
+    'sky-peak-pass': voicedRow('sky-peak-pass'),
+    'amp-plains': voicedRow('amp-plains'),
     // The dragon pick (A3-7b): the first door taken plays its scene; the
     // other's beat is excluded from then on (`excludes`), so it is free play.
     'wyvern-hill': storyKeeperRow('act3.reshiram', RESHIRAM_FIRST, RESHIRAM_REVISIT, { wild: [RESHIRAM_WILD_FIRST, RESHIRAM_WILD_REVISIT] }),
     'far-amp-plains': storyKeeperRow('act3.zekrom', ZEKROM_FIRST, ZEKROM_REVISIT, { wild: [ZEKROM_WILD_FIRST, ZEKROM_WILD_REVISIT] }),
+    'northern-desert': voicedRow('northern-desert'),
     'vast-ice-mountain': storyKeeperRow('act3.kyurem', KYUREM_FIRST, KYUREM_REVISIT, { wild: [KYUREM_WILD_FIRST, KYUREM_WILD_REVISIT] }),
     // ─── Act 4 (doc 71), Movements 1 to 3: each a story descent (`story-descents.config.ts`) ───
     'apple-woods': storyKeeperRow('act4.calyrex', CALYREX_FIRST, CALYREX_REVISIT, { wild: [CALYREX_WILD_FIRST, CALYREX_WILD_REVISIT] }),

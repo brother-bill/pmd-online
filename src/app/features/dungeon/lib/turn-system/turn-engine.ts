@@ -413,6 +413,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Boss floors: clearing every enemy wins the dungeon (doc 03 §1). */
     private annihilationVictory = false;
+    private annihilationGate: (() => boolean) | null = null;
 
     /**
      * Wild recruitment placement hook (doc 03 §3) — set by the scene, which
@@ -4452,6 +4453,26 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * KO every wild Pokémon on the board through the ordinary faint
+     * (`__pmdTestApi.defeatEnemies`): the faint line, `ENTITY_DEFEATED` as
+     * the leader's kill, then the removal. Unlike `debugClearEnemies`, a
+     * party hears it the way it hears any kill (the scene reports it to the
+     * floor host, which orders `enemyDefeated`), and the last one runs the
+     * annihilation check. For a probe whose subject is what happens AFTER a
+     * fight (a boss floor's outro on two clients), not the fight itself.
+     */
+    debugDefeatEnemies(): number {
+        const live = this.enemies.filter(enemy => enemy.stats.hp > 0);
+        for (const enemy of live) {
+            enemy.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(enemy) });
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: this.playerAdapter.id });
+            this.removeEntity(enemy);
+        }
+        return live.length;
+    }
+
+    /**
      * Take every wild Pokemon off the floor (`__pmdTestApi.clearEnemies`,
      * doc 11) — `placeDebugTrap`'s opposite number.
      *
@@ -4565,6 +4586,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private checkAnnihilationVictory(): void {
         if (this.annihilationVictory && this.running && this.enemies.length === 0) {
+            if (this.annihilationGate && !this.annihilationGate()) return;
             // Stop first so no phase runs (or unlocks input) under the hook
             this.stop();
             const commitClear = () => {
@@ -4822,6 +4844,25 @@ export class TurnEngine implements TurnEngineContext {
 
     setAnnihilationVictory(enabled: boolean): void {
         this.annihilationVictory = enabled;
+    }
+
+    /**
+     * Who may END a fight by annihilation. Null (the default) is this
+     * engine alone. In a party a guest's board empties off the host's
+     * ordered kills, and a board that empties for any other reason (a
+     * roster repair, a lost spawn) is a split, not a win: the boss floor
+     * sets a gate that holds the victory until the floor host's stream has
+     * ordered the outro (`scene-sync.ts`, owner report 2026-11-28). A held
+     * check is not lost: `recheckAnnihilation` runs it again once the gate
+     * may have opened.
+     */
+    setAnnihilationGate(gate: (() => boolean) | null): void {
+        this.annihilationGate = gate;
+    }
+
+    /** Run the annihilation check now: the gate opened, or a running engine started with no enemies left. */
+    recheckAnnihilation(): void {
+        this.checkAnnihilationVictory();
     }
 
     /** No-XP mode (the Marowak Dojo). Off by default — a run always levels. */

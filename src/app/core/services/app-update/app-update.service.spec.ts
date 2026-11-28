@@ -14,6 +14,7 @@ function setup(enabled = true) {
     const versionUpdates = new Subject<VersionEvent>();
     const unrecoverable = new Subject<UnrecoverableStateEvent>();
     const checkForUpdate = vi.fn(async () => false);
+    const activateUpdate = vi.fn(async () => false);
     const reload = vi.fn();
     TestBed.configureTestingModule({
         providers: [
@@ -24,13 +25,14 @@ function setup(enabled = true) {
                     versionUpdates: versionUpdates.asObservable(),
                     unrecoverable: unrecoverable.asObservable(),
                     checkForUpdate,
+                    activateUpdate,
                 },
             },
             { provide: APP_UPDATE_RELOAD, useValue: reload },
         ],
     });
     const service = TestBed.inject(AppUpdateService);
-    return { service, versionUpdates, unrecoverable, checkForUpdate, reload };
+    return { service, versionUpdates, unrecoverable, checkForUpdate, activateUpdate, reload };
 }
 
 const version = { hash: 'abc', appData: undefined };
@@ -103,5 +105,53 @@ describe('AppUpdateService', () => {
         service.start();
         expect(checkForUpdate).not.toHaveBeenCalled();
         expect(service.prompting()).toBe(false);
+    });
+
+    describe('activateLatestVersion (the static page handoff, #5123)', () => {
+        const controlled = (controller: object | null) => Object.defineProperty(navigator, 'serviceWorker', {
+            configurable: true,
+            value: { controller, getRegistrations: async () => [{ unregister }] },
+        });
+
+        it('fetches and activates the newest version for a page the worker answered, and never reloads', async () => {
+            controlled({});
+            const { service, checkForUpdate, activateUpdate, reload } = setup();
+            await expect(service.activateLatestVersion()).resolves.toBe(true);
+            expect(checkForUpdate).toHaveBeenCalledTimes(1);
+            expect(activateUpdate).toHaveBeenCalledTimes(1);
+            expect(checkForUpdate.mock.invocationCallOrder[0]).toBeLessThan(activateUpdate.mock.invocationCallOrder[0]);
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it('answers false at once when no worker controls the page, or the module is off', async () => {
+            controlled(null);
+            const first = setup();
+            await expect(first.service.activateLatestVersion()).resolves.toBe(false);
+            expect(first.checkForUpdate).not.toHaveBeenCalled();
+
+            TestBed.resetTestingModule();
+            controlled({});
+            const off = setup(false);
+            await expect(off.service.activateLatestVersion()).resolves.toBe(false);
+            expect(off.checkForUpdate).not.toHaveBeenCalled();
+        });
+
+        it('goes on after a failed check, and gives up waiting on a hung one', async () => {
+            controlled({});
+            const failing = setup();
+            failing.checkForUpdate.mockRejectedValueOnce(new Error('offline'));
+            await expect(failing.service.activateLatestVersion()).resolves.toBe(true);
+            expect(failing.activateUpdate).toHaveBeenCalledTimes(1);
+
+            TestBed.resetTestingModule();
+            const hung = setup();
+            hung.checkForUpdate.mockReturnValueOnce(new Promise<boolean>(() => undefined));
+            let settled = false;
+            void hung.service.activateLatestVersion().then(() => (settled = true));
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.handoffTimeoutMs - 1);
+            expect(settled).toBe(false);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(settled).toBe(true);
+        });
     });
 });

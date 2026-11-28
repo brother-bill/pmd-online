@@ -92,6 +92,16 @@
         "reload": "Reload now",
         "later": "Later"
     },
+    "static_page": {
+        "not_found": {
+            "document_title": "Page not found | PMD Online",
+            "title": "Page not found",
+            "body": "There is no page at this address. The wiki's contents list every page, or you can go straight to the game.",
+            "links": "Where to go next",
+            "wiki": "Wiki contents",
+            "play": "Play PMD Online"
+        }
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {
@@ -2921,6 +2931,165 @@
                 "2": "{{species}}'s life savings!",
                 "3": "(1,000 Poké)",
                 "4": "Well alrighty then..."
+            },
+            "voice": {
+                "magma-cavern-pit": {
+                    "intro": {
+                        "1": "WHO ARE YOU. WHY ARE YOU HERE! And speak up, the magma is loud!",
+                        "2": "I am {{species}}! The guardian of this forge"
+                    },
+                    "snap": {
+                        "1": "NO! I heard \"harm you\"! You have come here to destroy me!",
+                        "4": "SILENCE! …No. Never silence, not down here. YOU DARE TRESPASS HERE!",
+                        "6": "GRRRR-OOOOOO...CLANG! CLANG!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! WHAT? I SAID FRIENDS! Can I join your team?!",
+                        "4": "That's in the past, buddy! Here, have my life savings. Careful, they're hot"
+                    },
+                    "note": {
+                        "1": "One more thing. Some nights a graypatch creeps up to the cavern mouth, and it stops at my fire. Keep a fire going, wherever you live."
+                    },
+                    "chest": {
+                        "4": "Well alrighty then... Ow. Hot."
+                    }
+                },
+                "waterfall-pond": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Shh. Keep your voice down",
+                        "2": "I am {{species}}! The guardian of this place. I JUST got the little one to sleep"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You have come here to wake the baby!",
+                        "4": "SHHH! YOU DARE TRESPASS HERE! (very quietly)",
+                        "6": "grrrr-oooooo...oooooh. (It's still asleep. Good.)"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! Can the little one come too?"
+                    },
+                    "note": {
+                        "1": "If you meet a Phione out at sea, making waves at everyone: that one's mine. Tell it to come home for supper."
+                    }
+                },
+                "final-maze": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! No, let me guess: you want to win something",
+                        "2": "I am {{species}}! The guardian of this place, and of every win in it"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! Everybody who comes here wants a win out of me!",
+                        "4": "SILENCE! I DECIDE WHO WINS HERE!",
+                        "7": "PREPARE TO LOSE. I'VE DECIDED"
+                    },
+                    "outro": {
+                        "2": "You won. I didn't decide that. Nobody decided that! …Can I join your team?!",
+                        "4": "That's in the past, buddy! Here, have my life savings. Winner takes it all"
+                    },
+                    "note": {
+                        "1": "Team Alakazam came through here, heading north. The orange one with the tail flame asked me for a win. I said no. He looked like he needed one."
+                    }
+                },
+                "mt-steel-depths": {
+                    "intro": {
+                        "1": "Halt! State your name and your business on this mountain!",
+                        "2": "I am {{species}}, first of the Swords of Justice! The guardian of this place"
+                    },
+                    "snap": {
+                        "1": "NO! The court does not believe you! You have come here to destroy me!",
+                        "4": "SILENCE IN COURT! YOU STAND ACCUSED OF TRESPASS!",
+                        "5": "THE SENTENCE WILL BE… I HAVE NOT DECIDED. SEVERE",
+                        "7": "PREPARE TO BE JUDGED"
+                    },
+                    "outro": {
+                        "2": "The court finds in your favor! Let's be friends! Can I join your team?!",
+                        "4": "That was the trial, buddy! This is the settlement: my life savings"
+                    },
+                    "note": {
+                        "1": "One more thing. Three thieves climbed this mountain not long ago and asked me to judge them. I have judged a thousand thieves. Not one ever asked."
+                    }
+                },
+                "great-canyon": {
+                    "intro": {
+                        "1": "WHO GOES THERE! Step out where I can charge at you!",
+                        "2": "I am {{species}}, of the Swords of Justice! The wall of this canyon"
+                    },
+                    "snap": {
+                        "1": "NO! Cobalion warned me you'd say that! You have come here to destroy me!",
+                        "4": "SILENCE! YOU DARE TRESPASS IN MY CANYON!"
+                    },
+                    "outro": {
+                        "2": "Good hit! Let's be friends! Can I join your team?!"
+                    },
+                    "note": {
+                        "1": "One more thing. A graypatch ate a ledge of this canyon last spring. I charged it, went straight through, and it never noticed me. First thing I ever hit that didn't care."
+                    }
+                },
+                "lush-prairie": {
+                    "intro": {
+                        "1": "Who are you why are you here, quickly please",
+                        "2": "I am {{species}}, of the Swords of Justice, guardian of this place, keep up"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You were just about to say you came to destroy me!",
+                        "4": "SILENCE! YOU DARE TRESPASS HERE! You do. I checked",
+                        "7": "PREPARE TO PERISH. QUICKLY"
+                    },
+                    "outro": {
+                        "2": "Alright let's be friends can I join your team? Yes? Yes."
+                    },
+                    "note": {
+                        "1": "One more thing, quickly. The prairie goes quiet at the edges now. I run the edges every morning, so it remembers how loud it is."
+                    }
+                },
+                "sky-peak-pass": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Hold on to something!",
+                        "2": "I am {{species}}! The guardian of this pass, and the better genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! My brother sent you to blow me away!",
+                        "6": "WHOOOOOSH-OOOOOO...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! My brother isn't on it, is he?"
+                    },
+                    "note": {
+                        "1": "If you see Thundurus over the plains, tell him I won. Don't tell him how."
+                    }
+                },
+                "amp-plains": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Did a cactus send you? It was a cactus, wasn't it",
+                        "2": "I am {{species}}! The guardian of this sky, and the better genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! You have come here to ground me!",
+                        "6": "KRRRAKA-BOOOOOM...OOOOOOH!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! I bring my own weather"
+                    },
+                    "note": {
+                        "1": "If Tornadus says he won, he didn't. And if a Maractus asks, the floods were his idea."
+                    }
+                },
+                "northern-desert": {
+                    "intro": {
+                        "1": "Who are you. Why are you here! Mind the furrows!",
+                        "2": "I am {{species}}! The guardian of this land, and the only sensible genie"
+                    },
+                    "snap": {
+                        "1": "NO! I don't believe you! Did my brothers put you up to this?!",
+                        "4": "SILENCE! YOU DARE TRAMPLE MY FIELDS!"
+                    },
+                    "outro": {
+                        "2": "Alright, let's be friends! Can I join your team?! I'm very good with soil"
+                    },
+                    "note": {
+                        "1": "One more thing. Both my brothers came through here bragging that they won. Neither did. I've kept the score since before this was a desert. It's a tie.",
+                        "2": "And an old farmer says I owe him a favor. He's right. Things get forgotten so fast these days. I'm glad that one wasn't."
+                    }
+                }
             }
         },
         "square": {
@@ -6854,6 +7023,13 @@
                 "action-held": "The floor is catching up with the host. Nothing was spent: try again in a moment.",
                 "revive-unanswered": "{{name}}'s revive never reached the host. The {{item}} is back in your bag.",
                 "revive-unanswered-full": "{{name}}'s revive never reached the host, but your bag is too full to take the {{item}} back!"
+            },
+            "scene-wait": {
+                "host": "Waiting for {{names}} to finish the scene…",
+                "readers": "Waiting for {{names}} to finish the scene…",
+                "link": "Lost the link to {{names}}. Reconnecting…",
+                "leave": "Return to town",
+                "someone": "a teammate"
             }
         },
         "settings": {

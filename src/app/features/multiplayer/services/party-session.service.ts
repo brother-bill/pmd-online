@@ -396,6 +396,15 @@ export interface PeerPresence {
      * is never sent a kind its decoder would drop. Party-only.
      */
     dsv?: number;
+    /**
+     * 1 = this build speaks the ordered party scene (`scene-sync.ts`, owner
+     * report 2026-11-28): it parses `scenePhase` and hashes the floor's
+     * `scene` record. A CAPABILITY, sent whatever we are doing. A floor
+     * host orders the scene only while every member advertises it, because
+     * an older build drops a kind it does not know, reads the gap as lost
+     * events, and desyncs. Party-only.
+     */
+    ssv?: number;
 
     /**
      * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
@@ -497,6 +506,8 @@ interface PresencePayload {
     vf: number;
     /** 1 = this build speaks the Dojo seat seal (see PeerPresence.dsv). */
     dsv: number;
+    /** 1 = this build speaks the ordered party scene (see PeerPresence.ssv). */
+    ssv: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
@@ -783,6 +794,7 @@ export class PartySessionService {
         rc: 0,
         vf: 0,
         dsv: 1,
+        ssv: 1,
         fs: 0,
         wid: '',
         cs: '',

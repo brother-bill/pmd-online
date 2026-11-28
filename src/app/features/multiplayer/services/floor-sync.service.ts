@@ -52,6 +52,7 @@ import type {
     SeededEnemy,
 } from '../lib/floor-state';
 import type { SharedEnemyRoster } from '../lib/enemy-roster';
+import { advanceScene, type FloorSceneState, type ScenePhase } from '../lib/scene-sync';
 import type {
     HostStrikeOutcome,
     HostThrowOutcome,
@@ -693,6 +694,9 @@ export class FloorSyncService {
         // …and the enemy half, BEFORE `onFloorAdopted`: the scene's
         // cold-join settling reads the bodies this makes agree.
         this.syncFloorEnemies();
+        // …and the story scene's phase (owner report 2026-11-28): a guest
+        // that missed the host's `scenePhase` is moved on here.
+        if (snapshot.scene) this.onScenePhase?.(snapshot.scene);
         this.onFloorAdopted?.(snapshot, reason);
         if (reason === 'resync') this.endResync(true);
         this.refreshRoundSignals();
@@ -1137,6 +1141,12 @@ export class FloorSyncService {
      * rather than off its own copy of the counter.
      */
     onWindEjected?: () => void;
+    /**
+     * The party's story scene moved (`scene-sync.ts`): a host-ordered
+     * `scenePhase` applied, or a snapshot adopted with another scene in it.
+     * Fired on every client, the host's own included.
+     */
+    onScenePhase?: (scene: FloorSceneState) => void;
     /** The host spawned a reinforcement — replicate it locally (non-hosts). */
     onEnemyReinforced?: (spawn: {
         enemyId: string;
@@ -1264,6 +1274,37 @@ export class FloorSyncService {
 
     isHosting(): boolean {
         return this.host !== null;
+    }
+
+    /**
+     * Every party member's build speaks the ordered scene (presence `ssv`,
+     * `scene-sync.ts`). While one does not, the host orders nothing (an
+     * older build would drop `scenePhase`, read the gap as lost events and
+     * desync), the scene stays out of the state hash, and a guest goes on
+     * unordered, as every client did before the ordered scene existed.
+     */
+    partySpeaksScene(): boolean {
+        return this.session.peers().every(peer => peer.ssv === 1);
+    }
+
+    /** The story scene as the floor host last ordered it, or null (`scene-sync.ts`). */
+    scene(): FloorSceneState | null {
+        return this.state?.scene ?? null;
+    }
+
+    /**
+     * FLOOR HOST: move the party's story scene (`scene-sync.ts`). Ordered on
+     * the stream like any host event, so every guest applies it in order and
+     * a guest that missed it heals through the hash. A non-host, or a move
+     * the scene record would not take (a repeat, a step back), sends nothing.
+     * True when it went out.
+     */
+    hostAnnounceScenePhase(sceneId: string, phase: ScenePhase, step = 0): boolean {
+        if (!this.host || !this.state || !this.partySpeaksScene()) return false;
+        const current = this.state.scene;
+        if (advanceScene(current, { sceneId, phase, step }) === current) return false;
+        this.broadcastAndApply([this.host.scenePhase(sceneId, phase, step)]);
+        return true;
     }
 
     /**
@@ -1770,6 +1811,7 @@ export class FloorSyncService {
         this.onDesync = undefined;
         this.onReplayPending = undefined;
         this.onFloorAdopted = undefined;
+        this.onScenePhase = undefined;
         this.onMissionCompleted = undefined;
         this.onEscortMoved = undefined;
         this.onEscortHpSet = undefined;
@@ -3042,6 +3084,7 @@ export class FloorSyncService {
         const before = this.state;
         this.state = applyEvent(this.state, event);
         this.streamAuthor = fromPeerId ?? this.session.selfId;
+        if (this.state.scene && this.state.scene !== before.scene) this.onScenePhase?.(this.state.scene);
         // The host's board is the list's source; everybody else follows it.
         if (!this.host && isDecoyCarrier(event.body) && event.body.decoys) {
             this.onDecoysSynced?.(event.body.decoys);
@@ -3886,7 +3929,9 @@ export class FloorSyncService {
     private broadcastOrCheckHash(): void {
         if (!this.state || this.isCatchingUp()) return;
         if (this.host) {
-            this.broadcastAndApply([this.host.stateHashEvent(floorStateHash(this.state))]);
+            this.broadcastAndApply([
+                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() })),
+            ]);
         }
     }
 
@@ -3898,7 +3943,7 @@ export class FloorSyncService {
             return;
         }
         if (this.state.seq !== seq) return;
-        if (floorStateHash(this.state) !== remoteHash) {
+        if (floorStateHash(this.state, { scene: this.partySpeaksScene() }) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
             this.requestSnapshot(this.state.floor);
         }
