@@ -26,6 +26,7 @@ import { StoryDevService, storyBossDungeons } from './story-dev.service';
 import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
 import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
+import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
 
 /**
  * Play in the story browser: the save written, then the REAL scene code
@@ -77,6 +78,7 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     let dialogsOpen = false;
     /** What the floor's Dev tools buttons answer, in order; null (it acted) once empty. */
     const devRefusals: (DungeonDevRefusal | null)[] = [];
+    let runDungeon: { id: string; floors: number } | null = null;
     const storyDevState = { applying: null as boolean | null };
 
     const scene = {
@@ -114,6 +116,9 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             calls.push(`run ${dungeonId}`);
             scene.scene.key = Scenes.Dungeon;
             runActive = true;
+            const def = getDungeonById(dungeonId)!;
+            const descent = STORY_DESCENTS.find(d => d.dungeonId === dungeonId);
+            runDungeon = { id: dungeonId, floors: descent ? descent.floors - 1 : def.floors };
             // `startDungeon`: the store reads a player phase at once…
             storeFloor = 1;
             // …while the floor card holds and the handlers are not wired yet.
@@ -135,6 +140,7 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             calls.push('leave run');
             scene.scene.key = Scenes.HubWorld;
             runActive = false;
+            runDungeon = null;
             liveFloor = null;
         }),
     };
@@ -259,7 +265,13 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             { provide: DatabaseService, useValue: { clearRunState: vi.fn(async () => undefined) } },
             {
                 provide: DungeonRunService,
-                useValue: { clearLastRunLog: vi.fn(), isActive: () => runActive, onBossFloor: () => onBossFloor },
+                useValue: {
+                    clearLastRunLog: vi.fn(),
+                    isActive: () => runActive,
+                    onBossFloor: () => onBossFloor,
+                    // `applyStoryDescent`: an Act 4 Keeper's run is its capped copy.
+                    dungeon: () => runDungeon,
+                },
             },
             { provide: ProgressService, useValue: { reset: vi.fn(async () => undefined), clearedIds: () => record.clears } },
             {
@@ -414,6 +426,21 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(result).toBeNull();
         expect(calls).toContain('run western-cave');
         expect(calls.filter(call => call.startsWith('jump '))).toHaveLength(1);
+    });
+
+    it("an Act 4 Keeper's point jumps to the story descent's boss floor, not the dungeon's full depth (R59)", async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, calls, pointIndex, setBossFloor } = fixture;
+        EventBus.on(AppEvents.FLOOR_ADVANCED, () => setBossFloor(true));
+
+        const result = await settle(service.jumpTo(pointIndex('act4.munkidori'), { travel: true }), 20_000);
+
+        expect(result).toBeNull();
+        expect(calls).toContain('run side-path');
+        // Side Path is 76 floors and a Keeper on B77F; the story's run is 14 and the Keeper on B15F.
+        expect(calls.filter(call => call.startsWith('jump '))).toEqual(['jump 14']);
+        expect(calls).toContain('advance 15');
     });
 
     it('a square-entry point restarts the square after the write, with the applying flag down, so hub-enter runs on the new save', async () => {
@@ -992,7 +1019,24 @@ describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55
             expect(row!.note).toBe(`The guardian template in ${voice.species}'s own voice, every visit (GUARDIAN_VOICES).`);
             expect(service.points().some(point => point.id === `clear:${dungeonId}`), dungeonId).toBe(false);
         }
-        // A post-game guardian on the plain template is still a clear point.
-        expect(service.points().find(point => point.id === 'clear:craggy-coast')?.cutscene).toBe(false);
+        // A post-game guardian on the plain template is not on the line at all
+        // (R59): nothing in the story names Craggy Coast (#47), so the line
+        // never clears it.
+        expect(service.points().some(point => point.dungeonId === 'craggy-coast')).toBe(false);
+    });
+
+    it('keeps the voiced guardians on the line as optional points, and nothing numbered 47 to 90 (R59)', () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const points = fixture.service.points();
+        const index = (id: string) => getDungeonById(id)!.index;
+        // All nine are Acts 2 and 3's optional dungeons (#28 to #45), on the story's path.
+        for (const dungeonId of Object.keys(GUARDIAN_VOICES)) expect(index(dungeonId), dungeonId).toBeLessThanOrEqual(46);
+        const dungeons = points.flatMap(point => (point.dungeonId ? [point.dungeonId] : []));
+        expect(dungeons.filter(id => index(id) >= 47 && index(id) <= 90)).toEqual([]);
+        // Harrowfield is still point 102, and Calyrex comes straight after it (was point 147).
+        const harrowfield = points.findIndex(point => point.beatId === 'act4.harrowfield');
+        expect(harrowfield + 1).toBe(102);
+        expect(points[harrowfield + 1].beatId).toBe('act4.calyrex');
     });
 });

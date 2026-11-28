@@ -983,7 +983,11 @@ export class StoryDevService {
             return scene?.scene.key === Scenes.Dungeon && this.run.isActive() && !!scene.floorLiveForDebug?.(built);
         };
         if (!(await this.waitFor(() => floorLive()))) return false;
-        const target = floor === 'boss' ? def.floors + 1 : Math.max(1, Math.min(floor, def.floors));
+        // The RUN's depth, not the registry's: a story descent is the capped
+        // copy (`applyStoryDescent`), so Munkidori's point lands on its
+        // Keeper at B15F, not on B77F, Side Path's full depth (R59).
+        const floors = this.runFloors(dungeonId) ?? def.floors;
+        const target = floor === 'boss' ? floors + 1 : Math.max(1, Math.min(floor, floors));
         if (target <= 1) return true;
         this.turnStore.jumpToFloor(target - 1);
         EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });
@@ -994,6 +998,12 @@ export class StoryDevService {
         return floor === 'boss'
             ? this.waitFor(() => this.run.onBossFloor())
             : this.waitFor(() => this.turnStore.floorNumber() === target && floorLive(target));
+    }
+
+    /** The live run's regular floors when it is a run of `dungeonId` (a story descent's capped count). */
+    private runFloors(dungeonId: string): number | null {
+        const run = this.run.dungeon();
+        return run?.id === dungeonId ? run.floors : null;
     }
 
     /** Abandon a dungeon floor without parking it (`DungeonScene.leaveDebugRun`). */
