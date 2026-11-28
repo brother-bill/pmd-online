@@ -188,6 +188,14 @@ loading screen between dungeons.
 > (`guildBeatWithoutDirector` in `hub-world.scene.ts`, "Kept until the owner
 > says which order is meant"). Doc 61 §3.1 has the full list. The dojo (Act 1 finished) and the café (charter plus Tiny
 > Woods) are not in the owner's list and keep their gates.
+>
+> **The pond also waits for its door (R76, 2026-11-28).** `square.pond`
+> requires the charter, Frosty Forest AND the pond's own door (its
+> `town-features.ts` row: the first graypatch plus Tiny Woods, or Bronze
+> rank), so the square never nudges a player toward a pond that is still
+> shut. On the line that puts the pond after the first graypatch (A1-5) and
+> still before the yard, so the order above is unchanged.
+> `square-doors.spec.ts` holds the pond, yard and chat beats to their doors.
 
 ### 3.2 Upgrades inside a feature are also gates
 
