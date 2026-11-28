@@ -16,6 +16,7 @@ import type {
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
+import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 
 /** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
 export type { CutsceneActor, CutsceneBody };
@@ -172,7 +173,7 @@ export async function playBossIntro(
     void music.stop(600);
     await director.flashWhite(1);
 
-    // "!" — look left, then right
+    // "!" — the hero senses something: look left, then right
     await director.exclaim(player.sprite);
     player.face('left');
     await director.wait(420);
@@ -186,7 +187,8 @@ export async function playBossIntro(
     const lone = await ctx.spawnLoneBoss(ctx.bossTile);
     await director.wait(1000);
     await director.fadeFromWhite(500);
-    await director.exclaim(player.sprite);
+    // The reveal beat (`boss-reveal.ts`): the "!" over the guardian itself.
+    await playRevealBeat(ctx, lone, TEMPLATE_REVEAL_CUE);
 
     await ctx.say([
         boss('story.guardian.intro.1'),

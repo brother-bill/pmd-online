@@ -8,6 +8,7 @@ import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-tex
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
+import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
 import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -463,7 +464,9 @@ export class KeeperStage {
             }),
         );
         this.ctx.scene.cameras.main.shake(140, 0.004);
-        await bounded(this.ctx.director.exclaim(this.ctx.player.sprite));
+        // A second Keeper bursting in is an arrival too (Raikou on Ho-Oh's
+        // peak): the reveal beat, over the one who arrived.
+        await playRevealBeat(this.ctx, actor, KEEPER_REVEAL_CUES.swift);
     }
 
     /** Where a cast member's feet are in the room right now, or null when it is not on stage. */
@@ -788,12 +791,18 @@ async function stageKeeper(ctx: BossEncounterContext): Promise<CutsceneActor | n
     return actor ?? null;
 }
 
-/** The arrival, by mood. Resolves with the Keeper on screen and the screen clear. */
+/**
+ * The arrival, by mood. Resolves with the Keeper on screen and the screen
+ * clear. Every mood ends its arrival on the reveal beat (`boss-reveal.ts`,
+ * owner R11): the "!" over the Keeper and the mood's sound, at the moment
+ * the Keeper is first seen, a body or not.
+ */
 async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise<CutsceneActor | null> {
-    const { director, music, sfx, player } = ctx;
+    const { director, music, sfx } = ctx;
     const entrance = () => {
         if (spec.entranceSfx) void sfx.play(spec.entranceSfx);
     };
+    const reveal = (actor: CutsceneActor | null) => playRevealBeat(ctx, actor, KEEPER_REVEAL_CUES[spec.mood]);
     switch (spec.mood) {
         case 'loud': {
             void music.stop(300);
@@ -803,8 +812,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             await bounded(director.fadeToWhite(250));
             const actor = await stageKeeper(ctx);
             await bounded(director.fadeFromWhite(300));
-            await bounded(director.exclaim(player.sprite));
-            void sfx.play('EVT_Roar');
+            await reveal(actor);
             return actor;
         }
         case 'swift': {
@@ -813,7 +821,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             const actor = await stageKeeper(ctx);
             await bounded(director.fadeFromWhite(200));
             ctx.scene.cameras.main.shake(180, 0.006);
-            await bounded(director.exclaim(player.sprite));
+            await reveal(actor);
             return actor;
         }
         case 'solemn': {
@@ -824,6 +832,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             const actor = await stageKeeper(ctx);
             await bounded(director.wait(600));
             await bounded(director.fadeFromWhite(600));
+            await reveal(actor);
             return actor;
         }
         case 'playful': {
@@ -831,6 +840,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             await bounded(director.fadeToWhite(250));
             const actor = await stageKeeper(ctx);
             await bounded(director.fadeFromWhite(250));
+            await reveal(actor);
             if (actor) await bounded(director.emote(actor.sprite, '♪'));
             return actor;
         }
@@ -855,12 +865,14 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
                     ),
                 );
             }
+            await reveal(actor);
             return actor;
         }
         default: {
             // calm: no flash, the Keeper is just there when you look
             const actor = await stageKeeper(ctx);
             entrance();
+            await reveal(actor);
             return actor;
         }
     }
