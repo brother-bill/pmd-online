@@ -51,7 +51,7 @@ import { MODEL_REGISTRY, type ModelRow } from '../src/app/shared/config/model-re
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry.ts';
 import { STORY_RUNS } from '../src/app/features/story/config/story-runs.config.ts';
 import { STORY_PROPS } from '../src/app/features/story/scenes/story-backdrops.ts';
-import { CRACKED_BELL_SHEET, oldWellSheet } from '../src/app/features/town/scenes/hub-world/square-old-well.ts';
+import { CRACKED_BELL_SHEET, OLD_WELL_STAND_IN, oldWellSheet } from '../src/app/features/town/scenes/hub-world/square-old-well.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { assetBase, resolveAssetBase } from './assets/asset-base.ts';
 import {
@@ -229,7 +229,7 @@ async function main(): Promise<void> {
         failures.push(`models  ${id}: shipped in MODEL_REGISTRY, missing from models/manifest.json (the view falls back to its placeholder)`);
     }
     const manifestChecked = new Set<string>();
-    for (const sheet of [oldWellSheet('remembered'), oldWellSheet('gray'), CRACKED_BELL_SHEET]) {
+    for (const sheet of [oldWellSheet('remembered'), oldWellSheet('gray'), OLD_WELL_STAND_IN.sheet, CRACKED_BELL_SHEET]) {
         const key = `objects/${sheet}.None.png`;
         manifestChecked.add(key);
         if (inObjectsManifest(objectNames, sheet)) continue;
