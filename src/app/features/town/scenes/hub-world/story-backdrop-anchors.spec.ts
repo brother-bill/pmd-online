@@ -13,6 +13,7 @@ import { CLASH_STAGING } from './act2-shore-cutscenes';
 import { STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
 import { CHARIZARD_GOES_STAGING } from './act3-north-cutscenes';
 import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
+import { SALTLIGHT_EPILOGUE_STAGING } from '../district/act2-saltlight-epilogue';
 
 /**
  * Every point a story beat pins something at on a painting (painting px),
@@ -70,6 +71,11 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [241, 251, 254],
         [228, 246, 253],
         [166, 202, 228],
+    ],
+    // The cliff path up to the lighthouse, lit and in shade (A2-5e's Ampharos).
+    'saltlight-dusk': [
+        [110, 70, 71],
+        [74, 48, 49],
     ],
     // The middle shelf's top board, where the Partner's bell stands (A3-3b).
     hideout: [
@@ -152,6 +158,8 @@ const SQUARE_ANCHORS: Anchor[] = [
     { what: 'Clash: Groudon on the rocks', backdrop: 'sealed-coast-clash', at: CLASH_STAGING.groudon.at, footing: 'ground' },
     { what: 'Clash: Rayquaza down the light', backdrop: 'sealed-coast-clash', at: CLASH_STAGING.rayquaza.land, footing: 'air' },
     { what: "Kirlia's board", backdrop: 'lastlight', at: LASTLIGHT_BOARD_AT, footing: 'ground' },
+    { what: 'Saltlight epilogue: Ampharos on the path', backdrop: 'saltlight-dusk', at: SALTLIGHT_EPILOGUE_STAGING.ampharos.path, footing: 'ground' },
+    { what: 'Saltlight epilogue: Ampharos at the lighthouse', backdrop: 'saltlight-dusk', at: SALTLIGHT_EPILOGUE_STAGING.ampharos.at, footing: 'ground' },
     ...MASKS_ON_THE_ROAD.map(mask => ({ what: `mask ${mask.prop}`, backdrop: 'lastlight' as const, at: mask.at, footing: 'ground' as const })),
     ...EVENSONG_LAMPS.map((at, i) => ({ what: `Evensong lamp ${i}`, backdrop: 'partner-town-dusk' as const, at, footing: 'ground' as const })),
     ...stashAnchors(),

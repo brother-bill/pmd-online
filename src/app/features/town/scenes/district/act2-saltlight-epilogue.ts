@@ -1,7 +1,11 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
+import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { stageInPainting } from '../hub-world/act2-shore-cutscenes';
 import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscenes';
+import { lightSaltlightLamp, type SaltlightLamp } from './saltlight-lamp-light';
 
 /**
  * A2-5e "Ampharos goes to Saltlight" (doc 68 §2.7, the second mirror of
@@ -13,8 +17,14 @@ import { SALTLIGHT_LAMP, type Act2LandingContext } from './act2-landing-cutscene
  * Like A2-1a (`playSaltlight`), it is told from the Landing over the
  * `saltlight-dusk` painting rather than on Saltlight's own map
  * (`SaltlightScene`, `region-saltlight`, which draws the lamp lit once this
- * beat has played): the same lamp colour, flaring over the lighthouse, and
- * this time it stays up while the painting lifts.
+ * beat has played). Unlike A2-1a, whose lamp is a flare over the whole
+ * screen, this one is lit ON the painting (owner R17, point 60): a halo at
+ * the lantern room and a beam turning over the sea (`saltlight-lamp-light.ts`),
+ * which dips at the second bell and holds. Ampharos walks up the cliff path
+ * to it, and home again under the close, with the light at his back. The
+ * light stays up while the painting lifts; only the Partner's line, said
+ * looking up the coast, is on the Landing. On plain black (the painting
+ * not loaded) the lamp is the old screen flare and nobody is staged.
  * Every line is a key in `ACT2_SALTLIGHT_EPILOGUE_LINES` (the Script tab
  * imports it).
  */
@@ -54,26 +64,93 @@ function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => Sto
     return castLines(ctx.script, ACT2_SALTLIGHT_EPILOGUE_CAST, ctx.speciesName);
 }
 
-/** The scene, over the painting: the lamp comes up, holds past the second bell, and the painting lifts. */
+/** Ampharos on the painting (painting px): up the cliff path to the lighthouse's foot, and home again. */
+export const SALTLIGHT_EPILOGUE_STAGING = {
+    ampharos: {
+        species: 'Ampharos',
+        /** Where the open finds him, on the path below the lighthouse. */
+        path: { x: 52, y: 57 },
+        /** At the lighthouse's foot, looking up at the lamp. */
+        at: { x: 80, y: 50 },
+        /** Off the painting's left edge, back down the coast road. */
+        home: { x: -16, y: 66 },
+        /** A small figure under the tower, not a giant beside it. */
+        scale: 0.5,
+        walkUpMs: 2600,
+        walkHomeMs: 5200,
+    },
+} as const satisfies Record<
+    string,
+    { species: string; path: BackdropPoint; at: BackdropPoint; home: BackdropPoint; scale: number; walkUpMs: number; walkHomeMs: number }
+>;
+
+/** What the scene loads before it plays (`LandingScene` passes it to `runStoryScene`): Ampharos walks. */
+export const SALTLIGHT_EPILOGUE_ANIMATIONS: CutsceneAnimationDecl = [{ species: 'Ampharos', animations: CUTSCENE_WALK_ANIMATIONS }];
+
+/**
+ * Stand Ampharos on the painting at the path, or null: plain black, a
+ * stage-less context, or a sprite that will not load in time.
+ */
+async function stageAmpharos(ctx: Act2LandingContext, held: HeldBlack, still: boolean): Promise<StageActor | null> {
+    if (!ctx.stage || !held.hasBackdrop) return null;
+    const A = SALTLIGHT_EPILOGUE_STAGING.ampharos;
+    // Spawned where the walker stands (it is off the painting at once), as the Clash's cast spawns at the gate.
+    const spawn = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+    return stageInPainting(
+        { stage: ctx.stage, waypoint: () => spawn },
+        held,
+        { species: A.species, facing: still ? 'up-right' : 'right', at: still ? A.at : A.path, scale: A.scale },
+        still ? 0 : 500,
+    );
+}
+
+/** The scene, over the painting: Ampharos walks up, the lamp comes up on the painting, holds past the second bell, and stays lit as the painting lifts. */
 export async function playSaltlightEpilogue(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_SALTLIGHT_EPILOGUE_LINES;
+    const A = SALTLIGHT_EPILOGUE_STAGING.ampharos;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'saltlight-dusk', still ? 0 : 700);
+    let ampharos: StageActor | null = null;
+    let lamp: SaltlightLamp | null = null;
     try {
+        ampharos = await stageAmpharos(ctx, black, still);
+        // He came up the coast road on foot: he is still walking it as the box opens.
+        let walkedUp: Promise<void> = Promise.resolve();
+        if (ampharos && !still) {
+            const walker = ampharos;
+            walker.driver.playWalk('up-right');
+            walkedUp = black.moveTo(walker.sprite, A.at, A.walkUpMs).then(() => {
+                if (walker.sprite.active) walker.driver.setIdle('up-right');
+            });
+        }
         await ctx.say(say(L.open));
+        await walkedUp;
         await ctx.say(say(L.meet));
-        // Two of them at the lamp: it comes up brighter than it ever did alone.
-        await black.flare(SALTLIGHT_LAMP, { peak: 0.6, inMs: still ? 0 : 900, holdMs: 600, outMs: still ? 0 : 600 });
+        // Two of them at the lamp: it comes up on the glass, brighter than it ever did alone.
+        lamp = await lightSaltlightLamp(ctx.scene, black, still);
+        if (!lamp) await black.flare(SALTLIGHT_LAMP, { peak: 0.6, inMs: still ? 0 : 900, holdMs: 600, outMs: still ? 0 : 600 });
         await ctx.say(say(L.lit));
-        // The second bell, and this time the light holds.
-        await black.flare(SALTLIGHT_LAMP, { peak: 0.55, inMs: still ? 0 : 300, holdMs: still ? 0 : 1200, outMs: still ? 0 : 1200 });
+        // The second bell, where it always went out: a dip, and this time the light holds.
+        if (lamp) await lamp.holdThroughBell();
+        else await black.flare(SALTLIGHT_LAMP, { peak: 0.55, inMs: still ? 0 : 300, holdMs: still ? 0 : 1200, outMs: still ? 0 : 1200 });
         await ctx.say(say(L.bell));
         await ctx.say(say(L.thanks));
+        // Ampharos walks home in the dark with the light at his back, and it burns on as the painting lifts.
+        if (ampharos?.sprite.active) {
+            if (!still) ampharos.driver.playWalk('down-left');
+            void black.moveTo(ampharos.sprite, A.home, still ? 0 : A.walkHomeMs, { alpha: 0 });
+        }
+        const [close, ...after] = L.close;
+        await ctx.say(say([close]));
         await black.lift(still ? 0 : 900);
-        await ctx.say(say(L.close));
+        lamp?.stop();
+        // Looking up the coast, from the Landing.
+        await ctx.say(say(after));
     } finally {
+        lamp?.stop();
         black.destroy();
+        if (ampharos) ctx.stage?.remove(ampharos);
         ctx.restoreCamera();
     }
 }
