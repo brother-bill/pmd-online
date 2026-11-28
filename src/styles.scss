@@ -127,6 +127,12 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
+    // A key term of the plot in the story box (#5072 R32, story-markup.ts's
+    // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
+    // story first names them. A pale aqua, apart from the item gold and the
+    // info blue, and always drawn underlined as well, never color alone.
+    // ui-colours.config.spec.ts holds it to AA on the story box's panel.
+    --pmd-key-term: #8ff5e6;
 
     // THE panel surface: every menu, notice and HUD panel the game draws
     // over its canvas paints from this one set (owner 2026-11-23, after the
