@@ -138,6 +138,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Offset points overlay on the leader (switch) | Dev tools → Dungeon | O flips the switch |
 | Damage trace (switch) | Dev tools → Dungeon | — |
 | Time of day (pin the town's light to an hour) | Dev tools → Time and previews | — |
+| **Square weather** (R16): Story / Rain day / Sun day. Pins Movement 3's two weathers over the square, and the Two weathers scene (A2-3a), whatever the game day's parity and the story (`StoryDirectorService.pinSquareWeather`); the square redraws at once. Story follows the save again; not saved | Dev tools → Time and previews | — |
 | Open Slot 2 now (second save slot) | Dev tools → Time and previews | — |
 | Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
 | Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |

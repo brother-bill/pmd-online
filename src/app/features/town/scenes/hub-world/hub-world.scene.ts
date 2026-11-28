@@ -91,7 +91,8 @@ import {
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines, lightScene, type StagedLight } from '../../../story/scenes/story-staging';
+import { castLines } from '../../../story/scenes/story-staging';
+import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
@@ -503,8 +504,21 @@ export class HubWorldScene extends DistrictScene {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
-    /** Movement 3's weather over the square (`square-weather.ts`), when it is running. */
-    private squareWeatherLook?: { weather: SquareWeather; light: StagedLight };
+    /**
+     * Movement 3's weather over the square (`square-weather.ts`, drawn by
+     * `square-weather-look.ts`), when it is running, and what takes its
+     * frame listener off.
+     */
+    private squareWeatherLook?: { look: SquareWeatherLook; stopFrame: () => void };
+    /**
+     * The weather the Two weathers scene (A2-3a) described this visit: the
+     * square keeps it after the scene even when the story's own read has
+     * none (no game day yet), so it never stops raining the moment the
+     * lines that said it rains are done.
+     */
+    private twoWeathersSaid?: SquareWeather;
+    /** The visit whose frames watch the dev tools' weather pin (`watchSquareWeatherPin`). */
+    private squareWeatherWatchVisit?: number;
 
     /** The townsfolk the story stands up this visit (`townsfolkReport`). */
     private townsfolkExpected: string[] = [];
@@ -756,8 +770,8 @@ export class HubWorldScene extends DistrictScene {
         this.oldWellLook = undefined;
         this.crackedBell?.destroy();
         this.crackedBell = undefined;
-        this.squareWeatherLook?.light.destroy();
-        this.squareWeatherLook = undefined;
+        this.takeDownSquareWeather();
+        this.twoWeathersSaid = undefined;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
@@ -2933,7 +2947,8 @@ export class HubWorldScene extends DistrictScene {
         if (alive()) void this.refreshJirachiSleeper();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
-        // Movement 3's two weathers, rain or sun by game day, until the Clash.
+        // Movement 3's two weathers, rain or sun by game day, until the Clash
+        // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
@@ -3187,9 +3202,12 @@ export class HubWorldScene extends DistrictScene {
                     return beat;
                 }
                 case 'act2.two-weathers': {
-                    // A2-3a (doc 68 §2.5): the square already wears today's weather.
+                    // A2-3a (doc 68 §2.5): the square wears the weather the lines
+                    // describe before the first line, today's, or the rain the
+                    // lines fall back on when the story has no game day to read.
                     const weather = (await this.storyDirector.squareWeather()) ?? 'rain';
                     if (!alive()) return null;
+                    this.twoWeathersSaid = weather;
                     await this.refreshSquareWeather();
                     await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
@@ -3811,25 +3829,48 @@ export class HubWorldScene extends DistrictScene {
     /**
      * Movement 3's weather over the square (doc 68 §2.5, §3.2 item 4): rain
      * or a hard sun by game day while the two weathers run, gone once the
-     * Clash has played. Re-read on every square entry.
+     * Clash has played. Re-read on every square entry, and when the dev
+     * tools pin a weather. The Two weathers scene's own (`twoWeathersSaid`)
+     * stands in when the story's read has none.
      */
     private async refreshSquareWeather(): Promise<void> {
         const visitId = this.hubVisitId;
         try {
-            const weather = await this.storyDirector.squareWeather();
+            if (this.squareWeatherWatchVisit !== visitId) {
+                this.squareWeatherWatchVisit = visitId;
+                this.watchSquareWeatherPin();
+            }
+            const weather = (await this.storyDirector.squareWeather()) ?? this.twoWeathersSaid ?? null;
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-            if (this.squareWeatherLook?.weather === weather) return;
-            this.squareWeatherLook?.light.destroy();
-            this.squareWeatherLook = undefined;
+            if (this.squareWeatherLook?.look.weather === weather) return;
+            this.takeDownSquareWeather();
             if (!weather) return;
-            const light = lightScene(this, weather === 'rain' ? 'day' : 'heat', {
-                rain: weather === 'rain',
-                reducedMotion: this.effectiveReducedMotion(),
-            });
-            this.squareWeatherLook = { weather, light };
+            const look = mountSquareWeather(this, weather, { reducedMotion: this.effectiveReducedMotion() });
+            const stopFrame = this.onFrame('update', (_time, delta) => look.update(delta));
+            this.squareWeatherLook = { look, stopFrame };
         } catch (error) {
             this.crashReports.reportRejection('hub/square-weather')(error);
         }
+    }
+
+    private takeDownSquareWeather(): void {
+        this.squareWeatherLook?.stopFrame();
+        this.squareWeatherLook?.look.destroy();
+        this.squareWeatherLook = undefined;
+    }
+
+    /**
+     * Redraw the square's weather when Dev tools → Time and previews moves
+     * the pin, for this visit (armed by its first `refreshSquareWeather`).
+     */
+    private watchSquareWeatherPin(): void {
+        let seen = this.storyDirector.squareWeatherPin();
+        this.onFrame('update', () => {
+            const pin = this.storyDirector.squareWeatherPin();
+            if (pin === seen) return;
+            seen = pin;
+            void this.refreshSquareWeather();
+        });
     }
 
     /**

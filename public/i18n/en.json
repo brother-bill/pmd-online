@@ -17676,6 +17676,13 @@
                 "origin": "Start a preview from the square, a district, your plot or your house, not mid-run or mid-scene.",
                 "busy": "A preview is still loading."
             }
+        },
+        "time": {
+            "squareWeather": "Square weather",
+            "squareWeatherStory": "Story",
+            "squareWeatherRain": "Rain day",
+            "squareWeatherSun": "Sun day",
+            "squareWeatherHint": "Pins Movement 3's two weathers over the square, and the Two weathers scene, to a rain day or a sun day, whatever the game day. Story follows the save again. Not saved."
         }
     }
 }

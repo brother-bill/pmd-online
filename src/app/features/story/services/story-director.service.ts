@@ -1,5 +1,5 @@
 import { migrateStoryRecord } from '../lib/story-record';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { StoryStateService } from './story-state.service';
@@ -64,6 +64,10 @@ export class StoryDirectorService {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly clock = inject(GAME_CLOCK);
+    /** Dev tools' pinned square weather (`pinSquareWeather`); undefined follows the story. */
+    private readonly weatherPin = signal<SquareWeather | undefined>(undefined);
+    /** The pin, for the dev tools' row and the square, which redraws when it moves. */
+    readonly squareWeatherPin = this.weatherPin.asReadonly();
 
     /**
      * Raise a moment. Returns the beat to play (or null) and any nudge lines
@@ -418,9 +422,12 @@ export class StoryDirectorService {
 
     /**
      * The square's weather during Movement 3 (doc 68 §2.5, "two weathers"),
-     * or null when it is the square's own. Never throws.
+     * or null when it is the square's own. Never throws. A dev pin
+     * (`pinSquareWeather`) answers first, whatever the story or the day.
      */
     async squareWeather(): Promise<SquareWeather | null> {
+        const pinned = this.weatherPin();
+        if (pinned) return pinned;
         try {
             const act2 = this.playableCampaigns().find(campaign => campaign.id === 'act2');
             if (!act2) return null;
@@ -429,6 +436,16 @@ export class StoryDirectorService {
             this.crashReports.reportRejection('story-director/square-weather')(error);
             return null;
         }
+    }
+
+    /**
+     * Dev tools → Time and previews → Square weather: force a rain day or a
+     * sun day over the square (and the Two weathers scene, A2-3a), whatever
+     * the game day's parity and the story; undefined goes back to the
+     * story. Not saved: a reload is the story's weather again.
+     */
+    pinSquareWeather(weather: SquareWeather | undefined): void {
+        this.weatherPin.set(weather);
     }
 
     /**
