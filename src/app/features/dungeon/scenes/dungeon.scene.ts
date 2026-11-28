@@ -5827,8 +5827,8 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A Dev tools button pressed while this floor is up (or its hotkey):
-     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC) and `spriteViewer`
-     * (V). Behind the developer gate; resolves
+     * `nextFloor` (N), `bossFloor` (G), `generator` (ESC), `spriteViewer`
+     * (V) and `defeatAll` (no hotkey). Behind the developer gate; resolves
      * to why it did nothing, or null when it acted.
      */
     devAction(action: DungeonDevAction): DungeonDevRefusal | null {
@@ -5856,7 +5856,26 @@ export class DungeonScene extends BaseScene {
             case 'spriteViewer':
                 this.openSpriteViewerHere();
                 return null;
+            case 'defeatAll':
+                return this.defeatAllHere();
         }
+    }
+
+    /**
+     * Dev tools → Dungeon → "Defeat every enemy on this floor" (R79). In a
+     * party only the floor's host may press it: the host owns every enemy,
+     * so its defeats replicate as ordinary kills, while a guest's would be
+     * a local desync. It acts on the leader's open prompt only, the one
+     * moment no strike or enemy turn is in flight.
+     */
+    private defeatAllHere(): DungeonDevRefusal | null {
+        const engine = this.turnEngine;
+        if (!this.run.isActive() || !engine) return 'no-run';
+        if (this.session.isActive() && !this.floorSync.isHosting()) return 'party-guest';
+        if (engine.getPhase() !== 'player' || !engine.playerPromptOpen()) return 'not-your-turn';
+        if (engine.debugDefeatTargets().length === 0) return 'no-enemies';
+        void engine.debugDefeatAllEnemies().catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
+        return null;
     }
 
     private openDungeonGenerator(): void {
