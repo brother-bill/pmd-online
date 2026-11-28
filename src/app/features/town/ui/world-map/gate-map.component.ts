@@ -693,9 +693,9 @@ export class GateMapComponent {
         if (!shown) return [];
         const scale = WORLD_MAP.stageW / WORLD_MAP.artW;
         return (['sea', 'sky'] as const).flatMap(key => {
-            const url = shown[WORLD_MAP_ART[key]];
-            if (!url) return [];
             const strip = WORLD_MAP_STRIPS[key];
+            const url = shown[strip.file];
+            if (!url) return [];
             return [
                 {
                     key,
