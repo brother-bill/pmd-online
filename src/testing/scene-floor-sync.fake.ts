@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 /**
  * The floor-sync calls a boss floor's party scene makes (`scene-sync.ts`),
  * for a stand-in scene that is not syncing a floor: nobody to wait for, so
