@@ -120,6 +120,7 @@ export const PHASER_EVENTS = {
             RESUME: 'resume',
             SHUTDOWN: 'shutdown',
             DESTROY: 'destroy',
+            TRANSITION_OUT: 'transitionout',
         },
     },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },

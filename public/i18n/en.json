@@ -7928,7 +7928,10 @@
             }
         },
         "town": {
-            "talkTo": "Talk to {{name}}"
+            "talkTo": "Talk to {{name}}",
+            "road": {
+                "stalled": "The road didn't open, so you're still here. Walk into it again to try once more."
+            }
         },
         "townsfolk": {
             "north": {

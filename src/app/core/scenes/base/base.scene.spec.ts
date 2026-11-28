@@ -537,6 +537,66 @@ describe('BaseScene restart during a handoff', () => {
     });
 });
 
+describe('BaseScene handing off: its objects stop stepping (Sentry PMD-ONLINE-J)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    /**
+     * Phaser's update list as it stands on a running scene: `UpdateList.start`
+     * puts `sceneUpdate` (every sprite's `preUpdate`, and with it each
+     * animation's next frame) on the scene's UPDATE.
+     */
+    function running(scene: TestScene) {
+        const events = new Phaser.Events.EventEmitter();
+        const stepped: string[] = [];
+        const updateList = { sceneUpdate() { stepped.push('objects'); } };
+        Object.assign(scene, { events, scene: { key: 'test' }, sys: { updateList } });
+        events.on('update', updateList.sceneUpdate, updateList);
+        events.on('update', () => stepped.push('transition step'));
+        return { events, stepped, updateList };
+    }
+
+    it('takes the update list off UPDATE the moment the handoff out begins, and leaves the transition stepping', () => {
+        // The next scene's entry sweeps every sheet but its own
+        // (`unloadAllExcept`) before this one's last step, and an animation
+        // stepping onto a swept frame threw reading `frame.texture.key`.
+        const scene = createScene();
+        const { events, stepped } = running(scene);
+        scene.init();
+        events.emit('update');
+        expect(stepped).toEqual(['objects', 'transition step']);
+        stepped.length = 0;
+        events.emit('transitionout');
+        events.emit('update');
+        expect(stepped).toEqual(['transition step']);
+    });
+
+    it('does nothing to a scene that never hands off, and its listener goes at shutdown', () => {
+        const scene = createScene();
+        const { events, stepped } = running(scene);
+        scene.init();
+        events.emit('update');
+        expect(stepped).toEqual(['objects', 'transition step']);
+        expect(events.listenerCount('transitionout')).toBe(1);
+        scene.shutdownNow();
+        expect(events.listenerCount('transitionout')).toBe(0);
+    });
+});
+
+describe('BaseScene.ensureCampScene (owner prod 2026-11-28)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    it('registers the square before the camp, so a camp reached from the beach has a road home', async () => {
+        const scene = createScene();
+        const asked: string[] = [];
+        Object.assign(scene, {
+            ensureScene: async (key: string) => { asked.push(key); return key; },
+        });
+        const target = await (scene as unknown as { ensureCampScene(): Promise<string> }).ensureCampScene();
+        expect(asked).toEqual(['HubWorldScene', 'PlotScene']);
+        expect(target).toBe('PlotScene');
+    });
+});
+
 describe('clearStaleIncomingTransition', () => {
     const sceneWith = (settings: Record<string, unknown>, transitioning = false) =>
         ({ sys: { settings, isTransitioning: () => transitioning } }) as unknown as Phaser.Scene;

@@ -1009,10 +1009,21 @@ describe('the outdoor plot and the camp 3D view', () => {
         await (f.scene as unknown as { visitCamp(slug: string): Promise<boolean> }).visitCamp('tiny-woods');
         expect(order).toEqual(['leave', 'fade', 'transition']);
 
+        // A road out: leavePlot, then a handoff that constructs the square
+        // if this visit never came through it (`transitionTo`, owner prod
+        // 2026-11-28: a skipped tutorial reaches the camp without it).
+        order.length = 0;
+        const transitionTo = vi.fn(async () => { order.push('transition'); });
+        Object.assign(f.scene, { departing: true, transitionTo });
+        await Reflect.get(PlotScene.prototype, 'departTo').call(f.scene, { to: 'HubWorld', spawnOnArrival: 'plot' });
+        expect(order).toEqual(['leave', 'transition']);
+        expect(transitionTo).toHaveBeenCalledWith('HubWorld', { from: 'plot' });
+        // Given back while leavePlot was still on its way (`runDeparture`'s
+        // time limit): the late leavePlot must not walk out after all.
         order.length = 0;
         Object.assign(f.scene, { departing: false });
         await Reflect.get(PlotScene.prototype, 'departTo').call(f.scene, { to: 'HubWorld', spawnOnArrival: 'plot' });
-        expect(order).toEqual(['leave', 'transition']);
+        expect(order).toEqual(['leave']);
 
         // The door: a cancelled swing never leaves; an open one leaves before the fade and hand-off.
         order.length = 0;

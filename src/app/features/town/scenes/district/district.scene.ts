@@ -44,6 +44,7 @@ import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.ser
 import { WorldMapService } from '../../services/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { runDeparture, type DepartureFailure } from './district-departure';
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
@@ -1037,7 +1038,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (!recovered) return failed();
             if (this.scene.key !== Scenes.Plot && await this.save.getStoryFlag('tutorial-skip-home-pending')) {
                 if (!owned()) return false;
-                const key = await this.ensureScene(Scenes.Plot);
+                const key = await this.ensureCampScene();
                 if (owned()) this.transitionToKey(key, {});
                 return false;
             }
@@ -2566,34 +2567,87 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return !this.dialogService.hasOpenDialogs();
     }
 
-    /** Go: lock the walker, play the road's column, fade, hand off. */
+    /**
+     * Go: lock the walker, play the road's column, fade, hand off — watched
+     * from start to finish (`runDeparture`), so a road that fails or hangs
+     * gives the map back instead of leaving it black (`giveBackDeparture`).
+     */
     private depart(exit: DistrictExit): void {
         this.departing = true;
         this.player.inputLocked = true;
+        this.onDepartureStart();
         // A road out reads as a portal (doc 30 §3.3, A5) — a white column on
         // the leader, under the fade out.
         if (exit.portal) {
             emitColumn(exit.portal);
             fadeSpriteForColumn(this, this.player.sprite, exit.portal);
         }
-        // The late arrival fade-in can replace this fade-out. Use the same
-        // takeover-safe helper as interiors or the exit stays locked forever.
-        void this.fadeOut(300).then(() => {
-            if (this.scene.isActive()) void this.departTo(exit);
+        this.departure?.cancel();
+        const departure = runDeparture({
+            // The late arrival fade-in can replace this fade-out. Use the same
+            // takeover-safe helper as interiors or the exit stays locked forever.
+            fade: () => this.fadeOut(300),
+            handOff: () => this.departTo(exit),
+            live: () => this.scene.isActive(),
+            leaving: () => this.handingOff,
+            hidden: () => typeof document !== 'undefined' && document.hidden,
+            giveBack: (reason, error) => {
+                if (this.departure === departure) this.departure = undefined;
+                this.giveBackDeparture(exit, reason, error);
+            },
+        }, BALANCE.sceneLoading.roadOutLimitMs);
+        this.departure = departure;
+        void departure.done.then(() => {
+            if (this.departure === departure) this.departure = undefined;
         });
     }
 
+    /** The road out in flight (`depart`), until it hands off or gives the map back. */
+    private departure?: { readonly done: Promise<void>; cancel(): void };
+
     /**
-     * Hand off to an exit's destination.
-     *
-     * A key alone is enough for every road that leads HOME — the square is
-     * always registered, because the game came through it. The square's own
-     * roads are the other direction, and the plot and the two districts may
-     * never have been built, so it overrides this with `transitionTo`, which
-     * constructs the target through the injector first.
+     * Hand off to an exit's destination, constructing it first if this visit
+     * never came through it (`transitionTo`). A key alone is not enough even
+     * for a road HOME: a save that skipped the tutorial reaches its camp
+     * straight from the beach or the floor, and the square is not built yet
+     * (owner prod 2026-11-28). Nothing once the road was given back
+     * (`departing` is clear): a subclass that awaited something first (the
+     * camp's 3D view) must not leave late.
      */
     protected departTo(exit: DistrictExit): Promise<void> | void {
-        this.transitionToKey(exit.to, { from: exit.spawnOnArrival });
+        if (!this.departing) return;
+        return this.transitionTo(exit.to, { from: exit.spawnOnArrival });
+    }
+
+    /** A road out has begun: whatever the map shows over the fade (a HUD button) goes now. */
+    protected onDepartureStart(): void {}
+
+    /** A road out failed and the map is the player's again: put back what `onDepartureStart` took down. */
+    protected onDepartureGivenBack(): void {}
+
+    /**
+     * The road did not open (`runDeparture`): refused, thrown, or not handed
+     * off in time. Fade the map back in, give the walker back, put the HUD
+     * back, and say so in one line. Walking into the road again is the retry.
+     */
+    private giveBackDeparture(exit: DistrictExit, reason: DepartureFailure, error?: unknown): void {
+        this.departing = false;
+        this.crashReports.captureDegradation('district/road-out', `Road out gave the map back (${reason})`, {
+            'road.from': this.scene?.key ?? '', 'road.to': exit.to, 'road.reason': reason,
+        });
+        if (error !== undefined) this.crashReports.captureException(error, { tags: { where: 'district/road-out' } });
+        if (!this.scene.isActive()) return;
+        const sprite = this.player?.sprite;
+        if (sprite) {
+            this.tweens.killTweensOf(sprite);
+            sprite.alpha = 1;
+        }
+        if (this.player) this.player.inputLocked = false;
+        this.cameras.main.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
+        this.onDepartureGivenBack();
+        // A curtain that is up (a lazy door's chunk that failed) already says
+        // so, with its own Retry and way out.
+        if (!this.sceneLoading?.curtain()) void this.sayStory([this.storyText('story.town.road.stalled')]);
     }
 
     /**
@@ -2613,9 +2667,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             leaveToFollow: arrival => {
                 this.departing = true;
                 if (this.player) this.player.inputLocked = true;
-                void this.fadeOut(300).then(() => {
-                    if (this.scene.isActive()) this.transitionToKey(Scenes.HubWorld, arrival);
-                });
+                // `transitionTo`, not the key: the square may not be built yet
+                // (a camp reached straight from a tutorial skip).
+                void this.fadeOut(300)
+                    .then(() => this.scene.isActive() ? this.transitionTo(Scenes.HubWorld, arrival) : undefined)
+                    .catch(this.crashReports.reportRejection('district/follow-run'));
             },
         });
         void this.runFollow.offer(payload);
@@ -3468,6 +3524,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        this.departure?.cancel();
+        this.departure = undefined;
         this.interactableOwner = undefined;
         this.ownCardAsk++;
         this.closePeerCard();
