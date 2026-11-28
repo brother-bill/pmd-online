@@ -1750,6 +1750,12 @@ export const BALANCE = {
     /** Badge row above the sprite centre (the emoji text sat at 18 too). */
     statusBadgeOffsetY: 18,
     /**
+     * World px the name over a placeholder body asks for (`SpeciesNameplate`,
+     * owner R7): the wait marker's 10, which the readable floor
+     * (`canvasTextMinCssPx`) raises wherever that would read small.
+     */
+    speciesNameplateWorldPx: 10,
+    /**
      * Most badges drawn at once. Majors are mutually exclusive, so the row
      * only fills up when volatiles pile on (confusion + yawn + cringe + …);
      * past four the row is wider than three tiles and reads as a smear. NOT
