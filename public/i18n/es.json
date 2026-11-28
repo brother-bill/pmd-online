@@ -9430,7 +9430,8 @@
         },
         "reveal": {
             "nature": "El test ha hablado... tu naturaleza es {{nature}}.",
-            "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
+            "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora.",
+            "retake": "¿No te convence? Puedes repetir el test más tarde en la {{tent}} del {{place}}."
         }
     },
     "dialog_frame": {
