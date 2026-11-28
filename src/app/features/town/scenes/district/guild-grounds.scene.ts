@@ -375,30 +375,15 @@ export class GuildGroundsScene extends DistrictScene {
                         speciesName: species => this.storyState.speciesName(species),
                         say: lines => this.sayStory(lines),
                         cafeAt: () => this.stationAt(CAFE_STATION),
-                        cafeTableAt: () => this.cafeTableAt(),
+                        setPlayerVisible: visible => this.setPlayerVisible(visible),
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
-                cafeVisitorAnimations(),
+                cafeVisitorAnimations(script),
             );
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
         }
-    }
-
-    /**
-     * The café's lawn table nearest its door: one of the picnic ground's two
-     * `stump_table` points, which `createSetDressing` also dresses as the
-     * café's seating. Where A2-2a seats Latias.
-     */
-    private cafeTableAt(): MapPoint | null {
-        const door = this.stationAt(CAFE_STATION);
-        const tables = this.map.stations.filter(station => station.name === 'stump_table');
-        if (!door || tables.length === 0) return null;
-        const nearest = tables.reduce((best, table) =>
-            Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
-        );
-        return { x: nearest.x, y: nearest.y };
     }
 
     // ─── the stations (doc 32 §3) ───

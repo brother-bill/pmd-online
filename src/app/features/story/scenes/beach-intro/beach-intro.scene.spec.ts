@@ -175,6 +175,8 @@ describe('BeachIntroScene preload deadline', () => {
             Object.assign(scene, {
                 stageStory: (BeachIntroScene.prototype as unknown as { stageStory: unknown }).stageStory,
                 portraits: { preloadPortraitsFor }, pokemonLoader: {},
+                // Talk staging's frame poll (`talk-staging.ts`) listens here.
+                events: { on: vi.fn(), off: vi.fn() },
                 storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
                 say: vi.fn(async () => ({})), sfx: { play: vi.fn() },
                 music: { stop: vi.fn(), play: vi.fn() },

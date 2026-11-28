@@ -86,12 +86,15 @@ export function castLines(
                 default: {
                     const member = cast[line.who];
                     if (!member) return script.narrator(line.key);
-                    return script.as({
+                    const said = script.as({
                         species: member.species,
                         dexNo: member.dexNo,
                         name: member.name ?? speciesName(member.species),
                         ...(member.variant ? { variant: member.variant } : {}),
                     })(line.key, line.emotion);
+                    // The cast id travels with the line, so talk staging
+                    // turns THIS one of two same-species speakers.
+                    return said.speaker ? { ...said, speaker: { ...said.speaker, who: line.who } } : said;
                 }
             }
         });
