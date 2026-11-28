@@ -16,6 +16,7 @@
  * Run:
  *   pnpm run emit:map-obstacles hub
  *   pnpm run emit:map-obstacles north
+ *   pnpm run emit:map-obstacles guild-hall
  *   node --experimental-strip-types scripts/emit-map-obstacles.ts south
  */
 
@@ -48,6 +49,10 @@ const MAPS: Record<string, { url?: string; local?: string }> = {
     hub: { local: 'public/maps/square.json' },
     north: { local: 'public/maps/north.json' },
     south: { local: 'public/maps/south.json' },
+    // The Lampkeepers' Guild's hall, below the Guild Grounds' tree-hut door
+    // (R83): Explorers' guild-middle painting, collision from a hand-drawn
+    // mask (`author:zone-collision`).
+    'guild-hall': { local: 'public/maps/guild-hall.json' },
     // The seven base terrains (doc 33 §2, W5a). `peak` is deliberately absent:
     // the dump ships it with no collision at all, so a fixture emitted from it
     // would say "every point is walkable" and the reach spec would pass for

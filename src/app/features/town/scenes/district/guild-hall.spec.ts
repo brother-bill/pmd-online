@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import NORTH from '../../../../../../public/maps/north.json';
+import GUILD_HALL from '../../../../../../public/maps/guild-hall.json';
+import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { arrivalPoint, districtExitRects } from '../../../../core/scenes/district-kit/district-descriptor';
+import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { LOADING_PLACE_KEYS, loadingTitleFor } from '../../../../shared/config/loading-titles';
+import { presenceForScene, sceneEscOpensMenu, sceneHasHubMenu, sceneHasTownClock } from '../../../../shared/config/scene-registry';
+import { GUILD_HALL_PLACE_KEY, TOWN_PLACE_LABEL_KEYS } from '../../../multiplayer/lib/location-label';
+import {
+    GUILD_INTERIOR_MARKS,
+    GUILD_INTERIOR_ROOM,
+    GUILD_INTERIOR_ZONE,
+} from '../hub-world/guild-induction-cutscene';
+import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import {
+    AMPHAROS_GREETINGS,
+    GUILD_HALL_DESCRIPTOR,
+    GUILD_HALL_IMAGE,
+    GUILD_HALL_STATIONS,
+    GUILD_HALL_ZONE_ID,
+} from './guild-hall-stations';
+
+/**
+ * The guild hall (R83): the induction's room, walkable, behind the Guild
+ * Grounds' tree-hut door. The map is read here the way the scene reads it
+ * (`readDistrictMap`, `arrivalPoint`, `districtExitRects`, the pure halves of
+ * `mountDistrictMap`); whether its stations can be WALKED to is
+ * `district-station-reach.spec.ts`'s, over the frozen collider fixture.
+ */
+
+const hall = readDistrictMap(GUILD_HALL as unknown as TiledMapJson);
+const north = readDistrictMap(NORTH as unknown as TiledMapJson);
+
+function packValue(lang: string, key: string): unknown {
+    const pack = JSON.parse(readFileSync(resolve('public/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
+    return key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+}
+
+describe('the guild hall is the induction room (R83)', () => {
+    it("draws the induction's own painting, 1:1, and loads the image its map names", () => {
+        const row = ZONE_REGISTRY.find(entry => entry.slug === GUILD_INTERIOR_ZONE)!;
+        expect(GUILD_HALL_IMAGE).toBe(row.image);
+        expect(GUILD_HALL_DESCRIPTOR.image).toBe(GUILD_HALL_IMAGE);
+        expect(hall.belowImage).toBe(GUILD_HALL_IMAGE);
+        expect(GUILD_HALL_DESCRIPTOR.mapJson).toBe('maps/guild-hall.json');
+        // The painting's own size (`guild-induction-cutscene.spec.ts` measures
+        // the room inside it), drawn at the town's zoom.
+        expect([hall.widthPx, hall.heightPx]).toEqual([696, 456]);
+        expect(GUILD_HALL_DESCRIPTOR.zoom).toBe(3);
+        // An interior: no outdoor lighting cycle.
+        expect(GUILD_HALL_DESCRIPTOR.lighting).toBeUndefined();
+    });
+
+    it('keeps every collider and point inside the room the painting draws', () => {
+        expect(hall.colliders.length).toBeGreaterThan(0);
+        const room = GUILD_INTERIOR_ROOM;
+        for (const station of hall.stations) {
+            expect(station.x, station.name).toBeGreaterThan(room.x);
+            expect(station.x, station.name).toBeLessThan(room.x + room.width);
+            expect(station.y, station.name).toBeGreaterThan(room.y);
+            expect(station.y, station.name).toBeLessThan(room.y + room.height);
+        }
+    });
+
+    it('anchors both stations to points on the map, Ampharos on his induction mark', () => {
+        for (const station of GUILD_HALL_STATIONS) {
+            const anchor = hall.anchors.get(station.anchor);
+            expect(anchor, station.key).toEqual({ x: station.x, y: station.y });
+        }
+        const master = GUILD_HALL_STATIONS.find(station => station.key === 'ampharos')!;
+        expect({ x: master.x, y: master.y }).toEqual(GUILD_INTERIOR_MARKS.master);
+        expect(master.npcName).toBe('Ampharos');
+        expect(Number(master.npcId)).toBe(181);
+    });
+
+    it('greets in all three languages, and names the board and the hall in them', () => {
+        const keys = [
+            ...AMPHAROS_GREETINGS,
+            ...GUILD_HALL_STATIONS.map(station => station.labelKey!),
+            LOADING_PLACE_KEYS[Scenes.GuildHall]!,
+            TOWN_PLACE_LABEL_KEYS[GUILD_HALL_PLACE_KEY],
+        ];
+        for (const lang of ['en', 'es', 'ja']) {
+            for (const key of keys) expect(typeof packValue(lang, key), `${lang}: ${key}`).toBe('string');
+        }
+        expect(loadingTitleFor(Scenes.GuildHall)).toEqual({ place: { key: 'story.loading.place.guildHall' } });
+    });
+});
+
+describe('the tree-hut door leads in and back out (R83)', () => {
+    it('arriving from the Guild Grounds stands on the spawn at the front, looking in', () => {
+        const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, Scenes.DistrictNorth);
+        expect(spawn).toEqual(hall.anchors.get('spawn'));
+        expect(spawn).toEqual(GUILD_HALL_DESCRIPTOR.spawnDefault);
+        expect(facing).toBe('up');
+    });
+
+    it('walks down off the front of the hall onto the Grounds', () => {
+        const exit = GUILD_HALL_DESCRIPTOR.exits['grounds'];
+        expect(exit.to).toBe(Scenes.DistrictNorth);
+        expect(exit.intent).toBe('down');
+        // The map's own rect, the descriptor's fallback the same one.
+        const rects = districtExitRects(GUILD_HALL_DESCRIPTOR, hall);
+        expect(rects.get('grounds')).toEqual(hall.exits.get('grounds'));
+        expect(hall.exits.get('grounds')).toEqual(exit.rect);
+        // Below the spawn, and the spawn not inside it.
+        const spawn = hall.anchors.get('spawn')!;
+        const rect = exit.rect!;
+        expect(rect.y).toBeGreaterThan(spawn.y);
+        expect(spawn.x).toBeGreaterThanOrEqual(rect.x);
+        expect(spawn.x).toBeLessThanOrEqual(rect.x + rect.w);
+    });
+
+    it('the Grounds put the player back outside the door, out of its prompt, facing away', () => {
+        const back = GUILD_HALL_DESCRIPTOR.exits['grounds'].spawnOnArrival;
+        expect(back).toBe(Scenes.GuildHall);
+        const { spawn, facing } = arrivalPoint(NORTH_DESCRIPTOR, north, back);
+        expect(spawn).toEqual(NORTH_DESCRIPTOR.spawnFallbacks![back]);
+        expect(spawn).not.toEqual(NORTH_DESCRIPTOR.spawnDefault);
+        expect(facing).toBe('down');
+        const door = north.anchors.get(NORTH_STATIONS.find(station => station.key === 'guildhall')!.anchor)!;
+        expect(spawn.y).toBeGreaterThan(door.y);
+        // Out of every station's walk-up radius: a press held from the hall
+        // must not walk straight back in, nor into the quiz tent beside it.
+        for (const station of NORTH_STATIONS) {
+            const at = north.anchors.get(station.anchor)!;
+            expect(Math.hypot(spawn.x - at.x, spawn.y - at.y), station.key).toBeGreaterThanOrEqual(
+                BALANCE.walkUpPromptRadiusPx,
+            );
+        }
+        // Named for a re-cut of `north.json` to honour, as the quiz tent's is.
+        expect(north.anchors.has(NORTH_DESCRIPTOR.spawns![back])).toBe(false);
+    });
+});
+
+describe('the hall is a town map (R83)', () => {
+    it('has the menu, Escape, the clock, and a zone presence of its own', () => {
+        expect(sceneHasHubMenu(Scenes.GuildHall)).toBe(true);
+        expect(sceneEscOpensMenu(Scenes.GuildHall)).toBe(true);
+        expect(sceneHasTownClock(Scenes.GuildHall)).toBe(true);
+        expect(presenceForScene(Scenes.GuildHall)).toBe('zone');
+        expect(GUILD_HALL_DESCRIPTOR.presence).toBe('zone');
+        expect(GUILD_HALL_DESCRIPTOR.placeKey).toBe(GUILD_HALL_PLACE_KEY);
+        // Not a region's `region:<id>` and not a friend area's slug.
+        expect(GUILD_HALL_ZONE_ID).not.toMatch(/^region:/);
+        expect(ZONE_REGISTRY.some(row => row.slug === GUILD_HALL_ZONE_ID)).toBe(false);
+    });
+});
