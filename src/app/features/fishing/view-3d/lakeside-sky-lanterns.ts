@@ -19,7 +19,7 @@ import { LANTERN_PALETTE as LANTERN, lanternFlicker } from '../../story/lib/lant
  * still where they were seeded, unflickering.
  *
  * Two draw calls for all of them: one `Points` for the paper and one for
- * the glow (additive), on one small shader that takes a size and a colour
+ * the glow (additive), on one small shader that takes a size and a color
  * with alpha per lantern. The paper is painted texel by texel at load, as
  * the lake's other art is (`lakeside-textures.ts`); the PixelLab sky
  * lantern in `LANTERN_ART_BRIEF` replaces it once it is made.
@@ -77,7 +77,7 @@ export function skyLanternPose(index: number, clockSec: number, reducedMotion: b
     return { x, y, z, flame: reducedMotion ? 0.5 : lanternFlicker(t * 1000, index + 1), fade };
 }
 
-/** A 0xRRGGBB colour as three 0..1 channels (display values: the lake encodes nothing). */
+/** A 0xRRGGBB color as three 0..1 channels (display values: the lake encodes nothing). */
 function rgb(hex: number): [number, number, number] {
     return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 }

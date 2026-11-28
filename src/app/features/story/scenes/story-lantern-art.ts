@@ -140,7 +140,7 @@ const BLANK_PAPER = { r: 0xff, g: 0xf4, b: 0xdc } as const;
  * Bake the stand-in's red paper white, keeping its shading: every opaque,
  * red-dominant, bright-enough pixel (the paper and its shadow, not the gold
  * cap, the orange ribs, the candle's light or the near-black outline) takes
- * the blank paper's colour at the pixel's own lightness. Pure, so a spec
+ * the blank paper's color at the pixel's own lightness. Pure, so a spec
  * reads it without a canvas.
  */
 export function blankLanternPixels(data: Uint8ClampedArray): Uint8ClampedArray {

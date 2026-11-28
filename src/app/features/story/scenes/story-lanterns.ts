@@ -196,7 +196,7 @@ export function setLanterns(scene: Phaser.Scene, opts: LanternWaterOptions = {})
     const camera = scene.cameras.main;
     const zoom = camera.zoom || 1;
     // A scroll-factor-0 layer is drawn through the zoom about the view's
-    // centre, so the visible top is up from the centre by half the height
+    // center, so the visible top is up from the center by half the height
     // over the zoom.
     const viewTop = camera.height / 2 - camera.height / (2 * zoom);
     const viewHeight = camera.height / zoom;
