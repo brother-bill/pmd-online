@@ -432,6 +432,36 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(scene.scene.restart).not.toHaveBeenCalled();
     });
 
+    it("S-5: a map beat played at a station walks up to it (the Play Yard's table), as a player sets it off", async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, calls, pointIndex } = fixture;
+
+        const result = await settle(service.jumpTo(pointIndex('square.yard'), { travel: true }));
+
+        expect(result).toBeNull();
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.DistrictNorth, {});
+        expect(scene.openStation).toHaveBeenCalledWith('yard');
+        expect(calls.indexOf('station yard')).toBeGreaterThan(calls.indexOf(`enter ${Scenes.DistrictNorth}`));
+        expect(service.arrival()?.text).toMatch(/^Waiting for: walking up to the Play Yard's table on the Guild Grounds/);
+    });
+
+    it('S-4: the pond plays on arrival, so the jump enters the Landing and opens nothing, with the door open', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, pointIndex } = fixture;
+
+        const result = await settle(service.jumpTo(pointIndex('square.pond'), { travel: true }));
+
+        expect(result).toBeNull();
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.DistrictSouth, {});
+        expect(scene.openStation).not.toHaveBeenCalled();
+        expect(service.arrival()).toEqual({
+            canFire: true,
+            text: expect.stringMatching(/^Waiting for: arriving on the Landing \(south road\) with the pond open\./),
+        });
+    });
+
     it('a jump that throws is the failed refusal, reported, never a closed panel and nothing', async () => {
         const fixture = make({ throwOnWrite: true });
         dispose = fixture.dispose;
@@ -490,7 +520,7 @@ describe('StoryDevService — the strip, Cancel and Retry', () => {
         // Landed: the banner says what the point waits for.
         expect(service.arrival()).toEqual({
             canFire: true,
-            text: 'On floor 3 of Mt. Thunder: the room is on this floor; explore to find it.',
+            text: "On floor 3 of Mt. Thunder: it is in the stairs' room.",
         });
     });
 
