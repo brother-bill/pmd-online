@@ -55,6 +55,30 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
+/** The guild hall's `spawn` point (`guild-hall.json`), at the front of the room. */
+const HALL_SPAWN = { x: 352, y: 300 };
+/** `NORTH_DESCRIPTOR.spawnFallbacks[GuildHall]`: outside the tree-hut door. */
+const GUILD_DOOR = { x: 416, y: 240 };
+
+function waitForScene(page: Page, key: string): Promise<unknown> {
+    return page.waitForFunction(
+        expected => (window as any).__pmdTestApi.currentScene() === expected,
+        key,
+        { timeout: 30_000 },
+    );
+}
+
+/** The district's stations are listening: the `[E]` text exists (see `stadium-exit`'s `waitForGrounds`). */
+function waitForStations(page: Page): Promise<unknown> {
+    return page.waitForFunction(
+        () => (window as any).__pmdTestApi.districtStations()?.promptReady === true,
+        undefined,
+        { timeout: 30_000 },
+    );
+}
+
+test.describe.configure({ mode: 'serial' });
+
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
     // Not @smoke since 2026-10-26: `colosseum-solo` took the tier's Guild
     // Grounds slot (it walks this road and opens this dojo, then goes on).
@@ -151,6 +175,55 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
             expect(Math.hypot(home!.x - HUB_SPAWN.x, home!.y - HUB_SPAWN.y)).toBeGreaterThan(
                 100,
             );
+        }).toPass({ timeout: 30_000 });
+    });
+    /**
+     * R83: the tree-hut door leads into the guild hall (the A1-4 induction's
+     * room, walkable), whose notice board opens the Team Log the door used
+     * to, and walking down off the front of the hall puts the player back
+     * outside the door. The door is opened through the scene's real handler
+     * (`openDistrictStation`); that every station in the hall can be walked
+     * to is `district-station-reach.spec.ts`'s. The walk OUT is real input.
+     */
+    test('the tree-hut door → the guild hall → its notice board → back out', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/district/north.png', 'feature/zone/eos/g01p03a-png-878/frame0.png']);
+
+        await enterNorth(page);
+        await waitForStations(page);
+        await waitForPlayerControl(page, 30_000);
+
+        // ── through the door ───────────────────────────────────────────────
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('guildhall'));
+        await waitForScene(page, 'GuildHallScene');
+        await expect(async () => {
+            const pos = await playerPos(page);
+            expect(pos).not.toBeNull();
+            expect(Math.hypot(pos!.x - HALL_SPAWN.x, pos!.y - HALL_SPAWN.y)).toBeLessThan(16);
+        }).toPass({ timeout: 30_000 });
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+        await waitForStations(page);
+        // The board and the Lampkeeper, on the map's own points.
+        const stations: { key: string }[] = await page.evaluate(
+            () => (window as any).__pmdTestApi.districtStations()?.stations ?? [],
+        );
+        expect(stations.map(station => station.key).sort()).toEqual(['ampharos', 'noticeboard']);
+
+        // ── the notice board opens the Team Log ────────────────────────────
+        await waitForPlayerControl(page, 30_000);
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('noticeboard'));
+        await expect(page.locator('app-team-log-dialog')).toBeVisible({ timeout: 30_000 });
+        await page.keyboard.press('Escape');
+        await expect(page.locator('app-team-log-dialog')).toBeHidden({ timeout: 15_000 });
+        expect(await currentScene(page)).toBe('GuildHallScene');
+
+        // ── and back out, walking down off the front of the hall ───────────
+        await waitForPlayerControl(page, 30_000);
+        await walkIntoExit(page, 'ArrowDown', 'DistrictNorthScene');
+        await expect(async () => {
+            const pos = await playerPos(page);
+            expect(pos).not.toBeNull();
+            expect(Math.hypot(pos!.x - GUILD_DOOR.x, pos!.y - GUILD_DOOR.y)).toBeLessThan(32);
         }).toPass({ timeout: 30_000 });
     });
 });
