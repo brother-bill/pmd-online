@@ -182,11 +182,14 @@ test.describe('Enter and Space press every button-like control', () => {
             // The scene ledger has no station key: it opens from the Team
             // Log's Story page, so it is opened the player's way. The warm
             // reset's entry beats (the awakening, the tutorial, the pond and
-            // the chat badge) are seen scenes, so it has rows to press.
+            // the chat badge) are seen scenes, so it has rows to press. Both
+            // are opened by key, never the mouse: a pointer left over the
+            // canvas hovers the hub menu's rows in the next test, and hover
+            // moves its cursor.
             await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('log'));
             const log = page.locator('.pmd-dialog-pane').last();
-            await log.getByRole('tab', { name: 'Story' }).click();
-            await log.locator('[data-testid="team-log-scenes"]').click();
+            await log.getByRole('tab', { name: 'Story' }).press('Enter');
+            await log.locator('[data-testid="team-log-scenes"]').press('Enter');
             await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
             await page.locator('[data-testid="scene-ledger"] .ledger-row').first().waitFor({ state: 'visible' });
             const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane');
