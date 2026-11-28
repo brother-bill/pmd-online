@@ -426,12 +426,12 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.kyurem': {
         chapter: 'A3-7d',
         title: 'Kyurem',
-        scene: 'Vast Ice Mountain boss floor.',
+        scene: 'Vast Ice Mountain boss floor; Alakazam and Tyranitar shown on the summit painting.',
     },
     'act3.map': {
         chapter: 'A3-7e',
         title: 'The map',
-        scene: 'Square entry after Kyurem with the eight dungeons cleared, over gray; the act card.',
+        scene: 'Square entry after Kyurem with the eight dungeons cleared, over the summit painting: Alakazam goes gray from the feet up and is gone; the act card.',
     },
     'act3.epilogue.charizard-letter': {
         chapter: '§10.1',
