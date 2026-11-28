@@ -147,7 +147,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // vertical bolt, and laying that along the hit line would draw lightning
     // flat on the floor. `column` drops it onto the target instead.
     thunder: { particleKey: 'Spark', beamKey: 'Lightning', beamShape: 'column' },
-    icebeam: { particleKey: 'Aurora_Beam_Custom', animationType: 'beam', beamKey: 'Beam' },
+    // An ice shard flying down the line (`Ice_Shard.Dir8`, one row per
+    // facing). It was Aurora Beam's rainbow rings over the gold-rimmed
+    // `Beam` shaft, which read as Aurora Beam crossed with Hyper Beam, not
+    // ice (R13). The full key keeps `Ice_Shard_Hit` and its pieces out.
+    icebeam: { particleKey: 'Ice_Shard.Dir8', animationType: 'projectile' }, // gitleaks:allow (a sheet name)
     blizzard: { particleKey: 'Ice_Pieces' },
     hyperbeam: {
         particleKey: 'Charge_Beam_Shot',
@@ -159,11 +163,10 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     aurasphere: { particleKey: 'Aura_Sphere_Shot' },
     focusblast: { particleKey: 'Focus_Blast_Ball' },
     psychic: { particleKey: 'Wave_Circle_Pink' },
-    darkpulse: {
-        particleKey: 'Dark_Pulse_Ranger', // canon: around-1 burst
-        animationType: 'beam',
-        beamKey: 'Beam',
-    },
+    // Canon: an around-1 burst, so its own dark ring plays once on the user
+    // (the inferred `special`). It used to lay the gold `Beam` shaft out to
+    // a neighboring tile as well: light, for a Dark move (R13).
+    darkpulse: { particleKey: 'Dark_Pulse_Ranger' },
     seedbomb: { particleKey: 'Bullet_Seed_Seed' },
     sludgebomb: { particleKey: 'Poison_Ball_Ranger' },
     airslash: { particleKey: 'Air_Slash_Particle' },
@@ -253,17 +256,35 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // `beam/manifest.json`, drawn from the attacker to the FURTHEST tile the
     // move reached. They sit UNDER whatever the particle resolves to rather
     // than replacing it — Signal Beam ships both, and the sheet is the
-    // impact while the beam is the shot that carried it there. The four
-    // entries above (Ice Beam, Hyper Beam, Solar Beam, Dark Pulse) are the
-    // same rule, kept next to their existing particle lines.
+    // impact while the beam is the shot that carried it there. Hyper Beam
+    // and Solar Beam above are the same rule, kept next to their particle
+    // lines.
+    //
+    // `Beam` is gold-rimmed light, so it goes only under moves that ARE
+    // light or untyped energy: Solar Beam, Signal Beam, Flash Cannon,
+    // Charge Beam and Aurora Beam's rainbow. Ice Beam, Dark Pulse, Dragon
+    // Pulse and Water Pulse lost it in R13; pmd-move-effects.spec.ts pins
+    // every row's effect by name.
     aurorabeam: { animationType: 'beam', beamKey: 'Beam' },
     signalbeam: { particleKey: 'Signal_Beam', animationType: 'beam', beamKey: 'Beam' },
     // Pink is the psychic/fairy variant of the same sheet; the small pink
     // ring is the impact it carries (it had none, so the type wave played).
     psybeam: { particleKey: 'Circle_Small_Pink_Out', animationType: 'beam', beamKey: 'Beam_Pink' },
     flashcannon: { particleKey: 'Flash_Cannon', animationType: 'beam', beamKey: 'Beam' },
-    dragonpulse: { particleKey: 'Dragon_Pulse_Ball', animationType: 'beam', beamKey: 'Beam' },
-    waterpulse: { particleKey: 'Bubbles_Blue', animationType: 'beam', beamKey: 'Beam' },
+    // Its own ball, thrown at the foe in front (canon front-1). The gold
+    // `Beam` shaft it had read as light, not dragon (R13).
+    dragonpulse: { particleKey: 'Dragon_Pulse_Ball' },
+    // A blue ring of water traveling to the target: the same ring family
+    // Thunder Wave throws in yellow, with a row per facing. Bubble, Bubble
+    // Beam and Hydro Pump, the other water lines, are projectiles with no
+    // shaft too. It used to be `Beam`: the small twin of Hyper Beam's
+    // `Beam_2` shaft, in the gold of Hyper Beam's `Charge_Beam_Shot`, which
+    // the owner saw as "some hyperbeam yellow giant effect" (R13). Neither
+    // alternative fit. `Column_Blue`'s 14-frame rise shows only its first
+    // four frames in `BEAM_HOLD_MS` at 12fps, and a blue column means the
+    // Escape Orb (column-vfx.config.ts). A tint multiplies, so the gold rim
+    // would go muddy, not blue.
+    waterpulse: { particleKey: 'Wave_Circle_Blue.Dir5', animationType: 'projectile' },
     // Kyogre's signature — boss-scale, so the 64px sheet (doc 30 §3.3).
     originpulse: { animationType: 'beam', beamKey: 'Beam_2' },
 
