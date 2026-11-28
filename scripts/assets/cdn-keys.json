@@ -650,6 +650,8 @@
     "objects/Tile_Shop.None.png",
     "particle/Pay_Day.Dir1.png",
     "particle/manifest.json",
+    "sound/ambience/landing-sea.mp3",
+    "sound/ambience/pond-lake.mp3",
     "sound/fanfare/Item.ogg",
     "sound/fanfare/LevelUp.ogg",
     "sound/fanfare/NewArea.ogg",
