@@ -93,6 +93,24 @@ describe('playVignetteBell — the evening bell', () => {
         expect(log).toContain('walk');
     });
 
+    it('sets the evening up before the bell comes out (#5072 R41)', async () => {
+        const { ctx, scene, said } = context('wait');
+        let bellAt = -1;
+        scene.add.image.mockImplementation(() => {
+            bellAt = said.length;
+            return { setOrigin: () => ({ setDepth: () => ({ setAlpha: () => ({ destroy: vi.fn() }) }) }) } as never;
+        });
+        await playVignetteBell(ctx);
+        expect(said.slice(0, 4)).toEqual([
+            'story.act1.bell.intro.1',
+            'story.act1.bell.intro.2',
+            'story.act1.bell.intro.3',
+            'story.act1.bell.1',
+        ]);
+        // The bell appears after the Partner offers to show something, before "It doesn't ring".
+        expect(bellAt).toBe(3);
+    });
+
     it('answers "wait" when the box closes without a pick', async () => {
         const { ctx, said, log } = context();
         await playVignetteBell(ctx);

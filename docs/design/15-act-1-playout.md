@@ -234,6 +234,17 @@ still pending; focused core/startup checks alone do not prove the whole flow.
 
 Line budget: 5 subtitles + 21 lines (`story.act1.intro.*`, en/es/ja).
 
+### The home welcome (`home.arrival`, A1-H)
+
+The plot's first visit (`home-arrival-cutscene.ts`). The Partner welcomes the
+hero ("It isn't much. Luxury is a state of mind.": no tent is named, owner
+#5072 R37), walks to the east road and points the way to town (R38 cut the
+"conquer it before breakfast" tag), then sets out the plan: the world, its
+mysteries and the hero's missing memories. The hero answers unsure rather than
+breezy, an ellipsis and a "Hmm. I guess so." (R39), and the scene ends there:
+the Partner's "no sensible limits" reply was removed with its key (R40).
+Keys: `story.home.arrival.1–4`, en/es/ja.
+
 ## A1-2 `bidoof-gauntlet` — dungeon 1 boss (S, built → migrate)
 
 The shipped guardian cinematic already plays this beat and calibrates the
@@ -342,8 +353,13 @@ scene between loud ones; the format template for all ~12 vignettes.
   same hub map, tinted, camera framed up-slope so town reads as backdrop).
 - **Music**: `explorers_of_sky / At the End of the Day`.
 - **Beats**: hero + Partner actors seated (facing town, backs mostly to
-  camera — the PMD vignette shot). Partner takes out the bell (**prop
-  spawn: one 16px bell sprite, the single new art asset this act**),
+  camera — the PMD vignette shot). The way in comes first (owner #5072
+  R41: the scene opened cold on "It doesn't ring"): `bell.intro.1–2`, the
+  sun going down over a town getting ready for bed, and a quiet that some
+  nights "feels like it's waiting for something" (vague, foreboding, the
+  Silence adjacent). The Partner turns to the hero for `bell.intro.3` ("Can I
+  show you something?"), faces town again, and only then takes out the bell
+  (**prop spawn: one 16px bell sprite, the single new art asset this act**),
   turns it over. `say(bell.1–4)`: "It doesn't ring. It's supposed to. …I
   just like checking." Tone choice #2 (`ask` / `wait` / `sit-closer`) —
   Partner's reply varies one line, then `bell.close.1–2`: they put it away
@@ -353,7 +369,9 @@ scene between loud ones; the format template for all ~12 vignettes.
 - The bell prop and the day-count line are both Chekhov inventory — zero
   explanation now, per doc 13 §15 (tears earned two acts early).
 
-Line budget: ~9 keys + 3 variants. Deps: P0 only, plus the bell sprite.
+Line budget: 12 keys + 3 variants (`intro.1–3` added for R41; the
+`bell-response` choice and its ids are unchanged, since Act 2's well reads
+`ask`). Deps: P0 only, plus the bell sprite.
 
 ## A1-7 `mewtwo` — dungeon 5 boss (H)
 
@@ -372,12 +390,29 @@ followed by "PREPARE TO PERISH" read as a bug, and was).
   invitation that Uxie pays off at 23–25. Formal money grant — no
   life-savings chest gag. Partner's dry-witness beat lands only after the
   Keeper is gone.
+- **The loud one (owner #5072 R43).** "…Loud?" gets a dry correction:
+  "not the loudest. That honor belongs to a certain pink nuisance who
+  giggles" (`intro.4`), before the memory line (`intro.5`). The outro's last
+  box (`outro.5`) warns that the pink one waits past the cave with its
+  questions and "will call me its cousin. I am not its cousin.", which sets
+  up Mew's quiz and Mew's own "grumpy cousin" line at Buried Relic.
 - `hook.1` contrasts missing human memories with answering a friend;
   `after.1` keeps the homework joke and renews the Partner’s promise. The
   sole unanswered question is still who called the hero, not a new ledger
   or a claim that someone is spending the memories.
-- Keys: `story.act1.mewtwo.*` (intro 4, hook 2, challenge 1, outro 5,
-  reward 1, after 1 — 14 total, all three locales).
+- Keys: `story.act1.mewtwo.*` (intro 5, hook 1, challenge 1, outro 5,
+  reward 1, after 1 — 14 total, all three locales; es and ja brought level
+  with the English in #5072).
+
+### A1-7b `mew`: the look ahead (owner #5072 R43)
+
+Mew's intro answers Mewtwo's disdain ("It says I'm loud. I'm not loud, I'm
+ENTHUSIASTIC!", `mew.intro.2`). Both first-visit endings, a passed quiz and the
+fight's `MEW_FIGHT_OUTRO`, then play the same three lines, `MEW_AHEAD`
+(`story.act1.mew.ahead.1–3`): three beasts ahead still waiting for a bird
+that told them to wait (dungeons 7–9), the sea gone gray with something big
+singing to it alone (Lugia, 10), and "Things keep forgetting themselves
+lately. …Even I can't make that one funny." Hints, not answers.
 - writes: `spine.act1.mewtwo` on victory (Uxie reads this flag at 23–25:
   "So the proud one told you that much.").
 
@@ -395,22 +430,30 @@ at the following reset, unfulfilled.
   `highestUnlockedIndex() < 6` check.)_ writes: `spine.act1.wrongness-1` (set when the
   cancellation has been displayed — the payoff needs the player to have
   had the *chance* to see it, not proof they read it).
-- The cancellation now distinguishes remembering a place from its erasure,
-  echoing the hero’s memory problem without claiming their past is erased.
-- **Optional Partner response (#2354):** the displayed cancellation offers
-  “Talk to your partner” after its existing progression write settles. An
-  explicit click reads the genuine recorded Partner (including benched or
-  evolved forms), closes the board, and opens two portrait lines: the road
-  is gone but remembered; the beach promise to find the hero’s past stands.
-  This is a dialogue-only response, with no reward, choice or extra beat.
+- The cancellation says plainly what happened (owner #5072 R42: "I am
+  confused by this post"): D walked to the road and it was not there, "Not
+  blocked. Not washed out. Just gone.", though D remembers every step.
+- **Optional Partner response (#2354, rewritten for R42):** the displayed
+  cancellation offers “Talk to your partner” after its existing progression
+  write settles. An explicit click reads the genuine recorded Partner
+  (including benched or evolved forms) and, when the profile records one, the
+  hero, closes the board, and opens the pair's reaction. The Partner is
+  rattled ("Roads don't stop being places!"), the hero hears their own trouble
+  in D's (remembering a place that is gone, against being somewhere real and
+  remembering none of it), and the Partner says the little they know: Team
+  Alakazam's "silence spreads" and the guild's form W-4, "in case anything
+  un-happens to you", which they took for a joke. Nobody explains it; the
+  Partner ends on keeping their eyes open and the promise to find the hero's
+  past. With no recorded hero, the Partner's four lines play alone. This is a
+  dialogue-only response, with no reward, choice or extra beat.
 - Rendering, refreshing or normally closing the board never starts it. A
   per-board request latch and captured scene visit/emitter, account and save
   generation drop retired reads and handoffs. The deliberate CDK close may
   destroy the board before its closed event; only that handoff survives.
   A replacement dialog blocks opening, and retirement closes only this
   response. The original post → cancellation → gone cadence is unchanged.
-- Keys: `story.act1.wrongness1.post`, `.cancel`, `.talk`, `.partner.1–2`.
-  Five keys in EN/ES/JA. Browser reading/closing proof belongs to the next
+- Keys: `story.act1.wrongness1.post`, `.cancel`, `.talk`, `.partner.1–4`,
+  `.hero.1`. Eight keys in EN/ES/JA. Browser reading/closing proof belongs to the next
   combined artifact; source checks alone do not claim visual acceptance.
 
 ## A1-9 `lugia` — Surrounded Sea, the act finale (S, new)
@@ -451,20 +494,28 @@ Beat-by-beat:
 5. **Waking.** `aftermath.1–5` admit its mistake: grief made Lugia hear only
    itself. The fight woke it; now it hears the sea answering. The hero’s
    song has missing verses too, but **Lugia cannot restore human memories**.
-   They can make new memories while searching and help other Keepers remember
-   together. This pays off companionship without resolving the crossing’s
+   They can make new memories while searching, with their friend beside them.
+   This pays off companionship without resolving the crossing’s
    toll early or adding a second mystery behind Mewtwo’s summons question.
 6. **The heal.** The unchanged `flashWhite(1)`, `Heartwarming` and 3-second
-   graypatch heal restore the sea before the Partner speaks `aftermath.6`:
+   graypatch heal restore the sea.
+7. **What it was (owner #5072 R45).** Lugia, seeing color again
+   (`healed.1`), names the **graypatch**, the act's first use of the word,
+   marked as a key term: a place forgetting its own song, which left alone
+   forgets itself away (`healed.2`). It is not only the sea: the quiet is
+   spreading and the other Keepers sing alone, as Lugia did (`healed.3`).
+   "Find them, little song. Sing with them, and their places will remember
+   too." (`healed.4`) is the act's pointer onward. Then the Partner speaks
+   `aftermath.6`:
    the waves are back; the past is still missing; the beach promise stands.
    That line is the **Partner’s**, not Lugia’s. The quiet 1,000 Poké grant
    follows, with no chest or joke. Lugia hums once more before retiring.
 
-All dialogue above uses the existing EN/ES/JA keys. Staging, combat handoff,
+All dialogue above is keyed in EN/ES/JA (`healed.1–4` added in #5072). Staging, combat handoff,
 `spine.act1.lugia`, `spine.act1.complete` and `act1-complete` writes remain
 unchanged. No boss-framing golden is regenerated.
 
-Line budget: 12 existing keys. New systems: none beyond Sprint A's P0 + the
+Line budget: 16 keys. New systems: none beyond Sprint A's P0 + the
 arena-tint fallback. The scene is expensive in *writing*, cheap in tech —
 by design, since it anchors the act.
 

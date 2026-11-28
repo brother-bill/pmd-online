@@ -37,7 +37,9 @@ export async function playHomeArrival(ctx: HomeArrivalContext): Promise<void> {
     await ctx.say([
         script.partner('story.home.arrival.2'),
         script.partner('story.home.arrival.3', 'Determined'),
-        script.hero('story.home.arrival.4', 'Happy'),
-        script.partner('story.home.arrival.5', 'Happy'),
+        // The hero is unsure, not breezy (#5072 R39): no memories, a whole
+        // world, and the Partner's plan is the only one going. The scene
+        // ends on that "I guess so" (R40 cut the Partner's reply to it).
+        script.hero('story.home.arrival.4', 'Worried'),
     ]);
 }

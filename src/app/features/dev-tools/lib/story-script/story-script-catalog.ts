@@ -42,6 +42,7 @@ import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legen
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
+    MEW_AHEAD,
     MEW_FIGHT_OUTRO,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
@@ -733,7 +734,6 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.home.arrival.2'),
                 partner('story.home.arrival.3'),
                 hero('story.home.arrival.4'),
-                partner('story.home.arrival.5'),
             ],
         },
         {
@@ -1007,7 +1007,12 @@ const ACT1_KEEPERS: ScriptSection = {
             where: 'The square at evening, the first entry after Mt. Blaze falls (vignette-bell-cutscene.ts).',
             beatId: 'act1.vignette-bell',
             entries: [
-                stage('The Partner sits with an old bell.'),
+                stage('The hero and the Partner sit on the hill over town at dusk.'),
+                partner('story.act1.bell.intro.1'),
+                partner('story.act1.bell.intro.2'),
+                stage('The Partner turns to the hero.'),
+                partner('story.act1.bell.intro.3'),
+                stage('An old bell comes out.'),
                 partner('story.act1.bell.1'),
                 partner('story.act1.bell.2'),
                 partner('story.act1.bell.3'),
@@ -1036,13 +1041,16 @@ const ACT1_KEEPERS: ScriptSection = {
         {
             id: 'wrongness-cancelled',
             title: 'The board cancels the job',
-            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner (the board closes first).',
             beatId: 'act1.wrongness-1',
             entries: [
                 choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
                     'story.act1.wrongness1.talk': [
                         partner('story.act1.wrongness1.partner.1'),
+                        hero('story.act1.wrongness1.hero.1'),
                         partner('story.act1.wrongness1.partner.2'),
+                        partner('story.act1.wrongness1.partner.3'),
+                        partner('story.act1.wrongness1.partner.4'),
                     ],
                 }),
             ],
@@ -1058,6 +1066,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.intro.2'),
                 hero('story.act1.mewtwo.intro.3'),
                 as('Mewtwo')('story.act1.mewtwo.intro.4'),
+                as('Mewtwo')('story.act1.mewtwo.intro.5'),
                 as('Mewtwo')('story.act1.mewtwo.hook.1'),
                 stage('Silence, held one breath too long. The fight music starts.'),
                 as('Mewtwo')('story.act1.mewtwo.challenge.1'),
@@ -1066,6 +1075,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.outro.2'),
                 as('Mewtwo')('story.act1.mewtwo.outro.3'),
                 as('Mewtwo')('story.act1.mewtwo.outro.4'),
+                as('Mewtwo')('story.act1.mewtwo.outro.5'),
                 narrator('story.act1.mewtwo.reward.1'),
                 stage('Mewtwo is gone.'),
                 partner('story.act1.mewtwo.after.1'),
@@ -1087,7 +1097,12 @@ const ACT1_KEEPERS: ScriptSection = {
                         'story.act1.mew.offer.quiz': [
                             stage('Three of these questions, drawn by the run seed. One wrong answer ends the quiz.'),
                             ...mewQuiz(),
-                            when('if all three were right', [as('Mew')('story.act1.mew.pass'), narrator('story.act1.mew.gift'), stage('No fight: the floor is passed.')]),
+                            when('if all three were right', [
+                                as('Mew')('story.act1.mew.pass'),
+                                narrator('story.act1.mew.gift'),
+                                ...MEW_AHEAD.map(line => as('Mew')(line.key)),
+                                stage('No fight: the floor is passed.'),
+                            ]),
                         ],
                         'story.act1.mew.offer.fight': [stage('The fight (Mew fight path below).')],
                     },
@@ -1143,6 +1158,10 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Lugia')('story.act1.lugia.aftermath.4'),
                 as('Lugia')('story.act1.lugia.aftermath.5'),
                 stage('The graypatch heals: color floods back into the sea.'),
+                as('Lugia')('story.act1.lugia.healed.1'),
+                as('Lugia')('story.act1.lugia.healed.2'),
+                as('Lugia')('story.act1.lugia.healed.3'),
+                as('Lugia')('story.act1.lugia.healed.4'),
                 partner('story.act1.lugia.aftermath.6'),
                 narrator('story.act1.lugia.reward.1'),
             ],
