@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, untracked } from '@angular/core';
+import { LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
@@ -11,7 +11,6 @@ import { View3dChunkFailedComponent } from '../view-3d-hint/view-3d-chunk-failed
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { AssetService } from '../../../../core/services/asset.service';
 import { Home3dViewComponent } from '../../view-3d/home/home-3d-view.component';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
@@ -93,7 +92,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FullViewComponent, Home3dViewComponent, Camp3dViewComponent, HomeEditorComponent,
-        View3dChunkFailedComponent, HomePieceToolbarComponent, LibGameButtonDirective],
+        View3dChunkFailedComponent, HomePieceToolbarComponent, LibGameButtonDirective, LibIconComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -126,9 +125,7 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                     @if (doneGlyph(); as glyph) {
                         <span class="glyph" aria-hidden="true">{{ glyph }}</span>
                     }
-                    @if (!doneIconBroken()) {
-                        <img class="done-icon" alt="" [src]="doneIconUrl" (error)="doneIconBroken.set(true)" />
-                    }
+                    <lib-icon class="done-icon" [name]="doneIcon" />
                     {{ t('story.home.editor.action.done') }}
                 </button>
             </div>
@@ -236,12 +233,10 @@ import { HomePieceToolbarComponent } from '../home-editor/piece-toolbar/home-pie
                 border-radius: 0.2em;
                 box-shadow: 0 0 0 max(1px, 0.06em) currentColor;
             }
-            /* The editor's Done art, a line of the button's text tall. */
+            /* The editor's Done glyph, a line of the button's text tall. */
             .done-icon {
-                width: 1.4em;
-                height: 1.4em;
-                image-rendering: pixelated;
-                object-fit: contain;
+                font-size: 1.4em;
+                vertical-align: middle;
             }
             /* The docked palette's footprint, PUBLISHED for the view: how
                much of the room's right-hand side it covers, so the room is
@@ -335,11 +330,9 @@ export class Home3dOverlayComponent {
     private readonly toolbar = inject(HomePieceToolbarService);
     protected readonly editor = inject(HomeEditorStore);
     private readonly injector = inject(Injector);
-    private readonly assets = inject(AssetService);
     private destroyed = false;
-    /** The editor's Done art (the 2D header's), and whether it failed to load: then the words stand alone. */
-    protected readonly doneIconUrl = this.assets.getAssetUrl(DONE_ICON);
-    protected readonly doneIconBroken = signal(false);
+    /** The editor's Done glyph (the 2D header's). */
+    protected readonly doneIcon = DONE_ICON;
     /** A view that never says it is ready (a chunk that hangs) is a failure too. */
     protected readonly deadline = new View3dMountDeadline(
         inject(VIEW_3D_MOUNT_DEADLINE_MS), () => void this.failed('timeout'), inject(VIEW_3D_DEADLINE_TIMER));

@@ -91,6 +91,7 @@ import {
     districtCacheKey,
     mountDistrictMap,
 } from '../../../../core/scenes/district-kit/district-descriptor';
+import { mountMissingPainting, paintingMissing } from '../../../../core/scenes/district-kit/district-missing-painting';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { FORGOTTEN_TINT, stationSitterPoint } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictInteractable, InteractableHost } from '../../../../core/scenes/district-kit/district-interactables';
@@ -848,6 +849,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 return;
             }
             this.adoptMap(mounted);
+            this.standInForMissingPainting();
             const onBaseZoom = (zoom: number): void => this.setWorldTextZoom(zoom);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
@@ -3487,6 +3489,34 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (this.baseWorldZoom === zoom) return;
         this.baseWorldZoom = zoom;
         for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
+    }
+
+    /**
+     * A painted map whose painting did not load says so (ticket 5066: the six
+     * region maps drew black with a 32 px missing-texture square for weeks,
+     * and nothing but the console knew). The stand-in draws the ground and
+     * the walls (`mountMissingPainting`), a line over the arrival point says
+     * the painting is missing, and the miss is reported as a degradation, so
+     * it reaches the issue tracker as well as the player.
+     */
+    private standInForMissingPainting(): void {
+        const image = this.descriptor.image;
+        if (!paintingMissing(this, image, belowTextureKey(this.descriptor))) return;
+        console.error(`[District] ${this.descriptor.key}: painting '${image}' did not load; drawing the stand-in`);
+        this.crashReports.captureDegradation('district/painting-missing', `Map painting did not load (${image})`, {
+            'district.key': this.descriptor.key, 'district.image': image ?? '',
+        });
+        this.worldArt.below?.setVisible(false);
+        mountMissingPainting(this, { width: this.map.widthPx, height: this.map.heightPx }, this.map.colliders);
+        makeWorldTextReadable(
+            this.addDistrictText(this.spawnPoint.x, this.spawnPoint.y - 28, this.storyText('story.district.paintingMissing'), 8, {
+                color: '#ffffff',
+                align: 'center',
+                wordWrap: { width: 180 },
+            }),
+        )
+            .setOrigin(0.5, 1)
+            .setDepth(DISTRICT_DEPTHS.ghostLabel);
     }
 
     /** Crisp world text at this map's fixed zoom. */

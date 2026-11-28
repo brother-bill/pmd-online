@@ -5279,7 +5279,8 @@
                     "up": "norte",
                     "down": "sur"
                 }
-            }
+            },
+            "paintingMissing": "La pintura de este lugar no se ha cargado. Los caminos se ven en plano, y aún puedes recorrerlos."
         },
         "town": {
             "talkTo": "Hablar con {{name}}",

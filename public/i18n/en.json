@@ -7909,7 +7909,8 @@
                     "up": "north",
                     "down": "south"
                 }
-            }
+            },
+            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them."
         },
         "grounds": {
             "road-west": {
