@@ -146,6 +146,8 @@ export const PHASER_EVENTS = {
                 FADE_OUT_START: 'camerafadeoutstart',
                 FADE_IN_START: 'camerafadeinstart',
                 FADE_IN_COMPLETE: 'camerafadeincomplete',
+                FLASH_START: 'cameraflashstart',
+                FLASH_COMPLETE: 'cameraflashcomplete',
             },
         },
     },
