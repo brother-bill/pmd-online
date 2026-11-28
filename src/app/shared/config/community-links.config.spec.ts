@@ -18,7 +18,6 @@ import {
 
 const ROOT = resolve(process.cwd(), '../..');
 const CLIENT_TIME_ENV = resolve(ROOT, 'apps/client-time/src/environments/environment.prod.ts');
-const CLIENT_TIME_MINECRAFT = resolve(ROOT, 'apps/client-time/src/app/feature/minecraft/minecraft-config.ts');
 const DISCORD_HOME = resolve(ROOT, 'apps/discord-bot/servers/home.yaml');
 
 const links = (over: Partial<CommunityLinks>): CommunityLinks => ({ ...COMMUNITY_LINKS_CONFIG, ...over });
@@ -58,11 +57,11 @@ describe('community links', () => {
         expect(/minecraftServerAddress:\s*'([^']+)'/.exec(source)?.[1]).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
     });
 
-    it.runIf(existsSync(CLIENT_TIME_MINECRAFT))("is tahatime.com's Discord invite", () => {
-        const source = readFileSync(CLIENT_TIME_MINECRAFT, 'utf8');
-        expect(/MINECRAFT_DISCORD_INVITE[\s\S]*?factory: \(\) => '([^']+)'/.exec(source)?.[1]).toBe(
-            COMMUNITY_LINKS_CONFIG.discordInvite,
-        );
+    it.runIf(existsSync(CLIENT_TIME_ENV))("is tahatime.com's Discord invite", () => {
+        // client-time keeps its community links in one `communityLinks` block
+        // of its environment files (singularity #1864).
+        const source = readFileSync(CLIENT_TIME_ENV, 'utf8');
+        expect(/discordInvite:\s*'([^']+)'/.exec(source)?.[1]).toBe(COMMUNITY_LINKS_CONFIG.discordInvite);
     });
 
     it.runIf(existsSync(DISCORD_HOME))("is labeled with the server's name from its server as code", () => {
