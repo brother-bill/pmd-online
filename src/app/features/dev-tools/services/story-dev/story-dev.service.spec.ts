@@ -23,6 +23,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { StoryDevService, storyBossDungeons } from './story-dev.service';
+import { bossFloorDungeon } from '../../lib/story-dev/story-timeline';
 import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
 import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
@@ -729,15 +730,19 @@ describe('StoryDevService — Play the outro on a boss point (R78)', () => {
         expect(scene.devAction).toHaveBeenCalledWith('defeatAll');
     });
 
-    it('every boss floor point has it, a guardian clear and a story boss too; any other point is the no-point refusal', async () => {
+    it('every point fought on a boss floor has it and no other does; any other point is the no-point refusal', async () => {
         const fixture = make();
         dispose = fixture.dispose;
         const { service, scene, pointIndex } = fixture;
         const rows = service.points();
-        const withOutro = rows.filter(row => row.bossOutro);
-        expect(withOutro.map(row => row.id)).toEqual(expect.arrayContaining(['beat:act1.lugia', 'beat:act1.mewtwo']));
-        expect(withOutro.some(row => row.kind === 'boss')).toBe(true);
-        expect(withOutro.some(row => row.kind === 'clear')).toBe(true);
+        // The shipped line's boss-floor points, by the rule (a story boss, a
+        // boss beat, and a guardian clear wherever the line still has one:
+        // since R59 it holds only the clears the story names, and the clear
+        // kind's row is pinned with fixture steps in story-dev-catalog.spec).
+        const onBossFloor = service.timeline().steps.filter(step => bossFloorDungeon(step) !== null).map(step => step.index);
+        expect(rows.filter(row => row.bossOutro).map(row => row.index)).toEqual(onBossFloor);
+        expect(rows.filter(row => row.bossOutro).map(row => row.id)).toEqual(expect.arrayContaining(['beat:act1.lugia', 'beat:act1.mewtwo']));
+        expect(rows.some(row => row.bossOutro && row.kind === 'boss')).toBe(true);
         expect(rows.find(row => row.beatId === 'act1.first-graypatch')?.bossOutro).toBeUndefined();
 
         expect(await service.playBossOutro(pointIndex('act1.vignette-bell'))).toBe('no-point');
