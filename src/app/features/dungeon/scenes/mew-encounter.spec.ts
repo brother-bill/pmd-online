@@ -11,6 +11,7 @@ function harness(mode: 'fight' | 'quiz' | 'tie' = 'quiz', wrongAt = 0) {
     const lines: string[] = [];
     const questions = drawMewQuestions(42);
     const destroy = vi.fn();
+    const mewSprite = { x: 16, y: 16 };
     const stripeWipe = vi.fn(async () => undefined);
     const passWithoutFight = vi.fn(async () => undefined);
     const partyChoice = vi.fn(async (choice: BossPartyChoice) => {
@@ -21,17 +22,18 @@ function harness(mode: 'fight' | 'quiz' | 'tie' = 'quiz', wrongAt = 0) {
     });
     const ctx = {
         runSeed: 42,
-        director: { stripeWipe, fadeToWhite: vi.fn(), fadeFromWhite: vi.fn(), clearStripes: vi.fn() },
+        director: { stripeWipe, fadeToWhite: vi.fn(), fadeFromWhite: vi.fn(), clearStripes: vi.fn(), exclaim: vi.fn(async () => undefined) },
         music: { play: vi.fn(), stop: vi.fn() },
+        sfx: { play: vi.fn(async () => undefined) },
         player: { turnLocked: false, cinematicWalkTo: vi.fn(), face: vi.fn() },
         script: new StoryScript({ instant: (key: string) => key }, { hero: speaker, partner: speaker }),
         boss: { species: 'Mew', dexNo: 151 },
         walkInTarget: { x: 1, y: 2 }, bossTile: { x: 1, y: 1 },
-        walkAlliesTo: vi.fn(), spawnLoneBoss: vi.fn(async () => ({ destroy })),
+        walkAlliesTo: vi.fn(), spawnLoneBoss: vi.fn(async () => ({ sprite: mewSprite, destroy })),
         say: vi.fn(async (batch: { text: string }[]) => { lines.push(...batch.map(line => line.text)); return {}; }),
         partyChoice, passWithoutFight,
     } as unknown as BossEncounterContext;
-    return { ctx, lines, destroy, stripeWipe, passWithoutFight, partyChoice };
+    return { ctx, lines, destroy, mewSprite, stripeWipe, passWithoutFight, partyChoice };
 }
 
 describe('Mew first-visit party quiz', () => {
@@ -45,6 +47,9 @@ describe('Mew first-visit party quiz', () => {
         await playMewIntro(h.ctx);
         expect(h.partyChoice).toHaveBeenCalledTimes(1);
         expect(h.partyChoice.mock.calls[0][0].tieBreak).toBe('story.act1.mew.offer.fight');
+        // The reveal beat over Mew, before its first line (owner R11).
+        expect(h.ctx.director.exclaim).toHaveBeenCalledExactlyOnceWith(h.mewSprite);
+        expect(h.ctx.sfx.play).toHaveBeenCalledWith('EVT_Fade_White', { volume: 0.36 });
         expect(h.stripeWipe).toHaveBeenCalledOnce();
         expect(h.passWithoutFight).not.toHaveBeenCalled();
         expect(h.destroy).toHaveBeenCalledOnce();

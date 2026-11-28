@@ -4,7 +4,12 @@
     width: var(--pmd-dialog-room-w, 100vw);
     height: var(--pmd-dialog-room-h, 100vh);
     display: block;
-    background: #fff;
+    // The shared panel surface every notice and dialog paints (styles.scss),
+    // never a white frame around the tool (R71).
+    background: var(--pmd-panel-bg);
+    background: var(--pmd-panel-surface);
+    border: 1px solid var(--pmd-panel-frame);
+    color: var(--pmd-panel-text);
     border-radius: 8px;
     padding: 16px;
     overflow: hidden;
@@ -14,8 +19,7 @@
         flex-direction: column;
         height: 100%;
         padding: 14px;
-        background-color: #291d30;
-        color: white;
+        color: var(--pmd-panel-text);
         overflow: hidden;
     }
 

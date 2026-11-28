@@ -2253,13 +2253,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Whether a click may start a walk now: never while a dialog, the menu,
-     * the chat or a story owns input, nor mid-departure. Keys and the stick
-     * are refused by the same gates (`HubWorldPlayer.update`).
+     * the chat or a story owns input, nor mid-departure, nor once the scene
+     * is handing off (`handingOff`: the next scene may already have swept
+     * this one's sprite sheets, so nothing here reads a body's drawn box
+     * then). Keys and the stick are refused by the same gates
+     * (`HubWorldPlayer.update`). The cursor asks this first, so it reads no
+     * box either.
      */
     protected clickWalkAllowed(): boolean {
         return this.clickWalkEnabled() && !!this.player?.sprite && !!this.map && !!this.obstacles &&
             !this.player.inputLocked && !this.cutsceneActive && !this.dialogBusy && !this.departing &&
-            !this.isUiCaptured();
+            !this.handingOff && !this.isUiCaptured();
     }
 
     /**
@@ -3025,7 +3029,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected syncPeerCard(): void {
         const card = this.peerCard;
-        if (!card) return;
+        // A leaving map reads no drawn box (`clickWalkAllowed`): its sheets
+        // may be swept already, and its shutdown closes the card.
+        if (!card || this.handingOff) return;
         if (this.playerCard.opening() !== card.opening || !this.playerCard.target()) {
             this.peerCard = null;
             return;
@@ -3057,7 +3063,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** The card's peer's ghost in client px, through the world camera and the canvas's on-page box. */
     private publishPeerCardAnchor(): void {
         const card = this.peerCard;
-        if (!card) return;
+        if (!card || this.handingOff) return;
         const walker = this.player?.sprite;
         const box = card.own ? (walker ? drawnGhostBox(walker) : null) : this.peerGhostBox(card.peerId);
         const camera = this.cameras?.main;

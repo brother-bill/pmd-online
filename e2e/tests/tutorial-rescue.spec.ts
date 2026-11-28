@@ -147,8 +147,9 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     await awaitFloorTwo(page);
     await waitForFloor(page);
     // The new floor offers the skip again: the HUD's Skip is registered by
-    // each floor's scene (tutorial-skip's second-floor case, cut 2026-11-05).
-    await expect(page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true })).toBeVisible();
+    // each floor's scene (tutorial-skip's second-floor case, cut 2026-11-05),
+    // in the HUD toolbar beside Face (R70).
+    await expect(page.getByRole('toolbar', { name: 'HUD view' }).getByRole('button', { name: 'Skip tutorial', exact: true })).toBeVisible();
     // The authored room puts the approach two tiles right of the spawn.
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));

@@ -22,7 +22,7 @@ import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import { toneOf } from '../../../../shared/lib/log-tone/log-tone';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
+import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
 import { HUD_BAR_INLINE_START_VAR, hudBarInlineStart } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
@@ -202,12 +202,13 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <app-dungeon-mission-tracker data-hud-group="requests" />
             </div>
             <div class="hud-region bar-slot" [class.folded]="barFolded()">
-                <!-- Face in place, with its key, on the bar's top edge. -->
+                <!-- Face in place, with its key, on the bar's top edge, and
+                     Skip tutorial beside it on a tutorial floor (R70). -->
                 <div class="bar-top">
                     <app-dungeon-hud-toolbar
                         class="toolbar-row"
                         data-hud-group="toolbar"
-                        (activated)="onToolbar($event)" />
+                        (activated)="onToolbar()" />
                 </div>
                 <!-- The bar (owner 2026-11-04: shorter, opaque, a richer
                      blue): the move cards and the quick items, a gem
@@ -506,9 +507,12 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 flex: 0 1 auto;
             }
 
+            /* As wide as the bar: the toolbar draws its buttons at the right
+               end (Skip tutorial, on a tutorial floor, then Face) and a
+               failed skip's note over them, wrapped to this width. */
             .toolbar-row {
-                flex: none;
-                margin-left: auto;
+                flex: 1 1 auto;
+                min-width: 0;
                 margin-bottom: 6px;
             }
 
@@ -853,9 +857,12 @@ export class DungeonHudOverlayComponent {
         this.leaveFocusMode(false);
     }
 
-    protected onToolbar(button: HudToolbarButton): void {
-        // Face in place turns with the arrows, which the mode would keep
-        if (button === 'face') this.leaveFocusMode(true);
+    protected onToolbar(): void {
+        // Face in place turns with the arrows, which the mode would keep;
+        // Skip's warning takes over, and its close hands focus back to
+        // where it was before the mode (never to Skip, or Space would
+        // press it again instead of attacking).
+        this.leaveFocusMode(true);
     }
 
     /** Focus leaving every HUD group (a click on the game, a dialog) ends the mode. */
@@ -870,6 +877,12 @@ export class DungeonHudOverlayComponent {
     }
 
     private focusTarget(group: HudFocusGroup): HTMLElement | null {
+        // Skip tutorial, while it is offered, is where F6 lands first: its
+        // glyph draws F6 (and R3) as the way to it.
+        if (group === 'toolbar') {
+            const skip = this.host.querySelector<HTMLElement>('[data-hud-group="toolbar"] [data-hud-tool="skip"]:not([disabled])');
+            if (skip && !skip.closest('.folded')) return skip;
+        }
         // The log is the chat widget's, outside this overlay
         return hudFocusTarget(group === 'log' ? this.document : this.host, group);
     }

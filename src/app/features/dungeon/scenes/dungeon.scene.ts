@@ -1293,12 +1293,24 @@ export class DungeonScene extends BaseScene {
     /**
      * A story run's own tileset may not be on the CDN yet: it wears the one
      * it names as its stand-in (`StoryRunDef.fallbackTileset`) rather than
-     * fail the build. Any other run wears `own` without a request.
+     * fail the build. Any other run wears `own` without a request, and one
+     * whose tileset is missing fails loudly at the build as before.
+     *
+     * Wearing the stand-in is said once a session (R73): the player sees
+     * another dungeon's walls, and nothing told anyone the art was missing.
+     * `captureDegradation` dedupes on the message, which names the run, the
+     * missing tileset and the stand-in.
      */
     private async chooseVisitTileset(own: string): Promise<string> {
-        const fallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
-        if (fallback && !(await this.dungeonLoader.exists(own))) return fallback;
-        return own;
+        const runId = this.run.dungeon()?.id;
+        const fallback = storyRun(runId)?.fallbackTileset;
+        if (!fallback || (await this.dungeonLoader.exists(own))) return own;
+        this.crashReports.captureDegradation(
+            'dungeon/tileset-stand-in',
+            `Story run ${runId} wore its stand-in tileset ${fallback}: ${own} is not on the CDN`,
+            { 'run.id': runId ?? '', 'tileset.missing': own, 'tileset.standIn': fallback },
+        );
+        return fallback;
     }
 
     override onInit() {
@@ -9832,10 +9844,17 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
+    /**
+     * Snapshot the run at a floor boundary (doc 05 §4 quicksave).
+     *
+     * A story run parks too (R73), under its own id (`def.id`, never a
+     * registry dungeon's), so a reload comes back to the SAME run: the
+     * square offers it first on the expedition board and resumes it through
+     * `launchStoryRun`. Nothing else attaches to it: a story run carries no
+     * mission, posts no SOS (`endRun`'s defeat) and records no clear.
+     */
     private async quicksaveRun(): Promise<void> {
-        // A story run is three floors and a scene: nothing to park.
-        if (this.run.isTutorial?.() || this.run.isStoryRun?.()) return;
+        if (this.run.isTutorial?.()) return;
         const def = this.run.dungeon();
         if (!def) return;
         const isPit = this.run.isPit();

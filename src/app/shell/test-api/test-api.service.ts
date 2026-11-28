@@ -51,6 +51,7 @@ import { ItemGrantService } from '../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../core/services/progress/progress.service';
 import { ProgressionService } from '../../features/story/services/progression.service';
 import { StoryStateService } from '../../features/story/services/story-state.service';
+import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../shared/config/dungeon-registry';
@@ -356,6 +357,9 @@ export class TestApiService implements TestApiHookSink {
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly storyState = inject(StoryStateService);
+    private readonly tutorialSkip = inject(TutorialSkipControlsService);
+    /** `offerTutorialSkip`'s stand-in registration, while it stands. */
+    private disposeOfferedSkip?: () => void;
     private readonly run = inject(DungeonRunService);
     private readonly db = inject(DatabaseService);
     private readonly assets = inject(AssetService);
@@ -2298,6 +2302,28 @@ export class TestApiService implements TestApiHookSink {
                 };
                 return scene?.tutorialState?.() ?? null;
             },
+            /**
+             * Offer the tutorial skip on the live floor without a tutorial
+             * run (R70's layout probe, `ui-scale-probe`): a stand-in
+             * registration with the real `TutorialSkipControlsService`, so
+             * the HUD draws its real Skip button beside Face. It never
+             * admits: a confirmed warning changes nothing. It lasts until
+             * the floor's scene shuts down (the next reset walks home), or
+             * until the returned dispose. False off a dungeon floor.
+             */
+            offerTutorialSkip: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene || scene.scene.key !== Scenes.Dungeon) return false;
+                this.disposeOfferedSkip?.();
+                const dispose = this.tutorialSkip.register({
+                    scene, isActive: () => true, eligible: () => true, admit: () => false,
+                    capture: () => { throw new Error('offerTutorialSkip never admits'); },
+                    retire: () => undefined, restore: () => undefined, routeHome: () => Promise.resolve(),
+                });
+                this.disposeOfferedSkip = () => { dispose(); this.disposeOfferedSkip = undefined; };
+                return true;
+            },
+            withdrawTutorialSkip: () => { this.disposeOfferedSkip?.(); },
             /**
              * Enter the live scene again, from the save as it is now
              * (`BaseScene.rebuildDebugScene`, the rebuild `resetGame` does

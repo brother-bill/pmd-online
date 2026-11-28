@@ -582,6 +582,69 @@ describe('BaseScene handing off: its objects stop stepping (Sentry PMD-ONLINE-J)
     });
 });
 
+describe('BaseScene handing off: its pointer input stops (R73)', () => {
+    afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
+
+    /**
+     * A running scene with Phaser's input plugin as far as this reads it.
+     * `outgoing` stands for Phaser's transition out being pending.
+     */
+    function withInput(scene: TestScene) {
+        const events = new Phaser.Events.EventEmitter();
+        const input = { enabled: true };
+        const systems = { outgoing: false };
+        Object.assign(scene, {
+            events,
+            input,
+            load: { state: 0 },
+            scene: { key: 'test' },
+            sys: {
+                settings: { isTransition: false },
+                isTransitioning: () => systems.outgoing,
+                isActive: () => true,
+            },
+        });
+        return { events, input, systems };
+    }
+
+    it('stops hearing the pointer the moment transitionTo begins, before the target resolves', async () => {
+        // The next scene's entry sweeps every sheet but its own, and the
+        // square's click cursor read a swept keeper's bounds ("Cannot read
+        // properties of null (reading 'sourceSize')").
+        const scene = createScene();
+        const { input, systems } = withInput(scene);
+        let resolveTarget!: (value: unknown) => void;
+        Object.assign(scene, {
+            sceneCatalog: { resolve: () => new Promise(resolve => { resolveTarget = resolve; }) },
+            handOff: async () => { systems.outgoing = true; },
+        });
+        const handoff = scene.transitionTo('elsewhere' as never);
+        expect(input.enabled).toBe(false);
+        resolveTarget(class {});
+        await handoff;
+        // Handed to Phaser: it stays off, and the scene stops.
+        expect(input.enabled).toBe(false);
+    });
+
+    it('gives the pointer back when the handoff never reached Phaser', async () => {
+        const scene = createScene();
+        const { input } = withInput(scene);
+        // Refused: Phaser never started a transition out.
+        Object.assign(scene, { sceneCatalog: { resolve: () => class {} }, handOff: async () => undefined });
+        await scene.transitionTo('elsewhere' as never);
+        expect(input.enabled).toBe(true);
+    });
+
+    it('turns it off at Phaser\'s transition out as well', () => {
+        const scene = createScene();
+        const { events, input } = withInput(scene);
+        scene.init();
+        expect(input.enabled).toBe(true);
+        events.emit('transitionout');
+        expect(input.enabled).toBe(false);
+    });
+});
+
 describe('BaseScene.ensureCampScene (owner prod 2026-11-28)', () => {
     afterEach(() => { while (liveScenes.length) liveScenes.pop()?.shutdownNow(); });
 
