@@ -27,8 +27,11 @@
  * device's own when offline.
  *
  * **The doors** are `the-map-road` (`regions.config.ts`, `STORY_ROADS`),
- * drawn at `act3.map`. **The descents** are `story-descents.config.ts`:
- * each boss beat here caps its dungeon's run while it is due.
+ * drawn at `act3.map`, each door opening with the movement whose Keeper it
+ * holds (R59): its `alsoNeeds` row is that Keeper beat's `requires` below,
+ * and `act4.campaign.spec.ts` holds the two together. **The descents** are
+ * `story-descents.config.ts`: each boss beat here caps its dungeon's run
+ * while it is due, so a door open before then was the full depth.
  *
  * **Built** (part 1, 2026-11-03): Movements 0 to 3. The square plays A4-0a,
  * Harrowfield and Lastlight over their paintings, "Hold it for me" at night and
@@ -249,7 +252,8 @@ export const ACT4_CAMPAIGN = defineCampaign({
     beats: [
         // ─── Movement 0: Two Seats ───
         // A4-0a (E, core, key): Tyranitar on the crossroads stone, the map,
-        // the margin note; `the-map-road` is already drawn (at `act3.map`).
+        // the margin note; `the-map-road` is already drawn (at `act3.map`),
+        // and this beat opens its first two doors (Apple Woods, Tiny Meadow).
         // After Charizard's letter, and below the charter (38) in priority.
         square(B.twoSeats, beat(ACT4_TWO_SEATS_AFTER), 30, { key: true, dismissible: false }),
 

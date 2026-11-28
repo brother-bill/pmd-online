@@ -10,6 +10,8 @@ import {
 import type { RegionDef, ThreadDef } from '../../../../../shared/config/regions/regions.config';
 import { placementFor, threadsInRegion } from '../../../../../shared/config/regions/regions.config';
 import type { LockReason } from '../../../../story/lib/progression/unlock';
+import type { StoryDescentDef } from '../../../../story/config/story-descents.config';
+import { storyDescentDungeon, storyDescentLevel } from '../../../../story/config/story-descents.config';
 import { lockReasonLabel } from '../../../../story/lib/progression/lock-reason-label';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../../../shared/config/raid-config';
@@ -39,6 +41,13 @@ export interface GateRowContext {
     missionCount(dungeonId: string): number;
     /** A group's collapse state: the player's override, else `open`. */
     isExpanded(groupId: string, open: boolean): boolean;
+    /**
+     * The story descent a run of this dungeon would be right now (doc 68
+     * §3.9), or null for the full depth. The row then states the descent's
+     * levels, not the registry's (R59: Apple Woods read "Lv. 89" while the
+     * story's run of it is Lv. 48). Optional: a caller with no story.
+     */
+    storyDescent?(dungeonId: string): StoryDescentDef | null;
 }
 
 export interface DungeonRow {
@@ -138,7 +147,10 @@ export function levelRangeLabel(t: GateTranslate, min: number, max: number, boss
 }
 
 export function dungeonRow(ctx: GateRowContext, def: DungeonDef, indent: 0 | 1): DungeonRow {
-    const dl = dungeonLevel(def.index);
+    const descent = ctx.storyDescent?.(def.id) ?? null;
+    const dl = descent ? storyDescentLevel(descent) : dungeonLevel(def.index);
+    // The floors the levels ramp over: the descent's own, as the run's are (`DungeonRunService.totalFloors`).
+    const floors = descent ? storyDescentDungeon(def, descent).floors : def.floors;
     const unlocked = ctx.isUnlocked(def.id);
     return {
         kind: 'dungeon',
@@ -149,8 +161,8 @@ export function dungeonRow(ctx: GateRowContext, def: DungeonDef, indent: 0 | 1):
         recommendedLevel: dl,
         band: rankBand(def.index),
         missionCount: ctx.missionCount(def.id),
-        levelMin: enemyLevelForFloor(dl, 1, def.floors),
-        levelMax: enemyLevelForFloor(dl, def.floors, def.floors),
+        levelMin: enemyLevelForFloor(dl, 1, floors),
+        levelMax: enemyLevelForFloor(dl, floors, floors),
         bossLv: bossLevel(dl),
         lockLabel: unlocked ? '' : gateReasonLabel(ctx.t, ctx.whyDungeonLocked(def.id)),
         indent,
