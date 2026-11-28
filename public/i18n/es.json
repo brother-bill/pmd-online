@@ -598,7 +598,8 @@
             "party-time": "Quedan {{seconds}} segundos",
             "party-waiting": "Esperando la decisión del grupo…",
             "party-start": "Tu grupo está eligiendo una respuesta.",
-            "party-result": "El grupo eligió: {{option}}"
+            "party-result": "El grupo eligió: {{option}}",
+            "speaker": "{{name}}:"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}}, en el aire…",
@@ -8521,6 +8522,9 @@
             },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque."
+        },
+        "speaker": {
+            "everyone": "Todos"
         }
     },
     "species": {
