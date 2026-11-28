@@ -6,6 +6,7 @@ import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { titleIntroVideoPath } from '../../../shared/config/title-registry';
 import { MUSIC_BASE_VOLUME } from '../music/music.service';
 import { filmRect } from '../../../shared/lib/video/film-fit';
+import { WHITE_FADE_CSS_EASING } from '../../../shared/lib/rendering/white-flash-curve';
 import type { FilmRect } from '../../../shared/lib/video/film-fit';
 
 /** The Skip control while it is up: what it says, and whether it is going with the picture. */
@@ -282,7 +283,8 @@ export class TitleVideoService {
     }
 
     /**
-     * Fade the picture to WHITE and the sound out together, then resolve.
+     * Fade the picture to WHITE and the sound out together, then resolve,
+     * on the game's one white-fade curve (`white-flash-curve.ts`, owner R9).
      * The camera's own fade cannot be used for this — the canvas is BEHIND
      * this layer, so a Phaser fade would wash out something nobody can see.
      * The plate stays up when this resolves; the caller paints the canvas
@@ -294,7 +296,7 @@ export class TitleVideoService {
         if (!root) return Promise.resolve();
         this.playing = false;
         if (plate) {
-            plate.style.transition = `opacity ${ms}ms ease-in`;
+            plate.style.transition = `opacity ${ms}ms ${WHITE_FADE_CSS_EASING}`;
             plate.style.opacity = '1';
         }
         // The Skip button goes with the picture, not with the plate.

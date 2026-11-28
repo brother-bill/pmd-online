@@ -1,4 +1,5 @@
 import { WALKER_BODY_DY } from '../../class/walker-body';
+import type { StageRect } from './stage-frame';
 
 /**
  * The ground a cutscene's cast walks on: the scene's own collision, so a
@@ -53,6 +54,11 @@ export interface StageGroundSpec {
 }
 
 export interface StageGround {
+    /**
+     * The map's extent, world px: the art a story's cast stands on, which a
+     * `CutsceneStage` with this ground holds its actors to (`stage-frame.ts`).
+     */
+    readonly bounds: StageRect;
     /** Does a walker's body fit here, on the ground joined to `home`? */
     standable(point: GroundPoint): boolean;
     /** `point` when it is standable, else the nearest standable spot. */
@@ -261,7 +267,7 @@ export function stageGround(spec: StageGroundSpec): StageGround {
         return null;
     };
 
-    return { standable, nearest, lineClear, route };
+    return { bounds: { x: 0, y: 0, width, height }, standable, nearest, lineClear, route };
 }
 
 /**
@@ -291,6 +297,7 @@ export function scaledStageGround(spec: StageGroundSpec, scale: number): StageGr
         home: down(spec.home),
     });
     return {
+        bounds: { x: 0, y: 0, width: spec.width, height: spec.height },
         standable: point => ground.standable(down(point)),
         nearest: point => up(ground.nearest(down(point))),
         lineClear: (a, b) => ground.lineClear(down(a), down(b)),

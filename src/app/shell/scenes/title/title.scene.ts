@@ -33,6 +33,7 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { fadeCameraOut } from '../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../core/scenes/base/camera-fade-events';
+import { softenWhiteFade } from '../../../shared/lib/rendering/white-flash';
 import { PopulationService } from '../../../features/multiplayer/services/population.service';
 import { populationLine } from '../../../shared/lib/population/population';
 import type { Population } from '../../../shared/lib/population/population';
@@ -232,6 +233,8 @@ export class TitleScene extends BaseScene {
         // the way the loading screen always did.
         if (this.fadeFrom === 'white') {
             camera.fadeIn(BALANCE.titleSequence.titleFadeInMs, 255, 255, 255);
+            // The game's one white curve (owner R9): eased off the white.
+            softenWhiteFade(camera);
         } else {
             camera.fadeIn(BALANCE.titleSequence.fadeMs, 0, 0, 0);
         }

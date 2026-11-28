@@ -53,17 +53,16 @@ describe('A5 — beam move overrides', () => {
         expect(unknown).toEqual([]);
     });
 
+    // Ice Beam, Dragon Pulse, Water Pulse and Dark Pulse left this list in
+    // R13: the gold-rimmed `Beam` read as light under a water, ice, dark or
+    // dragon move. pmd-move-effects.spec.ts pins what each plays now.
     it.each([
         ['Hyper Beam', 'Beam_2'], // boss-tier finisher → the 64px sheet
         ['Solar Beam', 'Beam'],
-        ['Ice Beam', 'Beam'],
         ['Aurora Beam', 'Beam'],
         ['Signal Beam', 'Beam'],
         ['Psybeam', 'Beam_Pink'], // Pink is the psychic/fairy variant
         ['Flash Cannon', 'Beam'],
-        ['Dragon Pulse', 'Beam'],
-        ['Water Pulse', 'Beam'],
-        ['Dark Pulse', 'Beam'],
         ['Origin Pulse', 'Beam_2'],
         ['Charge Beam', 'Beam'],
     ])('%s casts %s on the `beam` animation type', (moveName, beamKey) => {
@@ -73,18 +72,16 @@ describe('A5 — beam move overrides', () => {
     });
 
     it('ADDS the beam under a dedicated sheet rather than replacing it', () => {
-        // Every one of these has a real particle sheet in the 665-sheet dump
-        // (`Signal_Beam.None`, `Flash_Cannon.None`, `Dragon_Pulse_Ball.None`),
-        // and the beam must not have cost them it.
+        // Both have a real particle sheet in the 665-sheet dump
+        // (`Signal_Beam.None`, `Flash_Cannon.None`), and the beam must not
+        // have cost them it.
         expect(getPMDMove('Signal Beam').particleKey).toBe('Signal_Beam');
         expect(getPMDMove('Flash Cannon').particleKey).toBe('Flash_Cannon');
-        expect(getPMDMove('Dragon Pulse').particleKey).toBe('Dragon_Pulse_Ball');
-        expect(getPMDMove('Dark Pulse').particleKey).toBe('Dark_Pulse_Ranger');
     });
 
     it('beams are lines by default — only Thunder strikes from above', () => {
         expect(getPMDMove('Hyper Beam').beamShape).toBeUndefined();
-        expect(getPMDMove('Ice Beam').beamShape).toBeUndefined();
+        expect(getPMDMove('Solar Beam').beamShape).toBeUndefined();
         // `Lightning`'s Body is a 128-tall VERTICAL bolt; laying it along the
         // hit line would draw lightning flat on the floor (doc 30 §3.3).
         const thunder = getPMDMove('Thunder');
