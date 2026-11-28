@@ -9842,10 +9842,17 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
+    /**
+     * Snapshot the run at a floor boundary (doc 05 §4 quicksave).
+     *
+     * A story run parks too (R73), under its own id (`def.id`, never a
+     * registry dungeon's), so a reload comes back to the SAME run: the
+     * square offers it first on the expedition board and resumes it through
+     * `launchStoryRun`. Nothing else attaches to it: a story run carries no
+     * mission, posts no SOS (`endRun`'s defeat) and records no clear.
+     */
     private async quicksaveRun(): Promise<void> {
-        // A story run is three floors and a scene: nothing to park.
-        if (this.run.isTutorial?.() || this.run.isStoryRun?.()) return;
+        if (this.run.isTutorial?.()) return;
         const def = this.run.dungeon();
         if (!def) return;
         const isPit = this.run.isPit();

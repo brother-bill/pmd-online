@@ -7,8 +7,9 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
  *
  * A story run is NOT a registry dungeon, and the run keeps it that way:
  * its own id (so no mission, parked run, clear or first-clear reward of a
- * real dungeon can ever attach to it), its own small spawn pool, no
- * quicksave and no SOS (`DungeonRunService.isStoryRun`), and a solo party
+ * real dungeon can ever attach to it), its own small spawn pool, no SOS
+ * (`DungeonRunService.isStoryRun`), a quicksave under that id so a reload
+ * resumes the same run (R73), and a solo party
  * (doc 68 §3.8 wants host-driven story scenes; a story run in a party is
  * the next step, see doc 68 §3.2). Its boss fight is a Keeper scene keyed by
  * the run's id in `boss-encounters.config.ts`, and the gang's fall plays the
