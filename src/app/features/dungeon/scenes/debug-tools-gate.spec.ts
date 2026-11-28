@@ -148,6 +148,67 @@ describe('the dungeon hotkeys are behind the developer gate and their switches',
     });
 });
 
+/** A scene for `devAction('defeatAll')`: the run, the party and the engine it reads. */
+function defeatScene(opts: {
+    gateOpen?: boolean;
+    runActive?: boolean;
+    noEngine?: boolean;
+    party?: 'solo' | 'host' | 'guest';
+    phase?: string;
+    promptOpen?: boolean;
+    targets?: number;
+} = {}) {
+    const engine = {
+        getPhase: () => opts.phase ?? 'player',
+        playerPromptOpen: () => opts.promptOpen ?? true,
+        debugDefeatTargets: () => Array.from({ length: opts.targets ?? 2 }, (_, i) => ({ id: `enemy-${i}` })),
+        debugDefeatAllEnemies: vi.fn(async () => opts.targets ?? 2),
+    };
+    const party = opts.party ?? 'solo';
+    const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        debugTools: { canUseDevTools: () => opts.gateOpen ?? true },
+        run: { isActive: () => opts.runActive ?? true },
+        turnEngine: opts.noEngine ? undefined : engine,
+        session: { isActive: () => party !== 'solo' },
+        floorSync: { isHosting: () => party === 'host' },
+        crashReports: { reportRejection: () => vi.fn() },
+    }) as unknown as DungeonScene;
+    return { scene, engine };
+}
+
+describe("Dev tools → Dungeon → Defeat every enemy on this floor (R79)", () => {
+    it('solo, on the leader\'s prompt: fells the floor through the engine', () => {
+        const { scene, engine } = defeatScene();
+        expect(scene.devAction('defeatAll')).toBeNull();
+        expect(engine.debugDefeatAllEnemies).toHaveBeenCalledOnce();
+    });
+
+    it('a party\'s floor host may press it: the host owns the enemies', () => {
+        const { scene, engine } = defeatScene({ party: 'host' });
+        expect(scene.devAction('defeatAll')).toBeNull();
+        expect(engine.debugDefeatAllEnemies).toHaveBeenCalledOnce();
+    });
+
+    it('a party guest is refused, and told why', () => {
+        const { scene, engine } = defeatScene({ party: 'guest' });
+        expect(scene.devAction('defeatAll')).toBe('party-guest');
+        expect(engine.debugDefeatAllEnemies).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the gate shut', { gateOpen: false }, 'gate'],
+        ['no run', { runActive: false }, 'no-run'],
+        ['no engine yet (the floor is still building)', { noEngine: true }, 'no-run'],
+        ['an enemy turn', { phase: 'enemy' }, 'not-your-turn'],
+        ['the leader mid-action (no prompt open)', { promptOpen: false }, 'not-your-turn'],
+        ['an empty floor, or an engine stopped by a cleared boss room', { targets: 0 }, 'no-enemies'],
+    ] as const)('refuses with %s', (_name, opts, refusal) => {
+        const { scene, engine } = defeatScene(opts);
+        expect(scene.devAction('defeatAll')).toBe(refusal);
+        expect(engine.debugDefeatAllEnemies).not.toHaveBeenCalled();
+    });
+});
+
 /** A scene whose sprite cache and loader are real enough to count loads. */
 function spriteScene(gateOpen: boolean) {
     const fake = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));

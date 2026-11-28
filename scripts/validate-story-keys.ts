@@ -23,6 +23,11 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import {
+    STORY_MARKS,
+    storyMarkupCounts,
+    storyMarkupProblems,
+} from '../src/app/features/story/ui/dialog/story-text-dialog/story-markup.ts';
 /**
  * Kept in step with the unions they mirror by hand: importing the app's
  * services here would drag Angular's DI into a node script. The specs that
@@ -635,6 +640,43 @@ for (const { key, from } of allKeys) {
         }
     }
 }
+
+// ─── inline markup (#5072 R32, story-markup.ts) ───
+//
+// Every string of every pack, not just the referenced keys: a line the box
+// draws can come from any namespace, and a broken tag is a bracket on a
+// player's screen. Each line's tags must balance and never nest, and a
+// translation must carry the same marks as its English (a key term marked in
+// en and not in ja is a highlight the Japanese player never gets).
+
+function flatten(tree: Tree, prefix = '', out = new Map<string, string>()): Map<string, string> {
+    for (const [key, value] of Object.entries(tree)) {
+        const path = prefix ? `${prefix}.${key}` : key;
+        if (typeof value === 'string') out.set(path, value);
+        else flatten(value, path, out);
+    }
+    return out;
+}
+
+const flatPacks = new Map([...packs].map(([lang, tree]) => [lang, flatten(tree)]));
+const marksOf = (text: string) =>
+    STORY_MARKS.map(mark => `${mark}×${storyMarkupCounts(text)[mark]}`).join(' ');
+let markedLines = 0;
+for (const [lang, flat] of flatPacks) {
+    for (const [key, text] of flat) {
+        for (const problem of storyMarkupProblems(text)) fail(`${lang}.json ${key}: ${problem}`);
+        if (lang === 'en' && marksOf(text) !== marksOf('')) markedLines++;
+    }
+}
+for (const [key, en] of flatPacks.get('en')!) {
+    for (const lang of ['es', 'ja']) {
+        const other = flatPacks.get(lang)!.get(key);
+        if (other !== undefined && marksOf(other) !== marksOf(en)) {
+            fail(`${key}: ${lang}.json marks ${marksOf(other)}, en.json marks ${marksOf(en)}`);
+        }
+    }
+}
+if (markedLines === 0) fail('no en.json line carries a markup tag — the markup scan is reading nothing');
 
 // ─── report ───
 

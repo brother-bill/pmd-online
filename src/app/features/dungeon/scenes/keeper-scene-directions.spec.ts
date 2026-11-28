@@ -3,6 +3,7 @@ import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-te
 import { StoryScript } from '../../story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
+import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import type { BossEncounterContext, CutsceneBody } from './boss-cutscene';
 import {
     isKeeperDirection,
@@ -16,7 +17,7 @@ import {
 
 /**
  * The runner's in-dialogue directions (`KeeperStagingDirection`): walk,
- * face, emote, pan, shake, flash and anim, each played between two boxes on
+ * face, emote, pan, shake, flash, anim and rings, each played between two boxes on
  * the body it names, under Reduce motion as the ticket says (walks snap,
  * shakes go), and never through the party vote.
  */
@@ -171,6 +172,7 @@ describe('Keeper staging directions: the contract', () => {
         { shake: 'light' },
         { flash: 1 },
         { anim: 'cub', name: 'Nod', fallback: 'Idle' },
+        { rings: 'sea' },
     ];
 
     it('reads every new kind as a direction, and a staging one, never as a line', () => {
@@ -338,5 +340,154 @@ describe('{ pan }, { shake }, { flash }', () => {
         await playKeeperIntro(ctx, spec([{ flash: 2 }]));
         const { ms, gapMs } = BALANCE.keeperDirections.flash;
         expect(director.flashWhite).toHaveBeenCalledWith(2, ms, gapMs);
+    });
+});
+
+/** What a drawable stand-in scene made: every graphics and image, with the calls each took. */
+interface Drawn {
+    kind: string;
+    calls: string[];
+    active: boolean;
+}
+
+/**
+ * Give a harness's scene what the set pieces draw with (graphics, images,
+ * a clock, counters that finish at once) and its camera a size.
+ */
+function drawable(h: ReturnType<typeof harness>, opts: { textures?: readonly string[] } = {}): Drawn[] {
+    const drawn: Drawn[] = [];
+    const object = (kind: string) => {
+        const o = { kind, calls: [] as string[], active: true } as Drawn & Record<string, unknown>;
+        for (const name of ['setPosition', 'setScale', 'setScrollFactor', 'setDepth', 'setBlendMode', 'setOrigin', 'setAlpha', 'clear', 'fillStyle', 'fillCircle', 'fillEllipse', 'fillRect', 'fillTriangle', 'lineStyle', 'strokeEllipse', 'beginPath', 'moveTo', 'lineTo', 'strokePath']) {
+            o[name] = (...args: unknown[]) => {
+                o.calls.push(`${name}(${args.join(',')})`);
+                return o;
+            };
+        }
+        o['destroy'] = () => void (o.active = false);
+        drawn.push(o);
+        return o;
+    };
+    const scene = h.ctx.scene as unknown as Record<string, unknown> & { tweens: Record<string, unknown> };
+    scene['add'] = { graphics: () => object('graphics'), image: (x: number, y: number, key: string) => object(`image:${key}@${x},${y}`) };
+    scene['time'] = { now: 0, delayedCall: (_ms: number, fn: () => void) => (fn(), { remove: () => undefined }) };
+    scene['textures'] = { exists: (key: string) => (opts.textures ?? []).includes(key) };
+    scene['assetUrl'] = (path: string) => `https://cdn.test/${path}`;
+    // A loader that never delivers: a file not in `textures` is given up on at the (instant) timeout.
+    const ignore = () => undefined;
+    scene['load'] = { once: ignore, on: ignore, off: ignore, image: ignore, isLoading: () => false, start: ignore };
+    // The harness's tweens land x and y; these land every number they name (a fade, the fire's level).
+    const add = scene.tweens['add'] as (config: Record<string, unknown>) => void;
+    scene.tweens['add'] = (config: Record<string, unknown> & { targets: object }) => {
+        for (const target of [config['targets']].flat() as Record<string, unknown>[]) {
+            for (const key of ['alpha', 'level']) if (typeof config[key] === 'number') target[key] = config[key];
+        }
+        add(config);
+    };
+    scene.tweens['addCounter'] = (config: { onComplete?: () => void; repeat?: number }) => {
+        if (config.repeat !== -1) config.onComplete?.();
+        return { stop: () => undefined };
+    };
+    Object.assign(h.camera, { width: 1280, height: 720, zoom: 4, worldView: { y: 0 } });
+    return drawn;
+}
+
+describe('{ rings }', () => {
+    it("plays the look on the Keeper, behind every Pokémon, across the film's share of the view", async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        await playKeeperIntro(h.ctx, spec([line('a'), { rings: 'sea' }, line('b')]));
+        const rings = drawn.filter(o => o.kind === 'graphics');
+        expect(rings).toHaveLength(1);
+        expect(rings[0].calls).toEqual(
+            expect.arrayContaining([
+                `setPosition(${h.keeper.sprite.x},${h.keeper.sprite.y})`,
+                `setScale(${1280 / 4 / 1920})`,
+                'setScrollFactor(1)',
+                `setDepth(${DUNGEON_ACTOR_DEPTH - 0.5})`,
+                'setBlendMode(ADD)',
+            ]),
+        );
+        expect(rings[0].active).toBe(false);
+        expect(h.batches).toEqual([['a'], ['b']]);
+    });
+
+    it('plays on the body `on` names, and skips one that is not on stage', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        await playKeeperIntro(h.ctx, spec([{ rings: 'storm', on: 'cub' }, { rings: 'magma', on: 'nobody' }], { cast: [CUB] }));
+        const rings = drawn.filter(o => o.kind === 'graphics');
+        expect(rings).toHaveLength(1);
+        expect(rings[0].calls).toContain(`setPosition(${h.cub.sprite.x},${h.cub.sprite.y})`);
+    });
+
+    it('holds one still frame under Reduce motion', async () => {
+        const h = harness({ reduced: true });
+        const drawn = drawable(h);
+        const counters = vi.fn();
+        (h.ctx.scene.tweens as unknown as Record<string, unknown>)['addCounter'] = counters;
+        await playKeeperIntro(h.ctx, spec([{ rings: 'magma' }]));
+        expect(counters).not.toHaveBeenCalled();
+        expect(drawn.filter(o => o.kind === 'graphics')[0].calls.some(call => call.startsWith('strokeEllipse'))).toBe(true);
+    });
+});
+
+describe('{ fire }', () => {
+    /** What was burning while each box was up: the fire's flames (its second graphics) live or not. */
+    function watchFire(h: ReturnType<typeof harness>, drawn: Drawn[]): boolean[] {
+        const seen: boolean[] = [];
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            const flames = drawn.filter(o => o.kind === 'graphics')[1];
+            seen.push(flames?.active ?? false);
+            return say(lines);
+        };
+        return seen;
+    }
+
+    it('lights a fire a tile in front of the Keeper that burns through the challenge, and goes with the stage', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        const seen = watchFire(h, drawn);
+        await playKeeperIntro(h.ctx, spec([{ fire: 'lit' }, line('a')], { challenge: [line('c')] }));
+        expect(seen).toEqual([true, true]);
+        const light = drawn.filter(o => o.kind === 'graphics')[0];
+        expect(light.calls).toContain(`setPosition(${tileToWorld(BOSS_TILE.x)},${tileToWorld(BOSS_TILE.y + 1) + BALANCE.keeperFire.flame.baseDyPx})`);
+        // Sorted with the actors on its floor line, the light a hair under the flames.
+        expect(light.calls).toContain(`setDepth(${dungeonActorDepth(tileToWorld(BOSS_TILE.y + 1)) - 0.0008})`);
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('lights where `at` says, on its ring of stones when the CDN has it', async () => {
+        const h = harness();
+        const drawn = drawable(h, { textures: ['story-prop-Campfire.Flip'] });
+        await playKeeperIntro(h.ctx, spec([{ fire: 'lit', at: { x: -1, y: 2 } }]));
+        expect(drawn.find(o => o.kind.startsWith('image:'))?.kind).toBe(`image:story-prop-Campfire.Flip@${tileToWorld(BOSS_TILE.x - 1)},${tileToWorld(BOSS_TILE.y + 2)}`);
+    });
+
+    it('dies down on `out` and leaves the cold ring until the stage comes down', async () => {
+        const h = harness();
+        const drawn = drawable(h, { textures: ['story-prop-Campfire.Flip'] });
+        const ringActive: boolean[] = [];
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            ringActive.push(drawn.find(o => o.kind.startsWith('image:'))?.active ?? false);
+            return say(lines);
+        };
+        await playKeeperOutro(h.ctx, spec([], { outro: [{ fire: 'lit' }, line('o1'), { fire: 'out' }, line('o2')] }));
+        const flames = drawn.filter(o => o.kind === 'graphics')[1];
+        const afterOut = flames.calls.slice(flames.calls.lastIndexOf('clear()') + 1);
+        expect(afterOut.filter(call => call.startsWith('fillTriangle'))).toEqual([]);
+        expect(ringActive).toEqual([true, true]);
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('is a stage direction: no key, no box, and a scene with no way to draw still says its lines', async () => {
+        expect(isKeeperDirection({ fire: 'lit' })).toBe(true);
+        expect(isKeeperStagingDirection({ fire: 'lit' })).toBe(false);
+        expect(keeperSceneKeys(spec([{ fire: 'lit' }, line('a'), { fire: 'out' }]))).toEqual(['a']);
+        const { ctx, batches } = harness();
+        await playKeeperIntro(ctx, spec([{ fire: 'lit' }, line('a'), { fire: 'out' }, line('b')]));
+        expect(batches).toEqual([['a'], ['b']]);
     });
 });

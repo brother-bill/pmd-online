@@ -13,8 +13,9 @@
             public/llms.txt and in public/sitemap.xml's one URL; scripts/seo-head.mjs
             holds the built page to them (title, description, canonical, the
             cards, the JSON-LD, one h1) and runs after every production build.
-            og-image.png is the operator's art (1200x630): until it is
-            uploaded, the cards fall back to title and description.
+            og-image.png (1200x630) is shot from the game itself by
+            scripts/og-image (pnpm run og:image; its README says how to
+            re-shoot it): the title screen's wordmark over the square at night.
         -->
         <meta
             name="description"
@@ -32,14 +33,14 @@
         <meta property="og:image" content="https://pmd-online.com/og-image.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="The PMD Online title screen: the game's wordmark over its town" />
+        <meta property="og:image:alt" content="The PMD Online logo over the town square at night, lamps lit, with a crowd of Pokémon standing in it" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="PMD Online: a free Pokémon Mystery Dungeon fan game" />
         <meta
             name="twitter:description"
             content="A free, unofficial Pokémon Mystery Dungeon fan game you play in the browser. Explore dungeons, follow the story and team up with friends in co-op. No download." />
         <meta name="twitter:image" content="https://pmd-online.com/og-image.png" />
-        <meta name="twitter:image:alt" content="The PMD Online title screen: the game's wordmark over its town" />
+        <meta name="twitter:image:alt" content="The PMD Online logo over the town square at night, lamps lit, with a crowd of Pokémon standing in it" />
         <!--
             A data block, not a script: the browser never runs it, so the
             site's script-src (which pins the inline boot-notice script by hash)

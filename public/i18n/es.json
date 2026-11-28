@@ -874,7 +874,7 @@
                     "1": "¿Faroles encendidos, amigo? El tablón publica trabajos nuevos cada día. …Y la pluma ha vuelto. Siempre vuelve."
                 },
                 "forms": {
-                    "1": "¡Bienvenidos al Gremio de los Fareros! ¿Venís a registrar un equipo? Tenéis PINTA de equipo. Aquí tenéis el formulario R-1.",
+                    "1": "¡Bienvenidos al [key]Gremio de los Fareros[/key]! ¿Venís a registrar un equipo? Tenéis PINTA de equipo. Aquí tenéis el formulario R-1.",
                     "2": "Y también el formulario R-2, y el formulario de incidencias W-4, por si algo os des-sucede. Y una pluma. La pluma vuelve. La pluma SIEMPRE vuelve.",
                     "3": "Solo queremos trabajos. ¿Hacen falta TODOS los formularios para trabajar?",
                     "4": "Sí."
@@ -1031,7 +1031,7 @@
                 "outro": {
                     "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
                     "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
-                    "3": "Cruzar hasta aquí te costó tus recuerdos. Que falten no significa que hayan sido destruidos.",
+                    "3": "Ve al mar. Su [key]Guardián[/key] te mostrará lo que se puede hacer recordando juntos.",
                     "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos."
                 },
                 "reward": {
@@ -1238,7 +1238,7 @@
                 "3": "Mm.",
                 "4": "…Lo has mantenido a salvo. Era lo correcto. Ahora yo lo mantendré encendido, que también es lo correcto. Son trabajos distintos.",
                 "5": "Tercer estante. Nunca se perdió, cielo. Estaba esperando a que alguien lo pidiera.",
-                "6": "La Carta del Pueblo. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
+                "6": "La [key]Carta del Pueblo[/key]. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
                 "7": "(La Carta del Pueblo se ha copiado en tu Diario del equipo.)",
                 "notice": "AVISO: ¿Alguien ha visto el libro fundacional del gremio? Tapas verdes. Huele a aceite de farol. No acuso a nadie. Firmado: Ampharos"
             },
@@ -4444,6 +4444,13 @@
                 "body": "Tu partida y la de tu grupo dejaron de coincidir en este piso, y no se pudo reparar automáticamente. Volver a unirse recarga el juego y te reconecta con tu grupo, en el piso donde estén.",
                 "rejoin": "Volver a unirse",
                 "not-now": "Ahora no"
+            },
+            "scene-wait": {
+                "host": "Esperando a que {{names}} termine la escena…",
+                "readers": "Esperando a que {{names}} termine la escena…",
+                "link": "Se perdió la conexión con {{names}}. Reconectando…",
+                "leave": "Volver al pueblo",
+                "someone": "un compañero"
             }
         },
         "settings": {

@@ -64,6 +64,7 @@
  * Everything here must stay JSON-serializable and free of Angular/Phaser.
  */
 
+import type { ScenePhase } from './scene-sync';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PMDBeamShape } from '../../../shared/lib/pokemon-data';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
@@ -1062,6 +1063,14 @@ export type FloorEventBody =
      * settle two different collapses.
      */
     | { kind: 'windEjected' }
+    /**
+     * The floor host moved the party's story scene (`scene-sync.ts`): the
+     * boss floor's intro started or closed a dialogue batch, the fight
+     * began, the guardian fell, the after-battle scene ended. Host-only: a
+     * guest's own pace through the lines never moves it, and a guest enters
+     * the fight or its outro only once this says the host has.
+     */
+    | { kind: 'scenePhase'; sceneId: string; phase: ScenePhase; step: number }
     /**
      * A peer parked on (or stepped off) the stairs while the party's vote
      * window runs. Host-ordered for the same reason `peerFainted` is: it

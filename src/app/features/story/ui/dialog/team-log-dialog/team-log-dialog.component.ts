@@ -24,6 +24,7 @@ import { StoryDirectorService } from '../../../services/story-director.service';
 import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
 import { storyRun } from '../../../config/story-runs.config';
 import { storyRunDisplayName } from '../../../config/run-display-name';
+import { plainStoryText } from '../story-text-dialog/story-markup';
 
 /** A story run left for later, as the Story page lists it (R74). */
 interface WaitingRunRow {
@@ -293,7 +294,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     @for (line of overheard(); track $index) {
                     <li>
                         <span class="overheard-speaker">{{ line.speakerName }}</span>
-                        <span class="overheard-text">{{ line.text }}</span>
+                        <span class="overheard-text">{{ plain(line.text) }}</span>
                     </li>
                     }
                 </ul>
@@ -632,10 +633,19 @@ export class TeamLogDialogComponent {
         return typeof value === 'string' ? value : this.t(bag.nameKey);
     }
 
-    /** Key → prose; a missing key renders AS the key (authors see gaps). */
+    /**
+     * Key → prose; a missing key renders AS the key (authors see gaps). The
+     * story box's markup tags come out (story-markup.ts): this page prints
+     * story lines as plain text, and a tag here would be a bracket.
+     */
     protected t(key: string): string {
         const value = this.trans.instant(key);
-        return typeof value === 'string' ? value : key;
+        return typeof value === 'string' ? plainStoryText(value) : key;
+    }
+
+    /** An overheard line as plain text, the box's markup tags taken out. */
+    protected plain(text: string): string {
+        return plainStoryText(text);
     }
 
     /** Species display name through i18n, species fallback (doc 13 §14). */
