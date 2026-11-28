@@ -10,6 +10,7 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
+import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * Act 3's square scenes, Movements 0 to 3 (doc 70 §3 to §6, and A3-4a):
@@ -40,7 +41,7 @@ import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 
 export const ACT3_SQUARE_CAST = {
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     persian: { species: 'Persian', dexNo: 53 },
     alakazam: { species: 'Alakazam', dexNo: 65 },
     charizard: { species: 'Charizard', dexNo: 6 },

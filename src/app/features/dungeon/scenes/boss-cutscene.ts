@@ -17,6 +17,8 @@ import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
+import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
+import type { BoundGuardianVoice, GuardianTemplateSlot } from '../config/guardian-voices.config';
 
 /** The staged bodies' contract lives with the one staging executor (`floor-staging.ts`); re-exported for every importer here. */
 export type { CutsceneActor, CutsceneBody };
@@ -133,6 +135,22 @@ export const BIDOOF_SAVINGS_CHOICE_ID = 'bidoof-savings';
 
 const ELLIPSIS = '..............................';
 
+/** What the template is handed: the dots per box, and the boss's own voice. */
+export interface GuardianTemplateOptions {
+    /** Boxes of dots each way (3, the full joke; 1, the short one). */
+    dots?: number;
+    /**
+     * A boss that says some lines its own way (`guardian-voices.config.ts`).
+     * Every line it does not list is the template's.
+     */
+    voice?: BoundGuardianVoice | null;
+}
+
+/** A voice's plot notes, in order; none for the plain template. */
+function noteKeys(voice: BoundGuardianVoice | null | undefined): string[] {
+    return GUARDIAN_NOTE_SLOTS.map(slot => guardianLineKey(slot, voice)).filter((key): key is string => key !== null);
+}
+
 /**
  * The shared boss-floor cinematic (doc 03 §1, full variant): every dungeon
  * guardian runs the same confrontation with its own portrait/sprite —
@@ -140,7 +158,10 @@ const ELLIPSIS = '..............................';
  *
  * Template lines are keyed under `story.guardian.*` — they belong to every
  * guardian, so they do NOT live in an act namespace (doc 13 §13 rule 4:
- * boss templates stay party-agnostic). Story bosses do NOT splice into this
+ * boss templates stay party-agnostic). A boss with a voice (`opts.voice`,
+ * guardian-voices.config.ts) says some of them its own way, under
+ * `story.guardian.voice.<dungeonId>.*`, and the rest as written, plus up to
+ * two plot notes before the chest. Story bosses do NOT splice into this
  * template — they replace it wholesale (mewtwo-cutscene.ts,
  * lugia-cutscene.ts), so a solemn beat is never followed by the comedy
  * skeleton. Which scene a boss floor plays — this one, or a bespoke first
@@ -152,12 +173,13 @@ const ELLIPSIS = '..............................';
  */
 export async function playBossIntro(
     ctx: BossCutsceneContext,
-    opts: { dots?: number } = {},
+    opts: GuardianTemplateOptions = {},
 ): Promise<void> {
     const dots = opts.dots ?? 3;
     const { director, music, sfx, player, script } = ctx;
     const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
     const bossName = { species: ctx.boss.species };
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, opts.voice);
 
     player.turnLocked = true;
     music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
@@ -191,10 +213,10 @@ export async function playBossIntro(
     await playRevealBeat(ctx, lone, TEMPLATE_REVEAL_CUE);
 
     await ctx.say([
-        boss('story.guardian.intro.1'),
-        boss('story.guardian.intro.2', undefined, bossName),
-        script.hero('story.guardian.intro.3'),
-        script.hero('story.guardian.intro.4'),
+        boss(line('intro.1'), undefined, bossName),
+        boss(line('intro.2'), undefined, bossName),
+        script.hero(line('intro.3'), undefined, bossName),
+        script.hero(line('intro.4'), undefined, bossName),
         ...Array.from({ length: dots }, () => ({
             text: ELLIPSIS,
             speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species },
@@ -204,20 +226,20 @@ export async function playBossIntro(
     // The guardian snaps — battle music in
     music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
     await ctx.say([
-        boss('story.guardian.snap.1', 'Angry'),
-        script.hero('story.guardian.snap.2'),
-        script.hero('story.guardian.snap.3'),
+        boss(line('snap.1'), 'Angry', bossName),
+        script.hero(line('snap.2'), undefined, bossName),
+        script.hero(line('snap.3'), undefined, bossName),
     ]);
 
     await ctx.say([
-        boss('story.guardian.snap.4', 'Angry'),
-        boss('story.guardian.snap.5', 'Angry'),
+        boss(line('snap.4'), 'Angry', bossName),
+        boss(line('snap.5'), 'Angry', bossName),
     ]);
     void sfx.play('EVT_Roar');
-    await ctx.say([boss('story.guardian.snap.6', 'Angry')]);
+    await ctx.say([boss(line('snap.6'), 'Angry', bossName)]);
 
     await director.flashWhite(1);
-    await ctx.say([boss('story.guardian.snap.7', 'Angry')]);
+    await ctx.say([boss(line('snap.7'), 'Angry', bossName)]);
 
     // Boss transition: stripes cover the screen, then whiteout
     await director.stripeWipe(650);
@@ -240,12 +262,13 @@ export async function playBossIntro(
  */
 export async function playBossOutro(
     ctx: BossCutsceneContext,
-    opts: { savingsChoice?: string; dots?: number } = {},
+    opts: GuardianTemplateOptions & { savingsChoice?: string } = {},
 ): Promise<StoryTextResult> {
     const dots = opts.dots ?? 3;
     const { director, music, sfx, player, script } = ctx;
     const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
     const bossName = { species: ctx.boss.species };
+    const line = (slot: GuardianTemplateSlot): string => guardianLineKey(slot, opts.voice);
 
     player.turnLocked = true;
     await director.wait(600);
@@ -258,7 +281,7 @@ export async function playBossOutro(
     await director.fadeFromWhite(700);
 
     await ctx.say([
-        script.hero('story.guardian.outro.1', 'Angry'),
+        script.hero(line('outro.1'), 'Angry', bossName),
         ...Array.from({ length: dots }, () => ({
             text: ELLIPSIS,
             speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' },
@@ -267,9 +290,11 @@ export async function playBossOutro(
 
     music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 300, crossfadeMs: 300 });
     const preSavings = await ctx.say([
-        boss('story.guardian.outro.2', 'Happy'),
-        script.hero('story.guardian.outro.3'),
-        boss('story.guardian.outro.4', 'Cheerful'),
+        boss(line('outro.2'), 'Happy', bossName),
+        script.hero(line('outro.3'), undefined, bossName),
+        boss(line('outro.4'), 'Cheerful', bossName),
+        // A voiced boss's plot notes, before it turns into the chest.
+        ...noteKeys(opts.voice).map(key => boss(key, 'Normal', bossName)),
     ]);
 
     // A1-2 ripple (doc 13 §8): take the life savings, or refuse them.
@@ -300,11 +325,11 @@ export async function playBossOutro(
         ctx.awardMoney(1000);
 
         await ctx.say([
-            script.narrator('story.guardian.chest.1'),
+            { text: script.t(line('chest.1'), bossName) },
             {
-                text: `[item]${script.t('story.guardian.chest.2', bossName)}[/item] ${script.t('story.guardian.chest.3')}`,
+                text: `[item]${script.t(line('chest.2'), bossName)}[/item] ${script.t(line('chest.3'), bossName)}`,
             },
-            script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : 'story.guardian.chest.4'),
+            script.hero(choiceId ? 'story.act1.bidoof.outro.take.1' : line('chest.4'), undefined, bossName),
         ]);
     } else {
         // Refused: Bidoof INVESTS it. Payoffs start at dungeon 3+ boards

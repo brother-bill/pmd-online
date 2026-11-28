@@ -5,13 +5,13 @@ import type {
 } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
-import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { LANTERN, setLanterns, type LanternLaunch, type LanternPond, type LanternWater } from '../../../story/scenes/story-lanterns';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A2-4b "The Lantern Festival" (doc 68 §2.6): the evening of Jirachi's day
@@ -54,7 +54,7 @@ export const ACT2_FESTIVAL_CAST = {
     celebi: { species: 'Celebi', dexNo: 251 },
     // The crowd on the bank (doc 60 §4 and §5), one lantern line each.
     kecleon: { species: 'Kecleon', dexNo: 352 },
-    tmshop: { species: 'Kecleon', dexNo: 352 },
+    tmshop: TM_KECLEON_CAST,
     persian: { species: 'Persian', dexNo: 53 },
     chansey: { species: 'Chansey', dexNo: 113 },
     kangaskhan: { species: 'Kangaskhan', dexNo: 115 },
@@ -238,9 +238,6 @@ export const ACT2_FESTIVAL_REACTIONS: Readonly<Record<FestivalCrowdId, { glyph: 
 
 /** The one-shot a happy townsfolk plays; a sheet without it plays Idle (`PMDAnimationDriver`). */
 export const FESTIVAL_HOP = 'Hop';
-
-/** The TM shop's brother wears his purple coat here too (`square-stations.ts` `npcVariant`). */
-const TMSHOP_COAT: SpriteVariant = { variantId: '0001' };
 
 /** The camera's two looks: the bank's crowd, and the pier's end. */
 const BANK_VIEW_DY = -48;
@@ -515,7 +512,7 @@ async function stageCast(ctx: Act2LandingContext, pond: StagePoint, staged: Stag
     const crowd = ACT2_FESTIVAL_CROWD.map(async id => {
         const actor = await stage.spawn(ACT2_FESTIVAL_CAST[id].species, at(id), {
             facing: 'down',
-            ...(id === 'tmshop' ? { variant: TMSHOP_COAT } : {}),
+            ...(id === 'tmshop' ? { variant: TM_KECLEON_COAT } : {}),
         });
         if (actor) {
             actor.faceToward(pond);
