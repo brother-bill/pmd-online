@@ -118,6 +118,7 @@ const SAMPLES: Record<string, Doc> = {
         restaurant: { xp: 10 },
         wardrobe: { owned: ['toque'] },
         crafting: { v: 1, known: ['plank-shelf'] },
+        playtime: { devices: { 'device-a': 3600 } },
         pendingRegistrations: [],
         pendingReleases: [],
         pendingRunReports: [],
