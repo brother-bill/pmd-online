@@ -6,7 +6,7 @@ import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-p
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
-import { SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
+import { ACT2_LANDING_DEX_NOS, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     HALFTURN_MAP,
@@ -25,7 +25,6 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import { REGION_STORIES, readRegionStoryHandOff, standAtData, type RegionStory, type RegionStoryHandOff } from './region-story-handoff';
 import type { RegionStoryContext } from './region-story-staging';
 import { LONG_WALK_DEX_NOS, playLongWalk } from './skyreach-long-walk-cutscene';
-import { ACT2_LANDING_DEX_NOS } from '../district/act2-landing-cutscenes';
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS } from '../district/act2-saltlight-epilogue';
 import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
