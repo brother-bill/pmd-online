@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { floorStateHash, initialFloorState } from '../lib/floor-state';
 import type { FloorSimState } from '../lib/floor-state';
 import { parseFloorEvent, parseFloorSnapshot } from '../lib/parse';
@@ -28,6 +29,8 @@ interface FakePresence {
     location: 'dungeon' | 'hub';
     hp: number;
     maxHp: number;
+    /** The ordered-scene capability; absent is a build from before it. */
+    ssv?: number;
 }
 
 class FakeSession {
@@ -42,7 +45,8 @@ class FakeSession {
     broadcastFloorEvents = (events: FloorEvent[]) => void this.sent.push(...events);
     sendFloorIntent = () => undefined;
     requestSnapshot = () => void (this.snapshotRequests += 1);
-    sendSnapshot = () => undefined;
+    snapshots: FloorSimState[] = [];
+    sendSnapshot = (state: FloorSimState) => void this.snapshots.push(JSON.parse(JSON.stringify(state)) as FloorSimState);
     requestFloorHistory = () => undefined;
     sendFloorHistoryPage = () => undefined;
 
@@ -53,7 +57,15 @@ class FakeSession {
     onSparArenaState = vi.fn();
 }
 
-const presence = (peerId: string): FakePresence => ({ peerId, floor: 1, location: 'dungeon', hp: 20, maxHp: 20 });
+const presence = (peerId: string, build: 'new' | 'old' = 'new'): FakePresence => ({
+    peerId, floor: 1, location: 'dungeon', hp: 20, maxHp: 20, ...(build === 'new' ? { ssv: 1 } : {}),
+});
+/** What a build from before the ordered scene keeps of a snapshot: no `scene`. */
+const oldBuildParse = (state: FloorSimState): FloorSimState => {
+    const kept = { ...state };
+    delete kept.scene;
+    return kept;
+};
 const scene = (phase: FloorSceneState['phase'], step = 0): FloorSceneState => ({ sceneId: SCENE, phase, step });
 const sceneEvent = (seq: number, phase: FloorSceneState['phase'], step = 0): FloorEvent => ({
     seq, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase, step },
@@ -105,8 +117,8 @@ describe('the party scene on the floor stream (scene-sync.ts)', () => {
             vi.useRealTimers();
         });
 
-        function startFloor(other: string): void {
-            session.presence = [presence(other)];
+        function startFloor(other: string, build: 'new' | 'old' = 'new'): void {
+            session.presence = [presence(other, build)];
             sync.startFloor(1);
             sync.seedExpectedPeers([
                 { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
@@ -173,6 +185,81 @@ describe('the party scene on the floor stream (scene-sync.ts)', () => {
             expect(sync.scene()).toEqual(scene('battle'));
             // The scene hears the phase the snapshot carried, as it would the event.
             expect(moved).toHaveBeenCalledWith(scene('battle'));
+        });
+
+        describe('two builds in one party (presence `ssv`)', () => {
+            /** The host's floor as it answers a joiner's snapshot request. */
+            const hostState = (asker = HIGH): FloorSimState => {
+                session.onSnapshotRequest!(asker);
+                return session.snapshots[session.snapshots.length - 1];
+            };
+            const hashesSent = () => session.sent.flatMap(event =>
+                event.body.kind === 'stateHash' ? [{ seq: event.seq, hash: event.body.hash }] : []);
+
+            it('new host, old guest: the host orders no scene, and hashes the floor the old build hashes', () => {
+                startFloor(HIGH, 'old');
+                expect(sync.isHosting()).toBe(true);
+                expect(sync.partySpeaksScene()).toBe(false);
+                // Nothing an older decoder would drop goes out, so it never sees a gap.
+                expect(sync.hostAnnounceScenePhase(SCENE, 'intro')).toBe(false);
+                expect(session.sent).toEqual([]);
+                expect(sync.scene()).toBeNull();
+
+                vi.advanceTimersByTime(BALANCE.floorHashIntervalMs);
+                const [sent] = hashesSent();
+                expect(sent).toBeDefined();
+                // The old guest's own fingerprint of the same floor (it has never
+                // heard of `scene`) agrees, so it pulls no snapshot.
+                const state = hostState();
+                expect(sent.hash).toBe(floorStateHash(oldBuildParse(state)));
+            });
+
+            it('an older member joining after the scene was ordered: the host stops ordering and drops the scene from its hash', () => {
+                startFloor(HIGH);
+                expect(sync.hostAnnounceScenePhase(SCENE, 'intro')).toBe(true);
+                session.sent = [];
+                // An older build joins the party (its presence has no `ssv`).
+                session.presence = [presence(HIGH), presence('yyy-old', 'old')];
+                expect(sync.hostAnnounceScenePhase(SCENE, 'battle')).toBe(false);
+
+                vi.advanceTimersByTime(BALANCE.floorHashIntervalMs);
+                const [sent] = hashesSent();
+                const state = hostState();
+                expect(state.scene).toEqual(scene('intro'));
+                // The joiner adopts a snapshot without the field and agrees with this hash.
+                expect(sent.hash).toBe(floorStateHash(oldBuildParse(state)));
+            });
+
+            it('old host, new guest: no order ever comes, the guest’s hash agrees, and nothing more is pulled', async () => {
+                startFloor(LOW, 'old');
+                expect(sync.isHosting()).toBe(false);
+                expect(sync.partySpeaksScene()).toBe(false);
+                // The old host's floor, taken whole (its snapshot has no `scene`).
+                const floor: FloorSimState = { ...initialFloorState(1, LOW), seq: 5 };
+                const healed = sync.resync();
+                session.onSnapshot!(floor, LOW);
+                await expect(healed).resolves.toBe(true);
+                const asked = session.snapshotRequests;
+                // The old host's own fingerprint of that floor.
+                session.onFloorEvent!({ seq: 5, floor: 1, body: { kind: 'stateHash', hash: floorStateHash(floor) } }, LOW);
+                expect(session.snapshotRequests).toBe(asked);
+                expect(sync.desync()).toBeNull();
+                expect(sync.scene()).toBeNull();
+            });
+
+            it('two new builds still hold each other to the scene', async () => {
+                startFloor(LOW);
+                const floor: FloorSimState = { ...initialFloorState(1, LOW), seq: 5, scene: scene('battle') };
+                const healed = sync.resync();
+                session.onSnapshot!(floor, LOW);
+                await healed;
+                const asked = session.snapshotRequests;
+                // The host is still in the intro: a guest in the battle is a split.
+                const hostFloor = { ...floor, scene: scene('intro', 4) };
+                session.onFloorEvent!({ seq: 5, floor: 1, body: { kind: 'stateHash', hash: floorStateHash(hostFloor) } }, LOW);
+                expect(session.snapshotRequests).toBe(asked + 1);
+            });
+        });
         });
     });
 });

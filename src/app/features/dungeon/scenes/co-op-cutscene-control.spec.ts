@@ -540,7 +540,7 @@ describe('boss vote lifecycle', () => {
 describe('the party scene, ordered by the floor host', () => {
     interface Scene { sceneId: string; phase: 'intro' | 'battle' | 'outro' | 'done'; step: number }
 
-    function guest(shared: { current: Scene | null }) {
+    function guest(shared: { current: Scene | null }, build: 'new' | 'old' = 'new') {
         const h = harness();
         h.peers.push({ inCutscene: 0 });
         const notices: unknown[] = [];
@@ -552,6 +552,7 @@ describe('the party scene, ordered by the floor host', () => {
                 isHosting: () => false,
                 scene: () => shared.current,
                 currentHostId: () => 'host-id',
+                partySpeaksScene: () => build === 'new',
                 resync,
             }),
             sceneWait: { show: vi.fn((_owner: object, notice: unknown) => void notices.push(notice)), clear: vi.fn() },
@@ -621,6 +622,21 @@ describe('the party scene, ordered by the floor host', () => {
         expect(h.resync).toHaveBeenCalledOnce();
         invokeBoss(h.boss, 'checkScenePhase', 1_000 + BALANCE.partySceneWait.aheadGraceMs * 3);
         expect(h.resync).toHaveBeenCalledOnce();
+    });
+
+    it('goes on at once, unordered, under a host whose build predates the ordered scene', async () => {
+        const h = guest({ current: null }, 'old');
+        await invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        // No wait for an order that cannot come, and the fight starts as before.
+        expect(h.notices).toEqual([]);
+        expect(h.boss.spawnBosses).toHaveBeenCalledOnce();
+        expect(h.scene.enemies).toEqual(h.bosses);
+        expect(invokeBoss<{ legacy: boolean; local: string }>(h.boss, 'sceneSnapshot')).toMatchObject({ legacy: true, local: 'battle' });
+        // …ends its own fight as before, and never resyncs over a phase nobody ordered.
+        expect(invokeBoss<boolean>(h.boss, 'mayEndFight')).toBe(true);
+        invokeBoss(h.boss, 'checkScenePhase', 1_000);
+        invokeBoss(h.boss, 'checkScenePhase', 1_000 + BALANCE.partySceneWait.aheadGraceMs * 2);
+        expect(h.resync).not.toHaveBeenCalled();
     });
 
     it('holds nothing for a host from before the ordered scene: no order at all lets the guest on', () => {

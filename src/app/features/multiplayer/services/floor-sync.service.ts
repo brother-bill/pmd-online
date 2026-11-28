@@ -1276,6 +1276,17 @@ export class FloorSyncService {
         return this.host !== null;
     }
 
+    /**
+     * Every party member's build speaks the ordered scene (presence `ssv`,
+     * `scene-sync.ts`). While one does not, the host orders nothing (an
+     * older build would drop `scenePhase`, read the gap as lost events and
+     * desync), the scene stays out of the state hash, and a guest goes on
+     * unordered, as every client did before the ordered scene existed.
+     */
+    partySpeaksScene(): boolean {
+        return this.session.peers().every(peer => peer.ssv === 1);
+    }
+
     /** The story scene as the floor host last ordered it, or null (`scene-sync.ts`). */
     scene(): FloorSceneState | null {
         return this.state?.scene ?? null;
@@ -1289,7 +1300,7 @@ export class FloorSyncService {
      * True when it went out.
      */
     hostAnnounceScenePhase(sceneId: string, phase: ScenePhase, step = 0): boolean {
-        if (!this.host || !this.state) return false;
+        if (!this.host || !this.state || !this.partySpeaksScene()) return false;
         const current = this.state.scene;
         if (advanceScene(current, { sceneId, phase, step }) === current) return false;
         this.broadcastAndApply([this.host.scenePhase(sceneId, phase, step)]);
@@ -3918,7 +3929,9 @@ export class FloorSyncService {
     private broadcastOrCheckHash(): void {
         if (!this.state || this.isCatchingUp()) return;
         if (this.host) {
-            this.broadcastAndApply([this.host.stateHashEvent(floorStateHash(this.state))]);
+            this.broadcastAndApply([
+                this.host.stateHashEvent(floorStateHash(this.state, { scene: this.partySpeaksScene() })),
+            ]);
         }
     }
 
@@ -3930,7 +3943,7 @@ export class FloorSyncService {
             return;
         }
         if (this.state.seq !== seq) return;
-        if (floorStateHash(this.state) !== remoteHash) {
+        if (floorStateHash(this.state, { scene: this.partySpeaksScene() }) !== remoteHash) {
             mplog('resync', `state hash mismatch at seq ${seq} — requesting snapshot`);
             this.requestSnapshot(this.state.floor);
         }

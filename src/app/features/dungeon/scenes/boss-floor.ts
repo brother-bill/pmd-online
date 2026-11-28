@@ -485,6 +485,13 @@ export class BossFloor {
                     return;
                 }
                 const elapsed = Date.now() - started;
+                if (!shared && !this.host.floorSync.partySpeaksScene()) {
+                    // A member's build predates the ordered scene: the host
+                    // orders nothing, so there is nothing to wait for.
+                    this.legacyScene = true;
+                    mplog('host', `scene ${this.sceneId()}: a member's build predates the ordered scene — going on unordered`);
+                    return;
+                }
                 if (!shared && elapsed >= BALANCE.partySceneWait.legacyHostMs) {
                     // Nothing ordered at all: a host from before the ordered scene.
                     this.legacyScene = true;

@@ -13,6 +13,7 @@ export function sceneFloorSync<T extends object>(over: T = {} as T) {
         isHosting: () => false,
         scene: () => null,
         hostAnnounceScenePhase: vi.fn(() => false),
+        partySpeaksScene: () => true,
         currentHostId: (): string | null => null,
         sharedEnemyRoster: () => null,
         resync: vi.fn(async () => true),

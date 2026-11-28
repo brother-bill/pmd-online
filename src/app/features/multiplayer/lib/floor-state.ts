@@ -1665,7 +1665,17 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
  * Desync fingerprint (doc 10 §4): stable hash over the agreed-on state.
  * Piggybacked on events periodically; a mismatch triggers a host resync.
  */
-export function floorStateHash(state: FloorSimState): number {
+export function floorStateHash(
+    state: FloorSimState,
+    /**
+     * Mix the story scene's record (`scene`). False while any party member
+     * runs a build from before the ordered scene (presence `ssv`): its
+     * snapshot parse drops the field, so a hash over it could never agree
+     * and would pull a snapshot every sweep. Every client reads the same
+     * presence, so both ends of a comparison make the same call.
+     */
+    opts: { scene?: boolean } = {},
+): number {
     let h = 2166136261;
     const mix = (n: number) => {
         h = Math.imul(h ^ n, 16777619);
@@ -1680,7 +1690,7 @@ export function floorStateHash(state: FloorSimState): number {
     // the host is a split (owner report 2026-11-28), and this is what makes
     // it pull the host's snapshot. Mixed only once a host has ordered one,
     // so every floor without a scene hashes the bytes it always did.
-    if (state.scene) {
+    if (state.scene && opts.scene !== false) {
         mixText(state.scene.sceneId);
         mixText(state.scene.phase);
         mix(state.scene.step);
