@@ -2,25 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../../../core/services/asset.service';
 import { pickPortraitFace } from './portrait-face';
 import type { PortraitCoat, PortraitFace } from './portrait-face';
+import type { PortraitManifest, PortraitVariant } from './portrait-manifest';
+import { portraitAssetPath } from './portrait-pick';
 
-export interface PortraitVariant {
-    id: string;
-    path: string;
-    traits: string[];
-    non_40x40?: {
-        trait: string;
-        file: string;
-        w: number | null;
-        h: number | null;
-    }[];
-}
-
-export interface PortraitManifest {
-    id: string;
-    default_variant: string;
-    variants: Record<string, PortraitVariant>;
-    non40?: { rel: string; w: number; h: number }[];
-}
+export type { PortraitManifest, PortraitVariant } from './portrait-manifest';
 
 interface CachedImage {
     url: string;
@@ -52,9 +37,7 @@ export class PortraitLoaderService {
     }
 
     private rel(pokemonId: string, variant: PortraitVariant, trait: string) {
-        const id = this.pad4(pokemonId);
-        const file = `${encodeURIComponent(trait)}.png`;
-        return `portraits/${id}/${variant.path}/${file}`;
+        return portraitAssetPath(pokemonId, variant, trait);
     }
 
     async exists(pokemonId: string): Promise<boolean> {
