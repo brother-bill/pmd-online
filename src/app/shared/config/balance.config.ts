@@ -372,6 +372,25 @@ export const BALANCE = {
     lastRunLogLines: 120,
     lastRunLogMaxChars: 48_000,
     lastRunLogPageSize: 10,
+    /**
+     * Active play time (#5150), stored per device on `pmdTownRecords.playtime`
+     * (`shared/lib/records/playtime-records.ts`). Every number the feature
+     * needs lives here, so the counter and the readout add no new ones.
+     */
+    playtime: {
+        /** No input for this long and the clock stops: away from the keys is not play. */
+        idleMs: 120_000,
+        /** How often the counted seconds are written to the save. */
+        flushIntervalMs: 60_000,
+        /** How often the live total signal updates for a readout. */
+        publishIntervalMs: 1_000,
+        /**
+         * Device entries a record keeps. Past it the smallest entries fold
+         * away (`playtime-records.ts`), so a total can under-count but a
+         * repeated merge never counts one device twice.
+         */
+        maxDevices: 32,
+    },
     /** Retained ordered floor events, including combat effects, per client. */
     floorEventHistoryLimit: 2048,
     /** Bound each recovery message and its synchronous validation work. */
