@@ -1,0 +1,248 @@
+/**
+ * `/wiki/<section>/` (#5123): every section of the in-game player wiki
+ * (`WIKI_SECTIONS`, `features/wiki/wiki.content.ts`) as its own static page.
+ * The ids are the in-game ones, so `/wiki#<id>` and `/wiki/<id>/` name the
+ * same section.
+ *
+ * What a page carries, read off `wiki.component.html`:
+ * - the summary, then each topic as an `<h2>` with its paragraphs and
+ *   bullets, its `difference` and `note` under the reader's own labels, its
+ *   tables (caption, `th scope`) and its links;
+ * - a link to `/wiki#<id>` is rewritten to `/wiki/<id>/`; an https link
+ *   gets `rel="noopener"`; a file the build ships (`/asset-attribution/…`)
+ *   is linked as is;
+ * - the 'Co-op turns' topic shows the Journal's `story.journal.coop_*` lines
+ *   from `public/i18n/en.json`, with the reader's params;
+ * - a figure shows its caption, and a still from the CDN when
+ *   `FIGURE_STILLS` has one. Its `journalAction` is the Journal's button and
+ *   is never rendered here, as on the public reader.
+ * The reader's "Code sources" disclosure is left out. Comments and patch
+ * notes stay on the SPA reader, which every page links to.
+ *
+ * A summary outside the core's description length (70–160 characters) gets
+ * an override in `DESCRIPTION_OVERRIDES`, pinned by `page.spec.ts`, rather
+ * than an edit to the game's wiki text.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, URL } from 'node:url';
+
+import { DANGER_RANGE_TILES } from '../../../../src/app/features/multiplayer/lib/floor-state.ts';
+import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import type { WikiFigure, WikiLink, WikiSection, WikiTable, WikiTopic } from '../../../../src/app/features/wiki/wiki.models.ts';
+import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
+import { articleNode } from '../../core/head.ts';
+import { html, type Html } from '../../core/html.ts';
+import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
+
+/** The contents page every section page sits under. */
+export const PARENT_PATH = '/wiki/contents/';
+
+/** The in-game reader the pages point back to. */
+export const READER_PATH = '/wiki';
+
+/** The site path of a section's page. */
+export function sectionPath(id: string): SitePath {
+    return `/wiki/${id}/`;
+}
+
+/** The `<title>` of a section's page. */
+export function sectionTitle(section: Pick<WikiSection, 'title'>): string {
+    return `${section.title} | PMD Online wiki`;
+}
+
+/**
+ * Descriptions for the sections whose summary is shorter than the core's
+ * 70 characters. Written from the section's own summary and topics, naming
+ * the game; `page.spec.ts` pins the set to exactly the summaries that miss.
+ */
+export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
+    features: 'Everything you can do in PMD Online, the free Pokémon Mystery Dungeon fan game, one linked line each.',
+    traps: 'The traps hidden on PMD Online dungeon floors, what each one does when you step on it, and the one tile that helps.',
+    statuses: 'Every status condition PMD Online tracks in a dungeon, what each one does to a Pokémon, and how long it lasts.',
+    party: 'Your team in PMD Online: levels, experience, moves, evolution and which Pokémon come with you into a dungeon.',
+    recruitment: 'Recruit the Pokémon you beat in PMD Online dungeons, and feed them Gummis to raise their IQ and learn IQ skills.',
+    home: 'Build, decorate and sleep in your own place in PMD Online, and invite your friends over to visit your home.',
+    fishing: 'Fishing in PMD Online: cast a line at the Landing pond for Pokémon, prizes and records, and which rod is used.',
+    dojo: 'The dojo in PMD Online: a belt ladder of practice bouts against set teams, and friendly spars with other players.',
+    pastimes: 'The Play Yard and other pastimes in PMD Online: games that pay tickets, where nothing can set your progress back.',
+    gaps: 'What is missing or not finished yet in PMD Online, and where it still differs from the Pokémon Mystery Dungeon games.',
+};
+
+/** The meta description of a section's page: its summary, or its override. */
+export function sectionDescription(section: Pick<WikiSection, 'id' | 'summary'>): string {
+    return DESCRIPTION_OVERRIDES[section.id] ?? section.summary;
+}
+
+/** The reader's labels for a topic's two boxes (`wiki.component.html`). */
+export const DIFFERENCE_LABEL = 'Different from the main Pokémon games:';
+export const NOTE_LABEL = 'Current limitation:';
+
+/** The topic the reader shows from the Journal's language pack. */
+export const COOP_TOPIC_TITLE = 'Co-op turns';
+export const COOP_TITLE_KEY = 'story.journal.coop_title';
+export const COOP_PARAGRAPH_KEYS = ['story.journal.coop_danger', 'story.journal.coop_clock', 'story.journal.coop_readers'] as const;
+
+/** The params the reader's `t()` passes (`WikiComponent.t`). */
+export const COOP_PARAMS: Readonly<Record<string, number>> = {
+    range: DANGER_RANGE_TILES,
+    seconds: BALANCE.coopTurnTimeoutMs / 1000,
+};
+
+/** The English pack the co-op lines come from. */
+export const EN_PACK = fileURLToPath(new URL('../../../../public/i18n/en.json', import.meta.url));
+
+/** A CDN still standing in for a figure the reader draws live. */
+export interface FigureStill {
+    /** Absolute https, on the asset CDN. */
+    url: string;
+    alt: string;
+    width: number;
+    height: number;
+}
+
+/**
+ * The stills by figure kind. The planting time-lapse is drawn live in the
+ * reader from the garden's strips, and the CDN has no still of it yet, so
+ * the page shows its caption alone until a row lands here.
+ */
+export const FIGURE_STILLS: Readonly<Partial<Record<WikiFigure['kind'], FigureStill>>> = {};
+
+/** The ids the frame or this module already uses on every page. */
+const RESERVED_IDS = new Set(['main', 'comments-and-patch-notes']);
+
+let enPack: Record<string, unknown> | undefined;
+
+/** A key of the English pack with `{{param}}` holes filled. Throws on a missing key or an unfilled hole. */
+export function translate(key: string, params: Readonly<Record<string, string | number>>, pack?: Record<string, unknown>): string {
+    const source = pack ?? (enPack ??= JSON.parse(readFileSync(EN_PACK, 'utf8')) as Record<string, unknown>);
+    let value: unknown = source;
+    for (const part of key.split('.')) {
+        value = value && typeof value === 'object' ? (value as Record<string, unknown>)[part] : undefined;
+    }
+    if (typeof value !== 'string') throw new Error(`en.json has no string at ${key}`);
+    return value.replace(/\{\{\s*(\w+)\s*\}\}/g, (hole, name: string) => {
+        if (!Object.hasOwn(params, name)) throw new Error(`${key}: no value for ${hole}`);
+        return String(params[name]);
+    });
+}
+
+/** A heading's id: its words, lowercased and hyphenated, unique on the page. */
+export function topicIds(topics: readonly Pick<WikiTopic, 'title'>[]): string[] {
+    const used = new Set(RESERVED_IDS);
+    return topics.map(topic => {
+        const base =
+            topic.title
+                .normalize('NFKD')
+                .replace(/[̀-ͯ]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'topic';
+        let id = base;
+        for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+        used.add(id);
+        return id;
+    });
+}
+
+/** Where a wiki link goes on the static site: `/wiki#id` becomes the section's page, the rest stay. */
+export function rewriteHref(href: string): string {
+    const match = /^\/wiki#([a-z][a-z-]*)$/.exec(href);
+    return match ? sectionPath(match[1]) : href;
+}
+
+function renderLink(link: WikiLink, site: SiteContext): Html {
+    const href = rewriteHref(link.href);
+    if (href !== link.href) return site.link(href, link.label);
+    if (href.startsWith('https://')) return html`<a href="${href}" rel="noopener">${link.label}</a>`;
+    // A file the build ships from public/ (the asset attribution records);
+    // the core's check fails the build if it is not in the output.
+    if (/^\/[^#?]*\.[a-z0-9]+$/.test(href)) return html`<a href="${href}">${link.label}</a>`;
+    throw new Error(`wiki link "${href}" is neither a section, an https page nor a shipped file`);
+}
+
+function renderTable(table: WikiTable): Html {
+    return html`<table>
+<caption>${table.caption}</caption>
+<thead><tr>${table.headings.map(heading => html`<th scope="col">${heading}</th>`)}</tr></thead>
+<tbody>
+${table.rows.map(row => html`<tr>${row.map((cell, i) => (i === 0 ? html`<th scope="row">${cell}</th>` : html`<td>${cell}</td>`))}</tr>
+`)}</tbody>
+</table>
+`;
+}
+
+/** A figure: the still when there is one, then the caption. Never the Journal's action. */
+export function renderFigure(figure: WikiFigure, stills: Readonly<Partial<Record<WikiFigure['kind'], FigureStill>>> = FIGURE_STILLS): Html {
+    const still = stills[figure.kind];
+    return html`<figure>
+${still && html`<img src="${still.url}" alt="${still.alt}" width="${still.width}" height="${still.height}" loading="lazy">
+`}<figcaption>${figure.caption}</figcaption>
+</figure>
+`;
+}
+
+function renderTopic(topic: WikiTopic, id: string, site: SiteContext): Html {
+    const coop = topic.title === COOP_TOPIC_TITLE;
+    const title = coop ? translate(COOP_TITLE_KEY, COOP_PARAMS) : topic.title;
+    const paragraphs = coop ? COOP_PARAGRAPH_KEYS.map(key => translate(key, COOP_PARAMS)) : (topic.paragraphs ?? []);
+    return html`<section aria-labelledby="${id}">
+<h2 id="${id}">${title}</h2>
+${paragraphs.map(paragraph => html`<p>${paragraph}</p>
+`)}${topic.bullets && html`<ul>
+${topic.bullets.map(bullet => html`<li>${bullet}</li>
+`)}</ul>
+`}${topic.difference && html`<p><strong>${DIFFERENCE_LABEL}</strong> ${topic.difference}</p>
+`}${topic.note && html`<p><strong>${NOTE_LABEL}</strong> ${topic.note}</p>
+`}${topic.table && renderTable(topic.table)}${topic.extraTable && renderTable(topic.extraTable)}${
+        topic.figure && renderFigure(topic.figure)
+    }${topic.links && html`<ul>
+${topic.links.map(link => html`<li>${renderLink(link, site)}</li>
+`)}</ul>
+`}</section>
+`;
+}
+
+/**
+ * The reader's discussion tab. Its fragment when the site may link to it;
+ * today the core's linkable fragments are the sections only, so the reader
+ * itself, where Comments and Patch notes head the page.
+ */
+export function readerHref(site: SiteContext, fragment: 'comments' | 'patch-notes'): string {
+    const href = `${READER_PATH}#${fragment}`;
+    return site.has(href) ? href : READER_PATH;
+}
+
+function body(section: WikiSection, index: number, site: SiteContext): Html {
+    const ids = topicIds(section.topics);
+    const previous = WIKI_SECTIONS[index - 1];
+    const next = WIKI_SECTIONS[index + 1];
+    return html`<p class="site-lede">${section.summary}</p>
+${section.topics.map((topic, i) => renderTopic(topic, ids[i], site))}<section aria-labelledby="comments-and-patch-notes">
+<h2 id="comments-and-patch-notes">Comments and patch notes</h2>
+<p>Player comments and the game's patch notes are on the in-game reader: <a href="${readerHref(site, 'comments')}">Comments</a> and <a href="${readerHref(site, 'patch-notes')}">Patch notes</a>. You can also ${site.link(`${READER_PATH}#${section.id}`, 'read this section there')}.</p>
+</section>
+${(previous || next) && html`<nav aria-label="Wiki sections">
+<ul>
+${previous && html`<li>Previous: ${site.link(sectionPath(previous.id), previous.title)}</li>
+`}${next && html`<li>Next: ${site.link(sectionPath(next.id), next.title)}</li>
+`}</ul>
+</nav>
+`}`;
+}
+
+export function pages(): SitePage[] {
+    return WIKI_SECTIONS.map((section, index) => {
+        const page: SitePage = {
+            path: sectionPath(section.id),
+            title: sectionTitle(section),
+            description: sectionDescription(section),
+            h1: section.title,
+            parent: PARENT_PATH,
+            hub: { label: section.title, order: index },
+            ogType: 'article',
+            body: site => body(section, index, site),
+            jsonLd: site => [articleNode(page, site.origin)],
+        };
+        return page;
+    });
+}
