@@ -5,7 +5,7 @@
  * gate's setting-out strip never disagree about where somebody is. It reads
  * the coarse `location` every build sends, and the two party-only fields a
  * newer build adds: `dungeonId` ("Mt. Faraway B6F" instead of "B6F") and
- * `placeKey` (a region map's region, once region maps exist). Anything it
+ * `placeKey` (a region map's region, or a town room such as the guild hall). Anything it
  * cannot resolve falls back to what an older build would have said.
  */
 import { dungeonNameById } from '../../../shared/config/dungeon-registry';
@@ -14,6 +14,17 @@ import { RAID_ID } from '../../../shared/config/raid-config';
 import { getRegion, placementFor } from '../../../shared/config/regions/regions.config';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
 import { locationKeyFor, type PresenceLocation } from '../../../shared/config/scene-registry';
+
+/**
+ * The town's rooms whose presence is a `zone` (R83's guild hall: a presence
+ * tag of its own is a contracts change), named on a party card by their
+ * `placeKey` the way a region map is. Without a row the card would say
+ * "Friend Area".
+ */
+export const GUILD_HALL_PLACE_KEY = 'guild-hall';
+export const TOWN_PLACE_LABEL_KEYS: Readonly<Record<string, string>> = {
+    [GUILD_HALL_PLACE_KEY]: 'story.party.location.guildHall',
+};
 
 /** The presence fields the label reads: a structural slice of `PeerPresence`. */
 export interface LocationLabelInput {
@@ -49,6 +60,10 @@ export function locationLabelFor(presence: LocationLabelInput, t: LocationTransl
     }
     const region = presence.placeKey ? getRegion(presence.placeKey) : undefined;
     if (region) return t(`${region.keyBase}.name`);
+    const townPlace = presence.placeKey && Object.hasOwn(TOWN_PLACE_LABEL_KEYS, presence.placeKey)
+        ? TOWN_PLACE_LABEL_KEYS[presence.placeKey]
+        : undefined;
+    if (townPlace) return t(townPlace);
     const key = locationKeyFor(presence.location);
     return key ? t(key) : t('story.party.location.floor', { floor: presence.floor });
 }

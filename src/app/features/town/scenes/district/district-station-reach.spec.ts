@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import NORTH_OBSTACLES from '../../../../../testing/fixtures/north-obstacles.json';
 import SOUTH_OBSTACLES from '../../../../../testing/fixtures/south-obstacles.json';
+import GUILD_HALL_OBSTACLES from '../../../../../testing/fixtures/guild-hall-obstacles.json';
 import FRAMES from '../../../../../testing/fixtures/sprite-frame-sizes.json';
-import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../../testing/station-reach';
+import { INTENT_FACING, OCTANTS, STATION_RADIUS, mapReach } from '../../../../../testing/station-reach';
 import type { ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import { GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
 import {
     PIER_DECK,
     SOUTH_DESCRIPTOR,
@@ -560,5 +562,98 @@ describe('the Landing stations are reachable on foot (doc 32 §2)', () => {
         const sea = { y: 432, h: 144 };
         expect(deck.y).toBeGreaterThanOrEqual(sea.y);
         expect(deck.y + deck.h).toBeLessThanOrEqual(sea.y + sea.h);
+    });
+});
+
+/**
+ * The guild hall (R83): `pnpm run emit:map-obstacles guild-hall`, from the
+ * map whose colliders were authored off a hand-drawn floor mask. One way in
+ * (the tree-hut door lands on `spawn`) and one way out (walking down into
+ * `grounds`), so everything is asked from the spawn.
+ */
+const HALL_FIXTURE = GUILD_HALL_OBSTACLES as ObstacleFixture;
+
+function hallMarker(name: string): { x: number; y: number } {
+    const point = HALL_FIXTURE.stations?.find(station => station.name === name);
+    if (!point) throw new Error(`guild-hall.json no longer has a '${name}' point`);
+    return { x: point.x, y: point.y };
+}
+
+const HALL_SPAWN = hallMarker(GUILD_HALL_DESCRIPTOR.spawns![Scenes.DistrictNorth]);
+
+describe('the guild hall stations are reachable on foot (R83)', () => {
+    const reach = mapReach(HALL_FIXTURE, HALL_SPAWN);
+
+    it('the map ships the spawn and every station the scene anchors to', () => {
+        const names = new Set((HALL_FIXTURE.stations ?? []).map(station => station.name));
+        expect([...names].sort()).toEqual(['ampharos', 'noticeboard', 'spawn']);
+        for (const station of GUILD_HALL_STATIONS) expect(names, station.key).toContain(station.anchor);
+        expect(reach.standable(HALL_SPAWN)).toBe(true);
+    });
+
+    it.each(GUILD_HALL_STATIONS.map(station => [station.key, station] as const))(
+        '%s can be walked up to from the door',
+        (_key, station) => {
+            const point = hallMarker(station.anchor);
+            const { octants, closest } = reach.approach(point);
+            expect(
+                octants.length,
+                `station '${station.key}' at (${point.x},${point.y}) is walled off — the nearest ` +
+                    `the player can stand is ${closest.toFixed(0)}px, and the prompt needs ${STATION_RADIUS}px`,
+            ).toBeGreaterThan(0);
+        },
+    );
+
+    it('the board is read from the floor in front of it, Ampharos from every side', () => {
+        const board = reach.approach(hallMarker('noticeboard'));
+        expect(board.octants).toContain('S');
+        // On the back wall: nothing north of it is floor.
+        expect(board.octants).not.toContain('N');
+        expect(reach.approach(hallMarker('ampharos')).octants).toHaveLength(OCTANTS.length);
+    });
+
+    it('offers each station somewhere a player can stand, and they never stack', () => {
+        const targets: PromptTarget[] = GUILD_HALL_STATIONS.map(station => ({
+            key: station.key,
+            ...hallMarker(station.anchor),
+        }));
+        for (const target of targets) {
+            expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
+        }
+        const [a, b] = targets;
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(64);
+        // The spawn is clear of both prompts: arriving opens nothing.
+        expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
+    });
+
+    it('declares its keeper swappable exactly when he stands on the floor', () => {
+        for (const station of GUILD_HALL_STATIONS.filter(s => s.npcId)) {
+            const onGround = reach.standable(hallMarker(station.anchor));
+            expect(station.swappable ?? false, station.key).toBe(onGround);
+        }
+    });
+
+    it('walks out by holding down from the spawn', () => {
+        const exit = GUILD_HALL_DESCRIPTOR.exits['grounds'];
+        const rect = HALL_FIXTURE.exits!.find(candidate => candidate.name === 'grounds')!;
+        const walk = reach.walkInto(HALL_SPAWN, rect, INTENT_FACING[exit.intent!]);
+        expect(walk.arrived, `stalled at (${walk.end.x},${walk.end.y})`).toBe(true);
+    });
+
+    describe.each(BODIES.map(body => [body.label, body] as const))('a walker on the %s', (_label, body) => {
+        const bodyReach = mapReach(HALL_FIXTURE, HALL_SPAWN, body.box);
+
+        it.each(GUILD_HALL_STATIONS.map(station => [station.key, station] as const))(
+            'can walk up to %s from the door',
+            (_key, station) => {
+                const point = hallMarker(station.anchor);
+                const { closest } = bodyReach.approach(point);
+                expect(
+                    closest,
+                    `station '${station.key}' is ${closest.toFixed(0)}px from the nearest ground a ${body.id} ` +
+                        `(${body.frame[0]}×${body.frame[1]}px frame) can stand on`,
+                ).toBeLessThan(STATION_RADIUS);
+            },
+        );
     });
 });

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
-import { dungeonNameFor, locationLabelFor, locationRegionIcon, type LocationTranslate } from './location-label';
+import { GUILD_HALL_PLACE_KEY, dungeonNameFor, locationLabelFor, locationRegionIcon, type LocationTranslate } from './location-label';
 
 /** Where a party member is, in words (doc 69 §8.1, ticket R1). */
 
@@ -56,6 +56,13 @@ describe('locationLabelFor', () => {
         }
         // An unknown key keeps the district's own name.
         expect(locationLabelFor({ location: 'south', floor: 0, placeKey: 'nowhere' }, t)).toBe('The Landing');
+    });
+
+    it("names the guild hall by its place key, though its presence is a zone (R83)", () => {
+        expect(locationLabelFor({ location: 'zone', floor: 0, placeKey: GUILD_HALL_PLACE_KEY }, t)).toBe("Lampkeepers' Guild");
+        expect(locationRegionIcon({ location: 'zone', floor: 0, placeKey: GUILD_HALL_PLACE_KEY })).toBeNull();
+        // A key of the table's prototype is no place.
+        expect(locationLabelFor({ location: 'zone', floor: 0, placeKey: 'constructor' }, t)).toBe('Friend Area');
     });
 
     it('ignores a dungeon id above ground and a place key underground', () => {

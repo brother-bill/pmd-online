@@ -6501,7 +6501,8 @@
                 "floor": "B{{floor}}F",
                 "restaurant": "Spinda's Café",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
-                "raid": "Weekly Raid"
+                "raid": "Weekly Raid",
+                "guildHall": "Lampkeepers' Guild"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -7910,7 +7911,20 @@
                     "down": "south"
                 }
             },
-            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them."
+            "paintingMissing": "This place's painting did not load. The paths are drawn plain, and you can still walk them.",
+            "guildHall": {
+                "station": {
+                    "noticeboard": "Notice Board (Team Log)",
+                    "ampharos": "The Lampkeeper"
+                },
+                "ampharos": {
+                    "greeting": {
+                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. The board on the left wall keeps your Team Log. Read it, then go and keep things lit.",
+                        "2": "A lamp for every name. The ones written on that board are the names that need you most. Go and have a look.",
+                        "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
+                    }
+                }
+            }
         },
         "grounds": {
             "road-west": {
@@ -11257,7 +11271,8 @@
                 "south": "The Landing",
                 "club": "The Stadium",
                 "restaurant": "Spinda's Café",
-                "colosseum": "Marowak's Colosseum"
+                "colosseum": "Marowak's Colosseum",
+                "guildHall": "Lampkeepers' Guild"
             },
             "status": {
                 "loading": "Loading…",
