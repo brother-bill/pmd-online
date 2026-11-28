@@ -3735,6 +3735,13 @@ export class TestApiService implements TestApiHookSink {
             clearEnemies: (keep: readonly string[] = []) =>
                 this.turnEngine?.debugClearEnemies(keep) ?? 0,
             /**
+             * KO every wild Pokémon through the ordinary faint, as the
+             * leader's kills (`TurnEngine.debugDefeatEnemies`): in a party
+             * the floor host orders each kill to every client, and the last
+             * one ends a boss fight. How many fell; zero outside a run.
+             */
+            defeatEnemies: () => this.turnEngine?.debugDefeatEnemies() ?? 0,
+            /**
              * Stand enemy `enemyId` on tile (x, y). Floor host or solo only,
              * and announced as an ordinary move, so a teammate's copy lands
              * there too; false on a puppet, a wall or an occupied tile. See
@@ -3822,14 +3829,23 @@ export class TestApiService implements TestApiHookSink {
              *
              *   await __pmdTestApi.jumpToFloor(99)   // → the guardian's arena
              *   __pmdTestApi.runState().onBossFloor  // true once it is built
+             *
+             * A PARTY goes down together the way a party does: every member
+             * jumps with `{ takeStairs: false }` (the floor counter only, which
+             * presence then reports), and once each sees the others on that
+             * floor, each takes the stairs with `advanceFloor`. That is the
+             * stairs vote, so the whole party resolves it and builds the next
+             * floor together; one member's lone jump would leave the others a
+             * floor apart and outside the vote (`boss-scene-party.spec.ts`).
              */
-            jumpToFloor: async (floor: number) => {
+            jumpToFloor: async (floor: number, options: { takeStairs?: boolean } = {}) => {
                 const def = this.run.dungeon();
                 const onFloor = this.scenes.getCurrentScene()?.scene.key === Scenes.Dungeon;
                 if (!def || !onFloor || !this.run.isActive() || this.run.isDojo()) return false;
                 if (this.run.onBossFloor()) return false;
                 const target = Math.max(2, Math.min(Math.floor(floor), def.floors + 1));
                 this.store.jumpToFloor(target - 1);
+                if (options.takeStairs === false) return true;
                 const { EventBus } = await import('../../shared/events/event-bus');
                 const { AppEvents } = await import('../../shared/events/event-types');
                 EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });

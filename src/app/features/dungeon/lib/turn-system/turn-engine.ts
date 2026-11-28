@@ -4468,6 +4468,26 @@ export class TurnEngine implements TurnEngineContext {
      * grid, PP tracking and sprite — and not a second one that could drift.
      * Returns how many it removed.
      */
+    /**
+     * KO every wild Pokémon on the board through the ordinary faint
+     * (`__pmdTestApi.defeatEnemies`): the faint line, `ENTITY_DEFEATED` as
+     * the leader's kill, then the removal. Unlike `debugClearEnemies`, a
+     * party hears it the way it hears any kill (the scene reports it to the
+     * floor host, which orders `enemyDefeated`), and the last one runs the
+     * annihilation check. For a probe whose subject is what happens AFTER a
+     * fight (a boss floor's outro on two clients), not the fight itself.
+     */
+    debugDefeatEnemies(): number {
+        const live = this.enemies.filter(enemy => enemy.stats.hp > 0);
+        for (const enemy of live) {
+            enemy.stats.hp = 0;
+            this.addMessage(FAINTED, { name: who(enemy) });
+            EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: this.playerAdapter.id });
+            this.removeEntity(enemy);
+        }
+        return live.length;
+    }
+
     debugClearEnemies(keep: readonly string[] = []): number {
         const live = this.enemies.filter(enemy => !keep.includes(enemy.id));
         for (const enemy of live) this.removeEntity(enemy);
