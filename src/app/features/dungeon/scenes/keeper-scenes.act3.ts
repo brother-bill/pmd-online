@@ -1,6 +1,6 @@
 import type { KeeperBeat, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
-import { SUMMIT_STAGING } from '../../story/scenes/summit-staging';
+import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 /**
  * Act 3's Keeper scenes (doc 70 §4, §6), Movements 1 and 3: Dialga at the
@@ -584,7 +584,7 @@ export const KYUREM_FIRST: KeeperSceneSpec = {
         // marks the map (A3-7e) stages them on: Alakazam in the snow and
         // Tyranitar beside him; then back to the room, where Kyurem stands
         // between the team and them.
-        { black: true, backdrop: 'sky-of-wells' },
+        { black: true, backdrop: SUMMIT_BACKDROP },
         { cameo: { species: 'Alakazam', at: SUMMIT_STAGING.alakazam } },
         { cameo: { species: 'Tyranitar', at: SUMMIT_STAGING.tyranitar } },
         narrator('story.keeper.kyurem.first.intro.0'),
@@ -605,7 +605,7 @@ export const KYUREM_FIRST: KeeperSceneSpec = {
         // "(turning, slowly, to look at Alakazam in the snow)": the summit
         // again, the two on it, for the line that names him; the block's end
         // lifts it.
-        { black: true, backdrop: 'sky-of-wells' },
+        { black: true, backdrop: SUMMIT_BACKDROP },
         { cameo: { species: 'Alakazam', at: SUMMIT_STAGING.alakazam } },
         { cameo: { species: 'Tyranitar', at: SUMMIT_STAGING.tyranitar } },
         k('story.keeper.kyurem.first.outro.2'),

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { SUMMIT_BACKDROP } from './summit-staging';
 import { STORY_BACKDROPS, STORY_PROPS, backdropTextureKey, loadStoryBackdrop, type StoryBackdrop } from './story-backdrops';
 
 /** Every scene file that stages a story beat: the square's, the districts', the Keepers'. */
@@ -73,6 +74,10 @@ describe('story backdrops', () => {
         for (const { text } of sceneSources) for (const m of text.matchAll(NAMED)) named.add(m[1] ?? m[2] ?? m[3]);
         for (const name of named) expect(Object.keys(STORY_BACKDROPS), name).toContain(name);
         for (const name of Object.keys(STORY_BACKDROPS)) expect([...named], name).toContain(name);
+    });
+
+    it('draws the summit (A3-7d, A3-7e) on a painting it serves', () => {
+        expect(Object.keys(STORY_BACKDROPS)).toContain(SUMMIT_BACKDROP);
     });
 
     it('leaves no scene on a plain overBlack: every told beat names its painting', () => {

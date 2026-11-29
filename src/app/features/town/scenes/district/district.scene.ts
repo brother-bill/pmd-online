@@ -41,7 +41,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { MusicService } from '../../../../core/services/music/music.service';
 import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import type { AmbienceId } from '../../../../core/services/ambience/ambience-registry';
-import { storyScore, storyScoreCue } from '../../../story/config/story-score.config';
+import { storyScore, storyScoreCue, type StoryScore } from '../../../story/config/story-score.config';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -3556,10 +3556,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * no scored beat, the evening theme (`storyScoreCue`).
      */
     protected playScoreCue(): void {
-        const track = storyScoreCue(this.beatInPlay ?? null);
+        const track = storyScoreCue(this.beatInPlay ?? null, beat => this.storyScoreRow(beat));
         if (!track) return;
         const { fadeInMs, crossfadeMs } = BALANCE.storyScore;
         void this.musicService.play(track, { fadeInMs, crossfadeMs });
+    }
+
+    /** `beat`'s row of the story score (`story-score.config.ts`); a spec's probe may stand in its own rows. */
+    protected storyScoreRow(beat: string): StoryScore | undefined {
+        return storyScore(beat);
     }
 
     /**
@@ -3593,7 +3598,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
         // Falsy, not just null: a scene double built from the prototype has no field initializers.
-        const score = beat ? storyScore(beat) : undefined;
+        const score = beat ? this.storyScoreRow(beat) : undefined;
         if (!score) return null;
         const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
         if (score.kind === 'track') {

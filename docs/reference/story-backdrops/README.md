@@ -1,11 +1,13 @@
 # Story backdrops: the published set
 
-The fifteen story paintings `STORY_BACKDROPS` names
+The fourteen story paintings `STORY_BACKDROPS` names
 (`src/app/features/story/scenes/story-backdrops.ts`), as the CDN serves them.
 They were made with PixelLab on 2026-11-03 (eleven) and 2026-11-04 (four,
 art pass 2), 320×180 each (doc 68 §3.2). The operator published all fifteen
 under `feature/story/` on 2026-11-18. Every one answered 200 that day, and
-the files here were downloaded from the CDN then.
+the files here were downloaded from the CDN then. The fifteenth,
+`sky-of-wells`, left the set on 2026-11-29 when the summit stopped drawing
+it (`summit-staging.ts`); the CDN still serves it.
 
 - [`upload-allowlist.json`](upload-allowlist.json) has one row per file: CDN
   key, bytes, sha256 and native size.

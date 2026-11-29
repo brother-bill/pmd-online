@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
 import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -1334,7 +1333,8 @@ export async function playReturn(
         await ctx.say(say(L.narration));
         // The bell is heard before the sprite (doc 13 §9).
         ctx.playSfx(BELL_RING_SFX);
-        ctx.playMusic(BOSS_ENDING_BGM.wishForPeace);
+        // The score's cue: A Wish for Peace over the well's voices' track (`story-score.config.ts`).
+        ctx.playScoreCue();
         await ctx.say(say(L.bell));
         black = await overBackdrop(ctx.scene, 'hill-dusk', still ? 0 : 700);
         cast = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, S, S.scale), { still, animations: returnHillAnimations(ctx.script) });
@@ -1610,7 +1610,8 @@ export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: Blan
         }
         await ctx.say(say(L.lamps));
         await ctx.say(say(L.step));
-        ctx.playMusic(BOSS_ENDING_BGM.goodnight);
+        // The score's cue: "Goodnight" from the tower, over the evening theme the scene opened on (`story-score.config.ts`).
+        ctx.playScoreCue();
         await ctx.say(say(L.tower));
         if (opts.lantern) await ctx.say(say(L[opts.lantern]));
         await ctx.say(say(L.river));

@@ -8993,7 +8993,9 @@
                 "2b": "Ahí van todos\nlos trazos que yo tracé\njamás. Cada uno.",
                 "3b": "(un respiro)\nYo debí trazar\nadónde fue. Lo pondré\nen el margen. Ya.",
                 "open": {
-                    "1": "La cumbre. Una ventisca gris, y nada de música: solo el viento. Alakazam está sentado en la nieve con los ojos cerrados, sosteniendo la forma de la montaña con la memoria. El gris le sube por los brazos. La montaña se está olvidando de sí misma, y lo está olvidando a él con ella."
+                    "1": "La cumbre. Una ventisca gris; el viento arrastra la nieve de lado. Alakazam está sentado en la nieve con los ojos cerrados, sosteniendo la forma de la montaña con la memoria. El gris le sube desde la nieve. La montaña se está olvidando de sí misma, y lo está olvidando a él con ella.",
+                    "2": "Conoces ese gris. Lo viste llevarse Canto de Vísperas. Lo viste llevarse el nombre de verdad de {{nib}} del estante de arriba. Nunca lo habías visto llevarse a alguien que todavía te está hablando.",
+                    "3": "¿Alakazam? Eso… eso es el gris. ¿En TI? Se lleva sitios. Se lleva nombres. No se lleva a la GENTE. …¿Verdad?"
                 },
                 "3c": "Alakazam… tus brazos. Te estás volviendo gris. Como les pasa a los sitios.",
                 "3d": "Lo sostengo en mí.\nSi la montaña olvida,\nme olvida también.",
@@ -9009,7 +9011,9 @@
                     "2": "Estaba justo ahí. Estaba JUSTO AHÍ…",
                     "3": "(con el mapa en las patas) Giratina dijo que a quienes se recuerda solo están en otra parte. …Así que lo recordamos. Cada palabra. Y tomamos su camino.",
                     "4": "(con la cuchara en una garra) …Hora. Irse."
-                }
+                },
+                "4b": "{{partner}} da un paso hacia él, y se detiene. Todo lo que ese gris ha tocado ha desaparecido. {{partner}} da el siguiente paso de todos modos.",
+                "5a": "Te vuelven las palabras de Charizard: no le dejes hacerse el valiente. Quieres coger el mapa y correr. Quieres cogerlo a ÉL y correr. Ninguna de las dos cosas sostendría una montaña."
             },
             "offer": {
                 "8": "(muy bajito) …Entonces es tuyo. Canto de Vísperas. Su hora se paró al anochecer, a las seis y catorce exactas, y nunca he conseguido darle cuerda.",
