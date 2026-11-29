@@ -145,7 +145,7 @@ function context(opts: { still?: boolean; painting?: boolean; bellArt?: boolean 
         playerSprite: { x: 500, y: 500 },
         reducedMotion: () => still,
         playSting: vi.fn(),
-        playNightTheme: vi.fn(),
+        playScoreCue: vi.fn(),
         restoreTheme: vi.fn(),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
     };

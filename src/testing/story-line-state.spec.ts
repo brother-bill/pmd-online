@@ -7,6 +7,7 @@ function renderBox(text: string, ready: boolean): HTMLElement {
     const line = document.createElement('span');
     line.className = 'story-line-sizer';
     line.setAttribute('data-text', text);
+    line.setAttribute('data-line', '1');
     const button = document.createElement('button');
     button.className = ready ? 'advance-hint ready' : 'advance-hint';
     box.append(line, button);
@@ -19,6 +20,7 @@ function capture(): LineOwner {
     const box = document.querySelector('app-story-text-dialog');
     const line = box?.querySelector('.story-line-sizer') ?? null;
     return { box, line, before: line?.getAttribute('data-text') ?? null,
+        serial: line?.getAttribute('data-line') ?? null,
         button: box?.querySelector('button.advance-hint') ?? null };
 }
 
@@ -58,9 +60,22 @@ describe('lineState (the page side of advanceReadyLine)', () => {
         expect(answered(owner)).toBe(true);
     });
 
+    it('answers an identical next line that typed out before a frame saw it typing', () => {
+        // The guardian outro's boxes of dots: same text, same nodes, and on a
+        // busy main thread the wall-clock typewriter finishes the next one
+        // before the next frame, so Continue never reads as not ready.
+        const box = renderBox('......', true);
+        const owner = capture();
+        expect(answered(owner)).toBe(false);
+        box.querySelector('.story-line-sizer')!.setAttribute('data-line', '2');
+        expect(answered(owner)).toBe(true);
+        expect(typed(owner)).toBe('progressed');
+    });
+
     it('counts a new line, a choice, a replaced Continue and a retired box as progression', () => {
         const cases: ((box: HTMLElement) => void)[] = [
             box => box.querySelector('.story-line-sizer')!.setAttribute('data-text', 'Goodbye!'),
+            box => box.querySelector('.story-line-sizer')!.setAttribute('data-line', '2'),
             box => box.append(Object.assign(document.createElement('button'), { className: 'choice-option' })),
             box => box.querySelector('button.advance-hint')!.replaceWith(
                 Object.assign(document.createElement('button'), { className: 'advance-hint ready' })),

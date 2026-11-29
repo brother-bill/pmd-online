@@ -418,6 +418,7 @@ export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     const anchor = await stage.spawn(TEAM[2].species, { x: gate.x + 40, y: gate.y }, { facing: 'down', depth: 40 });
     try {
         if (!leader) {
+            ctx.playScoreCue();
             await ctx.say(say([...L.arrive, ...L.east, ...L.map, ...L.after]));
             return;
         }
@@ -430,7 +431,9 @@ export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
         for (const actor of [leader, wing, anchor]) actor?.faceToward(ctx.playerSprite);
         await ctx.say(say(L.arrive));
         await ctx.say(say(L.east));
-        // The map unrolled: a blank corner with a single question mark.
+        // The map unrolled: a blank corner with a single question mark, and
+        // the Refrain named over it, on the score's cue.
+        ctx.playScoreCue();
         await director.emote(leader.sprite, '?', 900);
         await ctx.say(say(L.map));
         await Promise.all([
@@ -598,7 +601,8 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
             }),
         );
         await ctx.say(cueLines(say(L.offer), { 1: () => c.face('partner', 'left') }));
-        // The door of dusk opens; the tower plays the evening song. The guardians and the pair turn to it.
+        // The door of dusk opens; the tower plays the evening song (the score's cue, after silence). The guardians and the pair turn to it.
+        ctx.playScoreCue();
         void black.flare(dusk, { peak: 0.45, inMs: still ? 0 : 900, holdMs: 4000, outMs: still ? 0 : 1200 });
         c.face('dialga', 'up-right');
         c.face('palkia', 'up-left');

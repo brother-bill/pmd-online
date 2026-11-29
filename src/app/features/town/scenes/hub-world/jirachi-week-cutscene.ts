@@ -268,8 +268,8 @@ export interface JirachiWeekContext {
     setPlayerVisible(visible: boolean): void;
     /** Game days since the last Week scene, when known (`JirachiWeekState.daysAway`). */
     daysAway: number | null;
-    /** The quiet evening theme in, and the square's back. */
-    playNightTheme(): void;
+    /** The day's music cue (`story-score.config.ts`), and the square's back. */
+    playScoreCue(): void;
     restoreTheme(): void;
     restoreCamera(): void;
 }
@@ -437,7 +437,7 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     const { scene, director } = ctx;
     const staged = await stageAtStone(ctx, { light: 'night', withHero: true, jirachi: false });
     const { stone } = staged;
-    ctx.playNightTheme();
+    ctx.playScoreCue();
     // Walking home: the pair start west of the stone and stroll toward it.
     const heroFrom = stageMark(stone, JIRACHI_STAGE.heroFrom);
     const partnerFrom = stageMark(stone, JIRACHI_STAGE.partnerFrom);
@@ -589,7 +589,7 @@ async function playDay5(ctx: JirachiWeekContext): Promise<void> {
 async function playDay6(ctx: JirachiWeekContext): Promise<void> {
     const staged = await stageAtStone(ctx, { light: 'dusk', withHero: false, jirachi: true });
     const { stone } = staged;
-    ctx.playNightTheme();
+    ctx.playScoreCue();
     // The Partner sits close, on the stone's rim.
     const rim = stageMark(stone, JIRACHI_STAGE.rimPartner);
     staged.partner?.sprite.setPosition(rim.x, rim.y);

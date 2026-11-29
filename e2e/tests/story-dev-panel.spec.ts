@@ -114,11 +114,21 @@ async function openStoryBrowser(page: Page): Promise<Locator> {
     return panel;
 }
 
-/** "Set only": the save written to just before a point, the panel left up. */
+/**
+ * "Set only": the save written to just before a point, the panel left up.
+ * The wait names THIS point's number: the status keeps the last jump's
+ * "Save set to just before point N." until the new write finishes, so a bare
+ * "Save set to just before point" matched the previous jump at once and the
+ * reads after it raced the write (2026-11-29, seen under load).
+ */
 async function setOnly(page: Page, panel: Locator, pointId: string): Promise<void> {
     await panel.getByTestId('story-dev-tab-story').click();
-    await panel.locator(`[data-set-point="${pointId}"]`).click();
-    await expect(panel.getByTestId('story-dev-status')).toHaveText(/Save set to just before point/, { timeout: 30_000 });
+    const row = panel.locator(`[data-point-id="${pointId}"]`);
+    const number = (await row.locator('.idx').textContent())?.trim().replace(/\.$/, '');
+    expect(number, `the row number of ${pointId}`).toMatch(/^\d+$/);
+    await row.locator(`[data-set-point="${pointId}"]`).click();
+    await expect(panel.getByTestId('story-dev-status')).toHaveText(`Save set to just before point ${number}.`, { timeout: 30_000 });
+    await expect(row).toHaveClass(/\bhere\b/);
 }
 
 test.describe('the developer story browser', () => {

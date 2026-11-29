@@ -1422,6 +1422,20 @@ export const BALANCE = {
     },
 
     /**
+     * The story score (`story-score.config.ts`, owner R20): how a beat's
+     * music comes in when its scene starts, how a cue comes in mid-scene, and
+     * how the map's own track comes back after.
+     */
+    storyScore: {
+        /** A scored track (an opening or a cue) fades in over this long, ms. */
+        fadeInMs: 1_500,
+        /** …while the track it replaces fades out over this long, ms; a `silence` opening fades the map's out the same. */
+        crossfadeMs: 900,
+        /** The map's own track comes back over this long, ms, when the scene ends. */
+        restoreMs: 1_200,
+    },
+
+    /**
      * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
      * Landing, the lake at Whiscash Pond. Each loop's own level is its row in
      * `ambience-registry.ts`; these are how it comes and goes.

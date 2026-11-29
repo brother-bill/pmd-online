@@ -39,6 +39,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { MusicService } from '../../../../core/services/music/music.service';
 import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
+import type { AmbienceId } from '../../../../core/services/ambience/ambience-registry';
+import { storyScore, storyScoreCue } from '../../../story/config/story-score.config';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -485,6 +487,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         hubMenu?.setCutscene?.(this, active);
     }
     private cutsceneFlag = false;
+    /** The story beat whose scene is being played (`playingBeat`): what `runStoryScene` scores. */
+    private beatInPlay: string | null = null;
+    /** The ambient bed the story score holds for the scene now playing, if it claimed one. */
+    private scoreClaim: AmbienceId | null = null;
     /** This visit's arrival story (`playArrivalStory`), as `arrivalStoryForDebug` reads it. */
     private visitArrival: DistrictArrivalStory = { settled: true, beat: null };
     protected sceneDirector?: CutsceneDirector;
@@ -3418,6 +3424,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         });
         this.cutsceneActive = true;
         player.inputLocked = true;
+        // The beat's music (`story-score.config.ts`): its track, or silence,
+        // from the first line; the map's own track comes back in `finally`.
+        const endScore = this.startStoryScore(this.beatInPlay);
         // A scene stages its OWN cast, on the same chairs the tables' sitters
         // are in — both at once is two Alakazams at one chess board.
         this.setStationSittersVisible(false);
@@ -3469,6 +3478,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             if (ownsVisit()) talk.end();
             stage.destroyAll();
             director.clearStripes();
+            endScore?.(ownsVisit());
             if (ownsVisit()) {
                 this.sceneDirector = undefined;
                 this.sceneStage = undefined;
@@ -3481,6 +3491,77 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.restoreCameraFollow();
             }
         }
+    }
+
+    /**
+     * Play `run` as `beat`'s scene: every `runStoryScene` inside it is scored
+     * by the beat's row of `story-score.config.ts`, and the scene's music cue
+     * (`playScoreCue`) resolves through the same row. Nests: an outer beat
+     * comes back when the inner one ends.
+     */
+    protected async playingBeat<T>(beat: string, run: () => Promise<T>): Promise<T> {
+        const outer = this.beatInPlay ?? null;
+        this.beatInPlay = beat;
+        try {
+            return await run();
+        } finally {
+            this.beatInPlay = outer;
+        }
+    }
+
+    /**
+     * The scene's music cue, mid-scene (a cutscene context's `playScoreCue`):
+     * the beat's `cue`, a `track` row's opening (no change), or nothing; with
+     * no scored beat, the evening theme (`storyScoreCue`).
+     */
+    protected playScoreCue(): void {
+        const track = storyScoreCue(this.beatInPlay ?? null);
+        if (!track) return;
+        const { fadeInMs, crossfadeMs } = BALANCE.storyScore;
+        void this.musicService.play(track, { fadeInMs, crossfadeMs });
+    }
+
+    /** The map's own track: the ambient bed's music while one is claimed, else the descriptor's. */
+    protected mapMusic(): string {
+        return this.placeSound.placeMusic() ?? this.descriptor.bgm;
+    }
+
+    /**
+     * Apply `beat`'s opening (`story-score.config.ts`) as its scene starts:
+     * a `track` crossfades in, `silence` fades the map's track out and holds
+     * the row's ambient bed (unless the map already holds it). Returns how to
+     * end it: the bed let go, and, while the visit is still the scene's, the
+     * map's own track back. Null when there is nothing to undo (no row, or a
+     * `map` / `scene` row with no cue: the scene manages its own music).
+     */
+    private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
+        // Falsy, not just null: a scene double built from the prototype has no field initializers.
+        const score = beat ? storyScore(beat) : undefined;
+        if (!score) return null;
+        const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
+        if (score.kind === 'track') {
+            void this.musicService.play(score.track, { fadeInMs, crossfadeMs });
+        } else if (score.kind === 'silence') {
+            void this.musicService.stop(crossfadeMs);
+            if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
+                this.placeSound.play(score.ambience);
+                this.scoreClaim = score.ambience;
+            }
+        } else if (!score.cue) {
+            return null;
+        }
+        return ownsVisit => {
+            this.releaseScoreClaim();
+            if (ownsVisit) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
+        };
+    }
+
+    /** Let go of the bed the story score claimed, if any; the map's own music is the caller's to restore. */
+    private releaseScoreClaim(): void {
+        const claim = this.scoreClaim;
+        if (!claim) return;
+        this.scoreClaim = null;
+        this.placeSound.stop(claim, { handBackMusic: false });
     }
 
     /**
@@ -3797,6 +3878,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // floor holds its fight for them (owner report 2026-11-28).
         if (this.cutsceneActive) this.session.updateLocalStatus({ inCutscene: 0 });
         this.cutsceneActive = false;
+        // …and a bed the story score held for it goes with it (the next scene plays its own music).
+        this.releaseScoreClaim();
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();

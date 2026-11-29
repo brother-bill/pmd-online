@@ -478,7 +478,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
     let faded = false;
     let light: { destroy(): void } | null = null;
     let water: LanternWater | null = null;
-    ctx.playNightTheme?.();
+    ctx.playScoreCue?.();
     try {
         // Dip to black, and set the scene at the pier.
         if (!still && ctx.fadeOut) {

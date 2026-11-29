@@ -132,7 +132,7 @@ export async function playOldWell(
     const still = ctx.reducedMotion();
     const heroSeat = oldWellMark(opts.well, 'heroSeat');
     const light = lightScene(ctx.scene, 'night', { reducedMotion: still });
-    ctx.playNightTheme();
+    ctx.playScoreCue();
     try {
         // The pair are on the well before the camera gets there.
         ctx.setPlayerVisible(false);

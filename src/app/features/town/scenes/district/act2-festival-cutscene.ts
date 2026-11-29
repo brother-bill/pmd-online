@@ -388,7 +388,7 @@ export async function playLanternFestival(
     let water: LanternWater | null = null;
     const bubbles = new Set<{ destroy(): void }>();
     const staged: Staged = { crowd: new Map(), hero: null, partner: null, jirachi: null };
-    ctx.playNightTheme?.();
+    ctx.playScoreCue?.();
     try {
         // Dip to black, and set the scene at the pier.
         if (!still && ctx.fadeOut) {

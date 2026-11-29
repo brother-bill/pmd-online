@@ -98,9 +98,9 @@ export interface Act2LandingContext {
     playerSprite: { x: number; y: number };
     reducedMotion(): boolean;
     restoreCamera(): void;
-    /** The night's music (the festival); absent, the Landing's own plays on. */
-    playNightTheme?(): void;
-    /** Back to the Landing's music after `playNightTheme`. */
+    /** The night's music cue (the festival, `story-score.config.ts`); absent, the Landing's own plays on. */
+    playScoreCue?(): void;
+    /** Back to the Landing's music after `playScoreCue`. */
     restoreTheme?(): void;
     /** Fade the camera to black (`DistrictScene.fadeOut`); resolves when it is. */
     fadeOut?(ms: number): Promise<void>;

@@ -213,7 +213,7 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         playerSprite: { x: 500, y: 500 },
         reducedMotion: () => still,
         setPlayerVisible: vi.fn(),
-        playNightTheme: vi.fn(),
+        playScoreCue: vi.fn(),
         restoreTheme: vi.fn(() => void log.push('restoreTheme')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
     };
