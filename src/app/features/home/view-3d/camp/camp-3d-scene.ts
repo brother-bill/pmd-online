@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
-import { campBiome, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
+import { campBiome, type CampBiomeDrop, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
@@ -29,7 +29,8 @@ import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/
 import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import { particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { particleSheetPath } from '../../../../shared/lib/three/particle-sheet-path';
 import { StageSetCamera, type StageSetPoint } from '../../../../shared/lib/three/stage-set-camera';
 import { webglGpuRenderer } from '../../../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../../../shared/lib/three/three-quality.service';
@@ -69,7 +70,7 @@ import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
 import { CampExits } from './camp-3d-exits';
 import type * as Camp3dSnowfallChunk from './camp-3d-snowfall';
-import { CampCloudSea } from './camp-3d-clouds';
+import type * as Camp3dCloudsChunk from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
@@ -313,8 +314,9 @@ export class Camp3dScene {
     /** The biome's falling snow (the Snow's), once its chunk lands (`startSnowfall`), or none. */
     private snowfall: Camp3dSnowfallChunk.CampSnowfall | null = null;
     private snowfallLoading: Promise<void> | null = null;
-    /** The sea of cloud under the Cliff's drop, or none. */
-    private readonly clouds: CampCloudSea | null;
+    /** The sea of cloud under the Cliff's drop, once its chunk lands (`startClouds`), or none. */
+    private clouds: Camp3dCloudsChunk.CampCloudSea | null = null;
+    private cloudsLoading: Promise<void> | null = null;
     private readonly foliage: CampFoliage;
     /** The flower models growing wild, where the biome lists them (`cover.wildFlowers`): their own chunk. */
     private readonly wildFlowers: CampLazyWildFlowers | null;
@@ -501,12 +503,8 @@ export class Camp3dScene {
             this.scene.add(this.exits.group);
             if (biome.snowfall) this.startSnowfall(biome.snowfall);
             const drop = biome.world.drop;
-            this.clouds = drop && this.world.lipY !== null
-                ? new CampCloudSea(drop.clouds, new THREE.Vector3(this.world.centre.x, this.world.lipY - drop.clouds.below, this.world.centre.z))
-                : null;
-            if (this.clouds) {
-                built.push(this.clouds);
-                this.scene.add(this.clouds.mesh);
+            if (drop && this.world.lipY !== null) {
+                this.startClouds(drop.clouds, new THREE.Vector3(this.world.centre.x, this.world.lipY - drop.clouds.below, this.world.centre.z));
             }
             // The authored landscaping, worked out first: a piece on a painted
             // solid prop has the forest stand a rock on its box until it ships.
@@ -1230,7 +1228,8 @@ export class Camp3dScene {
      * showing waits for. Never rejects.
      */
     async propsSettled(): Promise<void> {
-        await this.props.settled();
+        // The Cliff's clouds with them: the fall is never shown ending on bare ground (`startClouds`).
+        await Promise.all([this.props.settled(), this.cloudsLoading]);
     }
 
     /** Resolves once the house has its model's answer (`Camp3dProps.houseSettled`). Never rejects. */
@@ -1420,6 +1419,34 @@ export class Camp3dScene {
             },
             () => undefined,
         );
+    }
+
+    /**
+     * The sea of cloud under a drop (`camp-3d-clouds.ts`, the Cliff's), its
+     * own chunk: only a biome with a drop asks for it, so no other camp
+     * downloads it. The first frame worth showing waits for it with the props
+     * (`propsSettled`), so the fall never reads as ending on bare ground. A
+     * chunk that fails leaves the drop without clouds.
+     */
+    private startClouds(config: CampBiomeDrop['clouds'], at: THREE.Vector3): void {
+        this.cloudsLoading = this.loadClouds().then(
+            chunk => {
+                if (this.disposed) return;
+                this.clouds = new chunk.CampCloudSea(config, at);
+                this.scene.add(this.clouds.mesh);
+            },
+            () => undefined,
+        );
+    }
+
+    /** The clouds' chunk; a spec hands in its own. */
+    protected loadClouds(): Promise<typeof Camp3dCloudsChunk> {
+        return import('./camp-3d-clouds');
+    }
+
+    /** Settles once the clouds' chunk landed or failed; at once with none asked for. */
+    cloudsSettled(): Promise<void> {
+        return this.cloudsLoading ?? Promise.resolve();
     }
 
     /** The snowfall's chunk; a spec hands in its own. */

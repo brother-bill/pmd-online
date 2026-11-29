@@ -172,6 +172,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         expect(room.gardenMarks()).toEqual({ soil: 2, damp: 1, radiant: 0 });
         expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
         expect(wetColour(room, 1)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
+        await room.garden.sparkleReady;
         await tick();
         room.garden.step(250);
         expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
@@ -196,6 +197,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         const room = indoor(layout);
         room.garden.setReducedMotion(true);
         room.syncGarden(layout, DAY);
+        await room.garden.sparkleReady;
         await tick();
         room.garden.step(250);
         expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });
