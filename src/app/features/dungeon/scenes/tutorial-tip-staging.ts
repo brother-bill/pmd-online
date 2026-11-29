@@ -1,9 +1,7 @@
-import { bounded } from '../../../core/scenes/base/camera-fade';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import type { GridPosition } from '../../../shared/types/grid';
 import type { TipFocus } from '../lib/tutorial/tutorial-coach';
-import { endStaging, floorStagingHost, newStagingState, playStagingDirection } from './floor-staging';
+import { endStaging, floorStagingHost, newStagingState, playStagingDirection, returnFromStaging } from './floor-staging';
 import type { CutsceneBody, FloorStage, KeeperStagingDirection, StagingHost } from './floor-staging';
 
 /**
@@ -61,15 +59,12 @@ export class TutorialTipStaging {
 
     /**
      * @param subject the tip's subject as a body: the leader's own, or a
-     *   `spotBody` on its tile.
-     * @param followPoint where the camera centers when it follows the
-     *   leader (the leader less the follow offset), the point the ease back
-     *   ends on so the follow takes over without a jump.
+     *   `spotBody` on its tile. The ease back ends on the stage's
+     *   `followCenter`, where the follow will hold the leader.
      */
     constructor(
-        private readonly stage: FloorStage,
+        stage: FloorStage,
         subject: () => CutsceneBody | null,
-        private readonly followPoint: () => { x: number; y: number } | null,
     ) {
         this.host = floorStagingHost(stage, { body: subject, origin: { x: 0, y: 0 }, displayOnly: false });
     }
@@ -82,12 +77,14 @@ export class TutorialTipStaging {
         }
     }
 
-    /** The camera back on the leader: eased (bounded), or a cut under Reduce motion. */
+    /**
+     * The camera back on the leader: eased (bounded) onto where the follow
+     * will hold it, then the follow (`returnFromStaging`), or a cut under
+     * Reduce motion.
+     */
     async after(live: () => boolean): Promise<void> {
-        if (!this.state.panned || !live()) return;
-        const back = this.stage.reducedMotion() ? null : this.followPoint();
-        if (back) await bounded(this.stage.director.panTo(back, BALANCE.keeperDirections.panMs));
-        if (live()) this.release();
+        if (!live()) return;
+        await returnFromStaging(this.host, this.state, live);
     }
 
     /** The follow back at once (a no-op when nothing panned or it is already back). */

@@ -229,6 +229,13 @@ export interface BossFloorHost {
     mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }>;
     spawnLeader(x: number, y: number): DungeonPlayer;
     followLeader(): void;
+    /**
+     * Where the follow holds the view's center on the leader at `zoom`
+     * (the HUD bar's offset included), clamped to the floor's bounds unless
+     * `bounds` is false; null without a leader. What a return to the
+     * follow lands on, so the re-armed follow does not jump.
+     */
+    leaderFollowCenter(zoom?: number, bounds?: boolean): { x: number; y: number } | null;
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
@@ -1554,7 +1561,9 @@ export class BossFloor {
             covers: () => this.bossSceneCovers(),
             cssPerViewPx: () => (this.bossSceneCanvasBox()?.height ?? 0) / (this.host.stage.cameras.main.height || 1),
             speaker: () => this.bossSceneSpeaker(),
-            leader: () => (this.host.player?.sprite ? { x: this.host.player.sprite.x, y: this.host.player.sprite.y } : null),
+            // Unclamped: the scene lifts the floor's bounds while it holds the
+            // camera, and `BossSceneCamera` clamps a painted arena's itself.
+            leader: zoom => this.host.leaderFollowCenter(zoom, false),
             refollow: () => this.host.followLeader(),
             stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
         });

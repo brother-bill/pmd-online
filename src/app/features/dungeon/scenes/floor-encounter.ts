@@ -18,7 +18,7 @@ import type {
     KeeperSceneSpec,
     KeeperStagingDirection,
 } from './keeper-scene';
-import { endStaging, floorStagingHost, newStagingState, playStagingDirection, stagingNames } from './floor-staging';
+import { endStaging, floorStagingHost, newStagingState, playStagingDirection, returnFromStaging, stagingNames } from './floor-staging';
 import type { CutsceneBody, FloorKeeper, FloorStage } from './floor-staging';
 import { JIRACHI_PARTNER_WAVE_KEY } from './keeper-scenes.act3';
 
@@ -326,6 +326,7 @@ export class FloorEncounter {
                 else if (host) await playStagingDirection(host, entry, staging);
             }
             await flush();
+            if (host && generation === this.generation) await returnFromStaging(host, staging, () => generation === this.generation);
         } finally {
             if (host && generation === this.generation) endStaging(host, staging);
             this.host.holdInput?.(false);

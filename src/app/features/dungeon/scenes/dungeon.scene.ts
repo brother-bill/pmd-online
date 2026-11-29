@@ -80,6 +80,7 @@ import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
+import { followRestCenter } from '../../../shared/lib/rendering/follow-handback';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
 import { isLaterBossFormeId } from '../lib/boss/boss-phases';
@@ -1071,6 +1072,7 @@ export class DungeonScene extends BaseScene {
             mpSpawnAssignments: (x, y) => scene.mpSpawnAssignments(x, y),
             spawnLeader: (x, y) => scene.spawnLeader(x, y),
             followLeader: () => scene.followLeader(),
+            leaderFollowCenter: (zoom, bounds) => scene.leaderFollowCenter(zoom, bounds),
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
@@ -4718,8 +4720,39 @@ export class DungeonScene extends BaseScene {
         // Bounds first: `startFollow` lands the scroll inside whatever bounds
         // are set, and the previous floor's room would clamp this one.
         this.frameBoundedRoom();
+        // The HUD bar's offset too, at this zoom: `followDungeonLeader`
+        // keeps the camera's offset through the re-arm, so the snap lands
+        // where the follow rests and no later frame has to slide it there.
+        this.frameHudBar();
         if (!this.player?.sprite) return;
         followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
+     * Where the follow will hold the view's center on the leader
+     * (`followRestCenter`: the HUD bar's offset at `zoom`, and the bounds
+     * the follow is clamped to), the point a staged return pan ends on so
+     * the follow takes over without a jump. `bounds: false` leaves the clamp
+     * to the caller (a boss scene, whose bounds are lifted while it holds
+     * the camera and clamps to the painting itself). Null without a leader.
+     */
+    private leaderFollowCenter(zoom?: number, bounds = true): { x: number; y: number } | null {
+        const sprite = this.player?.sprite;
+        const camera = this.cameras.main;
+        if (!sprite?.active || !camera) return null;
+        const offsetY = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, zoom ?? camera.zoom);
+        return followRestCenter(
+            {
+                scrollX: camera.scrollX, scrollY: camera.scrollY,
+                width: camera.width, height: camera.height,
+                originX: camera.originX, originY: camera.originY,
+                followOffset: { x: camera.followOffset.x, y: offsetY },
+                useBounds: bounds && camera.useBounds,
+                clampX: x => camera.clampX(x),
+                clampY: y => camera.clampY(y),
+            },
+            sprite,
+        );
     }
 
     /**
@@ -6567,15 +6600,7 @@ export class DungeonScene extends BaseScene {
         const stage = this.floorEncounterStage();
         if (!stage?.partner()) return null;
         const tile = focus.tile;
-        return new TutorialTipStaging(
-            stage,
-            () => (tile ? spotBody(tile) : stage.hero()),
-            () => {
-                const sprite = this.player?.sprite;
-                const offset = this.cameras.main.followOffset;
-                return sprite?.active ? { x: sprite.x - offset.x, y: sprite.y - offset.y } : null;
-            },
-        );
+        return new TutorialTipStaging(stage, () => (tile ? spotBody(tile) : stage.hero()));
     }
 
     /** Build or rebuild a dungeon using a given tileset. */
@@ -11124,6 +11149,7 @@ export class DungeonScene extends BaseScene {
             camera: () => stage.camera(),
             reducedMotion: () => stage.reducedMotion(),
             reframe: () => stage.reframe(),
+            followCenter: () => stage.followCenter?.() ?? null,
             sparkle: at => sparkles.sparkle(at),
         };
     }
@@ -11992,6 +12018,7 @@ export class DungeonScene extends BaseScene {
             camera: () => this.cameras.main,
             reducedMotion: () => this.uiSettings.reduceMotion(),
             reframe: () => this.followLeader(),
+            followCenter: () => this.leaderFollowCenter(),
             sfx: key => void this.battleSfx.play(key),
         };
     }

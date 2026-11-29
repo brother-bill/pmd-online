@@ -535,7 +535,8 @@ export class CampResidents {
     /**
      * Keep the camera looking out over the water while a swimmer is out
      * there (`campLookOffset`, the view `campCast` placed it in). Set every
-     * frame: following a rebuilt leader resets the camera's offset.
+     * frame, for a re-follow that writes the offset itself; the district's
+     * own (`refollowWalker`) passes it back in, so it does not jump.
      */
     private lookDown(): void {
         const camera = this.scene.cameras?.main;

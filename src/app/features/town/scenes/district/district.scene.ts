@@ -147,6 +147,7 @@ import {
     keepLabelOnMap,
     monDepth,
     obstacleShapes,
+    refollowWalker,
     sortMonByFeet,
 } from '../../../../core/scenes/district-kit/district-plumbing';
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
@@ -1351,7 +1352,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected reattachToPlayerSprite(): void {
         this.attachPlayerCollider();
         this.attachExitOverlaps();
-        if (this.player?.sprite) this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        if (this.player?.sprite) refollowWalker(this.cameras.main, this.player.sprite);
     }
 
     /**
@@ -3674,9 +3675,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected restoreCameraFollow(): void {
-        if (this.player?.sprite) {
-            this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
-        }
+        if (this.player?.sprite) refollowWalker(this.cameras.main, this.player.sprite);
     }
 
     /**
