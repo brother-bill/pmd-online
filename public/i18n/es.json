@@ -6307,6 +6307,10 @@
                 "retry": "Reintentar",
                 "loadMore": "Cargar notas del parche anteriores",
                 "opensInNewTab": "(se abre en una pestaña nueva)"
+            },
+            "document": {
+                "title": "Wiki de PMD Online: la guía de cada sistema del juego",
+                "description": "La wiki para jugadores de PMD Online, un fangame gratuito de Pokémon Mystery Dungeon: mazmorras, combate, reclutamiento, objetos, cooperativo y el pueblo."
             }
         },
         "restaurant": {
@@ -11361,6 +11365,32 @@
             "title": "Página de música",
             "open": "Página de música: cada pista, dónde suena y su ambiente",
             "openHint": "Reproduce cualquier pista, mira cada escena y punto de la historia que la usa y guarda tus etiquetas y notas de ambiente. Exportar se las da al operador."
+        }
+    },
+    "site_home": {
+        "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",
+        "description": "Juega a Pokémon Mystery Dungeon en línea con amigos: un fangame gratuito y no oficial en tu navegador. Mazmorras cooperativas de hasta ocho jugadores, sin descargas.",
+        "h1": "PMD Online: un fangame gratuito de Pokémon Mystery Dungeon en tu navegador",
+        "intro": "PMD Online es un fangame gratuito y no oficial al estilo de la serie Mystery Dungeon. Responde un test de personalidad para descubrir en qué Pokémon te conviertes, despierta en una playa junto a tu compañero y emprende una aventura que puedes compartir con tus amigos.",
+        "play": {
+            "heading": "Juega a Pokémon Mystery Dungeon en línea con amigos",
+            "party": "PMD Online es un juego multijugador al que también puedes jugar solo. Crea un grupo en el pueblo y comparte su código: hasta ocho jugadores exploran juntos los mismos pisos de una mazmorra en modo cooperativo, cada uno con su propio líder, y un compañero puede reanimarte si caes. Los jugadores con sesión iniciada también pueden reunirse en Zosma, el pueblo público, para charlar e invitarse a un grupo. La página de la wiki sobre jugar en compañía explica cómo.",
+            "devices": "No hay nada que descargar ni instalar. El juego funciona en el navegador de un ordenador, una tableta o un teléfono, y puedes jugar con teclado, con mando o con controles táctiles."
+        },
+        "kind": {
+            "heading": "Qué tipo de juego es",
+            "crawler": "PMD Online es un roguelike de exploración de mazmorras. Los pisos de una mazmorra se generan de nuevo cada vez que entras, y los combates son por turnos sobre una cuadrícula: das un paso o usas un movimiento, y después actúan los Pokémon que te rodean. Encuentra objetos, esquiva trampas, recluta a los Pokémon que derrotes y llega a las escaleras.",
+            "inspired": "Está inspirado en Pokémon Mundo Misterioso: Equipo de Rescate y Exploradores del Cielo, y cuenta una historia propia. Si te encantaron esos juegos, te sentirás como en casa."
+        },
+        "contents": {
+            "heading": "Qué incluye",
+            "dungeons": "Una campaña de historia contada en actos y más de 100 mazmorras en la misión principal, desde Tiny Woods en adelante, cada una con un piso de jefe al final. Más de 900 Pokémon por conocer, de Pikachu a Eevee, con reclutamiento, niveles, habilidades de CI y evolución.",
+            "town": "Entre expediciones, un pueblo se va abriendo a medida que avanzas: monta tu campamento y decora tu casa, fabrica objetos, cultiva flores, pesca en el Estanque de Whiscash, cocina en el Café de Spinda y comercia en la Oficina de trueque de Pelipper. El juego está en inglés, español y japonés."
+        },
+        "free": {
+            "heading": "Gratuito y de código abierto",
+            "source": "PMD Online es gratis, sin anuncios y sin nada que comprar. Es un proyecto de fans sin ánimo de lucro, y su código fuente está en GitHub. ¿Eres nuevo? Cómo jugar explica los controles, las mazmorras, el guardado y el juego con amigos, Acerca de PMD Online responde las preguntas frecuentes y la wiki enumera todas las páginas.",
+            "notice": "PMD Online no está afiliado a Nintendo, Creatures, GAME FREAK, The Pokémon Company ni Spike Chunsoft, ni cuenta con su respaldo o patrocinio. Pokémon y Pokémon Mystery Dungeon pertenecen a sus respectivos propietarios."
         }
     }
 }

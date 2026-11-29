@@ -18,6 +18,7 @@ import {
     bandName,
     bossLabel,
     fitDescription,
+    fitTitle,
     floorName,
     listWords,
     percent,
@@ -26,8 +27,15 @@ import {
     type DungeonFacts,
 } from './wiki-data.ts';
 
+/** What a player looks a dungeon up for (owner 2026-11-29): its floors, its Pokémon and its boss. */
 export function dungeonTitle(dungeon: DungeonFacts): string {
-    return `${dungeon.name} – dungeon${WIKI_TITLE_SUFFIX}`;
+    const name = dungeon.name;
+    return fitTitle([
+        `${name}: floors, Pokémon, boss${WIKI_TITLE_SUFFIX}`,
+        `${name}: floors, Pokémon, boss | PMD Online`,
+        `${name} in PMD Online: floors and boss`,
+        `${name} in PMD Online`,
+    ]);
 }
 
 /** `3 + boss floor`, as the set-out dialog says it. */

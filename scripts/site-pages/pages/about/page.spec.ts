@@ -9,7 +9,7 @@ import { createSiteContext, renderPage } from '../../core/layout.ts';
 import type { SitePage } from '../../core/page.ts';
 import { FOOTER_NOTICE, spaLinkTargets } from '../../core/site.ts';
 import { fixturePage } from '../../core/spec-fixtures.ts';
-import { ABOUT_PATH, faqEntries, featureGroups, pages } from './page.ts';
+import { ABOUT_PATH, faqEntries, featureGroups, pages, SOURCE_REPOSITORY } from './page.ts';
 
 const [about] = pages();
 
@@ -101,10 +101,10 @@ test('the VideoGame node: free, in the browser, single player and co-op, at the 
     assert.equal(game.numberOfPlayers.maxValue, BALANCE.partyMaxPlayers);
 });
 
-test('the FAQ answers the six questions, and the FAQPage node says word for word what the page shows', async () => {
+test('the FAQ answers the questions players ask, and the FAQPage node says word for word what the page shows', async () => {
     const { doc, nodes } = await render();
     const questions = faqEntries().map(e => e.question);
-    for (const topic of [/free/, /official/, /account/, /friends/, /phones/, /languages/]) {
+    for (const topic of [/free/, /official/, /account/, /friends/, /phone/, /download/, /open source/, /languages/]) {
         assert.ok(questions.some(q => topic.test(q)), String(topic));
     }
     const faq = nodes.find(n => n['@type'] === 'FAQPage');
@@ -158,6 +158,8 @@ test('play now links to the game, and the page links nowhere it should not', asy
     const site = createSiteContext([about], await spaLinkTargets());
     for (const a of main.querySelectorAll('a')) {
         const href = a.getAttribute('href')!;
+        if (href === SOURCE_REPOSITORY) continue;
         assert.ok(site.has(href), `${href} resolves`);
     }
+    assert.ok(main.querySelector(`a[href="${SOURCE_REPOSITORY}"]`), 'the credits link the source code');
 });
