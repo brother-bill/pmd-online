@@ -69,7 +69,6 @@ function fakeObject(name: string, size = { width: 32, height: 32 }): FakeObject 
         setScale: chain(() => undefined),
         setPosition: chain((x, y) => void ((object.x = x), (object.y = y))),
         setText: chain(() => undefined),
-        setTint: chain(tint => void (object['tint'] = tint)),
         setTintMode: chain(() => undefined),
         setBlendMode: chain(() => undefined),
         fillStyle: chain(() => undefined),
