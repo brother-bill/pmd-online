@@ -137,6 +137,7 @@ import type {
     BossPassOptions,
     CutsceneActor,
     CutsceneBody,
+    ResultsHeading,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -365,6 +366,8 @@ export class BossFloor {
     private bossChoiceAbort?: AbortController;
     /** The first encounter was passed without a fight: no boss drop, no recruit. */
     bossPassedWithoutFight = false;
+    /** The results' heading a story scene asked for on this run (`BossEncounterContext.setResultsHeading`), or null. */
+    resultsHeading: ResultsHeading | null = null;
     private bossEncounterState: BossEncounterState | null = null;
     /**
      * Where OUR presentation of the party's scene is (`scene-sync.ts`):
@@ -584,6 +587,7 @@ export class BossFloor {
         this.bossVisit = this.decideBossVisit();
         this.bossPassedWithoutFight = false;
         this.bossEncounterState = null;
+        this.resultsHeading = null;
     }
 
     /** Read-only debug snapshot; callers cannot mutate the live encounter. */
@@ -1400,6 +1404,9 @@ export class BossFloor {
             isActive,
             setEncounterStep: step => {
                 if (isActive() && this.bossEncounterState?.dungeonId === def.id) this.bossEncounterState.step = step;
+            },
+            setResultsHeading: results => {
+                if (isActive()) this.resultsHeading = { ...results };
             },
             firstVisit: (await this.bossVisit) === 'first',
             partyChoice: choice => {

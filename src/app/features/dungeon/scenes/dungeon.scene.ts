@@ -5832,6 +5832,14 @@ export class DungeonScene extends BaseScene {
         // put those tiles back on screen for the rest of the visit; the
         // scene's shutdown retires it now, after the last frame is drawn.
         this.cleanupTurnSystem(false, true);
+        // A story scene's own heading over its clear (the Act 4 farewell,
+        // `KeeperSceneSpec.results`), solo and in a party alike: every
+        // client that played the scene asked for it.
+        const storyHeading = this.bossFloor.resultsHeading;
+        if (results.outcome === 'clear' && storyHeading) {
+            results.headingKey = storyHeading.headingKey;
+            if (storyHeading.subheadingKey) results.subheadingKey = storyHeading.subheadingKey;
+        }
         const ref = this.dialogService.open<
             ExpeditionResultsDialogComponent,
             ExpeditionResultsData

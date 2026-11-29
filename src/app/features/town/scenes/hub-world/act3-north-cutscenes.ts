@@ -143,6 +143,15 @@ export const ACT3_NORTH_LINES = {
             partner('story.act3.grief.7', 'Determined'),
             partner('story.act3.grief.8', 'Happy'),
         ],
+        // The little dance (doc 71 §23): it stops halfway, and the Partner
+        // guesses aloud where it comes from; Calyrex says the guess was right.
+        dance: [
+            narrator('story.act3.grief.dance.0'),
+            partner('story.act3.grief.dance.1', 'Worried'),
+            narrator('story.act3.grief.dance.2'),
+            hero('story.act3.grief.dance.3', 'Sad'),
+            partner('story.act3.grief.dance.4', 'Determined'),
+        ],
     },
     // A3-7a
     observatory: {
@@ -239,7 +248,24 @@ export const ACT3_NORTH_LINES = {
         zekrom: [narrator('story.act3.letter.ps.zekrom')],
     },
     charter: {
-        open: [narrator('story.act3.charter.open.1'), persian('story.act3.charter.1')],
+        open: [narrator('story.act3.charter.open.1')],
+        // Owner playtest 2026-11-29 ("doesn't add anything to the plot"): the
+        // charter is where the buyer's mochi turns up in town, paying the
+        // team's dues as if the team were its own (doc 71 §23). Persian
+        // will not guess why, and sends the team to Calyrex.
+        mochi: [
+            partner('story.act3.charter.mochi.1', 'Worried'),
+            persian('story.act3.charter.mochi.2'),
+            narrator('story.act3.charter.mochi.3'),
+            persian('story.act3.charter.mochi.4'),
+            partner('story.act3.charter.mochi.5', 'Surprised'),
+            hero('story.act3.charter.mochi.6'),
+            persian('story.act3.charter.mochi.7'),
+            partner('story.act3.charter.mochi.8', 'Angry'),
+            persian('story.act3.charter.mochi.9'),
+            narrator('story.act3.charter.mochi.10'),
+        ],
+        fee: [persian('story.act3.charter.1')],
         short: [narrator('story.act3.charter.short.1')],
         pay: [persian('story.act3.charter.pay.1', 'Happy')],
         leave: [persian('story.act3.charter.leave.1')],
@@ -482,6 +508,19 @@ export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: st
             await ctx.say(say(L[answer]));
         }
         await ctx.say(say(L.talk));
+        // The berries, the little dance and where it stops: the hero turns
+        // to the Partner for "somebody used to do that", the Partner to the hero.
+        await ctx.say(
+            cueLines(say(L.dance), {
+                1: () => {
+                    if (partner && hero) partner.faceToward(hero.position);
+                },
+                3: () => {
+                    if (partner && hero) hero.faceToward(partner.position);
+                },
+            }),
+        );
+        hero?.face('up');
         // Back to the night, side by side, for the fade.
         partner?.face('up');
         await ctx.director.wait(900);
@@ -924,7 +963,8 @@ export const CHARTER_GLYPHS = {
     fee: { over: 'persian', glyph: '!' },
     short: { over: 'partner', glyph: '…' },
     pay: { over: 'persian', glyph: '♪' },
-} as const satisfies Record<'fee' | 'short' | 'pay', { over: 'persian' | 'partner'; glyph: string }>;
+    mochi: { over: 'partner', glyph: '!' },
+} as const satisfies Record<'fee' | 'short' | 'pay' | 'mochi', { over: 'persian' | 'partner'; glyph: string }>;
 
 /** What the charter loads before it spawns: the pair, who walk to the bank. */
 export function overdueCharterAnimations(script: StoryScript): CutsceneAnimationDecl {
@@ -988,8 +1028,11 @@ export async function playCharter(
             await pan;
             for (const actor of cast) actor.faceToward(bank);
         }
+        await ctx.say(say(L.open));
+        // The mochi on the counter: a "!" over the Partner as they know it.
+        await ctx.say(withGlyph(L.mochi, 'mochi', L.mochi.findIndex(line => line.key === 'story.act3.charter.mochi.5')));
         // "One thousand Poké": the fee, named.
-        await ctx.say(withGlyph(L.open, 'fee', L.open.findIndex(line => line.who === 'persian')));
+        await ctx.say(withGlyph(L.fee, 'fee'));
         if (!opts.canPay) await ctx.say(withGlyph(L.short, 'short'));
         const options: string[] = opts.canPay ? [...ALAKAZAM_CHARTER_CHOICE.options] : ['leave'];
         const result = await ctx.say([ctx.script.choice(ALAKAZAM_CHARTER_CHOICE.id, ALAKAZAM_CHARTER_CHOICE.prompt, options, ctx.script.cast.hero)]);

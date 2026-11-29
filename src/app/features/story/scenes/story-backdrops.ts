@@ -238,7 +238,8 @@ interface BackdropActor {
  * Pin a spawned actor's sprite over the painting (the Clash's three, Lugia
  * over the sea): its shadow goes (a painting has its own ground), its
  * animation keeps playing. The actor's owner still destroys it; `held`
- * fades it with the painting. False on plain black or a missing actor.
+ * fades it with the painting. False on plain black (a blank stage, `canStage`,
+ * takes it) or a missing actor.
  */
 export async function placeStoryActor(
     held: HeldBlack,
@@ -246,7 +247,7 @@ export async function placeStoryActor(
     at: BackdropPoint,
     opts: { scale?: number; inMs?: number; depth?: number } = {},
 ): Promise<boolean> {
-    if (!actor || !held.hasBackdrop || !actor.sprite.active) return false;
+    if (!actor || !(held.canStage ?? held.hasBackdrop) || !actor.sprite.active) return false;
     actor.shadow?.setVisible(false);
     // Off the y-sort a dungeon keeps, at the depth `place` gives it.
     const driver = actor.driver as { pinDepth?: (depth: number) => void } | undefined;
