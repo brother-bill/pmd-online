@@ -2070,12 +2070,13 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-nib',
             title: 'Nib',
-            where: 'The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). No music.',
+            where: 'The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). Music: the story score\'s (story-score.config.ts).',
             beatId: 'act3.nib',
             entries: [
                 stage('Black, a graypatch gray through it.'),
                 ...t3(A3.nib.open),
                 ...t3(A3.nib.shelf),
+                ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
                 choice(NIB_NICKNAME_CHOICE.id, NIB_NICKNAME_CHOICE.prompt, {
                     keepsake: [],

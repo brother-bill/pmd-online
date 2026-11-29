@@ -196,15 +196,24 @@ export const ACT3_SQUARE_LINES = {
             palkia('story.act3.offer.2'),
             dialga('story.act3.offer.3', 'Angry'),
             palkia('story.act3.offer.4', 'Happy'),
+            // #5072 R53: what the two are fighting over, and why the square skips.
+            dialga('story.act3.offer.4b', 'Angry'),
+            palkia('story.act3.offer.4c'),
+            palkia('story.act3.offer.4d', 'Happy'),
         ],
         lane: [
             partner('story.act3.offer.5', 'Surprised'),
             partner('story.act3.offer.6', 'Surprised'),
             palkia('story.act3.offer.7', 'Surprised'),
             dialga('story.act3.offer.8', 'Sad'),
+            partner('story.act3.offer.8b', 'Teary-Eyed'),
             hero('story.act3.offer.9'),
             palkia('story.act3.offer.10'),
             dialga('story.act3.offer.11'),
+            // R53: how the town went (all at once, at 6:14, everyone home): Chime's roll call, paid at A3-3d.
+            palkia('story.act3.offer.11b', 'Sad'),
+            dialga('story.act3.offer.11c', 'Sad'),
+            partner('story.act3.offer.11d', 'Teary-Eyed'),
         ],
         offer: [
             dialga('story.act3.offer.12'),
@@ -213,6 +222,9 @@ export const ACT3_SQUARE_LINES = {
             partner('story.act3.offer.15', 'Determined'),
             palkia('story.act3.offer.16', 'Sad'),
             dialga('story.act3.offer.17', 'Sad'),
+            // R53: the cost said to the hero, and the Partner's answer to it (the well, A2-5d).
+            dialga('story.act3.offer.17b', 'Sad'),
+            partner('story.act3.offer.17c', 'Teary-Eyed'),
         ],
         door: [narrator('story.act3.offer.door.1'), narrator('story.act3.offer.door.2')],
         threshold: [
@@ -228,6 +240,9 @@ export const ACT3_SQUARE_LINES = {
             dialga('story.act3.offer.24'),
             palkia('story.act3.offer.25', 'Happy'),
             dialga('story.act3.offer.26'),
+            // R53: what holding it does now (the square stops skipping) and what is left to do (Act 4).
+            palkia('story.act3.offer.26b', 'Sad'),
+            dialga('story.act3.offer.26c', 'Determined'),
         ],
         close: [narrator('story.act3.offer.close.1')],
     },
@@ -247,7 +262,8 @@ export const ACT3_SQUARE_LINES = {
         /** Ho-Oh's cracked bell (`faraway-ember` = take): the buyer only wants what is not finished. */
         ember: [chime('story.act3.long-walk.ember.1')],
         give: [partner('story.act3.long-walk.7', 'Sad'), partner('story.act3.long-walk.8')],
-        hand: [chime('story.act3.long-walk.9', 'Happy'), bronzong('story.act3.long-walk.10')],
+        /** #5072 R63: the slip after the promise, a replay clue (Chime only chimes when nervous). */
+        hand: [chime('story.act3.long-walk.9', 'Happy'), chime('story.act3.long-walk.9b', 'Worried'), bronzong('story.act3.long-walk.10')],
         /** At night only (Noctowl's rule from Act 2). */
         night: [noctowl('story.act3.long-walk.noctowl.1')],
     },
@@ -266,7 +282,13 @@ export const ACT3_SQUARE_LINES = {
         /** Nib's first words read `rascal-report`. */
         let: [nib('story.act3.empty-post.nib.let')],
         report: [nib('story.act3.empty-post.nib.report')],
-        bell: [nib('story.act3.empty-post.7'), zangoose('story.act3.empty-post.8', 'Determined')],
+        /** R63: the betrayal said out loud the morning after, and the Partner's disbelief. */
+        bell: [
+            nib('story.act3.empty-post.7'),
+            nib('story.act3.empty-post.7b', 'Sad'),
+            partner('story.act3.empty-post.7c', 'Teary-Eyed'),
+            zangoose('story.act3.empty-post.8', 'Determined'),
+        ],
     },
     // A3-3b
     stash: {
@@ -299,8 +321,12 @@ export const ACT3_SQUARE_LINES = {
         slips: [
             partner('story.act3.stash.15', 'Worried'),
             sableye('story.act3.stash.16'),
+            // R63: what came before (Chime and the café counter, A2), and what the Partner did.
+            hero('story.act3.stash.16b', 'Surprised'),
+            sableye('story.act3.stash.16c', 'Angry'),
             partner('story.act3.stash.17', 'Angry'),
             sableye('story.act3.stash.18', 'Angry'),
+            partner('story.act3.stash.18b', 'Teary-Eyed'),
             sableye('story.act3.stash.19'),
         ],
         /** `rascal-report` = report: Magnemite in the doorway. */
@@ -326,6 +352,13 @@ export const ACT3_SQUARE_LINES = {
             nameless('story.act3.nib.5', 'Worried'),
             nameless('story.act3.nib.6', 'Sad'),
             nameless('story.act3.nib.7', 'Sad'),
+        ],
+        /** #5072 R54: what happened, said by the ones it happened to (the buyer took the name, as it took Evensong). */
+        taken: [
+            zangoose('story.act3.nib.taken.1', 'Teary-Eyed'),
+            sableye('story.act3.nib.taken.2', 'Sad'),
+            hero('story.act3.nib.taken.3', 'Sad'),
+            nameless('story.act3.nib.taken.4', 'Happy'),
         ],
         sit: [narrator('story.act3.nib.sit.1')],
         /** "Hey You" only: Sableye, of the name he gave by accident. */
@@ -584,13 +617,16 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
         const c = cast;
         // "Then the air folds, and Palkia is there too."
         await ctx.say(cueLines(say(L.open), { 0: () => void c.enter('palkia', paintingRole(ACT3_SQUARE_CAST.palkia, S.palkia, S.scale), still ? 0 : 900) }));
+        // Then each turns to the pair to say what the quarrel is about.
         await ctx.say(
             cueLines(say(L.quarrel), {
                 0: () => void c.emote('dialga', '💢'),
                 3: () => void c.emote('palkia', '♪'),
+                4: () => c.face('dialga', 'down-right'),
+                5: () => c.face('palkia', 'down-left'),
             }),
         );
-        // The Partner speaks up: both turn to the pair.
+        // The Partner speaks up, and knows the lane; the town is named, and how it went.
         await ctx.say(
             cueLines(say(L.lane), {
                 0: () => void c.emote('partner', '!'),
@@ -598,9 +634,20 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
                     c.face('palkia', 'down-left');
                     c.face('dialga', 'down-right');
                 },
+                4: () => void c.emote('partner', '…'),
+                10: () => c.face('partner', 'down'),
             }),
         );
-        await ctx.say(cueLines(say(L.offer), { 1: () => c.face('partner', 'left') }));
+        // "(turning to you)": the Partner, to the hero, on what the hero would get back.
+        await ctx.say(
+            cueLines(say(L.offer), {
+                1: () => c.face('partner', 'left'),
+                7: () => {
+                    c.face('partner', 'left');
+                    void c.emote('partner', '…');
+                },
+            }),
+        );
         // The door of dusk opens; the tower plays the evening song (the score's cue, after silence). The guardians and the pair turn to it.
         ctx.playScoreCue();
         void black.flare(dusk, { peak: 0.45, inMs: still ? 0 : 900, holdMs: 4000, outMs: still ? 0 : 1200 });
@@ -915,7 +962,9 @@ export function nibAnimations(script: StoryScript): CutsceneAnimationDecl {
  * Sableye's shout pops a 💢, Nib looks along the shelves at its own labels,
  * the Partner walks over and sits under it, and Nib tries the name on with a
  * ♪. The faces in the box follow the table's emotions (`ACT3_SQUARE_LINES.nib`).
- * No music. Resolves with the nickname (`keepsake` when the box closed
+ * Between the shelf and the sitting down, Zangoose, Sableye and the hero say
+ * what happened (`taken`, #5072 R54). Its music is the score's
+ * (`story-score.config.ts`, R20). Resolves with the nickname (`keepsake` when the box closed
  * without one: the warm one).
  */
 export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
@@ -955,6 +1004,18 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
                     c.face('nameless', 'down');
                     void c.emote('nameless', '…');
                 },
+            }),
+        );
+        // What happened, from the ones it happened to; ▯▯▯ looks down at them for its last word.
+        await ctx.say(
+            cueLines(say(L.taken), {
+                0: () => {
+                    c.face('zangoose', 'right');
+                    void c.emote('zangoose', '…');
+                },
+                1: () => c.face('sableye', 'right'),
+                2: () => void c.emote('hero', '…'),
+                3: () => c.face('nameless', 'down'),
             }),
         );
         // "sits down on the floor next to the shelf, and says nothing".

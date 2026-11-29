@@ -631,6 +631,8 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
                 narrator('story.act4.mouth.concede.0'),
                 ...MOUTH_TURNS,
                 k('story.act4.mouth.concede.1'),
+                // #5072 R56: the town Darkrai named at Dark Crater is down there.
+                k('story.act4.mouth.concede.evensong'),
                 { anim: 'keeper', name: 'Pose', fallback: 'Idle' },
                 narrator('story.act4.mouth.concede.2'),
                 { emote: 'keeper', glyph: '…' },
@@ -641,6 +643,7 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
                 ...MOUTH_TURNS,
                 { shake: 'light' },
                 k('story.act4.mouth.condemn.1', 'Worried'),
+                k('story.act4.mouth.condemn.evensong'),
                 { emote: 'partner', glyph: '…' },
             ],
         },
@@ -654,7 +657,8 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
  * counting. Chime stands with its back to the team (facing up, at the
  * shelves the narration tells) and counts, a '…' per count and a Nod (Idle
  * where its sprite has none) on "Good". The Partner turns to it with a '!'
- * to ask, and Chime turns to the Partner for its last line.
+ * to ask, and Chime turns to the Partner for its last lines: its counting,
+ * then the empty hook and its apology, which the Partner counts with a '…'.
  */
 export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
     mood: 'calm',
@@ -674,6 +678,10 @@ export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
         partner('story.act4.lost-and-found.4', 'Worried'),
         { face: 'keeper', to: 'partner' },
         k('story.act4.lost-and-found.5'),
+        // #5072 R63: the empty hook, and the apology it keeps making; the Partner counts it.
+        k('story.act4.lost-and-found.6', 'Sad'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.act4.lost-and-found.7', 'Sad'),
     ],
     challenge: [],
     outro: [],

@@ -301,24 +301,32 @@ air. Music: none while they argue.
 > **Palkia:** Your tower is in my rift. Technically.
 > **Dialga:** Don't.
 > **Palkia:** Technically.
+> **Dialga:** _(to the two of you)_ You have beaten us both, so you may as well know what the shouting is about. I have a town's hour. He has the same town's room.
+> **Palkia:** And neither half is any use alone. A room with no time in it is a painting. An hour with no room is just noise. We've been pulling at it from both ends for days.
+> **Palkia:** That's why your square keeps skipping, by the way. Sorry. Mostly him.
 > **Partner:** …That's the lane.
 > **Partner:** _(walking toward Palkia's fold)_ That's the lane behind the bakery. Third house. The blue step. That's… that's the blue step.
 > **Palkia:** _(beat)_ …Huh. It IS a step.
-> **Dialga:** _(very quietly)_ …Then this is yours as well. Its hour. It stopped at dusk. Fourteen past six. I have never once been able to wind it.
+> **Dialga:** _(very quietly)_ …Then it is yours. Evensong. Its hour stopped at dusk, at fourteen past six exactly, and I have never once been able to wind it.
+> **Partner:** _(Teary-Eyed)_ …Evensong. Nobody's said it out loud but me. Not once, since.
 > **Hero:** Why is it still here? Everything else that goes quiet just… goes.
 > **Palkia:** It's the wrong shape for forgetting. I said.
 > **Dialga:** Because someone will not stop remembering it. _(looking at the Partner, and then away, as if it's rude to)_ A thing cannot finish leaving while it is held. Not by a Keeper. By a child on a beach, every evening, with a bell.
-> **Partner:** _(nothing)_
+> **Palkia:** _(measuring the fold with one claw)_ It didn't empty the way places empty, either. A street at a time, a name at a time. It went all at once. Everyone was home.
+> **Dialga:** At fourteen past six. The end of the evening song, when the last of them is in. _(a gear catches)_ Something knew exactly when to come.
+> **Partner:** _(the bell held tight)_ …I wasn't there. I was on my way home. When I got to the lane, there wasn't a lane.
 > **Dialga:** I can do one thing. Only one. Put the hour back in its room and wind it back. To the morning. The bakery opens. The tower plays at dusk. Nobody goes quiet.
 > **Partner:** Yes.
 > **Dialga:** You have not heard the rest.
 > **Partner:** Yes. Do it. Please.
 > **Palkia:** _(low, not a joke now)_ …Tell them the rest, clock.
 > **Dialga:** Everything that grew out of that hour grows again. Differently. You would be home that day. You would never have a reason to go to a well.
+> **Dialga:** _(to the hero, as if it is rude to)_ And nobody wishes, so nobody calls, so you never cross. You keep every memory you lost on the way here. You simply never meet.
+> **Partner:** _(turning to you)_ …You'd get them back. Everything you came here without.
 
 A beat. Dialga winds. Palkia opens its hands. Between them a **doorway of
-dusk light** opens, and through it is the Partner's town at thirteen minutes
-past six: rooftops, the lane, the blue step, and above them the Chimecho
+dusk light** opens, and through it is the Partner's town, Evensong, at
+thirteen minutes past six: rooftops, the lane, the blue step, and above them the Chimecho
 tower. **The tower begins to play the evening song.** It is the first time
 the player hears it (music: "Goodnight", EoS, quietly, as if diegetic; the
 same cue returns in Act 4 when the town comes back, doc 71). The bell in the
@@ -351,9 +359,11 @@ stops mid-phrase. The glow goes back to being two halves.
 
 > **Dialga:** …
 > **Palkia:** _(after a while)_ So. What do we do with it now?
-> **Dialga:** We hold it. Fourteen past six. Until someone comes back for it properly. _(a gear catches)_ …I am good at holding.
+> **Dialga:** We hold it. Together, for once: my hour in your room. Fourteen past six, kept, until someone comes back for it properly. _(a gear catches)_ …I am good at holding.
 > **Palkia:** You're good at shelves.
 > **Dialga:** It is the same thing.
+> **Palkia:** _(to the two of you)_ We stop pulling, so your square stops skipping. But we only kept the house. Whatever took its people still has them.
+> **Dialga:** Find where it keeps them. Then come back for your hour. On time, if you can manage it.
 
 The Partner walks past the hero to the stairs without a word. The hero
 follows. Fade on the stairwell. The square's stutter stops from this beat
@@ -394,6 +404,7 @@ still rings"). It has been helping Bronzong oil the clapper.
 The Partner holds the bell out. Chime takes it.
 
 > **Chime:** _(a soft chime)_ By morning. I promise. I'll count it back to you myself.
+> **Chime:** _(chime, chime)_ …You shouldn't hand things to me so easily. I mean… I'll be careful with it.
 > **Bronzong:** Rest. The bell will wait.
 
 *At night only* (Noctowl's rule from Act 2), one more line as the team goes
@@ -429,6 +440,8 @@ Nib drifts down from the post's roof. What Nib says first reads
 - **reported:** "Magnemite's got a file on us. It's a big file. I came anyway."
 
 > **Nib:** We've got it. Your bell. Sableye says don't tell you yet. _(beat)_ I'm telling you.
+> **Nib:** Chime wasn't fixing it. Chime was taking it to somebody. Somebody bad. We took it off Chime first.
+> **Partner:** _(Teary-Eyed)_ …No. Chime promised. By morning, it said. It said it would count it back to me itself.
 > **Zangoose:** _(holding the stack of slips up to the whole square)_ I'll give them all back. Every one. I promise.
 
 From this beat until Chime asks for it back in Act 4, **Zangoose keeps the
@@ -469,8 +482,11 @@ Sableye gives it back. The Partner holds it in both paws.
 > **Sableye:** Every job, we nicked it the night before. The buyer hasn't had a single thing off us since. Not one.
 > **Partner:** How did you know what it wanted?
 > **Sableye:** Same way the buyer did. The slips. Who's underground, whose house is empty, whose keepsake is on the shelf with nobody home. You hand Chime your slip, Chime knows. _(beat)_ Chime belongs to the buyer. Longer than we've been thieves.
+> **Hero:** The Soul Dew. Chime told Spinda to keep it on the café counter, where everyone could see it.
+> **Sableye:** And who d'you think it told about the counter? We just got there first. Every time.
 > **Partner:** Chime was KIND to us.
 > **Sableye:** Yeah. That's the bit that makes me want to bite something.
+> **Partner:** _(Teary-Eyed)_ It asked for the bell so nicely. I said no for ages. And then I just… handed it over.
 > **Sableye:** We're thieves. We're not monsters. There's a difference, and it's a really important one to us.
 
 *If `rascal-report` is `report`*, Magnemite is in the doorway: "BZZT. Stolen
@@ -501,8 +517,8 @@ mouth. A faint purple chain of light runs from Chime up into the dark (the
 mochi's binding; Pecharunt's canon Malignant Chain, as a glow, §14).
 
 > **Chime:** _(a soft chime)_ …One, two. You came as two. Good.
-> **Partner:** I've got it back. I want to know why.
-> **Chime:** _(chime)_ Sableye. Of course. I should have counted three behind me on the Steps. I'm usually so good at counting.
+> **Partner:** I trusted you with it. You were taking it to the buyer. I want to know why.
+> **Chime:** _(chime)_ …Yes. I was. I got it halfway up the Steps before Sableye took it off me. _(chime)_ And I was relieved. Isn't that awful? I was so relieved.
 > **Chime:** On the Northern Range you said I was the best roll-caller in the world. I was so happy I didn't ring once.
 
 (The line Chime quotes reads Chime's Act 2 guest runs, doc 68 §2.9. Act 2
@@ -515,8 +531,10 @@ quote; §14 item 16 names the two lines this scene expects.)
 > **Partner:** _(very still)_ …What tower.
 > **Chime:** _(chime, chime, chime)_ …You know what tower. You've been carrying a piece of it.
 > **Chime:** I kept the roll call there, too. Every evening I sang who was home. It asked me when they would all be home at once. I told it. I thought it wanted to listen to them.
-> **Partner:** _(nothing)_
+> **Chime:** _(Crying)_ Fourteen past six. The end of the evening song, when everyone is in. I told it. It came. And then there was nobody left to sing to.
+> **Partner:** _(Teary-Eyed)_ …Someone small was sitting on that step. Waiting for me. And you told it when.
 > **Chime:** I knew who you were the day you walked into the square. I was so kind to you. I meant all of it. That's the worst part, isn't it. I meant it.
+> **Chime:** _(Crying)_ I'm sorry. I have been sorry every single evening since. It doesn't ring. Sorry never rings. I've tried.
 > **Chime:** _(the chain tightens; the voice goes flat)_ It wants the bell. While somebody outside still remembers the town, the town isn't finished, and it can't have a thing that isn't finished. Give me the bell.
 
 Fight. Chime is a non-legendary boss (doc 68 §1.2) with its canon set:
@@ -529,6 +547,7 @@ above the bell, slowly, while it talks. It chimes the whole time.
 
 > **Chime:** I'm sorry. I'm sorry. It's so much quieter when I do what it says.
 > **Chime:** Zangoose has the slips? Good. Zangoose counts badly, but honestly.
+> **Chime:** _(to the Partner)_ The little one on the step. I'm sorriest for that. Wherever it takes me, I'll be sorry for that.
 > **Chime:** Tell everyone I'm sorry. Tell them by name. I can't. I don't have the list any more.
 
 Chime is gone. Bronzong's bell, untouched, rings once by itself in the
@@ -549,20 +568,30 @@ Chime comes back):
 ## §7 Movement 4: Where Forgotten Things Go
 
 **A3-4a, "Nib"** (E, **core**, key, the hideout, the morning after A3-3d;
-beat `act3.nib`). In the night, something reached for the stash: a
-graypatch bloomed in the hideout. Nib stayed to keep the labels straight.
-In the morning the town is standing outside the mill. The shelves are
-intact. Every label is legible. Nib is sitting on the top shelf.
+beat `act3.nib`). In the night, while Chime was being drawn up into the
+dark, something reached for the stash: a graypatch bloomed in the hideout.
+Nib stayed in it alone, reading every label out loud so none would go. In
+the morning the town is standing outside the mill. The shelves are intact.
+Every label is legible. Nib is sitting on the top shelf, and where a name
+should be over its head, there is nothing.
 
 The graypatch rules (doc 13 §12 rule 7): one comedy beat, then none.
 
 > **Sableye:** Hey. HEY. Little one. Get off the shelf, you're not stock.
 > **Nib** _(the nameplate reads ▯▯▯)_**:** …Hi.
-> **Sableye:** HEY. You. Hey you!
+> **Sableye:** HEY. You. Hey you! …Hey. Hang on. I've yelled its name a thousand times. Where's it gone?
 > **Zangoose:** Say your name for them. Go on. Your name. Sorry. Say it.
 > **▯▯▯:** It's… it's…
 > **▯▯▯:** _(looking along the shelves, at every label in its own handwriting)_ …I wrote everybody's down. So nobody would lose theirs.
 > **▯▯▯:** I never wrote mine.
+
+What happened, said by the ones it happened to (owner #5072 R54: "I'm
+confused in the story as to what is happening"):
+
+> **Zangoose:** _(very quietly)_ Sorry. It's like the old dear on Canal Street. I know it's ours. I KNOW I know it. It just isn't there.
+> **Sableye:** It couldn't get the stash. The kid wouldn't let it. So it took the one thing in here with no label on it.
+> **Hero:** It's the buyer. It took a name, the way it took Evensong.
+> **▯▯▯:** It's okay. I've still got everybody else's. Look. They're all still on the shelves.
 
 Silence. Music: none. The graypatch room tone (§11). The Partner sits down
 on the floor next to the shelf and does not say anything, which is the
@@ -578,7 +607,7 @@ the name until Act 4):
 - **Tag** (practical: "you label things")
 - **Hey You** (silly; Sableye: "…It's growing on me.")
 
-▯▯▯, trying it: "…[nickname]. Okay. I'll be that for a bit."
+▯▯▯, trying it: "…[nickname]. Okay. I'll be that for a bit. Till mine comes home."
 
 From here the nameplate shows the nickname with a small ▯ before it
 (`▯ Keepsake`), so the glyph never quite leaves (doc 13 §14 rule 4: the
@@ -726,8 +755,10 @@ safe").
 > **Darkrai:** Cresselia says a lot of things. Softly. In a voice for babies.
 > **Darkrai:** Yes. I give them nightmares. A place with bad dreams, nobody walks into. A place nobody walks into, everybody talks about. "Don't go near the crater." They say it every night, to their children. For years.
 > **Darkrai:** A feared place is a remembered place. Fear is the cheapest memory there is. I can afford it.
-> **Darkrai:** _(looking away)_ …There was a town in the hills, once. Nobody was afraid of it. A nice town. Nobody's afraid of it now, either. Nobody knows it was there.
-> **Partner:** _(the bell in their paw)_ …
+> **Darkrai:** _(looking away)_ …There was a town in the hills, once. Evensong. A tower of Chimecho sang it to bed every dusk. Nobody was afraid of it. A nice town.
+> **Darkrai:** I flew over it every night and never gave it one bad dream. Then one evening it went quiet, all at once, and now nobody knows it was there. _(a hiss)_ If they'd feared it, they'd still be saying its name.
+> **Partner:** _(the bell in their paw)_ …Evensong is my town.
+> **Darkrai:** _(a long silence)_ …Then say its name. Often. Out loud. You may be the only one left who can.
 > **Darkrai:** I don't keep places safe. I keep them talked about. It's ugly. It works.
 
 **Choice `darkrai-verdict`** (doc 13 §8):
@@ -735,11 +766,13 @@ safe").
 - "…It kept them here." (`concede`)
 
 Fight. Outro by verdict:
-- `condemn`: "Then find a better way. Quickly. I'll keep doing mine until you do."
+- `condemn`: "Then find a better way. Quickly, before there's another Evensong. I'll keep doing mine until you do."
 - `concede`: "Don't say that too loudly. It's worse when somebody agrees."
 
 Read in Act 4: Darkrai keeps the Chasm's gate dark or lit for the descent
-(doc 71). **Writes** `act3.darkrai`, `darkrai-verdict`.
+(doc 71), and names Evensong there on either side; the Partner remembers
+what he said when the lamps come on in Evensong (doc 71 A4-7c). **Writes**
+`act3.darkrai`, `darkrai-verdict`.
 
 **A3-5c, "A star, dreaming"** (E, trimmable, optional, The Nightmare, a
 side room on floor 6; nothing reads it). Jirachi does **not** wake (owner).
@@ -836,18 +869,31 @@ Reshiram (truth). The shipped `tao-embers` quest's truth-ember is here; if
 Deino's quest is done, Reshiram notices.
 
 > **Reshiram:** _Fwoooh._ You've come to ask what's true. Good. Most people come to ask what's nice.
-> **Reshiram:** Here is what's true. The mountain is going quiet. Whoever holds it will likely go quiet with it. That's small, and sharp, and true.
+> **Partner:** Alakazam wants to hold Vast Ice Mountain still, long enough to read the road to the map's edge off it. Charizard says it will cost him. Which of them is right?
+> **Reshiram:** Both of them. That is the trouble with true things. They don't take sides.
+> **Reshiram:** Here is what's true. The mountain's Refrain was taken, and it is forgetting itself. Whoever holds it in shape by memory will likely be forgotten along with it. That's small, and sharp, and true.
+> **Hero:** Forgotten… the way Nib's name was? The way Evensong was?
+> **Reshiram:** The same way. Not a name this time. All of him.
 > **Reshiram:** _(a correction, mostly to itself)_ "Likely." Not "certainly." I like to be exact. It's the only kindness I'm good at.
+> **Partner:** Then tell him not to. He'd listen to you. He won't listen to Charizard.
+> **Reshiram:** I won't tell him anything but what's true. Here is the rest of it: that road runs to wherever the quiet takes things. Everything that was taken is at the end of it.
+> **Partner:** _(Teary-Eyed)_ …Evensong. Nib's name. Chime.
 > **Reshiram:** Truth is a lamp, not a reason. It shows you the road. It doesn't walk it for you.
 
 Zekrom (ideals).
 
-> **Zekrom:** _Vrrrzzt._ You want to know if it's worth it. Let me tell you about worth. Some things are worth more than… no. Wait. Let me start again.
-> **Zekrom:** Some things you do because someone must. Even when they cost. Especially when… _Vrrzzt._ That's the whole speech. I've never once finished it. Someone always interrupts.
+> **Zekrom:** _Vrrrzzt._ You have come to ask if it's worth it. They all climb up here to ask me that.
+> **Partner:** Is it? Alakazam wants to hold Vast Ice Mountain still, long enough to read the road to the map's edge off it. Charizard says the mountain will take him with it.
+> **Zekrom:** Let me tell you about worth. Some things are worth more than… no. Wait. Let me start again.
+> **Zekrom:** Some things you do because someone must. Even when they cost. Especially when…
+> **Hero:** Even if it costs him everything?
+> **Zekrom:** _Vrrzzt._ You see? Someone always interrupts. I have never once finished that speech.
+> **Zekrom:** Yes. Even then. That road runs to wherever the quiet takes things. Everything that was taken is at the end of it.
+> **Partner:** _(Teary-Eyed)_ …Evensong. Nib's name. Chime.
 > **Zekrom:** _(quietly, for once)_ …The one who holds the mountain will know it was worth it. That's the only person who has to.
 
-Fight each (Testing). Outro, both: "Tell him what I said. He won't like it.
-Neither will the loud one."
+Fight each (Testing). Outro, both: "Go and tell Alakazam what I said, word
+for word. He won't like it. His loud friend will like it even less."
 
 **A3-7c, "Charizard goes"** (E, **core**, key, the Observatory, dawn; beat
 `act3.charizard-goes`). The second mirror's turn (doc 68 §1). Charizard has
@@ -908,10 +954,17 @@ his arms from the snow.
 > **Alakazam:** You're late. That's fine. I have been holding a mountain. It passes the time.
 > **Alakazam:** _(the map unrolls itself in the wind in front of him; the blank corner fills in, line by line, in his handwriting)_ Hm. There. That is the road. Under the mountain, along the edge of the world, and down. That is where every line I ever drew was going.
 > **Alakazam:** Eleven years I drew where the quiet spreads. I should have drawn where it went. _(a breath)_ I'll put that in the margin.
+> **Partner:** Alakazam… your arms. You're going gray. Like the places do.
+> **Alakazam:** I hold it by heart, / so as it forgets itself, / it forgets me too.
 > **Partner:** Let go of it. Let go of the mountain, we'll go down, it's only a mountain…
 > **Alakazam:** It is never only a mountain. Somebody lives on every one of them.
+> **Hero:** Then let us hold it with you.
+> **Alakazam:** You cannot. Not yet. / You do not know it by heart. / I have drawn it twice.
+> **Alakazam:** Tell Charizard he / was right. He will be so loud. / Tell him anyway.
 > **Alakazam:** _(opening his eyes; to Tyranitar)_ The spoons are in the blue tent. Not the good ones. You know which.
 > **Tyranitar:** Boss.
+> **Alakazam:** _(to Tyranitar)_ Thank you for staying. / You always stayed. Now go home. / Feed the birds for me.
+> **Tyranitar:** _(Teary-Eyed)_ Boss. Stay.
 > **Alakazam:** _(rolling the map; holding it out to the hero)_ Take it. And when you report, full sentences. You know how I feel about
 
 **He is Silenced mid-sentence.** The text box stops typing on "about" and
@@ -925,6 +978,16 @@ One second of total silence (the graypatch tone, then nothing at all).
 
 No answer. The mountain stands: his last hold set it. The hero picks up the
 map. Tyranitar picks up the spoon.
+
+> **Partner:** _(Crying)_ He was right there. He was RIGHT there…
+> **Hero:** _(the map in your paws)_ Giratina said the remembered are only elsewhere. …So we remember him. Every word. And we take his road.
+> **Tyranitar:** _(the spoon in one claw)_ …Time. Go.
+
+(Owner #5072 R58: the scene says what is happening as it happens. The
+narration names the gray as the mountain forgetting him with itself, the
+Partner sees it on his arms, Alakazam says it in a haiku, and after he is
+gone the hero says the word for it, Giratina's "elsewhere", and Tyranitar
+says the boss's own last line, which Alakazam never got to.)
 
 The walk down is not played. Cut to the **act card** (doc 68 §3.6) over a
 held, slow shot: **Tyranitar walking home alone** across the snowfield
@@ -1631,8 +1694,8 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 
 **A3-2a, the Hour Before (told over the `door-of-dusk` painting)**
 
-- `act3.offer.open.1`: The top of Temporal Tower, at dusk. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air.
-- `act3.offer.door.1`: Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is a town at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.
+- `act3.offer.open.1`: The top of Temporal Tower, at dusk, beside the empty shelf that would not stop rattling. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air.
+- `act3.offer.door.1`: Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is Evensong at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.
 - `act3.offer.door.2`: The tower begins to play the evening song. The bell in {{partner}}'s paw makes no sound.
 - `act3.offer.refusal.ask`: …
 - `act3.offer.refusal.ask-opt.well`: I'm staying.
@@ -1685,9 +1748,10 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 
 **A3-4a, Nib**
 
-- `act3.nib.open.1`: In the night, something reached for the stash. A graypatch bloomed in the hideout, and Nib stayed to keep the labels straight.
+- `act3.nib.open.1`: In the night, while Chime was being drawn up into the dark above the waystation bell, something reached for the stash behind the mill. A graypatch bloomed between the shelves. Nib stayed in it alone, reading every label out loud, so none of them would go.
+- `act3.nib.open.2`: In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf, and over its head, where a name should be, there is nothing at all.
 - `act3.nib.sit.1`: {{partner}} sits down on the floor next to the shelf, and says nothing, which is the right thing.
-- `act3.nib.after.1`: Team Rascal joins the town that afternoon, openly. The town takes turns guarding the stash.
+- `act3.nib.after.1`: Team Rascal joins the town that afternoon, openly. The town takes turns guarding the stash. Nobody can remember the little one's real name, however hard they try. Everybody tries.
 
 **Square chatter (§10.2, written around the doc's lines)**
 
@@ -1813,8 +1877,8 @@ lines NOT in the doc:
 - `keeper.kyurem.revisit.intro.1`: (ice cracking) …You. I know you. What was I…
 - `keeper.kyurem.revisit.challenge.1`: What was I…
 - `keeper.kyurem.revisit.outro.1`: I'm still keeping the wind off. Go on.
-- `act3.map.open.1`: The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Gray is creeping up his arms.
-- `act3.map.grey.1`: The words stop on "about". He goes gray from the feet up, and is gone. The map drops into the snow. The spoon drops beside it.
+- `act3.map.open.1`: The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up his arms. The mountain is forgetting itself, and it is forgetting him with it.
+- `act3.map.grey.1`: The words stop on "about". The gray reaches his face, and he is Silenced the way the places were: all at once. He is gone. The map drops into the snow. The spoon drops beside it.
 
 *§10.1, the epilogue*
 
@@ -1851,3 +1915,94 @@ lines NOT in the doc:
 - `square.townsfolk.pachirisu.5`: Mochi'd. Say it. Everybody's saying it. Did you hear? Everybody's saying it.
 
 The bound and freed lines of Corsola, the Wingull twin and Pachirisu, Jirachi's two sleeping lines (the stage direction "(asleep)" kept inline) and Pachirisu's "mochi'd" line (`square.townsfolk.pachirisu.4`) are the doc's, verbatim.
+
+## §20 The owner's dialogue pass (#5072 R53, R54, R56 to R58, R63; 2026-11-29)
+
+The owner's notes, quoted, and what changed for each. Voices are kept; every
+changed key changed in en, es and ja together. The scenes above carry the
+new lines in place; this section says why.
+
+- **R53, A3-2a "The Hour Before"** ("It would be nice if this dialogue made
+  more sense/advanced the plot better since its a long cutscene"). The
+  scene now says what it is about and moves the plot. After the quarrel,
+  the two Keepers tell the pair what they are fighting over (Dialga a
+  town's hour, Palkia its room, `offer.4b–4d`), which also explains the
+  square's skipping in A3-0a. Dialga names the town, **Evensong**, and the
+  Partner answers to the name in tears (`offer.8`, `8b`). Palkia and Dialga
+  say how it went: all at once, at 6:14, when everyone was home, so
+  "something knew exactly when to come" (`11b`, `11c`), which A3-3d pays
+  with Chime's roll call. The Partner says they were on the way home
+  (`11d`). The cost is said to the hero as well (`17b`): no wish, no
+  crossing, the hero keeps every memory and the two never meet, and the
+  Partner turns to the hero for it (`17c`, the well's question from A2-5d
+  asked the other way round). At the end the Keepers say what holding does
+  (the square stops skipping) and what is left (whatever took the people
+  still has them: find where, then come back for the hour, `26b`, `26c`),
+  which is Act 4's errand.
+- **R54, A3-4a "Nib"** ("I'm confused in the story as to what is
+  happening"). The narration ties the night to Chime's (`nib.open.1`) and
+  says the name is gone (`open.2`). Sableye cannot find a name he has yelled
+  a thousand times (`nib.3`), and a new block, `nib.taken.1–4`, says what
+  happened in the gang's words and the hero's: like the old dear on Canal
+  Street (A3-3b), the buyer could not have the stash so it took the one
+  thing there with no label, the way it took Evensong; and Nib, brave, says
+  it still has everybody else's. Nib tries the nickname on "Till mine comes
+  home" (`nib.8`), and the town tries, and fails, to remember (`after.1`).
+  The music was R20's (The Other Side, `story-score.config.ts`); nothing new
+  is cued. Portrait faces carry the rest (Teary-Eyed, Sad).
+- **R56, A3-5b "Darkrai"** ("the dialogue feels a little too vague, if its
+  relevant later in the story, it should be notable"). The town in the hills
+  is Evensong (`darkrai.first.intro.8`, `8b`); the Partner says it is theirs
+  (`9`), and Darkrai tells them to keep saying its name (`9b`); `condemn`'s
+  outro names it too. Paid off at A4-5a (each side of the verdict names
+  Evensong, `act4.mouth.*.evensong`) and at A4-7c (Darkrai on the hill road
+  as the lamps come on, and the Partner: "Darkrai said nobody knew it was
+  here. …Everybody knows now.", `act4.evensong.darkrai.1–2`).
+- **R57, A3-7b Reshiram (and Zekrom, the other door)** ("this dialogue is
+  vague and confusing. Would be nice if there was a little more back and
+  forth between characters"). The Partner asks Team Alakazam's question in
+  plain words; the dragon answers; the hero ties the cost to Nib's name and
+  Evensong (Reshiram) or interrupts the speech that is always interrupted
+  (Zekrom); and both say where the road goes: to wherever the quiet takes
+  things, so the Partner names what is at the end of it ("…Evensong. Nib's
+  name. Chime."). The shared outro names Alakazam and "his loud friend"
+  instead of "him" and "the loud one". Charizard's two lines in A3-7c still
+  read the pick word for word.
+- **R58, A3-7e "The map"** ("alakazam disappearing scene, should be more
+  emotional ... and make it more apparent what is happening"). Lines only;
+  the staging and music are R18's. Added: the narration says the mountain
+  is forgetting him with itself (`map.open.1`), the Partner sees the gray
+  (`3c`), Alakazam says it in a haiku (`3d`), the hero offers to hold it
+  with him and is told why not (`5b`, `5c`), a haiku for Charizard (`5d`),
+  his goodbye to Tyranitar (`7b`) and Tyranitar's "Boss. Stay." (`7c`).
+  The narration says he is Silenced "the way the places were" (`grey.1`);
+  after, the Partner breaks, the hero says Giratina's word for it, and
+  Tyranitar says the boss's "Time to go" in his own two words
+  (`after.2–4`). Alakazam's lines stay haiku (R33).
+- **R63, Chime's betrayal** ("Chimecho also doesn't seem remorseful for the
+  betrayal. Unless I misunderstood the plot. Wasn't there supposed to be a
+  betrayal?"). The betrayal is said on every scene that carries it. A3-2b:
+  a slip after the promise (`long-walk.9b`). A3-3a: Nib says Chime was
+  taking the bell to somebody, and the Partner will not believe it
+  (`empty-post.7b`, `7c`). A3-3b: the hero remembers Chime telling Spinda to
+  leave the Soul Dew on the counter (A2-2c, the heist), Sableye says who heard
+  about the counter, and the Partner says they handed the bell over
+  (`stash.16b`, `16c`, `18b`). A3-3d: the Partner names the betrayal,
+  Chime owns it ("Yes. I was."), says the hour it gave away (6:14, the hour
+  A3-2a holds), the Partner says who was on the step, and Chime apologizes
+  before the fight and after it (`chime.bell.intro.2`, `3`, `10b`, `10c`,
+  `11b`, `outro.2b`). Act 4: at the Lost and Found Chime apologizes at the
+  empty hook and the Partner counts it (doc 71 A4-5b), and at the post its
+  first words, with its list back, are the apology by name (doc 71 A4-7b).
+
+**Behavior (decided)**
+- The Partner's town is named **Evensong** in Act 3 (A3-2a first), the name
+  Act 4 already used. es: "Canto de Vísperas" (the scene ledger's
+  "Canto de vísperas", capitalized as a place); ja: 「ゆうべのうた」 (the
+  ledger's ゆうべの うた).
+- New keys are lettered after the line they follow (`offer.4b`), as R33 did;
+  new blocks get a name (`nib.taken`, `act4.mouth.*.evensong`).
+- Only changed and added keys were translated; the untouched lines of these
+  scenes are still English in es and ja, as before this pass.
+- No music cue changed and no new one is asked for.
+
