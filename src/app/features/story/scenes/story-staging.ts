@@ -257,16 +257,27 @@ export type BackdropPlaceable = Phaser.GameObjects.Image | Phaser.GameObjects.Sp
  */
 export const BACKDROP_UNDER_CAST_DEPTH = STORY_LIGHT_DEPTH + 10.55;
 
+/** A blank stage's frame (`overBlack`'s `blankStage`): a story painting's size, with nothing painted on it. */
+export const BLANK_STAGE_SIZE = { width: 320, height: 180 } as const;
+
 export interface HeldBlack {
     /** True when a painting is showing (`opts.backdrop` loaded); false on plain black. */
     readonly hasBackdrop: boolean;
+    /**
+     * True when `place` can pin something: over a painting, or over a plain
+     * black held as a blank stage (`opts.blankStage`, the crossing's
+     * remembered shapes, owner playtest 2026-11-29). Absent reads as
+     * `hasBackdrop`.
+     */
+    readonly canStage?: boolean;
     /**
      * Pin `obj` over the painting at `at` (painting pixels; the object's own
      * origin lands there), scaled with the painting times `opts.scale`, and
      * fade it in over `opts.inMs`. Above the painting, under the flares; the
      * held black owns it from here (fades it on `lift`, destroys it with the
      * rest). On plain black there is nothing to stand on: `obj` is destroyed
-     * and false comes back.
+     * and false comes back, unless the black is a blank stage
+     * (`opts.blankStage`), which pins in a 320 by 180 frame of its own.
      */
     place(obj: BackdropPlaceable, at: BackdropPoint, opts?: { scale?: number; inMs?: number; depth?: number }): Promise<boolean>;
     /**
@@ -311,7 +322,7 @@ export function wholePixelCoverScale(
 export async function overBlack(
     scene: Phaser.Scene,
     inMs = 600,
-    opts: { backdrop?: string } = {},
+    opts: { backdrop?: string; blankStage?: boolean } = {},
 ): Promise<HeldBlack> {
     const camera = scene.cameras.main;
     const sheet = (color: number, depth: number) =>
@@ -331,14 +342,19 @@ export async function overBlack(
         ? scene.add.image(camera.width / 2, camera.height / 2, opts.backdrop).setScrollFactor(0).setDepth(STORY_LIGHT_DEPTH + 10.5).setAlpha(0)
         : undefined;
     if (backdrop) backdrop.setScale(wholePixelCoverScale(camera, backdrop));
+    // A blank stage (`opts.blankStage`, no painting): the same 320 by 180
+    // frame a painting has, laid over the black, so a point on it means
+    // what it would on a painting.
+    const blankScale = wholePixelCoverScale(camera, BLANK_STAGE_SIZE);
+    const frame = backdrop ?? (opts.blankStage ? { ...BLANK_STAGE_SIZE, scaleX: blankScale, scaleY: blankScale, active: true } : undefined);
     const glows: Phaser.GameObjects.Rectangle[] = [];
     const placed: BackdropPlaceable[] = [];
     // Painting pixels to the screen-space position a scroll-factor-0 object
     // takes: the painting is centred on the camera and scaled by its own
     // scale, so a point keeps its place on the painting at any zoom.
     const toScreen = (at: BackdropPoint) => ({
-        x: camera.width / 2 + (at.x - (backdrop?.width ?? 0) / 2) * (backdrop?.scaleX ?? 1),
-        y: camera.height / 2 + (at.y - (backdrop?.height ?? 0) / 2) * (backdrop?.scaleY ?? 1),
+        x: camera.width / 2 + (at.x - (frame?.width ?? 0) / 2) * (frame?.scaleX ?? 1),
+        y: camera.height / 2 + (at.y - (frame?.height ?? 0) / 2) * (frame?.scaleY ?? 1),
     });
     const tween = (targets: object, props: object, duration: number) =>
         new Promise<void>(resolve => {
@@ -353,8 +369,9 @@ export async function overBlack(
     if (backdrop) await tween(backdrop, { alpha: 1 }, inMs);
     return {
         hasBackdrop: backdrop !== undefined,
+        canStage: frame !== undefined,
         place: async (obj, at, opts = {}) => {
-            if (!backdrop || !backdrop.active) {
+            if (!frame || !frame.active) {
                 obj.destroy();
                 return false;
             }
@@ -363,12 +380,12 @@ export async function overBlack(
                 .setDepth(STORY_LIGHT_DEPTH + 10.5 + (opts.depth ?? 0.1))
                 .setPosition(point.x, point.y)
                 .setAlpha(0);
-            obj.setScale(backdrop.scaleX * (opts.scale ?? 1));
+            obj.setScale(frame.scaleX * (opts.scale ?? 1));
             placed.push(obj);
             await tween(obj, { alpha: 1 }, opts.inMs ?? 400);
             return true;
         },
-        screenPoint: at => (backdrop?.active ? toScreen(at) : null),
+        screenPoint: at => (frame?.active ? toScreen(at) : null),
         moveTo: async (obj, at, ms, opts = {}) => {
             if (!placed.includes(obj) || !obj.active) return;
             const point = toScreen(at);

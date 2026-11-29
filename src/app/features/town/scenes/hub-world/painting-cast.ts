@@ -124,7 +124,7 @@ export class PaintingCast<K extends string> {
         opts: { still: boolean; animations: CutsceneAnimationDecl; inMs?: number },
     ): Promise<PaintingCast<K>> {
         const cast = new PaintingCast<K>(host, held, opts.still);
-        if (!held.hasBackdrop || !host.stage) return cast;
+        if (!(held.canStage ?? held.hasBackdrop) || !host.stage) return cast;
         await bounded(host.stage.ensureLoaded(opts.animations), BACKDROP_LOAD_TIMEOUT_MS);
         const entries = (Object.entries(roles) as [K, PaintingRole | undefined][]).filter((entry): entry is [K, PaintingRole] => entry[1] !== undefined);
         await Promise.all(entries.map(([id, role]) => cast.enter(id, role, opts.inMs)));
@@ -134,7 +134,7 @@ export class PaintingCast<K extends string> {
     /** Bring one more body on (Magnemite in the doorway, Chime late): its species must be in the scene's declaration. */
     async enter(id: K, role: PaintingRole, inMs?: number): Promise<StageActor | null> {
         const stage = this.host.stage;
-        if (!stage || !this.held.hasBackdrop) return null;
+        if (!stage || !(this.held.canStage ?? this.held.hasBackdrop)) return null;
         const actor = await stageInPainting({ stage, waypoint: this.host.waypoint }, this.held, role, inMs ?? (this.still ? 0 : 500));
         if (!actor) return null;
         this.actors.set(id, actor);

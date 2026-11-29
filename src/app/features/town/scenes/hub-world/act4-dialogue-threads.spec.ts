@@ -61,7 +61,7 @@ const BARE: Act4FestivalMemory = { savings: null, kecleonDinner: false, latias: 
 describe('Act 4 dialogue: the buyer is named, and where it is (R60)', () => {
     it('is named by Calyrex, after the crossing, with the Chasm at the end of the map', () => {
         const words = keeperSaid(CALYREX_FIRST.outroChoice?.replies['asked'] ?? []);
-        expect(words).toContain('the buyer has a name: Pecharunt');
+        expect(words).toContain('calls the buyer, who sends the purple mochi, is Pecharunt');
         expect(words).toContain('the Silent Chasm');
     });
 
@@ -143,9 +143,11 @@ describe('Act 4 dialogue: the sad parts take their time (R30)', () => {
         const outro = PECHARUNT_FIRST.outro as KeeperBeat[];
         const crying = outro.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.farewell.2b');
         expect(outro[crying + 1]).toEqual({ pause: 1500 });
-        const after = PECHARUNT_FIRST.after as KeeperBeat[];
-        const alone = after.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.bell.1b');
-        expect(after[alone + 1]).toEqual({ pause: 1500 });
+        // The bell and the Partner alone are the parting now (owner playtest 2026-11-29), with a longer quiet at its end.
+        const parting = PECHARUNT_FIRST.parting as KeeperBeat[];
+        const alone = parting.findIndex(entry => !isKeeperDirection(entry) && entry.key === 'story.act4.pecharunt.first.bell.1b');
+        expect(parting[alone + 1]).toEqual({ pause: 1500 });
+        expect(parting.at(-1)).toEqual({ pause: 2500 });
     });
 });
 

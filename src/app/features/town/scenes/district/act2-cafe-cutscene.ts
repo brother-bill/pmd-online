@@ -73,6 +73,11 @@ export const ACT2_CAFE_LINES = {
         spinda('story.act2.cafe.spinda.1', 'Joyous'),
         spinda('story.act2.cafe.spinda.2'),
         latias('story.act2.cafe.latias.1', 'Happy'),
+        // Owner playtest 2026-11-29: the hero's little dance, first seen (doc 71 §23).
+        // It comes back at the Kecleon dinner and the grief talk, and Calyrex says what it is.
+        narrator('story.act2.cafe.dance.0'),
+        partner('story.act2.cafe.dance.1', 'Surprised'),
+        hero('story.act2.cafe.dance.2'),
     ],
     ask: [
         latias('story.act2.cafe.latias.2'),

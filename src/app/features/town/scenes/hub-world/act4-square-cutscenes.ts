@@ -1,12 +1,13 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { BACKDROP_UNDER_CAST_DEPTH, castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { quietOnCancel } from '../../../../core/scenes/base/scene-load-cancelled';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
@@ -15,6 +16,7 @@ import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../dungeon/scenes/keeper-memory';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';
@@ -115,6 +117,10 @@ export const ACT4_SQUARE_CAST = {
     // Someone small (doc 71 §17 Q1): a Togepi then, a Togekiss now.
     togekiss: { species: 'Togekiss', dexNo: 468, name: 'Someone small' },
     hooh: { species: 'Ho-Oh', dexNo: 250 },
+    // Owner playtest 2026-11-29 (doc 71 §23): the shadow on the hill at A4-1c,
+    // and Uxie's voice at the well at A4-6c, saying why the hero came back.
+    pecharunt: { species: 'Pecharunt', dexNo: 1025 },
+    uxie: { species: 'Uxie', dexNo: 480 },
 } as const satisfies Record<string, SceneCastMember>;
 
 export const ACT4_SQUARE_DEX_NOS = [...new Set(Object.values(ACT4_SQUARE_CAST).map(member => member.dexNo))];
@@ -151,6 +157,7 @@ const slurpuff = sceneLine('slurpuff');
 const togekiss = sceneLine('togekiss');
 const persian = sceneLine('persian');
 const hooh = sceneLine('hooh');
+const uxie = sceneLine('uxie');
 const everyone = sceneLine('everyone');
 
 export const ACT4_SQUARE_LINES = {
@@ -220,6 +227,16 @@ export const ACT4_SQUARE_LINES = {
             partner('story.act4.hold-it.7', 'Happy'),
             partner('story.act4.hold-it.8'),
         ],
+        // Pecharunt, before the Chasm (doc 71 §23): a round shadow at the
+        // edge of the lamplight, watching the bell, and a giggle.
+        shadow: [
+            narrator('story.act4.hold-it.shadow.0'),
+            narrator('story.act4.hold-it.shadow.1'),
+            partner('story.act4.hold-it.shadow.2', 'Surprised'),
+            narrator('story.act4.hold-it.shadow.3'),
+            hero('story.act4.hold-it.shadow.4'),
+            partner('story.act4.hold-it.shadow.5', 'Determined'),
+        ],
     },
     // A4-2a
     lastlight: {
@@ -237,6 +254,11 @@ export const ACT4_SQUARE_LINES = {
             // R60: who the three answer to, and what the player does next.
             kirlia('story.act4.lastlight.8', 'Worried'),
             kirlia('story.act4.lastlight.9'),
+            // The mochi in plain words (doc 71 §23), and the hero's wrong guess, corrected.
+            kirlia('story.act4.lastlight.9b', 'Sad'),
+            kirlia('story.act4.lastlight.9c'),
+            hero('story.act4.lastlight.9d'),
+            kirlia('story.act4.lastlight.9e', 'Worried'),
             partner('story.act4.lastlight.10', 'Sad'),
             kirlia('story.act4.lastlight.11'),
             kirlia('story.act4.lastlight.12'),
@@ -330,6 +352,22 @@ export const ACT4_SQUARE_LINES = {
             narrator('story.act4.return.narration.2'),
             narrator('story.act4.return.narration.3'),
             narrator('story.act4.return.narration.4'),
+        ],
+        // The reunion's cause, said (doc 71 §23): Uxie's second rule, and why
+        // it was held back; then the hero's side of it, the moment and the cost.
+        why: [
+            narrator('story.act4.return.why.0'),
+            uxie('story.act4.return.why.1'),
+            uxie('story.act4.return.why.2', 'Sad'),
+            partner('story.act4.return.why.3', 'Teary-Eyed'),
+        ],
+        across: [
+            narrator('story.act4.return.across.1'),
+            narrator('story.act4.return.across.2'),
+            narrator('story.act4.return.across.3'),
+            narrator('story.act4.return.across.4'),
+            narrator('story.act4.return.across.5'),
+            narrator('story.act4.return.across.6'),
         ],
         bell: [narrator('story.act4.return.bell.1')],
         hill: [narrator('story.act4.return.hill.1'), narrator('story.act4.return.hill.2')],
@@ -729,13 +767,21 @@ export const HOLD_IT_MARKS = {
     hero: { x: -12, y: 0 },
     partner: { x: 12, y: 0 },
     camera: { x: 0, y: 28 },
+    /** Pecharunt's shadow, down the hill at the edge of the lamplight, in frame below the pair. */
+    shadow: { x: 60, y: 46 },
 } as const satisfies Record<string, StagePoint>;
+
+/** The shadow on the hill: Pecharunt's own sprite, filled with the night's darkest violet (a shape, no face). */
+export const HOLD_IT_SHADOW_INK = 0x1c1024;
+/** Its fade in and out (ms; a cut under Reduce motion), and how much of it shows (a shape half lost in the dark). */
+export const HOLD_IT_SHADOW = { inMs: 900, outMs: 700, alpha: 0.85 } as const;
 
 /** What A4-1c asks of its cast (`CutsceneStage.ensureLoaded`): nobody walks; the pair sit and the Partner turns (Idle). */
 export function act4HoldItAnimations(script: StoryScript): CutsceneAnimationDecl {
     return declareAnimations([
         { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
         { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: ACT4_SQUARE_CAST.pecharunt.species, animations: SPRITE_STILL_ANIMATIONS },
     ]);
 }
 
@@ -795,6 +841,38 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
             ),
         );
         if (partner) await director.emote(partner.sprite, '♪', 700);
+        // Pecharunt, before the Chasm (doc 71 §23): a round shape in the dark
+        // down the hill, watching the bell; the giggle; the Partner turns to
+        // it with a "!" and it is gone.
+        const still = ctx.reducedMotion();
+        const shadowAt = mark('shadow');
+        const lurker = await stage.spawn(ACT4_SQUARE_CAST.pecharunt.species, shadowAt, { facing: 'up-left', depth: 39 });
+        // Through the base tint, so the square's lighting keeps it a shape (it re-tints actors every frame).
+        if (lurker) setPokemonBaseTint(lurker.sprite, HOLD_IT_SHADOW_INK, Phaser.TintModes.FILL);
+        lurker?.sprite.setAlpha(0);
+        lurker?.shadow.setVisible(false);
+        const fadeShadow = (alpha: number, ms: number): void => {
+            if (!lurker) return;
+            if (still || ms <= 0) lurker.sprite.setAlpha(alpha);
+            else ctx.scene.tweens.add({ targets: lurker.sprite, alpha, duration: ms });
+        };
+        await ctx.say(
+            cueLines(say(L.shadow), {
+                0: () => fadeShadow(HOLD_IT_SHADOW.alpha, HOLD_IT_SHADOW.inMs),
+                // "Did you hear that?": the Partner turns down the hill.
+                2: () => {
+                    if (partner) {
+                        partner.faceToward(shadowAt);
+                        void director.emote(partner.sprite, '!', 700);
+                    }
+                },
+                // "there is nothing there"
+                3: () => fadeShadow(0, HOLD_IT_SHADOW.outMs),
+                5: () => {
+                    if (partner && hero) partner.faceToward(hero.position);
+                },
+            }),
+        );
         await director.wait(600);
         await fadeCameraOut(camera, 900, CAMERA_FADE_EVENTS);
         faded = true;
@@ -1306,6 +1384,26 @@ export const RETURN_HILL_STAGING = {
     scale: 0.8,
 } as const;
 
+/**
+ * A4-6c's other side (owner 2026-11-29, "how the hero player reunites with
+ * their partner"): the hero's kitchen, never painted, held as a blank stage
+ * (`overBlack`'s `blankStage`, 320 by 180). The hero stands in it as a
+ * silhouette of their own shape, lit by the lamp (`silhouetteGlow`, the same
+ * gold as Calyrex's crossing), turns at the pull, puts the lamp out, and
+ * walks off into the dark (`away`), fading as they go.
+ */
+export const RETURN_KITCHEN_STAGING = {
+    hero: { at: { x: 150, y: 112 }, facing: 'left' },
+    lamp: { x: 132, y: 104 },
+    away: { x: 262, y: 70 },
+    scale: 1,
+} as const;
+
+/** What the kitchen loads: the hero stands, turns, and walks away. */
+export function returnKitchenAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([{ species: script.cast.hero.species, walks: true }]);
+}
+
 /** What A4-6c's hill loads (declared in the scene): the pair sit, turn and hop; the Partner leans in (a short walk). */
 export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl {
     return paintingAnimations([{ species: script.cast.hero.species }, { species: script.cast.partner.species, walks: true }]);
@@ -1334,6 +1432,13 @@ export async function playReturn(
         await ctx.say(say(L.open));
         await ctx.say(say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]));
         await ctx.say(say(L.narration));
+        // Why the hero can come back, said at last (doc 71 §23): Uxie's
+        // second rule, and why Uxie held it back.
+        await ctx.say(say(L.why));
+        // The hero's side, on a blank stage (never painted, never named):
+        // their own shape in the lamplight, the pull, the bell ringing once,
+        // what it costs, the lamp put out, and the walk back into the dark.
+        await playAcross(ctx, still);
         // The bell is heard before the sprite (doc 13 §9).
         ctx.playSfx(BELL_RING_SFX);
         // The score's cue: A Wish for Peace over the well's voices' track (`story-score.config.ts`).
@@ -1365,6 +1470,52 @@ export async function playReturn(
         light.destroy();
         ctx.restoreTheme();
         ctx.restoreCamera();
+    }
+}
+
+/** A4-6c's kitchen (`RETURN_KITCHEN_STAGING`): the `across` lines, with the hero's silhouette in them. */
+async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void> {
+    const say = linesFor(ctx);
+    const L = ACT4_SQUARE_LINES.return;
+    const K = RETURN_KITCHEN_STAGING;
+    const kitchen = await overBlack(ctx.scene, still ? 0 : 700, { blankStage: true });
+    let cast: PaintingCast<'hero'> | null = null;
+    let lamp: Phaser.GameObjects.Graphics | null = null;
+    const fade = (target: Phaser.GameObjects.Graphics | null, alpha: number, ms: number): void => {
+        if (!target?.active) return;
+        if (still || !ctx.scene.tweens) target.setAlpha(alpha);
+        else ctx.scene.tweens.add({ targets: target, alpha, duration: ms });
+    };
+    try {
+        if (ctx.scene.add) {
+            lamp = silhouetteGlow(ctx.scene, kitchen, K.lamp, 'lamp', BACKDROP_UNDER_CAST_DEPTH, K.scale);
+            fade(lamp, 1, 800);
+        }
+        const hero = { species: ctx.script.cast.hero.species, ...K.hero, scale: K.scale };
+        cast = await PaintingCast.stand(ctx, kitchen, { hero }, { still, animations: returnKitchenAnimations(ctx.script) });
+        // A shape, no face: the same ink as the crossing's remembered figures.
+        const shape = cast.actor('hero')?.sprite;
+        if (shape) setPokemonBaseTint(shape, SILHOUETTE_LOOK.ink, Phaser.TintModes.FILL);
+        const c = cast;
+        await ctx.say(
+            cueLines(say(L.across), {
+                // "a pull, like a paw on your sleeve": the hero turns to it.
+                0: () => c.face('hero', 'right'),
+                // The bell rings by itself.
+                1: () => void c.emote('hero', '♪'),
+                // "You stand in the kitchen for a long time": back to the lamp.
+                3: () => c.face('hero', 'left'),
+                // "Then you turn off the lamp."
+                4: () => fade(lamp, 0, 1200),
+                // "And you go back across the dark": away, fading as they go.
+                5: () => void c.move('hero', K.away, 'up-right', { ms: 2600, alpha: 0 }),
+            }),
+        );
+        await kitchen.lift(still ? 0 : 900);
+    } finally {
+        cast?.dismiss();
+        lamp?.destroy();
+        kitchen.destroy();
     }
 }
 

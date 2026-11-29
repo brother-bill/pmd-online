@@ -26,12 +26,18 @@ import type { Direction8 } from '../../types/grid';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
-/** Semantic tint changes compose with the outdoor grade; unregistered scenes stay inert. */
-export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number): void {
+/**
+ * Semantic tint changes compose with the outdoor grade; unregistered scenes stay inert.
+ * `mode` (a `Phaser.TintModes` value) sets the tint mode with it, so a filled
+ * shape (a silhouette, a body turning to light) survives the town's lighting,
+ * which re-applies each actor's base tint and mode every frame.
+ */
+export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number, mode?: number): void {
     // The inert bridge deliberately does not mutate sprites. Apply the semantic
     // tint first so dungeon callers retain their ordinary setTint behaviour.
     sprite.setTint(tint);
-    outdoorTints.get(sprite)?.setBaseTint(tint);
+    if (mode !== undefined) sprite.setTintMode(mode);
+    outdoorTints.get(sprite)?.setBaseTint(tint, mode);
 }
 
 export interface IDungeonAnimationDriver {

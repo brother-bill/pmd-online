@@ -42,6 +42,13 @@ export function missionResultLabel(mission: Mission): string {
 export interface ExpeditionResultsData {
     dungeonName: string;
     outcome: 'clear' | 'collapse' | 'sos';
+    /**
+     * A story clear's own heading and subheading (i18n keys), in place of
+     * "Dungeon cleared!" (owner playtest 2026-11-29: the Act 4 farewell is
+     * not a "Dungeon cleared!" moment). A clear only.
+     */
+    headingKey?: string;
+    subheadingKey?: string;
     firstClear: boolean;
     moneyEarned: number;
     rpEarned: number;
@@ -378,6 +385,7 @@ export class ExpeditionResultsDialogComponent {
     protected get heading(): string {
         switch (this.data.outcome) {
             case 'clear':
+                if (this.data.headingKey) return this.t(this.data.headingKey);
                 return this.data.firstClear ? 'Dungeon cleared! ✨' : 'Dungeon cleared!';
             case 'sos':
                 return 'SOS sent!';
@@ -389,6 +397,7 @@ export class ExpeditionResultsDialogComponent {
     protected get subheading(): string {
         switch (this.data.outcome) {
             case 'clear':
+                if (this.data.subheadingKey) return this.t(this.data.subheadingKey, { dungeon: this.data.dungeonName });
                 return `${this.data.dungeonName} — expedition results`;
             case 'sos':
                 return `${this.data.dungeonName} — waiting for another team's rescue`;
