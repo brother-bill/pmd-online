@@ -1071,9 +1071,13 @@ export class Home3dScene {
         return this.stage.frameCount();
     }
 
-    /** The room as drawn now, copied (`ThreeStage.snapshot`), for a Decorate swap's held picture. */
-    snapshot(): HTMLCanvasElement | null {
-        return this.stage.snapshot();
+    /**
+     * One more draw of the room as it stands, through its own `render` (no
+     * `draw` step, no frame counted): a Decorate swap copies the picture in
+     * the same task (`View3dHandoverService.registerView`).
+     */
+    redraw(): void {
+        if (!this.disposed) this.render(0);
     }
 
     /** The GPU behind the stage, for Auto's first guess. */

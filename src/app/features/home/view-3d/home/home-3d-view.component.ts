@@ -23,7 +23,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
-import { View3dHandoverService, canvasClientRect, nextFrameDrawn } from '../../services/view-3d-handover.service';
+import { View3dHandoverService, reportNextFrame } from '../../services/view-3d-handover.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
@@ -609,10 +609,7 @@ export class Home3dViewComponent {
             uninstallProbe = this.installProbe();
             // Its picture, for a Decorate swap to hold while the next view
             // builds (`View3dHandoverService`): rendered and read on demand.
-            unregisterPicture = this.handover.registerView({
-                snapshot: () => this.scene?.snapshot() ?? null,
-                rect: () => canvasClientRect(canvas),
-            });
+            unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
             // The surface took focus first so its name was read; the room
             // is where a keyboard player starts from — its keys are the
             // editor's, and they work from here.
@@ -1323,11 +1320,9 @@ export class Home3dViewComponent {
      * surface: walk mode's host, or the docked editor's.
      */
     private async reportFirstFrame(mounted: Home3dScene): Promise<void> {
-        const live = (): boolean => !this.destroyed && this.scene === mounted;
+        const host = { reportDrawn: () => (this.walk() ? this.walkHost : this.overlay).reportDrawn() };
         const ready = mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
-        if (!(await nextFrameDrawn(ready, () => mounted.frameCount(), live, HOME_3D_WALK.firstFrameSettleMs))) return;
-        if (this.walk()) this.walkHost.reportDrawn();
-        else this.overlay.reportDrawn();
+        await reportNextFrame(host, ready, mounted, () => !this.destroyed && this.scene === mounted, HOME_3D_WALK.firstFrameSettleMs);
     }
 
     /**

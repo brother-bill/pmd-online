@@ -11,6 +11,7 @@ import type { View3dFailure } from './view-3d-fallback';
 import {
     VIEW_3D_HANDOVER_FRAMES,
     View3dHandoverService,
+    reportNextFrame,
     type View3dHandoverHost,
 } from './view-3d-handover.service';
 
@@ -51,6 +52,28 @@ function host(open = true): View3dHandoverHost & { draw(): void; fail: ReturnTyp
     return { isOpen: () => open, whenDrawn: () => whenDrawn, draw: () => drawn(), fail: vi.fn<(reason: View3dFailure) => void>() };
 }
 
+/**
+ * A mounted 3D view's canvas as `registerView` reads it: laid out at `rect`
+ * (jsdom lays nothing out), and readable through a 2D copy unless
+ * `readable` is false (jsdom has no 2D context of its own). `redraw` logs
+ * the draw the copy must follow in the same task.
+ */
+function viewCanvas(rect: { left: number; top: number; width: number; height: number } | null, readable = true): {
+    canvas: HTMLCanvasElement; redraw: ReturnType<typeof vi.fn>; drawImage: ReturnType<typeof vi.fn>;
+} {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 200;
+    const box = rect ?? { left: 0, top: 0, width: 0, height: 0 };
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top, toJSON: () => box } as DOMRect);
+    const drawImage = vi.fn();
+    const redraw = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        (() => (readable ? { drawImage } : null)) as unknown as HTMLCanvasElement['getContext'],
+    );
+    return { canvas, redraw, drawImage };
+}
+
 describe('View3dHandoverService', () => {
     let game: FakeGame;
     let curtain: ReturnType<typeof signal<LoadingCurtain | null>>;
@@ -84,16 +107,25 @@ describe('View3dHandoverService', () => {
         service.cancel();
         setReducedMotionOverride(undefined);
         vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     it('holds the outgoing view\'s picture, Phaser\'s canvas hidden, until the incoming 3D view has drawn', async () => {
-        const picture = document.createElement('canvas');
-        service.registerView({ snapshot: () => picture, rect: () => ({ left: 10, top: 20, width: 300, height: 200 }) });
+        const view = viewCanvas({ left: 10, top: 20, width: 300, height: 200 });
+        service.registerView(view.canvas, view.redraw);
         const incoming = host();
         service.addHost(incoming);
 
         service.begin();
-        expect(service.hold()).toMatchObject({ frame: picture, rect: { left: 10, top: 20, width: 300, height: 200 }, phase: 'holding' });
+        expect(service.hold()).toMatchObject({ rect: { left: 10, top: 20, width: 300, height: 200 }, phase: 'holding' });
+        // The picture is drawn once more and copied in the same task: a WebGL
+        // canvas read after its frame was composited is black.
+        const frame = service.hold()?.frame;
+        expect(frame).toBeInstanceOf(HTMLCanvasElement);
+        expect([frame?.width, frame?.height]).toEqual([300, 200]);
+        expect(view.redraw).toHaveBeenCalledTimes(1);
+        expect(view.drawImage).toHaveBeenCalledWith(view.canvas, 0, 0, 300, 200);
+        expect(view.redraw.mock.invocationCallOrder[0]).toBeLessThan(view.drawImage.mock.invocationCallOrder[0]);
         expect(service.holding()).toBe(true);
         expect(game.canvas.style.visibility, 'no 2D frame while the picture is held').toBe('hidden');
         // The scene still steps (the editor and the walker live in it), with no renderer.
@@ -188,12 +220,14 @@ describe('View3dHandoverService', () => {
     });
 
     it('keeps one hold through a second begin, and its picture through a hold taken again while lifting', async () => {
-        const first = document.createElement('canvas');
-        const unregister = service.registerView({ snapshot: () => first, rect: () => null });
+        const view = viewCanvas(null);
+        const unregister = service.registerView(view.canvas, view.redraw);
         const incoming = host();
         service.addHost(incoming);
         service.begin();
         const id = service.hold()?.id;
+        const first = service.hold()?.frame;
+        expect(first).toBeInstanceOf(HTMLCanvasElement);
         service.begin();
         expect(service.hold()?.id, 'a hold already up stays up').toBe(id);
 
@@ -202,11 +236,13 @@ describe('View3dHandoverService', () => {
         expect(service.hold()?.phase).toBe('lifting');
         unregister();
         service.begin();
-        expect(service.hold()).toMatchObject({ phase: 'holding', frame: first });
+        expect(service.hold()?.phase).toBe('holding');
+        expect(service.hold()?.frame, 'the picture held before, with no view left to read').toBe(first);
     });
 
     it('holds a plain black box under the indicator when the picture cannot be read', () => {
-        service.registerView({ snapshot: () => null, rect: () => null });
+        const view = viewCanvas(null, false);
+        service.registerView(view.canvas, view.redraw);
         service.begin();
         expect(service.hold()).toMatchObject({ frame: null, rect: null, phase: 'holding' });
     });
@@ -219,5 +255,38 @@ describe('View3dHandoverService', () => {
         expect(game.loop.callback).toBe(own);
         game.events.emit({});
         expect(game.canvas.style.visibility).toBe('');
+    });
+});
+
+describe('reportNextFrame (a 3D view\'s first frame worth showing)', () => {
+    it('reports once `ready` has settled and one more frame has been drawn after it', async () => {
+        let frames = 0;
+        let settle!: () => void;
+        const ready = new Promise<void>(resolve => { settle = resolve; });
+        const reportDrawn = vi.fn();
+        const done = reportNextFrame({ reportDrawn }, ready, { frameCount: () => frames }, () => true);
+        frames = 5;
+        await new Promise(resolve => setTimeout(resolve, 40));
+        expect(reportDrawn, 'frames drawn before `ready` do not count').not.toHaveBeenCalled();
+        settle();
+        await new Promise(resolve => setTimeout(resolve, 40));
+        expect(reportDrawn, 'no frame drawn since `ready`').not.toHaveBeenCalled();
+        frames = 6;
+        await done;
+        expect(reportDrawn).toHaveBeenCalledTimes(1);
+    });
+
+    it('never reports for a view that went first, and gives up waiting on a frame after `maxMs`', async () => {
+        const gone = vi.fn();
+        let live = true;
+        const waiting = reportNextFrame({ reportDrawn: gone }, Promise.resolve(), { frameCount: () => 0 }, () => live);
+        await new Promise(resolve => setTimeout(resolve, 40));
+        live = false;
+        await waiting;
+        expect(gone).not.toHaveBeenCalled();
+
+        const late = vi.fn();
+        await reportNextFrame({ reportDrawn: late }, Promise.reject(new Error('art failed')), { frameCount: () => 0 }, () => true, 30);
+        expect(late, 'a failed `ready` and no frame still report once the time is up').toHaveBeenCalledTimes(1);
     });
 });

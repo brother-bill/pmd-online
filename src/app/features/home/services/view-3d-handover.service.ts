@@ -4,17 +4,18 @@ import { SceneLoadingService } from '../../../core/services/scene/scene-loading.
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { renderAndCopy } from '../../../shared/lib/rendering/canvas-snapshot';
 import { PhaserLoopPark, type SimulableGame } from '../../../shared/lib/rendering/phaser-park';
 import { HOME_3D_WALK } from '../config/home-3d-walk.config';
 import type { View3dFailure } from './view-3d-fallback';
 
 /**
  * A 3D view on screen, as the handover reads it: the picture it is drawing,
- * rendered and copied in the same task (`copyCanvasPicture`), and where its
- * canvas stands in client px. The room's and the camp's views register one
- * while they are mounted (`registerView`).
+ * rendered and copied in the same task (`renderAndCopy`), and where its
+ * canvas stands in client px. The room's and the camp's views register their
+ * canvas while they are mounted (`registerView`).
  */
-export interface View3dHandoverView {
+interface View3dHandoverView {
     snapshot(): HTMLCanvasElement | null;
     rect(): View3dHoldRect | null;
 }
@@ -134,8 +135,14 @@ export class View3dHandoverService {
         if (!this.hosts.includes(host)) this.hosts.push(host);
     }
 
-    /** A mounted 3D view's picture; the returned call takes it back. */
-    registerView(view: View3dHandoverView): () => void {
+    /**
+     * A mounted 3D view: its canvas (where the held picture is drawn) and a
+     * `redraw` of its scene as it stands. A WebGL canvas can only be read in
+     * the task that drew it, so the picture is redrawn and copied together,
+     * on demand (`renderAndCopy`). The returned call takes it back.
+     */
+    registerView(canvas: HTMLCanvasElement, redraw: () => void): () => void {
+        const view: View3dHandoverView = { snapshot: () => renderAndCopy(redraw, canvas), rect: () => canvasClientRect(canvas) };
         this.views.push(view);
         return () => {
             const at = this.views.indexOf(view);
@@ -269,7 +276,7 @@ export class View3dHandoverService {
 }
 
 /** A 3D view's canvas box in client px (`View3dHandoverView.rect`), or null before it is laid out. */
-export function canvasClientRect(canvas: HTMLCanvasElement): View3dHoldRect | null {
+function canvasClientRect(canvas: HTMLCanvasElement): View3dHoldRect | null {
     const rect = canvas.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null;
 }
@@ -279,21 +286,27 @@ export const HANDOVER_SETTLE_FRAMES = 2;
 
 /**
  * A 3D view's first frame worth showing: once `ready` has settled, one more
- * frame drawn (`frameCount` moved on), or `maxMs` gone without one. Resolves
- * true then, and false as soon as `live` says the view went first. The room's
- * view and the camp's call it before `FullViewHost.reportDrawn`, which the
- * door's curtain and a Decorate swap's held picture wait for. It lives here,
- * in the main chunk, rather than in either view's lazy chunk.
+ * frame drawn (`view.frameCount` moved on), or `maxMs` gone without one. Then
+ * `host.reportDrawn()` (`FullViewHost`), which the door's curtain and a
+ * Decorate swap's held picture wait for, unless `live` says the view went
+ * first. The room's view and the camp's both report through it; it lives
+ * here, in the main chunk, rather than in either view's lazy chunk.
  */
-export async function nextFrameDrawn(ready: Promise<unknown>, frameCount: () => number, live: () => boolean, maxMs = Infinity): Promise<boolean> {
+export async function reportNextFrame(
+    host: { reportDrawn(): void },
+    ready: Promise<unknown>,
+    view: { frameCount(): number },
+    live: () => boolean,
+    maxMs = Infinity,
+): Promise<void> {
     await ready.then(() => undefined, () => undefined);
-    const from = frameCount();
+    const from = view.frameCount();
     const started = performance.now();
-    while (frameCount() <= from && performance.now() - started < maxMs) {
-        if (!live()) return false;
+    while (view.frameCount() <= from && performance.now() - started < maxMs) {
+        if (!live()) return;
         await afterFrames(1);
     }
-    return live();
+    if (live()) host.reportDrawn();
 }
 
 /** True when `promise` settled within `ms`, false when the time ran out first. */

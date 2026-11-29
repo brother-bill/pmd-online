@@ -74,7 +74,6 @@ import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
 import { camp3dGroundAt } from './camp-3d-walk-pick';
-import { renderAndCopy } from '../../../../shared/lib/rendering/canvas-snapshot';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -755,16 +754,12 @@ export class Camp3dScene {
     }
 
     /**
-     * The camp as drawn now, rendered once more through the frame's own
-     * grade and chain (no step, no frame counted) and copied in the same
-     * task (`copyCanvasPicture`), for a Decorate swap's held picture.
+     * One draw of the camp as it stands: this view's grade, then the post
+     * chain or a plain render. Each frame ends in it; a Decorate swap calls
+     * it once more (no step, no frame counted) to copy the picture in the
+     * same task (`View3dHandoverService.registerView`).
      */
-    snapshot(): HTMLCanvasElement | null {
-        return this.disposed ? null : renderAndCopy(() => this.paint(0), this.renderer.domElement);
-    }
-
-    /** One draw of the scene as it stands: this view's grade, then the post chain or a plain render. */
-    private paint(dt: number): void {
+    redraw(dt = 0): void {
         // The grade is one uniform per page: this view's, for this draw.
         this.look.rig.applyGrade(this.renderer);
         if (this.post && this.postActive) this.post.render(dt);
@@ -1667,7 +1662,7 @@ export class Camp3dScene {
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
-        this.paint(dt);
+        this.redraw(dt);
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();

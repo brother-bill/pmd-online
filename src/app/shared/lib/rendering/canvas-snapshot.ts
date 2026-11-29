@@ -7,7 +7,7 @@
  * only be read in the same task that drew it: once the frame is composited
  * its drawing buffer is cleared, and a later copy is black (measured in
  * Chromium, 2026-11-29). So the caller renders a frame first and copies at
- * once: `ThreeStage.snapshot` and `Camp3dScene.snapshot` do exactly that.
+ * once (`renderAndCopy`).
  *
  * `maxPixels` bounds the copy's size: it is shown dimmed under a loading
  * indicator for a second or two (`View3dHandoverService`), so a 4K canvas
@@ -34,7 +34,7 @@ export function copyCanvasPicture(source: HTMLCanvasElement, maxPixels = 2_000_0
 /**
  * `render` a frame onto `canvas`, then copy it in the same task
  * (`copyCanvasPicture` says why it must be): a 3D view's picture for a
- * Decorate swap to hold (`ThreeStage.snapshot`, `Camp3dScene.snapshot`).
+ * Decorate swap to hold (`View3dHandoverService.registerView`).
  * Null when the render throws or the copy cannot be read.
  */
 export function renderAndCopy(render: () => void, canvas: HTMLCanvasElement): HTMLCanvasElement | null {

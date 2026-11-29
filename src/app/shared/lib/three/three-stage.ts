@@ -2,7 +2,6 @@ import * as THREE from 'three';
 
 import { readGpuRenderer } from '../graphics/graphics-settings';
 import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
-import { renderAndCopy } from '../rendering/canvas-snapshot';
 
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
 const MAX_FRAME_SEC = 0.1;
@@ -203,20 +202,6 @@ export class ThreeStage<Q extends string = ThreeQuality> {
 
     frameCount(): number {
         return this.frames;
-    }
-
-    /**
-     * The picture as it stands, rendered once more (the owner's `render`,
-     * else the scene through its camera, with no `draw` and no frame
-     * counted) and copied in the same task (`copyCanvasPicture` says why it
-     * must be). Null once disposed, or where it cannot be read.
-     */
-    snapshot(): HTMLCanvasElement | null {
-        if (this.disposed) return null;
-        return renderAndCopy(() => {
-            if (this.options.render) this.options.render(0);
-            else this.renderer.render(this.scene, this.options.camera);
-        }, this.canvas);
     }
 
     /** `webglGpuRenderer` of this stage's renderer. */
