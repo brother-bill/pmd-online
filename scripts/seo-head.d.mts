@@ -10,6 +10,7 @@ export const SEO_LIMITS: {
     readonly staticText: { readonly min: number };
 };
 export const REQUIRED_META: readonly string[];
+export const BOOT_OVERLAY_IDS: readonly string[];
 export interface SeoFacts {
     title: string;
     canonical: string[];
@@ -18,6 +19,9 @@ export interface SeoFacts {
     h1: { text: string; inStaticBlock: boolean }[];
     staticBlock: boolean;
     staticText: string;
+    staticBlockPlacement: 'ok' | 'missing' | 'inside app-root' | 'not a child of body' | 'not before app-root';
+    staticBlockQuotable: boolean;
+    bootOverlays: { id: string; present: boolean; nosnippet: boolean; afterStaticBlock: boolean }[];
 }
 export function readSeoFacts(doc: Document): SeoFacts;
 export function seoProblems(facts: SeoFacts): string[];

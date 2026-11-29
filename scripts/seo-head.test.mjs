@@ -11,9 +11,10 @@ import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
+import { JSDOM } from 'jsdom';
 
 import { checkHtml, main } from './check-seo-head.mjs';
-import { SEO_LIMITS, SITE_URL } from './seo-head.mjs';
+import { BOOT_OVERLAY_IDS, readSeoFacts, SEO_LIMITS, SITE_URL } from './seo-head.mjs';
 import { chainedScripts } from './run-scripts.mjs';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -56,6 +57,8 @@ function broken(find, replace) {
     assert.ok(SOURCE.includes(find), `index.html no longer contains ${find}`);
     return checkHtml(SOURCE.replace(find, replace));
 }
+/** The static block's markup, whole. */
+const STATIC_BLOCK = /<main id="pmd-about">[\s\S]*?<\/main>/.exec(SOURCE)[0];
 const title = /<title>([^<]*)<\/title>/.exec(SOURCE)[1];
 const description = /<meta\s+name="description"\s+content="([^"]*)"/.exec(SOURCE)[1];
 
@@ -73,6 +76,18 @@ test('each rule fails on its own break', () => {
         [broken('"price": "0"', '"price": "4.99"'), /price of 0/],
         [broken('</main>', '<h1>Another</h1></main>'), /exactly one <h1>, found 2/],
         [broken('<main id="pmd-about">', '<main id="something-else">'), /no #pmd-about block/],
+        // The boot notice the owner found quoted as Google's snippet (2026-11-29).
+        [broken('<div id="pmd-boot-notice" role="status" data-nosnippet hidden>', '<div id="pmd-boot-notice" role="status" hidden>'), /#pmd-boot-notice lacks data-nosnippet/],
+        [broken('<div id="pmd-boot-splash" aria-busy="true" data-nosnippet>', '<div id="pmd-boot-splash" aria-busy="true">'), /#pmd-boot-splash lacks data-nosnippet/],
+        // Google honors the attribute on div, span and section only.
+        [broken('<div id="pmd-boot-notice" role="status" data-nosnippet hidden>', '<aside id="pmd-boot-notice" role="status" data-nosnippet hidden>'), /#pmd-boot-notice lacks data-nosnippet/],
+        [broken('<div id="pmd-boot-notice"', '<div id="pmd-boot-notice-gone"'), /no #pmd-boot-notice in the page/],
+        // Back inside app-root, where it was until 2026-11-29: the bootstrap
+        // wipes it and leaves the notice as the page's only text.
+        [checkHtml(SOURCE.replace(STATIC_BLOCK, '').replace('<app-root></app-root>', `<app-root>${STATIC_BLOCK}</app-root>`)), /#pmd-about is inside app-root/],
+        [checkHtml(SOURCE.replace(STATIC_BLOCK, '').replace('<app-root></app-root>', `<app-root></app-root>${STATIC_BLOCK}`)), /#pmd-about is not before app-root/],
+        [checkHtml(SOURCE.replace(STATIC_BLOCK, '').replace('</body>', `${STATIC_BLOCK}</body>`)), /#pmd-boot-notice comes before #pmd-about/],
+        [broken(STATIC_BLOCK, `<div data-nosnippet>${STATIC_BLOCK}</div>`), /#pmd-about is inside a data-nosnippet element/],
         [broken('not affiliated with', 'friends with'), /no "not affiliated" notice/],
     ];
     for (const [problems, expected] of cases) {
@@ -80,12 +95,19 @@ test('each rule fails on its own break', () => {
     }
 });
 
-test('the static block sits inside app-root, before the splash that covers it', () => {
-    const root = SOURCE.indexOf('<app-root>');
+test('the static block sits before app-root and the overlays, out of the flow, under the splash that covers it', () => {
     const block = SOURCE.indexOf('<main id="pmd-about">');
-    const rootEnd = SOURCE.indexOf('</app-root>');
+    const blockEnd = SOURCE.indexOf('</main>');
+    const root = SOURCE.indexOf('<app-root></app-root>');
     const splash = SOURCE.indexOf('<div id="pmd-boot-splash"');
-    assert.ok(root >= 0 && root < block && block < rootEnd && rootEnd < splash);
+    const notice = SOURCE.indexOf('<div id="pmd-boot-notice"');
+    assert.ok(block >= 0 && block < blockEnd && blockEnd < root && root < splash && splash < notice);
+    // Absolute, so the game in app-root lays out as if it were not there;
+    // static again with scripts off, where it is the page.
+    const about = [...SOURCE.matchAll(/#pmd-about \{([^}]*)\}/g)].map(match => match[1]);
+    assert.ok(about.some(style => style.includes('position: absolute;')), 'no #pmd-about rule takes it out of the flow');
+    assert.ok(about.some(style => style.includes('position: static !important;')), 'the noscript rule does not put it back in the flow');
+    assert.match(SOURCE, /#pmd-about\.tucked \{[^}]*clip-path: inset\(50%\);[^}]*\}/);
     // The splash's own style, in the head, is what keeps the block off screen
     // before Angular empties app-root.
     // (The head's other #pmd-boot-splash rule is the noscript one that hides it.)
@@ -125,4 +147,15 @@ test('the production build checks its index.html, and pnpm run test runs this fi
     assert.match(scripts.build, /ng build .*&& node scripts\/check-seo-head\.mjs/);
     assert.equal(scripts['test:seo-head'], 'node --test scripts/seo-head.test.mjs');
     assert.ok(chainedScripts(scripts.test).includes('test:seo-head'));
+});
+
+test('the overlays the rules read are the ones the page draws while it boots', () => {
+    assert.deepEqual(
+        BOOT_OVERLAY_IDS.map(id => SOURCE.includes(`<div id="${id}"`)),
+        BOOT_OVERLAY_IDS.map(() => true),
+    );
+    // readSeoFacts repeats the list (it may not read outer names): the two agree.
+    const facts = readSeoFacts(new JSDOM(SOURCE.replace(/<style\b[\s\S]*?<\/style>/gi, '')).window.document);
+    assert.deepEqual(facts.bootOverlays.map(overlay => overlay.id), [...BOOT_OVERLAY_IDS]);
+    assert.ok(facts.bootOverlays.every(overlay => overlay.nosnippet && overlay.afterStaticBlock));
 });

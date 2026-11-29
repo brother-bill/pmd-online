@@ -90,10 +90,7 @@ export interface ParticleFlipbookSpot {
     readonly startedMs: number;
 }
 
-/** Where a sheet's picture is, relative to the CDN's root: what a view's texture loader is handed. */
-export function particleSheetPath(sheet: Pick<ParticleFlipbookSheet, 'image'>): string {
-    return `particle/${sheet.image}`;
-}
+export { particleSheetPath } from './particle-sheet-path';
 
 /** The 2D loader's rate (`ParticleLoaderService.createAnimations`). */
 export const PARTICLE_FLIPBOOK_FPS = 30;

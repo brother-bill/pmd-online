@@ -69,8 +69,8 @@ test('the real pages build into a fixture build and pass the check, leaving the 
 
 test("the app's index.html and llms.txt link the key pages (the check above holds those links to real pages)", () => {
     const index = parseHtml(readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8'));
-    const block = index.querySelector('app-root #pmd-about');
-    assert.ok(block, 'the static block is inside app-root');
+    const block = index.querySelector('body > #pmd-about');
+    assert.ok(block, 'the static block is a child of body (before app-root, which bootstrap empties)');
     const blockLinks = [...block.querySelectorAll('a[href]')].map(a => a.getAttribute('href'));
     for (const path of ['/about/', '/guide/', '/wiki/contents/']) assert.ok(blockLinks.includes(path), `the static block links ${path}`);
     assert.ok(htmlLinks(index).length > blockLinks.length, 'htmlLinks reads the head too');

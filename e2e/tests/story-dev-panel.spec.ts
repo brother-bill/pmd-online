@@ -48,6 +48,16 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * `rain-layer.spec.ts`, `square-weather-gate.spec.ts` and
  * `square-weather-look.spec.ts`.
  *
+ * The second outro is Latios's (owner playtest 2026-11-29: "Pikachu talks
+ * to Chime in the outro and their sprite isn't there"): its subject is the
+ * story guest across that same seam. The jump meets Chime on Northern Range
+ * 1F as a player does, its join read in the real box. Chime then comes down
+ * the stairs into the Keeper's room with the team, and is on the floor,
+ * drawn and on camera, for the line the Partner says to it after the win.
+ * Who is on stage for every Keeper line is `keeper-scene-presence.spec.ts`'s.
+ * The same walk reads the team's questions to Latios (Act 2 review
+ * 2026-11-29) and checks the hero's thought is drawn as one in the real box.
+ *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
  */
@@ -118,6 +128,10 @@ function raiseTeam(page: Page, level: number): Promise<void> {
 }
 
 /** The real save is parked (`STORY_DEV_BACKUP_KEY`): the dev slot is up. */
+function chimeOnFloor(page: Page): Promise<{ id: string; shown: boolean; onCamera: boolean } | null> {
+    return page.evaluate(() => (window as any).__pmdTestApi.floorAllies().find((ally: { species: string }) => ally.species === 'Chimecho') ?? null);
+}
+
 function slotParked(page: Page): Promise<boolean> {
     return page.evaluate(() => localStorage.getItem('pmd.storyDev.realSave.v1') !== null);
 }
@@ -370,6 +384,72 @@ test.describe('the developer story browser', () => {
             expect(await page.evaluate(() => (window as any).__pmdTestApi.sceneSprites('square-weather:rain').length)).toBe(1);
         } finally {
             await page.evaluate(() => (window as any).__pmdTestApi.pinSquareWeather(null));
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('Play the outro at Latios: Chime joins on Northern Range 1F, walks onto the summit with the team, and stands there for the line said to it', async ({ game }) => {
+        // Chime's join on floor 1, two floor builds and a Keeper scene of
+        // fifteen lines read through the real box, around a won fight: the
+        // Act 1 finale test's reasons for its test.slow().
+        test.slow();
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            const join = EN.story.act2.chime.northern.join;
+            const latios = EN.story.keeper.latios.first;
+            const panel = await openStoryBrowser(page);
+            await panel.getByTestId('story-dev-tab-story').click();
+            await panel.locator('[data-play-outro="beat:act2.latios"]').click();
+            await expect(panel).toHaveCount(0);
+
+            // Floor 1, as a player meets Chime: the jump waits for its join to
+            // be read. A line is read on the scene it began on: the dungeon first.
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('DungeonScene');
+            for (const key of ['1', '2', '3', '4', '5'] as const) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(join[key]) })).toBe('read');
+            }
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.bossEncounter()), { timeout: 60_000 })
+                .toMatchObject({ dungeonId: 'northern-range', firstVisit: true });
+            // On the summit with the team, drawn and in the picture.
+            await expect.poll(() => chimeOnFloor(page), { timeout: 30_000 }).toMatchObject({ id: 'story-guest-chime', shown: true, onCamera: true });
+
+            // The scene as the slot's save plays it (Latias stayed home, and
+            // the Partner says why), the team asking why he fights and why the
+            // mountain stayed (Act 2 review 2026-11-29), the fight won for the
+            // leader between the challenge and the outro.
+            const lines = [
+                latios.intro['1'], latios.intro['1b'], latios.intro['2'], latios.intro['3'], latios.intro['4'],
+                latios.stay['1'], latios.stay['2'], latios.stay['3'], latios.intro['5'],
+                latios.intro['6'], latios.intro['7'], latios.intro['8'], latios.intro['9'],
+                latios.challenge['1'],
+                latios.outro['1'], latios.outro['2'], latios.outro['3'], latios.outro['4'], latios.outro['5'],
+                latios.outro['6'], latios.outro['7'], latios.outro.stay['1'], latios.outro.stay['2'],
+                latios.reward,
+            ];
+            const box = page.locator('app-story-text-dialog');
+            for (const line of lines) {
+                if (line === latios.intro['6']) {
+                    // The hero's thought (doc 14 §4a): drawn as a thought, and its
+                    // tag says so, in the real box over the real floor.
+                    await expect(box.locator('.story-line-sizer')).toHaveAttribute('data-text', plainStoryText(line), { timeout: 30_000 });
+                    await expect(box.locator('.line-slot')).toHaveClass(/\bthought\b/);
+                    await expect(box.locator('.speaker-name')).toHaveText(/, thinking$/);
+                }
+                // A line naming the Partner ({{partner}}) is matched on the words after the name.
+                const shows = plainStoryText(line).split('}}').at(-1)!;
+                expect(await advanceReadyLine(page, { shows })).toBe('read');
+                if (line === latios.intro['6']) await expect(box.locator('.line-slot.thought')).toHaveCount(0);
+            }
+            // The Partner's line to Chime: Chime is there to hear it.
+            const sizer = page.locator('app-story-text-dialog .story-line-sizer');
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(latios.after.chime), { timeout: 30_000 });
+            expect(await chimeOnFloor(page)).toMatchObject({ id: 'story-guest-chime', shown: true, onCamera: true });
+            expect(await advanceReadyLine(page, { shows: plainStoryText(latios.after.chime) })).toBe('read');
+            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act2.latios');
+        } finally {
             await setDevQuery(page, false);
         }
     });

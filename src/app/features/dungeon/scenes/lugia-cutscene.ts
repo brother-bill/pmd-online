@@ -1,5 +1,5 @@
 import type { BossCutsceneContext } from './boss-cutscene';
-import { STORY_BGM } from '../../../shared/config/music-registry';
+import { STORY_BGM, bossOutroTrack } from '../../../shared/config/music-registry';
 import { emitColumn } from '../lib/sheets/column-vfx';
 
 /** The Lugia beats also need the raw scene (arena tint) — doc 15 A1-9. */
@@ -108,7 +108,9 @@ export async function playLugiaOutro(ctx: LugiaCutsceneContext): Promise<void> {
 
     // ─── 6. The heal: the first graypatch the player ever HEALS ───
     await director.flashWhite(1);
-    music.play(STORY_BGM.heartwarming, { fadeInMs: 1200 });
+    // The act's close (`BOSS_OUTRO_BGM`): it was the reconciliation theme, Bidoof's.
+    const healed = bossOutroTrack(ctx.dungeonId);
+    if (healed) music.play(healed, { fadeInMs: 1200 });
     await ctx.healGraypatch(3000);
 
     // ─── 7. What it was, and what comes next (#5072 R45) ───

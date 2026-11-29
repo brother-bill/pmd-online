@@ -104,8 +104,8 @@ describe('AppComponent', () => {
      * itself stays proven there; the title is a static line of the shell.
      */
     it('ships an index.html titled PMD Online that mounts app-root', () => {
-        // The rest of the title, and the static text inside app-root that
-        // bootstrap replaces, are scripts/seo-head.mjs's rules.
+        // The rest of the title, and the static text before app-root that
+        // outlives the bootstrap, are scripts/seo-head.mjs's rules.
         // Specs execute in Node, so reach `process` via globalThis — a bare
         // `process` fails the browser bundle step.
         const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';

@@ -10,7 +10,7 @@ import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { flowerLook } from '../../../../shared/lib/garden/garden';
 import { footprintSize, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
-import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
+import type { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import type { Home3dDefLookup } from '../home/home-3d-layout';
 import { CAMP_GROUND_NOISE_GLSL } from './camp-noise-glsl';
 import type { CampHeightfield } from './camp-heightfield';
@@ -88,6 +88,13 @@ export interface Camp3dBedSoil {
 export interface Camp3dSparkleSource {
     readonly sheet: (shortKey: string) => ParticleFlipbookSheet | null;
     readonly texture: (sheet: ParticleFlipbookSheet) => Promise<THREE.Texture>;
+    /**
+     * The sparkle's player, asked for the first time a bed is wet: the
+     * camp's is a dynamic import (its chunk carries no flipbook,
+     * `camp-3d-chunk.spec.ts`), the room's its emotes' chunk
+     * (`Home3dScene.loadEmotes`).
+     */
+    readonly player: () => Promise<typeof ParticleSheetPlayer>;
 }
 
 /**
@@ -250,6 +257,13 @@ export interface Camp3dGardenRestage {
  * made once and kept across redraws; a redraw replaces only the instance
  * buffers and the sparkle's spots. The camp's garden owns one
  * (`Camp3dGarden`), and so does the home room (`Home3dRoom.syncGarden`).
+ *
+ * The sparkle's player (`ParticleSheetPlayer` and its flipbook) is asked
+ * of the source the first time a bed is wet, as its sheet always was
+ * (`Camp3dSparkleSource.player`): the camp's is a dynamic import, so a dry
+ * garden fetches neither and the camp's chunk carries none of it
+ * (`camp-3d-chunk.spec.ts`; the editor's chunk has the same player for the
+ * watering, so it is usually there already).
  */
 export class Camp3dGardenMarks {
     readonly group = new THREE.Group();
@@ -269,8 +283,10 @@ export class Camp3dGardenMarks {
     /** The watered beds' sparkles as last drawn (one a bed that drank today), before Reduce Motion takes them off. */
     private sparkles: Camp3dSparkleSpot[] = [];
     private reducedMotion = false;
-    /** The sparkle's one looping flipbook; null with no source. */
-    private readonly sparkle: ParticleSheetPlayer | null;
+    /** The sparkle's one looping flipbook; null with no source, and until its chunk is here. */
+    private sparkle: ParticleSheetPlayer | null = null;
+    /** The player's chunk on its way (`loadSparkle`), or settled; null before a bed was first wet. */
+    private sparkleLoad: Promise<void> | null = null;
     private disposed = false;
 
     /**
@@ -278,21 +294,14 @@ export class Camp3dGardenMarks {
      * counted a cell, and the sparkle is sized off it). `source`: where the
      * sparkle's sheet comes from; absent, no sparkle ever plays.
      */
-    constructor(cellWorld: number, source?: Camp3dSparkleSource) {
+    constructor(cellWorld: number, private readonly source?: Camp3dSparkleSource) {
         this.soilMaterial = soilMaterial(cellWorld);
         this.worldPerPx = cellWorld / CELL_PX;
-        this.sparkle = source ? new ParticleSheetPlayer({
-            name: 'camp-3d-sparkles',
-            ...source,
-            meshName: () => 'camp-3d-sparkle',
-            worldPerPx: this.worldPerPx * WATERING.sparkleScale,
-            loop: true,
-            // The twinkle every view draws (`wateredSparkleAt`): it eases in and fades, and never cuts.
-            envelope: wateredSparkleAt,
-            brightness: WATERING.sparkleBrightness3d,
-        }) : null;
-        // Over the soil and the rings, as 2D draws it over the bed.
-        if (this.sparkle) this.group.add(this.sparkle.group);
+    }
+
+    /** Settles once the sparkle's player is here (or failed to come), at once while no bed has been wet. For a spec. */
+    get sparkleReady(): Promise<void> {
+        return this.sparkleLoad ?? Promise.resolve();
     }
 
     /** The beds that drank today (each wears the wet soil), for a spec and the probe. */
@@ -344,9 +353,41 @@ export class Camp3dGardenMarks {
         this.drawSoil(soil);
         this.drawRings(radiantRings(soil, CELL_PX * ground.worldPerPx));
         this.sparkles = camp3dSparkleSpots(soil, this.worldPerPx);
-        // The sheet is asked for once a bed is wet (and fetched then), so a dry garden fetches nothing.
-        if (this.sparkles.length) this.sparkle?.sheet('sparkle', WATERING.sparkleParticle);
+        // The sheet (and its player) is asked for once a bed is wet, so a dry garden fetches nothing.
+        if (this.sparkles.length) {
+            this.loadSparkle();
+            this.sparkle?.sheet('sparkle', WATERING.sparkleParticle);
+        }
         this.handOutSparkles();
+    }
+
+    /** Fetch the sparkle's player once a bed is wet, then hand it today's sparkles. A failed load is tried again on the next wet draw. */
+    private loadSparkle(): void {
+        const source = this.source;
+        if (!source || this.sparkleLoad) return;
+        this.sparkleLoad = source.player().then(
+            Player => {
+                if (this.disposed) return;
+                this.sparkle = new Player({
+                    name: 'camp-3d-sparkles',
+                    sheet: source.sheet,
+                    texture: source.texture,
+                    meshName: () => 'camp-3d-sparkle',
+                    worldPerPx: this.worldPerPx * WATERING.sparkleScale,
+                    loop: true,
+                    // The twinkle every view draws (`wateredSparkleAt`): it eases in and fades, and never cuts.
+                    envelope: wateredSparkleAt,
+                    brightness: WATERING.sparkleBrightness3d,
+                });
+                // Over the soil and the rings, as 2D draws it over the bed.
+                this.group.add(this.sparkle.group);
+                if (this.sparkles.length) this.sparkle.sheet('sparkle', WATERING.sparkleParticle);
+                this.handOutSparkles();
+            },
+            () => {
+                this.sparkleLoad = null;
+            },
+        );
     }
 
     /** Reduce Motion, live: on, no sparkle plays (the wet soil stays); off, they play again. */

@@ -132,6 +132,15 @@ describe('scene ledger replay', () => {
         ]);
     });
 
+    it("replays the hero's thought as a thought (doc 14 §4a)", () => {
+        const [thought, said] = ledgerReplayLines(
+            [{ kind: 'line', who: 'hero', key: 'k.thinks', emotion: 'Thinking', thought: true }, line('k.says', 'hero')],
+            ctx(),
+        );
+        expect(thought).toMatchObject({ text: 'k.thinks', thought: true, speaker: { who: 'hero', emotion: 'Thinking' } });
+        expect(said.thought).toBeUndefined();
+    });
+
     it('speaks a voice with no single face with the "?" portrait and its translated name', () => {
         const [said] = ledgerReplayLines([line('k.all', { voice: 'story.speaker.everyone' })], ctx());
         expect(said).toEqual({ text: 'k.all', speaker: { name: 'story.speaker.everyone' } });

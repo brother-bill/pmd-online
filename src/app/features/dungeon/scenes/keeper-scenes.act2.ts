@@ -37,6 +37,13 @@ const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, 
 const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
 const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
 const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+/**
+ * The hero's own mind, before they answer (Act 2 review 2026-11-29, doc 14
+ * §4a): a thought line, drawn apart from speech, in brackets in the pack.
+ * `Thinking` looks inward (Sigh), `Doubtful` worried; both fall back to the
+ * hero's Normal face where a species lacks them.
+ */
+const heroThinks = (key: string, emotion: 'Thinking' | 'Doubtful' = 'Thinking'): KeeperLine => ({ who: 'hero', key, emotion, thought: true });
 const cast = (id: string) => (key: string, emotion?: string): KeeperLine => ({ who: `cast:${id}`, key, emotion });
 
 /** The plain gift line on a revisit, as Act 1's. */
@@ -121,11 +128,25 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
         k('story.keeper.ho-oh.first.challenge.1', 'Angry'),
         partner('story.keeper.ho-oh.first.challenge.2', 'Worried'),
     ],
+    // Why the fire goes out, said before it does (owner playtest 2026-11-29:
+    // "im confused on why they let the fire go out"). Ho-Oh kept the fire
+    // so it could believe the tower still stood, and so never left it, not
+    // even for the three beasts it raised. It names Lugia's mistake as its
+    // own, chooses the three over the ash, and only then lets the fire go.
+    // Afterwards it says what that means for the team: the act's work is
+    // standing with Keepers who hold on alone (Lugia's `healed.4`).
     outro: [
         FIRE_LIT,
+        k('story.keeper.ho-oh.first.outro.decide.1', 'Sad'),
+        partner('story.keeper.ho-oh.first.outro.decide.2', 'Worried'),
+        k('story.keeper.ho-oh.first.outro.decide.3', 'Sad'),
+        k('story.keeper.ho-oh.first.outro.decide.4'),
+        k('story.keeper.ho-oh.first.outro.decide.5', 'Determined'),
         narrator('story.keeper.ho-oh.first.outro.1'),
         FIRE_OUT,
         k('story.keeper.ho-oh.first.outro.2', 'Sad'),
+        k('story.keeper.ho-oh.first.outro.onward.1'),
+        k('story.keeper.ho-oh.first.outro.onward.2', 'Determined'),
         narrator('story.keeper.ho-oh.first.outro.3'),
         k('story.keeper.ho-oh.first.outro.4'),
         partner('story.keeper.ho-oh.first.outro.5', 'Worried'),
@@ -235,15 +256,24 @@ export const LATIAS_FIRST: KeeperSceneSpec = {
     ],
     outro: [
         k('story.keeper.latias.first.outro.1', 'Happy'),
+        // Act 2 review 2026-11-29: at the café she was going "whatever he
+        // said"; the Partner holds her to it, and she says why she wavers.
+        partner('story.keeper.latias.first.outro.1b', 'Surprised'),
+        k('story.keeper.latias.first.outro.1c', 'Worried'),
         k('story.keeper.latias.first.outro.2', 'Sad'),
+        heroThinks('story.keeper.latias.first.outro.3', 'Doubtful'),
     ],
     outroChoice: {
         id: LATIAS_HOME_CHOICE_ID,
         promptKey: 'story.keeper.latias.first.ask',
         options: ['stay', 'come'],
         replies: {
+            // Why she stays, said where she decides it, and the team's
+            // reaction; Latios's floor says it again for whoever skipped.
             stay: [
                 k('story.keeper.latias.first.reply.stay.1', 'Sad'),
+                partner('story.keeper.latias.first.reply.stay.1b', 'Worried'),
+                k('story.keeper.latias.first.reply.stay.1c'),
                 k('story.keeper.latias.first.reply.stay.2'),
             ],
             come: [
@@ -273,12 +303,23 @@ const LATIAS_CAME = { choice: LATIAS_HOME_CHOICE_ID, is: 'come' } as const;
 /** Written when Chime joins the Northern Range run as a guest (`story-guests.ts`). */
 export const CHIME_NORTHERN_RANGE_FLAG = 'act2.chime-guest.northern-range';
 
+/**
+ * Chime as a Keeper scene's cast: the story guest walking with the team
+ * (`story-guests.ts`), its body the live ally beside the hero, by the join
+ * flag of that run (owner playtest 2026-11-29: "Pikachu talks to Chime in
+ * the outro and their sprite isn't there").
+ */
+const chimeGuest = (flag: string): KeeperCastMember => ({ id: 'chime', species: 'Chimecho', dexNo: 358, name: 'Chime', offset: { x: 2, y: 2 }, guest: flag });
+const CHIME_AT_NORTHERN_RANGE = { guest: CHIME_NORTHERN_RANGE_FLAG } as const;
+
 export const LATIOS_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     wash: 'graypatch',
-    cast: [LATIAS_CAST],
+    cast: [LATIAS_CAST, chimeGuest(CHIME_NORTHERN_RANGE_FLAG)],
     intro: [
         narrator('story.keeper.latios.first.intro.1'),
+        // What the gray is, for a player who skipped a day (Act 2 review 2026-11-29).
+        partner('story.keeper.latios.first.intro.1b', 'Worried'),
         k('story.keeper.latios.first.intro.2', 'Worried'),
         k('story.keeper.latios.first.intro.3'),
         hero('story.keeper.latios.first.intro.4', 'Determined'),
@@ -287,6 +328,8 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
             when: LATIAS_CAME,
             lines: [
                 { enter: 'latias' },
+                // She waited at the gray's edge, as she said at Pitfall Valley.
+                narrator('story.keeper.latios.first.come.0'),
                 latias('story.keeper.latios.first.come.1', 'Determined'),
                 k('story.keeper.latios.first.come.2', 'Surprised'),
                 latias('story.keeper.latios.first.come.3'),
@@ -298,6 +341,11 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
             ],
         },
         k('story.keeper.latios.first.intro.5', 'Sad'),
+        // The team asks why he fights the ones his sister sent, and he answers.
+        heroThinks('story.keeper.latios.first.intro.6', 'Doubtful'),
+        hero('story.keeper.latios.first.intro.7', 'Surprised'),
+        k('story.keeper.latios.first.intro.8', 'Sad'),
+        k('story.keeper.latios.first.intro.9'),
     ],
     challenge: [
         k('story.keeper.latios.first.challenge.1', 'Determined'),
@@ -309,6 +357,13 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
     outro: [
         narrator('story.keeper.latios.first.outro.1'),
         k('story.keeper.latios.first.outro.2', 'Surprised'),
+        // Why the mountain stayed, and what that teaches the team about the
+        // gray (and, unsaid, the Partner's own town).
+        partner('story.keeper.latios.first.outro.3', 'Surprised'),
+        k('story.keeper.latios.first.outro.4'),
+        k('story.keeper.latios.first.outro.5'),
+        heroThinks('story.keeper.latios.first.outro.6'),
+        partner('story.keeper.latios.first.outro.7', 'Sad'),
         {
             when: LATIAS_CAME,
             lines: [
@@ -326,7 +381,8 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
     reward: { money: 1000, key: 'story.keeper.latios.first.reward' },
     after: [
         {
-            when: { flag: CHIME_NORTHERN_RANGE_FLAG },
+            // Said to Chime, so only while Chime is there to hear it.
+            when: CHIME_AT_NORTHERN_RANGE,
             lines: [partner('story.keeper.latios.first.after.chime')],
         },
     ],
@@ -440,7 +496,12 @@ export const KYOGRE_FIRST: KeeperSceneSpec = {
             ],
         },
     ],
-    challenge: [k('story.keeper.kyogre.first.challenge.1', 'Determined'), SURGE],
+    challenge: [
+        k('story.keeper.kyogre.first.challenge.1', 'Determined'),
+        partner('story.keeper.kyogre.first.challenge.2', 'Surprised'),
+        k('story.keeper.kyogre.first.challenge.3'),
+        SURGE,
+    ],
     outro: [
         narrator('story.keeper.kyogre.first.outro.1'),
         k('story.keeper.kyogre.first.outro.2', 'Happy'),
@@ -504,7 +565,12 @@ export const GROUDON_FIRST: KeeperSceneSpec = {
             otherwise: [k('story.keeper.groudon.first.intro.3', 'Worried')],
         },
     ],
-    challenge: [k('story.keeper.groudon.first.challenge.1', 'Angry'), ROAR],
+    challenge: [
+        k('story.keeper.groudon.first.challenge.1', 'Angry'),
+        hero('story.keeper.groudon.first.challenge.2'),
+        k('story.keeper.groudon.first.challenge.3', 'Sad'),
+        ROAR,
+    ],
     outro: [
         narrator('story.keeper.groudon.first.outro.1'),
         k('story.keeper.groudon.first.outro.2'),
@@ -544,15 +610,16 @@ export const CHIME_SKY_TOWER_FLAG = 'act2.chime-guest.sky-tower';
 
 const swablu = cast('swablu');
 const chime = cast('chime');
+const CHIME_AT_SKY_TOWER = { guest: CHIME_SKY_TOWER_FLAG } as const;
 
 export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     cast: [
         // The Skyreach pilgrim, at the top at last (doc 68 §2.5).
         { id: 'swablu', species: 'Swablu', dexNo: 333, offset: { x: -2, y: 1 }, present: true },
-        // Chime speaks off the stage (it is the team's guest ally on the
-        // floor), when it climbed with the team.
-        { id: 'chime', species: 'Chimecho', dexNo: 358, name: 'Chime', offset: { x: 2, y: 2 } },
+        // Chime, the team's guest ally on the floor, when it climbed with
+        // the team and is still on its feet at the top.
+        chimeGuest(CHIME_SKY_TOWER_FLAG),
     ],
     // Owner R48: Swablu's and Chime's faces came from nowhere. The narrator
     // says who Swablu is and the pair say how it got here (it followed the
@@ -568,7 +635,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
         swablu('story.keeper.rayquaza.first.intro.3', 'Happy'),
         k('story.keeper.rayquaza.first.intro.4', 'Angry'),
         {
-            when: { flag: CHIME_SKY_TOWER_FLAG },
+            when: CHIME_AT_SKY_TOWER,
             lines: [narrator('story.keeper.rayquaza.first.chime.1'), chime('story.keeper.rayquaza.first.chime.2', 'Happy')],
         },
         partner('story.keeper.rayquaza.first.intro.5', 'Worried'),
@@ -585,6 +652,8 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     ],
     challenge: [
         k('story.keeper.rayquaza.first.challenge.1', 'Determined'),
+        partner('story.keeper.rayquaza.first.challenge.1b', 'Worried'),
+        k('story.keeper.rayquaza.first.challenge.1c', 'Joyous'),
         STORM,
         swablu('story.keeper.rayquaza.first.challenge.2', 'Worried'),
         { leave: 'swablu' },
@@ -605,7 +674,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
         {
             // Chime's second guest run ends on one line from the team, which
             // Act 3 quotes back (doc 68 §1.1, doc 70 §14 item 16).
-            when: { flag: CHIME_SKY_TOWER_FLAG },
+            when: CHIME_AT_SKY_TOWER,
             lines: [
                 chime('story.keeper.rayquaza.first.after.chime.1', 'Worried'),
                 chime('story.keeper.rayquaza.first.after.chime.2'),
@@ -698,6 +767,8 @@ export const UXIE_FIRST: KeeperSceneSpec = {
         },
         k('story.keeper.uxie.first.intro.3'),
         k('story.keeper.uxie.first.intro.4'),
+        partner('story.keeper.uxie.first.intro.4b', 'Surprised'),
+        k('story.keeper.uxie.first.intro.4c'),
         hero('story.keeper.uxie.first.intro.5'),
         k('story.keeper.uxie.first.intro.6'),
         partner('story.keeper.uxie.first.intro.7', 'Sad'),
@@ -732,12 +803,22 @@ export const MESPRIT_FIRST: KeeperSceneSpec = {
         k('story.keeper.mesprit.first.intro.6', 'Happy'),
     ],
     challenge: [k('story.keeper.mesprit.first.challenge.1', 'Joyous')],
+    // Act 2 review 2026-11-29: the confession is said TO the hero, about
+    // being human, and it has to be unmistakable. The Partner turns from
+    // Mesprit to the hero and names them; the hero turns back, and their
+    // own thought answers first; after the confession, a second thought
+    // finds no anger, which is what the reply is made of.
     outro: [
         k('story.keeper.mesprit.first.outro.1', 'Happy'),
+        { face: 'partner', to: 'hero' },
+        partner('story.keeper.mesprit.first.outro.1b', 'Sad'),
+        { face: 'hero', to: 'partner' },
+        heroThinks('story.keeper.mesprit.first.outro.1c', 'Doubtful'),
         partner('story.keeper.mesprit.first.outro.2', 'Sad'),
         partner('story.keeper.mesprit.first.outro.3', 'Sad'),
         partner('story.keeper.mesprit.first.outro.4', 'Teary-Eyed'),
         k('story.keeper.mesprit.first.outro.5'),
+        heroThinks('story.keeper.mesprit.first.outro.6'),
     ],
     outroChoice: {
         id: CONFESSION_REPLY_CHOICE_ID,
@@ -792,7 +873,12 @@ export const AZELF_FIRST: KeeperSceneSpec = {
         },
     },
     challenge: [narrator('story.keeper.azelf.first.challenge.1'), k('story.keeper.azelf.first.challenge.2', 'Determined')],
-    outro: [k('story.keeper.azelf.first.outro.1', 'Happy'), k('story.keeper.azelf.first.outro.2')],
+    outro: [
+        k('story.keeper.azelf.first.outro.1', 'Happy'),
+        hero('story.keeper.azelf.first.outro.1b'),
+        k('story.keeper.azelf.first.outro.1c'),
+        k('story.keeper.azelf.first.outro.2'),
+    ],
     reward: { money: 1000, key: 'story.keeper.azelf.first.reward' },
     after: [narrator('story.keeper.azelf.first.after.1')],
 };

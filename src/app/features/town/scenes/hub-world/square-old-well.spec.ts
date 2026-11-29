@@ -350,12 +350,14 @@ describe('A2-5d "The old well": the Partner on the rim (CS-4)', () => {
         const { ctx, blocks } = wellContext({ reply: 'met' });
         await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: kept });
         const firsts = blocks.map(block => block.keys[0]);
-        expect(firsts.slice(0, 6)).toEqual([
+        expect(firsts.slice(0, 8)).toEqual([
             'story.act2.well.open.1',
             'story.act2.well.lead.1',
             bell,
             'story.act2.well.town.1',
             'story.act2.well.wish.1',
+            'story.act2.well.wish.4d',
+            'story.act2.well.unwish.1',
             WELL_REPLY_CHOICE.id,
         ]);
         expect(firsts).not.toContain(kept ? 'story.act2.well.bell.quiet.1' : 'story.act2.well.bell.1');
@@ -363,6 +365,44 @@ describe('A2-5d "The old well": the Partner on the rim (CS-4)', () => {
         expect(blocks[1].partner).toBe('left');
         expect(blocks[4].partner).toBe('left');
         expect(blocks[3].keys.at(-1)).toBe('story.act2.well.bell.2');
+    });
+
+    // Act 2 review 2026-11-29: the Partner is shocked by the toll, not calm.
+    it('lets the toll land: a wrong first reaction, the ties said plainly, a held silence, a broken-off line, and slowly the understanding', async () => {
+        const { ctx, blocks, log, wait } = wellContext({ reply: 'met', still: false });
+        await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: false });
+        const wish = blocks.find(block => block.keys[0] === 'story.act2.well.wish.1')!;
+        expect(wish.keys.slice(-3)).toEqual(['story.act2.well.wish.4', 'story.act2.well.wish.4b', 'story.act2.well.wish.4c']);
+        const shock = blocks.findIndex(block => block.keys[0] === 'story.act2.well.wish.4d');
+        expect(blocks[shock].keys).toEqual([
+            'story.act2.well.wish.4d',
+            'story.act2.well.wish.4e',
+            'story.act2.well.wish.4f',
+            'story.act2.well.wish.5',
+            'story.act2.well.wish.6',
+            'story.act2.well.wish.7',
+        ]);
+        // Between the two, the Partner looks down at the water and nobody speaks.
+        expect(blocks[shock].partner).toBe('down');
+        expect(wait).toHaveBeenCalledWith(1200);
+        expect(log.indexOf('say story.act2.well.wish.4d')).toBeGreaterThan(log.indexOf('say story.act2.well.wish.1'));
+        // Then the un-wish, said to the hero's face, and the hero's thought before the reply.
+        expect(blocks[shock + 1]).toMatchObject({ keys: ['story.act2.well.unwish.1', 'story.act2.well.unwish.2'], partner: 'left' });
+    });
+
+    it("says the hero's two thoughts as thoughts, in the hero's box, and nothing else", async () => {
+        const said: StoryLine[] = [];
+        const { ctx } = wellContext({ reply: 'met' });
+        const say = vi.mocked(ctx.say);
+        const inner = say.getMockImplementation()!;
+        say.mockImplementation(async lines => {
+            said.push(...(lines as StoryLine[]));
+            return inner(lines);
+        });
+        await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: false });
+        const thoughts = said.filter(line => line.thought);
+        expect(thoughts.map(line => line.text)).toEqual(['story.act2.well.wish.4f', 'story.act2.well.unwish.2']);
+        for (const line of thoughts) expect(line.speaker).toMatchObject({ who: 'hero', emotion: expect.any(String) });
     });
 
     it.each([

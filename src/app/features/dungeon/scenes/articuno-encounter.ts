@@ -1,5 +1,5 @@
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { bossIntroTrack } from '../../../shared/config/music-registry';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { StageActor } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -24,7 +24,9 @@ export async function playArticunoIntro(ctx: ArticunoEncounterContext): Promise<
     const { director, music, player, script } = ctx;
     const articuno = script.as({ ...ctx.boss, name: ctx.boss.species });
     player.turnLocked = true;
-    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+    // Articuno's own arrival track (`BOSS_INTRO_BGM`); off its dungeon, the music plays on.
+    const arrival = bossIntroTrack(ctx.dungeonId);
+    if (arrival) music.play(arrival, { fadeInMs: 400, crossfadeMs: 300 });
     await bounded(Promise.all([
         player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
         ctx.walkAlliesTo(ctx.walkInTarget),
@@ -56,6 +58,9 @@ export async function playArticunoIntro(ctx: ArticunoEncounterContext): Promise<
             articuno('story.act1.articuno.decline'),
             articuno('story.act1.articuno.grudge'),
             script.hero('story.act1.articuno.ask'),
+            // Why the mountains (owner playtest 2026-11-29): said while one
+            // is still ahead, so the route is a reason, not a list.
+            ...(!thunder || !blaze ? [articuno('story.act1.articuno.why')] : []),
             articuno(routeKey),
             articuno('story.act1.articuno.follow'),
         ]);
