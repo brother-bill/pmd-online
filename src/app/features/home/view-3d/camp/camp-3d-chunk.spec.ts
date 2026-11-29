@@ -38,7 +38,13 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    camp chunk carries their loader, never their geometry or shaders.
  *    So is the Snow's falling snow (`camp-3d-snowfall.ts`), asked for only
  *    by the Snow's biome (2026-11-25, to pay for the camp's haze and height
- *    mist, `camp-3d-atmosphere.config.ts`). The editor's chunk also
+ *    mist, `camp-3d-atmosphere.config.ts`), and the Cliff's cloud sea
+ *    (`camp-3d-clouds.ts`), asked for only under a drop, its first frame
+ *    worth showing waiting for it (2026-11-29, to pay for the actors' eased
+ *    size, `TexelScaleEase`). So is the watered beds' sparkle player
+ *    (`particle-sheet-player.ts` and the flipbook under it), asked for the
+ *    first time a bed is wet (`Camp3dGardenMarks`): the camp names a
+ *    sheet's picture through `particle-sheet-path.ts` alone. The editor's chunk also
  *    carries the hover outline (`object-outline-rings.ts`) and the dig
  *    target, the watering and the emote particles (`camp-3d-effects.ts`,
  *    `home-3d-emote-particles.ts`): the camp builds them from it once it
@@ -195,6 +201,10 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         for (const word of ['fallsNoise', 'fallFlow', 'vPuff']) expect(falls, word).toContain(word);
         // And the Snow's snowfall (`Camp3dScene.loadSnowfall`), asked for by the Snow's biome alone.
         expect(inputs.filter(input => /camp-3d-snowfall\.ts/.test(input))).toEqual([]);
+        // And the Cliff's cloud sea (`Camp3dScene.loadClouds`), asked for under a drop alone.
+        expect(inputs.filter(input => /camp-3d-clouds\.ts/.test(input))).toEqual([]);
+        // And every particle flipbook: the sparkle's player is the garden marks' dynamic import, the rest ride the editor's chunk.
+        expect(inputs.filter(input => /particle-flipbook\.ts|particle-sheet-player\.ts/.test(input))).toEqual([]);
         // The hover outline's hull and ring (`ObjectOutline`, `object-outline-rings.ts`) and the dig target, the watering and
         // the emote particles ride in the editor's chunk (`Camp3dScene.outlineLayer`, `walkEffectsLayer`). A whole FILE goes
         // to one chunk, so the props' `isOutlineMesh` is read from `object-outline.ts`, which holds no ring.
