@@ -101,6 +101,85 @@ describe('InputDeviceService', () => {
         }
     });
 
+    describe('the last input time (active play time, #5150)', () => {
+        let clock: number;
+        let heard: number[];
+        beforeEach(() => {
+            clock = 1000;
+            vi.spyOn(performance, 'now').mockImplementation(() => clock);
+            heard = [];
+            input.onInput(at => heard.push(at));
+        });
+        function started() {
+            const add = vi.spyOn(window, 'addEventListener');
+            vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+            input.start();
+            return (name: string) => add.mock.calls.find(call => call[0] === name)![1] as EventListener;
+        }
+
+        it('is null before any input and stamps trusted keys (soft keyboard and IME too), pointers and the wheel', () => {
+            const listener = started();
+            expect(input.lastInputAt()).toBeNull();
+            const stamps: [string, object][] = [
+                ['keydown', { key: 'e', keyCode: 69 }],
+                ['keydown', { key: 'Unidentified', keyCode: 229 }],
+                ['keydown', { key: 'a', isComposing: true }],
+                ['pointerdown', { pointerType: 'touch' }],
+                ['pointermove', { pointerType: 'mouse' }],
+                ['wheel', {}],
+            ];
+            for (const [name, init] of stamps) {
+                clock += 10;
+                listener(name)({ isTrusted: true, target: document.body, ...init } as unknown as Event);
+                expect(input.lastInputAt()).toBe(clock);
+            }
+            expect(heard).toHaveLength(stamps.length);
+        });
+
+        it('ignores synthetic events and the device switch still ignores soft keyboard keys', () => {
+            const listener = started();
+            listener('keydown')(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+            listener('pointermove')(new PointerEvent('pointermove'));
+            expect(input.lastInputAt()).toBeNull();
+            input.use('touch');
+            listener('keydown')({ isTrusted: true, key: 'Unidentified', keyCode: 229 } as KeyboardEvent);
+            expect(input.device()).toBe('touch');
+            expect(input.lastInputAt()).toBe(clock);
+        });
+
+        it('stamps every frame a pad button is held or a stick is past the deadzone, not drift or an idle pad', () => {
+            input.observeGamepads([pad([], [0.05, -0.1])]);
+            expect(input.lastInputAt()).toBeNull();
+            input.observeGamepads([pad([LibGamepadButton.A])]);
+            expect(heard).toEqual([1000]);
+            clock = 1016;
+            input.observeGamepads([pad([LibGamepadButton.A])]); // held: still play, not a new press
+            expect(heard).toEqual([1000, 1016]);
+            input.use('keyboard');
+            clock = 1032;
+            input.observeGamepads([pad([], [0, 0, 0, -0.8])]);
+            clock = 1048;
+            input.observeGamepads([pad([], [0, 0, 0, -0.8])]); // a stick held to walk
+            expect(heard).toEqual([1000, 1016, 1032, 1048]);
+            input.use('keyboard');
+            clock = 1064;
+            input.observeGamepads([pad([], [0, 0, 0, -0.8])]);
+            expect(input.device()).toBe('keyboard'); // the held stick never steals the device back
+            clock = 1080;
+            input.observeGamepads([pad()]);
+            expect(input.lastInputAt()).toBe(1064);
+        });
+
+        it('stops calling a listener it unsubscribed', () => {
+            const listener = vi.fn();
+            const off = input.onInput(listener);
+            input.observeGamepads([pad([LibGamepadButton.B])]);
+            off();
+            input.observeGamepads([pad([LibGamepadButton.B])]);
+            expect(listener).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('a phone starts, and stays, on touch (operator 2026-11-23)', () => {
         /** A device whose media queries answer `matching` (the touch-primary query, a fine pointer). */
         function startOn(matching: readonly string[]) {

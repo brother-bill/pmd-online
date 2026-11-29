@@ -8929,6 +8929,45 @@
                     "2": "Cuando estemos listos, los Escalones están en la pestaña Historia de la Puerta de la mazmorra."
                 }
             }
+        },
+        "keeper": {
+            "deoxys": {
+                "first": {
+                    "intro": {
+                        "1": "(un zumbido que cambia de tono) Oh. Habitantes locales. Quietos, por favor; los estoy midiendo.",
+                        "2": "Cuatro patas, o dos. Cálidos. Gravedad: cortés. La gravedad de este planeta es tan cortés.",
+                        "3": "Acaba de cambiar de forma. A mitad de frase.",
+                        "4": "Cambié de opinión. Me pasa a todo yo a la vez. Uno se acostumbra.",
+                        "5": "(Caí por ese agujero del techo. Cada noche miro a través de él y el cielo es distinto. Un agujero debería mostrar el mismo cielo dos veces. ¿No?)"
+                    },
+                    "challenge": {
+                        "1": "Última medición: con cuánta fuerza empujan de vuelta. ¡Por la ciencia!"
+                    },
+                    "outro": {
+                        "1": "(un zumbido que cambia de tono) …Más fuerte de lo previsto. Me encanta equivocarme. Es la única manera de aprender algo.",
+                        "2": "Si alguna noche ven mi cielo, el de la estrella verde baja en el horizonte, díganme hacia dónde miraban."
+                    },
+                    "reward": "Deoxys deja unas monedas en una espiral perfecta, por razones que solo él conoce… (1.000 Poké)",
+                    "after": {
+                        "1": "¿Eso era un Pokémon o una tormenta muy educada?"
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "¡Especímenes! Digo, amigos. Cambié de opinión. Amigos."
+                    },
+                    "challenge": {
+                        "1": "¡Ahora mídanme ustedes a mí!"
+                    },
+                    "outro": {
+                        "1": "Anoche el cielo del agujero volvió a ser distinto. Sigue sin ser el mío. Seguiré buscando."
+                    }
+                },
+                "forme": {
+                    "attack": "(el zumbido baja una octava) Defensa: medida. Ahora quisiera medirlos desde el otro… Cambié de opinión. Forma Ataque. Quietos, por favor.",
+                    "speed": "(el zumbido se vuelve fino y rápido) Mucho empuje, pocos datos. Una más… Velocidad. Cambié de opinión otra vez. Intenten seguirme el ritmo; me dicen que aquí eso es de buena educación."
+                }
+            }
         }
     },
     "species": {
@@ -10469,7 +10508,8 @@
             },
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
-                "called-help": "¡{{name}} pidió ayuda!"
+                "called-help": "¡{{name}} pidió ayuda!",
+                "forme-change": "¡{{name}} se levantó en una nueva Forma!"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",
