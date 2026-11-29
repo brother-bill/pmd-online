@@ -16,7 +16,8 @@
  * What it does: imports every `pages/<name>/page.ts` (found by reading the
  * folder, so a page ticket edits nothing here), renders each page through
  * `layout.ts`, writes the hashed stylesheet and `sitemap.xml`, then runs
- * `check.ts` over what it wrote and exits 1 on any problem. It never writes
+ * `check.ts` over what it wrote (and over the links the app's index.html and
+ * llms.txt make into it) and exits 1 on any problem. It never writes
  * the app's own files: `check.ts` fails the build if it did.
  */
 import { createHash } from 'node:crypto';
@@ -27,7 +28,7 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { checkSite, pathProblem, type CheckedPage } from './check.ts';
 import { createSiteContext, renderPage } from './layout.ts';
 import type { PageModule, SitePage } from './page.ts';
-import { APP_ROOT, FOOTER_NOTICE, PAGES_DIR, SITE_ORIGIN, SITEMAP_SEED, spaLinkTargets } from './site.ts';
+import { APP_ROOT, FOOTER_NOTICE, isStaticSitePath, PAGES_DIR, SITE_ORIGIN, SITEMAP_SEED, spaLinkTargets } from './site.ts';
 import { readSitemapLocs, renderSitemap, sitemapUrls } from './sitemap.ts';
 
 /** The stylesheet's source. */
@@ -140,7 +141,16 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     write(outDir, '/sitemap.xml', renderSitemap(urls), written);
 
     const pages = emitted.map(({ page, source }) => ({ path: page.path, source }));
-    const problems = checkSite({ outDir, origin, pages, written, spaTargets, footerNotice: FOOTER_NOTICE, log });
+    const problems = checkSite({
+        outDir,
+        origin,
+        pages,
+        written,
+        spaTargets,
+        footerNotice: FOOTER_NOTICE,
+        isStaticPath: isStaticSitePath,
+        log,
+    });
     return { pages, written, stylesheet, sitemapUrls: urls, problems };
 }
 
