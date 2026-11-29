@@ -343,9 +343,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Chime asks for the party post back (owner: calm, bittersweet, hopeful, triumphant).',
     },
     'epilogue.evensong': {
-        kind: 'scene',
-        plays: [BOSS_ENDING_BGM.goodnight],
-        why: 'The evening song from its own tower, "Goodnight", the cue A3-2a first played (doc 71 A4-7c).',
+        kind: 'track',
+        track: STORY_BGM.endOfDay,
+        cue: BOSS_ENDING_BGM.goodnight,
+        why: 'The Partner\'s town at dusk, the lamps lit door by door: from the first line the evening theme, the end of a day (owner: cheerful, calm, hopeful). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the step onto the lane the cue: the evening song from its own tower, "Goodnight", the cue A3-2a first played (doc 71 A4-7c).',
     },
     'epilogue.well': {
         kind: 'track',

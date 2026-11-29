@@ -164,11 +164,11 @@ describe('SummitBlizzard (A3-7e)', () => {
         expect(made).toHaveLength(1 + blizzard!.drifts.length);
     });
 
-    it('whites out both sides of the ground and the sky, under the cast, and leaves the marks\' snow clear', () => {
+    it('whites out both sides of the ground, the fire and the sky, under the cast, and leaves the marks\' snow clear', () => {
         const { blizzard, tweens } = harness();
         const { drifts: D, sky: K } = SUMMIT_BLIZZARD;
         const sheets = blizzard!.drifts as unknown as Fake[];
-        expect(sheets).toHaveLength(K.bands + 2 * D.bands);
+        expect(sheets).toHaveLength(K.bands + 3 * D.bands);
         for (const sheet of sheets) expect(sheet.depth).toBe(BACKDROP_UNDER_CAST_DEPTH);
         const box = (sheet: Fake) => {
             const [x, y, w, h] = [sheet['x'], sheet['y'], sheet['w'], sheet['h']] as number[];
@@ -183,11 +183,13 @@ describe('SummitBlizzard (A3-7e)', () => {
         const over = (x: number, y: number) => banks.filter(b => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1).length;
         expect(over(40, 140)).toBe(D.bands);
         expect(over(260, 140)).toBe(D.bands);
+        // …and the mound is full on the camp's cooking fire (x 200, row 138), just right of Tyranitar's mark.
+        expect(over(200, 138)).toBe(D.bands);
         // Their alphas stack to the peak, and they sway with the wind.
         const one = sheets[K.bands]!.alpha;
         expect(1 - Math.pow(1 - one, D.bands)).toBeCloseTo(D.peak);
         const sway = tweens.find(t => Array.isArray(t.targets) && t.props['repeat'] === -1);
-        expect(sway?.targets).toHaveLength(2 * D.bands);
+        expect(sway?.targets).toHaveLength(3 * D.bands);
         // The sky band sits over the sky, never the ground the cast stands on.
         for (const sheet of sheets.slice(0, K.bands)) expect(box(sheet).y1).toBeLessThanOrEqual(K.bottom);
     });

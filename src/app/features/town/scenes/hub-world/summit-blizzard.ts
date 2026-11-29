@@ -33,7 +33,8 @@ import { BACKDROP_UNDER_CAST_DEPTH, STORY_LIGHT_DEPTH, type HeldBlack } from '..
  *   cast, swaying with the wind. The open snow between them, where the cast
  *   stands, stays clear. While the Observatory stands in for the summit
  *   (`SUMMIT_BACKDROP`) the banks are what hide its camp: the tents on the
- *   left and the hut on the right, and the overcast puts out its dawn sky
+ *   left, the hut on the right and a mound over the fire, and the overcast
+ *   puts out its dawn sky
  *   (owner playtest 2026-11-29: "it doesnt seem like a snowfield or a
  *   mountain"). Painting px, `SUMMIT_BLIZZARD.drifts`.
  *
@@ -69,9 +70,15 @@ export const SUMMIT_BLIZZARD = {
     drifts: {
         color: 0xe2e8ef,
         peak: 0.9,
-        bands: 8,
+        bands: 12,
         left: { edge: 146, feather: 40 },
         right: { edge: 202, feather: 34 },
+        /**
+         * A mound of blown snow over the camp's cooking fire, just right of
+         * Tyranitar's mark (a summit has no fire), feathered on every side.
+         * It stops short of the mark's x; Tyranitar is drawn over its edge.
+         */
+        mound: { x0: 186, x1: 222, y0: 118, y1: 158, feather: 8 },
         top: 82,
         topFeather: 22,
         /** The banks sway with the wind: this far (painting px) and back, ms each way. */
@@ -209,7 +216,7 @@ interface Box {
 
 /**
  * The whiteout's sheets over `held`'s painting, at alpha 0 (the blizzard
- * fades each to its `alpha`): the sky band, then the two snow banks. Each
+ * fades each to its `alpha`): the sky band, then the two snow banks and the fire's mound. Each
  * soft-edged shape is `bands` nested sheets, the n-th shrunk by n steps of
  * its feather from the sides that fade, each at the alpha that stacks to the
  * shape's peak where all overlap. Under the cast, over the overcast.
@@ -246,6 +253,9 @@ function whiteoutSheets(scene: Phaser.Scene, held: HeldBlack): { rect: Phaser.Ga
     shape({ x0: 0, y0: 0, x1: PAINTING.w, y1: K.bottom }, { bottom: K.feather }, K.color, K.peak, K.bands, false);
     shape({ x0: -margin, y0: D.top, x1: D.left.edge, y1: PAINTING.h + margin }, { right: D.left.feather, top: D.topFeather }, D.color, D.peak, D.bands, true);
     shape({ x0: D.right.edge, y0: D.top, x1: PAINTING.w + margin, y1: PAINTING.h + margin }, { left: D.right.feather, top: D.topFeather }, D.color, D.peak, D.bands, true);
+    const M = D.mound;
+    const f = M.feather;
+    shape({ x0: M.x0, y0: M.y0, x1: M.x1, y1: M.y1 }, { left: f, right: f, top: f, bottom: f }, D.color, D.peak, D.bands, true);
     return out;
 }
 

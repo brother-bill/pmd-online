@@ -127,6 +127,9 @@ describe('the story score (owner R20)', () => {
         // The Return (A4-6c): the well's voices from the first line, A Wish for Peace at the bell.
         expect(storyScore('act4.return')).toMatchObject({ kind: 'track', track: STORY_SCORE_BGM.timeGearRemix });
         expect(storyScoreCue('act4.return')).toBe(BOSS_ENDING_BGM.wishForPeace);
+        // Evensong (A4-7c): the evening theme from the first line, Goodnight from the tower.
+        expect(storyScore('epilogue.evensong')).toMatchObject({ kind: 'track', track: STORY_BGM.endOfDay });
+        expect(storyScoreCue('epilogue.evensong')).toBe(BOSS_ENDING_BGM.goodnight);
         expect(storyScoreCue('act1.vignette-bell')).toBe(STORY_BGM.endOfDay);
         expect(storyScoreCue(null)).toBe(STORY_BGM.endOfDay);
         expect(storyScoreCue('act3.dialga')).toBe(STORY_BGM.endOfDay);

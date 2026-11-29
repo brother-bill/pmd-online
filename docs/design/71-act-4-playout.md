@@ -1209,7 +1209,7 @@ earlier:
 | Credits | | | "Ending Theme", "Epilogue Theme" |
 | Three seats | dusk | the hill's wind | none |
 | The Return | dusk | the well: faint voices, a drip (Act 2), then the bell on the path | "Time Gear Remix" under the voices from the first line (act-end check, 2026-11-29), then "A Wish for Peace", from the bell on |
-| Evensong | dusk | swifts, a bakery shutter (from the Act 3 door), voices; the tower | "Goodnight", sung from the tower |
+| Evensong | dusk | swifts, a bakery shutter (from the Act 3 door), voices; the tower | "At the End of the Day" from the first line (act-end check, 2026-11-29), then "Goodnight", sung from the tower |
 
 **The bell** rings exactly once in the campaign's story (A4-5d), and is
 heard again only as itself coming home (A4-6c).
