@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
+import { storyFloorTrack } from '../../../shared/config/music-registry';
 import { floorEncounterDef, floorEncounterEnemyId } from '../../story/config/story-floor-encounters.config';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
 import type { GridPosition } from '../lib/turn-system';
@@ -88,8 +89,12 @@ export interface FloorEncounterHost {
      */
     holdInput?(held: boolean): void;
     partnerWave(): Promise<void>;
-    /** Hold the floor's music (true) or bring it back (false). */
-    holdMusic(held: boolean): void;
+    /**
+     * Hold the floor's music (true) or bring it back (false). Held with a
+     * `track`, the scene plays that track instead of silence (a floor scene
+     * with a track of its own, `STORY_FLOOR_BGM`).
+     */
+    holdMusic(held: boolean, track?: string): void;
     wait(ms: number): Promise<void>;
     reportError(error: unknown): void;
 }
@@ -346,17 +351,27 @@ export class FloorEncounter {
         });
     }
 
-    /** A `scene` encounter (the Chasm's mouth, the Lost and Found): said, and over. */
+    /**
+     * A `scene` encounter (the Chasm's mouth, the Lost and Found): said, and
+     * over. One with a track of its own (`STORY_FLOOR_BGM`, ticket #5223)
+     * plays it from the first line, and the floor's track comes back after.
+     */
     private async speak(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
         live.phase = 'met';
-        await this.play(live, await this.beats(live.def, live.def.scene.intro), this.actorKeeper(live));
-        if (generation !== this.generation) return;
-        await this.settle(live);
-        if (generation !== this.generation) return;
-        const outro = await this.beats(live.def, live.def.scene.outro);
-        if (generation !== this.generation) return;
-        if (outro.length) await this.play(live, outro, this.actorKeeper(live));
+        const track = storyFloorTrack(live.beat);
+        if (track) this.host.holdMusic(true, track);
+        try {
+            await this.play(live, await this.beats(live.def, live.def.scene.intro), this.actorKeeper(live));
+            if (generation !== this.generation) return;
+            await this.settle(live);
+            if (generation !== this.generation) return;
+            const outro = await this.beats(live.def, live.def.scene.outro);
+            if (generation !== this.generation) return;
+            if (outro.length) await this.play(live, outro, this.actorKeeper(live));
+        } finally {
+            if (track && generation === this.generation) this.host.holdMusic(false);
+        }
     }
 
     /**

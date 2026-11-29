@@ -178,6 +178,14 @@ export interface Act2SquareContext {
      * opening track when it has no cue (already playing, so nothing changes).
      */
     playScoreCue(): void;
+    /**
+     * The beat's opening track again, after its cue took over (a `track`
+     * row; nothing otherwise): A3-2a's hold, once the door is shut. Absent
+     * (a spec's stand-in), nothing plays.
+     */
+    playScoreOpening?(): void;
+    /** Fade the music out (A3-2a: the evening song stops mid-phrase). Absent, nothing stops. */
+    stopMusic?(fadeMs: number): void;
     restoreTheme(): void;
     restoreCamera(): void;
     /**

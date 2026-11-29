@@ -109,6 +109,21 @@ describe('the Music page\'s usage index', () => {
         ]);
     });
 
+    it('says when an arrival row comes in, and lists the floor scenes\' own tracks (ticket #5223)', () => {
+        const usage = musicUsage();
+        const ogerpon = REGISTRY.BOSS_INTRO_BGM['uproar-forest'];
+        const arrival = (usage.get(ogerpon.track) ?? []).find(u => u.where === 'Boss arrival: Ogerpon');
+        expect(arrival?.detail).toMatch(/^from the first line to the fight: /);
+        const calyrex = (usage.get(REGISTRY.BOSS_INTRO_BGM['apple-woods'].track) ?? []).find(u => u.where === 'Boss arrival: Calyrex');
+        expect(calyrex?.detail).toMatch(/^from the walk-in to the fight: /);
+        for (const [beat, row] of Object.entries(REGISTRY.STORY_FLOOR_BGM)) {
+            const use = (usage.get(row.track) ?? []).find(u => u.kind === 'story' && u.beat === beat);
+            expect(use?.detail, beat).toContain(row.why);
+        }
+        const crossing = (usage.get(REGISTRY.KEEPER_CUE_BGM.crossing) ?? []).map(u => u.where);
+        expect(crossing).toContain('Act 4: Calyrex (first)');
+    });
+
     it('reads the Keeper scenes\' { music } cues', () => {
         const pecharunt = Object.keys(ACT4_KEEPER_SCENES).find(name => name.startsWith('PECHARUNT_FIRST'));
         expect(pecharunt).toBeDefined();

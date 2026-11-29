@@ -654,7 +654,7 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
                 },
             }),
         );
-        // The door of dusk opens; the tower plays the evening song (the score's cue, after silence). The guardians and the pair turn to it.
+        // The door of dusk opens; the tower plays the evening song (the score's cue). The guardians and the pair turn to it.
         ctx.playScoreCue();
         void black.flare(dusk, { peak: 0.45, inMs: still ? 0 : 900, holdMs: 4000, outMs: still ? 0 : 1200 });
         c.face('dialga', 'up-right');
@@ -665,11 +665,15 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
         await Promise.all([pause(ctx, still ? 1500 : 4000), c.move('partner', S.threshold, 'up')]);
         await ctx.say(say(L.threshold));
         const answer = await askRefusal(ctx, opts.wellReply);
+        // "The song stops in the middle of a phrase." (doc 70 A3-2a)
+        ctx.stopMusic?.(250);
         await ctx.say(say(L.shut));
-        // The glow goes back to being two halves: the two face each other again.
+        // The glow goes back to being two halves: the two face each other
+        // again, and the scene's own track comes back under them.
         c.face('dialga', 'right');
         c.face('palkia', 'left');
         c.face('partner', 'down');
+        ctx.playScoreOpening?.();
         await ctx.say(say(L.hold));
         // "walks past you to the stairs without a word. You follow."
         const leaving = c.move('partner', S.stairs, 'down', { alpha: 0, ms: 2200 });

@@ -663,6 +663,8 @@ export const STORY_SCORE_BGM = {
     benevolentSpirit: 'rescue_team_dx/1-46-benevolent-spirit',
     /** The owner's original (2026-11-29): "slow reverent shrine theme" (sacred, legendary). */
     sacredShrine: SACRED_SHRINE_BGM,
+    /** "Dialogue music/plot line reveal" (eerie, mysterious, dramatic, epic; legendary). */
+    atTheEndOfTheRoad: 'rescue_team_dx/1-8-at-the-end-of-the-road',
 } as const;
 
 /** The ending (doc 71 §12): the unbinding, the credits, the return, Evensong. */
@@ -713,6 +715,18 @@ export interface BossSceneBgm {
     readonly track: string;
     /** The owner's tags and notes that justify it, against what happens in the scene. */
     readonly why: string;
+    /**
+     * An arrival row only (`BOSS_INTRO_BGM`): the track comes in with the
+     * Keeper's FIRST LINE where its arrival changes the music (ticket #5223,
+     * owner playtest 2026-11-29: whole scenes of talk played over silence or
+     * over the floor's own track). A loud Keeper's thunderclap cuts the room's
+     * shared theme, a solemn one's music dies, an unseen one leaves the floor
+     * playing; with this the Keeper's own track starts as it speaks. A calm,
+     * swift or playful Keeper plays its row from the walk-in either way.
+     * Without it the arrival keeps the cut (Act 1's Zapdos: "Oh No!", "great
+     * song to time/cut other music with").
+     */
+    readonly firstLine?: true;
 }
 
 /**
@@ -1024,13 +1038,30 @@ export const BOSS_OUTRO_BGM: Readonly<Record<string, BossSceneBgm>> = {
 };
 
 /**
- * The Act 1 guardians' own arrival track (owner 2026-11-29: "I am not seeing
- * all the categorized songs I made being used efficiently in the story in
- * Act 1"): what plays from the walk-in until the fight, in place of
- * `BOSS_CUTSCENE_BGM.depths`. Entei's arrival is silent (a solemn Keeper:
- * the music dies) and Lugia's is the Refrain (`lugia-cutscene.ts`), so
- * neither has a row; nor does Bidoof (the template's room). Keyed like
- * `BOSS_OUTRO_BGM`.
+ * Each Keeper's own arrival track: what plays under the Keeper's talk until
+ * the fight, in place of `BOSS_CUTSCENE_BGM.depths`. Keyed like
+ * `BOSS_OUTRO_BGM`, and read on every visit (`keeperSceneMusic` in
+ * `keeper-scene.ts` says when it comes in).
+ *
+ * Act 1 (owner 2026-11-29: "I am not seeing all the categorized songs I made
+ * being used efficiently in the story in Act 1", ticket #5206): from the
+ * walk-in. Entei's arrival is silent (a solemn Keeper: the music dies) and
+ * Lugia's is the Refrain (`lugia-cutscene.ts`), so neither has a row; nor
+ * does Bidoof (the template's room).
+ *
+ * Acts 2 to 4 (ticket #5223, owner playtest 2026-11-29: "no appropriate
+ * music is being played in this scene for a lot of the early dialogue",
+ * and on Calyrex "would be nice to have better music"): every Keeper scene
+ * had opened on the shared room theme, or, for a solemn, loud or unseen
+ * Keeper, on silence or the floor's own track until the fight. Each now has
+ * a row chosen from the owner's listening pass by its tags and notes against
+ * what the Keeper says, and `firstLine` where the arrival changes the music,
+ * so the talk always has the Keeper's own track under it. Tracks that played
+ * nowhere in a scene before were preferred, a family written as one thread
+ * keeps one family (the Regis on Blue Rescue Team's chiptunes, the Forces of
+ * Nature on two friend-area ambiences, the lake trio on the arrangements of
+ * "At the End of the Road"), and no two Keepers share one
+ * (`boss-scene-music.spec.ts`).
  */
 export const BOSS_INTRO_BGM: Readonly<Record<string, BossSceneBgm>> = {
     'frosty-forest': {
@@ -1067,6 +1098,214 @@ export const BOSS_INTRO_BGM: Readonly<Record<string, BossSceneBgm>> = {
         boss: 'Suicune',
         track: 'blue_rescue_team/1-47-world-calamity',
         why: 'The springs going gray: the act\'s trouble arriving early. Adventurous, mysterious, dramatic, bittersweet, hopeful.',
+    },
+
+    // ─── Act 2 ───
+    'mt-faraway': {
+        boss: 'Ho-Oh',
+        track: 'rescue_team_dx/1-19-during-an-adventure',
+        why: 'A keeper tending the fire of a tower that is already ash, then Raikou bursting in to be seen: calm, mysterious, bittersweet, lonely, sacred, tense (sacred, farewell).',
+        firstLine: true,
+    },
+    'purity-forest': {
+        boss: 'Celebi',
+        track: 'rescue_team_dx/1-79-friend-area-enclosed-island',
+        why: '"It\'s you early!": a time-hopper avoiding everything in a lovely forest. Playful, adventurous, mysterious.',
+    },
+    'aegis-cave-rock': {
+        boss: 'Regirock',
+        track: 'blue_rescue_team/1-44-magma-cavern',
+        why: 'The archive\'s filing clerk, sorting pebbles and dust: adventurous, mysterious, tense. The Regi family on Blue Rescue Team\'s chiptunes, as their after-battle tracks are.',
+        firstLine: true,
+    },
+    'aegis-cave-ice': {
+        boss: 'Regice',
+        track: 'blue_rescue_team/1-39-frosty-forest',
+        why: 'The reading room in the ice ("Shh."): mysterious, adventurous, tense. A Regi on Blue Rescue Team\'s chiptunes.',
+    },
+    'aegis-cave-steel': {
+        boss: 'Registeel',
+        track: 'blue_rescue_team/1-25-sinister-woods',
+        why: '"HALT. Paws where I can see them": the suspicious guard. Mysterious, eerie, tense. A Regi on Blue Rescue Team\'s chiptunes.',
+        firstLine: true,
+    },
+    'pitfall-valley': {
+        boss: 'Latias',
+        track: 'rescue_team_dx/1-4-personality-quiz',
+        why: 'Latias on the ledge, glad the team came and afraid for her brother: bittersweet, hopeful, calm, cozy (heartfelt).',
+    },
+    'northern-range': {
+        boss: 'Latios',
+        track: 'explorers_of_sky/1-59-hidden-highland',
+        why: 'Latios holding a whole gray mountain by memory, and asking to be knocked loose: tense, dramatic, bittersweet, sacred.',
+        firstLine: true,
+    },
+    'stormy-sea': {
+        boss: 'Kyogre',
+        track: 'rescue_team_dx/1-76-friend-area-seafloor-cave',
+        why: 'The thing under the storm, forgetting where the sand was: "Underwater ambience" (sea, eerie, tense, dramatic, epic). Groudon\'s arrival is its fire-side twin.',
+    },
+    'magma-cavern': {
+        boss: 'Groudon',
+        track: 'rescue_team_dx/1-77-friend-area-volcanic-pit',
+        why: '"GRAH." over the lava, then very quiet at "even before": "fire/bubbling lava/hot ambience" (mysterious, tense, dramatic). Kyogre\'s arrival is its sea-side twin.',
+        firstLine: true,
+    },
+    'sky-tower': {
+        boss: 'Rayquaza',
+        track: 'rescue_team_dx/1-55-rayquaza-s-domain',
+        why: 'Rayquaza laughing above the clouds, and quietly saying the silence is hungrier: its own domain, "ambient windy sounds" (calm, eerie, tense, dramatic, sacred).',
+        firstLine: true,
+    },
+    'meteor-cave': {
+        boss: 'Deoxys',
+        track: 'explorers_of_sky/1-130-dark-ice-mountain',
+        why: 'A visitor measuring the locals, then counting the stars that went quiet: adventurous, mysterious, eerie.',
+    },
+    'wish-cave': {
+        boss: 'Jirachi',
+        track: 'explorers_of_sky/2-2-on-the-beach-at-dusk-alternate-arrangement-unused',
+        why: 'Jirachi says something walked through the well, and the Partner asks for one minute about Jirachi: the beach where the pair met, in another arrangement (cozy, calm, bittersweet, hopeful). The goodbye after is the pass\'s own track.',
+    },
+    'foggy-forest': {
+        boss: 'Uxie',
+        track: 'explorers_of_sky/1-3-welcome-to-the-world-of-pokemon',
+        why: 'Uxie explains what crossing between worlds costs, shelf four under the water: calm, cozy, mysterious, on the track named for arriving in this world.',
+    },
+    'quicksand-cave': {
+        boss: 'Mesprit',
+        track: 'explorers_of_sky/1-79-do-your-best-as-always',
+        why: '"Walking in step and pretending you\'re not": warm teasing before the heavy part. Calm, cheerful, playful.',
+    },
+    'crystal-crossing': {
+        boss: 'Azelf',
+        track: 'blue_rescue_team/1-8-at-the-end-of-the-road',
+        why: 'One question, and Azelf waits: tense, mysterious (reveal). The lake trio share "At the End of the Road": Mesprit and Uxie make up to two arrangements of it.',
+    },
+    'rascal-chase': {
+        boss: 'Team Rascal',
+        track: 'blue_rescue_team/1-36-stop-thief',
+        why: 'The gang cornered at the end of the drain, introducing themselves: tense, adventurous, playful (comedy). They escape to the other "Stop Thief!".',
+    },
+
+    // ─── Act 3 ───
+    'temporal-tower': {
+        boss: 'Dialga',
+        track: 'explorers_of_sky/1-66-temporal-pinnacle',
+        why: 'A clock stuck at twelve past four for an hour, and the shelf that keeps pulling east: the top of the tower, "ambient" (mysterious, eerie, tense).',
+        firstLine: true,
+    },
+    'spacial-rift': {
+        boss: 'Palkia',
+        track: 'rescue_team_dx/2-4-at-the-end-of-the-road-alternate-arrangement-3',
+        why: 'Palkia folds the rooms of forgotten places, and one will not fold: mysterious, eerie, tense, "even lower pitched". The Hour Before, where Palkia brings the fold, opens on the same theme.',
+        firstLine: true,
+    },
+    'miracle-sea': {
+        boss: 'Phione',
+        track: 'explorers_of_sky/1-56-brine-cave',
+        why: '"One fewer wave." (it adds two): playful, adventurous, calm, by the sea.',
+    },
+    'world-abyss': {
+        boss: 'Giratina',
+        track: 'rescue_team_dx/1-58-the-other-side',
+        why: 'The world turned over, the last things hanging in it, and the Partner\'s door: "thought provoking dialogue ambience" (calm, mysterious, eerie, sad, lonely). The other side, Giratina\'s own.',
+        firstLine: true,
+    },
+    'concealed-ruins': {
+        boss: 'Regigigas',
+        track: 'blue_rescue_team/1-26-danger',
+        why: '"THREE. TOGETHER.": the giant the three Regis waited for, grinding awake. Tense, dramatic, on the Regis\' Blue Rescue Team chiptunes.',
+        firstLine: true,
+    },
+    'the-nightmare': {
+        boss: 'Cresselia',
+        track: 'explorers_of_sky/1-94-in-the-nightmare',
+        why: 'A room of sleepers who will not wake, and Cresselia cross with the dark one: eerie, calm (dread).',
+    },
+    'dark-crater': {
+        boss: 'Darkrai',
+        track: 'explorers_of_sky/1-67-down-a-dark-path',
+        why: '"A feared place is a remembered place", and Evensong, which nobody feared: eerie, tense. It returns at the Chasm\'s mouth (A4-5a).',
+        firstLine: true,
+    },
+    'hidden-land': {
+        boss: 'Arceus',
+        track: 'rescue_team_dx/1-65-friend-area-oceanic',
+        why: 'A sky of lit wells, "Chosen is a job. Answered is a friendship": calm, cozy, mysterious, sacred.',
+    },
+    'sky-peak-summit': {
+        boss: 'Shaymin',
+        track: 'explorers_of_sky/1-101-marowak-dojo',
+        why: 'A flower that wants a thank-you note by Thursday: calm, playful, cheerful.',
+    },
+    'wyvern-hill': {
+        boss: 'Reshiram',
+        track: 'explorers_of_sky/1-63-in-the-hands-of-fate',
+        why: '"Whoever holds it in shape by memory will likely be forgotten along with it": dramatic, calm, sad, bittersweet, lonely (farewell).',
+        firstLine: true,
+    },
+    'far-amp-plains': {
+        boss: 'Zekrom',
+        track: 'explorers_of_sky/1-141-life-goes-on-ending',
+        why: '"Some things you do because someone must. Even when they cost": dramatic, bittersweet, hopeful (heartfelt).',
+        firstLine: true,
+    },
+    'vast-ice-mountain': {
+        boss: 'Kyurem',
+        track: 'rescue_team_dx/1-48-mt-freeze-peak',
+        why: '"I\'m good at being left over": the guardian who stayed, on a summit, with Alakazam in the snow behind it. Adventurous, mysterious, tense, lonely.',
+        firstLine: true,
+    },
+    'skyreach-bell': {
+        boss: 'Chime',
+        track: 'explorers_of_sky/1-105-air-of-unease',
+        why: 'Chime\'s confession under the bell: who it belongs to, and fourteen past six. Mysterious, eerie, bittersweet, tense (reveal, dread).',
+        firstLine: true,
+    },
+
+    // ─── Act 4 ───
+    'apple-woods': {
+        boss: 'Calyrex',
+        track: 'rescue_team_dx/1-5-awakening',
+        why: 'The steeds bicker over the king, and a carrot gives him back his word, Harvest: cheerful, cozy, calm, and the owner\'s note "thankful". Owner on A4-1b: "would be nice to have better music" (it was the shared room theme).',
+    },
+    'tiny-meadow': {
+        boss: 'Enamorus',
+        track: 'rescue_team_dx/1-20-friend-area-field',
+        why: '"Love! Love, love, love." and ribbons that never hold: adventurous, playful, cheerful, cozy, in a meadow.',
+    },
+    'rock-path': {
+        boss: 'Okidogi',
+        track: 'rescue_team_dx/1-15-monster-house',
+        why: '"RAWF. Toll road. Pay up.": the chain flaring, "sudden panic" (adventurous, tense, dramatic).',
+        firstLine: true,
+    },
+    'side-path': {
+        boss: 'Munkidori',
+        track: 'rescue_team_dx/1-67-friend-area-caves',
+        why: 'A joke that is only a forgotten thing, and an itch for the hero\'s kitchen: adventurous, mysterious, tense, lonely.',
+    },
+    'forest-path': {
+        boss: 'Fezandipiti',
+        track: 'rescue_team_dx/1-82-oddity-cave-gates-to-infinity-medley',
+        why: '"Isn\'t this chain becoming?": the show-off, on a showy medley (adventurous, mysterious, playful, triumphant).',
+    },
+    'uproar-forest': {
+        boss: 'Ogerpon',
+        track: 'explorers_of_sky/1-53-deep-dusk-forest',
+        why: 'A mask in a bush, a cry from somewhere else, and "THIEVES": hide and seek in a forest, playful, mysterious, eerie, tense. It used to play over the floor\'s own track.',
+        firstLine: true,
+    },
+    'crystal-cave-depths': {
+        boss: 'Terapagos',
+        track: 'explorers_of_sky/1-43-crystal-cave',
+        why: '"A single crystal note", and light for the dark floors below: calm, adventurous, mysterious.',
+    },
+    'silent-chasm': {
+        boss: 'Pecharunt',
+        track: 'explorers_of_sky/1-39-rising-fear',
+        why: 'The buyer at last, on its hoard: "Have a mochi!" and the three friends dragged up on their chains. The owner\'s note: "evil scheming music" (tense, dramatic).',
     },
 };
 
@@ -1119,9 +1358,51 @@ export const BOSS_FIGHT_BGM: Readonly<Record<string, BossSceneBgm>> = {
     },
 };
 
+/**
+ * A Keeper scene's own mid-scene cue (`{ music }` in its blocks) where the
+ * scene turns: a track no other table names. Calyrex's crossing (A4-1b,
+ * ticket #5223): the meal's joke stops at "Show me.", and the hero's
+ * memory of a kitchen is told over black.
+ */
+export const KEEPER_CUE_BGM = {
+    /** Mysterious, bittersweet, calm, sad, hopeful (farewell, heartfelt). */
+    crossing: 'rescue_team_dx/1-43-escape-through-the-snow',
+} as const;
+
+/**
+ * The story scenes said on a dungeon floor (`story-floor-encounters.config.ts`)
+ * that have a track of their own, keyed by beat (ticket #5223). The floor's
+ * own track crossfades to it as the scene starts and comes back when it
+ * ends. The mochi-bound rescues keep the floor's track (a line or two over a
+ * mini-boss fought on the live floor), and the dreaming star is said in the
+ * silence its own narration asks for.
+ */
+export const STORY_FLOOR_BGM: Readonly<Record<string, BossSceneBgm>> = {
+    'act4.mouth': {
+        boss: 'Darkrai',
+        track: 'explorers_of_sky/1-67-down-a-dark-path',
+        why: 'Darkrai at the Chasm\'s mouth, parting its nightmares for the team: its own theme from the crater (A3-5b) again (eerie, tense).',
+    },
+    'act4.lost-and-found': {
+        boss: 'Chime',
+        track: 'blue_rescue_team/1-52-farewell',
+        why: 'Chime bound in the hoard, counting, sorry: the track the chain drew it away on at the bell (A3-3d), taken up again. Sad, bittersweet, calm, lonely.',
+    },
+};
+
+/** A floor scene's own track (`STORY_FLOOR_BGM`), or null where the floor's own track (or silence) is its bed. */
+export function storyFloorTrack(beat: string): string | null {
+    return Object.hasOwn(STORY_FLOOR_BGM, beat) ? STORY_FLOOR_BGM[beat].track : null;
+}
+
 /** A boss's own arrival track (`BOSS_INTRO_BGM`), or null where it keeps the shared one. */
 export function bossIntroTrack(dungeonId: string): string | null {
-    return Object.hasOwn(BOSS_INTRO_BGM, dungeonId) ? BOSS_INTRO_BGM[dungeonId].track : null;
+    return bossIntroRow(dungeonId)?.track ?? null;
+}
+
+/** A boss's arrival row (`BOSS_INTRO_BGM`): its track and whether it waits for the first line. */
+export function bossIntroRow(dungeonId: string): BossSceneBgm | null {
+    return Object.hasOwn(BOSS_INTRO_BGM, dungeonId) ? BOSS_INTRO_BGM[dungeonId] : null;
 }
 
 /** A boss's own fight track (`BOSS_FIGHT_BGM`), or null where it keeps the shared one. */

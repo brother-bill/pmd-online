@@ -436,6 +436,21 @@ describe('the scenes act on the painting', () => {
         expect(eevee.walks[0]).toBe('up-left');
     });
 
+    it('A3-2a: the evening song comes in at the door, stops as it shuts, and the scene\'s own track comes back for the hold (ticket #5223)', async () => {
+        const h = harness('door-of-dusk');
+        const ctx = Object.assign(h.ctx, {
+            playScoreCue: vi.fn(() => void h.said.push('♪cue')),
+            stopMusic: vi.fn(() => void h.said.push('♪stop')),
+            playScoreOpening: vi.fn(() => void h.said.push('♪opening')),
+        });
+        await playHourBefore(square(ctx), { wellReply: null });
+        const at = (marker: string) => h.said.indexOf(marker);
+        expect(at('♪cue')).toBe(h.said.indexOf('story.act3.offer.door.1') - 1);
+        expect(at('♪stop')).toBe(h.said.indexOf('story.act3.offer.shut.1') - 1);
+        expect(at('♪opening')).toBe(h.said.indexOf('story.act3.offer.22') - 1);
+        expect(ctx.stopMusic).toHaveBeenCalledOnce();
+    });
+
     it('A4-6b: Alakazam walks up from off the frame on "Footsteps." and sits in the middle place; the third stays empty', async () => {
         const h = harness('hill-dusk');
         await playThreeSeats(square(h.ctx), { paidCharter: false });

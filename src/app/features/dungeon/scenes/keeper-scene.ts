@@ -6,7 +6,8 @@ import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './
 export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
-import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
+import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossOutroTrack } from '../../../shared/config/music-registry';
+import type { BossSceneBgm } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
@@ -55,6 +56,45 @@ export type KeeperMood =
     | 'unseen';
 
 /**
+ * What a Keeper scene sounds like before its fight (ticket #5223): the track
+ * the walk-in starts (null: the walk-in changes nothing, the floor's track
+ * plays on), and what is sounding when the Keeper says its first line: a
+ * track, `'floor'` (the floor's own track, never changed), or null
+ * (silence). Pure, so `story-scene-music.spec.ts` reads the same answer the
+ * scene plays.
+ *
+ * - calm, swift and playful: the Keeper's row (`BOSS_INTRO_BGM`), else the
+ *   shared room theme, from the walk-in through the talk.
+ * - loud: the thunderclap cuts the walk-in's track. A row with `firstLine`
+ *   brings the Keeper's track in on its first line, and its walk-in is the
+ *   shared room theme; a row without it is the walk-in's track, cut for good
+ *   (Act 1's Zapdos).
+ * - solemn: the music dies as it comes; with `firstLine` the row comes in on
+ *   the first line, else the talk is silent (Act 1's Entei).
+ * - unseen: no change as it shimmers in; with `firstLine` the row comes in
+ *   on the first line, else the floor's own track plays on.
+ */
+export function keeperSceneMusic(
+    mood: KeeperMood,
+    row: Pick<BossSceneBgm, 'track' | 'firstLine'> | null,
+): { walkIn: string | null; firstLine: string | 'floor' | null } {
+    const own = row?.firstLine ? row.track : null;
+    switch (mood) {
+        case 'solemn':
+            return { walkIn: null, firstLine: own };
+        case 'unseen':
+            return { walkIn: null, firstLine: own ?? 'floor' };
+        case 'loud':
+            return { walkIn: own ? BOSS_CUTSCENE_BGM.depths : (row?.track ?? BOSS_CUTSCENE_BGM.depths), firstLine: own };
+        default: {
+            const walkIn = row?.track ?? BOSS_CUTSCENE_BGM.depths;
+            return { walkIn, firstLine: walkIn };
+        }
+    }
+}
+
+/**
+ * Who speaks a line./**
  * Who speaks a line. `keeper` is the dungeon's guardian; `cast:<id>` is one
  * of the scene's other speakers (`KeeperSceneSpec.cast`): an interrupting
  * Keeper, a sibling, a gang.
@@ -1056,10 +1096,9 @@ export async function playKeeperIntro(
     player.turnLocked = true;
     // The grey is there before anyone walks in (Latios holds it back).
     if (spec.wash === 'graypatch') ctx.setGraypatch(true);
-    if (spec.mood !== 'solemn' && spec.mood !== 'unseen') {
-        // The boss's own arrival track where it has one (Act 1's guardians).
-        music.play(bossIntroTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
-    }
+    // The boss's own arrival track where it has one (`BOSS_INTRO_BGM`).
+    const score = keeperSceneMusic(spec.mood, bossIntroRow(ctx.dungeonId));
+    if (score.walkIn) music.play(score.walkIn, { fadeInMs: 400, crossfadeMs: 300 });
     await bounded(Promise.all([
         ctx.walkAlliesTo(ctx.walkInTarget),
         player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
@@ -1071,6 +1110,11 @@ export async function playKeeperIntro(
     stage.adopt('keeper', await arrive(ctx, spec));
     try {
         if (!active()) return;
+        // An arrival that cut the music, or left the floor's playing: the
+        // Keeper's own track comes in as it speaks (`keeperSceneMusic`).
+        if (score.firstLine && score.firstLine !== 'floor' && score.firstLine !== score.walkIn) {
+            music.play(score.firstLine, { fadeInMs: 700, crossfadeMs: 700 });
+        }
         await stage.stagePresent();
         if (!active()) return;
         player.face('up');

@@ -1,7 +1,7 @@
 import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
-import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
+import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
 import type { StoryProp } from '../../story/scenes/story-backdrops';
 
 /**
@@ -136,7 +136,9 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         k(`${C}.meal.11`),
         // "Show me.": the hero's choice to look, not a branch.
         { prompt: `${C}.show` },
-        // The crossing (doc 13 §2's third twist), over black, second person.
+        // The crossing (doc 13 §2's third twist), over black, second person,
+        // on its own track (ticket #5223: the meal's track was still playing).
+        { music: KEEPER_CUE_BGM.crossing },
         { black: true },
         narrator(`${C}.crossing.1`),
         narrator(`${C}.crossing.2`),

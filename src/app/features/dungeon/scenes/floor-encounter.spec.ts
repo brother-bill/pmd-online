@@ -7,6 +7,7 @@ import type { GridPosition } from '../lib/turn-system';
 import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
 import { FloorEncounter, floorEncounterBeats } from './floor-encounter';
+import { storyFloorTrack } from '../../../shared/config/music-registry';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperBlock, KeeperLine, KeeperSceneSpec } from './keeper-scene';
@@ -131,7 +132,7 @@ function fakeFloor(
         timeline?: string[];
     } = {},
 ) {
-    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], sleepers: 0, held: [] as boolean[] };
+    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], tracks: [] as (string | null)[], sleepers: 0, held: [] as boolean[] };
     const state = {
         runId: 'run-1',
         floor: opts.floor ?? 12,
@@ -177,7 +178,10 @@ function fakeFloor(
             opts.timeline?.push(`hold:${held}`);
         },
         partnerWave: async () => void calls.waves++,
-        holdMusic: held => void calls.music.push(held),
+        holdMusic: (held, track) => {
+            calls.music.push(held);
+            if (held) calls.tracks.push(track ?? null);
+        },
         wait: () => new Promise<void>(resolve => state.waitResolvers.push(resolve)),
         reportError: error => {
             throw error;
@@ -302,6 +306,42 @@ describe('FloorEncounter on a floor', () => {
         starterEncounter.poll();
         await settle();
         expect(starter.calls.played).toEqual([CORSOLA]);
+    });
+
+    it('a floor scene with a track of its own plays it from the first line and gives the floor back after (ticket #5223)', async () => {
+        for (const [beat, floor] of [['act4.mouth', 1], ['act4.lost-and-found', 20]] as const) {
+            const timeline: string[] = [];
+            const chasm = fakeFloor({ dungeonId: 'silent-chasm', floor, timeline });
+            const host = { ...chasm.host, holdMusic: (held: boolean, track?: string) => {
+                chasm.host.holdMusic(held, track);
+                timeline.push(`music:${held}`);
+            } };
+            const scene = new FloorEncounter(host);
+            await scene.arm(beat);
+            chasm.state.leader = { x: 9, y: 9 };
+            scene.poll();
+            await settle();
+            expect(chasm.calls.played, beat).toEqual([beat]);
+            expect(chasm.calls.tracks, beat).toEqual([storyFloorTrack(beat)]);
+            expect(chasm.calls.music, beat).toEqual([true, false]);
+            // Held before the first box, given back after the last.
+            expect(timeline[0], beat).toBe('music:true');
+            expect(timeline.at(-1), beat).toBe('music:false');
+        }
+    });
+
+    it('a mochi-bound rescue keeps the floor\'s own track: nothing is held', async () => {
+        const { host, calls, state } = fakeFloor();
+        const encounter = new FloorEncounter(host);
+        await encounter.arm(CORSOLA);
+        state.leader = { x: 20, y: 3 };
+        encounter.poll();
+        await settle();
+        state.enemyAt = null;
+        encounter.poll();
+        await settle();
+        expect(calls.played).toEqual([CORSOLA]);
+        expect(calls.music).toEqual([]);
     });
 
     it('the dreaming star: the music holds, a wave (or the Partner) settles it, and the music comes back', async () => {
