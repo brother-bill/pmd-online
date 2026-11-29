@@ -1947,3 +1947,217 @@ clear place. The known-gap case in `act4-walk-cutscene.spec.ts` is a plain
 so nothing here builds on them; when they land, a door this act names in
 its lines (Apple Woods first, the three Paths, Uproar Forest, the Chasm) is
 the one to check against.
+
+## §23 The owner's Act 4 story pass (playtest 2026-11-29)
+
+The owner played the live build (2026.11.29+1c3040c) through the scene
+editor. The general notes: "wish things made more sense or our characters
+were more inquisitive/confused when appropriate", "its odd the party is so
+nonchalant/not surprised by a lot of events in the plot", characters should
+not "just be like Oh ok, you changed my mind", and "hard to remember those
+moments unless we keep being reminded in scenes". The direction for the
+whole story: the world is a mystery, some Pokémon know more and hold back,
+and the heroes investigate. So each scene below gives the pair a clue, a
+wrong guess said out loud, or a question to carry, and whoever knows more
+says why they will not say it yet.
+
+Voices are kept (Alakazam is not in these scenes; Calyrex's royal "we",
+Pecharunt's "Ehehe~", Darkrai's hiss). The owner's line edits R37 to R63
+and the R34 continuity audit stand. Every new key is English only, as in
+§22; es and ja go stale by computation (`i18n:state`). Ticket #5209's hero
+thought-line style is not on main, so the narrated thoughts below are plain
+narration lines.
+
+### What each note asked, and what the build does now
+
+1. **The overdue charter** (A3 epilogue, "doesn't add anything to the
+   plot/world building"). It is now where the buyer's mochi turns up in
+   town. Persian puts a purple-wrapped mochi on the counter: someone tried
+   to pay Team Alakazam's dues with it, as if the team were theirs
+   (`act3.charter.mochi.1–10`). The Partner knows it ("That's the buyer's
+   mochi"), the hero guesses the buyer came to town and Persian corrects
+   them. Persian refuses to guess further at her counter, says why, and
+   points the team to the old harvest king in the apple woods. That is the
+   reason Act 4 starts with Calyrex. The fee choice is unchanged.
+2. **Calyrex and the crossing** (A4-1b). The crossing is staged on a blank
+   stage (`{ black: true, memory: true }`). The remembered shapes stand in
+   it as silhouettes: the hero's own sprite and the Partner's, filled with
+   one dark ink and lit from behind (`keeper-memory.ts`,
+   `CROSSING_SHAPES`). You sit at a lamp-lit table. Across it sits someone
+   larger in your own shape, who does the little dance in their chair (two
+   hops) and fades. Far off, small, in a cool light, a figure sits on the
+   edge of a well. On "You let go of the cup to answer" your shape walks
+   toward it. There are no faces and no names, which keeps the rule that the
+   hero's loss is never named and never shown. Calyrex says why: "We can
+   show you only shapes. The faces stay yours." (`calyrex.first.shapes`).
+   - **The little dance, recurring** (data only). Before Calyrex, the hero's
+     feet do the two-step at three meals, and the Partner notices each time:
+     Spinda's café, A2-2a (`act2.cafe.dance.0–2`); the Kecleon dinner,
+     A2-5e, optional, "That's twice now. I'm keeping count."
+     (`act2.epilogue.dinner.meal.2–3`); and the grief talk, A3-4e, where it
+     stops halfway, the hero feels someone ought to be doing it with them,
+     and the Partner guesses "it's from before. From your people"
+     (`act3.grief.dance.0–4`). At Calyrex's meal the Partner says the guess
+     to a king (`meal.3–7`), and Calyrex says it was right and shows where
+     it came from (`meal.8–11` and the crossing). After that come the
+     festival, the farewell, the Return and Evensong (§22, R61).
+3. **First sight of a legendary** (Darkrai and the rest of Act 4). The
+   party reacts. Darkrai at the mouth (A4-5a) gets a "!", the Partner's
+   surprise ("You live at Dark Crater!"), and the hero's wrong guess
+   ("Are you guarding the Chasm? For Pecharunt?"). Darkrai corrects it on
+   both verdicts, and the Partner admits they are afraid ("Darkrai is
+   scared of what's down there"). New first-sight lines: Calyrex
+   (`intro.8b`, `.8c`: a whispered bow and "Why is a king living in an
+   orchard nobody visits?"), Enamorus (`intro.1b`), Okidogi (`intro.1b`,
+   Kirlia's warning and the chain), Munkidori (`intro.4b`, the Partner
+   steps in front of the hero), Fezandipiti (`intro.3b`, "It isn't
+   jewelry. It's a leash."), Ogerpon (`intro.1b`, the masks in the bag),
+   Terapagos (`intro.1b`) and Pecharunt (`intro.1b`, "It's… small.").
+4. **Pecharunt.**
+   - **Seen before the Chasm.** He now appears in three beats, plus the
+     mochi in town:
+     - The charter (A3 epilogue): his mochi on Persian's counter.
+     - Hold it for me (A4-1c): a round shadow at the edge of the
+       lamplight, looking at the bell, with a giggle and a smell of rice
+       cakes. It is Pecharunt's own sprite filled with the night's darkest
+       violet (`HOLD_IT_SHADOW_INK`), and it fades in and out (a cut under
+       Reduce motion) (`hold-it.shadow.0–5`).
+     - The Lost and Found (A4-5b): the same giggle from below, "I can hear
+       you remembering", which the Partner places (`lost-and-found.voice.0–1`).
+     - At B40F the hero knows the giggle (`intro.1c`).
+   - **The mochi in plain words.** Calyrex will not say the name before
+     dinner and says why (`calyrex.first.mochi.1–2`); after dinner he names
+     "the one who sends the purple mochi" (`rev.2`). Kirlia explains it at
+     Lastlight: a Pecharunt mochi tastes like never being lonely again. Whoever
+     eats one only wants to stay near Pecharunt, and that wanting is the
+     chain. The hero guesses "a bribe", and Kirlia corrects them: you cannot
+     hand it back, so it must be broken from outside or let go by the giver
+     (`lastlight.9b–9e`). At the end, the last mochi's offer is spelled
+     out: it would take the ache and the person ached for together, and the
+     hero is tempted (`pecharunt.first.mochi.0b`, `.0c`).
+   - **The confrontation, with inner conflict** (A4-5c Phase 2). The chains
+     turn on the Partner alone, because the Partner holds the bell
+     (`phase2.0`). The Partner walks into them toward Pecharunt. Pecharunt
+     offers what the Partner actually wants: keep the chains shut and the
+     hero never goes home (`phase2.offer`). The Partner stops. Their thoughts
+     are narrated, and so are the hero's. The Partner admits it ("Yes.
+     That's EXACTLY what I want.") and refuses anyway, for a reason that is
+     theirs ("That's being scared, next to them.") (`waver.0–4`, `same`,
+     `scared`). Pecharunt squeezes (`squeeze`, a Hurt). Its hands open one
+     link, snap shut, and it says why: the first one it let go never came
+     back (`shake.0–2`). The hero answers that ("I came across all of that
+     dark because somebody asked") (`phase2.hero`). Pecharunt agrees only on
+     a threat ("If you don't come? I'll take it all back") (`shake.3`), the
+     Partner promises like Alakazam with his forms (`phase2.9`), and it
+     takes three tries to open its hands (`unbind.0`).
+   - **The chains walk.** Staged with what exists: the Partner's own walk
+     one tile toward Pecharunt, then a Hurt as the chains bite. The art brief
+     for a chained walk is below; no placeholder art ships.
+   - **Camera shake** is ticket "Dungeon clouds and camera shake" and is not
+     touched here.
+5. **The parting** (A4-5d). The order is now:
+   1. The farewell.
+   2. Vow 3.
+   3. With everyone still on stage, the hero rises as a light (`{ ascend:
+      'hero' }`, `light-ascend.ts`). The body whitens into a small orb, which
+      climbs off the top of the view, swaying, shedding the bell's gold ✦
+      twinkles, and fades with a last small burst. Under Reduce motion the
+      body and a still glow fade where they stand.
+   4. The bell rings and the Partner is alone (`bell.0–3`, `bell.1`
+      rewritten to describe the light).
+   5. A 2.5-second quiet.
+   6. The white, the credits, and then the results.
+
+   The new Keeper block `parting` is what makes this order possible: it is
+   said with the stage still up, before the white that strikes it. The
+   results for this clear are titled "The bell rang", subtitled "Silent
+   Chasm: everything it kept has gone home" (`results.heading`,
+   `.subheading`), and never "Dungeon cleared!". This is
+   `KeeperSceneSpec.results` → `BossEncounterContext.setResultsHeading` →
+   the dungeon's results, solo and in a party, on each client that played
+   the scene.
+6. **The reunion** (A4-6c The Return). Traced: the farewell sends the hero
+   home by Uxie's rule. The epilogue's voices (the town telling the story
+   for a hundred days) bring them back. Until now the build never said why
+   telling brings someone back, and never showed the hero's side. Now, at
+   the well, Uxie says the cause: "A place holds on to whoever it
+   remembers. One story is a thread. A whole town telling it for a hundred
+   days is a rope". Uxie also says why it held that back: "a story told to
+   pull never holds" (`return.why.0–3`). Then comes the moment and the
+   cost, on a blank stage: the hero's own silhouette in a lamp-lit kitchen
+   (`RETURN_KITCHEN_STAGING`). A pull like a paw on the sleeve. The bell
+   rings once by itself (a ♪). The cost said plainly: crossing takes the
+   ties to the place you leave, so the kitchen will stop remembering you.
+   A long stand. The lamp turned off, "for the first time" (the glow goes
+   out). Then the walk away into the dark, fading (`return.across.1–6`).
+   Then the bell in the square, as before.
+
+### Scenes changed (story-browser chapter id and title)
+
+| Chapter id | Title | What changed |
+|---|---|---|
+| `act2-cafe-visitor` | Spinda's café | The dance, first seen |
+| `act2-epilogue-kecleon-dinner` | Epilogue: the Kecleon brothers' dinner | The dance, second; the Partner counts |
+| `act3-grief-talk` | The grief talk | The dance stops; the Partner's guess; turns staged |
+| `act3-epilogue-charter` | Epilogue: the OVERDUE charter | The mochi on the counter, Persian's lead to Calyrex |
+| `act4-calyrex` | Calyrex: the steeds, the meal, the crossing | First sight; the mochi question held back; the dance guess confirmed; silhouettes in the crossing; the Partner's sum narrated |
+| `act4-hold-it` | Hold it for me | Pecharunt's shadow on the hill |
+| `act4-enamorus`, `act4-okidogi`, `act4-munkidori`, `act4-fezandipiti`, `act4-ogerpon`, `act4-terapagos` | (each by name) | First-sight lines |
+| `act4-lastlight` | Lastlight | The mochi in plain words; the "bribe" guess corrected |
+| `act4-mouth` | The mouth | Darkrai: surprise, the wrong guess, the correction, fear |
+| `act4-lost-and-found` | The Lost and Found | Pecharunt's voice from below |
+| `act4-pecharunt`, `act4-unbinding`, `act4-farewell` | Pecharunt…, The unbinding, The farewell | First sight; Phase 2 rewritten; the mochi explained; the parting as a light; the results heading |
+| `act4-return` | The Return | Uxie's rule said; the kitchen, staged |
+
+### Art brief: the Partner walking into the chains (for PixelLab)
+
+The Partner is one of the starter species, so the chains are an overlay
+effect drawn over whichever Partner walks, never a per-species sprite.
+
+- **Asset:** `effects/chain-bind-walk.png`, a strip sheet with a JSON frame
+  map beside it in the same layout as the other effect strips.
+- **Frame size:** 48 by 48 px, transparent background. Anchor: the body's
+  feet at (24, 38), the same point a PMD walk frame stands on, so the
+  overlay sits on any species with the body's own offset.
+- **Directions:** 8 (down, down-right, right, up-right, up, up-left, left,
+  down-left). Draw 5 (down, down-right, right, up-right, up); the other 3
+  are horizontal mirrors.
+- **Frames per direction:** 4, a walk loop at 8 fps (matching a PMD Walk's
+  rate), plus 1 "taut" frame per direction for the Hurt beat, where the
+  loops pull tight.
+- **Look:** two or three loops of thin chain made of purple light, wound
+  round the body's middle and forelimbs. Use the chain color the narration
+  gives (faint purple light: about #b26cff core, #5a2a8a edge, 1 px
+  highlight #e6ccff), with a soft 1 px outer glow and no hard black
+  outline. Each loop's slack rises and falls one pixel against the walk's
+  bob. One chain end leaves each frame toward the direction of travel
+  (screen-edge exit at the frame border), which the code joins to Pecharunt
+  with a drawn line.
+- **Palette:** at most 8 colors, from the purple range above plus
+  transparency.
+- **Wiring once it exists:** a `{ chains: 'partner' }` Keeper direction that
+  lays the overlay on the Partner's walk for the `{ walk: 'partner' }`
+  before `phase2.offer` and switches to the taut frame on the Hurt; the
+  direction and its loader follow `keeper-fire.ts`'s pattern (an asset that
+  may be missing leaves the walk alone).
+
+### Behavior (decided)
+
+- **Who rises.** The one who goes home rises: the hero. The owner's note
+  says "the pokemon", and the brief says "the partner", but in the story it
+  is the hero who leaves and the Partner who stays (Uxie's rule), so the
+  light is the hero's. In a party, each client's own hero rises; peers'
+  heroes stay, as each client's farewell is its own.
+- **The results** keep their numbers (money, loot, rank points); only the
+  heading and subheading change, for a clear of this scene only. A defeat
+  still reads as a defeat.
+- **Silhouettes, not portraits.** The crossing and the kitchen show the
+  hero's and the Partner's own sprites, inked, so no art is needed and the
+  hero's loss stays faceless.
+- **The kitchen** is a blank stage, not a painting: the hero's world is
+  never painted (doc 13). `story-backdrops.spec.ts` now lets a scene hold a
+  blank stage on purpose, and lists the two that do.
+- **The dance before Calyrex** is three moments. Two are on the core path
+  (the café and the grief talk), and Calyrex's lines name only those two,
+  so a save that skipped the optional Kecleon dinner hears nothing it did
+  not see.

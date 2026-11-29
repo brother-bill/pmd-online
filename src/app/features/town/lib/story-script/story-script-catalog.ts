@@ -2546,7 +2546,12 @@ const ACT4: ScriptSection = {
             where: "Inside Pecharunt's scene, straight on from the unbinding (A4-5d, key scene, personal; Vow 3 is this client's own).",
             beatId: 'act4.farewell',
             dungeonId: 'silent-chasm',
-            entries: [stage("Played by Pecharunt's scene above: the farewell, Vow 3, the bell, the credits. Its last line:"), partner('story.act4.pecharunt.first.bell.3')],
+            entries: [
+                stage(
+                    "Played by Pecharunt's scene above: the farewell, Vow 3, the hero rising out of the Chasm as a light (a fade under Reduce motion), the bell, a quiet beat, then the white, the credits, and the results titled \"The bell rang\" (never \"Dungeon cleared!\"). Its last line:",
+                ),
+                partner('story.act4.pecharunt.first.bell.3'),
+            ],
         },
         {
             id: 'act4-three-seats',
