@@ -33,6 +33,10 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * every enemy" pressed on the leader's first turn (R79), and the real outro
  * that the win plays and records. The service's waits are
  * `story-dev.service.spec.ts`'s; the fight itself is `lugia-finale.spec.ts`'s.
+ * Meteor Cave has a second outro test: Deoxys is fought as three formes
+ * (owner R82), and the win must fell all three before its outro can play
+ * (owner playtest 2026-11-29). Every other row's travel and press is a row of
+ * the service spec's table.
  *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
@@ -268,6 +272,49 @@ test.describe('the developer story browser', () => {
             }
             // Recorded as the win records it: the finale and Act 1's end.
             await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toEqual(expect.arrayContaining(['act1.lugia', 'act1.complete']));
+            expect(await slotParked(page)).toBe(true);
+        } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test("Play the outro on Meteor Cave: all three of Deoxys's formes fall for you, no forme change is said, and its outro plays (R82)", async ({ game }) => {
+        // As the finale's: the dev slot's write, two floor builds and the
+        // intro's ten lines through the real box, then three formes stood
+        // and felled in turn (each forme's moveset and sprite load first).
+        test.slow();
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            const copy = EN.story.keeper.deoxys;
+            const panel = await openStoryBrowser(page);
+            await panel.getByTestId('story-dev-tab-story').click();
+            await panel.locator('[data-play-outro="boss:meteor-cave"]').click();
+            await expect(panel).toHaveCount(0);
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.bossEncounter()), { timeout: 60_000 })
+                .toMatchObject({ dungeonId: 'meteor-cave', firstVisit: true });
+
+            const intro = (['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const).map(key => copy.first.intro[key]);
+            for (const line of [...intro, copy.first.challenge['1']]) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
+            }
+            // The win is pressed on the first prompt and goes through every
+            // forme: the next line in the box is the outro's, not a forme
+            // change's (those are behind Dev tools -> Dungeon's switch).
+            const sizer = page.locator('app-story-text-dialog .story-line-sizer');
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(copy.first.outro['1']), { timeout: 60_000 });
+            // Every forme fell as a landed blow fells it, the last one last.
+            const log: string[] = await page.evaluate(() => (window as any).__pmdTestApi.combatTrace().log);
+            const fainted = ['Deoxys-Defense', 'Deoxys-Attack', 'Deoxys-Speed'].map(name => log.indexOf(`${name} fainted!`));
+            expect(fainted.every(at => at >= 0), `each forme fainted in the log: ${JSON.stringify(log.slice(-20))}`).toBe(true);
+            expect([...fainted].sort((a, b) => a - b)).toEqual(fainted);
+            for (const line of [copy.first.outro['1'], copy.first.outro['2']]) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
+            }
+            // Recorded as a win records it: the first meeting and the clear.
+            await expect.poll(() => cleared(page, 'meteor-cave'), { timeout: 60_000 }).toBe(true);
             expect(await slotParked(page)).toBe(true);
         } finally {
             await setDevQuery(page, false);

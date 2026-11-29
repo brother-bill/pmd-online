@@ -5920,6 +5920,10 @@ export class DungeonScene extends BaseScene {
      * so its defeats replicate as ordinary kills, while a guest's would be
      * a local desync. It acts on the leader's open prompt only, the one
      * moment no strike or enemy turn is in flight.
+     *
+     * A boss fought in phases is felled whole, every forme in turn, its
+     * forme-change lines only with the Boss phase scenes switch on
+     * (`BossFloor.resolveWholeFightForDev`, owner playtest 2026-11-29).
      */
     private defeatAllHere(): DungeonDevRefusal | null {
         const engine = this.turnEngine;
@@ -5927,7 +5931,9 @@ export class DungeonScene extends BaseScene {
         if (this.session.isActive() && !this.floorSync.isHosting()) return 'party-guest';
         if (engine.getPhase() !== 'player' || !engine.playerPromptOpen()) return 'not-your-turn';
         if (engine.debugDefeatTargets().length === 0) return 'no-enemies';
-        void engine.debugDefeatAllEnemies().catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
+        void this.bossFloor
+            .resolveWholeFightForDev(this.debugTools.isOn('bossPhaseScenes'), next => engine.debugDefeatAllEnemies({ next }))
+            .catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
         return null;
     }
 
