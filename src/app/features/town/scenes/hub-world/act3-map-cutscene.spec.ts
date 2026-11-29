@@ -8,6 +8,8 @@ import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { ACT3_NORTH_LINES, MAP_ANIMATIONS, MAP_DRAIN, playMap } from './act3-north-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
+import type { StoryMapStage, StoryMapView } from '../../lib/story-map/story-map';
+import { STORY_MAP_VIEWS } from '../../lib/story-map/story-map-views';
 
 /**
  * A3-7e "The map" (owner R18: "more emotional … make it more apparent what
@@ -88,7 +90,7 @@ interface GraySnapshot {
     rows: number;
 }
 
-function context(opts: { still?: boolean; painting?: boolean } = {}) {
+function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStage } = {}) {
     const { still = false, painting: paintingLoaded = true } = opts;
     const cast: Cast[] = [];
     const removed: string[] = [];
@@ -196,6 +198,8 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             for (const line of lines) {
                 const key = typeof line === 'string' ? line : line.text;
+                // As the box does: a line's cue runs as it comes up.
+                if (typeof line !== 'string') line.onShow?.();
                 log.push(key);
                 const snapshot: Record<string, Snapshot> = {};
                 for (const member of cast) {
@@ -219,6 +223,7 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         playScoreCue: vi.fn(),
         restoreTheme: vi.fn(() => void log.push('restoreTheme')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
+        ...(opts.map ? { map: opts.map } : {}),
     };
     return { ctx: ctx as unknown as Act2SquareContext, scene, stage, cast, removed, log, marks, grays, grayAt, durations };
 }
@@ -417,4 +422,41 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(by.get('Alakazam')).toEqual(['Idle']);
         expect(by.get('Tyranitar')).toEqual(['Idle', 'Walk']);
     });
+
+    it('shows the map as it unrolls in the wind, the road drawn, then the quiet, and takes it down when the Partner sees his arms', async () => {
+        const shown: (string | null)[] = [];
+        let up: StoryMapView | null = null;
+        const map: StoryMapStage = { show: view => void (up = view), hide: () => void (up = null) };
+        const { ctx } = context({ map });
+        const say = ctx.say as unknown as ReturnType<typeof vi.fn>;
+        const atLine = new Map<string, string | null>();
+        say.mockImplementation(async (lines: (string | StoryLine)[]) => {
+            for (const line of lines) {
+                if (typeof line === 'string') continue;
+                line.onShow?.();
+                const current: StoryMapView | null = up;
+                atLine.set(line.text, current ? (current as StoryMapView).id : null);
+                shown.push(current ? (current as StoryMapView).id : null);
+            }
+            return {};
+        });
+        await playMap(ctx);
+        expect(atLine.get(`${LINE}.1`)).toBeNull();
+        expect(atLine.get(`${LINE}.2`)).toBe(STORY_MAP_VIEWS.act3RoadDrawn.id);
+        expect(atLine.get(`${LINE}.2b`)).toBe(STORY_MAP_VIEWS.act3RoadDrawn.id);
+        expect(atLine.get(`${LINE}.3`)).toBe(STORY_MAP_VIEWS.act3WhereItSpreads.id);
+        expect(atLine.get(`${LINE}.3b`)).toBe(STORY_MAP_VIEWS.act3WhereItSpreads.id);
+        // Short: down again on the Partner's line, three lines later, and for the rest of the scene.
+        expect(atLine.get(`${LINE}.3c`)).toBeNull();
+        expect(atLine.get(`${LINE}.8`)).toBeNull();
+        expect(shown.filter(id => id !== null)).toHaveLength(4);
+    });
+
+    it('plays every line the same without a map (a context that has none)', async () => {
+        const { ctx, log } = context();
+        await playMap(ctx);
+        expect(log).toContain(`${LINE}.2`);
+        expect(log).toContain(`${LINE}.3c`);
+    });
 });
+

@@ -10,6 +10,8 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
 
@@ -409,7 +411,6 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.skips;
     const still = ctx.reducedMotion();
-    const camera = ctx.scene.cameras.main;
     try {
         if (still) {
             const held = lightScene(ctx.scene, 'dusk', { reducedMotion: true });
@@ -423,7 +424,7 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
                 await pause(ctx, 160);
             }
             await ctx.say(say(L.open));
-            camera.shake(320, 0.004);
+            ctx.director.rumble('light', { reducedMotion: still });
         }
         const shop = ctx.npcAt('shop');
         const tms = ctx.npcAt('tmshop');
@@ -431,7 +432,7 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
         if (shop) void ctx.director.emote(shop, '?', 700);
         if (tms) await ctx.director.emote(tms, '!', 700);
         await ctx.say(say(L.side));
-        if (!still) camera.shake(260, 0.003);
+        if (!still) ctx.director.rumble('nudge', { reducedMotion: still });
         await ctx.say(say(L.back));
         await ctx.say(say(opts.dinner ? L.dinner : L.alone));
         await ctx.say(say(L.persian));
@@ -446,7 +447,9 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
  */
 export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     const { stage, director } = ctx;
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the east, the blank corner, the Riven Hours on the Gate (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.refrain));
     const L = ACT3_SQUARE_LINES.refrain;
     const gate = ctx.waypoint('gate', 0, 24);
     const leader = await stage.spawn(TEAM[0].species, gate, { facing: 'down', depth: 40 });

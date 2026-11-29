@@ -8,6 +8,9 @@ import { HUB_DESCRIPTOR } from '../../../town/scenes/hub-world/square-stations';
 import { MUSIC_PASS } from './music-pass';
 import { beatLabel, musicFlags, musicUsage, scoreRowTracks } from './music-usage';
 
+/** A table row's prose, never a track: a reason, or the boss's name. */
+const PROSE_KEYS = new Set(['why', 'boss']);
+
 /** Every track string a registry export holds: a constant, a table's values, a list's items. */
 function registryTracks(): Map<string, string> {
     const out = new Map<string, string>();
@@ -17,7 +20,7 @@ function registryTracks(): Map<string, string> {
         } else if (Array.isArray(value)) {
             value.forEach((item, i) => visit(item, `${path}[${i}]`));
         } else if (value !== null && typeof value === 'object') {
-            for (const [key, item] of Object.entries(value)) visit(item, `${path}.${key}`);
+            for (const [key, item] of Object.entries(value)) if (!PROSE_KEYS.has(key)) visit(item, `${path}.${key}`);
         }
     };
     for (const [name, value] of Object.entries(REGISTRY)) if (typeof value !== 'function') visit(value, name);
@@ -29,6 +32,22 @@ describe('the Music page\'s usage index', () => {
         const usage = musicUsage();
         const missing = [...registryTracks()].filter(([, track]) => !(usage.get(track)?.length));
         expect(missing).toEqual([]);
+    });
+
+    it('lists each boss\'s own arrival, fight and after-battle track with its reason (owner playtest 2026-11-29)', () => {
+        const usage = musicUsage();
+        const tables = [
+            [REGISTRY.BOSS_INTRO_BGM, 'arrival'],
+            [REGISTRY.BOSS_FIGHT_BGM, 'fight'],
+            [REGISTRY.BOSS_OUTRO_BGM, 'after the battle'],
+        ] as const;
+        for (const [table, what] of tables) {
+            for (const [id, row] of Object.entries(table)) {
+                const use = (usage.get(row.track) ?? []).find(u => u.kind === 'keeper' && u.where === `Boss ${what}: ${row.boss}`);
+                expect(use?.detail, `${what}:${id}`).toContain(row.why);
+            }
+        }
+        expect((usage.get(REGISTRY.BOSS_OUTRO_BGM['mt-faraway'].track) ?? []).map(u => u.where)).toContain('Boss after the battle: Ho-Oh');
     });
 
     it('names a dungeon\'s regular floors by its name, through the game\'s own rule', () => {

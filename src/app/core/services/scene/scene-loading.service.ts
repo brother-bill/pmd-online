@@ -223,6 +223,16 @@ export class SceneLoadingService {
         });
     }
 
+    /**
+     * Is the curtain black over everything right now: down, not lifting,
+     * and faded all the way on (or black from the start)? What a probe asks
+     * before calling whatever is under it unseen (`__pmdTestApi.view3dLayers`).
+     */
+    coverOpaque(): boolean {
+        const current = this.state();
+        return !!current && !current.revealing && (current.coverMs <= 0 || this.paintedVisit === current.visit);
+    }
+
     /** The curtain's cover fade for `visit` ended on screen (its `animationend`). */
     coverPainted(visit: number): void {
         if (this.state()?.visit !== visit) return;

@@ -12,7 +12,11 @@ import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes
  * A guest is the escort path (doc 05 §1) without the mission: it joins on
  * the first floor, fights with the team's ally brain, carries between
  * floors through the solo ally carry, and a guest that faints sits out the
- * rest of the run (PMD rule). Solo only: a party run fields no local
+ * rest of the run (PMD rule). The carry reaches the boss floor too: the
+ * guest walks into the Keeper's room with the team, stands in the talk
+ * staging, and fights beside it (owner playtest 2026-11-29: Chime spoke at
+ * Latios and Rayquaza with no body on the summit), and the Keeper scene's
+ * `guest` cast member is that live ally. Solo only: a party run fields no local
  * allies at all (doc 10 §1), and a guest would be one more local entity
  * every other client cannot see.
  *
@@ -78,6 +82,18 @@ export interface StoryGuestDef {
      * directions around it).
      */
     support?: { kind: 'heal-per-floor'; firstHeal: readonly StoryGuestBeat[] };
+    /**
+     * What it does at the bottom, in the Keeper's room:
+     * - `walks-in`: it comes down the last stairs with the team (the carry),
+     *   stands in the talk staging and fights beside it, and the Keeper
+     *   scene's `guest` cast member is that live ally (Chime at Latios and at
+     *   Rayquaza, owner playtest 2026-11-29);
+     * - `is-the-keeper`: the room is where it was going, and it is waiting
+     *   there as the floor's Keeper, so the ally does not come down too (a
+     *   second body of the same Pokémon): Jirachi's walk home ends as Wish
+     *   Cave's Keeper.
+     */
+    keeperRoom: 'walks-in' | 'is-the-keeper';
 }
 
 export const CHIME_GUEST: StoryGuestDef = {
@@ -88,6 +104,7 @@ export const CHIME_GUEST: StoryGuestDef = {
     dungeonId: 'northern-range',
     beat: 'act2.latios',
     flag: CHIME_NORTHERN_RANGE_FLAG,
+    keeperRoom: 'walks-in',
     joinLines: [
         { pan: 'guest' },
         { emote: 'guest', glyph: '♪' },
@@ -112,6 +129,7 @@ export const CHIME_SKY_TOWER_GUEST: StoryGuestDef = {
     dungeonId: 'sky-tower',
     beat: 'act2.rayquaza',
     flag: CHIME_SKY_TOWER_FLAG,
+    keeperRoom: 'walks-in',
     joinLines: [
         { pan: 'guest' },
         { emote: 'guest', glyph: '♪' },
@@ -141,6 +159,8 @@ export const JIRACHI_GUEST: StoryGuestDef = {
     dungeonId: 'wish-cave',
     beat: 'act2.jirachi-day-7',
     flag: JIRACHI_WISH_CAVE_FLAG,
+    // It walks home to Wish Cave, and it is the one waiting at the bottom.
+    keeperRoom: 'is-the-keeper',
     // Asleep as it joins ("Fwaah…"), and asleep again on its "Zzz…".
     joinLines: [
         { pan: 'guest' },
@@ -165,17 +185,25 @@ export const JIRACHI_GUEST: StoryGuestDef = {
 
 export const STORY_GUESTS: readonly StoryGuestDef[] = [CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST];
 
+/** Is this entity id a story guest's (never the Partner a scene names, even when it is the first ally left)? */
+export function isStoryGuestId(entityId: string): boolean {
+    return STORY_GUESTS.some(guest => guest.id === entityId);
+}
+
 /**
  * Which guest, if any, walks with the team on this floor build.
  *
  * - `join`: floor 1, no carry yet: spawn it fresh and play its join lines.
  * - `carry`: a later floor, and the guest came through the stairs alive.
- * - null: no guest here (another dungeon, a party, its beat not due, or it
- *   fainted on the way).
+ * - null: no guest here (another dungeon, a party, its beat not due, it
+ *   fainted on the way, or this is the Keeper's room and the guest is the
+ *   Keeper itself, `keeperRoom: 'is-the-keeper'`).
  */
 export function storyGuestFor(input: {
     dungeonId: string | null | undefined;
     floor: number;
+    /** Is this floor build the Keeper's room (a boss floor)? */
+    bossFloor?: boolean;
     solo: boolean;
     /** Is this guest's beat due right now (`StoryDirectorService.dueBeat`)? */
     beatDue: (beatId: string) => boolean;
@@ -185,6 +213,7 @@ export function storyGuestFor(input: {
     if (!input.solo || !input.dungeonId) return null;
     const guest = STORY_GUESTS.find(candidate => candidate.dungeonId === input.dungeonId);
     if (!guest || !input.beatDue(guest.beat)) return null;
+    if (input.bossFloor && guest.keeperRoom !== 'walks-in') return null;
     if (input.carried(guest.id)) return { guest, mode: 'carry' };
     return input.floor === 1 ? { guest, mode: 'join' } : null;
 }

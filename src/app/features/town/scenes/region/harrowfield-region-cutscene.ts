@@ -9,6 +9,9 @@ import type { SceneLine } from '../../../story/scenes/story-staging';
 import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, act4SquareLines } from '../hub-world/act4-square-cutscenes';
 import { HARROWFIELD_MAP } from './region-maps';
 import { framing, markFrom, regionStoryKit, townsfolkSpot, walkMs, type MarkOffset, type RegionStoryContext } from './region-story-staging';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
+import { cueLines } from '../hub-world/line-cues';
 
 /**
  * A4-1a "Harrowfield", told on Harrowfield's own map (R85: "harrowfield? is
@@ -88,7 +91,8 @@ export const APPLIN_CUE_KEY = 'story.act4.harrowfield.6';
  */
 export async function playHarrowfieldOnMap(ctx: RegionStoryContext): Promise<boolean> {
     const say = act4SquareLines(ctx.script, ctx.speciesName);
-    const tell = (table: readonly SceneLine[]) => ctx.say(say(table));
+    // The map on screen on the lines that talk about it (`STORY_MAP_STEPS`).
+    const tell = (table: readonly SceneLine[]) => ctx.say(cueLines(say(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.harrowfield)));
     const L = ACT4_SQUARE_LINES.harrowfield;
     const M = HARROWFIELD_STORY_MARKS;
     const kit = regionStoryKit(ctx);

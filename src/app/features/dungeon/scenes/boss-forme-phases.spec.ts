@@ -4,8 +4,11 @@ import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { EnemyEntity } from '../lib/turn-system/enemy-entity';
-import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { bossFormeChange } from '../config/boss-encounters.config';
+import { TurnEngine } from '../lib/turn-system/turn-engine';
+import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
+import { AppEvents, EventBus } from '../../../shared/events';
 
 /**
  * Deoxys at Meteor Cave is three formes in a row (owner R82): each fall with
@@ -17,7 +20,7 @@ import { bossFormeChange } from '../config/boss-encounters.config';
 
 type Floor = BossFloor & Record<string, unknown>;
 
-function harness(opts: { variantId?: string } = {}) {
+function harness(opts: { variantId?: string; def?: DungeonDef } = {}) {
     const grid = new EntityGrid();
     vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => {
         const sprite = { scene: {}, destroy: vi.fn(), setTint: vi.fn() };
@@ -46,7 +49,7 @@ function harness(opts: { variantId?: string } = {}) {
         recheckAnnihilation: vi.fn(),
     };
     const fall = (enemy: EnemyEntity) => board.splice(board.indexOf(enemy), 1);
-    const def = getDungeonById('meteor-cave')!;
+    const def = opts.def ?? getDungeonById('meteor-cave')!;
     const say = vi.fn().mockResolvedValue({});
     const errors: unknown[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
@@ -236,5 +239,136 @@ describe('Deoxys\'s three formes (owner R82)', () => {
         Object.assign(h.scene.run, { dungeon: () => getDungeonById('tiny-woods') });
         expect(h.floor.holdForNextForme()).toBe(false);
         expect(h.floor.formeSnapshot()).toBeNull();
+    });
+});
+
+/**
+ * A boss fought in phases as a real `TurnEngine` fights it: the engine's
+ * annihilation gate asks the boss floor first, as `DungeonScene` wires it,
+ * and the win is the engine's own hook. The board is the engine's.
+ */
+function realFight(h: ReturnType<typeof harness>) {
+    const store = {
+        inventory: () => [],
+        addMessage: () => undefined,
+        setEndReason: vi.fn(),
+        endDungeon: vi.fn(),
+        syncEntities: vi.fn(),
+    };
+    const playerAdapter = {
+        id: 'player',
+        speciesName: 'Pikachu',
+        pokemonId: '0025',
+        position: { x: 1, y: 3 },
+        direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 30),
+        moves: ['Tackle'],
+        isPlayer: true,
+        isAlly: false,
+        statuses: [],
+        lockInput: vi.fn(),
+        holdPrompt: vi.fn(() => release),
+    };
+    const release = vi.fn();
+    const engine = new TurnEngine(store as never, h.grid, { getTileAt: () => ({ type: 2 }) } as never, playerAdapter as never, {} as never);
+    (engine as unknown as { running: boolean }).running = true;
+    engine.setAnnihilationVictory(true);
+    engine.setAnnihilationGate(() => !h.floor.holdForNextForme());
+    const won = vi.fn(() => {
+        // What the outro is handed: the board as the last fall left it.
+        wins.push(engine.getAllEnemies().map(e => e.id));
+    });
+    const wins: string[][] = [];
+    engine.onAnnihilationVictory = won;
+    Object.assign(h.scene, { turnEngine: engine });
+    vi.spyOn(EnemyEntity.prototype, 'playFaint').mockResolvedValue(undefined);
+    const fallen: string[] = [];
+    const onDefeat = (data: { entityId: string }) => fallen.push(data.entityId);
+    EventBus.on(AppEvents.ENTITY_DEFEATED, onDefeat);
+    const off = () => EventBus.off(AppEvents.ENTITY_DEFEATED, onDefeat);
+    return { engine, store, won, wins, fallen, release, off };
+}
+
+/** A made-up boss fought in three phases: nothing here is Deoxys's. */
+function threePhaseDungeon(): DungeonDef {
+    const base = getDungeonById('tiny-woods')!;
+    return {
+        ...base,
+        id: 'fake-three-phase-cave',
+        boss: { species: 'Bulbasaur', dexNo: 1, script: 'phases', phases: ['Bulbasaur', 'Ivysaur', 'Venusaur'] },
+    };
+}
+
+describe('Dev tools\' Defeat every enemy on a boss fought in phases (owner playtest 2026-11-29)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('a made-up three-phase boss: every phase falls in turn through the real defeat, and the fight is won once, on the last', async () => {
+        const h = harness({ def: threePhaseDungeon() });
+        const fight = realFight(h);
+        try {
+            const [first] = await h.floor.spawnBosses();
+            fight.engine.setEnemies([first]);
+
+            const felled = await h.floor.resolveWholeFightForDev(false, next => fight.engine.debugDefeatAllEnemies({ next }));
+
+            expect(felled).toBe(3);
+            expect(fight.fallen).toEqual(['boss-0', 'boss-0-forme-1', 'boss-0-forme-2']);
+            expect(h.engine.addMessage).not.toHaveBeenCalled();
+            expect(h.floor.formeSnapshot()).toMatchObject({ formes: ['Bulbasaur', 'Ivysaur', 'Venusaur'], index: 2, standing: 2, changing: false });
+            // The win's hook ran once, after the last phase, with the board empty.
+            expect(fight.won).toHaveBeenCalledOnce();
+            expect(fight.wins).toEqual([[]]);
+            expect(fight.engine.isLive()).toBe(false);
+            // The prompt was held across every phase and handed back once.
+            expect(fight.release).toHaveBeenCalledOnce();
+            expect(h.errors).toEqual([]);
+        } finally {
+            fight.off();
+        }
+    });
+
+    it('Deoxys: the formes rise without their lines while the Boss phase scenes switch is off, and say them while it is on', async () => {
+        for (const phaseScenes of [false, true]) {
+            const h = harness();
+            const fight = realFight(h);
+            try {
+                const [defense] = await h.floor.spawnBosses();
+                fight.engine.setEnemies([defense]);
+                await h.floor.resolveWholeFightForDev(phaseScenes, next => fight.engine.debugDefeatAllEnemies({ next }));
+                expect(fight.fallen).toEqual(['boss-0', 'boss-0-forme-1', 'boss-0-forme-2']);
+                expect(fight.won).toHaveBeenCalledOnce();
+                const said = h.say.mock.calls.map(([lines]) => (lines as { text: string }[]).map(line => line.text));
+                expect(said, `phase scenes ${phaseScenes}`).toEqual(
+                    phaseScenes ? [['story.keeper.deoxys.forme.attack'], ['story.keeper.deoxys.forme.speed']] : [],
+                );
+            } finally {
+                fight.off();
+                vi.restoreAllMocks();
+            }
+        }
+    });
+
+    it('a fall in play after the press says its line again: the mute lasts the press', async () => {
+        const h = harness();
+        const [defense] = await h.floor.spawnBosses();
+        h.board.push(defense);
+        await h.floor.resolveWholeFightForDev(false, async () => undefined);
+        h.fall(defense);
+        h.floor.holdForNextForme();
+        await settle(h.floor);
+        expect(h.say).toHaveBeenCalledOnce();
+    });
+
+    it('a boss fought as itself just falls: nothing is waited for', async () => {
+        const h = harness({ def: getDungeonById('tiny-woods')! });
+        const fight = realFight(h);
+        try {
+            const [boss] = await h.floor.spawnBosses();
+            fight.engine.setEnemies([boss]);
+            expect(await h.floor.resolveWholeFightForDev(false, next => fight.engine.debugDefeatAllEnemies({ next }))).toBe(1);
+            expect(fight.won).toHaveBeenCalledOnce();
+        } finally {
+            fight.off();
+        }
     });
 });

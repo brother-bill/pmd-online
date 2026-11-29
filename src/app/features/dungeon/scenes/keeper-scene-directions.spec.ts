@@ -79,8 +79,9 @@ function harness(opts: { reduced?: boolean; partner?: CutsceneBody | null; cast?
         }),
         killTweensOf: vi.fn(),
     };
-    const camera = { shake: vi.fn(), stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
+    const camera = { stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
     const director = {
+        rumble: vi.fn(() => 0),
         wait: vi.fn(async () => undefined),
         flashWhite: vi.fn(async () => undefined),
         fadeToWhite: vi.fn(async () => undefined),
@@ -326,13 +327,15 @@ describe('{ pan }, { shake }, { flash }', () => {
         expect(reframe).not.toHaveBeenCalled();
     });
 
-    it('shakes by its weight, and not at all under Reduce motion', async () => {
+    it('rumbles by its weight (the one soft rumble), and not at all under Reduce motion', async () => {
         const moving = harness();
         await playKeeperIntro(moving.ctx, spec([{ shake: 'heavy' }]));
-        expect(moving.camera.shake).toHaveBeenCalledWith(...BALANCE.keeperDirections.shake.heavy);
+        expect(moving.director.rumble).toHaveBeenCalledWith('heavy', { reducedMotion: false });
         const still = harness({ reduced: true });
         await playKeeperIntro(still.ctx, spec([{ shake: 'heavy' }]));
-        expect(still.camera.shake).not.toHaveBeenCalled();
+        // Whatever the arrival asks for is asked with Reduce motion on, which the director drops.
+        expect(still.director.rumble.mock.calls.every(call => (call as unknown[])[1] !== undefined
+            && ((call as unknown[])[1] as { reducedMotion?: boolean }).reducedMotion === true)).toBe(true);
     });
 
     it('flashes white once or twice', async () => {

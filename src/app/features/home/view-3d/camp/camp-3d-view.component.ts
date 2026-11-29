@@ -102,6 +102,7 @@ import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
+import { View3dHandoverService, reportNextFrame, withinMs } from '../../services/view-3d-handover.service';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -432,6 +433,7 @@ export class Camp3dViewComponent implements OnInit {
     /** The piece toolbar (#4474): drawn over the yard by whoever mounts the view, at the anchor this view publishes editing. */
     protected readonly toolbar = inject(HomePieceToolbarService);
     private readonly overlay = inject(Home3dOverlayService);
+    private readonly handover = inject(View3dHandoverService);
     private readonly pageOwners = inject(PageOwnerService);
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
@@ -694,6 +696,7 @@ export class Camp3dViewComponent implements OnInit {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
+        let unregisterPicture = (): void => undefined;
 
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
@@ -745,6 +748,8 @@ export class Camp3dViewComponent implements OnInit {
                 const frameArea = this.frameArea()?.nativeElement;
                 if (frameArea) observer.observe(frameArea);
                 uninstallProbe = this.installProbe();
+                // Its picture, for a Decorate swap to hold while the next view builds.
+                unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
                 // The editor's yard is where a keyboard player starts from:
                 // its keys are the editor's, and they work from here.
                 if (this.editing()) canvas.focus();
@@ -758,6 +763,7 @@ export class Camp3dViewComponent implements OnInit {
             observer?.disconnect();
             this.autoRun.stop();
             uninstallProbe();
+            unregisterPicture();
             this.scene?.dispose();
             this.scene = null;
             if (!this.editing()) {
@@ -942,6 +948,12 @@ export class Camp3dViewComponent implements OnInit {
             // scene follows the cursor at the editor's distance from here.
             scene.setCursor(this.cursorState());
             scene.setHighlight(this.highlighted());
+            // Its first frame worth showing, on walk mode's terms (the house
+            // and the yard's models in, the yard within the limit, and one
+            // more frame drawn), for a Decorate swap's held picture or the
+            // arrival's curtain (`View3dHandoverService`).
+            const ready = Promise.all([withinMs(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs), scene.houseSettled()]);
+            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene);
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.

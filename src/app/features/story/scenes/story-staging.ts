@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../lib/story-script';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
+import { RAIN_MIN_PIXEL_SCALE, RainLayer, canvasRainPixelScale } from '../../../shared/lib/weather/rain-layer';
+import type { RainProfile, ScreenVelocity } from '../../../shared/lib/weather/rain-field';
 
 /**
  * The town-scene staging kit for Act 2 and after (doc 68 §0: "cutscenes use
@@ -30,8 +32,9 @@ import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
  *
  * Every full-screen layer here has scroll factor 0 and is sized twice the
  * camera so any zoom covers the view (the lanterns and a pond's glow stand
- * on the map, in world px), and every piece has a `destroy()`: a scene
- * takes its staging down in a `finally`.
+ * on the map, in world px; the rain is drawn over the view but keeps to the
+ * map, `RainLayer`), and every piece has a `destroy()`: a scene takes its
+ * staging down in a `finally`.
  */
 
 // ─── line tables ───
@@ -130,8 +133,11 @@ export interface StagedLight {
 }
 
 /**
- * Light the live map for a scene: a tint, and rain when asked. Under
- * reduced motion the rain is a still sheet of streaks, never a moving one.
+ * Light the live map for a scene: a tint, and rain when asked. The rain is
+ * the dungeon's and the square's (`RainLayer`): drawn over the view, already
+ * falling when the scene's first line shows, and kept to the map while a
+ * director moves the camera (owner playtest 2026-11-29). Under reduced
+ * motion it is a still sheet of streaks, never a moving one.
  */
 export function lightScene(
     scene: Phaser.Scene,
@@ -151,9 +157,10 @@ export function lightScene(
             ),
         );
     }
-    if (opts.rain) parts.push(...addRain(scene, opts.reducedMotion === true));
+    const rain = opts.rain ? addRain(scene, opts.reducedMotion === true) : undefined;
     return {
         destroy: () => {
+            rain?.destroy();
             for (const part of parts) {
                 scene.tweens.killTweensOf(part);
                 part.destroy();
@@ -163,50 +170,62 @@ export function lightScene(
     };
 }
 
-/** How many streaks, and how fast they fall (px per second, screen space). */
-export const RAIN = { streaks: 70, fallPxPerS: 520, color: 0xa8c4ff, alpha: 0.45 } as const;
+/**
+ * A story scene's rain (a night in the rain, A2-2c): lighter than the
+ * square's downpour, the cool blue of the night tint, and blown a little to
+ * the left. Velocity in canvas px per second at the dungeon's pixel scale 2;
+ * a taller canvas draws it bigger and faster in step (`canvasRainPixelScale`).
+ */
+export const STORY_RAIN: {
+    velocity: ScreenVelocity;
+    /** Canvas px for each art px of pixel scale, never under 2 (the square's 360). */
+    canvasPxPerPixelScale: number;
+    alpha: number;
+    profile: RainProfile;
+} = {
+    velocity: { x: -104, y: 520 },
+    canvasPxPerPixelScale: 360,
+    alpha: 0.6,
+    profile: {
+        density: 0.7,
+        maxDrops: 160,
+        length: [7, 15],
+        speed: [0.8, 1.2],
+        alpha: [0.55, 1],
+        fallSeconds: [0.35, 0.8],
+        thickness: 1,
+        color: 0xa8c4ff,
+        splashChance: 0.2,
+        splashMs: 280,
+        splashRadius: 3,
+        nearLayer: { share: 0.2, parallax: 1.1 },
+        reducedMotion: { densityScale: 0.6, speedScale: 1, lengthScale: 0.8 },
+    },
+};
 
-function addRain(scene: Phaser.Scene, still: boolean): Phaser.GameObjects.Rectangle[] {
-    const camera = scene.cameras.main;
-    const width = camera.width * 2;
-    const height = camera.height * 2;
-    const left = camera.width / 2 - width / 2;
-    const top = camera.height / 2 - height / 2;
-    const streaks: Phaser.GameObjects.Rectangle[] = [];
-    for (let i = 0; i < RAIN.streaks; i++) {
-        // Spread by a fixed lattice, not Math.random: the scene's look is
-        // the same on every screen and in every spec.
-        const x = left + ((i * 137) % 1000) / 1000 * width;
-        const y = top + ((i * 389) % 1000) / 1000 * height;
-        const streak = scene.add
-            .rectangle(x, y, 1, 7, RAIN.color)
-            .setScrollFactor(0)
-            .setDepth(STORY_LIGHT_DEPTH + 5)
-            .setAlpha(RAIN.alpha)
-            .setAngle(12);
-        if (!still) {
-            const distance = top + height - y;
-            scene.tweens.add({
-                targets: streak,
-                y: top + height,
-                x: x - distance * 0.2,
-                duration: (distance / RAIN.fallPxPerS) * 1000,
-                onComplete: () => {
-                    if (!streak.active) return;
-                    streak.setPosition(x, top);
-                    scene.tweens.add({
-                        targets: streak,
-                        y: top + height,
-                        x: x - height * 0.2,
-                        duration: (height / RAIN.fallPxPerS) * 1000,
-                        repeat: -1,
-                    });
-                },
-            });
-        }
-        streaks.push(streak);
-    }
-    return streaks;
+/** Mount the rain and step it every frame until `destroy`. */
+function addRain(scene: Phaser.Scene, still: boolean): { destroy(): void } {
+    const pixelScale = canvasRainPixelScale(scene.cameras.main.height, STORY_RAIN.canvasPxPerPixelScale);
+    const speedUp = pixelScale / RAIN_MIN_PIXEL_SCALE;
+    const layer = new RainLayer(scene, {
+        profile: STORY_RAIN.profile,
+        velocity: { x: STORY_RAIN.velocity.x * speedUp, y: STORY_RAIN.velocity.y * speedUp },
+        pixelScale,
+        random: Math.random,
+        reducedMotion: still,
+        still,
+        depth: STORY_LIGHT_DEPTH + 5,
+        alpha: STORY_RAIN.alpha,
+        name: 'story-light:rain',
+    });
+    const tick = (_time: number, delta: number) => layer.update(delta);
+    scene.events?.on?.('update', tick);
+    return {
+        destroy: () => {
+            scene.events?.off?.('update', tick);
+            layer.destroy();
+        },
+    };
 }
 
 // ─── black ───

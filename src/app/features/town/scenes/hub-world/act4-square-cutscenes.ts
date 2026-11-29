@@ -17,6 +17,8 @@ import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/k
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';
+import { storyMapCues, type StoryMapCue } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
@@ -475,9 +477,15 @@ async function toldOverBackdrop<K extends string = never>(
     ctx: Act2SquareContext,
     blocks: readonly (readonly SceneLine[])[],
     backdrop: StoryBackdrop,
-    opts: { dress?: (held: HeldBlack, block: number) => void; cast?: ToldCast<K> } = {},
+    opts: {
+        dress?: (held: HeldBlack, block: number) => void;
+        cast?: ToldCast<K>;
+        /** The scene's map step (`STORY_MAP_STEPS`): the map on screen on the lines that talk about it. */
+        map?: Readonly<Record<string, StoryMapCue>>;
+    } = {},
 ): Promise<void> {
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), opts.map ? storyMapCues(ctx.map, table, opts.map) : {});
     const still = ctx.reducedMotion();
     const inMs = still ? 0 : 600;
     const black = await overBackdrop(ctx.scene, backdrop, inMs);
@@ -564,7 +572,9 @@ export function act4TwoSeatsAnimations(script: StoryScript): CutsceneAnimationDe
  */
 export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
     const { stage, director, script } = ctx;
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the road in the margin, then on the Gate (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.twoSeats));
     const L = ACT4_SQUARE_LINES.twoSeats;
     const stone = ctx.stone();
     const mark = (key: keyof typeof TWO_SEATS_MARKS): StagePoint => ({
@@ -682,6 +692,7 @@ export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     const S = HARROWFIELD_STAGING;
     const C = ACT4_SQUARE_CAST;
     return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield', {
+        map: STORY_MAP_STEPS.harrowfield,
         cast: {
             roles: {
                 miltank: paintingRole(C.miltank, S.miltank, S.scale),
@@ -831,6 +842,7 @@ export function playLastlight(ctx: Act2SquareContext): Promise<void> {
     const C = ACT4_SQUARE_CAST;
     const still = ctx.reducedMotion();
     return toldOverBackdrop(ctx, [L.open, L.lamp, L.board], 'lastlight', {
+        map: STORY_MAP_STEPS.lastlight,
         dress: (held, block) => {
             if (block === 0) void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
         },
@@ -1248,6 +1260,7 @@ export function playThreeSeats(ctx: Act2SquareContext, opts: { paidCharter: bool
     const talk = blocks.indexOf(L.talk);
     const pay = opts.paidCharter ? blocks.indexOf(L.pay) : -1;
     return toldOverBackdrop(ctx, blocks, 'hill-dusk', {
+        map: STORY_MAP_STEPS.threeSeats,
         cast: {
             roles: {
                 tyranitar: paintingRole(C.tyranitar, S.tyranitar, S.scale),

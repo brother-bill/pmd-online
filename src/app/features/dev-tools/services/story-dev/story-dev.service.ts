@@ -486,7 +486,11 @@ export class StoryDevService {
      * "Defeat every enemy" pressed (`runDungeonDevAction`, R79). Every enemy
      * falls through the real defeat path, so the real outro plays and records
      * what play records (the beat, the choices, `bossFirstMetFlag`, the
-     * clear). Pressed again, it writes the same save and plays it again.
+     * clear). A boss fought in phases (Deoxys's formes) falls whole, every
+     * forme in turn, its forme-change scenes skipped unless Dev tools →
+     * Dungeon's Boss phase scenes switch is on (`BossFloor.resolveWholeFightForDev`,
+     * owner playtest 2026-11-29). Pressed again, it writes the same save and
+     * plays it again.
      */
     async playBossOutro(index: number): Promise<StoryDevRefusal | null> {
         const step = this.timeline().steps[index];
@@ -991,7 +995,11 @@ export class StoryDevService {
             const scene = this.currentScene();
             return scene?.scene.key === Scenes.Dungeon && this.run.isActive() && !!scene.floorLiveForDebug?.(built);
         };
-        if (!(await this.waitFor(() => floorLive()))) return false;
+        // A story guest joins on floor 1 as in play (Chime on Northern Range
+        // and Sky Tower): its scene holds the floor until it is read, and the
+        // wait with it, so the guest comes down the stairs with the team and
+        // its box never follows the jump into the Keeper's room (2026-11-29).
+        if (!(await this.waitFor(() => floorLive(), SCENE_WAIT_MS, () => this.dialogs.hasOpenDialogs()))) return false;
         // The RUN's depth, not the registry's: a story descent is the capped
         // copy (`applyStoryDescent`), so Munkidori's point lands on its
         // Keeper at B15F, not on B77F, Side Path's full depth (R59).

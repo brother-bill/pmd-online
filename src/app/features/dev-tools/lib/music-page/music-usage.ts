@@ -4,6 +4,9 @@ import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
+    BOSS_FIGHT_BGM,
+    BOSS_INTRO_BGM,
+    BOSS_OUTRO_BGM,
     CLUB_BGM,
     COLOSSEUM_BGM,
     DUNGEON_BGM,
@@ -146,16 +149,15 @@ const SCREEN_AND_FIGHT: readonly { track: string; usage: MusicUsage }[] = [
     { track: BOSS_BATTLE_BGM, usage: { kind: 'fight', where: 'A boss floor with no scripted scene' } },
     { track: MONSTER_HOUSE_BGM, usage: { kind: 'fight', where: 'A Monster House ambush', detail: 'until the house is cleared' } },
     { track: COLOSSEUM_BGM, usage: { kind: 'fight', where: "Marowak's Colosseum" } },
-    { track: BOSS_CUTSCENE_BGM.depths, usage: { kind: 'fight', where: "Every guardian's boss room", detail: 'the empty room and the confrontation after' } },
-    { track: BOSS_CUTSCENE_BGM.fight, usage: { kind: 'fight', where: "Every guardian's fight", detail: 'from the snap into the battle' } },
-    { track: BOSS_CUTSCENE_BGM.heartwarming, usage: { kind: 'fight', where: "Every guardian's reconciliation", detail: 'and the life savings' } },
+    { track: BOSS_CUTSCENE_BGM.depths, usage: { kind: 'fight', where: "A guardian's boss room", detail: 'the empty room and the confrontation after, for a boss without its own arrival track' } },
+    { track: BOSS_CUTSCENE_BGM.fight, usage: { kind: 'fight', where: "A guardian's fight", detail: 'from the snap into the battle, for a boss without its own fight track' } },
+    { track: BOSS_CUTSCENE_BGM.heartwarming, usage: { kind: 'fight', where: "Bidoof's reconciliation", detail: "and the life savings: the plain template's (a raid, the pit); every other boss has its own after-battle track" } },
     { track: STORY_BGM.duskBeach, usage: { kind: 'story', where: beatLabel('act1.awakening'), detail: 'the beach cold open (BeachIntroScene)', beat: 'act1.awakening' } },
     { track: STORY_BGM.endOfDay, usage: { kind: 'story', where: 'The evening theme', detail: "a scene's cue when its beat has no score row (A1-6's vignettes)" } },
     { track: STORY_BGM.guild, usage: { kind: 'story', where: beatLabel('act1.guild-induction'), detail: 'the guild interior', beat: 'act1.guild-induction' } },
     { track: STORY_BGM.teamCharm, usage: { kind: 'story', where: "Team Alakazam's sting", detail: 'whenever they walk in' } },
     { track: STORY_BGM.fartherAway, usage: { kind: 'story', where: beatLabel('act1.lugia'), detail: "Lugia's Refrain, grief's leitmotif from here on", beat: 'act1.lugia' } },
     { track: STORY_BGM.defyLegends, usage: { kind: 'fight', where: beatLabel('act1.lugia'), detail: 'the legendary fight', beat: 'act1.lugia' } },
-    { track: STORY_BGM.heartwarming, usage: { kind: 'story', where: beatLabel('act1.lugia'), detail: 'the aftermath: the first graypatch the player heals', beat: 'act1.lugia' } },
     { track: RESTAURANT_RESULTS_STING, usage: { kind: 'cafe', where: "Spinda's Café: a won day's results", detail: 'played once' } },
     { track: RESTAURANT_LOST_STING, usage: { kind: 'cafe', where: "Spinda's Café: a lost day's results", detail: 'played once' } },
 ];
@@ -231,6 +233,18 @@ function buildIndex(): UsageIndex {
     for (const [beat, score] of Object.entries(STORY_SCORE)) {
         for (const { track, how } of scoreRowTracks(score)) {
             index.add(track, { kind: 'story', where: beatLabel(beat), detail: `${how}: ${score.why}`, beat });
+        }
+    }
+
+    // Each boss's own arrival, fight and after-battle tracks, with the reason.
+    const bossTables = [
+        [BOSS_INTRO_BGM, 'arrival', 'from the walk-in to the fight'],
+        [BOSS_FIGHT_BGM, 'fight', 'from the snap into the battle'],
+        [BOSS_OUTRO_BGM, 'after the battle', 'its post-battle scene'],
+    ] as const;
+    for (const [table, what, how] of bossTables) {
+        for (const row of Object.values(table)) {
+            index.add(row.track, { kind: 'keeper', where: `Boss ${what}: ${row.boss}`, detail: `${how}: ${row.why}` });
         }
     }
 

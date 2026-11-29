@@ -190,6 +190,7 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { StoryMapService } from '../../services/story-map.service';
 import {
     REGION_STORIES,
     readStandAt,
@@ -295,6 +296,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
+    /** A cutscene's map (`story-map.ts`): handed to every story context, taken down when a scene ends. */
+    protected readonly storyMap = inject(StoryMapService);
     protected readonly save = inject(SaveService);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
@@ -790,6 +793,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected outdoorLightingReady(): Promise<void> {
         return this.districtLighting?.ready() ?? Promise.resolve();
     }
+    /** When this visit's fade-in began (`performance.now()`), or null before it has. */
+    revealStartedAt(): number | null {
+        return this.revealAt ?? null;
+    }
+    private revealAt: number | null = null;
     /**
      * The lit surfaces as drawn now, each day draw with its night twin
      * (`__pmdTestApi.timeOfDayLayer`, `shell/test-api/time-of-day-observation.ts`).
@@ -810,6 +818,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.districtLighting = undefined;
         let lighting: DistrictLighting | undefined;
         let revealed = false;
+        this.revealAt = null;
         markDistrictStage(this.scene.key, 'create');
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
@@ -1049,6 +1058,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
             await this.outdoorLightingReady();
             if (!alive()) return;
+            this.revealAt = performance.now();
             this.cameras.main.setAlpha(1);
             this.cameras.main.fadeIn(400, 0, 0, 0);
             revealed = true;
@@ -3495,6 +3505,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // not start its callback on a replacement visit's stage/player.
             return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
+            // However the scene ended (its last line, a skip, a scene change
+            // under it), a map it brought up goes with it.
+            this.storyMap?.hide();
             stopTalk();
             framing.clear();
             if (ownsVisit()) talk.end();
@@ -3878,6 +3891,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        // A cutscene's map never outlives the map it was shown on.
+        if (this.cutsceneActive) this.storyMap?.hide();
         this.departure?.cancel();
         this.departure = undefined;
         this.interactableOwner = undefined;
