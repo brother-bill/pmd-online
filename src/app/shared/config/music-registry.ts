@@ -96,6 +96,8 @@ export const AMBIENCE_BGM = {
     landingSea: 'rescue_team_dx/1-69-friend-area-southern-island',
     /** Whiscash Pond while it is up: "trickling river water ambience". */
     pondLake: 'rescue_team_dx/1-75-friend-area-healing-forest',
+    /** The Vast Ice Mountain summit in A3-7e, "only the wind": "windy ambient music" (calm, tense, lonely). */
+    summitWind: 'rescue_team_dx/1-66-friend-area-rainbow-peak',
 } as const;
 
 /**
@@ -375,6 +377,91 @@ export const STORY_BGM = {
     defyLegends: 'explorers_of_sky/1-91-defy-the-legends-versus-legendary',
     /** A1-9 aftermath — the first graypatch the player ever heals. */
     heartwarming: 'explorers_of_sky/1-15-heartwarming',
+} as const;
+
+/**
+ * The story score's own tracks (`features/story/config/story-score.config.ts`,
+ * R20): every one chosen from the owner's listening pass
+ * (`music-vibes.data.json`, 2026-11-28) by its tags and notes, and each one on
+ * the CDN (`public/asset-attribution/audio.json`; `music-catalog.spec.ts`
+ * checks the whole library). The table says which story point plays which,
+ * and why; a track here is never a place's own bed.
+ */
+export const STORY_SCORE_BGM = {
+    /** "Really concerning vibe, nice song +1" (favorite). */
+    dangerTrouble: 'rescue_team_dx/1-30-danger-there-s-trouble',
+    /** "Play this silly song for a certain character that appears a lot in the story." */
+    guildmaster: 'explorers_of_sky/1-9-guildmaster-wigglytuff',
+    /** "Twinkle, windy ambience" (night). */
+    finalIsland: 'rescue_team_dx/1-70-friend-area-final-island',
+    /** "Piano, wind, and coast water splash ambience." */
+    legendaryIsland: 'rescue_team_dx/1-73-friend-area-legendary-island',
+    /** Bittersweet, hopeful. */
+    sympathy: 'explorers_of_sky/1-103-sympathy',
+    /** "Silly villains theme song." */
+    teamSkull: 'explorers_of_sky/1-26-team-skull',
+    /** Adventurous, playful, dramatic, epic, tense (favorite). */
+    mtThunderBlue: 'blue_rescue_team/1-28-mt-thunder',
+    /** Adventurous, mysterious, eerie, tense; a sea storm (favorite). */
+    stormySea: 'rescue_team_dx/1-71-stormy-sea',
+    /** Dramatic, epic, boss, tense (favorite). */
+    palkiasOnslaught: 'explorers_of_sky/1-95-palkia-s-onslaught',
+    /** Adventurous, tense, epic, boss: Rayquaza's own climb (favorite). */
+    skyTower: 'rescue_team_dx/1-53-sky-tower',
+    /** "Silly shopkeeper." */
+    kecleonShopDx: 'rescue_team_dx/1-16-kecleon-shop',
+    /** Cheerful, playful: Treasure Town's shopkeepers. */
+    kecleonShopEos: 'explorers_of_sky/1-25-kecleon-s-shop',
+    /** Calm, mysterious; reveal and comedy. */
+    puzzling: 'rescue_team_dx/1-81-puzzling',
+    /** "Storytelling vibe." */
+    legendOfNinetales: 'rescue_team_dx/1-35-the-legend-of-ninetales',
+    /** "Great song to play when revealing plot/storytelling. Can be a recurring song" (favorite). */
+    timeGearRemix: 'explorers_of_sky/1-20-time-gear-remix',
+    /** "Closing cutscene music for an act/nostalgic." */
+    memoriesReturned: 'explorers_of_sky/1-74-memories-returned',
+    /** "Thought provoking and spooky dialogue ambience." */
+    sawSomethingAgain: 'explorers_of_sky/1-23-i-saw-something-again',
+    /** "Nice song +1 for dialogue" (favorite). */
+    worldCalamity: 'rescue_team_dx/1-51-world-calamity',
+    /** Cheerful, playful, adventurous, dramatic (favorite). */
+    buriedRelic: 'rescue_team_dx/1-72-buried-relic',
+    /** Adventurous, mysterious, lonely, calm (favorite). */
+    mtFreeze: 'rescue_team_dx/1-47-mt-freeze',
+    /** "Good betrayal music or clever villain theme." */
+    powerOfDarkness: 'explorers_of_sky/1-54-the-power-of-darkness',
+    /** Calm, bittersweet, hopeful, triumphant: a reunion. */
+    timeOfReunion: 'rescue_team_dx/1-64-time-of-reunion-2',
+    /** Epic, tense, adventurous, hopeful (favorite). */
+    mtThunderDx: 'rescue_team_dx/1-32-mt-thunder',
+    /** "Thought provoking dialogue ambience." */
+    theOtherSide: 'rescue_team_dx/1-58-the-other-side',
+    /** Cozy, cheerful, adventurous, epic (favorite). */
+    friendAreaSwamp: 'rescue_team_dx/1-24-friend-area-swamp',
+    /** Adventurous, mysterious, dramatic, epic (favorite). */
+    greatCanyonDx: 'rescue_team_dx/1-34-great-canyon',
+    /** Hopeful, dramatic, calm, bittersweet (favorite). */
+    greatCanyonBlue: 'blue_rescue_team/1-30-great-canyon',
+    /** "A tragedy in the works, a dramatic sacrifice or farewell" (favorite). */
+    seaOfTime: 'explorers_of_sky/1-62-through-the-sea-of-time',
+    /** Playful, cheerful: town comedy. */
+    goofy: 'blue_rescue_team/2-1-goofy-unused-1',
+    /** "Dreamlike/thought provoking." */
+    dream: 'rescue_team_dx/1-12-dream',
+    /** Adventurous, sad, bittersweet, hopeful, lonely (favorite). */
+    runAwayFugitives: 'rescue_team_dx/1-37-run-away-fugitives',
+    /** Adventurous, mysterious, dramatic, hopeful (favorite). */
+    mtBlaze: 'rescue_team_dx/1-41-mt-blaze',
+    /** Adventurous, tense, mysterious, playful (favorite). */
+    blizzardIsland: 'explorers_of_sky/1-87-blizzard-island-rescue-team-medley',
+    /** Adventurous, mysterious, tense (favorite). */
+    springCave: 'explorers_of_sky/1-116-spring-cave',
+    /** Calm, cheerful, bittersweet, hopeful: time coming back. */
+    timeRestored: 'explorers_of_sky/1-69-time-restored',
+    /** Calm, bittersweet, hopeful, triumphant. */
+    aftermath: 'rescue_team_dx/1-59-aftermath',
+    /** Mysterious, epic, bittersweet, lonely, sacred. */
+    benevolentSpirit: 'rescue_team_dx/1-46-benevolent-spirit',
 } as const;
 
 /** The ending (doc 71 §12): the unbinding, the credits, the return, Evensong. */

@@ -111,17 +111,37 @@ up (75). Under any other music (a theme, a cutscene) the loop ducks to
   tracks.
 - **No track is the fixed choice of more than 3 scenes.** A scene is a
   constant or story-score slot in `music-registry.ts`, one per dungeon for
-  the dungeon tables (`THEME_BGM`, `DUNGEON_BGM_OVERRIDES`), and one per
-  encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`). The
+  the dungeon tables (`THEME_BGM`, `DUNGEON_BGM_OVERRIDES`), one per
+  encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`), and
+  one per story point for the story score's own tracks (`STORY_SCORE_BGM`,
+  counted row by row in `story-score.config.ts`). The
   café's playlists are a jukebox, not a scene. Today's offenders are on
   `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: thirteen theme-tag
   dungeon tracks (the forest's Apple Woods plays in 11 dungeons) and the
   three guardian cutscene tracks. The list only shrinks: a count may not
   grow, a lower count must be written down, and a track back under the
   limit must leave.
-- **Every favorite has a scene**, except those on
-  `FAVORITES_WITHOUT_A_SCENE` (17 of 21 on 2026-11-28), which #5120 places.
-  That list only shrinks too.
+- **Every favorite has a scene.** Seventeen of the 21 had none on
+  2026-11-28; the story score placed them all (R20, below).
+
+## The story score
+
+`features/story/config/story-score.config.ts` gives every built story beat
+played in town (the square, a station, the Landing, the Guild Grounds) one
+row: a `track` from the scene's first line, `silence` (optionally over an
+ambient bed), `map` (the map's own track, on purpose) or `scene` (the scene
+plays its own, listed in `plays`), and optionally a `cue` the scene brings
+in at its own moment. Each row's `why` quotes the owner's note that
+justifies the track. `DistrictScene.runStoryScene` applies the row when a
+beat's scene starts and gives the map its own track back after, so no
+cutscene restores music by hand; a scene's `playScoreCue` resolves through
+the same row. `STORY_SCORE_USES` is where each track is used, for the
+Music page.
+
+Its spec holds the score's own rules: every played town beat has a row, no
+track is the choice of more than 3 story points, every favorite is used
+(here or as the guardians' fight theme), and favorites are used more often
+than other tracks on average.
 
 ## The café jukebox
 

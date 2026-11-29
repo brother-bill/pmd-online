@@ -430,7 +430,7 @@ export class GuildGroundsScene extends DistrictScene {
             if (!script || !this.scene.isActive()) return;
             const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
             const latiasHome = home === 'stay' || home === 'come' ? home : null;
-            await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+            await this.playingBeat(SOUL_DEW_BEAT, () => this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
                 playSoulDew(
                     {
                         scene: this,
@@ -443,7 +443,7 @@ export class GuildGroundsScene extends DistrictScene {
                     },
                     { latiasHome },
                 ),
-            );
+            ));
             await this.recordStoryBeat(due, SOUL_DEW_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/soul-dew')(error);
@@ -455,7 +455,7 @@ export class GuildGroundsScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            await this.runStoryScene(
+            await this.playingBeat(CAFE_VISITOR_BEAT, () => this.runStoryScene(
                 script,
                 [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
                 () =>
@@ -471,7 +471,7 @@ export class GuildGroundsScene extends DistrictScene {
                         restoreCamera: () => this.restoreCameraFollow(),
                     }),
                 cafeVisitorAnimations(script),
-            );
+            ));
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
@@ -1056,7 +1056,7 @@ export class GuildGroundsScene extends DistrictScene {
                 const script =
                     (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
                 if (script && this.scene.isActive()) {
-                    await this.runStoryScene(
+                    await this.playingBeat(YARD_OPENING_BEAT, () => this.runStoryScene(
                         script,
                         YARD_OPENING_DEX_NOS,
                         () =>
@@ -1074,7 +1074,7 @@ export class GuildGroundsScene extends DistrictScene {
                                 restoreCamera: () => this.restoreCameraFollow(),
                             }),
                         yardOpeningAnimations(),
-                    );
+                    ));
                     // Through the director when this visit's arrival was
                     // handed the yard; the table has always opened it with
                     // no gate but the beat, while the registry waits for the

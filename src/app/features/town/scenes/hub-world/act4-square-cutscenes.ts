@@ -584,7 +584,7 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
         await stage.ensureLoaded(act4HoldItAnimations(script));
         await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
         light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
-        ctx.playNightTheme();
+        ctx.playScoreCue();
         const hero = await stage.spawn(script.cast.hero.species, mark('hero'), {
             facing: 'up',
             depth: 40,

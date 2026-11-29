@@ -210,7 +210,7 @@ export async function playClash(ctx: Act2SquareContext): Promise<void> {
         return actor;
     };
     try {
-        ctx.playNightTheme();
+        // The battle is the score's opening (`story-score.config.ts`); the cue is Rayquaza's.
         const [kyogre, groudon] = await Promise.all([
             stageInPainting(ctx, black, S.kyogre, still ? 0 : 600).then(keep),
             stageInPainting(ctx, black, S.groudon, still ? 0 : 600).then(keep),
@@ -227,7 +227,8 @@ export async function playClash(ctx: Act2SquareContext): Promise<void> {
         if (!still) ctx.scene.cameras.main.shake(900, 0.008);
         await Promise.all([ctx.director.wait(still ? 300 : 1200), clashRings(ctx, black, 'quake', still)]);
         await ctx.say(say(L.silence));
-        // A roar from straight above: the sky comes down, down the light.
+        // A roar from straight above: the sky comes down, down the light, on its own music.
+        ctx.playScoreCue();
         const rayquaza = keep(await stageInPainting(ctx, black, S.rayquaza, 0));
         await Promise.all([
             black.flare(CLASH_LIGHT.sky, { peak: 0.5, inMs: still ? 0 : 900, holdMs: 400, outMs: still ? 0 : 1200 }),

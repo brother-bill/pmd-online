@@ -1179,18 +1179,20 @@ export class HubWorldScene extends DistrictScene {
                 case 'square.chat-intro':
                     // Chat badge beat (doc 23 §7): once, the Guildmaster
                     // hands the team its Quick Chat words, staged at the desk.
-                    await this.playChatIntro(script);
+                    await this.playingBeat(beat, () => this.playChatIntro(script));
                     await this.recordStoryBeat(due, beat);
                     return;
                 case 'act3.worst-oath': {
                     // A3-4c (doc 70 §7): Team Rascal take the lamp oath.
                     const [{ nib }, rascalReport] = await Promise.all([this.storyState.storyParams(), this.rascalReport()]);
-                    await this.playAct2Square(
-                        null,
-                        ctx => playWorstOath(ctx, { nibName: nib, rascalReport }),
-                        script,
-                        WORST_OATH_DEX_NOS,
-                        WORST_OATH_ANIMATIONS,
+                    await this.playingBeat(beat, () =>
+                        this.playAct2Square(
+                            null,
+                            ctx => playWorstOath(ctx, { nibName: nib, rascalReport }),
+                            script,
+                            WORST_OATH_DEX_NOS,
+                            WORST_OATH_ANIMATIONS,
+                        ),
                     );
                     await this.recordStoryBeat(due, beat);
                     return;
@@ -3150,391 +3152,395 @@ export class HubWorldScene extends DistrictScene {
             const script = castScript ?? (await this.buildLeaderStandInScript());
             if (!beat || !script) return null;
 
-            switch (beat) {
-                case 'act1.tutorial': {
-                    const found = await this.save.getStoryFlag('tutorial-child-found');
-                    if (!alive()) return null;
-                    if (found) {
-                        // The rescue is settled at home now (owner playtest
-                        // 2026-10-17): the family thanks the team there, pays
-                        // the reward and records this beat (`PlotScene`'s
-                        // `maybeThankForRescue`). The dungeon goes straight
-                        // home; a save that lands here instead (a plot grant
-                        // that failed there, a reload, the old order's
-                        // unthanked save) is given its plot and sent on, and
-                        // this entry plays nothing. The beat stays due until
-                        // the thanks has played.
-                        await this.homeDeeds.grantTutorialPlot(alive);
+            // Every scene below is scored as this beat (`story-score.config.ts`).
+            return await this.playingBeat(beat, async (): Promise<string | null> => {
+                switch (beat) {
+                    case 'act1.tutorial': {
+                        const found = await this.save.getStoryFlag('tutorial-child-found');
                         if (!alive()) return null;
+                        if (found) {
+                            // The rescue is settled at home now (owner playtest
+                            // 2026-10-17): the family thanks the team there, pays
+                            // the reward and records this beat (`PlotScene`'s
+                            // `maybeThankForRescue`). The dungeon goes straight
+                            // home; a save that lands here instead (a plot grant
+                            // that failed there, a reload, the old order's
+                            // unthanked save) is given its plot and sent on, and
+                            // this entry plays nothing. The beat stays due until
+                            // the thanks has played.
+                            await this.homeDeeds.grantTutorialPlot(alive);
+                            if (!alive()) return null;
+                            await this.transitionTo(Scenes.Plot);
+                            return beat;
+                        }
+                        // Not found yet: the plea is the beach's. The square only
+                        // gets here with a party, or on the walk in from a plea
+                        // that could not be asked.
+                        if (this.session.isActive() && this.session.hasCompany() && !this.tutorialPartyDeferred) {
+                            this.tutorialPartyDeferred = true;
+                            await this.playTutorialPartyPlea(script);
+                        }
+                        return null;
+                    }
+                    case 'act1.alakazam-sighting':
+                        // The scene's own one-shot flag predates the beat and is
+                        // still the gate it has always checked.
+                        if (await this.save.getStoryFlag('team-alakazam-intro')) return null;
+                        await this.playTeamAlakazam(script);
+                        await this.save.setStoryFlag('team-alakazam-intro');
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act1.vignette-bell':
+                        await this.playVignetteBell(script);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'square.charter':
+                        await this.playCharter(script);
+                        await this.recordStoryBeat(due, beat);
+                        // The recovered charter opens the Team Log, once, right here
+                        this.openSimpleDialog(TeamLogDialogComponent);
+                        return beat;
+                    case 'square.plot':
+                        await this.playPlotGrant(script);
+                        await this.recordStoryBeat(due, beat);
+                        // The campsite exists from this moment (home.config tier 0).
+                        // Through HomeDeedsService because the stamp is no longer one
+                        // write: it carries an unlock-ledger row with it, and the heal
+                        // path has to produce the identical save.
+                        await this.homeDeeds.grantPlot();
+                        this.openPlotRoad();
                         await this.transitionTo(Scenes.Plot);
                         return beat;
+                    case 'act2.jirachi-day-1':
+                    case 'act2.jirachi-day-2':
+                    case 'act2.jirachi-day-3':
+                    case 'act2.jirachi-day-5':
+                    case 'act2.jirachi-day-6': {
+                        // Jirachi's Week (doc 68 §2.6): the day's scene, the
+                        // first square entry on or after the game day it
+                        // unlocked. The director hands it out only on a day its
+                        // clock allows; days 4 (the Landing's festival) and 7
+                        // (Wish Cave) have homes of their own.
+                        const day = jirachiDayOf(beat);
+                        if (day === null || !isBuiltJirachiDay(day)) return null;
+                        await this.playJirachiWeekDay(day, script);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
                     }
-                    // Not found yet: the plea is the beach's. The square only
-                    // gets here with a party, or on the walk in from a plea
-                    // that could not be asked.
-                    if (this.session.isActive() && this.session.hasCompany() && !this.tutorialPartyDeferred) {
-                        this.tutorialPartyDeferred = true;
-                        await this.playTutorialPartyPlea(script);
+                    case 'act2.team-alakazam':
+                        // A2-0b (doc 68 §2.2): they walk in by the gate.
+                        await this.playAct2Square('teamAlakazam', ctx => playTeamAlakazamAgain(ctx), script);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act2.rascal-heist': {
+                        // A2-2c (doc 68 §2.4): the heist, then "after them?".
+                        const answer = await this.playAct2Square('heist', ctx => playRascalHeist(ctx), script);
+                        await this.recordStoryBeat(due, beat);
+                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        return beat;
                     }
-                    return null;
+                    case 'act2.two-weathers': {
+                        // A2-3a (doc 68 §2.5): the square wears the weather the lines
+                        // describe before the first line, today's, or the rain the
+                        // lines fall back on when the story has no game day to read.
+                        const weather = (await this.storyDirector.squareWeather()) ?? 'rain';
+                        if (!alive()) return null;
+                        this.twoWeathersSaid = weather;
+                        await this.refreshSquareWeather();
+                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act2.clash':
+                        // A2-3d (doc 68 §2.5): told over the Sealed Coast painting; the weathers stop.
+                        await this.playAct2Square(null, ctx => playClash(ctx), script, ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act2.old-well': {
+                        // A2-5d (doc 68 §2.7): the act finale, then the act card (§3.6).
+                        const keptBellPromise = (await this.storyState.getChoice(BELL_CHOICE_ID)) === 'ask';
+                        // The scene pans to the well: draw it first (the entry's own refresh runs after the beat).
+                        await this.refreshOldWell();
+                        if (!alive()) return null;
+                        // Only the pair are on stage (`playAct2Square` adds their portraits).
+                        const reply = await this.playAct2Square(
+                            null,
+                            ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }),
+                            script,
+                            [],
+                            oldWellAnimations(script),
+                        );
+                        if (!alive()) return null;
+                        if (reply) await this.storyState.setChoice(WELL_REPLY_CHOICE.id, reply);
+                        // The well's first visit: the Charter row's own beat.
+                        await this.storyState.markBeat(getTownFeature('oldwell').beat);
+                        await this.recordStoryBeat(due, beat);
+                        if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT2_COMPLETE_CARD);
+                        return beat;
+                    }
+                    case KECLEON_DINNER_BEAT:
+                        // A2-5e (doc 68 §2.7): the epilogue, the entry after the act card.
+                        await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    // ─── Act 3 (doc 70), Movements 0 to 3 ───
+                    case 'act3.square-skips': {
+                        // A3-0a: the brothers' variant reads the Act 2 dinner (doc 70 §3).
+                        const dinner = await this.storyState.hasBeat(KECLEON_DINNER_BEAT);
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playSquareSkips(ctx, { dinner }), script, ACT3_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.briefing':
+                        // A3-0b: Team Alakazam by the gate; the Refrain is named.
+                        await this.playAct2Square(null, ctx => playRefrain(ctx), script, ACT3_SQUARE_DEX_NOS, act3SquareAnimations('refrain'));
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act3.halfturn':
+                        await this.playAct2Square(null, ctx => playHalfturn(ctx), script, ACT3_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act3.offer': {
+                        // A3-2a: the refusal, in the Partner's words (`refusal`).
+                        const said = await this.storyState.getChoice(WELL_REPLY_CHOICE.id);
+                        if (!alive()) return null;
+                        const wellReply = (REFUSAL_WELL_LINES as readonly string[]).includes(said ?? '') ? (said as WellReply) : null;
+                        const refusal = await this.playAct2Square(null, ctx => playHourBefore(ctx, { wellReply }), script, ACT3_SQUARE_DEX_NOS);
+                        if (!alive()) return null;
+                        if (refusal) await this.storyState.setChoice(REFUSAL_CHOICE.id, refusal);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.long-walk': {
+                        // A3-2b: the first dusk after the refusal (the director's clock
+                        // decided). It is told at the Skyreach waystation, where it
+                        // happens: the square fades and hands off, and the waystation
+                        // plays it on arrival and records the beat once it has ended
+                        // (`SkyreachStepsScene`). A scene that fails or is left records
+                        // nothing, so the next entry hands off again.
+                        const ember = await this.storyState.getChoice('faraway-ember');
+                        if (!alive()) return null;
+                        const night = isNightAt(this.storyClock.now());
+                        await this.handOffLongWalk({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
+                        return beat;
+                    }
+                    case 'act3.empty-post': {
+                        // A3-3a: Zangoose keeps the post from here (doc 70 §14 item 6).
+                        const rascalReport = await this.rascalReport();
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playEmptyPost(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, act3SquareAnimations('emptyPost'), () => this.restagePartyPost('zangoose'));
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.stash': {
+                        const rascalReport = await this.rascalReport();
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, stashAnimations(script));
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.chime': {
+                        // A3-3d is the Skyreach story run (`story-runs.config.ts`);
+                        // its beat is played by Chime's fall, not here.
+                        // In a party the Partner says it is solo, and nothing is asked.
+                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
+                        return null;
+                    }
+                    case 'act3.nib': {
+                        // A3-4a: Nib's name, and the one it is given (`nib-nickname`).
+                        const nickname = await this.playAct2Square(null, ctx => playNib(ctx), script, ACT3_SQUARE_DEX_NOS);
+                        if (!alive()) return null;
+                        if (nickname) await this.storyState.setChoice(NIB_NICKNAME_CHOICE.id, nickname);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    // ─── Act 3 (doc 70), Movements 4 to 7 and the epilogue ───
+                    case 'act3.return-to-sender': {
+                        // A3-4b: the stash goes home; Whiscash's M shell.
+                        const { nib } = await this.storyState.storyParams();
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playReturnToSender(ctx, { nibName: nib }), script, ACT3_NORTH_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.grief-talk': {
+                        // A3-4e: that night; the lead-in reads `yveltal-question`.
+                        const question = await this.storyState.getChoice(YVELTAL_QUESTION_CHOICE_ID);
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS, griefTalkAnimations(script));
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.the-road-north':
+                        // A3-7a: the Observatory; both dragon doors open.
+                        await this.playAct2Square(null, ctx => playObservatory(ctx), script, ACT3_NORTH_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act3.charizard-goes': {
+                        // A3-7c: `north-dragon` is the dragon whose beat played
+                        // (only one can: each excludes the other).
+                        const dragon = await this.northDragon();
+                        if (!alive()) return null;
+                        await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
+                        await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act3.map': {
+                        // A3-7e: the act finale, then the act card over the walk home.
+                        await this.playAct2Square(null, ctx => playMap(ctx), script, ACT3_NORTH_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        const act4 = storyCampaign('act4');
+                        if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
+                        return beat;
+                    }
+                    case CHARIZARD_LETTER_BEAT: {
+                        // §10.1: the letter on the board, the morning after the card.
+                        const dragon = await this.northDragon();
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case OVERDUE_CHARTER_BEAT: {
+                        // §10.1: the OVERDUE charter, settled at Persian's bank.
+                        const money = (await this.save.getProfile()).money ?? 0;
+                        if (!alive()) return null;
+                        const answer = await this.playAct2Square(
+                            null,
+                            ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
+                            script,
+                            ACT3_NORTH_DEX_NOS,
+                        );
+                        if (!alive()) return null;
+                        await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    // ─── Act 4 (doc 71), Movements 0 to 2 (the square's share) ───
+                    case 'act4.two-seats':
+                        // A4-0a: Tyranitar on the stone, the map's margin note.
+                        await this.playAct2Square(null, ctx => playTwoSeats(ctx), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act4.harrowfield':
+                        // A4-1a, over the Harrowfield painting: the shrine carrot (Calyrex reads the beat).
+                        await this.playAct2Square(null, ctx => playHarrowfield(ctx), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act4.hold-it':
+                        // A4-1c: that night, the bell offered and kept.
+                        await this.playAct2Square(null, ctx => playHoldIt(ctx), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act4.lastlight':
+                        // A4-2a, over the Lastlight painting: the farthest lamp, Kirlia's board.
+                        await this.playAct2Square(null, ctx => playLastlight(ctx), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act4.masks':
+                        // After the third Path: Kirlia sends the team to the ogre's forest.
+                        await this.playAct2Square(null, ctx => playMasks(ctx), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    // ─── Act 4 (doc 71), Movements 4 to 6 and the epilogue ───
+                    case 'act4.walk': {
+                        // A4-4b: the game day after the festival; the Chasm's door.
+                        const tookEmber = (await this.storyState.getChoice('faraway-ember')) === 'take';
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playWalk(ctx, { tookEmber }), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'act4.unbinding':
+                    case 'act4.farewell':
+                        // Played on the Chasm's last floor by Pecharunt's scene
+                        // (`alsoPlays`). Due here only when a client lost the
+                        // write between Pecharunt's beat and these: recorded, so
+                        // the act never waits on a scene it already showed.
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    case 'act4.three-seats': {
+                        // A4-6b, mid-credits: the hill, then the Return straight on when due.
+                        const paidCharter = (await this.storyState.getChoice(ALAKAZAM_CHARTER_CHOICE.id)) === 'pay';
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playThreeSeats(ctx, { paidCharter }), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        if (!alive()) return beat;
+                        const next = await this.storyDirector.dueBeat('act4.return');
+                        if (next && alive()) await this.playAct4Return(next, script, alive);
+                        return beat;
+                    }
+                    case 'act4.return':
+                        // A4-6c, on a later entry (the act's required clears came after the seats).
+                        await this.playAct4Return(due, script, alive);
+                        return beat;
+                    case 'epilogue.names': {
+                        // A4-7a: Nib's name back (`nib-name.ts` says "Nib" from here on).
+                        const nickname = await this.storyState.getChoice(NIB_NICKNAME_CHOICE_ID);
+                        const hadNickname = (NIB_NICKNAMES as readonly string[]).includes(nickname ?? '');
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playNames(ctx, { hadNickname }), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'epilogue.post': {
+                        // A4-7b: Chime asks for the party post back; it is Chime's again.
+                        const raw = await this.storyState.getChoice(CHIME_VERDICT_CHOICE_ID);
+                        const verdict = (CHIME_VERDICT_OPTIONS as readonly string[]).includes(raw ?? '') ? (raw as ChimeVerdict) : null;
+                        if (!alive()) return null;
+                        const answer = await this.playAct2Square(
+                            null,
+                            ctx => playPost(ctx, { verdict }),
+                            script,
+                            ACT4_SQUARE_DEX_NOS,
+                            undefined,
+                            () => this.restagePartyPost('chime'),
+                        );
+                        if (!alive()) return null;
+                        await this.storyState.setChoice(CHIME_POST_CHOICE.id, answer ?? CHIME_POST_CHOICE.options[0]);
+                        await this.recordStoryBeat(due, beat);
+                        if (alive()) await this.restagePartyPost();
+                        return beat;
+                    }
+                    case 'epilogue.evensong': {
+                        // A4-7c: the last lantern, `blank-lantern` read once more.
+                        const raw = await this.storyState.getChoice(BLANK_LANTERN_CHOICE.id);
+                        const lantern = raw === 'name' || raw === 'song' || raw === 'fit' ? (raw as BlankLanternAnswer) : null;
+                        if (!alive()) return null;
+                        await this.playAct2Square(null, ctx => playEvensong(this.act4Context(ctx), { lantern }), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return beat;
+                    }
+                    case 'epilogue.well': {
+                        // A4-7d: Ho-Oh's cracked bell at the Old Well, only for a
+                        // save that took the ember; recorded either way.
+                        const tookEmber = (await this.storyState.getChoice('faraway-ember')) === 'take';
+                        // The scene pans to the well and its bell: draw them first.
+                        if (tookEmber) await this.refreshOldWell();
+                        if (!alive()) return null;
+                        if (tookEmber) await this.playAct2Square(null, ctx => playWell(ctx, { well: OLD_WELL_POINT }), script, ACT4_SQUARE_DEX_NOS);
+                        await this.recordStoryBeat(due, beat);
+                        return tookEmber ? beat : null;
+                    }
+                    case 'act2.rascal-chase': {
+                        // The chase is a solo story run (`story-runs.config.ts`);
+                        // its beat is played by the gang's fall, not here.
+                        // In a party the Partner says it is solo, and nothing is asked.
+                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
+                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        return null;
+                    }
+                    // The `square.pond` unlock scene went south with the pond (doc
+                    // 32 §6 H3): it stages Whiscash at his own station, and that
+                    // station is on the Landing's pier now, so `LandingScene` plays
+                    // it on arrival there. Its home is that district, so the
+                    // director never hands it to the square.
                 }
-                case 'act1.alakazam-sighting':
-                    // The scene's own one-shot flag predates the beat and is
-                    // still the gate it has always checked.
-                    if (await this.save.getStoryFlag('team-alakazam-intro')) return null;
-                    await this.playTeamAlakazam(script);
-                    await this.save.setStoryFlag('team-alakazam-intro');
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act1.vignette-bell':
-                    await this.playVignetteBell(script);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'square.charter':
-                    await this.playCharter(script);
-                    await this.recordStoryBeat(due, beat);
-                    // The recovered charter opens the Team Log, once, right here
-                    this.openSimpleDialog(TeamLogDialogComponent);
-                    return beat;
-                case 'square.plot':
-                    await this.playPlotGrant(script);
-                    await this.recordStoryBeat(due, beat);
-                    // The campsite exists from this moment (home.config tier 0).
-                    // Through HomeDeedsService because the stamp is no longer one
-                    // write: it carries an unlock-ledger row with it, and the heal
-                    // path has to produce the identical save.
-                    await this.homeDeeds.grantPlot();
-                    this.openPlotRoad();
-                    await this.transitionTo(Scenes.Plot);
-                    return beat;
-                case 'act2.jirachi-day-1':
-                case 'act2.jirachi-day-2':
-                case 'act2.jirachi-day-3':
-                case 'act2.jirachi-day-5':
-                case 'act2.jirachi-day-6': {
-                    // Jirachi's Week (doc 68 §2.6): the day's scene, the
-                    // first square entry on or after the game day it
-                    // unlocked. The director hands it out only on a day its
-                    // clock allows; days 4 (the Landing's festival) and 7
-                    // (Wish Cave) have homes of their own.
-                    const day = jirachiDayOf(beat);
-                    if (day === null || !isBuiltJirachiDay(day)) return null;
-                    await this.playJirachiWeekDay(day, script);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act2.team-alakazam':
-                    // A2-0b (doc 68 §2.2): they walk in by the gate.
-                    await this.playAct2Square('teamAlakazam', ctx => playTeamAlakazamAgain(ctx), script);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act2.rascal-heist': {
-                    // A2-2c (doc 68 §2.4): the heist, then "after them?".
-                    const answer = await this.playAct2Square('heist', ctx => playRascalHeist(ctx), script);
-                    await this.recordStoryBeat(due, beat);
-                    if (answer === 'go' && alive()) await this.launchRascalChase(script);
-                    return beat;
-                }
-                case 'act2.two-weathers': {
-                    // A2-3a (doc 68 §2.5): the square wears the weather the lines
-                    // describe before the first line, today's, or the rain the
-                    // lines fall back on when the story has no game day to read.
-                    const weather = (await this.storyDirector.squareWeather()) ?? 'rain';
-                    if (!alive()) return null;
-                    this.twoWeathersSaid = weather;
-                    await this.refreshSquareWeather();
-                    await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act2.clash':
-                    // A2-3d (doc 68 §2.5): told over the Sealed Coast painting; the weathers stop.
-                    await this.playAct2Square(null, ctx => playClash(ctx), script, ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act2.old-well': {
-                    // A2-5d (doc 68 §2.7): the act finale, then the act card (§3.6).
-                    const keptBellPromise = (await this.storyState.getChoice(BELL_CHOICE_ID)) === 'ask';
-                    // The scene pans to the well: draw it first (the entry's own refresh runs after the beat).
-                    await this.refreshOldWell();
-                    if (!alive()) return null;
-                    // Only the pair are on stage (`playAct2Square` adds their portraits).
-                    const reply = await this.playAct2Square(
-                        null,
-                        ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }),
-                        script,
-                        [],
-                        oldWellAnimations(script),
-                    );
-                    if (!alive()) return null;
-                    if (reply) await this.storyState.setChoice(WELL_REPLY_CHOICE.id, reply);
-                    // The well's first visit: the Charter row's own beat.
-                    await this.storyState.markBeat(getTownFeature('oldwell').beat);
-                    await this.recordStoryBeat(due, beat);
-                    if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT2_COMPLETE_CARD);
-                    return beat;
-                }
-                case KECLEON_DINNER_BEAT:
-                    // A2-5e (doc 68 §2.7): the epilogue, the entry after the act card.
-                    await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                // ─── Act 3 (doc 70), Movements 0 to 3 ───
-                case 'act3.square-skips': {
-                    // A3-0a: the brothers' variant reads the Act 2 dinner (doc 70 §3).
-                    const dinner = await this.storyState.hasBeat(KECLEON_DINNER_BEAT);
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playSquareSkips(ctx, { dinner }), script, ACT3_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.briefing':
-                    // A3-0b: Team Alakazam by the gate; the Refrain is named.
-                    await this.playAct2Square(null, ctx => playRefrain(ctx), script, ACT3_SQUARE_DEX_NOS, act3SquareAnimations('refrain'));
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act3.halfturn':
-                    await this.playAct2Square(null, ctx => playHalfturn(ctx), script, ACT3_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act3.offer': {
-                    // A3-2a: the refusal, in the Partner's words (`refusal`).
-                    const said = await this.storyState.getChoice(WELL_REPLY_CHOICE.id);
-                    if (!alive()) return null;
-                    const wellReply = (REFUSAL_WELL_LINES as readonly string[]).includes(said ?? '') ? (said as WellReply) : null;
-                    const refusal = await this.playAct2Square(null, ctx => playHourBefore(ctx, { wellReply }), script, ACT3_SQUARE_DEX_NOS);
-                    if (!alive()) return null;
-                    if (refusal) await this.storyState.setChoice(REFUSAL_CHOICE.id, refusal);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.long-walk': {
-                    // A3-2b: the first dusk after the refusal (the director's clock
-                    // decided). It is told at the Skyreach waystation, where it
-                    // happens: the square fades and hands off, and the waystation
-                    // plays it on arrival and records the beat once it has ended
-                    // (`SkyreachStepsScene`). A scene that fails or is left records
-                    // nothing, so the next entry hands off again.
-                    const ember = await this.storyState.getChoice('faraway-ember');
-                    if (!alive()) return null;
-                    const night = isNightAt(this.storyClock.now());
-                    await this.handOffLongWalk({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
-                    return beat;
-                }
-                case 'act3.empty-post': {
-                    // A3-3a: Zangoose keeps the post from here (doc 70 §14 item 6).
-                    const rascalReport = await this.rascalReport();
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playEmptyPost(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, act3SquareAnimations('emptyPost'), () => this.restagePartyPost('zangoose'));
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.stash': {
-                    const rascalReport = await this.rascalReport();
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, stashAnimations(script));
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.chime': {
-                    // A3-3d is the Skyreach story run (`story-runs.config.ts`);
-                    // its beat is played by Chime's fall, not here.
-                    // In a party the Partner says it is solo, and nothing is asked.
-                    const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
-                    if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
-                    return null;
-                }
-                case 'act3.nib': {
-                    // A3-4a: Nib's name, and the one it is given (`nib-nickname`).
-                    const nickname = await this.playAct2Square(null, ctx => playNib(ctx), script, ACT3_SQUARE_DEX_NOS);
-                    if (!alive()) return null;
-                    if (nickname) await this.storyState.setChoice(NIB_NICKNAME_CHOICE.id, nickname);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                // ─── Act 3 (doc 70), Movements 4 to 7 and the epilogue ───
-                case 'act3.return-to-sender': {
-                    // A3-4b: the stash goes home; Whiscash's M shell.
-                    const { nib } = await this.storyState.storyParams();
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playReturnToSender(ctx, { nibName: nib }), script, ACT3_NORTH_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.grief-talk': {
-                    // A3-4e: that night; the lead-in reads `yveltal-question`.
-                    const question = await this.storyState.getChoice(YVELTAL_QUESTION_CHOICE_ID);
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playGriefTalk(ctx, { question }), script, ACT3_NORTH_DEX_NOS, griefTalkAnimations(script));
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.the-road-north':
-                    // A3-7a: the Observatory; both dragon doors open.
-                    await this.playAct2Square(null, ctx => playObservatory(ctx), script, ACT3_NORTH_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act3.charizard-goes': {
-                    // A3-7c: `north-dragon` is the dragon whose beat played
-                    // (only one can: each excludes the other).
-                    const dragon = await this.northDragon();
-                    if (!alive()) return null;
-                    await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
-                    await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act3.map': {
-                    // A3-7e: the act finale, then the act card over the walk home.
-                    await this.playAct2Square(null, ctx => playMap(ctx), script, ACT3_NORTH_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    const act4 = storyCampaign('act4');
-                    if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
-                    return beat;
-                }
-                case CHARIZARD_LETTER_BEAT: {
-                    // §10.1: the letter on the board, the morning after the card.
-                    const dragon = await this.northDragon();
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case OVERDUE_CHARTER_BEAT: {
-                    // §10.1: the OVERDUE charter, settled at Persian's bank.
-                    const money = (await this.save.getProfile()).money ?? 0;
-                    if (!alive()) return null;
-                    const answer = await this.playAct2Square(
-                        null,
-                        ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
-                        script,
-                        ACT3_NORTH_DEX_NOS,
-                    );
-                    if (!alive()) return null;
-                    await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                // ─── Act 4 (doc 71), Movements 0 to 2 (the square's share) ───
-                case 'act4.two-seats':
-                    // A4-0a: Tyranitar on the stone, the map's margin note.
-                    await this.playAct2Square(null, ctx => playTwoSeats(ctx), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act4.harrowfield':
-                    // A4-1a, over the Harrowfield painting: the shrine carrot (Calyrex reads the beat).
-                    await this.playAct2Square(null, ctx => playHarrowfield(ctx), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act4.hold-it':
-                    // A4-1c: that night, the bell offered and kept.
-                    await this.playAct2Square(null, ctx => playHoldIt(ctx), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act4.lastlight':
-                    // A4-2a, over the Lastlight painting: the farthest lamp, Kirlia's board.
-                    await this.playAct2Square(null, ctx => playLastlight(ctx), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act4.masks':
-                    // After the third Path: Kirlia sends the team to the ogre's forest.
-                    await this.playAct2Square(null, ctx => playMasks(ctx), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                // ─── Act 4 (doc 71), Movements 4 to 6 and the epilogue ───
-                case 'act4.walk': {
-                    // A4-4b: the game day after the festival; the Chasm's door.
-                    const tookEmber = (await this.storyState.getChoice('faraway-ember')) === 'take';
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playWalk(ctx, { tookEmber }), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'act4.unbinding':
-                case 'act4.farewell':
-                    // Played on the Chasm's last floor by Pecharunt's scene
-                    // (`alsoPlays`). Due here only when a client lost the
-                    // write between Pecharunt's beat and these: recorded, so
-                    // the act never waits on a scene it already showed.
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                case 'act4.three-seats': {
-                    // A4-6b, mid-credits: the hill, then the Return straight on when due.
-                    const paidCharter = (await this.storyState.getChoice(ALAKAZAM_CHARTER_CHOICE.id)) === 'pay';
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playThreeSeats(ctx, { paidCharter }), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    if (!alive()) return beat;
-                    const next = await this.storyDirector.dueBeat('act4.return');
-                    if (next && alive()) await this.playAct4Return(next, script, alive);
-                    return beat;
-                }
-                case 'act4.return':
-                    // A4-6c, on a later entry (the act's required clears came after the seats).
-                    await this.playAct4Return(due, script, alive);
-                    return beat;
-                case 'epilogue.names': {
-                    // A4-7a: Nib's name back (`nib-name.ts` says "Nib" from here on).
-                    const nickname = await this.storyState.getChoice(NIB_NICKNAME_CHOICE_ID);
-                    const hadNickname = (NIB_NICKNAMES as readonly string[]).includes(nickname ?? '');
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playNames(ctx, { hadNickname }), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'epilogue.post': {
-                    // A4-7b: Chime asks for the party post back; it is Chime's again.
-                    const raw = await this.storyState.getChoice(CHIME_VERDICT_CHOICE_ID);
-                    const verdict = (CHIME_VERDICT_OPTIONS as readonly string[]).includes(raw ?? '') ? (raw as ChimeVerdict) : null;
-                    if (!alive()) return null;
-                    const answer = await this.playAct2Square(
-                        null,
-                        ctx => playPost(ctx, { verdict }),
-                        script,
-                        ACT4_SQUARE_DEX_NOS,
-                        undefined,
-                        () => this.restagePartyPost('chime'),
-                    );
-                    if (!alive()) return null;
-                    await this.storyState.setChoice(CHIME_POST_CHOICE.id, answer ?? CHIME_POST_CHOICE.options[0]);
-                    await this.recordStoryBeat(due, beat);
-                    if (alive()) await this.restagePartyPost();
-                    return beat;
-                }
-                case 'epilogue.evensong': {
-                    // A4-7c: the last lantern, `blank-lantern` read once more.
-                    const raw = await this.storyState.getChoice(BLANK_LANTERN_CHOICE.id);
-                    const lantern = raw === 'name' || raw === 'song' || raw === 'fit' ? (raw as BlankLanternAnswer) : null;
-                    if (!alive()) return null;
-                    await this.playAct2Square(null, ctx => playEvensong(this.act4Context(ctx), { lantern }), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return beat;
-                }
-                case 'epilogue.well': {
-                    // A4-7d: Ho-Oh's cracked bell at the Old Well, only for a
-                    // save that took the ember; recorded either way.
-                    const tookEmber = (await this.storyState.getChoice('faraway-ember')) === 'take';
-                    // The scene pans to the well and its bell: draw them first.
-                    if (tookEmber) await this.refreshOldWell();
-                    if (!alive()) return null;
-                    if (tookEmber) await this.playAct2Square(null, ctx => playWell(ctx, { well: OLD_WELL_POINT }), script, ACT4_SQUARE_DEX_NOS);
-                    await this.recordStoryBeat(due, beat);
-                    return tookEmber ? beat : null;
-                }
-                case 'act2.rascal-chase': {
-                    // The chase is a solo story run (`story-runs.config.ts`);
-                    // its beat is played by the gang's fall, not here.
-                    // In a party the Partner says it is solo, and nothing is asked.
-                    const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
-                    if (answer === 'go' && alive()) await this.launchRascalChase(script);
-                    return null;
-                }
-                // The `square.pond` unlock scene went south with the pond (doc
-                // 32 §6 H3): it stages Whiscash at his own station, and that
-                // station is on the Landing's pier now, so `LandingScene` plays
-                // it on arrival there. Its home is that district, so the
-                // director never hands it to the square.
-            }
+                return null;
+            });
         } catch (error) {
             this.crashReports.reportRejection('hub/story-cutscene')(error);
         }
@@ -3561,7 +3567,7 @@ export class HubWorldScene extends DistrictScene {
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
                     setPlayerVisible: v => this.setPlayerVisible(v),
                     daysAway: week?.daysAway ?? null,
-                    playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
+                    playScoreCue: () => this.playScoreCue(),
                     restoreTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
                     restoreCamera: () => this.restoreCameraFollow(),
                 }),
@@ -3601,7 +3607,7 @@ export class HubWorldScene extends DistrictScene {
                     stone: () => ({ ...this.layout.jirachiStone }),
                     hill: () => ({ ...this.hillPoint }),
                     playSting: () => this.musicService.play(STORY_BGM.teamCharm, { fadeInMs: 600, crossfadeMs: 400 }),
-                    playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
+                    playScoreCue: () => this.playScoreCue(),
                     restoreTheme: () => this.musicService.crossfadeTo(HUB_BGM, 900),
                     restoreCamera: () => this.restoreCameraFollow(),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
@@ -3628,11 +3634,14 @@ export class HubWorldScene extends DistrictScene {
         ]);
         if (!alive()) return;
         const vow = (THIRD_VOW_OPTIONS as readonly string[]).includes(rawVow ?? '') ? (rawVow as ThirdVow) : null;
-        await this.playAct2Square(
-            null,
-            ctx => playReturn(this.act4Context(ctx), { vow, raikouWaiting: raikou === 'forever' }),
-            script,
-            ACT4_SQUARE_DEX_NOS,
+        // Scored as the Return, also when it plays straight on from the seats.
+        await this.playingBeat('act4.return', () =>
+            this.playAct2Square(
+                null,
+                ctx => playReturn(this.act4Context(ctx), { vow, raikouWaiting: raikou === 'forever' }),
+                script,
+                ACT4_SQUARE_DEX_NOS,
+            ),
         );
         await this.recordStoryBeat(due, 'act4.return');
         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT4_COMPLETE_CARD);
@@ -3978,8 +3987,7 @@ export class HubWorldScene extends DistrictScene {
                     say: lines => this.sayStory(lines),
                     hillWaypoint: () => ({ ...this.hillPoint }),
                     setPlayerVisible: v => this.setPlayerVisible(v),
-                    playEveningTheme: () =>
-                        this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500 }),
+                    playEveningTheme: () => this.playScoreCue(),
                     crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
                     restoreCamera: () => this.restoreCameraFollow(),
                     bellArt,

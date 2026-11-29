@@ -163,7 +163,7 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
         playMusic: () => undefined,
         playSting: () => undefined,
         endSting: () => undefined,
-        playNightTheme: () => undefined,
+        playScoreCue: () => undefined,
         playEveningTheme: () => undefined,
         crossfadeToHubTheme: () => undefined,
         restoreTheme: () => undefined,

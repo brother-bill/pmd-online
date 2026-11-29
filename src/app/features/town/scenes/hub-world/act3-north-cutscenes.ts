@@ -641,7 +641,9 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         alakazam?.face('right');
         await ctx.say(say(L.hold.slice(5, 7)));
         // "(rolling the map; holding it out to the hero)": toward the camera, where the team stands.
+        // Until now only the wind; the farewell's music comes in with the map (the score's cue).
         alakazam?.face('down');
+        ctx.playScoreCue();
         await ctx.say(say(L.hold.slice(7)));
         await ctx.say(say(L.silenced));
         // Silenced: he stops where he is, and the gray takes the rest of him with no box up.

@@ -165,10 +165,12 @@ export class SkyreachStepsScene extends RegionScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !alive()) return false;
-            const told = await this.runStoryScene(
-                script,
-                [...LONG_WALK_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => playLongWalk(this.longWalkContext(script), story),
+            const told = await this.playingBeat(story.beat, () =>
+                this.runStoryScene(
+                    script,
+                    [...LONG_WALK_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () => playLongWalk(this.longWalkContext(script), story),
+                ),
             );
             if (told !== true || !alive()) return false;
             await this.storyDirector.playedBeat(story.beat, alive);
