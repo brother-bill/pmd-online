@@ -17636,7 +17636,8 @@
             "dungeon": "Dungeon",
             "time": "Time and previews",
             "network": "Network and assets",
-            "session": "Session"
+            "session": "Session",
+            "music": "Music"
         },
         "story": {
             "browser": "Story browser: jump to any scene",
@@ -17981,6 +17982,11 @@
             "squareWeatherRain": "Rain day",
             "squareWeatherSun": "Sun day",
             "squareWeatherHint": "Pins Movement 3's two weathers over the square, and the Two weathers scene, to a rain day or a sun day, whatever the game day. Story follows the save again. Not saved."
+        },
+        "music": {
+            "title": "Music page",
+            "open": "Music page: every track, where it plays, vibes",
+            "openHint": "Play any track, see every scene and story point that uses it, and keep your tags and vibe notes. Export gives them to the operator."
         }
     }
 }

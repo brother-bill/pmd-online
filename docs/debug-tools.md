@@ -118,6 +118,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Map browser (preview any town, camp, Friend Area, interior, story stage, arena; then Previous / Next / Category from its banner) | Dev tools → Maps | `[` / `]` step while previewing |
 | Zone browser (dev and e2e builds only) | Dev tools → Maps | — |
 | Collider markers: physics bodies, district outlines and placeholders, the click logger (switch; next map entry) | Dev tools → Maps | — |
+| **Music page** (owner R19): every track of the owner's listening pass by the owner's number, then the tracks the game plays from outside it (the quiz, a café fanfare). Each row shows the owner's tags, favorite and how many places play it; opening it gives Play / Stop (through `MusicService`; closing the page gives the scene its music back), Favorite, tag toggles and a new tag, the vibe, the scene uses the game picks from and the operator's note, and **where it plays** (`musicUsage`: the town's places, camps and zones, every dungeon, story-score rows with why, Keeper cues, ambient beds, the café radio, screens and fights). Filters: favorites, flagged for review (the tracks at the six story points the owner named in R20, with the owner's words), no notes yet, plays in the game, not used yet, edited here; search matches number, title, tags, vibe and place. Edits stay in this browser (`pmd.devTools.musicNotes.v1`); **Export JSON** downloads and copies every track as `{ n, id, title, tags, vibe, favorite }`, **Import JSON** reads that shape, the owner's listening page's, or the pass file back | Dev tools → Music; or the asset map's Music tab | — |
 | **Sprite viewer**: any species, coat and animation, portraits, and on a floor the leader swap, animations and particles on the leader, and the tileset | Dev tools → Pokémon | V on a dungeon floor |
 | Dungeon progression reset, mark next / every dungeon cleared, max rank | Dev tools → Progress and economy | — |
 | Team levels (reset to 5, +10, Lv 50), rest the team, +1,000 / +100,000 Poké | Dev tools → Progress and economy | — |
@@ -144,7 +145,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
 | Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |
 | Asset base and the `?assets=<url>` staging override (stated at the top while one is in force) | Dev tools → Network and assets | — |
-| Asset map, asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
+| Asset map (its Music tab opens the Music page), asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
 | Reload, wipe save | Dev tools → Session | — |
 | `?square-v5-base=<url>` (a local square v5 export) | URL, behind the gate | — |
 | Colosseum preview (Marowak's Colosseum before it opens to players) | open behind the gate | — |
@@ -188,6 +189,47 @@ and the texture-sweep log stay `isDevMode()` only.
   and the map browser's note about a "Square v3 preview" row that no longer
   exists. The tile grid also stopped adding one more pointer listener every
   time it was switched on.
+
+## Music page
+
+Owner R19: "give me the list of songs or somewhere I can view them all so I
+can tell you the vibes/emotions the songs portray." The page starts from the
+owner's listening pass (`src/app/shared/config/music-vibes.data.json`, 298
+tracks, 264 described on 2026-11-28) and never writes to it.
+
+**Open it:** Dev tools → Music → **Music page**, or the asset map's Music
+tab. It is a lazy chunk (`openMusicPage`); `music-page-chunk.spec.ts` holds
+the pass and the page out of the hub and the boot path.
+
+- **Where edits live:** this browser's localStorage, key
+  `pmd.devTools.musicNotes.v1`, as only what differs from the pass (tags,
+  vibe, favorite) per track id. They are not in the save and not synced. A
+  track put back to the pass's words stops being an edit, and **Back to the
+  listening pass** drops one.
+- **Getting them to the operator:** **Export JSON** downloads
+  `pmd-music-notes.json` and copies it: every track as
+  `{ n, id, title, tags, vibe, favorite }`, the owner's listening page's
+  shape with `favorite` beside it. The operator folds it into
+  `music-vibes.data.json` and runs `pnpm run generate:music-catalog`
+  (`docs/design/music-catalog.md`). **Import JSON** reads that shape, the
+  listening page's own export (matched by id, else by number, taking only
+  the fields a row has) or the pass file itself.
+- **Scene uses** are shown, not edited: they are the operator's, derived
+  from the tags.
+- **The asset map's old moods** (`pmd-debug-music-moods`) are folded into
+  the vibes the first time the page opens: a mood becomes the vibe when
+  there is none and joins it after "; " otherwise. The old key is removed;
+  moods for tracks outside the pass stay under it.
+- **Flagged for review:** the tracks now playing at the story points the
+  owner named as wrong or weak in R20 (`STORY_SCORE_OWNER_FLAGGED` in
+  `story-score.config.ts`): the Clash, the stash, Nib, the last Lantern
+  Festival, the lighthouse lit forever and Alakazam on the summit.
+- **Where it plays** is `musicUsage()` (`features/dev-tools/lib/music-page/`),
+  built from the tables the game plays from; `music-usage.spec.ts` fails on
+  a track `music-registry.ts` names that it never lists.
+
+The page's own words are English, as the story browser's; its hub label is
+in all three packs (`devTools.music.*`).
 
 ## Sprite viewer
 

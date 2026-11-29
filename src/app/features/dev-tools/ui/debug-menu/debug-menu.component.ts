@@ -82,6 +82,7 @@ import { cosmeticKey, slotKey } from '../../../restaurant/ui/summary/restaurant-
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { openModelViewer } from '../../services/open-model-viewer';
+import { openMusicPage } from '../../services/open-music-page';
 import { openStoryDevPanel } from '../../services/open-story-dev-panel';
 import type { StoryDevTab } from '../../services/story-dev-panel-data';
 import { spriteLoadMeter } from '../../../../shared/lib/sprites/sprite-load-meter';
@@ -390,6 +391,22 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     <ng-container *ngTemplateOutlet="toggleRows; context: { $implicit: mapsToggles }" />
                 </section>
 
+                <!-- Owner R19: every track, where it plays, and the owner's
+                     vibe notes. A lazy dialog (openMusicPage), like the
+                     story browser: the listening pass stays out of the hub. -->
+                <section aria-labelledby="dev-sec-music">
+                    <h3 class="debug-section" id="dev-sec-music">{{ t('devTools.section.music') }}</h3>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary"
+                        data-testid="open-music-page"
+                        aria-describedby="dev-music-hint"
+                        (click)="openMusicPage()">
+                        {{ t('devTools.music.open') }}
+                    </button>
+                    <p class="hint" id="dev-music-hint">{{ t('devTools.music.openHint') }}</p>
+                </section>
+
                 <section aria-labelledby="dev-sec-pokemon">
                     <h3 class="debug-section" id="dev-sec-pokemon">{{ t('devTools.section.pokemon') }}</h3>
                     <!-- Any species, any animation, through the game's own
@@ -695,7 +712,7 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                 <div class="debug-status" role="status">{{ status() }}</div>
             </div>
             @if (assetMapOpen()) {
-                <app-debug-asset-map (closed)="assetMapOpen.set(false)" />
+                <app-debug-asset-map (closed)="assetMapOpen.set(false)" (openMusic)="openMusicPage()" />
             }
             <!-- Deferred so its 452-row table and map code stay out of the
                  main chunk; the gate is checked again here, not just on the
@@ -1205,6 +1222,11 @@ export class DebugMenuComponent {
     /** Home and garden → Model viewer: the hub closes, so the viewer has the pad. */
     protected async openModelViewer(): Promise<void> {
         if (await openModelViewer(this.dialogs, this.tools)) this.close();
+    }
+
+    /** Music → Music page (owner R19): the hub closes, so the page has the pad. */
+    protected async openMusicPage(): Promise<void> {
+        if (await openMusicPage(this.dialogs, this.tools)) this.close();
     }
 
     /** Maps → Map browser: the hub closes, so the preview has the screen. */
