@@ -79,8 +79,9 @@ function harness(opts: { reduced?: boolean; partner?: CutsceneBody | null; cast?
         }),
         killTweensOf: vi.fn(),
     };
-    const camera = { shake: vi.fn(), stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
+    const camera = { stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
     const director = {
+        rumble: vi.fn(() => 0),
         wait: vi.fn(async () => undefined),
         flashWhite: vi.fn(async () => undefined),
         fadeToWhite: vi.fn(async () => undefined),
@@ -320,19 +321,35 @@ describe('{ pan }, { shake }, { flash }', () => {
         expect(camera.centerOn).toHaveBeenCalledWith(keeper.sprite.x, keeper.sprite.y);
     });
 
+    it('aims a pan where the boss floor holds the camera on the map, cut or eased', async () => {
+        // The floor's answer (`BossSceneCamera.clampTarget`): a body by the
+        // wall is looked at from where the view meets the arena's edge.
+        const held = { x: 192, y: 204 };
+        const eased = harness();
+        const easedCtx = { ...eased.ctx, cameraTarget: vi.fn(() => held) };
+        await playKeeperIntro(easedCtx, spec([{ pan: 'keeper' }]));
+        expect(easedCtx.cameraTarget).toHaveBeenCalledWith(expect.objectContaining({ x: eased.keeper.sprite.x, y: eased.keeper.sprite.y }));
+        expect(eased.director.panTo).toHaveBeenCalledWith(held, BALANCE.keeperDirections.panMs);
+        const cut = harness({ reduced: true });
+        await playKeeperIntro({ ...cut.ctx, cameraTarget: () => held }, spec([{ pan: 'keeper' }]));
+        expect(cut.camera.centerOn).toHaveBeenCalledWith(held.x, held.y);
+    });
+
     it('does not reframe a block that never panned', async () => {
         const { ctx, reframe } = harness();
         await playKeeperIntro(ctx, spec([line('a'), { shake: 'light' }]));
         expect(reframe).not.toHaveBeenCalled();
     });
 
-    it('shakes by its weight, and not at all under Reduce motion', async () => {
+    it('rumbles by its weight (the one soft rumble), and not at all under Reduce motion', async () => {
         const moving = harness();
         await playKeeperIntro(moving.ctx, spec([{ shake: 'heavy' }]));
-        expect(moving.camera.shake).toHaveBeenCalledWith(...BALANCE.keeperDirections.shake.heavy);
+        expect(moving.director.rumble).toHaveBeenCalledWith('heavy', { reducedMotion: false });
         const still = harness({ reduced: true });
         await playKeeperIntro(still.ctx, spec([{ shake: 'heavy' }]));
-        expect(still.camera.shake).not.toHaveBeenCalled();
+        // Whatever the arrival asks for is asked with Reduce motion on, which the director drops.
+        expect(still.director.rumble.mock.calls.every(call => (call as unknown[])[1] !== undefined
+            && ((call as unknown[])[1] as { reducedMotion?: boolean }).reducedMotion === true)).toBe(true);
     });
 
     it('flashes white once or twice', async () => {

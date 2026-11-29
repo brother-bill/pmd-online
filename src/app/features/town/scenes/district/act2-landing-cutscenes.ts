@@ -9,6 +9,8 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from '../hub-world/painting-cast';
+import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 
 /**
  * Act 2 on the Landing (doc 68 §2.2, §2.3):
@@ -114,6 +116,13 @@ export interface Act2LandingContext {
      * when none can be drawn; the caller destroys it.
      */
     bubbleOver?(body: Phaser.GameObjects.Sprite, text: string, speaker: string): { destroy(): void } | null;
+    /**
+     * The map on screen (`story-map.ts`): a scene cues a view as a line comes
+     * up and takes it down a few lines on; the dialogue goes on over it. The
+     * story host takes it down when the scene ends. Absent (a spec's stand-in
+     * context), the scene plays without it.
+     */
+    map?: StoryMapStage;
 }
 
 function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => StoryLine[] {
@@ -170,7 +179,9 @@ export function saltlightAnimations(script: StoryScript): CutsceneAnimationDecl 
  * turn north on the hook.
  */
 export async function playSaltlight(ctx: Act2LandingContext): Promise<void> {
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: where Saltlight is, up the coast (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.saltlight));
     const L = ACT2_LANDING_LINES.saltlight;
     const S = SALTLIGHT_STAGING;
     const C = ACT2_LANDING_CAST;

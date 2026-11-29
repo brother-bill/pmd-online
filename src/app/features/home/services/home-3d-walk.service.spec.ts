@@ -9,6 +9,7 @@ import { Home3dOverlayService } from './home-3d-overlay.service';
 import { Home3dWalkService } from './home-3d-walk.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
+import { View3dHandoverService } from './view-3d-handover.service';
 
 function setup(block: Home3dDeviceBlock | null = null) {
     const editorOpen = signal(false);
@@ -183,6 +184,47 @@ describe('Home3dWalkService', () => {
         flush();
         expect(walk.isOpen()).toBe(false);
         await overlay.close();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+    });
+
+    it('Decorate pressed in walk mode holds its picture for the editor\'s 3D view, never the 2D room (owner playtest 2026-11-29)', () => {
+        const { walk, editorOpen, flush } = setup();
+        const begin = vi.spyOn(TestBed.inject(View3dHandoverService), 'begin').mockImplementation(() => undefined);
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        editorOpen.set(true);
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(begin).toHaveBeenCalledOnce();
+    });
+
+    it('a walk closed for any other reason (J, leaving the room) holds nothing: the player chose 2D', async () => {
+        const { walk, preference, flush } = setup();
+        const begin = vi.spyOn(TestBed.inject(View3dHandoverService), 'begin').mockImplementation(() => undefined);
+        walk.enterRoom();
+        flush();
+        preference.setRenderer('2d');
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(begin).not.toHaveBeenCalled();
+    });
+
+    it('the yard\'s Decorate keeps walk mode down until the editor has had its turn (holdForEditor)', async () => {
+        const { walk, flush } = setup();
+        const release = walk.holdForEditor();
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen(), 'no walk view built behind the curtain only to be taken down').toBe(false);
+        release();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        // Leaving the room ends any such hold, so the next visit walks in 3D.
+        await walk.leaveRoom();
+        walk.holdForEditor();
+        await walk.leaveRoom();
+        walk.enterRoom();
         flush();
         expect(walk.isOpen()).toBe(true);
     });

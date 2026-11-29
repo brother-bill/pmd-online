@@ -151,6 +151,47 @@ built._
   menu); discovered ripples append there when they fire. Both P1 (§2 item 8):
   legibility to players is part of the choice design, not polish.
 
+## §4a Thought lines: the hero's own mind (2026-11-29)
+
+The owner, playing Act 2: the hero "could have thoughts for themselves
+before answering", and "shouldn't need to validate their partner's feeling
+all the time". A **thought** is a line the hero thinks and nobody on stage
+hears, shown before they answer, where they doubt, disagree or hesitate.
+
+- **Data.** `StoryLine.thought` (`story-text-dialog.component.ts`). A Keeper
+  scene writes `{ who: 'hero', key, emotion, thought: true }`
+  (`heroThinks` in `keeper-scenes.act2.ts`); a town scene's table writes
+  `sceneThought('hero')(key)` (`story-staging.ts`). The Script tab marks the
+  row "thought", and the Team Log replays it as one (`LedgerLine.thought`).
+- **Words.** In brackets in the pack, in the hero's voice, short: "(She's
+  asking us. Not her brother, not herself. Whatever we say, she'll do it.)".
+  Brackets are also how a pack writes a stage direction ("(to Chime)"), so
+  the brackets alone are not what marks a thought; the box does that.
+  `keeper-scenes.act2.spec.ts` holds every Act 2 thought to the hero and to
+  its brackets.
+- **The box.** The words are slanted behind a dotted rule on the line slot
+  (the typed line and its sizer share it, so the box's height does not
+  change). In Japanese they stay upright, since a synthesized slant reads
+  badly there; the rule, the brackets and the tag remain. The name tag
+  reads "<name>, thinking" (`story.box.thinking`, en/es/ja), and so does
+  the screen reader's speaker label. Not color alone (WCAG 1.4.1). The
+  words still go through the inline markup (`story-markup.ts`, #5072 R32),
+  so a key term or an item is marked inside a thought as anywhere.
+- **The face.** PMDCollab has no "thinking" or "doubtful" portrait. Every
+  species the personality quiz can give (`nature_to_pokemon`, 21 of them,
+  checked on the CDN 2026-11-29) has `Sigh`, `Worried`,
+  `Stunned`, `Teary-Eyed` and `Crying`, so the emotion aliases
+  (`PORTRAIT_EMOTION_ALIASES`) read `Thinking` as Sigh then Worried,
+  `Doubtful` as Worried then Sigh, and `Shocked` as Stunned then
+  Surprised. A species with none of them shows its Normal face, as for any
+  missing emotion.
+- **Sparingly.** A thought is for a turn in the story: before a choice that
+  matters, when the Partner says something the hero is not sure they agree
+  with, or when the hero notices something the Partner hides. Act 2 has
+  eight, at Latias's question, Latios (before the fight and after it),
+  Mesprit's confession (before it and after it), and the old well (in the
+  silence, and before the un-wish reply).
+
 ## §5 Backgrounds & scene art
 
 Reality check: there is **no painted-cutscene system**, and that's mostly

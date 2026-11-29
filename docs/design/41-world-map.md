@@ -1093,3 +1093,77 @@ emblems only and every name lives in the info card and the accessible name.
 *Recommendation: the short keys.* A map you cannot read without moving the
 cursor over each node is a worse map, and thirty short strings is a small
 translation ask against a screen the player opens every session.
+
+---
+
+## §12 The map in a cutscene (2026-11-29)
+
+Owner playtest of the live build, 2026-11-29: *"There is also constant talk
+about this map. it would be nice if we showed the map to the player on
+screen sometimes (maybe we can reuse the world map and build upon it and have
+more regional maps that alakazam was referencing/maintaining."*
+
+**What it is.** A cutscene step, "show map": a story line, as it comes up,
+brings this map up over the scene on a parchment frame, and the dialogue goes
+on over it; a line a few boxes later takes it down. It is the same painting,
+nodes, roads and region emblems as the gate (§4, `WorldMapArtService`,
+`app-region-icon`), drawn by `StoryMapOverlayComponent` in the HUD overlay's
+design space, under the story box. A view can mark:
+
+- **highlight**: a region ringed in gold and named under its emblem;
+- **pins**: `here` (a gold flag), `goal` (a red pin), `unknown` (a "?" in a
+  dashed ring: the blank corner). Each is its own shape, not only its own
+  color (1.4.1);
+- **gray**: the quiet over regions, still, spreading in, or pulling back;
+- **route**: a dotted red line in Alakazam's hand, drawn from its first place
+  to its last along the gate's own road curves (`worldMapRoadCurve`);
+- **closeUp**: a regional close-up in the parchment's corner, the region's
+  own painting. Only the six region maps have one (`REGION_PAINTINGS`:
+  Saltlight, Skyreach Steps, Halfturn, the Observatory, Harrowfield,
+  Lastlight), and it is shown only where the scene is not already standing
+  on that painting.
+
+**Where it lives.** The data is `features/town/lib/story-map/`
+(`story-map.ts`: the view, its resolution onto the stage, its words;
+`story-map-views.ts`: every view and each scene's step, keyed by line). The
+state is `StoryMapService`; every story context (the square's, a region
+map's, the Landing's) carries it as `map`, and `DistrictScene.runStoryScene`
+takes the map down when a scene ends however it ends, a skip or a scene
+change included. The story browser's Script tab names each step as a stage
+direction (`withStoryMap`).
+
+**Input, size, party.** The map takes no focus and no input: Enter, Space,
+the pad's A and a tap still advance the box above it. It is aria-hidden art,
+and every mark is said in words in a polite live line as it comes up
+(`storyMapSummary`). It fits the design box with `worldMapFit` over 70% of
+the width and 46% of the height, top-aligned, so the box keeps the bottom of
+the screen at any size. Every client plays its own copy of a story scene, so
+a party's guests get the same cues and the same map; nothing goes over the
+wire. Under reduced motion every mark is in its final state, and the map
+comes and goes without a fade.
+
+**The scenes that use it** (owner: the first time the map is mentioned, each
+time a new region opens, Alakazam keeping it, each use short; a spec holds
+each to five lines at most):
+
+| Scene | On which lines | What it shows |
+|---|---|---|
+| A2-0b Team Alakazam, again | "I keep a map" → "redraw a coastline"; Mt. Faraway → the Spine | The quiet spreading over everything past the coast; the coast's gray pulling back; the road to the Sealed Coast and the Spine, with Skyreach Steps as the close-up |
+| A2-1a Saltlight | the opening line | Saltlight up the coast, the road there |
+| A3-0b The Refrain | the east and Halfturn; the blank corner; the Riven Hours lighting up | The Riven Hours (Halfturn's close-up); a "?" on the World's Edge; the Gate's new road |
+| A3-7a The Observatory | the map wall → the last road → the mountain forgetting | The team in the north, the "?" corner, the east held, the gray spreading on the Northern Reach |
+| A3-7e The map | the corner fills in → "where the quiet spreads" | The map road drawn, then the quiet spreading; down when the Partner sees his arms |
+| A4-0a Two seats | the margin note; the road on the Gate | The map road in the team's paws; the Hollow Crown and the World's Edge, and Harrowfield's close-up |
+| A4-1a Harrowfield | "Alakazam's map marks a king" | The Hollow Crown on the road |
+| A4-2a Lastlight | the opening line | The end of the road |
+| A4-6b Three seats | "The map in the guild. It is out of date now." | The guild's map with all its gray pulling back |
+
+**Regional maps worth drawing later** (no art was commissioned for this):
+four regions have no map and so no close-up, and a story scene already points
+at each: the Lantern Marches (the Act 3 road past the Northern Reach), the
+Riftfall Isles and the Sunless Span (both under the gray on every map up to
+Act 4), and the Hometown Wilds (the first road, where a close-up of the
+square's own country would anchor "you are here"). Beyond those, a drawn
+**Alakazam's map** of its own, his hand-inked parchment with the blank corner
+in it, would replace the sepia-toned painting this step borrows, and would be
+the one picture to make first.

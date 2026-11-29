@@ -158,6 +158,8 @@ function defeatScene(opts: {
     phase?: string;
     promptOpen?: boolean;
     targets?: number;
+    /** The Dev tools switches that are on. */
+    switches?: readonly string[];
 } = {}) {
     const engine = {
         getPhase: () => opts.phase ?? 'player',
@@ -167,7 +169,10 @@ function defeatScene(opts: {
     };
     const party = opts.party ?? 'solo';
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
-        debugTools: { canUseDevTools: () => opts.gateOpen ?? true },
+        debugTools: {
+            canUseDevTools: () => opts.gateOpen ?? true,
+            isOn: (id: string) => (opts.gateOpen ?? true) && (opts.switches ?? []).includes(id),
+        },
         parkedSave: { replaying: () => opts.replaying ?? false },
         run: { isActive: () => opts.runActive ?? true },
         turnEngine: opts.noEngine ? undefined : engine,
@@ -175,7 +180,8 @@ function defeatScene(opts: {
         floorSync: { isHosting: () => party === 'host' },
         crashReports: { reportRejection: () => vi.fn() },
     }) as unknown as DungeonScene;
-    return { scene, engine };
+    const bossFloor = (scene as unknown as { bossFloor: { pendingFormeChange(): Promise<void> | null } }).bossFloor;
+    return { scene, engine, bossFloor };
 }
 
 describe("Dev tools → Dungeon → Defeat every enemy on this floor (R79)", () => {
@@ -183,6 +189,33 @@ describe("Dev tools → Dungeon → Defeat every enemy on this floor (R79)", () 
         const { scene, engine } = defeatScene();
         expect(scene.devAction('defeatAll')).toBeNull();
         expect(engine.debugDefeatAllEnemies).toHaveBeenCalledOnce();
+    });
+
+    it('fells the whole fight: the engine is told to wait for whatever the boss floor stands up next (a phased boss\'s forme)', async () => {
+        const { scene, engine, bossFloor } = defeatScene();
+        const change = Promise.resolve();
+        vi.spyOn(bossFloor, 'pendingFormeChange').mockReturnValue(change);
+        const lines: boolean[] = [];
+        engine.debugDefeatAllEnemies.mockImplementation(async (opts?: { next?: () => Promise<void> | null }) => {
+            lines.push((bossFloor as unknown as { formeLinesMuted: boolean }).formeLinesMuted);
+            expect(opts?.next?.()).toBe(change);
+            return 2;
+        });
+        expect(scene.devAction('defeatAll')).toBeNull();
+        await vi.waitFor(() => expect(lines).toEqual([true]));
+        // The mute lasts the press, no longer.
+        await vi.waitFor(() => expect((bossFloor as unknown as { formeLinesMuted: boolean }).formeLinesMuted).toBe(false));
+    });
+
+    it('with the Boss phase scenes switch on, the formes that rise on the way say their lines', async () => {
+        const { scene, engine, bossFloor } = defeatScene({ switches: ['bossPhaseScenes'] });
+        const lines: boolean[] = [];
+        engine.debugDefeatAllEnemies.mockImplementation(async () => {
+            lines.push((bossFloor as unknown as { formeLinesMuted: boolean }).formeLinesMuted);
+            return 2;
+        });
+        expect(scene.devAction('defeatAll')).toBeNull();
+        await vi.waitFor(() => expect(lines).toEqual([false]));
     });
 
     it('a party\'s floor host may press it: the host owns the enemies', () => {

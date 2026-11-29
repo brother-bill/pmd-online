@@ -87,6 +87,23 @@ describe('scene ledger scripts', () => {
         expect(lines.some(entry => typeof entry.who === 'object')).toBe(true);
     });
 
+    it("carries the hero's thoughts from the scene files: a Keeper's (Latias) and a town scene's (the old well)", () => {
+        const thoughts = (beat: string) => {
+            const out: string[] = [];
+            const walk = (entries: readonly LedgerEntry[]) => {
+                for (const entry of entries) {
+                    if (entry.kind === 'line' && entry.thought) out.push(entry.key);
+                    if (entry.kind === 'branch') walk([...entry.then, ...(entry.otherwise ?? [])]);
+                    if (entry.kind === 'choice') for (const option of entry.options) walk(option.replies);
+                }
+            };
+            walk(scripts.get(beat) ?? []);
+            return out;
+        };
+        expect(thoughts('act2.latias')).toEqual(['story.keeper.latias.first.outro.3']);
+        expect(thoughts('act2.old-well')).toEqual(['story.act2.well.wish.4f', 'story.act2.well.unwish.2']);
+    });
+
     it('keeps a variant the save can answer and drops one only a person can read', () => {
         const section: ScriptSection = {
             id: 'fixture',

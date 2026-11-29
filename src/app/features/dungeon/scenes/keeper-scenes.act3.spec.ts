@@ -35,7 +35,7 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animatio
 import { TerrainType } from '../../../shared/lib/floor-generator';
 import { BOSS_ENCOUNTERS, bossStoryBeatOf } from '../config/boss-encounters.config';
 import { SKYREACH_BELL_ID, storyRun } from '../../story/config/story-runs.config';
-import { SUMMIT_STAGING } from '../../story/scenes/summit-staging';
+import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 
@@ -248,7 +248,7 @@ describe('Kyurem shows the two it guards (A3-7d, owner R18)', () => {
 
     it('opens on the summit with Alakazam and Tyranitar on the map\'s marks, then comes back to the room for Kyurem', () => {
         expect(shape(KYUREM_FIRST.intro).slice(0, 7)).toEqual([
-            'black:sky-of-wells',
+            `black:${SUMMIT_BACKDROP}`,
             `cameo:Alakazam@${A.x},${A.y}`,
             `cameo:Tyranitar@${T.x},${T.y}`,
             'story.keeper.kyurem.first.intro.0',
@@ -261,7 +261,7 @@ describe('Kyurem shows the two it guards (A3-7d, owner R18)', () => {
     it('turns back to the summit for the line that names Alakazam, and the block\'s end lifts it', () => {
         expect(shape(KYUREM_FIRST.outro)).toEqual([
             'story.keeper.kyurem.first.outro.1',
-            'black:sky-of-wells',
+            `black:${SUMMIT_BACKDROP}`,
             `cameo:Alakazam@${A.x},${A.y}`,
             `cameo:Tyranitar@${T.x},${T.y}`,
             'story.keeper.kyurem.first.outro.2',

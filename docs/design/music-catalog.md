@@ -133,13 +133,19 @@ below, the owner's words as they are.
   per encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`),
   and one per story point for the story score's own tracks
   (`STORY_SCORE_BGM`, counted row by row in `story-score.config.ts`). The
-  café's playlists are a jukebox, not a scene. Today's offenders are on
-  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: the three
-  guardian cutscene tracks. The thirteen theme-tag dungeon tracks (the
-  forest's Apple Woods played in 11 dungeons) left it on 2026-11-29, when
-  every dungeon got its own track (below). The list only shrinks: a count
-  may not grow, a lower count must be written down, and a track back under
-  the limit must leave.
+  café's playlists are a jukebox, not a scene. A boss scene table
+  (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`) counts one scene
+  per row. `FIXED_CHOICE_ALLOWLIST` held today's offenders with their counts
+  and reasons, and is empty since 2026-11-29: the thirteen theme-tag
+  dungeon tracks (the forest's Apple Woods played in 11 dungeons) left when
+  every dungeon got its own track (below), and the three guardian cutscene
+  tracks when the bosses got their own (below). The list only shrinks: a
+  count may not grow, a lower count must be written down, and a track back
+  under the limit must leave.
+- **No two bosses share an after-battle track** unless `BOSS_OUTRO_SHARED`
+  allows it with a reason (empty today), and no boss's after-battle track is
+  its own dungeon's floor track unless `OUTRO_IS_FLOOR_TRACK` allows a
+  namesake theme that fits.
 - **Every favorite has a scene.** Seventeen of the 21 had none on
   2026-11-28; the story score placed them all (R20, below).
 
@@ -213,6 +219,28 @@ Its spec holds the score's own rules: every played town beat has a row, no
 track is the choice of more than 3 story points, every favorite is used
 (here or as the guardians' fight theme), and favorites are used more often
 than other tracks on average.
+
+## Boss scenes
+
+Every boss's after-battle scene has its own track (owner playtest
+2026-11-29: "all the music is the same for the outro for the bosses (like
+bidoof's song)"): `BOSS_OUTRO_BGM` in `music-registry.ts`, keyed by the
+boss's `BOSS_ENCOUNTERS` id, each row with the boss's name and a `why` that
+quotes the owner's tags or notes against what happens in the scene. Keeper
+scenes, the voiced guardian template and the bespoke Act 1 scenes (Moltres,
+Mewtwo, Lugia's heal) all read it; Bidoof, and the plain template a raid or
+the pit plays, keep `BOSS_CUTSCENE_BGM.heartwarming`. A family of Keepers
+written as one thread keeps one family of tracks: the Regi archive on
+Rescue Team's chiptune arrangements, the Swords of Justice on three friend
+areas, the bickering Forces of Nature on matching chiptunes, and the loyal
+three on DX's two endings and its parting.
+
+Act 1's guardians also have their own arrival (`BOSS_INTRO_BGM`) and fight
+(`BOSS_FIGHT_BGM`) tracks in place of the shared room and fight themes:
+the three beasts, written as siblings, fight to the three arrangements of
+one theme, each lower and slower than the last. `boss-scene-music.spec.ts`
+holds every fought boss but Bidoof to a row, every row to a real encounter,
+and Act 1 to at most two moments per track.
 
 ## The café jukebox
 

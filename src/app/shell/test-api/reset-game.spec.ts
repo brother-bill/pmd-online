@@ -384,6 +384,7 @@ describe('installed resetGame lifecycle', () => {
             lost: signal(false),
             interrupted: signal(false),
             visitRenderer: signal<'2d' | '3d' | null>('3d'),
+            editorFirst: signal(false),
             pendingCarry: null,
             recover: Home3dWalkService.prototype['recover'],
         }) as unknown as Home3dWalkService;

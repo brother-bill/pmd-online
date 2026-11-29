@@ -1,5 +1,6 @@
 import { getRegion, placementFor } from '../../../../../../shared/config/regions/regions.config';
 import type { StoryQuestDef } from '../../../../../story/config/story-quests';
+import { act1GateLine } from '../../../../../story/config/act1-leads.config';
 import type { GateRow, GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { EntryInfo } from '../../dungeon-select-dialog/gate-info';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../../../../shared/components/region-icon/region-icon.types';
@@ -34,6 +35,18 @@ export interface GateFlag {
     readonly text: string;
 }
 
+/**
+ * Why the team would go to this place, or what changed in town once it went
+ * (owner playtest 2026-11-29, `act1-leads.config.ts`). Act 1's places only.
+ */
+export interface GateLead {
+    readonly kind: 'why' | 'after';
+    /** "Why go" / "Since you went". */
+    readonly heading: string;
+    /** May hold line breaks (Team Alakazam's notes are haiku). */
+    readonly text: string;
+}
+
 /** A region's two actions (doc 68 §5, doc 69 §4 [N] Regions): Visit only when it has a map. */
 export interface GateRegionActions {
     readonly regionId: string;
@@ -57,6 +70,8 @@ export interface GateDetail {
     readonly rules: readonly string[];
     readonly storyQuests: readonly StoryQuestDef[];
     readonly partyCapNote: string | null;
+    /** An Act 1 place's reason to go, or its consequence once cleared; absent elsewhere. */
+    readonly lead?: GateLead;
     /** A region's Visit / Enter a dungeon (the Regions tab); absent everywhere else. */
     readonly actions?: GateRegionActions;
     /**
@@ -192,7 +207,9 @@ export function gateDetail(input: GateDetailInput): GateDetail {
         const flags = [flag(t, 'recruit'), flag(t, 'monster-house')];
         if (input.storyHere) flags.push(flag(t, 'story'));
         if (input.sideTripOfAct) flags.push(flag(t, 'side-trip', input.sideTripOfAct));
+        const leadLine = act1GateLine(row.def.id, row.cleared);
         return {
+            ...(leadLine ? { lead: { kind: leadLine.kind, heading: leadLine.kind === 'why' ? t('set_out.detail.lead.why') : t('set_out.detail.lead.after'), text: t(leadLine.key) } } : {}),
             kind: 'dungeon',
             title: info.title,
             subtitle: region ? t('set_out.detail.subtitle', { region: region.name, band: info.band }) : info.band,

@@ -42,13 +42,6 @@
         "height": 180
     },
     {
-        "key": "feature/story/sky-of-wells.png",
-        "bytes": 17548,
-        "sha256": "4d9b82948e0f298a6bfc152c3789c091652d85721c950545545437c041c72591",
-        "width": 320,
-        "height": 180
-    },
-    {
         "key": "feature/story/inverted-world.png",
         "bytes": 28979,
         "sha256": "efc3f164081357f324eac4f79d16a8fcfb10c11a0fe9de879be7f2d95d6d1d63",
@@ -101,6 +94,13 @@
         "key": "feature/story/faraway-sea.png",
         "bytes": 36742,
         "sha256": "29a89dc3c13152fa38ca9a386da0492127e9884974f761cc590e8532f73a30b4",
+        "width": 320,
+        "height": 180
+    },
+    {
+        "key": "feature/story/vast-ice-summit.png",
+        "bytes": 19984,
+        "sha256": "186c367ffbb3878be5b9be521bdb736f3304d46f5707396edc28b69e45f14a7f",
         "width": 320,
         "height": 180
     }

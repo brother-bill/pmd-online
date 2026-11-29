@@ -24,6 +24,10 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
  *    post chain (`stage-post.ts` and three's postprocessing addons, #4819),
  *    the view's `loadPost`, asked for only where a setting wants AO
  *    (`home3dPostWanted`): Low, Medium and the software row never fetch it.
+ *    So are the emotes' particles and the sheets' player under them
+ *    (`home-3d-emote-particles.ts`, `particle-sheet-player.ts`, 2026-11-29,
+ *    to pay for the actors' eased size), the scene's `loadEmotes`, asked for
+ *    by the first frame with an effect or the first wet bed's sparkle.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
@@ -72,8 +76,9 @@ esbuild.build({
             // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
             // (material-grade.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
             // the room's first draw) and the post chain (stage-post.ts, asked for where a setting wants AO) are dynamic
-            // imports: chunks of their own, as the app build splits them.
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$|\/stage-post$/.test(args.path)) return { path: args.path, external: true };
+            // imports: chunks of their own, as the app build splits them. So are the emotes and the sheets' player
+            // (home-3d-emote-particles.ts, asked for by the first frame with an effect or the first wet bed).
+            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/material-grade$|\/object-outline-rings$|\/stage-post$|\/home-3d-emote-particles$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -118,6 +123,8 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         // The post chain (`stage-post.ts`, GTAO, bloom and the composer) is its own chunk, asked for only where a setting wants
         // AO (`home3dPostWanted`): the room's chunk carries neither the chain nor an addon of it.
         expect(measured.inputs.filter(input => /stage-post\.ts|postprocessing\//.test(input))).toEqual([]);
+        // The emotes and the particle sheets' player (`Home3dScene.loadEmotes`) are their own chunk too.
+        expect(measured.inputs.filter(input => /home-3d-emote-particles\.ts|particle-sheet-player\.ts/.test(input))).toEqual([]);
         expect(measured.inputs.some(input => input.endsWith('home-3d-scene.ts'))).toBe(true);
     }, 60_000);
 

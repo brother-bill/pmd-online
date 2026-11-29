@@ -183,6 +183,18 @@ import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-rou
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
 
+/**
+ * `debugDefeatAllEnemies`' options. `next`: asked after each round of
+ * faints, the promise of whatever the fight is standing up on the emptied
+ * board (a phased boss's next forme), or null when nothing is coming.
+ */
+export interface DebugDefeatOptions {
+    next?: () => Promise<void> | null;
+}
+
+/** A bound on `debugDefeatAllEnemies`' rounds: a fight that keeps standing someone up must still end. */
+const DEBUG_DEFEAT_MAX_ROUNDS = 16;
+
 const STRUGGLE_POWER = 1;
 const BELLY_WARNING_THRESHOLD_HIGH = 20;
 const BELLY_WARNING_THRESHOLD_LOW = 10;
@@ -4516,29 +4528,43 @@ export class TurnEngine implements TurnEngineContext {
      * The calm Kecleon shopkeeper is spared: he is no one's opponent until
      * the shop turns hostile, and in play only an attack makes him one.
      *
+     * A fight that stands someone up when its board empties (a boss fought
+     * in phases, `BossDef.phases`: the next forme rises on the fallen one's
+     * tile) is resolved WHOLE (owner playtest 2026-11-29, Deoxys at Meteor
+     * Cave): `next` names what is being stood up once a round has fallen,
+     * and once it stands, it falls the same way. Each phase falls through
+     * the real defeat, so EXP, the log and a party's kills are a real win's,
+     * and only the last fall reaches the annihilation hook, once.
+     *
      * The caller asks only on the leader's open prompt (`devAction`), and
      * the prompt is held for the whole sequence so a key pressed while the
      * faints play cannot slip an action in between them. A puppet does
      * nothing: a guest's kill of a host-owned enemy is a desync of its own.
      * Returns how many fell.
      */
-    async debugDefeatAllEnemies(): Promise<number> {
+    async debugDefeatAllEnemies(opts: DebugDefeatOptions = {}): Promise<number> {
         if (this.isPuppet() || !this.running) return 0;
         const killer = this.playerAdapter;
-        const targets = this.debugDefeatTargets();
         const release = this.playerAdapter.holdPrompt();
         let felled = 0;
         try {
-            for (const enemy of targets) {
-                // A boss falling ends the run; a recruit or a dead-sweep may
-                // already have taken this one off the board.
-                if (!this.running) break;
-                if (!this.enemies.includes(enemy)) continue;
-                enemy.stats.hp = 0;
-                this.addMessage(FAINTED, { name: who(enemy) });
-                EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: killer.id });
-                await this.defeatEntity(enemy, killer);
-                felled++;
+            for (let round = 0; round < DEBUG_DEFEAT_MAX_ROUNDS && this.running; round++) {
+                const targets = this.debugDefeatTargets();
+                if (round > 0 && targets.length === 0) break;
+                for (const enemy of targets) {
+                    // A boss falling ends the run; a recruit or a dead-sweep may
+                    // already have taken this one off the board.
+                    if (!this.running) break;
+                    if (!this.enemies.includes(enemy)) continue;
+                    enemy.stats.hp = 0;
+                    this.addMessage(FAINTED, { name: who(enemy) });
+                    EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: enemy.id, defeatedBy: killer.id });
+                    await this.defeatEntity(enemy, killer);
+                    felled++;
+                }
+                const standing = this.running ? opts.next?.() : null;
+                if (!standing) break;
+                await standing;
             }
         } finally {
             release?.();

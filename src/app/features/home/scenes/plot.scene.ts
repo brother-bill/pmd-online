@@ -99,6 +99,7 @@ import { InputBindingsService } from '../../../core/services/input/input-binding
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
+import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
 import type { RoomTap } from '../services/plot-scene-source';
 import type { ClickWalkEnd } from '../../../core/scenes/district-kit/click-walk';
@@ -532,6 +533,7 @@ export class PlotScene extends DistrictScene {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
@@ -659,6 +661,8 @@ export class PlotScene extends DistrictScene {
      * Decorate pressed in the house, which stays in the house.
      */
     private decorateBack: YardSpot | null = null;
+    /** Lets the room's walk mode up again once the yard's Decorate is done with it (`Home3dWalkService.holdForEditor`). */
+    private releaseWalkForEditor?: () => void;
     /**
      * Back on the camp from the yard's Decorate: the spot the walker is
      * stood on, facing as they were, and the 3D camera's framing. Null for
@@ -1221,7 +1225,8 @@ export class PlotScene extends DistrictScene {
     }
 
     protected override isUiCaptured(): boolean {
-        return super.isUiCaptured() || this.editor.open();
+        // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`).
+        return super.isUiCaptured() || this.editor.open() || this.handover.holding();
     }
 
     /**
@@ -1230,7 +1235,7 @@ export class PlotScene extends DistrictScene {
      * over it would answer the same arrows.
      */
     protected override hubMenuAllowed(): boolean {
-        return super.hubMenuAllowed() && !this.editor.open();
+        return super.hubMenuAllowed() && !this.editor.open() && !this.handover.holding();
     }
 
     /**
@@ -1765,16 +1770,40 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene || !this.decorateOnArrival) return;
         this.decorateOnArrival = false;
         if (!this.editor.insideHouse()) {
+            this.endWalkForEditor();
             this.walkBackToYard();
             return;
         }
-        void this.editor.openOnYard().then(opened => {
+        const opening = this.editor.openOnYard();
+        // The arrival's curtain lifts onto the docked editor's first 3D
+        // frame, the Yard over its camp, never onto the 2D yard pane while
+        // that view builds (owner playtest 2026-11-29). In 2D, or with no 3D
+        // surface coming, it lifts once the editor has opened.
+        this.hold3dReveal(
+            opening.then(opened => (opened ? this.handover.whenIncomingDrawn() : undefined), () => undefined),
+            HOME_3D_WALK.campDoorHoldMs,
+        );
+        void opening.then(opened => {
             // The player never asked to be in the house: an editor that did
             // not open (a save in flight, a door shut on the way) walks them
-            // straight back out, and one that did, once it closes.
-            if (!opened) this.walkBackToYard();
-            else if (this.decorateBack) this.editor.whenClosed(() => this.walkBackToYard(), this);
+            // straight back out, and one that did, once it closes. Walk mode
+            // comes back only for a player who stays in the house.
+            if (!opened) {
+                this.endWalkForEditor();
+                this.walkBackToYard();
+            } else {
+                this.editor.whenClosed(() => {
+                    if (this.decorateBack) this.walkBackToYard();
+                    else this.endWalkForEditor();
+                }, this);
+            }
         }).catch(this.crashReports.reportRejection('PlotScene.openOnYard'));
+    }
+
+    /** The yard's Decorate is done with the room: its walk mode may come up again (`holdForEditor`). */
+    private endWalkForEditor(): void {
+        this.releaseWalkForEditor?.();
+        this.releaseWalkForEditor = undefined;
     }
 
     /**
@@ -5133,8 +5162,17 @@ export class PlotScene extends DistrictScene {
             this.standingCell = undefined;
             await this.loadShadowArt();
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            await this.loadAnimatedProps(room);
-            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+            // The yard's Decorate opens the editor on the Yard before the
+            // curtain lifts, so this room's 2D walls, floor and animated
+            // pieces would be fetched for a picture nobody sees: the Yard's
+            // restage fetches its own, and a switch back to this room in the
+            // editor fetches this one's (`buildHouse`'s watcher). In 3D they
+            // are the 2D view's alone (owner playtest 2026-11-29: "it doesn't
+            // need to load 2d sprites while 3d loads in").
+            if (!this.decorateOnArrival) {
+                await this.loadAnimatedProps(room);
+                if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+            }
             this.interiorOpen = true;
             this.interiorEnteredAt = Date.now();
             this.buildHouse(room);
@@ -5185,7 +5223,15 @@ export class PlotScene extends DistrictScene {
             // Every room walks in 3D, the tent included (owner 2026-11-04:
             // "in the house, its only in 2d"): a tier-0 tent has no saved
             // room, and walk mode used to wait for one.
-            if (!isOutdoorRoom(room) || this.lotView()) this.enterWalk();
+            if (!isOutdoorRoom(room) || this.lotView()) {
+                // Walk mode would only be built behind the curtain for the
+                // editor to take down: it waits until the editor is done.
+                if (this.decorateOnArrival) {
+                    this.releaseWalkForEditor?.();
+                    this.releaseWalkForEditor = this.home3dWalk.holdForEditor();
+                }
+                this.enterWalk();
+            }
         } catch (error) {
             if (visit !== this.stagingGeneration) throw error;
             this.teardownInterior();

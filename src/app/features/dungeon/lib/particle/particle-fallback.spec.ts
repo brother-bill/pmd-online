@@ -67,6 +67,8 @@ interface FakeParticleSprite {
     destroyCount: number;
     setOrigin(): FakeParticleSprite;
     setDepth(): FakeParticleSprite;
+    setFlipX(): FakeParticleSprite;
+    setRotation(): FakeParticleSprite;
     setVisible(): FakeParticleSprite;
     on(): FakeParticleSprite;
     off(): FakeParticleSprite;
@@ -92,6 +94,8 @@ function fakeParticleScene(): { scene: Scene; sprites: FakeParticleSprite[] } {
             destroyCount: 0,
             setOrigin: () => sprite,
             setDepth: () => sprite,
+            setFlipX: () => sprite,
+            setRotation: () => sprite,
             setVisible: () => sprite,
             on: () => sprite,
             off: () => sprite,

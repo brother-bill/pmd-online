@@ -6,7 +6,10 @@ import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { RESTAURANT_FAVORITE_TRACKS } from '../../../restaurant/scenes/radio/radio-track';
 import { HUB_DESCRIPTOR } from '../../../town/scenes/hub-world/square-stations';
 import { MUSIC_PASS } from './music-pass';
-import { beatLabel, musicFlags, musicUsage } from './music-usage';
+import { beatLabel, musicFlags, musicUsage, scoreRowTracks } from './music-usage';
+
+/** A table row's prose, never a track: a reason, or the boss's name. */
+const PROSE_KEYS = new Set(['why', 'boss']);
 
 /** Every track string a registry export holds: a constant, a table's values, a list's items. */
 function registryTracks(): Map<string, string> {
@@ -17,7 +20,7 @@ function registryTracks(): Map<string, string> {
         } else if (Array.isArray(value)) {
             value.forEach((item, i) => visit(item, `${path}[${i}]`));
         } else if (value !== null && typeof value === 'object') {
-            for (const [key, item] of Object.entries(value)) visit(item, `${path}.${key}`);
+            for (const [key, item] of Object.entries(value)) if (!PROSE_KEYS.has(key)) visit(item, `${path}.${key}`);
         }
     };
     for (const [name, value] of Object.entries(REGISTRY)) if (typeof value !== 'function') visit(value, name);
@@ -29,6 +32,22 @@ describe('the Music page\'s usage index', () => {
         const usage = musicUsage();
         const missing = [...registryTracks()].filter(([, track]) => !(usage.get(track)?.length));
         expect(missing).toEqual([]);
+    });
+
+    it('lists each boss\'s own arrival, fight and after-battle track with its reason (owner playtest 2026-11-29)', () => {
+        const usage = musicUsage();
+        const tables = [
+            [REGISTRY.BOSS_INTRO_BGM, 'arrival'],
+            [REGISTRY.BOSS_FIGHT_BGM, 'fight'],
+            [REGISTRY.BOSS_OUTRO_BGM, 'after the battle'],
+        ] as const;
+        for (const [table, what] of tables) {
+            for (const [id, row] of Object.entries(table)) {
+                const use = (usage.get(row.track) ?? []).find(u => u.kind === 'keeper' && u.where === `Boss ${what}: ${row.boss}`);
+                expect(use?.detail, `${what}:${id}`).toContain(row.why);
+            }
+        }
+        expect((usage.get(REGISTRY.BOSS_OUTRO_BGM['mt-faraway'].track) ?? []).map(u => u.where)).toContain('Boss after the battle: Ho-Oh');
     });
 
     it('names a dungeon\'s regular floors by its name, through the game\'s own rule', () => {
@@ -76,12 +95,18 @@ describe('the Music page\'s usage index', () => {
         expect(stash?.kind).toBe('story');
         expect(stash?.where).toBe(beatLabel('act3.stash'));
         expect(stash?.detail).toMatch(/^from the first line: .*betrayal/);
-        // A cue mid-scene and an ambient bed are uses too (A3-7e, the map).
-        const map = [REGISTRY.STORY_SCORE_BGM.seaOfTime, REGISTRY.AMBIENCE_BGM.summitWind].map(track =>
+        // A cue mid-scene is a use too (A3-7e, the map: its opening, then the farewell).
+        const map = [REGISTRY.STORY_SCORE_BGM.worldCalamity, REGISTRY.STORY_SCORE_BGM.seaOfTime].map(track =>
             (musicUsage().get(track) ?? []).find(u => u.beat === 'act3.map')?.detail ?? '',
         );
-        expect(map[0]).toMatch(/^a cue mid-scene/);
-        expect(map[1]).toMatch(/^the ambient bed \(summit-wind\)/);
+        expect(map[0]).toMatch(/^from the first line/);
+        expect(map[1]).toMatch(/^a cue mid-scene/);
+    });
+
+    it('counts a silent row\'s ambient bed as a use of the bed\'s music (no beat holds one today, 2026-11-29)', () => {
+        expect(scoreRowTracks({ kind: 'silence', ambience: 'summit-wind', why: 'spec' })).toEqual([
+            { track: REGISTRY.AMBIENCE_BGM.summitWind, how: 'the ambient bed (summit-wind)' },
+        ]);
     });
 
     it('reads the Keeper scenes\' { music } cues', () => {
@@ -114,7 +139,8 @@ describe('the owner\'s R20 flags', () => {
         const clash = flags.get(REGISTRY.STORY_SCORE_BGM.palkiasOnslaught)?.find(flag => flag.beat === 'act2.clash');
         expect(clash?.note).toMatch(/much more dramatic/);
         expect(clash?.where).toBe(beatLabel('act2.clash'));
-        expect(flags.get(REGISTRY.AMBIENCE_BGM.summitWind)?.map(flag => flag.beat)).toContain('act3.map');
+        expect(flags.get(REGISTRY.STORY_SCORE_BGM.worldCalamity)?.map(flag => flag.beat)).toContain('act3.map');
+        expect(flags.get(REGISTRY.STORY_SCORE_BGM.seaOfTime)?.map(flag => flag.beat)).toContain('act3.map');
         expect(flags.get(REGISTRY.HUB_BGM)).toBeUndefined();
     });
 });

@@ -10,6 +10,7 @@ import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import {
     Camp3dGarden,
     Camp3dGardenMarks,
@@ -68,6 +69,7 @@ function sparkleSource(): Camp3dSparkleSource & { asked: string[] } {
             return key === WATERING.sparkleParticle ? SPARKLE_SHEET : null;
         },
         texture: () => Promise.resolve(new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1)),
+        player: () => Promise.resolve(ParticleSheetPlayer),
     };
 }
 
@@ -112,6 +114,8 @@ describe('the watered look (owner #4607)', () => {
         marks.draw(room, FLAT_YARD_ORIGIN, field, DAY);
         expect(marks.markCount()).toBe(2);
         expect(marks.sparkleCount()).toBe(2);
+        // The player is the marks' own chunk, fetched on this first wet bed; the sheet is asked for once it is here.
+        await marks.sparkleReady;
         expect(source.asked).toEqual([WATERING.sparkleParticle]);
         const soil = marks.group.getObjectByName('camp-3d-soil') as THREE.InstancedMesh;
         const colour = new THREE.Color();
@@ -149,6 +153,7 @@ describe('the watered look (owner #4607)', () => {
         const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, sparkleSource());
         marks.setReducedMotion(true);
         marks.draw(yard(flower('wet', 0, watered('seed'))), FLAT_YARD_ORIGIN, field, DAY);
+        await marks.sparkleReady;
         await settle();
         marks.step(500);
         expect(marks.sparkleCount()).toBe(0);
@@ -168,6 +173,7 @@ describe('the watered look (owner #4607)', () => {
     it('twinkles: over a whole period at 30 fps no sparkle passes the peak, cuts in, or skips its rest', async () => {
         const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, sparkleSource());
         marks.draw(yard(flower('wet', 0, watered('bloom')), flower('wet2', 2, watered('seed'))), FLAT_YARD_ORIGIN, field, DAY);
+        await marks.sparkleReady;
         await settle();
         const flipbook = marks.group.getObjectByName('camp-3d-sparkle') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
         // The layer's own opacity is whole: the envelope alone says how much shows.
@@ -195,8 +201,19 @@ describe('the watered look (owner #4607)', () => {
         marks.dispose();
     });
 
+    it('fetches no sparkle player for a dry garden, and asks for no sheet', async () => {
+        const source = sparkleSource();
+        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, source);
+        marks.draw(yard(flower('dry', 0, dry('bud'))), FLAT_YARD_ORIGIN, field, DAY);
+        await marks.sparkleReady;
+        await settle();
+        expect(source.asked).toEqual([]);
+        expect(marks.group.getObjectByName('camp-3d-sparkle')).toBeUndefined();
+        marks.dispose();
+    });
+
     it('wears only the wet soil where the manifest has no sparkle sheet', () => {
-        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, { sheet: () => null, texture: () => Promise.reject(new Error('never')) });
+        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, { sheet: () => null, texture: () => Promise.reject(new Error('never')), player: () => Promise.resolve(ParticleSheetPlayer) });
         marks.draw(yard(flower('wet', 0, watered('bloom'))), FLAT_YARD_ORIGIN, field, DAY);
         marks.step(100);
         expect(marks.markCount()).toBe(1);

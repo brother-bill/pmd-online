@@ -55,6 +55,7 @@ import { provideRunRest } from './core/services/town-ledger/town-records.service
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
 
@@ -134,6 +135,9 @@ export const appConfig: ApplicationConfig = {
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
         provideSceneLedgerStage(),
+        // Every dialog's container carries data-nosnippet: no search snippet
+        // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
+        provideNoSnippetOverlayContainer(),
         // The dialogs another feature opens by key (`core/dialogs/`).
         provideStorageDialog(),
         provideTableDialog(),

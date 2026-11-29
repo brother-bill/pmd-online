@@ -33,7 +33,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { ActorSteadyScale } from '../../../../shared/lib/three/pmd-actor-scale';
+import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
@@ -53,7 +53,8 @@ import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3d
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
 import { home3dWindowLight } from './home-3d-diorama';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
-import { EmoteParticles } from './home-3d-emote-particles';
+import type { EmoteParticles } from './home-3d-emote-particles';
+import type * as Home3dEmoteChunk from './home-3d-emote-particles';
 import { Home3dLamps, home3dLampSources, type Home3dLampMode, type Home3dLampState } from './home-3d-lamps';
 import { HOME_3D_WORLD_PER_PX, home3dFreePoint, home3dPieces, home3dPiecesOn, home3dShell, type Home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
@@ -451,19 +452,15 @@ export class Home3dScene {
     private readonly rocks = new Map<string, number>();
     /** The dig-up carry's target, on the floor under the actors. */
     private readonly digOutline = new Home3dDigOutline();
-    /** An emote's `Emote_*` particle over the walker or a ghost (gap 5), the 2D sheets, on the floor's feet. */
-    private readonly emoteParticles = new EmoteParticles({
-        name: 'home-3d-emote',
-        sheet: key => this.options.particleSheet?.(key) ?? null,
-        texture: sheet => this.textures.image(particleSheetPath(sheet)),
-        // Cell-space px to the centred floor, as the actors stand.
-        place: effect => ({
-            x: effect.x * HOME_3D_WORLD_PER_PX - (this.layout.w * HOME_3D.cellWorld) / 2,
-            y: 0,
-            z: effect.y * HOME_3D_WORLD_PER_PX - (this.layout.h * HOME_3D.cellWorld) / 2,
-        }),
-        liftScale: feet => this.actorLift(feet.x, feet.z, 1),
-    });
+    /**
+     * An emote's `Emote_*` particle over the walker or a ghost (gap 5), the
+     * 2D sheets, on the floor's feet. Its own chunk with the sparkle's player
+     * (`loadEmotes`), asked for by the first frame that carries an effect, as
+     * the camp's emotes ride its editor chunk: the room's first draw needs
+     * neither. Null until it lands.
+     */
+    private emoteParticles: EmoteParticles | null = null;
+    private emotesLoading: Promise<void> | null = null;
     /**
      * The room's ambience (doc 31 §2.2): which sheet over which room
      * (`key`), and its flipbook once the sheet's picture is in. Null with
@@ -484,6 +481,11 @@ export class Home3dScene {
     private postAsked = false;
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
+
+    /** How a change of the actors' whole scale eases in: `HOME_3D.actorScaleEase`, none (a snap) under reduced motion. */
+    private get scaleEase(): ActorScaleEaseConfig | undefined {
+        return this.reducedMotion ? undefined : HOME_3D.actorScaleEase;
+    }
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -535,7 +537,7 @@ export class Home3dScene {
 
             // The graded curve from the first frame: set once, its exposure and grade by each row and hour (`light`).
             this.rig.applyTo(this.stage.renderer);
-            this.stage.scene.add(this.lamps.group, this.digOutline.mesh, this.emoteParticles.group);
+            this.stage.scene.add(this.lamps.group, this.digOutline.mesh);
             const actorShadows = this.actors.shadowGroup;
             if (actorShadows) this.stage.scene.add(actorShadows);
             this.lamps.setMode(this.lampMode(this.stage.quality));
@@ -873,6 +875,46 @@ export class Home3dScene {
         return { objects: this.outline?.outlined ?? [], meshes: this.outline?.meshes() ?? [] };
     }
 
+    /**
+     * Load the emotes' chunk once and build them; a failed load is asked
+     * for again by the next frame with an effect. An emote listed while it
+     * loads plays from where its clock stands when it lands.
+     */
+    private ensureEmotes(): void {
+        if (this.emoteParticles || this.emotesLoading || this.disposed) return;
+        this.emotesLoading = this.loadEmotes().then(
+            chunk => {
+                if (this.disposed) return;
+                this.emoteParticles = new chunk.EmoteParticles({
+                    name: 'home-3d-emote',
+                    sheet: key => this.options.particleSheet?.(key) ?? null,
+                    texture: sheet => this.textures.image(particleSheetPath(sheet)),
+                    // Cell-space px to the centred floor, as the actors stand.
+                    place: effect => ({
+                        x: effect.x * HOME_3D_WORLD_PER_PX - (this.layout.w * HOME_3D.cellWorld) / 2,
+                        y: 0,
+                        z: effect.y * HOME_3D_WORLD_PER_PX - (this.layout.h * HOME_3D.cellWorld) / 2,
+                    }),
+                    liftScale: feet => this.actorLift(feet.x, feet.z, 1),
+                });
+                this.stage.scene.add(this.emoteParticles.group);
+            },
+            () => {
+                this.emotesLoading = null;
+            },
+        );
+    }
+
+    /** The emotes' chunk, which carries the particle sheets' player the room's sparkle uses too; a spec hands in its own. */
+    protected loadEmotes(): Promise<typeof Home3dEmoteChunk> {
+        return import('./home-3d-emote-particles');
+    }
+
+    /** Settles once the emotes' chunk landed or failed; at once with none asked for. */
+    emotesSettled(): Promise<void> {
+        return this.emotesLoading ?? Promise.resolve();
+    }
+
     /** Settles once the outline's chunk landed or failed; at once with none asked for. */
     outlineSettled(): Promise<void> {
         return this.outlineLoading ?? Promise.resolve();
@@ -1063,12 +1105,21 @@ export class Home3dScene {
             rocking: this.disposed ? [] : this.room.rockingPieces(),
             dig: this.digOutline.mesh.visible,
             ambience: ambience ? { key: ambience.sheet, emitters: ambience.flipbook?.playing ?? 0 } : null,
-            emotes: this.emoteParticles.playing(),
+            emotes: this.emoteParticles?.playing() ?? 0,
         };
     }
 
     frameCount(): number {
         return this.stage.frameCount();
+    }
+
+    /**
+     * One more draw of the room as it stands, through its own `render` (no
+     * `draw` step, no frame counted): a Decorate swap copies the picture in
+     * the same task (`View3dHandoverService.registerView`).
+     */
+    redraw(): void {
+        if (!this.disposed) this.render(0);
     }
 
     /** The GPU behind the stage, for Auto's first guess. */
@@ -1111,7 +1162,7 @@ export class Home3dScene {
         this.cursor.dispose();
         this.clearAmbience();
         this.digOutline.dispose();
-        this.emoteParticles.dispose();
+        this.emoteParticles?.dispose();
         this.room.dispose();
         this.lamps.dispose();
         this.models?.dispose();
@@ -1208,7 +1259,7 @@ export class Home3dScene {
             ...(actorShadows ? [actorShadows] : []),
             this.lamps.glowMesh,
             this.digOutline.mesh,
-            this.emoteParticles.group,
+            ...(this.emoteParticles ? [this.emoteParticles.group] : []),
             ...(this.ambience?.flipbook ? [this.ambience.flipbook.mesh] : []),
             this.cursor.group,
             ...(this.outline?.meshes() ?? []),
@@ -1230,6 +1281,8 @@ export class Home3dScene {
         const room = new Home3dRoom(shell, pieces, art, { load: next => this.track(this.loadArt(next)) }, {
             sheet: key => this.options.particleSheet?.(key) ?? null,
             texture: sheet => this.textures.image(particleSheetPath(sheet)),
+            // Fetched on the first wet bed, the emotes' player.
+            player: () => this.loadEmotes().then(chunk => chunk.ParticleSheetPlayer),
         });
         room.garden.setReducedMotion(this.reducedMotion);
         room.setSurfaceAnisotropy(this.surfaceAnisotropy());
@@ -1419,6 +1472,8 @@ export class Home3dScene {
             // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
             scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
             scaleHysteresisPx: this.steady.hysteresisPx,
+            // …and a change of that size (a zoom) eased in, not jumped (owner 2026-11-29).
+            scaleEase: this.scaleEase,
         }, this.bodyWidth, this.anchor);
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
@@ -1458,8 +1513,8 @@ export class Home3dScene {
         const pose = this.options.camera.step(dt, roomFrame);
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
-        // The actors' one size this draw, off the lens as it now stands from its pivot.
-        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y);
+        // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
+        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y, nowMs, this.scaleEase);
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);
@@ -1475,8 +1530,9 @@ export class Home3dScene {
         this.digOutline.set(this.layout, roomFrame?.dig);
         // An emote's particle over its speaker, the sparkles and the ambience:
         // their own colours, graded by the time of day in the curve.
-        this.emoteParticles.sync(roomFrame?.effects);
-        this.emoteParticles.step(nowMs);
+        if (roomFrame?.effects?.length) this.ensureEmotes();
+        this.emoteParticles?.sync(roomFrame?.effects);
+        this.emoteParticles?.step(nowMs);
         this.room.garden.step(nowMs);
         this.ambience?.flipbook?.step(nowMs);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.

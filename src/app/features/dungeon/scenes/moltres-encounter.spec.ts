@@ -9,7 +9,7 @@ import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-te
 import { buildVoteResult } from '../../multiplayer/lib/party-vote';
 import { bossEncounterScript, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_FIGHT_BGM, BOSS_OUTRO_BGM } from '../../../shared/config/music-registry';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
@@ -33,6 +33,7 @@ function harness(side: MoltresSide) {
             fadeToWhite: vi.fn(async () => undefined), fadeFromWhite: vi.fn(async () => undefined),
             flashWhite: vi.fn(async () => undefined), stripeWipe: vi.fn(async () => undefined),
             clearStripes: vi.fn(), exclaim: vi.fn(async () => undefined),
+            rumble: vi.fn(() => 0),
         },
         music: { play: vi.fn(), stop: vi.fn(async () => undefined) },
         sfx: { play: vi.fn(async () => undefined) },
@@ -45,7 +46,7 @@ function harness(side: MoltresSide) {
         }),
         partyChoice: vi.fn(async (_choice: BossPartyChoice) => side as string),
         passWithoutFight: vi.fn(), awardMoney: vi.fn(),
-        scene: { cameras: { main: { shake: vi.fn() } } },
+        scene: { cameras: { main: {} } },
     };
     return { ctx, story, said, boss, cameo, play: moltresEncounter(story),
         context: ctx as unknown as BossEncounterContext };
@@ -153,17 +154,20 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.ctx.director.exclaim).toHaveBeenCalledExactlyOnceWith(h.boss.sprite);
         expect(h.ctx.sfx.play).toHaveBeenCalledWith('EVT_Roar');
         expect(h.ctx.director.exclaim.mock.invocationCallOrder[0]).toBeLessThan(h.ctx.say.mock.invocationCallOrder[0]);
-        expect(h.ctx.scene.cameras.main.shake).toHaveBeenCalled();
+        // Zapdos' thunderclap: the one soft rumble, through the director.
+        expect(h.ctx.director.rumble).toHaveBeenCalledWith('light', expect.anything());
         expect(h.ctx.director.flashWhite).toHaveBeenCalled();
         expect(h.cameo.destroy).toHaveBeenCalledTimes(1);
         expect(h.boss.destroy).toHaveBeenCalledTimes(1);
-        expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+        expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_FIGHT_BGM['mt-blaze'].track, { fadeInMs: 200 });
         expect(h.ctx.director.fadeToWhite).toHaveBeenLastCalledWith(450);
         expect(h.story.setChoice.mock.invocationCallOrder[0]).toBeLessThan(h.ctx.director.stripeWipe.mock.invocationCallOrder[0]);
         expect(h.ctx.passWithoutFight).not.toHaveBeenCalled();
         await h.play.outro(h.context);
         expect(h.story.getChoice).toHaveBeenCalledWith(MOLTRES_QUARREL_CHOICE_ID);
         expect(h.said).toContain(`story.act1.moltres.outro.${side}`);
+        // Its own after-battle track, not the reconciliation theme every outro shared (owner 2026-11-29).
+        expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_OUTRO_BGM['mt-blaze'].track, { fadeInMs: 300, crossfadeMs: 300 });
         expect(h.ctx.awardMoney).toHaveBeenCalledWith(1000);
         expect(h.story.setChoice).toHaveBeenCalledTimes(1);
     });

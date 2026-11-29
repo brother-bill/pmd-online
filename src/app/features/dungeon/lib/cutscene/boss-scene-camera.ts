@@ -30,7 +30,16 @@
  *   showing nothing but the painting, as far as that hides nobody who was
  *   on screen (`nudgeIntoStage`), and eases `release()` onto where the
  *   dungeon's bounds will hold the camera, so it does not jump when they
- *   come back (owner 2026-11-23, boss-arena-framing.ts).
+ *   come back (owner 2026-11-23, boss-arena-framing.ts);
+ * - holds every framing on the floor (`floor()`: the painting, or the
+ *   arena's tiles where there is none) as the dungeon's room bounds would:
+ *   nothing past it on an axis the view fits inside, the floor centred on
+ *   one the view is wider than. A zoom whose held framing would hide
+ *   someone is not taken (`frameCast`'s floor), and the speaker-pan
+ *   fallback zooms out no further than the floor fills the view
+ *   (`keepOnFloor`, `floorFillZoom`; owner playtest 2026-11-29: Mew's quiz
+ *   pulled out to the ladder's floor and showed the void left of the
+ *   arena). A script's `{ pan }` aims at `clampTarget()`.
  *
  * Every move eases with `easeInOut`, except under Reduce motion (the
  * in-game setting, which defaults to the OS preference): then it cuts.
@@ -43,7 +52,16 @@
 
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
-import { easeInOut, frameCast, frameSettled, frameSpeaker, inflateRect, legibleMinZoom, nudgeIntoStage } from './cutscene-framing';
+import {
+    easeInOut,
+    floorFillZoom,
+    frameCast,
+    frameSettled,
+    frameSpeaker,
+    inflateRect,
+    keepOnFloor,
+    legibleMinZoom,
+} from './cutscene-framing';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { clampCenterToRoom } from '../../../../shared/lib/rendering/room-camera-bounds';
 
@@ -86,6 +104,12 @@ export interface BossSceneCameraHost {
      * (a boss painting, WORLD px), or null: frame without it.
      */
     stage?(): Rect | null;
+    /**
+     * The map the scene stands on, WORLD px: the painting where there is
+     * one, otherwise the floor's tiles. Every framing is kept on it
+     * (`keepOnFloor`). Absent: `stage()`, else no floor at all.
+     */
+    floor?(): Rect | null;
 }
 
 /** `BALANCE.bossSceneCamera`'s shape, widened so a spec can pass its own. */
@@ -209,6 +233,19 @@ export class BossSceneCamera {
     }
 
     /**
+     * Where a script's own pan (`{ pan }`, `floor-staging.ts`) should aim to
+     * look at `at` (WORLD px): the centre the floor holds the view at, at the
+     * camera's zoom now, so a pan onto someone by the wall stops at the map's
+     * edge instead of showing past it. `at` itself with no floor.
+     */
+    clampTarget(at: { x: number; y: number }): { x: number; y: number } {
+        const floor = this.floorRect();
+        const cam = this.host.camera;
+        if (!floor || !(cam.zoom > 0)) return { x: at.x, y: at.y };
+        return clampCenterToRoom(at, floor, { width: cam.width, height: cam.height, zoom: cam.zoom });
+    }
+
+    /**
      * Ease back onto the leader at the zoom the scene started from, then hand
      * the camera back to the follow. Resolves when the follow is re-armed —
      * the caller opens input after it. `immediate` cuts (a scene that
@@ -297,9 +334,14 @@ export class BossSceneCamera {
         return this.onStage(this.computeFraming());
     }
 
-    /** `nudgeIntoStage` with everyone this scene holds on screen. */
+    /** The map every framing is kept on, or null (`BossSceneCameraHost.floor`). */
+    private floorRect(): Rect | null {
+        return this.host.floor?.() ?? this.host.stage?.() ?? null;
+    }
+
+    /** `keepOnFloor` with everyone this scene holds on screen. */
     private onStage(framing: CameraFraming | null): CameraFraming | null {
-        const stage = this.host.stage?.() ?? null;
+        const stage = this.floorRect();
         if (!framing || !stage) return framing;
         // Whoever the framing holds, with its margin where it had room for it.
         const cast = this.host.cast();
@@ -307,7 +349,7 @@ export class BossSceneCamera {
         const settled = this.settled ? [this.settled.hero, this.settled.boss] : [];
         const keep = [...cast, ...settled, ...(speaker ? [speaker] : [])];
         const padded = keep.map(rect => inflateRect(rect, this.tuning.marginPx));
-        return nudgeIntoStage(framing, [...padded, ...keep], stage, this.view());
+        return keepOnFloor(framing, [...padded, ...keep], stage, this.view());
     }
 
     private computeFraming(): CameraFraming | null {
@@ -325,16 +367,28 @@ export class BossSceneCamera {
         };
         if (this.settled) {
             const { hero, boss } = this.settled;
-            return frameSettled(this.host.cast(), boss, hero, view, tuning);
+            const settled = frameSettled(this.host.cast(), boss, hero, view, tuning, this.floorRect());
+            // The hero alone: as close as the speaker pan, not the ladder's floor.
+            if (settled?.shot !== 'hero') return settled;
+            return frameSpeaker(hero, view, this.fallbackZoom(settled.zoom, view), this.tuning.marginPx);
         }
-        const whole = frameCast(this.host.cast(), view, tuning);
+        const whole = frameCast(this.host.cast(), view, tuning, this.floorRect());
         if (!whole || whole.fits) return whole;
         // The cast will not fit: open on the speaker if there is one, and
-        // otherwise on the cast's centre at the floor zoom.
+        // otherwise on the cast's centre, pulled back no further than the
+        // floor fills the view: pulling out to hold nobody shows only void.
+        const zoom = this.fallbackZoom(whole.zoom, view);
         const speaker = this.host.speaker();
-        if (!speaker) return whole;
+        if (!speaker) return { ...whole, zoom };
         this.speakerAt = speaker;
-        return { ...frameSpeaker(speaker, view, whole.zoom, this.tuning.marginPx), fits: false };
+        return { ...frameSpeaker(speaker, view, zoom, this.tuning.marginPx), fits: false };
+    }
+
+    /** The speaker pan's zoom: the ladder's floor, raised to where the floor fills the view. */
+    private fallbackZoom(ladderFloor: number, view: FramingView): number {
+        const floor = this.floorRect();
+        if (!floor) return ladderFloor;
+        return Math.max(ladderFloor, floorFillZoom(floor, view, this.restoreZoom, this.tuning.zoomStep));
     }
 
     /** The pan fallback: a new speaker on screen → ease onto them. */

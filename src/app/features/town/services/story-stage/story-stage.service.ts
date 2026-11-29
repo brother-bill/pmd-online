@@ -366,7 +366,11 @@ export class StoryStageService {
             const scene = this.currentScene();
             return scene?.scene.key === Scenes.Dungeon && this.run.isActive() && !!scene.floorLiveForDebug?.(built);
         };
-        if (!(await this.waitFor(() => floorLive(), watch))) return false;
+        // A story guest joins on floor 1 as in play (Chime on Northern Range
+        // and Sky Tower): its scene holds the floor until it is read, and the
+        // wait with it, so the guest comes down the stairs with the team and
+        // its box never follows the jump into the Keeper's room (2026-11-29).
+        if (!(await this.waitFor(() => floorLive(), watch, STAGE_SCENE_WAIT_MS, () => this.dialogs.hasOpenDialogs()))) return false;
         // The RUN's depth, not the registry's: a story descent is the capped
         // copy (`applyStoryDescent`), so Munkidori's point lands on its
         // Keeper at B15F, not on B77F, Side Path's full depth (R59).

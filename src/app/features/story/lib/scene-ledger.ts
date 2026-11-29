@@ -56,6 +56,8 @@ export interface LedgerLine {
     key: string;
     emotion?: string;
     params?: Readonly<Record<string, string>>;
+    /** Thought, not said (`StoryLine.thought`): replayed as a thought. */
+    thought?: true;
 }
 
 export interface LedgerOption {
@@ -312,8 +314,10 @@ export function ledgerReplayLines(entries: readonly LedgerEntry[], ctx: LedgerRe
 
 function replayEntry(entry: LedgerEntry, ctx: LedgerReplayContext): StoryLine[] {
     switch (entry.kind) {
-        case 'line':
-            return [speak(entry.who, entry.key, entry.emotion, entry.params, ctx)];
+        case 'line': {
+            const line = speak(entry.who, entry.key, entry.emotion, entry.params, ctx);
+            return [entry.thought ? { ...line, thought: true } : line];
+        }
         case 'branch': {
             const side = evaluateLedgerCondition(entry.when, ctx.memory) ? entry.then : (entry.otherwise ?? []);
             return side.flatMap(inner => replayEntry(inner, ctx));

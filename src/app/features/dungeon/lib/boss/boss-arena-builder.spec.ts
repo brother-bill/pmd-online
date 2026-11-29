@@ -1,4 +1,4 @@
-import { arenaSlotsAround, buildBossArena } from './boss-arena-builder';
+import { arenaFloorRect, arenaSlotsAround, buildBossArena } from './boss-arena-builder';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 describe('buildBossArena', () => {
@@ -107,5 +107,13 @@ describe('buildBossArena', () => {
                 TerrainType.TERRAIN_NORMAL,
             );
         }
+    });
+});
+
+describe('arenaFloorRect', () => {
+    it('is the arena grid in world px: the map an unpainted boss scene keeps its camera on', () => {
+        expect(arenaFloorRect(buildBossArena(1))).toEqual({ x: 0, y: 0, width: 21 * 24, height: 17 * 24 });
+        expect(arenaFloorRect(undefined)).toBeNull();
+        expect(arenaFloorRect({ tiles: [] })).toBeNull();
     });
 });
