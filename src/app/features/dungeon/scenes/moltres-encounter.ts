@@ -2,7 +2,7 @@ import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 import type { BossEncounterScript } from '../config/boss-encounters.config';
 import type { StoryStateService } from '../../story/services/story-state.service';
 import { bounded } from '../../../core/scenes/base/camera-fade';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 
 export const MOLTRES_QUARREL_CHOICE_ID = 'mt-blaze-quarrel';
@@ -46,7 +46,9 @@ export async function playMoltresIntro(ctx: BossEncounterContext, storyState: En
     const visitor = { species: 'Zapdos', dexNo: 145, name: 'Zapdos' };
     const zapdos = script.as(visitor);
     player.turnLocked = true;
-    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+    // Moltres's own tracks (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`).
+    const arrival = bossIntroTrack(ctx.dungeonId);
+    if (arrival) music.play(arrival, { fadeInMs: 400, crossfadeMs: 300 });
     await bounded(Promise.all([
         ctx.walkAlliesTo(ctx.walkInTarget),
         player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
@@ -94,7 +96,8 @@ export async function playMoltresIntro(ctx: BossEncounterContext, storyState: En
             ? moltres('story.act1.moltres.challenge.moltres', 'Happy')
             : moltres('story.act1.moltres.challenge.zapdos', 'Angry')]);
         if (!active()) return;
-        music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+        const fight = bossFightTrack(ctx.dungeonId);
+        if (fight) music.play(fight, { fadeInMs: 200 });
         await bounded(director.stripeWipe(650));
         if (!active()) return;
         await bounded(director.fadeToWhite(450));
@@ -121,7 +124,8 @@ export async function playMoltresOutro(ctx: BossEncounterContext, storyState: En
     const lone = await stageActor(ctx, () => ctx.spawnLoneBoss(ctx.bossTile));
     try {
         if (!active()) return;
-        music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 300, crossfadeMs: 300 });
+        const verdict = bossOutroTrack(ctx.dungeonId);
+        if (verdict) music.play(verdict, { fadeInMs: 300, crossfadeMs: 300 });
         player.face('up');
         await bounded(director.fadeFromWhite(700));
         if (!active()) return;

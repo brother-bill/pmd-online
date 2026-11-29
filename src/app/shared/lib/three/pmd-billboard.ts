@@ -12,7 +12,7 @@ import {
     texelToScreenPx,
     handTexel,
 } from './pmd-billboard-math';
-import { stickyTexelScale, texelScreenPx } from './pmd-actor-scale';
+import { stickyTexelScale, TexelScaleEase, texelScreenPx, type ActorScaleEaseConfig } from './pmd-actor-scale';
 import { HOME_3D } from '../../config/home-3d.config';
 import { actorLight } from './pmd-actor-light';
 import { stageGradeUniforms } from './stage-grade';
@@ -29,7 +29,10 @@ import { frameRect, type PmdAnimationSheet, type PmdSpriteSheet } from './pmd-sp
  *   perspective size of one texel, rounded (`billboardTexelScale`). A stage
  *   set sizes it by its view's steady distance instead of the sprite's own
  *   (`BillboardView.scaleDistance`, `pmd-actor-scale.ts`), so a walker's
- *   size holds while it walks.
+ *   size holds while it walks. When the whole scale does change (a zoom),
+ *   the drawn size eases from the old one to the new one
+ *   (`BillboardView.scaleEase`, `TexelScaleEase`) and rests on the new one
+ *   exactly, pixel-exact again.
  * - **Row from the camera (§5.2).** The Pokemon's world facing is seen from
  *   the camera's heading and the nearest of the eight rows is shown, with
  *   hysteresis so a parked camera never flickers.
@@ -167,8 +170,21 @@ export interface BillboardView {
      * still its own. Absent (the lake): its own distance, rounded plainly.
      */
     readonly scaleDistance?: number;
-    /** With `scaleDistance`: how far past a rounding boundary the size must go before this sprite's whole scale changes (`stickyTexelScale`). */
+    /** How far past a rounding boundary the size must go before this sprite's whole scale changes (`stickyTexelScale`). Absent, 0: plain rounding. */
     readonly scaleHysteresisPx?: number;
+    /**
+     * The largest whole scale this sprite may be drawn at this draw (the
+     * walled room's cap on a body wider than its floor, `home3dUpdateWithin`).
+     * Absent, no cap. Never below 1.
+     */
+    readonly maxPxPerTexel?: number;
+    /**
+     * How a change of whole scale eases in (`HOME_3D.actorScaleEase`): the
+     * drawn size moves to the new whole scale over `settleMs` and rests on it
+     * exactly. The clock is `update`'s `nowMs`. Absent (reduced motion, a
+     * spec), it snaps in one frame.
+     */
+    readonly scaleEase?: ActorScaleEaseConfig;
 }
 
 /** The set's front, which a stage set's camera always looks from (+Z, doc 73): the room's and the camp's upright depth. */
@@ -236,8 +252,13 @@ export class PmdBillboard {
     private readonly toCamera = new THREE.Vector3();
     private readonly light = cardLightOf();
     private lit = false;
-    /** Has `update` sized it yet? Before that its scale is no history for `stickyTexelScale`. */
-    private sized = false;
+    /**
+     * The drawn scale (`uPxPerTexel`), eased onto this draw's whole scale,
+     * cap included; `uncapped` is the history `stickyTexelScale` holds (0
+     * before the first `update`).
+     */
+    private readonly drawn = new TexelScaleEase();
+    private uncapped = 0;
     private disposed = false;
 
     constructor(
@@ -333,8 +354,7 @@ export class PmdBillboard {
      * sprite is drawn now. Valid after `update` for the same frame.
      */
     drawnHalfWidths(camera: THREE.PerspectiveCamera): { readonly left: number; readonly right: number } {
-        const half = this.anim.frameSize.w / 2;
-        const texels = this.anim.opaqueHalfTexels ?? { left: half, right: half };
+        const texels = this.halfWidthTexels;
         const perTexel = this.uniforms.uPxPerTexel.value * this.worldPerPx(camera);
         return { left: texels.left * perTexel, right: texels.right * perTexel };
     }
@@ -356,6 +376,12 @@ export class PmdBillboard {
         };
     }
 
+    /** How far the playing animation's body reaches either side of the feet, texels (`opaqueHalfTexels`; half its frame without them). */
+    get halfWidthTexels(): { readonly left: number; readonly right: number } {
+        const half = this.anim.frameSize.w / 2;
+        return this.anim.opaqueHalfTexels ?? { left: half, right: half };
+    }
+
     /** One screen pixel at the feet's depth, world units. */
     private worldPerPx(camera: THREE.PerspectiveCamera): number {
         const distance = camera.position.distanceTo(this.uniforms.uAnchor.value);
@@ -372,7 +398,10 @@ export class PmdBillboard {
         return this.frame;
     }
 
-    /** Current integer scale (screen pixels per texel). */
+    /**
+     * The scale drawn now (screen pixels per texel): a whole number at rest,
+     * between two while a change eases in (`BillboardView.scaleEase`).
+     */
     get pxPerTexel(): number {
         return this.uniforms.uPxPerTexel.value;
     }
@@ -480,14 +509,12 @@ export class PmdBillboard {
             // three uploads with flipY, so image row 0 is v = 1.
             this.uniforms.uUvRect.value.set(rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h);
         }
-        this.uniforms.uPxPerTexel.value = view.scaleDistance === undefined
-            ? billboardTexelScale(cam, this.uniforms.uAnchor.value, view.viewportPx.y, view.worldPerTexel)
-            : stickyTexelScale(
-                texelScreenPx(view.worldPerTexel, view.scaleDistance, THREE.MathUtils.degToRad(cam.fov), view.viewportPx.y),
-                this.sized ? this.uniforms.uPxPerTexel.value : 0,
-                view.scaleHysteresisPx ?? 0,
-            );
-        this.sized = true;
+        // The whole scale (sticky over its own history), then the cap, then the ease onto the screen.
+        const sizedBy = view.scaleDistance ?? cam.position.distanceTo(this.uniforms.uAnchor.value);
+        const raw = texelScreenPx(view.worldPerTexel, sizedBy, THREE.MathUtils.degToRad(cam.fov), view.viewportPx.y);
+        this.uncapped = stickyTexelScale(raw, this.uncapped, view.scaleHysteresisPx ?? 0);
+        const whole = Math.max(1, Math.min(this.uncapped, Math.floor(view.maxPxPerTexel ?? Infinity)));
+        this.uniforms.uPxPerTexel.value = this.drawn.step(whole, nowMs, view.scaleEase);
         this.uniforms.uViewport.value.copy(view.viewportPx);
         if (view.upright) this.uniforms.uUpright.value.set(view.upright.x, view.upright.y, view.upright.z, 1);
         else this.uniforms.uUpright.value.w = 0;
@@ -502,7 +529,8 @@ export class PmdBillboard {
         if (view.lights) {
             const normal = cardNormal(cam, this.uniforms.uCardNormal.value);
             const at = this.scratch.copy(this.uniforms.uAnchor.value);
-            at.y += this.anim.frameSize.h * LIGHT_AT_HEIGHT * view.worldPerTexel;
+            // A capped body is drawn smaller, and its middle with it.
+            at.y += this.anim.frameSize.h * LIGHT_AT_HEIGHT * view.worldPerTexel * (whole / this.uncapped);
             const toCamera = this.toCamera.copy(cam.position).sub(at).normalize();
             cardLight(view.lights, at, normal, toCamera, this.light);
             this.uniforms.uLight.value.copy(this.light.unshadowed);

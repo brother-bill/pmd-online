@@ -105,6 +105,20 @@ describe('Articuno’s first encounter', () => {
         expect(h.calls[0]).toBe('loaded');
     });
 
+    it.each([
+        [[], true], [['mt-blaze'], true], [['mt-thunder'], true], [['mt-thunder', 'mt-blaze'], false],
+    ])('with clears %j, says why the mountains just before the route line: %s (owner playtest 2026-11-29)', async (cleared, says) => {
+        const h = harness(cleared as string[]);
+        await h.play();
+        const keys: string[] = h.ctx.say.mock.calls[0][0].map((line: { text: string }) => line.text);
+        const why = keys.indexOf('story.act1.articuno.why');
+        if (!says) {
+            expect(why).toBe(-1);
+            return;
+        }
+        expect(keys[why + 1]).toMatch(/^story\.act1\.articuno\.route\./);
+    });
+
     it('routes only the first story visit here; a revisit is Articuno remembering, a raid the template', () => {
         expect(bossEncounterScript('frosty-forest', 'first', { storyGuardian: true }).intro).toBe(playArticunoIntro);
         expect(bossEncounterScript('frosty-forest', 'revisit', { storyGuardian: true })).toBe(bossEncounter('frosty-forest').revisit);

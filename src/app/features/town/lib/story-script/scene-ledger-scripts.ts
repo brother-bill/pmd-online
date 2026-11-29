@@ -22,7 +22,8 @@
  * `scene-ledger-scripts.spec.ts` fails a speaker that resolves to nothing.
  */
 import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
-import type { LedgerCast, LedgerEntry, LedgerSpeaker, SceneLedgerScripts } from '../../../story/lib/scene-ledger';
+import type { LedgerCast, LedgerCondition, LedgerEntry, LedgerSpeaker, SceneLedgerScripts } from '../../../story/lib/scene-ledger';
+import type { KeeperCondition } from '../../../dungeon/scenes/keeper-scene';
 import { isScriptChoice, isScriptConditional, isScriptLine, STORY_SCRIPT } from './story-script-catalog';
 import type { ScriptCast, ScriptEntry, ScriptSection, ScriptSpeaker } from './story-script-catalog';
 
@@ -81,7 +82,7 @@ function convert(entries: readonly ScriptEntry[], sceneParams: Readonly<Record<s
             if (!entry.test) continue;
             out.push({
                 kind: 'branch',
-                when: entry.test,
+                when: ledgerCondition(entry.test),
                 then: convert(entry.entries, sceneParams),
                 ...(entry.otherwise?.length ? { otherwise: convert(entry.otherwise, sceneParams) } : {}),
             });
@@ -109,4 +110,16 @@ export function sceneLedgerScripts(sections: readonly ScriptSection[] = STORY_SC
         scripts.set(beatId, [...(scripts.get(beatId) ?? []), ...entries]);
     }
     return scripts;
+}
+
+/**
+ * A Keeper condition as the replay reads the save. A story guest's presence
+ * on the floor (`{ guest }`) is gone once the run is: the save keeps its
+ * join flag, which every guest who was there to hear the lines set.
+ */
+function ledgerCondition(condition: KeeperCondition): LedgerCondition {
+    if ('guest' in condition) return { flag: condition.guest };
+    if ('all' in condition) return { all: condition.all.map(ledgerCondition) };
+    if ('not' in condition) return { not: ledgerCondition(condition.not) };
+    return condition;
 }

@@ -442,6 +442,7 @@ export class LandingScene extends DistrictScene {
             restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 1200),
             fadeOut: ms => this.fadeOut(ms),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
+            map: this.storyMap,
             faceStation: (key, toward) => {
                 const npc = this.stationNpcs.get(key);
                 if (!npc?.driver || !npc.sprite.active) return;
