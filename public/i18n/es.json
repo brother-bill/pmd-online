@@ -8929,14 +8929,16 @@
                 }
             },
             "alakazam": {
-                "1": "El mar respondió.\nEso no sucedía\nhacía once años.",
+                "1": "(a ti y a {{partner}}, no a su equipo)\nHm. Vosotros dos.\nAnoche el mar os habló.\nNo lo hacía antes.",
                 "5": "(dándole la vuelta a una cuchara, sin alzar la vista)\nHm. Llevo un mapa\ndel silencio que avanza\ndesde hace once años.",
                 "6": "Anoche, un trozo\nfue al revés. Por primera\nvez, que yo sepa.",
                 "8": "Unas alas que,\nsobre el Monte Lejano,\nnadie vio en vida.",
                 "9": "Yo mismo iría.\nPero alguien vigila el mar.\nÉl se marea.",
                 "11": "Id. Mirad por mí.\nVolved y contádmelo.\nFrases completas.",
                 "6b": "…Redibujé una\ncosta. No me gusta, no,\nrehacer costas.",
-                "8b": "Y el Espinazo\ndel Cielo: su clima, un mes\nsin aclararse."
+                "8b": "Y el Espinazo\ndel Cielo: su clima, un mes\nsin aclararse.",
+                "4c": "Para ver quién fue.\nEl mar canta a muy pocos.\nAnoche cantó.",
+                "7b": "(volviéndose hacia ti)\nBien. Vosotros dos:\nel mapa al fin se mueve.\nQuiero ojos allí."
             }
         },
         "act3": {
@@ -9077,18 +9079,23 @@
                         "2": "Cuatro patas, o dos. Cálidos. Gravedad: cortés. La gravedad de este planeta es tan cortés.",
                         "3": "Acaba de cambiar de forma. A mitad de frase.",
                         "4": "Cambié de opinión. Me pasa a todo yo a la vez. Uno se acostumbra.",
-                        "5": "(Caí por ese agujero del techo. Cada noche miro a través de él y el cielo es distinto. Un agujero debería mostrar el mismo cielo dos veces. ¿No?)"
+                        "5": "(un zumbido que cambia de tono) Caí por ese agujero del techo, de camino a casa. Mi casa es una estrella verde, baja en el cielo. Cada noche la busco por el agujero. No está.",
+                        "6": "Una estrella no puede dejar de estar ahí, sin más.",
+                        "7": "¡Eso mismo dije yo! Y, sin embargo, cada noche faltan unas cuantas luces más. No se han caído. No se han apagado. Solo se han quedado calladas, como si ya nadie las sujetara.",
+                        "8": "Quedarse callado, como si nadie lo recordara… Eso es el silencio. ¿Ha llegado hasta el cielo?",
+                        "9": "Ustedes tienen una palabra para eso. Yo solo tenía un número, y no deja de subir. El gran ser verde de la torre que hay sobre estas montañas vigila el cielo. Sabrá más que yo."
                     },
                     "challenge": {
                         "1": "Última medición: con cuánta fuerza empujan de vuelta. ¡Por la ciencia!"
                     },
                     "outro": {
                         "1": "(un zumbido que cambia de tono) …Más fuerte de lo previsto. Me encanta equivocarme. Es la única manera de aprender algo.",
-                        "2": "Si alguna noche ven mi cielo, el de la estrella verde baja en el horizonte, díganme hacia dónde miraban."
+                        "2": "Si alguna noche ven mi estrella verde, baja en el cielo, díganme hacia dónde miraban. Y si descubren qué se está comiendo las luces, díganmelo antes que nada."
                     },
                     "reward": "Deoxys deja unas monedas en una espiral perfecta, por razones que solo él conoce… (1.000 Poké)",
                     "after": {
-                        "1": "¿Eso era un Pokémon o una tormenta muy educada?"
+                        "1": "¿Eso era un Pokémon o una tormenta muy educada?",
+                        "2": "…Las estrellas también se están callando. Sea lo que sea el silencio, es mucho más grande que nuestro pueblo."
                     }
                 },
                 "revisit": {

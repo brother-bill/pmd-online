@@ -539,15 +539,27 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     cast: [
         // The Skyreach pilgrim, at the top at last (doc 68 §2.5).
         { id: 'swablu', species: 'Swablu', dexNo: 333, offset: { x: -2, y: 1 }, present: true },
-        // Chime speaks in `after`, off the stage, when it climbed with the team.
+        // Chime speaks off the stage (it is the team's guest ally on the
+        // floor), when it climbed with the team.
         { id: 'chime', species: 'Chimecho', dexNo: 358, name: 'Chime', offset: { x: 2, y: 2 } },
     ],
+    // Owner R48: Swablu's and Chime's faces came from nowhere. The narrator
+    // says who Swablu is and the pair say how it got here (it followed the
+    // team up); Chime, who joined on floor 1 (`story-guests.ts`), is named
+    // at the team's side as it speaks.
     intro: [
+        narrator('story.keeper.rayquaza.first.pilgrim.1'),
         swablu('story.keeper.rayquaza.first.intro.1', 'Joyous'),
+        partner('story.keeper.rayquaza.first.pilgrim.2', 'Surprised'),
+        swablu('story.keeper.rayquaza.first.pilgrim.3', 'Joyous'),
         STORM,
         k('story.keeper.rayquaza.first.intro.2'),
         swablu('story.keeper.rayquaza.first.intro.3', 'Happy'),
         k('story.keeper.rayquaza.first.intro.4', 'Angry'),
+        {
+            when: { flag: CHIME_SKY_TOWER_FLAG },
+            lines: [narrator('story.keeper.rayquaza.first.chime.1'), chime('story.keeper.rayquaza.first.chime.2', 'Happy')],
+        },
         partner('story.keeper.rayquaza.first.intro.5', 'Worried'),
         k('story.keeper.rayquaza.first.intro.6', 'Joyous'),
         k('story.keeper.rayquaza.first.intro.7'),
@@ -616,8 +628,15 @@ export const JIRACHI_WISH_CAVE: KeeperSceneSpec = {
         k('story.keeper.jirachi.first.intro.2', 'Happy'),
         k('story.keeper.jirachi.first.intro.3'),
         k('story.keeper.jirachi.first.intro.4'),
+        // Owner R49: the hero asks, and the scene is plainer the nearer it
+        // gets to the confession. The Old Well is the Charter's row from A2-0b.
+        hero('story.keeper.jirachi.first.intro.4b'),
+        k('story.keeper.jirachi.first.intro.4c'),
         k('story.keeper.jirachi.first.intro.5', 'Surprised'),
+        hero('story.keeper.jirachi.first.intro.5b'),
         k('story.keeper.jirachi.first.intro.6'),
+        hero('story.keeper.jirachi.first.intro.6b'),
+        partner('story.keeper.jirachi.first.intro.6c', 'Sad'),
         k('story.keeper.jirachi.first.intro.7', 'Sad'),
         partner('story.keeper.jirachi.first.intro.8', 'Sad'),
         k('story.keeper.jirachi.first.intro.9', 'Sad'),
@@ -631,6 +650,7 @@ export const JIRACHI_WISH_CAVE: KeeperSceneSpec = {
     ],
     after: [
         narrator('story.keeper.jirachi.first.after.1'),
+        hero('story.keeper.jirachi.first.after.1b'),
         partner('story.keeper.jirachi.first.after.2', 'Sad'),
         narrator('story.keeper.jirachi.first.after.3'),
     ],
@@ -1092,18 +1112,27 @@ export const REGIROCK_REVISIT: KeeperSceneSpec = {
     reward: REVISIT_REWARD,
 };
 
+/**
+ * Owner R47: the team asked about "a book" and was not fazed by a legend.
+ * Now they are: the Partner whispers that the old stories were true, and the
+ * hero asks what Regice can be reading on a bare wall, which is how the dots
+ * become words.
+ */
 export const REGICE_FIRST: KeeperSceneSpec = {
     mood: 'calm',
     intro: [
-        k('story.keeper.regice.first.intro.1'),
-        k('story.keeper.regice.first.intro.2'),
-        hero('story.keeper.regice.first.intro.3'),
-        k('story.keeper.regice.first.intro.4', 'Angry'),
+        narrator('story.keeper.regice.first.intro.1'),
+        partner('story.keeper.regice.first.intro.2', 'Surprised'),
+        k('story.keeper.regice.first.intro.3'),
+        k('story.keeper.regice.first.intro.4'),
+        hero('story.keeper.regice.first.intro.5'),
+        k('story.keeper.regice.first.intro.6', 'Angry'),
+        partner('story.keeper.regice.first.intro.7', 'Worried'),
         {
             when: { flag: 'regi_cipher_ice' },
             lines: [k('story.keeper.regice.first.cipher.1')],
         },
-        k('story.keeper.regice.first.intro.5'),
+        k('story.keeper.regice.first.intro.8'),
     ],
     challenge: [k('story.keeper.regice.first.challenge.1', 'Determined')],
     outro: [
@@ -1159,7 +1188,8 @@ export const REGISTEEL_REVISIT: KeeperSceneSpec = {
 //
 // Doc 13 §6 seeds Deoxys for a later campaign ("fell from somewhere that
 // isn't there anymore"); this scene keeps that a puzzle Deoxys has not
-// solved, not a pronouncement. Sound _(a hum that changes pitch)_; curious,
+// solved, not a pronouncement, but ties it to this story: its star, and
+// others, are going quiet (R50). Sound _(a hum that changes pitch)_; curious,
 // clinical, polite; wants to find which way is up; switches Forme
 // mid-sentence when it changes its mind.
 
@@ -1182,7 +1212,15 @@ export const DEOXYS_FIRST: KeeperSceneSpec = {
         k('story.keeper.deoxys.first.intro.2'),
         partner('story.keeper.deoxys.first.intro.3', 'Surprised'),
         k('story.keeper.deoxys.first.intro.4'),
+        // Owner R50: the hole and the changing sky now mean something. Its
+        // star has gone quiet, and others with it, which is the Silence
+        // reaching the sky; it sends the team up to Rayquaza's tower, the
+        // same mountains' other Keeper.
         k('story.keeper.deoxys.first.intro.5', 'Worried'),
+        hero('story.keeper.deoxys.first.intro.6'),
+        k('story.keeper.deoxys.first.intro.7'),
+        partner('story.keeper.deoxys.first.intro.8', 'Worried'),
+        k('story.keeper.deoxys.first.intro.9'),
     ],
     challenge: [k('story.keeper.deoxys.first.challenge.1', 'Determined')],
     outro: [
@@ -1191,7 +1229,7 @@ export const DEOXYS_FIRST: KeeperSceneSpec = {
     ],
     formeChanges: DEOXYS_FORME_CHANGES,
     reward: { money: 1000, key: 'story.keeper.deoxys.first.reward' },
-    after: [partner('story.keeper.deoxys.first.after.1')],
+    after: [partner('story.keeper.deoxys.first.after.1'), partner('story.keeper.deoxys.first.after.2', 'Worried')],
 };
 
 export const DEOXYS_REVISIT: KeeperSceneSpec = {

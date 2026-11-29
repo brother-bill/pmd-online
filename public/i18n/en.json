@@ -2512,11 +2512,12 @@
                 "day6": {
                     "1": "Jirachi? Are you awake?",
                     "2": "Mm. A little. Fwaah. Your bell's quiet tonight.",
-                    "3": "Could you make them remember? Just… make them remember who they were…",
+                    "3": "Could you give my friend back their memories? Everything from before the beach? They lost all of it, and it's… it's because of me.",
                     "4": "Shh. That's a door. A big one. I know what's on the other side of big doors.",
                     "5": "…Somebody here opened one before. Not long ago. Hm. Who was it…",
                     "6": "I'll remember tomorrow. I always remember tomorrow.",
-                    "7": "…Okay."
+                    "7": "…Okay.",
+                    "8": "(very quietly, as Jirachi nods off) …I know who it was. I'll tell them. I will. Just not yet."
                 },
                 "stone": {
                     "festival": "Fwaah… the pond, tonight. Lanterns. Go and look. I'll be there. Probably. Mostly.",
@@ -2552,8 +2553,8 @@
                 }
             },
             "alakazam": {
-                "1": "Hm. The sea answered.\nThat has not happened, not once,\nin eleven years.",
-                "2": "We felt it from two regions away. Boss made us fly through the night.",
+                "1": "(to you and {{partner}}, not to his team)\nHm. You two. The guild's.\nThe sea answered you last night.\nIt had not, till you.",
+                "2": "We felt it from two regions away. Boss made us fly all night, just to get a look at you.",
                 "3": "I don't fly.",
                 "4": "He made ME fly through the night. With HIM on my back.",
                 "5": "(turning a spoon over, not looking up)\nHm. I keep a map\nof where the quiet spreads to.\nEleven years now.",
@@ -2563,9 +2564,13 @@
                 "9": "I would go myself.\nBut someone must watch the sea.\nCharizard? Seasick.",
                 "10": "ONE time!",
                 "11": "Go, then. See for me.\nReport back when you are done.\nUse full sentences.",
+                "11b": "Mt. Faraway, then the Spine of the Sky. We'll report back. In full sentences.",
+                "7b": "(turning back to you)\nSo. You two, a task.\nThe map is moving at last.\nI need eyes on it.",
+                "4b": "Wait. You flew all night… to see US?",
+                "4c": "To see who did it.\nThe sea does not sing for just\nanyone. It sang.",
                 "after": {
-                    "1": "The Charter has a new row: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
-                    "2": "{{partner}} does not look at it."
+                    "1": "When they have gone, there is something new on the town's Charter: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
+                    "2": "{{partner}} reads every row on the Charter but that one."
                 },
                 "6b": "…I had to redraw\na coastline. I do not like\nredrawing coastlines.",
                 "8b": "The Spine of the Sky:\nits weather has not agreed\nwith itself all month."
@@ -2808,9 +2813,32 @@
                     "2": "Past the crossroads stone, in the corner of the square where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.",
                     "3": "{{partner}} is sitting on the rim."
                 },
+                "lead": {
+                    "1": "{{partner}}? It's the middle of the night.",
+                    "2": "At Mesprit's lake, I told you I wished. I said it all in one breath, so I couldn't stop halfway.",
+                    "3": "You should hear it properly. From the beginning. Here, where it happened."
+                },
                 "bell": {
                     "1": "I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.",
-                    "2": "It's mine. Someone small's. I rang it here, [key]the night I wished[/key]. It hasn't rung since."
+                    "2": "This is from that tower. It's mine. Someone small's. I rang it here, [key]the night I wished[/key]. It hasn't rung since.",
+                    "quiet": {
+                        "1": "On the hill, I showed you this bell, and you never asked whose it was. I think you knew I couldn't say yet. I can now."
+                    }
+                },
+                "town": {
+                    "1": "I'm not from here. My town had a tower full of Chimecho, and every evening at dusk, they sang.",
+                    "2": "When I was small, I went away for one day. When I came home, there was only a meadow. Everyone said there had never been a town there at all.",
+                    "3": "Everyone forgot it? The whole town?",
+                    "4": "Everyone but me. Every name. Every door. The song at dusk. I'm the only one left who remembers any of it."
+                },
+                "wish": {
+                    "1": "What did you wish for?",
+                    "2": "I was so tired of remembering by myself. I leaned over the water, and I rang the bell, and I said it: \"Please. Somebody. Remember with me.\"",
+                    "3": "The water moved. And the next morning, there was someone on the beach with no memories at all. You. That was day one.",
+                    "4": "And crossing costs. Rayquaza said so. Uxie said so.",
+                    "5": "It cost everything that tied you to your world. Your home. Everyone who knew you. I asked for someone to remember with, and it took everything you had to remember.",
+                    "6": "Is that why you count the days?",
+                    "7": "Every day since the beach is a day you'd have had at home. I count them so I never pretend it was nothing."
                 },
                 "ask": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
                 "ask-opt": {
@@ -2820,14 +2848,21 @@
                 },
                 "reply": {
                     "sit": {
-                        "1": "You sit down next to {{partner}} on the cold stone. The well breathes up at you both."
+                        "1": "You sit down next to {{partner}} on the cold stone. The well breathes up at you both.",
+                        "2": "…Yeah."
+                    },
+                    "unwish": {
+                        "1": "(a laugh that comes out wet) …Okay. Okay. I won't."
+                    },
+                    "met": {
+                        "1": "…I know. Every way I think about it, that's where it breaks. You're in all of it."
                     }
                 },
                 "close": {
-                    "1": "…Yeah.",
                     "2": "I don't want to go back. I want to keep all of it. Even this part. Is that awful?",
-                    "3": "…Day fifty-one, by the way. I still keep count.",
-                    "4": "The bell, in {{partner}}'s paw, does not ring. You look at it anyway."
+                    "3": "…Day fifty-one, by the way. I'm still counting. I think I'm counting something different now.",
+                    "4": "The bell, in {{partner}}'s paw, does not ring. You look at it anyway.",
+                    "2b": "No. It's not awful."
                 }
             },
             "festival": {
@@ -12418,6 +12453,15 @@
                             "3": "You don't have to fix everything, Chime.",
                             "4": "…(a soft chime) Right. Of course. Thank you."
                         }
+                    },
+                    "pilgrim": {
+                        "1": "The top of Sky Tower, above the clouds. Behind you, a little cotton-winged bird comes puffing up the last stair: Swablu, the pilgrim from Skyreach Steps.",
+                        "2": "Swablu? The pilgrim who's been \"almost at the top\" for a whole year? How did you get up here?",
+                        "3": "I followed you! You cleared every floor, so I just walked up behind you. A year of almost, and you were my all the way!"
+                    },
+                    "chime": {
+                        "1": "At your side, Chime rings softly, out of breath. It left the party post to climb with you from the very first stair.",
+                        "2": "(a soft chime) …I counted four thousand and eleven. I'll put both numbers on the slip."
                     }
                 },
                 "revisit": {
@@ -12470,11 +12514,16 @@
                         "3": "(settling in, eyes half shut) Oh. I remembered. Told you I would.",
                         "4": "Every wish is a door. I only open the small ones. But somebody opened a big one, not long ago, without me. From your town. From… a well? A well. Yes.",
                         "5": "And something walked through it. (looking at you, then, very slowly, at {{partner}}) …Huh.",
-                        "6": "Well. That's yours to say, not mine. (a yawn) I'm too sleepy to be the one who says it.",
+                        "6": "(to {{partner}}, gently) That's yours to say, not mine. (a yawn) I'm too sleepy to be the one who says it.",
                         "7": "Can I tell you a secret? I don't like this part. The going to sleep part. Everybody's gone when I wake up. Every time.",
                         "8": "…Then why do you go?",
                         "9": "Because if I stay awake, I start making big wishes. For me. To keep everyone. (eyes closing) And that's how the bad doors open.",
-                        "10": "Wave at me. That's the rule. You have to wave, so I know."
+                        "10": "Wave at me. That's the rule. You have to wave, so I know.",
+                        "6b": "{{partner}}? What does it mean?",
+                        "6c": "(not looking at you) …Jirachi's going to sleep. For a thousand years. Can it just be about Jirachi, for a minute? Please?",
+                        "5b": "Walked through… Do you mean me? I woke up on the beach with no memories at all.",
+                        "4b": "A well? The Old Well, in our square? It's on the Charter. Nobody remembers why it's there.",
+                        "4c": "Mm. Somebody does."
                     },
                     "outro": {
                         "1": "You wave. {{partner}} waves. Jirachi waves back, already mostly asleep.",
@@ -12482,8 +12531,9 @@
                     },
                     "after": {
                         "1": "{{partner}} is gone before the light fades. You find them outside, at the mouth of the cave. It is night.",
-                        "2": "Not here. Please. I'll tell you. Just not here.",
-                        "3": "That night, in the Team Log, the Old Well's row turns to Remembered. Nobody has visited it."
+                        "2": "Both. Not here. Please. I'll tell you. Just not here.",
+                        "3": "That night, in the Team Log, the Old Well's row turns to Remembered. Nobody has visited it.",
+                        "1b": "Is this about Jirachi? Or the well?"
                     }
                 },
                 "revisit": {
@@ -13586,11 +13636,14 @@
             "regice": {
                 "first": {
                     "intro": {
-                        "1": "Shh.",
-                        "2": "Tink… tink. I am reading. The ice is reading too. You are breathing on the wall.",
-                        "3": "Sorry. Is it a good book?",
-                        "4": "It is a WALL. Shh.",
-                        "5": "(It says to stand apart. So I stand apart. I have been standing apart for so long I forgot to ask from what.)"
+                        "1": "The last chamber of the ice cave is very cold and very quiet. Rows of little bumps cover the walls. In front of them stands a Pokémon made of ice, seven dots glowing on its face.",
+                        "2": "(in a whisper) That's Regice. From the old stories. The ones nobody believes… It's real. It's RIGHT THERE.",
+                        "3": "Shh.",
+                        "4": "Tink… tink. I am reading. The ice is reading too. You are breathing on the wall.",
+                        "5": "(quietly) Reading? There's no book. There's just… bumps in the ice.",
+                        "6": "They are not bumps. They are WORDS. Dots, to be read by touch, in the dark. Somebody wrote this wall long before the ice came. Shh.",
+                        "7": "Somebody wrote a whole wall… and a legend has been guarding it all this time? What does it say?",
+                        "8": "(My line says to stand apart. So I stand apart. I have been standing apart for so long I forgot to ask from what.)"
                     },
                     "cipher": {
                         "1": "An old Claydol came through and read my line out loud. STAND APART. Out LOUD. In a reading room."
@@ -13663,18 +13716,23 @@
                         "2": "Four legs, or two. Warm. Gravity: polite. This planet's gravity is so polite.",
                         "3": "It just changed shape. In the middle of a sentence.",
                         "4": "I changed my mind. It happens to all of me at once. You get used to it.",
-                        "5": "(I fell through that hole in the ceiling. Every night I look up through it and the sky is different. A hole should show the same sky twice. Shouldn't it?)"
+                        "5": "(a hum that changes pitch) I fell through that hole in the ceiling, on my way home. Home is a green star, low in the sky. Every night I look up through the hole for it. It isn't there.",
+                        "6": "A star can't just stop being there.",
+                        "7": "That is what I said! And yet, every night, a few more lights are missing. Not fallen. Not burned out. Just quiet, as if nobody were holding on to them any more.",
+                        "8": "Going quiet, like nobody remembers them… That's the silence. It's reached the sky?",
+                        "9": "You have a word for it. I only had a number, and it keeps going up. The great green one on the tower above these mountains watches the sky. It would know more than I do."
                     },
                     "challenge": {
                         "1": "Final measurement: how hard you push back. For science!"
                     },
                     "outro": {
                         "1": "(a hum that changes pitch) …Harder than predicted. I love being wrong. It's the only way to learn anything.",
-                        "2": "If you see my sky some night, the one with the green star low in it, tell me which way you were facing."
+                        "2": "If you see my green star some night, low in the sky, tell me which way you were facing. And if you learn what is eating the lights, tell me that first."
                     },
                     "reward": "Deoxys leaves a few coins in a perfect spiral, for reasons of its own… (1,000 Poké)",
                     "after": {
-                        "1": "Was that a Pokémon or a very polite thunderstorm?"
+                        "1": "Was that a Pokémon or a very polite thunderstorm?",
+                        "2": "…Stars going quiet, too. Whatever the silence is, it's a lot bigger than our town."
                     }
                 },
                 "revisit": {
