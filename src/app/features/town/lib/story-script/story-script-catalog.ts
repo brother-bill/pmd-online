@@ -819,7 +819,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'home-arrival',
             title: 'Arriving home for the first time',
-            where: 'The plot, once the tent is standing (home-arrival-cutscene.ts).',
+            where: "The plot, on the team's first arrival, straight after the family's thanks above, in the same sitting; once only (home-arrival-cutscene.ts).",
             beatId: 'home.arrival',
             entries: [
                 partner('story.home.arrival.1'),
