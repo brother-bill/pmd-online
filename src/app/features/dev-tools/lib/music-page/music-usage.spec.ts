@@ -38,6 +38,17 @@ describe('the Music page\'s usage index', () => {
         }
     });
 
+    it('gives each dungeon the reason its DUNGEON_BGM row names, and lists the dojo\'s row', () => {
+        const usage = musicUsage();
+        for (const def of DUNGEON_REGISTRY) {
+            const row = REGISTRY.DUNGEON_BGM[def.id];
+            const use = (usage.get(row.track) ?? []).find(u => u.kind === 'dungeon' && u.where === def.displayName);
+            expect(use?.detail, def.id).toBe(`its regular floors: ${row.why}`);
+        }
+        const dojo = (usage.get(REGISTRY.DUNGEON_BGM['marowak-dojo'].track) ?? []).filter(u => u.kind === 'dungeon');
+        expect(dojo.map(u => u.where)).toEqual(['Marowak Dojo']);
+    });
+
     it('names the town\'s places from their descriptors, and the café lobby', () => {
         const where = (track: string) => (musicUsage().get(track) ?? []).map(u => `${u.kind}:${u.where}`);
         expect(where(REGISTRY.HUB_BGM)).toContain('place:Pokémon Square');

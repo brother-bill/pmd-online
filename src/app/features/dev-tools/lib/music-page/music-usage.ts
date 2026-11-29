@@ -6,6 +6,7 @@ import {
     BOSS_CUTSCENE_BGM,
     CLUB_BGM,
     COLOSSEUM_BGM,
+    DUNGEON_BGM,
     INTRO_BGM,
     MENU_BGM,
     MONSTER_HOUSE_BGM,
@@ -44,7 +45,7 @@ import { STORY_BEAT_DEV_INFO } from '../story-dev/story-dev-catalog';
  *
  * Built from the tables the game itself plays from, never a copy: the
  * district descriptors' `bgm`, the base camps and the zones' music rule,
- * every dungeon through `bgmForDungeon`, the story score's rows
+ * every dungeon through `bgmForDungeon` (with its `DUNGEON_BGM` reason), the story score's rows
  * (`story-score.config.ts`, R20), the Keeper scenes' `{ music }` cues, the
  * ambient beds, the café's radio lists and the screen and fight constants of
  * `music-registry.ts`. `music-usage.spec.ts` walks every track the registry
@@ -159,6 +160,14 @@ const SCREEN_AND_FIGHT: readonly { track: string; usage: MusicUsage }[] = [
     { track: RESTAURANT_LOST_STING, usage: { kind: 'cafe', where: "Spinda's Café: a lost day's results", detail: 'played once' } },
 ];
 
+/** `marowak-dojo` → `Marowak Dojo`: a `DUNGEON_BGM` row that is not a registry dungeon. */
+function dungeonRowLabel(id: string): string {
+    return id
+        .split('-')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(' ');
+}
+
 /** How many zone names a zone use spells out before "and N more". */
 const ZONE_NAMES_SHOWN = 6;
 
@@ -187,17 +196,24 @@ function buildIndex(): UsageIndex {
         index.add(track, { kind: 'place', where: `Friend Areas and home grounds (${names.length} zones)`, detail: `${shown}${more}` });
     }
 
-    // Dungeons: each one's regular floors, through the game's own rule.
-    const dungeons = new Map<string, string[]>();
+    // Dungeons: each one's regular floors, through the game's own rule, with
+    // the reason its `DUNGEON_BGM` row gives.
+    const dungeonTracks = new Set<string>();
     for (const def of DUNGEON_REGISTRY) {
         const track = bgmForDungeon(def);
-        dungeons.set(track, [...(dungeons.get(track) ?? []), def.displayName]);
+        dungeonTracks.add(track);
+        const why = DUNGEON_BGM[def.id]?.why;
+        const detail = why ? `its regular floors: ${why}` : `its regular floors (no row: the "${def.themeTags[0]}" fallback)`;
+        index.add(track, { kind: 'dungeon', where: def.displayName, detail });
     }
-    for (const [track, names] of dungeons) {
-        for (const name of names) index.add(track, { kind: 'dungeon', where: name, detail: 'its regular floors' });
+    const registryIds = new Set(DUNGEON_REGISTRY.map(def => def.id));
+    for (const [id, row] of Object.entries(DUNGEON_BGM)) {
+        if (!registryIds.has(id)) index.add(row.track, { kind: 'dungeon', where: dungeonRowLabel(id), detail: row.why });
     }
     for (const [tag, track] of Object.entries(THEME_BGM)) {
-        if (!dungeons.has(track)) index.add(track, { kind: 'dungeon', where: `Theme tag "${tag}"`, detail: 'no dungeon plays it today' });
+        if (!dungeonTracks.has(track)) {
+            index.add(track, { kind: 'dungeon', where: `Theme tag "${tag}"`, detail: 'the fallback for a dungeon with no row: none today' });
+        }
     }
 
     // The story score (R20), row by row.

@@ -14,7 +14,7 @@ The picker's numbers and the variety limit are that job's choices._
 | `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
-| `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene. #5120 moves scenes onto the picker. |
+| `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene, and `DUNGEON_BGM`, every dungeon's regular-floor track with its reason. #5120 moves scenes onto the picker. |
 | `BALANCE.musicPick` | The picker's numbers: `favoriteWeight` 3, `otherWeight` 1, `recentWindow` 3. |
 
 ## The uses
@@ -119,18 +119,70 @@ below, the owner's words as they are.
   tracks.
 - **No track is the fixed choice of more than 3 scenes.** A scene is a
   constant or story-score slot in `music-registry.ts`, one per dungeon for
-  the dungeon tables (`THEME_BGM`, `DUNGEON_BGM_OVERRIDES`), one per
-  encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`), and
-  one per story point for the story score's own tracks (`STORY_SCORE_BGM`,
-  counted row by row in `story-score.config.ts`). The
+  the dungeon tables (`DUNGEON_BGM`, and `THEME_BGM` as its fallback), one
+  per encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`),
+  and one per story point for the story score's own tracks
+  (`STORY_SCORE_BGM`, counted row by row in `story-score.config.ts`). The
   café's playlists are a jukebox, not a scene. Today's offenders are on
-  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: thirteen theme-tag
-  dungeon tracks (the forest's Apple Woods plays in 11 dungeons) and the
-  three guardian cutscene tracks. The list only shrinks: a count may not
-  grow, a lower count must be written down, and a track back under the
-  limit must leave.
+  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: the three
+  guardian cutscene tracks. The thirteen theme-tag dungeon tracks (the
+  forest's Apple Woods played in 11 dungeons) left it on 2026-11-29, when
+  every dungeon got its own track (below). The list only shrinks: a count
+  may not grow, a lower count must be written down, and a track back under
+  the limit must leave.
 - **Every favorite has a scene.** Seventeen of the 21 had none on
   2026-11-28; the story score placed them all (R20, below).
+
+## Dungeon tracks
+
+Owner, 2026-11-29: "you're telling me all of our dungeons 100+ use the same
+22 songs? surely we have more variance?" Until then a dungeon's regular
+floors played its first theme tag's track (`THEME_BGM`), so 104 dungeons
+shared 22 tracks. Now every dungeon has its own row in `DUNGEON_BGM`
+(`music-registry.ts`), `{ track, why }`, in story order, and
+`bgmForDungeon` reads it. `THEME_BGM` is only the fallback for a def with
+no row, and no registry dungeon uses it. Boss floors, the guardian cutscene
+score, the story score, the Keeper scenes' cues and the café are separate
+tables and did not change.
+
+How a row is chosen (the order the choices were made in):
+
+1. **The dungeon's own theme**, where the library has one (Mt. Thunder,
+   Stormy Sea, Temporal Tower, Apple Woods and about fifty more), or the
+   owner's pick where they made one (Tiny Woods plays Rescue Team DX's Mt.
+   Thunder, 2026-10-27).
+2. **An owner favorite that fits** the dungeon's tags and guardian (Mt.
+   Freeze for Mt. Faraway, Mt. Blaze DX for Reshiram's Wyvern Hill, the
+   Blizzard Island medley for Snow Path).
+3. **Otherwise the owner's tags and vibe** against the dungeon's theme
+   tags, guardian and place in the story: calm, cheerful and playful tracks
+   early, tense and eerie ones deep in the post-game, and the owner's
+   ambience notes where they describe the place ("underwater ambience" for
+   the Water Maze, the lava and fire ambience for Chi-Yu's Golden Chamber).
+   The mazes take the three random-dungeon themes.
+
+Only `explore` tracks are offered, so a track the owner's review took off
+dungeon duty (a title theme, a dojo, a town; its `usesNote` says so) never
+plays on a floor. Town and camp beds are left out too, so a dungeon never
+sounds like home. Each row's `why` names the owner's tags or note behind
+it, and the Dev tools Music page shows it beside the dungeon ("its regular
+floors: ..."). The one row that is not a registry dungeon is the Marowak
+Dojo's bouts, which keep the canon dojo theme.
+
+The rules (`dungeon-bgm.spec.ts`):
+
+- Every registry dungeon has a row, and every row names a registry dungeon
+  (or the dojo) and gives a reason.
+- Every dungeon's track is a catalog `explore` track, never retired, never a
+  town, camp or ambient bed.
+- **No track plays under more than 2 dungeons**, and **two dungeons next to
+  each other in story order never share one**.
+- At least 100 distinct tracks across the registry (103 on 2026-11-29: only
+  the Spacial Cliffs theme is shared, by its own cliffs and the rift they
+  lead to).
+
+A new dungeon gets a row here in the same change; the spec fails without
+one.
 
 ## The story score
 
