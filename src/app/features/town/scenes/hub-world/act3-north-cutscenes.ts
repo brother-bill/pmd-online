@@ -95,7 +95,6 @@ const partner = sceneLine('partner');
 const hero = sceneLine('hero');
 const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
-const heroThinks = sceneThought('hero');
 
 /** The dragon the team asked (A3-7a's `north-dragon`). */
 export type NorthDragon = 'reshiram' | 'zekrom';
