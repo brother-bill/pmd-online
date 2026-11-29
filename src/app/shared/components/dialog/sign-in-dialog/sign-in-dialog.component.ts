@@ -23,7 +23,15 @@ import { OnlineUnavailableComponent } from '../../online-unavailable/online-unav
 import { ONLINE_FEATURES } from '../../../lib/http/online-features';
 
 /**
- * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
+ * Sign-in (Google, and Twitch when api-time offers it: `twitchAvailable`
+ * follows `GET /auth/providers`) + save sync (doc 09 §2).
+ *
+ * It is no longer a menu entry of its own: the main menu's Account row was
+ * folded into Settings → Account on 2026-11-28 (`AccountSettingsSectionComponent`,
+ * which carries the player card, Sign out and its Try again). This dialog is
+ * what a Sign in button opens over whatever asked for it: that section, the
+ * Post Vault, the Zosma row, the wiki's comments, and a sign-in flow
+ * returning from a redirect (`AuthFlowHostService`). After a successful INTERACTIVE
  * sign-in the restore/push/fork resolution runs from here and the silent
  * cases are narrated in the notice line.
  *

@@ -295,6 +295,18 @@ export class SaveService {
     }
 
     /**
+     * The profile as it stands, or null on a device with none yet: a read
+     * that never creates it, for a surface that only shows what is there
+     * (Settings → Account's card, which the main menu opens before any save
+     * exists). Anything that will write uses `getProfile` / `mutateProfile`.
+     */
+    async findProfile(): Promise<PmdProfile | null> {
+        const collections = await this.db.collections();
+        const existing = await collections.pmdProfile.findOne(PROFILE_ID).exec();
+        return existing ? (existing.toJSON() as PmdProfile) : null;
+    }
+
+    /**
      * The profile as it stands now and after every write to it, from ANY
      * path: a `mutateProfile` here, a cloud restore (`importBlob`, silent or
      * chosen at the conflict prompt), `resetSave`, another tab. Anything that

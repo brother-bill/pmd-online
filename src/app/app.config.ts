@@ -35,6 +35,7 @@ import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
+import { provideSceneLedgerScripts } from './features/town/services/scene-ledger-scripts';
 import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -42,6 +43,7 @@ import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -128,6 +130,8 @@ export const appConfig: ApplicationConfig = {
         provideDevTools(),
         // Scenes and menus open the handbook through `HANDBOOK`.
         provideHandbook(),
+        // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
+        provideSceneLedgerScripts(),
         // The dialogs another feature opens by key (`core/dialogs/`).
         provideStorageDialog(),
         provideTableDialog(),
@@ -150,6 +154,8 @@ export const appConfig: ApplicationConfig = {
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
         provideRunRest(),
+        // Settings → Account's card reads a guest's team name and leader from the save (`LOCAL_TEAM_CARD`).
+        provideLocalTeamCard(),
         // A teammate's mission-plan request is answered from this save (`MISSION_PLAN_ANSWERS`).
         provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).

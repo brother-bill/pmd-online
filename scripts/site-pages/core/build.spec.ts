@@ -66,7 +66,7 @@ test("the stylesheet's name carries its hash, and a stale one is removed", async
     mkdirSync(join(outDir, 'static'));
     writeFileSync(join(outDir, 'static/site.000000000000.css'), 'old');
     writeFileSync(join(outDir, 'static/keep.txt'), 'not ours');
-    const result = await buildSite({ outDir, sitemapSeed: null });
+    const result = await buildSite({ outDir, pagesDir: pagesDir({ one: ['/wiki/one/'] }), sitemapSeed: null, spaTargets: { '/': [] } });
     assert.ok(!existsSync(join(outDir, 'static/site.000000000000.css')));
     assert.ok(existsSync(join(outDir, 'static/keep.txt')));
     assert.ok(existsSync(join(outDir, result.stylesheet)));
@@ -76,12 +76,12 @@ test('the sitemap keeps every URL of the hand-written seed', async () => {
     const outDir = build();
     const seed = join(tmp(), 'sitemap.xml');
     writeFileSync(seed, '<urlset><url><loc>https://pmd-online.com/</loc></url><url><loc>https://pmd-online.com/status.html</loc></url></urlset>');
-    const result = await buildSite({ outDir, sitemapSeed: seed });
+    // A pages folder of its own: the real site is a thousand pages, and this test is about the seed.
+    const result = await buildSite({ outDir, pagesDir: pagesDir({ one: ['/wiki/one/'] }), sitemapSeed: seed, spaTargets: { '/': [] } });
     assert.deepEqual(result.problems, []);
     const locs = readSitemapLocs(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'));
-    // The seed first, then every page the real modules emit (more as page tickets land).
-    assert.deepEqual(locs.slice(0, 2), ['https://pmd-online.com/', 'https://pmd-online.com/status.html']);
-    assert.ok(locs.includes('https://pmd-online.com/wiki/contents/'));
+    // The seed first, then every page the modules emit.
+    assert.deepEqual(locs, ['https://pmd-online.com/', 'https://pmd-online.com/status.html', 'https://pmd-online.com/wiki/one/']);
     assert.deepEqual(locs, result.sitemapUrls);
 });
 

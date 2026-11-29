@@ -148,7 +148,7 @@ test('readerFor guards en.json, templates, the wiki, the Story Dev script, the a
     assert.equal(readerFor('public/i18n/es.json'), undefined);
     assert.equal(readerFor('public/asset-attribution/manual.json'), i18nValueRanges);
     assert.equal(readerFor('public/zone-ambience/waterfall-lake.json'), undefined);
-    assert.equal(readerFor('src/app/features/dev-tools/lib/story-script/story-script-catalog.ts'), stringLiteralRanges);
+    assert.equal(readerFor('src/app/features/town/lib/story-script/story-script-catalog.ts'), stringLiteralRanges);
     assert.equal(readerFor('src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts'), stringLiteralRanges);
     assert.equal(readerFor('src/app/features/wiki/wiki.component.html'), templateRanges);
     assert.equal(readerFor('src/app/features/wiki/wiki.content.ts'), stringLiteralRanges);

@@ -13,6 +13,7 @@ import { AudioSettingsService } from '../../../../../core/services/audio-setting
 import type { AuthIdentity } from '@singularity/auth-contract';
 import { BrobotTransferService } from '../../../../../core/services/transfer/brobot-transfer.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -75,6 +76,8 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+            // The account section's player card fetches the pseudonym (its own spec covers it).
+            { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
             // Controls reads the home 3D overlay, whose `campYard` reads the editor's open room.
