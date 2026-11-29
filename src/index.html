@@ -2,32 +2,38 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <title>PMD Online: a free Pokémon Mystery Dungeon fan game</title>
+        <title>PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game</title>
         <base href="/" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <!--
             What a search engine, an AI assistant or a link preview (Reddit,
-            Discord, YouTube) reads about the site. The game is one URL, so the
-            head is the root page's and nothing sets it per route. The same
-            words are in the static block before app-root below, in
-            public/llms.txt and in public/sitemap.xml's one URL; scripts/seo-head.mjs
-            holds the built page to them (title, description, canonical, the
-            cards, the JSON-LD, one h1) and runs after every production build.
+            Discord, YouTube) reads about the site. This head is served for
+            every path the game answers; the in-game wiki reader at /wiki
+            swaps in its own title, description and canonical while it is the
+            page (features/wiki/wiki-head.ts), and the static pages beside the
+            game (/about/, /guide/, /wiki/<page>/, scripts/site-pages) carry
+            heads of their own, none sharing this title or description.
+            scripts/seo-head.mjs holds the built page to its rules (title,
+            description, canonical, the cards, the JSON-LD, one h1, the static
+            block below with its h2 sections) after every production build.
+            The title, the description and the static block's text are also
+            the i18n packs' site_home rows, word for word in en.json
+            (scripts/seo-head.test.mjs), so es and ja stay in step.
             og-image.png (1200x630) is shot from the game itself by
             scripts/og-image (pnpm run og:image; its README says how to
             re-shoot it): the title screen's wordmark over the square at night.
         -->
         <meta
             name="description"
-            content="A free, unofficial Pokémon Mystery Dungeon fan game you play in the browser. Explore dungeons, follow the story and team up with friends in co-op. No download." />
+            content="Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download." />
         <link rel="canonical" href="https://pmd-online.com/" />
         <meta name="theme-color" content="#212121" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="PMD Online" />
-        <meta property="og:title" content="PMD Online: a free Pokémon Mystery Dungeon fan game" />
+        <meta property="og:title" content="PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game" />
         <meta
             property="og:description"
-            content="A free, unofficial Pokémon Mystery Dungeon fan game you play in the browser. Explore dungeons, follow the story and team up with friends in co-op. No download." />
+            content="Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download." />
         <meta property="og:url" content="https://pmd-online.com/" />
         <meta property="og:locale" content="en_US" />
         <meta property="og:image" content="https://pmd-online.com/og-image.png" />
@@ -35,10 +41,10 @@
         <meta property="og:image:height" content="630" />
         <meta property="og:image:alt" content="The PMD Online logo over the town square at night, lamps lit, with a crowd of Pokémon standing in it" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="PMD Online: a free Pokémon Mystery Dungeon fan game" />
+        <meta name="twitter:title" content="PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game" />
         <meta
             name="twitter:description"
-            content="A free, unofficial Pokémon Mystery Dungeon fan game you play in the browser. Explore dungeons, follow the story and team up with friends in co-op. No download." />
+            content="Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download." />
         <meta name="twitter:image" content="https://pmd-online.com/og-image.png" />
         <meta name="twitter:image:alt" content="The PMD Online logo over the town square at night, lamps lit, with a crowd of Pokémon standing in it" />
         <!--
@@ -51,7 +57,7 @@
                 "@context": "https://schema.org",
                 "@type": "VideoGame",
                 "name": "PMD Online",
-                "description": "A free, unofficial Pokémon Mystery Dungeon fan game you play in the browser. Explore dungeons, follow the story and team up with friends in co-op. No download.",
+                "description": "Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download.",
                 "url": "https://pmd-online.com/",
                 "image": "https://pmd-online.com/og-image.png",
                 "genre": ["Roguelike", "Dungeon crawler", "Role-playing game"],
@@ -59,6 +65,7 @@
                 "operatingSystem": "Any (runs in a web browser)",
                 "applicationCategory": "Game",
                 "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/CoOp"],
+                "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 8 },
                 "inLanguage": ["en", "es", "ja"],
                 "isAccessibleForFree": true,
                 "offers": {
@@ -253,6 +260,10 @@
                 #pmd-about p {
                     margin: 0 0 1em !important;
                 }
+                #pmd-about h2 {
+                    margin: 1.5em 0 0.5em !important;
+                    font-size: 1.25em !important;
+                }
                 #pmd-about a {
                     color: #f8d030 !important;
                 }
@@ -286,30 +297,57 @@
         <main id="pmd-about">
             <h1>PMD Online: a free Pokémon Mystery Dungeon fan game in your browser</h1>
             <p>
-                PMD Online is a free, unofficial fan game in the style of Pokémon Mystery Dungeon. It runs in a web
-                browser on a computer, tablet or phone, with a keyboard, a controller or touch. There is nothing to
-                download or install: open pmd-online.com, answer the personality quiz to meet the Pokémon you
-                become, and start exploring.
+                PMD Online is a free, unofficial fan game in the style of the Mystery Dungeon series. Answer a personality
+                quiz to find out which Pokémon you become, wake up on a beach beside your partner, and set out on an
+                adventure you can share with your friends.
+            </p>
+            <h2>Play Pokémon Mystery Dungeon online with friends</h2>
+            <p>
+                PMD Online is a multiplayer game you can also play alone. Start a party in town and share its code: up
+                to eight players explore the same dungeon floors together in co-op, each with their own leader, and a
+                teammate can revive you if you fall. Signed-in players can also meet in Zosma, the public town, to
+                chat and invite each other into a party. The wiki's page on
+                <a href="/wiki/multiplayer/">playing together</a> explains how.
             </p>
             <p>
-                Follow a story campaign told in acts. Take your team into generated dungeons with turn-based battles
-                on a grid, recruit the Pokémon you beat, and come back to a town that opens up as you go. Start a
-                party of up to eight players to explore the same dungeon together in co-op, or meet other players in
-                Zosma, the public town.
+                There is nothing to download or install. The game runs in a web browser on a computer, tablet or
+                phone, and you can play with a keyboard, a game controller or touch controls.
+            </p>
+            <h2>What kind of game it is</h2>
+            <p>
+                PMD Online is a roguelike dungeon crawler. A dungeon's floors are generated anew every time you enter,
+                and battles are turn-based on a grid: you take a step or use a move, then the Pokémon around you take
+                theirs. Find items, dodge traps, recruit the Pokémon you defeat and reach the stairs.
             </p>
             <p>
-                Between expeditions, set up your camp and decorate your home, craft, grow flowers, fish at Whiscash
-                Pond, cook in Spinda's Café and trade at Pelipper's Trade Post. The game is in English, Spanish and
-                Japanese.
+                It is inspired by Pokémon Mystery Dungeon: Rescue Team and Explorers of Sky, and it tells a story of
+                its own. If you loved those games, it should feel like coming home.
+            </p>
+            <h2>What is in it</h2>
+            <p>
+                A <a href="/wiki/story/">story campaign</a> told in acts, and more than 100
+                <a href="/wiki/dungeons/">dungeons</a> on the main quest, from
+                <a href="/wiki/dungeons/tiny-woods/">Tiny Woods</a> onward, each ending on a boss floor. More than 900
+                <a href="/wiki/pokemon/">Pokémon</a> to meet, from <a href="/wiki/pokemon/pikachu/">Pikachu</a> to
+                <a href="/wiki/pokemon/eevee/">Eevee</a>, with recruiting, levels, IQ skills and evolution.
             </p>
             <p>
-                PMD Online is a non-commercial fan project. It is not affiliated with, endorsed or sponsored by
-                Nintendo, Creatures, GAME FREAK, The Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery
-                Dungeon belong to their respective owners.
+                Between expeditions, a town opens up as you go: set up your camp and decorate your home, craft, grow
+                flowers, fish at Whiscash Pond, cook in <a href="/wiki/cafe/">Spinda's Café</a> and trade at
+                Pelipper's Trade Post. The game is in English, Spanish and Japanese.
+            </p>
+            <h2>Free and open source</h2>
+            <p>
+                PMD Online is free to play, with no ads and nothing to buy. It is a non-commercial fan project, and its
+                source code is <a href="https://github.com/brother-bill/pmd-online">on GitHub</a>. New here?
+                <a href="/guide/">How to play</a> covers the controls, dungeons, saving and playing with friends,
+                <a href="/about/">about PMD Online</a> answers common questions, and
+                <a href="/wiki/contents/">the wiki</a> lists every page.
             </p>
             <p>
-                Read more: <a href="/about/">about PMD Online</a>, <a href="/guide/">how to play</a> and
-                <a href="/wiki/contents/">the wiki</a>.
+                PMD Online is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The
+                Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery Dungeon belong to their respective
+                owners.
             </p>
             <noscript><p>PMD Online needs JavaScript turned on to play.</p></noscript>
         </main>

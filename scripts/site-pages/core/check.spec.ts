@@ -117,6 +117,16 @@ test('descriptions: 70-160 characters, and unique', () => {
     has(problems, /description is the same as/);
 });
 
+test("no page shares the root page's title or description: one search result per text across the sitemap", () => {
+    const rootTitle = 'PMD Online: a free multiplayer fan game for the spec';
+    const rootDescription = 'The root page of the fixture build, whose description no static page may repeat word for word.';
+    const index = `<!DOCTYPE html><html lang="en"><head><title>${rootTitle}</title><meta name="description" content="${rootDescription}"></head><body><app-root></app-root></body></html>`;
+    const { problems } = check([fixturePage({ title: rootTitle }), fixturePage({ description: rootDescription }), fixturePage()], { entry: { '/index.html': index } });
+    has(problems, /title is the same as the root page's/);
+    has(problems, /description is the same as the root page's/);
+    assert.equal(problems.filter(p => /root page's/.test(p)).length, 2, problems.join('\n'));
+});
+
 test('one h1 and a lang', () => {
     has(check([fixturePage({ body: raw('<h1>Second</h1>') })]).problems, /has 2 h1 elements/);
     has(check([fixturePage()], { mutate: (_, t) => t.replace('<html lang="en">', '<html>') }).problems, /<html> has no lang/);

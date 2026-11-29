@@ -14,6 +14,7 @@ import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { pages as movePages } from '../moves/page.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
+import { evolutionLine, requirementText } from './evolution.ts';
 import { pages, portraitAlt } from './page.ts';
 
 const dirs: string[] = [];
@@ -31,7 +32,10 @@ test('one page per shown species (spawn tables, bosses, partners), plus the hub'
     assert.deepEqual(new Set(shown.map(s => s.name)), new Set(siteSpecies()));
     assert.deepEqual(rest.map(p => p.path), shown.map(s => s.path));
     assert.equal(new Set(rest.map(p => p.path)).size, rest.length, 'slugs are unique');
-    assert.equal(rest.find(p => p.h1 === 'Bidoof')!.title, 'Bidoof – Pokémon | PMD Online Wiki');
+    assert.equal(rest.find(p => p.h1 === 'Bidoof')!.title, 'Bidoof in PMD Online: where to recruit, moves, evolution');
+    assert.equal(rest.find(p => p.h1 === 'Farfetch’d')!.title, 'Farfetch’d in PMD Online: where to recruit, moves', 'no evolution, no promise of one');
+    assert.equal(rest.find(p => p.h1 === 'Crabominable')!.title, 'Crabominable in PMD Online: recruiting, moves, evolution');
+    for (const page of rest) assert.ok(page.title.startsWith(`${page.h1} in PMD Online`), page.path);
 });
 
 test('dex number and types are the engine adapter’s', () => {
@@ -127,4 +131,34 @@ test('the real site builds and passes the check: every link resolves', async () 
     const result = await buildSite({ outDir, sitemapSeed: null });
     assert.deepEqual(result.problems, []);
     assert.ok(result.pages.length > wikiData().species.length + wikiData().dungeons.length);
+});
+
+test('the evolution line is the game’s: forward through evolutionTargets, back only along an edge the game has', () => {
+    assert.deepEqual(evolutionLine('Charmeleon'), {
+        root: 'Charmander',
+        members: ['Charmander', 'Charmeleon', 'Charizard'],
+        steps: [
+            { from: 'Charmander', to: 'Charmeleon', condition: 'at level 16' },
+            { from: 'Charmeleon', to: 'Charizard', condition: 'at level 36' },
+        ],
+    });
+    assert.deepEqual(evolutionLine('Pikachu')!.members, ['Pichu', 'Pikachu', 'Raichu']);
+    assert.equal(evolutionLine('Eevee')!.steps.length, 8, 'every branch');
+    assert.equal(evolutionLine('Farfetch’d'), null);
+    assert.equal(evolutionLine('Wormadam-Sandy'), null, 'Burmy evolves into the base forme only in the game');
+    assert.equal(requirementText({ to: 'Gallade', toDexNo: 475, method: 'item', item: 'dawn_stone', gender: 'M' }), 'with a Dawn Stone (male only)');
+    assert.equal(requirementText({ to: 'Espeon', toDexNo: 196, method: 'iq', iqReq: 100, needsRibbon: true }), 'at IQ 100 with a Luminous Ribbon');
+});
+
+test('a species page links every member of its line that has a page, and names the rest', () => {
+    const site = createSiteContext(all(), {});
+    const page = pokemon.find(p => p.h1 === 'Charmeleon')!;
+    const doc = parseHtml(renderPage(page, site, { stylesheet: '/s.css' }));
+    const section = doc.querySelector('section[aria-labelledby="evolution"]')!;
+    const links = [...section.querySelectorAll('a')].map(a => a.getAttribute('href'));
+    for (const member of ['charmander', 'charizard']) {
+        if (pokemon.some(p => p.path === `/wiki/pokemon/${member}/`)) assert.ok(links.includes(`/wiki/pokemon/${member}/`), member);
+    }
+    assert.equal(section.querySelector('strong')?.textContent, 'Charmeleon', 'the page itself is not a link');
+    releaseHtml(doc);
 });

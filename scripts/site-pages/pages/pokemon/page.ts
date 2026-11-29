@@ -25,18 +25,34 @@ import {
     WIKI_TITLE_SUFFIX,
     bandName,
     fitDescription,
+    fitTitle,
     floorName,
     listWords,
     percent,
     portraitUrl,
+    speciesPath,
     wikiData,
     type SpeciesFacts,
     type WildRecruit,
 } from '../dungeons/wiki-data.ts';
 import { learnedMoves, moveHref, type Learnset } from '../moves/page.ts';
+import { evolutionLine, type EvolutionLine } from './evolution.ts';
 
-export function speciesTitle(species: SpeciesFacts): string {
-    return `${species.name} – Pokémon${WIKI_TITLE_SUFFIX}`;
+/**
+ * The phrases a player searches a species by (owner 2026-11-29): where to
+ * recruit it, its moves and, when the game has one, its evolution. The
+ * longest that fits the check's title range wins, so a long name keeps the
+ * game's name in its title rather than the third phrase.
+ */
+export function speciesTitle(species: SpeciesFacts, line: EvolutionLine | null = evolutionLine(species.name)): string {
+    const name = species.name;
+    const evolution = line ? ', evolution' : '';
+    return fitTitle([
+        `${name} in PMD Online: where to recruit, moves${evolution}`,
+        `${name} in PMD Online: recruiting, moves${evolution}`,
+        `${name} in PMD Online: recruiting and moves`,
+        `${name} in PMD Online`,
+    ]);
 }
 
 /** `Grass/Poison`, or `Unknown` for a species the dex lacks (none today). */
@@ -230,7 +246,25 @@ ${body}</section>
 `;
 }
 
-function speciesBody(species: SpeciesFacts, learnset: Learnset) {
+/** The family, root first, each linked to its page when it has one, and every step's condition. */
+function evolutionSection(species: SpeciesFacts, line: EvolutionLine | null, site: SiteContext): Html {
+    const name = (member: string): Html | string =>
+        member === species.name ? html`<strong>${member}</strong>` : site.link(speciesPath(member), member);
+    const body = line
+        ? html`<p>The ${line.root} family has ${line.members.length} members. Pokémon evolve at the Luminous Spring in town, never inside a dungeon.</p>
+<ul>
+${line.steps.map(step => html`<li>${name(step.from)} evolves into ${name(step.to)} ${step.condition}.</li>
+`)}</ul>
+`
+        : html`<p>${species.name} does not evolve in PMD Online, and no Pokémon evolves into it.</p>
+`;
+    return html`<section aria-labelledby="evolution">
+<h2 id="evolution">Evolution</h2>
+${body}</section>
+`;
+}
+
+function speciesBody(species: SpeciesFacts, learnset: Learnset, line: EvolutionLine | null) {
     return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
 ${portrait(species)}<table>
 <caption>${species.name} at a glance</caption>
@@ -242,7 +276,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
 </tbody>
 </table>
-${whereSection(species, site)}${recruitSection(species, site)}${movesSection(species, learnset, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
+${whereSection(species, site)}${recruitSection(species, site)}${evolutionSection(species, line, site)}${movesSection(species, learnset, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
 `;
 }
 
@@ -276,6 +310,7 @@ ${species.map(
 export async function pages(): Promise<SitePage[]> {
     const { species } = wikiData();
     const learnsets = await Promise.all(species.map(entry => learnedMoves(entry.name)));
+    const lines = species.map(entry => evolutionLine(entry.name));
     const hub: SitePage = {
         path: POKEMON_PATH,
         title: `Pokémon – where to find them${WIKI_TITLE_SUFFIX}`,
@@ -297,11 +332,11 @@ export async function pages(): Promise<SitePage[]> {
         ...species.map(
             (entry, i): SitePage => ({
                 path: entry.path,
-                title: speciesTitle(entry),
+                title: speciesTitle(entry, lines[i]),
                 description: speciesDescription(entry),
                 h1: entry.name,
                 parent: POKEMON_PATH,
-                body: speciesBody(entry, learnsets[i]),
+                body: speciesBody(entry, learnsets[i], lines[i]),
             }),
         ),
     ];

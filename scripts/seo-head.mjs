@@ -30,8 +30,14 @@ export const SITE_URL = 'https://pmd-online.com/';
 export const SEO_LIMITS = Object.freeze({
     title: Object.freeze({ min: 30, max: 65 }),
     description: Object.freeze({ min: 120, max: 160 }),
-    /** Characters of real text the static block before app-root must carry. */
-    staticText: Object.freeze({ min: 600 }),
+    /**
+     * Characters of real text the static block before app-root must carry:
+     * about 350 words (owner 2026-11-29: 350-500 words of what players search
+     * for, under 3-4 subheadings).
+     */
+    staticText: Object.freeze({ min: 1800 }),
+    /** The static block's h2 sections. */
+    staticSections: Object.freeze({ min: 3, max: 4 }),
 });
 
 /**
@@ -116,6 +122,7 @@ export function readSeoFacts(doc) {
         })),
         staticBlock: !!block,
         staticText,
+        staticSections: block ? Array.from(block.querySelectorAll('h2')).map(h2 => clean(h2.textContent)) : [],
         staticBlockPlacement: placement(),
         staticBlockQuotable: !!block && quotable(block),
         // BOOT_OVERLAY_IDS, repeated: this function may not read outer names.
@@ -187,6 +194,9 @@ export function seoProblems(facts) {
             problems.push(`#${STATIC_BLOCK_ID} carries ${facts.staticText.length} characters of text, fewer than ${SEO_LIMITS.staticText.min}`);
         }
         if (!/not affiliated/i.test(facts.staticText)) problems.push(`#${STATIC_BLOCK_ID} has no "not affiliated" notice`);
+        const sections = facts.staticSections.filter(Boolean).length;
+        const { min, max } = SEO_LIMITS.staticSections;
+        if (sections < min || sections > max) problems.push(`#${STATIC_BLOCK_ID} has ${sections} non-empty <h2> section(s), outside ${min}-${max}`);
     }
     for (const overlay of facts.bootOverlays) {
         if (!overlay.present) problems.push(`no #${overlay.id} in the page`);
