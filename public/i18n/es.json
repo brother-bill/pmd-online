@@ -851,15 +851,17 @@
                     "1": "¡Es el Equipo Alakazam! ¡EL Equipo Alakazam, de rango Oro! No vienen hasta aquí por NADA."
                 },
                 "walk": {
-                    "1": "…Así que este es el pueblo junto al Bosque Diminuto.",
+                    "1": "…Este es el pueblo\ndel Bosque Diminuto.\nHm. Qué modesto.",
                     "2": "¿Nos has arrastrado por toda la región para ver una mazmorra de PRINCIPIANTES?",
                     "3": "Silencio. Escuchad. …No hay pájaros."
                 },
                 "meet": {
-                    "1": "Vosotros. Sois el equipo que acaba de despejar el Bosque Diminuto.",
-                    "2": "Antes de que pusierais un pie en él, ese bosque se había quedado en silencio. Ni cantos de pájaros. Ni viento. Un bosque no se detiene sin más.",
-                    "3": "El bosque recuerda su canción. Buscad tus recuerdos sin separaros; ese silencio se extiende.",
-                    "7": "Hora de irse."
+                    "1": "Eh, vosotros dos.\nEl Bosque Diminuto\nlo despejasteis.",
+                    "2": "El bosque calló\nantes de vuestros pasos.\nNi aves ni viento.",
+                    "3": "Por fin, el bosque\nrecuerda ya su canción.\nY vosotros dos:",
+                    "7": "Ya lo hemos dicho.\nCharizard. Tyranitar.\nBien. Hora de irse.",
+                    "2b": "Un bosque jamás\nse para por sí solo.\nTenedlo en cuenta.",
+                    "3b": "Tras tus recuerdos,\nid juntos. Tal silencio\nsiempre se extiende."
                 },
                 "after": {
                     "1": "…Ni siquiera han firmado el libro de visitas.",
@@ -2443,7 +2445,7 @@
                 "1": "¡Oh, hola! Has encontrado el patio. Nadie encuentra nunca el patio.",
                 "2": "Las mesas son gratis. Las reglas están en los tableros. El que gana se lleva un boleto; el que pierde, la revancha.",
                 "3": "¡Sip, sip! Llevo toda la mañana soltando gumis. Voy ganando. Creo.",
-                "4": "Cuando te canses de perder contra Bidoof, la mesa de ajedrez está aquí. Tómate tu tiempo.",
+                "4": "¿Harto de perder\ncon Bidoof? El ajedrez,\naquí. Sin prisa.",
                 "5": "¿Y si no hay nadie? Siéntate igualmente. Yo juego contigo. SIEMPRE juego contigo."
             },
             "board": {
@@ -5696,9 +5698,9 @@
             },
             "yard": {
                 "chess": {
-                    "1": "Siéntate si vas a jugar. Yo ya he empezado. Empecé cuando entraste.",
-                    "2": "El pájaro de la otra mesa da consejos. En cada jugada. En partidas en las que ni juega.",
-                    "3": "No juego para ganar. Juego para descubrir dónde pierdo. Lleva su tiempo."
+                    "1": "¿Juegas? Siéntate.\nYa comencé. Comencé\ncuando llegaste.",
+                    "2": "El pájaro de al\nlado aconseja. Siempre.\nNo es su partida.",
+                    "3": "No juego a ganar.\nJuego a ver dónde pierdo.\nLleva su tiempo."
                 },
                 "gummi": {
                     "1": "¡Sip, sip! ¿Quieres jugar? ¡Ya he calentado! Creo. ¿Cómo se calienta para esto?",
@@ -8805,6 +8807,16 @@
                         "2": "Los callejones están en la pestaña Historia de la Puerta de la mazmorra. Cuando estemos listos."
                     }
                 }
+            },
+            "alakazam": {
+                "1": "El mar respondió.\nEso no sucedía\nhacía once años.",
+                "5": "(dándole la vuelta a una cuchara, sin alzar la vista)\nHm. Llevo un mapa\ndel silencio que avanza\ndesde hace once años.",
+                "6": "Anoche, un trozo\nfue al revés. Por primera\nvez, que yo sepa.",
+                "8": "Unas alas que,\nsobre el Monte Lejano,\nnadie vio en vida.",
+                "9": "Yo mismo iría.\nPero alguien vigila el mar.\nÉl se marea.",
+                "11": "Id. Mirad por mí.\nVolved y contádmelo.\nFrases completas.",
+                "6b": "…Redibujé una\ncosta. No me gusta, no,\nrehacer costas.",
+                "8b": "Y el Espinazo\ndel Cielo: su clima, un mes\nsin aclararse."
             }
         },
         "act3": {
@@ -8812,6 +8824,44 @@
                 "later": {
                     "2": "Cuando estemos listos, los Escalones están en la pestaña Historia de la Puerta de la mazmorra."
                 }
+            },
+            "refrain": {
+                "1": "(una cuchara gira en el aire a su lado)\nSentaos. Cuatro\nfrases. Quizá cinco. Ya\nlas he contado.",
+                "3": "Un [key]Estribillo[/key]:\n[key]el canto con que un lugar\nrecuerda quién es.[/key]",
+                "5": "Era el mar mismo\nrecordando quién era.\nTu ayuda, dicen.",
+                "6": "Hay dos Guardianes\nque, tras el Espinazo,\ntiran de una hora.",
+                "9": "(desenrollando el mapa; en su borde, una esquina en blanco con un solo signo de interrogación)\nAquí va a parar\nlo que tracé en once años,\na fin de cuentas.",
+                "11": "No he preguntado.\nNada. Ni una pregunta.\nNi una palabra.",
+                "13": "Hm. Van seis frases.\nPido perdón a todos.\nAl este. Informad.",
+                "14": "Bueno. Ya está bien.\nCharizard. Tyranitar.\nVenga. Hora de irse.",
+                "3b": "Y cada Guardián\ntiene el suyo. El de Lugia\nel mar. Lo oísteis.",
+                "6b": "Y en Mediavuelta\nel ferri llega antes de\nhaber zarpado.",
+                "9b": "No fui nunca allí.\nNi una sola vez. Tendré\nque ir. Algún día."
+            },
+            "observatory": {
+                "1": "La última ruta,\nbajo el Glacial Gigante,\nal fin del mapa.",
+                "2": "Alguien tendrá que\nsostener quieto el monte\ny ver su ruta.",
+                "4": "No queda nadie\nmás que sostenga un monte.\nNadie, salvo yo.",
+                "6": "Charizard. Calma.\nGritar no aguanta montes.\nQuerer, tampoco.",
+                "9": "(la cuchara deja de girar)\nHay dos dragones\ncerca que lo discuten\nhace mil años.",
+                "10": "(al equipo)\nId a preguntar.\nQuiero opinión de fuera,\ndicha sin gritos.",
+                "1b": "El monte olvida\nquién es. Ya le robaron\nel Estribillo.",
+                "9b": "Uno: la verdad.\nOtro: lo que tú creas,\neso importa más."
+            },
+            "charizard-goes": {
+                "2": "Lo sé. Lo sé, sí.\nHace tiempo que lo sé.\nHm. Lo sé. Lo sé.",
+                "4": "(una pausa)\n…Gracias por volar\nconmigo cada noche.\nPesado y todo.",
+                "10": "(al equipo)\n…Bien. Amanece.\nYa no hay nada que decir.\nId. Hora de irse."
+            },
+            "map": {
+                "1": "Llegáis tarde. Bien.\nSostengo una montaña.\nPasa el tiempo así.",
+                "2": "(el mapa se desenrolla solo con el viento; la esquina en blanco se llena, línea a línea, con su letra)\nLa ruta. Bajo\nel monte, por el borde\ndel mundo, y abajo.",
+                "3": "Durante once años\ntracé dónde se extiende\nel silencio, y ya.",
+                "5": "Jamás es solo\nuna montaña. En todas\nvive alguien. Siempre.",
+                "6": "(abriendo los ojos; a Tyranitar)\nCucharas: tienda\nazul. No las buenas. Ya\nsabes cuáles. Sí.",
+                "8": "(enrollando el mapa; tendiéndoselo al héroe)\nTómalo. Al volver,\nfrases completas. Sabes\nqué pienso sobre",
+                "2b": "Ahí van todos\nlos trazos que yo tracé\njamás. Cada uno.",
+                "3b": "(un respiro)\nYo debí trazar\nadónde fue. Lo pondré\nen el margen. Ya."
             }
         },
         "keeper": {
@@ -8850,6 +8900,15 @@
                 "forme": {
                     "attack": "(el zumbido baja una octava) Defensa: medida. Ahora quisiera medirlos desde el otro… Cambié de opinión. Forma Ataque. Quietos, por favor.",
                     "speed": "(el zumbido se vuelve fino y rápido) Mucho empuje, pocos datos. Una más… Velocidad. Cambié de opinión otra vez. Intenten seguirme el ritmo; me dicen que aquí eso es de buena educación."
+                }
+            }
+        },
+        "act4": {
+            "three-seats": {
+                "1": "Hm. Le falta algo\nal mapa del gremio. Está\nmuy anticuado.",
+                "5": "Déjalo. Un tiempo,\nque el mapa se equivoque.\nMejor sin trazar.",
+                "pay": {
+                    "1": "…Por lo menos, hm,\nlos papeles siguen bien.\nAlguien pagó, sí."
                 }
             }
         }
