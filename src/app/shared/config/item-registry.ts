@@ -1008,10 +1008,16 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         //
         // Rare on purpose: weight 0.35 puts it in about 1.0% of the green
         // counter's rolls at rank tier 0, rising to 1.3% at the top tier as
-        // the stock grows (60,000 seeded days each; it was 2.9% at weight
-        // 1). A dungeon stall rolls it at `stallWeight` 0.05: 0.12% of stalls
-        // and 0.06% of Ursaring's bazaars (200,000 floor seeds, from 2.3% and
-        // 1.0%). Never more than one pair in a stock (`maxPerStock`).
+        // the stock grows (40,000 seeded days each; it was 2.9% to 3.7% at
+        // weight 1). That is a pair about every 97 days at tier 0, so the
+        // counter first shows one weeks into a save, by which time the
+        // 12 to 16 runs above are the honest count. A dungeon stall rolls it
+        // at `stallWeight` 0.05: 0.12% of stalls and 0.06% of Ursaring's
+        // bazaars (200,000 floor seeds, from 2.3% and 1.1%). Never more
+        // than one pair in a stock (`maxPerStock`): the counter used to roll
+        // 1 to 3 copies of every row, and 2% of days listed two or three.
+        // The Trade Post's Imports stall and the daily board read this
+        // price through pmd-contracts' `market-items.generated.ts`.
         def({ id: 'farsight_specs', name: 'Farsight Specs', article: 'some', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 12000, sellPrice: 1200, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 0.35, stallWeight: 0.05, maxPerStock: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),

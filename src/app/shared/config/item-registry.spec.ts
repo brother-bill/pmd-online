@@ -283,6 +283,50 @@ describe('crafting materials and tools (doc 53 §1)', () => {
  * than at their call sites — which is the point of there being predicates.
  * The minimap and the dungeon camera both hold exactly one reference each.
  */
+describe('Farsight Specs and the one-is-enough held items (owner playtest 2026-11-29)', () => {
+    it('prices Farsight Specs as a long-term goal that never sells back at a profit', () => {
+        const specs = ITEM_REGISTRY['farsight_specs'];
+        expect(specs.buyPrice).toBe(12_000);
+        // About a tenth back: a pair from a stall is a find, not a jackpot.
+        expect(specs.sellPrice).toBeLessThanOrEqual(specs.buyPrice * 0.1);
+        expect(specs.sellPrice).toBeGreaterThan(0);
+        // Dearer than every other held item on the green counter.
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            if (item.category !== 'held' || item.id === 'farsight_specs' || item.shopWeight <= 0) continue;
+            if (item.megaStone) continue;
+            expect(specs.buyPrice, item.id).toBeGreaterThan(item.buyPrice);
+        }
+    });
+
+    it('keeps Farsight Specs rare at the counter and far rarer on a floor', () => {
+        const specs = ITEM_REGISTRY['farsight_specs'];
+        expect(specs.shopWeight).toBeGreaterThan(0);
+        expect(specs.shopWeight).toBeLessThan(1);
+        expect(specs.stallWeight).toBeDefined();
+        expect(specs.stallWeight!).toBeLessThan(specs.shopWeight);
+        expect(specs.floorLoot).toBeUndefined();
+    });
+
+    it('caps every passive held item at one copy per stock', () => {
+        const passive = Object.values(ITEM_REGISTRY).filter(
+            item => item.category === 'held' && item.effect.kind === 'held' && !item.megaStone,
+        );
+        expect(passive.map(item => item.id)).toEqual(
+            expect.arrayContaining(['farsight_specs', 'xray_specs', 'power_band', 'friend_bow', 'joy_ribbon']),
+        );
+        for (const item of passive) expect(item.maxPerStock, item.id).toBe(1);
+    });
+
+    it('gives every cap and every stall weight a sane value', () => {
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            if (item.maxPerStock !== undefined) {
+                expect(Number.isInteger(item.maxPerStock) && item.maxPerStock >= 1, item.id).toBe(true);
+            }
+            if (item.stallWeight !== undefined) expect(item.stallWeight, item.id).toBeGreaterThanOrEqual(0);
+        }
+    });
+});
+
 describe('the Specs (doc 06 §3.7–§3.8)', () => {
     /**
      * `as const` is a compile-time assertion, not `Object.freeze`, so the

@@ -612,3 +612,24 @@ describe('kecleon shop — stock derives from the floor seed (MP, doc 10 §2.1)'
         expect(dungeonShopPlacement(CARPET, 555, 99)).toHaveLength(CARPET.length);
     });
 });
+
+describe('kecleon stall — permanent upgrades are rare on a floor (owner playtest 2026-11-29)', () => {
+    it('rolls Farsight Specs at its stallWeight, far below a stall-weight-less held item', () => {
+        let specs = 0;
+        let xray = 0;
+        let overCap = 0;
+        const seeds = 4_000;
+        for (let s = 0; s < seeds; s++) {
+            for (const ware of dungeonShopStock((s * 2654435761 + 12345) >>> 0, 15)) {
+                if (ware.itemKey === 'farsight_specs') specs++;
+                if (ware.itemKey === 'xray_specs') xray++;
+                if (ware.count > (ITEM_REGISTRY[ware.itemKey].maxPerStock ?? Infinity)) overCap++;
+            }
+        }
+        expect(overCap).toBe(0);
+        // About 2.3% of stalls carry X-Ray Specs; Farsight Specs about 0.1%.
+        expect(xray / seeds).toBeGreaterThan(0.015);
+        expect(specs / seeds).toBeLessThan(0.004);
+        expect(specs).toBeLessThan(xray / 10);
+    });
+});
