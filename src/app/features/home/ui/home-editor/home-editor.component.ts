@@ -1927,11 +1927,17 @@ export class HomeEditorComponent {
         // curtain of the yard's walk back out), so its picture is held until
         // that one has drawn, never the 2D room (owner playtest 2026-11-29).
         // Whichever copy runs first does it; the other finds the view closed.
+        // Only a close the player made (open → closed) is a swap: a view
+        // found up over an editor that never opened is just taken down.
+        let editorWasOpen = untracked(this.store.open);
         effect(() => {
-            if (this.store.open()) return;
+            const open = this.store.open();
+            const closing = editorWasOpen && !open;
+            editorWasOpen = open;
+            if (open) return;
             untracked(() => {
                 if (!this.home3d.isOpen()) return;
-                this.handover.begin();
+                if (closing) this.handover.begin();
                 void this.home3d.close();
             });
         });

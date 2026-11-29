@@ -2255,18 +2255,14 @@ export class TestApiService implements TestApiHookSink {
                 isOpen: () => this.home3dOverlay.isOpen(),
             },
             /**
-             * Phaser's loop, as a 3D view parks it: `running` is false while
-             * it sleeps, and `frame` only counts while it runs — so "awake"
-             * is a frame number that moves, not a flag that says so.
-             */
-            /**
              * Which layer is on screen over the game, read each animation
              * frame by a spec sampling a view swap (decorate-entry's 3D
              * journey): `hold`, a Decorate swap's held 3D picture
              * (`View3dHandoverService`); `curtain`, the loading curtain black
-             * over everything (`coverOpaque`); `2d`, Phaser's canvas shown;
-             * `3d`, a 3D view up with Phaser's canvas hidden; `none`,
-             * neither. A state probe, never a screenshot: the canvas's own
+             * over everything (`coverOpaque`); `black`, Phaser's canvas shown
+             * with its camera faded all the way out (a door's fade, held);
+             * `2d`, Phaser's canvas shown with a picture on it; `3d`, a 3D
+             * view up with Phaser's canvas hidden; `none`, neither. A state probe, never a screenshot: the canvas's own
              * visibility is what the park sets (`hideCanvasUntilFreshFrame`).
              */
             view3dLayers: () => {
@@ -2280,7 +2276,11 @@ export class TestApiService implements TestApiHookSink {
                     editor: this.home3dOverlay.isOpen(),
                 };
                 const threeUp = surfaces.walk || surfaces.camp || surfaces.editor;
-                const layer = hold?.phase === 'holding' ? 'hold' : curtain ? 'curtain' : phaserVisible ? '2d' : threeUp ? '3d' : 'none';
+                const shade = cameraShade(this.scenes.getCurrentScene()?.cameras?.main)?.alpha ?? 0;
+                const layer = hold?.phase === 'holding' ? 'hold'
+                    : curtain ? 'curtain'
+                        : phaserVisible ? (shade >= 0.99 ? 'black' : '2d')
+                            : threeUp ? '3d' : 'none';
                 return {
                     layer,
                     phaserVisible,
@@ -2288,10 +2288,17 @@ export class TestApiService implements TestApiHookSink {
                     holdFrame: !!hold?.frame,
                     holdIndicator: !!hold?.indicator,
                     curtain,
+                    curtainUp: !!this.sceneLoading.curtain(),
+                    shade,
                     ...surfaces,
                     renderer: { room: this.home3dWalk.renderer(), camp: this.campRenderer.renderer() },
                 };
             },
+            /**
+             * Phaser's loop, as a 3D view parks it: `running` is false while
+             * it sleeps, and `frame` only counts while it runs — so "awake"
+             * is a frame number that moves, not a flag that says so.
+             */
             phaserLoop: () => {
                 const loop = (
                     this.scenes.getCurrentScene() as unknown as {

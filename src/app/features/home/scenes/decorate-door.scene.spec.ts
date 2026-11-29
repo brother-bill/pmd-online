@@ -158,8 +158,15 @@ describe('the room opens on the Yard once, after a walk-in', () => {
             sceneService: { setCurrentScene: vi.fn() },
             crashReports: { reportRejection: () => () => undefined },
             editor,
+            handover: { whenIncomingDrawn: vi.fn(async () => undefined) },
+            hold3dReveal: vi.fn(),
             ...over,
-        }) as Record<string, unknown> & { editor: typeof editor; leaveInterior: ReturnType<typeof vi.fn> };
+        }) as Record<string, unknown> & {
+            editor: typeof editor;
+            leaveInterior: ReturnType<typeof vi.fn>;
+            hold3dReveal: ReturnType<typeof vi.fn>;
+            handover: { whenIncomingDrawn: ReturnType<typeof vi.fn> };
+        };
         scene.onInit.call(subject, data);
         return subject;
     }
@@ -213,11 +220,31 @@ describe('the room opens on the Yard once, after a walk-in', () => {
         await opened.editor.openOnYard();
         expect(opened.leaveInterior).not.toHaveBeenCalled();
         const spotless = arrived({ decorate: 'yard', back: { x: 'nowhere' } });
+        const releaseWalk = vi.fn();
+        spotless.releaseWalkForEditor = releaseWalk;
         scene.decorateIfWalkedIn.call(spotless);
-        await vi.waitFor(() => expect(spotless.editor.openOnYard).toHaveBeenCalledOnce());
-        await Promise.resolve();
-        expect(spotless.editor.whenClosed).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(spotless.editor.whenClosed).toHaveBeenCalledOnce());
+        const [then] = spotless.editor.whenClosed.mock.calls[0] as [() => void];
+        then();
         expect(spotless.leaveInterior).not.toHaveBeenCalled();
+        // A player who stays in the house gets the room's walk mode back.
+        expect(releaseWalk).toHaveBeenCalledOnce();
+    });
+
+    it('the arrival\'s curtain lifts onto the editor\'s first 3D frame, never the 2D yard pane while it builds (owner playtest 2026-11-29)', async () => {
+        const subject = arrived({ decorate: 'yard', back });
+        scene.decorateIfWalkedIn.call(subject);
+        expect(subject.hold3dReveal).toHaveBeenCalledOnce();
+        const [until] = subject.hold3dReveal.mock.calls[0] as [Promise<void>];
+        await until;
+        expect(subject.handover.whenIncomingDrawn).toHaveBeenCalledOnce();
+
+        // An editor that did not open lifts the curtain without waiting on a view.
+        const refused = arrived({ decorate: 'yard', back });
+        refused.editor.openOnYard = vi.fn(async () => false);
+        scene.decorateIfWalkedIn.call(refused);
+        await (refused.hold3dReveal.mock.calls[0] as [Promise<void>])[0];
+        expect(refused.handover.whenIncomingDrawn).not.toHaveBeenCalled();
     });
 
     it('nothing walks out of a room already leaving, or a scene that is gone', () => {
