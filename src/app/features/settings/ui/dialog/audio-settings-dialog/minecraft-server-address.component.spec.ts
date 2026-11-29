@@ -8,12 +8,15 @@ import {
     COMMUNITY_LINKS_CONFIG,
     type CommunityLinks,
 } from '../../../../../shared/config/community-links.config';
+import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 import { MinecraftServerAddressComponent } from './minecraft-server-address.component';
 
 /**
  * Settings → Minecraft, the server's address: shown with a Copy button and
  * the edition line, copied in the click, and selected for a manual copy when
- * the clipboard refuses. Nothing at all without an address.
+ * the clipboard refuses. Nothing at all without an address. The address is
+ * the build's until api-time's GET /community-links answers (held unanswered
+ * here unless a test answers it), then api-time's.
  */
 
 type Pack = Record<string, unknown>;
@@ -47,7 +50,19 @@ describe('MinecraftServerAddressComponent', () => {
     const copyButton = (host: HTMLElement) =>
         host.querySelector<HTMLButtonElement>('[data-testid="settings-minecraft-host-copy"]');
 
+    let answer: (res: Response) => void;
+    let fetchSpy: ReturnType<typeof vi.fn>;
+
+    /** The answer reaches the row once the reader's one request settles (the same promise every load returns). */
+    async function settle(): Promise<void> {
+        await TestBed.inject(CommunityLinksService).load();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
     beforeEach(() => {
+        fetchSpy = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+        vi.stubGlobal('fetch', fetchSpy);
         announce = vi.fn(async () => undefined);
         writeText = vi.fn(async () => undefined);
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -55,6 +70,7 @@ describe('MinecraftServerAddressComponent', () => {
 
     afterEach(() => {
         Reflect.deleteProperty(navigator, 'clipboard');
+        vi.unstubAllGlobals();
     });
 
     it('shows the address as selectable, labeled text with a Copy button and the edition', () => {
@@ -110,5 +126,35 @@ describe('MinecraftServerAddressComponent', () => {
         const host = render({ minecraftHost: '' });
         expect(host.textContent?.trim()).toBe('');
         expect(host.querySelector('input, button')).toBeNull();
+    });
+
+    it("shows api-time's address once it answers, and copies that one", async () => {
+        const host = render();
+        expect(field(host)?.value).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
+
+        answer(new Response(JSON.stringify({ minecraftHost: 'play.example.net:25565', discordInvite: null })));
+        await settle();
+        expect(field(host)?.value).toBe('play.example.net:25565');
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+        copyButton(host)?.click();
+        await settle();
+        expect(writeText).toHaveBeenCalledWith('play.example.net:25565');
+    });
+
+    it('hides the address when api-time answers a null one', async () => {
+        const host = render();
+        answer(new Response(JSON.stringify({ minecraftHost: null, discordInvite: COMMUNITY_LINKS_CONFIG.discordInvite })));
+        await settle();
+
+        expect(host.querySelector('input, button')).toBeNull();
+    });
+
+    it("keeps the build's address when api-time fails", async () => {
+        const host = render();
+        answer(new Response('{"message":"down"}', { status: 503 }));
+        await settle();
+
+        expect(field(host)?.value).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
     });
 });
