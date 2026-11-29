@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import SOUTH from '../../../../../public/maps/south.json';
-import { districtFitZoom, installDistrictViewportFit } from './district-plumbing';
+import { districtFitZoom, holdCameraAt, installDistrictViewportFit, refollowWalker } from './district-plumbing';
 import { SOUTH_DESCRIPTOR } from '../../../features/town/scenes/district/landing-stations';
 import { gameWidthForViewport } from '../../components/phaser-game/game-aspect';
 
@@ -85,5 +85,26 @@ describe('districtFitZoom — the South painting covers the camera (#2257)', () 
         }
         release();
         expect(listeners.size).toBe(0);
+    });
+});
+
+describe('refollowWalker: a district re-follow keeps the camera\'s offset (owner playtest 2026-11-29)', () => {
+    it('passes the offset back into startFollow, which would otherwise reset it to 0 and snap', () => {
+        const startFollow = vi.fn();
+        const sprite = { x: 40, y: 60 } as never;
+        // A camp looking down over its water (`camp-residents.ts`).
+        refollowWalker({ startFollow, followOffset: { x: 0, y: -90 } } as never, sprite);
+        expect(startFollow).toHaveBeenCalledExactlyOnceWith(sprite, true, 0.1, 0.1, 0, -90);
+    });
+});
+
+describe('holdCameraAt', () => {
+    it('stops the follow and puts the scroll back where the scene left it', () => {
+        const camera = { stopFollow: vi.fn(), setScroll: vi.fn() };
+        holdCameraAt(camera as never, { x: 300, y: 120 });
+        expect(camera.stopFollow).toHaveBeenCalledOnce();
+        expect(camera.setScroll).toHaveBeenCalledExactlyOnceWith(300, 120);
+        holdCameraAt(camera as never, null);
+        expect(camera.setScroll).toHaveBeenCalledOnce();
     });
 });

@@ -127,11 +127,15 @@ export interface FollowTarget {
 
 /** A camera that can be pointed at a follow target. */
 export interface FollowingCamera extends PixelGridCamera {
+    /** Where the follow holds the target from the view's center (Phaser's `followOffset`). */
+    followOffset?: { x: number; y: number };
     startFollow(
         target: FollowTarget,
         roundPixels?: boolean,
         lerpX?: number,
         lerpY?: number,
+        offsetX?: number,
+        offsetY?: number,
     ): unknown;
 }
 
@@ -222,12 +226,22 @@ export function removeScreenPixelGrid(camera: PixelGridCamera): void {
  * the camera flag — because the dungeon renders 24px art at an integer zoom
  * and wants its scroll on the screen grid; the wrap installed underneath
  * reads that flag.
+ *
+ * The camera's `followOffset` is passed back in as it stands. Phaser's
+ * `startFollow` WRITES the offset (0 when it is left out) and snaps the
+ * scroll to `target - offset` at once, and the dungeon holds its leader
+ * above the HUD's bottom bar with that offset (`hud-bar-framing.ts`). Left
+ * out, every re-arm snapped the camera onto the leader's own center and the
+ * next frame's `frameHudBar` put the offset back for the lerp to slide over:
+ * the jump at the end of every staged tip, floor encounter, boss scene,
+ * leader switch and warp (owner playtest 2026-11-29, `follow-handback.ts`).
  */
 export function followDungeonLeader(
     camera: FollowingCamera,
     target: FollowTarget,
     lerp: number,
 ): void {
-    camera.startFollow(target, true, lerp, lerp);
+    const offset = camera.followOffset;
+    camera.startFollow(target, true, lerp, lerp, offset?.x ?? 0, offset?.y ?? 0);
     installScreenPixelGrid(camera);
 }

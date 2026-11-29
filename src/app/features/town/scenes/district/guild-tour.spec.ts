@@ -206,18 +206,20 @@ function hubStandIn(options: { answer?: string; fail?: boolean; leaveDuringTour?
     const crashReports = fakeCrashReports();
     const marked: string[] = [];
     const tour = tourContext({ answer: options.answer });
+    const camera = sceneCamera();
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         hubVisitId: 0,
         crashReports,
         scene: { isActive: () => true },
         player: { inputLocked: false, sprite: { x: 1, y: 1 } },
-        cameras: { main: { stopFollow: vi.fn() } },
+        cameras: { main: camera },
         storyState: { markBeat: vi.fn(async (beat: string) => void marked.push(beat)), speciesName: (s: string) => s },
         storyDirector: { played: vi.fn(), playedBeat: vi.fn() },
         guildTourContext: () => tour.ctx,
         runStoryScene: vi.fn(async (_script: unknown, _dex: number[], play: () => Promise<unknown>) => {
             if (options.fail) throw new Error('story box gone');
             const result = await play();
+            camera.refollowWalker();
             if (options.leaveDuringTour) scene.hubVisitId++;
             return result;
         }),
@@ -225,12 +227,36 @@ function hubStandIn(options: { answer?: string; fail?: boolean; leaveDuringTour?
         transitionTo: vi.fn(async () => undefined),
         transitionToLazy: vi.fn(async () => undefined),
     });
-    return { scene, crashReports, marked, said: tour.said };
+    return { scene, crashReports, marked, said: tour.said, camera };
+}
+
+/**
+ * The scene camera as the tour leaves it: on what it last showed (the
+ * tour's own pans put it there), until the story scene's end re-follows
+ * the walker, which snaps the scroll onto the walker (`startFollow`).
+ */
+function sceneCamera() {
+    const camera = {
+        scrollX: 300,
+        scrollY: 120,
+        stopFollow: vi.fn(),
+        centerOn: vi.fn(),
+        setScroll: vi.fn((x: number, y: number) => {
+            camera.scrollX = x;
+            camera.scrollY = y;
+            return camera;
+        }),
+        refollowWalker: () => {
+            camera.scrollX = 1;
+            camera.scrollY = 1;
+        },
+    };
+    return camera;
 }
 
 describe('the desk starts the tour (HubWorldScene.startGuildTour)', () => {
     it('Tour: the square leg inside a story scene, then the Guild Grounds carrying the tour, by the north road', async () => {
-        const { scene, marked, said } = hubStandIn({ answer: 'tour' });
+        const { scene, marked, said, camera } = hubStandIn({ answer: 'tour' });
         await call(HubWorldScene.prototype, scene, 'startGuildTour', script());
         // One story scene: the party sees this player in a cutscene, and the cast's faces are warm.
         expect(scene.runStoryScene).toHaveBeenCalledOnce();
@@ -240,6 +266,10 @@ describe('the desk starts the tour (HubWorldScene.startGuildTour)', () => {
         expect(scene.fadeOut).toHaveBeenCalledOnce();
         expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
         expect(scene.transitionToLazy).not.toHaveBeenCalled();
+        // The fade goes down on what the tour last showed, not on the walker
+        // the scene's end had already snapped the camera back to.
+        expect(camera.stopFollow).toHaveBeenCalled();
+        expect({ x: camera.scrollX, y: camera.scrollY }).toEqual({ x: 300, y: 120 });
         // Nothing is recorded at the desk.
         expect(marked).toEqual([]);
         expect(scene.storyDirector.played).not.toHaveBeenCalled();
@@ -278,12 +308,13 @@ function groundsStandIn(options: { remembered?: string[]; colosseum?: boolean; f
     const crashReports = fakeCrashReports();
     const remembered = new Set(options.remembered ?? []);
     const said: string[] = [];
+    const camera = sceneCamera();
     const scene = Object.assign(Object.create(GuildGroundsScene.prototype), {
         debugVisit: 3,
         crashReports,
         scene: { isActive: () => true, key: Scenes.DistrictNorth },
         player: { inputLocked: false },
-        cameras: { main: { stopFollow: vi.fn(), centerOn: vi.fn() } },
+        cameras: { main: camera },
         map: { anchors: new Map([['colosseum', { x: 770, y: 352 }]]) },
         stationAt: (key: string) => (key === 'colosseum' ? null : { x: 10, y: 20 }),
         featureGates: { isRemembered: vi.fn(async (id: string) => remembered.has(id)) },
@@ -299,16 +330,18 @@ function groundsStandIn(options: { remembered?: string[]; colosseum?: boolean; f
         }),
         runStoryScene: vi.fn(async (_script: unknown, _dex: number[], play: () => Promise<unknown>) => {
             if (options.fail) throw new Error('box gone');
-            return play();
+            const result = await play();
+            camera.refollowWalker();
+            return result;
         }),
         transitionToLazy: vi.fn(async () => undefined),
     });
-    return { scene, crashReports, said };
+    return { scene, crashReports, said, camera };
 }
 
 describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour)', () => {
     it("tells each place by its own door's gate, then goes on into the hall with the tour", async () => {
-        const { scene, said } = groundsStandIn({ remembered: ['restaurant'] });
+        const { scene, said, camera } = groundsStandIn({ remembered: ['restaurant'] });
         await call(GuildGroundsScene.prototype, scene, 'continueGuildTour');
         expect(said).toContain('story.act1.guild.tour.grounds.cafe.open');
         expect(said).toContain('story.act1.guild.tour.grounds.dojo.soon');
@@ -322,6 +355,8 @@ describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour
             guildTourHandOffData('hall', Scenes.DistrictNorth),
         );
         expect(scene.storyDirector.played).not.toHaveBeenCalled();
+        // The curtain goes down on the door, where the tour left the camera.
+        expect({ x: camera.scrollX, y: camera.scrollY }).toEqual({ x: 300, y: 120 });
     });
 
     it('says the Colosseum is open only with the dojo open AND the arena launched', async () => {

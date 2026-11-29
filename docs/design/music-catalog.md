@@ -72,6 +72,16 @@ Today: the Landing once A2-0a has played (69) and Whiscash Pond while it is
 up (75). Under any other music (a theme, a cutscene) the loop ducks to
 `BALANCE.ambience.duckLevel` and comes back up when that music ends.
 
+A claim belongs to the scene visit that made it (owner playtest
+2026-11-29): the next scene's `init` lets every claim go, whatever the
+exit, so the loop ebbs and the place's track fades out before the next
+scene asks for its own music. Both layers ride the MUSIC slider: the
+track as every track does, and the loop at `MUSIC_BASE_VOLUME` × its row's
+`level` (at most 1) × master × music. The loops are mastered well under
+the library (the sea -25.3 LUFS, the lake -27.4, against their tracks'
+-13.9 and -19.2), which is what keeps them under the music. There is no
+Ambience slider.
+
 ## How to pick a song
 
 - A scene asks `pickTrack(use, { avoid, seed })`. **Never hard-code a library

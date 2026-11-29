@@ -15,6 +15,7 @@ import {
     DISTRICT_DEPTHS,
     DISTRICT_LIGHTING_DEPTHS,
     WALKER_FEET_DY,
+    holdCameraAt,
     sortMonByFeet,
 } from '../../../../core/scenes/district-kit/district-plumbing';
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
@@ -92,7 +93,7 @@ import {
 } from './act2-square-cutscenes';
 import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
-import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
+import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -1298,6 +1299,9 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
         let next: 'grounds' | 'hall' | undefined;
+        // Where the tour left the camera: the scene's end re-follows the
+        // walker, and that follow snaps the scroll onto the walker at once.
+        let left: { x: number; y: number } | null = null;
         try {
             next = await this.runStoryScene(
                 script,
@@ -1305,12 +1309,11 @@ export class HubWorldScene extends DistrictScene {
                 async () => {
                     const ctx = this.guildTourContext(script);
                     await playDeskNews(ctx);
-                    if ((await askGuildTour(ctx)) === 'skip') {
-                        await playTourSkip(ctx);
-                        return 'hall' as const;
-                    }
-                    await playSquareTour(ctx);
-                    return 'grounds' as const;
+                    const skip = (await askGuildTour(ctx)) === 'skip';
+                    if (skip) await playTourSkip(ctx);
+                    else await playSquareTour(ctx);
+                    left = { x: this.cameras.main.scrollX, y: this.cameras.main.scrollY };
+                    return skip ? ('hall' as const) : ('grounds' as const);
                 },
             );
         } catch (error) {
@@ -1318,8 +1321,9 @@ export class HubWorldScene extends DistrictScene {
             next = 'hall';
         }
         if (!next || !alive()) return;
-        // The camera stays where the tour left it rather than drifting back to the walker under the fade.
-        this.cameras.main.stopFollow();
+        // The camera stays where the tour left it rather than jumping back to
+        // the walker under the fade (the scene's end re-followed the walker).
+        holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
             // Straight into the hall, by the door's curtain, as if up the north road and in.
@@ -3249,7 +3253,7 @@ export class HubWorldScene extends DistrictScene {
                         if (!alive()) return null;
                         this.twoWeathersSaid = weather;
                         await this.refreshSquareWeather();
-                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS, twoWeathersAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }

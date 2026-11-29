@@ -164,6 +164,14 @@ export interface StagingHost {
     /** Hand the camera back to the scene's framing (`endStaging`, after a `{ pan }`). */
     reframe(): void;
     /**
+     * Where the scene's framing will hold the view's center once `reframe`
+     * runs (a live floor's follow on the leader, `followRestCenter`), or
+     * null. Given, `returnFromStaging` eases there before it reframes, so
+     * the follow takes over without a jump. Absent (the boss floor, whose
+     * `reframe` eases on its own): the block's end only reframes.
+     */
+    followCenter?(): { x: number; y: number } | null;
+    /**
      * Play a `{ rings }` look centered on `at` (a body's feet, world px),
      * resolving when it is over. Absent: the host cannot draw one, and the
      * direction is skipped.
@@ -263,6 +271,23 @@ export function endStaging(host: StagingHost, state: StagingState): void {
     if (!state.panned) return;
     state.panned = false;
     host.reframe();
+}
+
+/**
+ * A block's end that played out: after a `{ pan }`, ease the camera onto
+ * where the scene's framing will hold it (`StagingHost.followCenter`),
+ * bounded, and only then reframe, so the re-armed follow does not move it
+ * (owner playtest 2026-11-29, `follow-handback.ts`). Under Reduce motion,
+ * or on a host with no follow point, it reframes at once, as `endStaging`.
+ * A block that ended early still ends through `endStaging` in its
+ * `finally`, which is a no-op once this has run. Stops before the reframe
+ * once `live` goes false: that camera is no longer this block's.
+ */
+export async function returnFromStaging(host: StagingHost, state: StagingState, live: () => boolean = () => true): Promise<void> {
+    if (!state.panned) return;
+    const back = host.reducedMotion() ? null : host.followCenter?.() ?? null;
+    if (back) await bounded(host.director.panTo(back, BALANCE.keeperDirections.panMs));
+    if (live()) endStaging(host, state);
 }
 
 /** Which way an actor was last turned: a cutscene actor's driver keeps none it can be asked for. */
@@ -416,6 +441,8 @@ export interface FloorStage {
     reducedMotion(): boolean;
     /** The floor's own framing back: the camera follows the leader again. */
     reframe(): void;
+    /** Where that follow holds the view's center on the leader (`StagingHost.followCenter`), or null. */
+    followCenter?(): { x: number; y: number } | null;
     /** One sound (`{ sfx }`, any `sound/battle` key). */
     sfx(key: string): void;
 }
@@ -457,6 +484,7 @@ export function floorStagingHost(stage: FloorStage, keeper: FloorKeeper): Stagin
         reducedMotion: () => stage.reducedMotion(),
         mayWalk: floorMayWalk(keeper),
         reframe: () => stage.reframe(),
+        followCenter: () => stage.followCenter?.() ?? null,
     };
 }
 

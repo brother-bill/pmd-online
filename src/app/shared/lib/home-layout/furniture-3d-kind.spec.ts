@@ -4,6 +4,7 @@ import type { FurnitureLayer } from '../../config/furniture-registry';
 import OBJECTS_MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { artSize, feetOffset } from '../home-draw/furniture-draw';
 import { furniture3dKind, turnaroundFrame } from './furniture-3d-kind';
+import { turnClockwise } from './facing';
 import type { Furniture3dRow } from './furniture-3d-kind';
 
 /**
@@ -15,7 +16,7 @@ import type { Furniture3dRow } from './furniture-3d-kind';
  * also carries the art that kind is cut from.
  */
 
-const TURNAROUND = { sheet: 'Driftwood_Table.Turnaround', art: { w: 32, h: 32 } };
+const TURNAROUND = { sheet: 'Driftwood_Table.Turnaround', art: { w: 32, h: 32 }, frames: ['S', 'W', 'N', 'E'] } as const;
 
 function row(layer: FurnitureLayer, extra: Partial<Furniture3dRow> = {}): Furniture3dRow {
     return { layer, ...extra };
@@ -121,9 +122,13 @@ describe('the registry, by 3D kind (doc 58 §2.4)', () => {
             frames_per_row: frames, rows: 1, frame_width: canvas, frame_height: canvas,
             width: frames * canvas, height: canvas,
         });
-        expect(([0, 1, 2, 3] as const).map(rot => turnaroundFrame(frames, rot))).toEqual(
-            [0, 1, 2, 3].map(rot => ({ frame: frames === 2 ? rot % 2 : rot, flipX: frames === 2 && rot >= 2 })),
-        );
+        // One declared way a frame, and the frame each rotation draws faces where the model does.
+        expect(def.turnaround?.frames).toHaveLength(frames);
+        for (const rot of [0, 1, 2, 3] as const) {
+            const view = turnaroundFrame(def.turnaround!.frames, rot, def.facing);
+            const want = turnClockwise(def.facing ?? 'S', rot);
+            if (!view.flipX) expect(def.turnaround!.frames[view.frame], `${id} rot ${rot}`).toBe(want);
+        }
     });
 
     it('turns a piece only with a sheet the CDN lists, drawn at a real size', () => {
@@ -142,19 +147,30 @@ describe('the registry, by 3D kind (doc 58 §2.4)', () => {
     });
 });
 
-describe('turnaround cardinal frames (doc 58 §2.5)', () => {
+describe('turnaround cardinal frames (doc 58 §2.5, facing audit 2026-11-29)', () => {
     const rotations = [0, 1, 2, 3] as const;
     it.each([
-        [8, [0, 2, 4, 6], [false, false, false, false]],
-        [4, [0, 1, 2, 3], [false, false, false, false]],
-        [2, [0, 1, 0, 1], [false, false, true, true]],
-    ] as const)('picks S/E/N/W from %s frames, mirroring only the missing views', (frames, indices, flips) => {
-        expect(rotations.map(rot => turnaroundFrame(frames, rot))).toEqual(
-            indices.map((frame, i) => ({ frame, flipX: flips[i] })),
-        );
+        [['S', null, 'W', null, 'N', null, 'E', null], 'S', [0, 2, 4, 6], [false, false, false, false]],
+        [['S', 'W', 'N', 'E'], 'S', [0, 1, 2, 3], [false, false, false, false]],
+        [['S', 'E', 'N', 'W'], 'S', [0, 3, 2, 1], [false, false, false, false]],
+        [['W', 'N', 'E', 'S'], 'S', [3, 0, 1, 2], [false, false, false, false]],
+        [['S', 'E', 'N', 'W'], 'W', [3, 2, 1, 0], [false, false, false, false]],
+        [['S', 'W'], 'S', [0, 1, 0, 1], [false, false, true, true]],
+    ] as const)('draws from %j, rot-0 way %s, the frame facing where the model faces', (frames, facing, indices, flips) => {
+        expect(rotations.map(rot => {
+            const { frame, flipX } = turnaroundFrame(frames, rot, facing);
+            return { frame, flipX };
+        })).toEqual(indices.map((frame, i) => ({ frame, flipX: flips[i] })));
+    });
+    it('says what a stand-in shows: a mirrored side view is that side, the front standing in for the back is the front', () => {
+        expect(turnaroundFrame(['S', 'W'], 3)).toEqual({ frame: 1, flipX: true, shows: 'E' });
+        expect(turnaroundFrame(['S', 'W'], 2)).toEqual({ frame: 0, flipX: true, shows: 'S' });
     });
     it('refuses a strip that is not a supported turnaround', () => {
-        expect(() => turnaroundFrame(3, 0)).toThrow('Unsupported turnaround strip');
+        expect(() => turnaroundFrame(['S', 'W', 'N'], 0)).toThrow('Unsupported turnaround strip');
+    });
+    it('refuses a strip with no view for a wanted way and no stand-in for it', () => {
+        expect(() => turnaroundFrame(['W', 'E'], 0)).toThrow('no view for S');
     });
     it('makes the Driftwood pilot a turnaround while preserving the local box comparison', () => {
         const def = FURNITURE_REGISTRY['driftwood_table'];

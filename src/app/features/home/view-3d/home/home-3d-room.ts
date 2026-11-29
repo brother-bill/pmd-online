@@ -293,9 +293,7 @@ export function home3dPieceMesh(
 ): THREE.Mesh {
     if (piece.kind === 'turnaround' && art) {
         try {
-            const selected = home3dTurnaroundArt(art, piece.rot);
-            art = selected.art;
-            piece = { ...piece, flipX: selected.flipX };
+            art = home3dTurnaroundArt(art, piece.frame);
         } catch {
             art = null;
         }

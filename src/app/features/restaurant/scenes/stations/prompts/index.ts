@@ -15,6 +15,7 @@ import { CAFE_SURFACE_LIFT } from '../../../config/restaurant/cafe-furniture';
 import { DONENESS_LOOKS } from '../../../config/restaurant/doneness-look';
 import { makeWorldTextReadable, readableGrowth } from '../../../../../shared/lib/canvas-text/screen-text-size';
 import { foodTexture } from '../food-art';
+import { BUBBLE_CORNER, BUBBLE_TAIL, bubbleOutline, paintBubbleOutline } from '../../../../../shared/lib/bubble/bubble-outline';
 import { DIAL, donenessGauge, layoutGauges } from './doneness-gauge';
 import type { DonenessGauge, GaugeSpot } from './doneness-gauge';
 import { ingredientName } from '../../../../../shared/config/cafe/recipes.config';
@@ -83,14 +84,14 @@ const CHIP_ICON = 9;
 /** Inner padding of a chip, world px, inside its 2 px frame. */
 const CHIP_PAD_X = 1.5;
 const CHIP_PAD_Y = 0.5;
-/** The chip's frame: 1 px ink, then 1 px honey oak (green while on an ordered band). */
+/** The chip's frame: 1 px ink, then 1 px honey oak (green while on an ordered band): two outline rings. */
 const CHIP_FRAME = 2;
 /** Clear world px between two chips side by side. */
 const CHIP_GAP = 1;
-/** World px between the dials' tops and the chips' bottoms: where the tails run. */
-const CHIP_DROP = 4;
-/** Half a tail's base, world px. */
-const TAIL_HALF = 2.5;
+/** World px between the dials' tops and the chips' bottoms: where the tails run (the outline's tail height). */
+const CHIP_DROP = BUBBLE_TAIL.height;
+/** Half a tail's base, world px: the one bubble tail's. */
+const TAIL_HALF = BUBBLE_TAIL.halfWidth;
 
 const COLOURS = {
     track: 0x000000,
@@ -281,7 +282,9 @@ export class StationPrompts {
                 gap: CHIP_GAP,
                 drop: CHIP_DROP,
                 tailHalf: TAIL_HALF,
-                tailInset: CHIP_FRAME,
+                // The base keeps clear of the box's cut corners, so the border
+                // turns down into both walls.
+                tailInset: BUBBLE_CORNER,
                 bounds: { left: 0, right: this.ctx.grid.w * PX },
             },
         );
@@ -296,17 +299,31 @@ export class StationPrompts {
         }
     }
 
-    /** One chip: the frame and its tail down to its own dial, the picture, the word. */
+    /**
+     * One chip: the frame and its tail down to its own dial, the picture, the
+     * word. The frame is the game's one bubble outline (`bubble-outline.ts`)
+     * in two rings, ink then the gauge's color, so the rim runs down the tail
+     * with no line across its top (owner playtest 2026-11-29). On whole world
+     * px: the outline is a pixel silhouette.
+     */
     private drawChip(spot: GaugeSpot, gauge: DonenessGauge, chip: ChipObjects, icon: number, glance: boolean): void {
-        const f = this.chipFrames;
-        const { left, top } = spot.chip;
-        const width = spot.chip.right - left;
-        const height = spot.chip.bottom - top;
         const { tail } = spot;
-        f.fillStyle(COLOURS.ink, 1).fillRect(left, top, width, height);
-        f.fillTriangle(tail.left, tail.y - 0.5, tail.right, tail.y - 0.5, tail.tipX, tail.tipY);
-        f.fillStyle(this.chipBorder(gauge), 1).fillRect(left + 1, top + 1, width - 2, height - 2);
-        f.fillStyle(COLOURS.cream, 1).fillRect(left + CHIP_FRAME, top + CHIP_FRAME, width - 2 * CHIP_FRAME, height - 2 * CHIP_FRAME);
+        const tipX = Math.round(tail.tipX);
+        const tipY = Math.round(tail.tipY);
+        const left = Math.round(spot.chip.left);
+        const width = Math.max(1, Math.round(spot.chip.right) - left);
+        const bottom = tipY - CHIP_DROP;
+        const top = Math.min(bottom - 1, Math.round(spot.chip.top));
+        const height = bottom - top;
+        const outline = bubbleOutline({
+            width,
+            height,
+            offset: left - tipX,
+            lean: Math.round((tail.left + tail.right) / 2) - tipX,
+            tailHeight: CHIP_DROP,
+            rings: CHIP_FRAME,
+        });
+        paintBubbleOutline(this.chipFrames, outline, [COLOURS.ink, this.chipBorder(gauge), COLOURS.cream], 1, tipX, tipY);
         const midY = top + height / 2;
         const iconX = left + CHIP_FRAME + CHIP_PAD_X + icon / 2;
         const art = foodTexture(this.ctx.scene, gauge.dish, gauge.band);

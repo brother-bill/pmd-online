@@ -187,7 +187,9 @@ describe('FURNITURE_3D_FIT_ROWS', () => {
     });
 
     it('turns the room\'s +x Tripo pieces to face the room, and stands the fence at its own size', () => {
-        for (const id of ['bed', 'table', 'chair_wood', 'lamp', 'bookshelf']) expect(furniture3dFitRow(id).yaw, id).toBe(-Math.PI / 2);
+        for (const id of ['bed', 'chair_wood', 'lamp', 'bookshelf']) expect(furniture3dFitRow(id).yaw, id).toBe(-Math.PI / 2);
+        // The table was generated facing +Z: unturned, its planks run across the room as its 2D top's do (facing audit, 2026-11-29).
+        expect(furniture3dFitRow('table').yaw).toBeUndefined();
         expect(furniture3dFitRow('fence').ownSize).toBe(true);
         expect(furniture3dFitRow('bench')).toEqual({});
     });

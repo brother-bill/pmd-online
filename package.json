@@ -66,6 +66,7 @@
         "test:lint-rules": "node --test eslint-rules/*.test.mjs",
         "measure:flower-models": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-flower-models.ts",
         "audit:furniture-fit": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-fit.ts",
+        "audit:furniture-facing": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-facing.ts",
         "measure:furniture-models": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-furniture-models.ts",
         "measure:camp-models": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/measure-camp-models.ts",
         "audit:model-scale": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-model-scale.ts",

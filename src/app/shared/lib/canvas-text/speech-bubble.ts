@@ -9,6 +9,7 @@ import {
     worldTextRaster,
 } from './canvas-text';
 import type { WorldTextRaster } from './canvas-text';
+import { BUBBLE_TAIL, LIGHT_BUBBLE_COLORS, bubbleOutline, evenCeil, paintBubbleOutline } from '../bubble/bubble-outline';
 import { renderScaleOf } from './device-pixel-canvas';
 import { claimHudClearance } from './hud-clearance';
 import { inkCentredTop, textInkRows } from './ink-bounds';
@@ -283,66 +284,55 @@ export interface SpeechBubble {
 /** All whole world pixels — see (2) in the header. */
 const PADDING_X = 4;
 const PADDING_Y = 3;
-const TAIL_HEIGHT = 4;
-const TAIL_HALF_WIDTH = 3;
+const TAIL_HEIGHT = BUBBLE_TAIL.height;
+const TAIL_HALF_WIDTH = BUBBLE_TAIL.halfWidth;
 const DEFAULT_MAX_WIDTH_PX = 110;
 
 /**
- * One pixel silhouette, including the tail. Its four-neighbour interior is
- * the fill; everything else is ink. Integer rectangles avoid anti-aliased
- * curves and independently rounded fill/stroke paths leaking pale corners.
- *
- * **The mouth (owner 2026-11-21: "the edge of the top arrow line is
- * appearing and the arrow doesn't flow with the container").** The plain
- * four-neighbour rule opened the box's bottom row as wide as the tail's
- * top row, so the tail's first two wall pixels sat INSIDE the opening, under
- * fill, one row below the border's cut ends. They read as the two ends of a
- * line across the top of the arrow, and the walls met the border only at a
- * corner. The opening is therefore the tail's own fill (`mouth` below): the
- * border runs on to the pixel above each wall and turns straight down into
- * it, so outline and fill both go from the box into the tail with no seam.
+ * The frame: box and tail as one silhouette, from the game's one bubble
+ * outline (`bubble-outline.ts`, which also carries the mouth rule of owner
+ * 2026-11-21: "the edge of the top arrow line is appearing and the arrow
+ * doesn't flow with the container"). Every argument is in frame px; one frame
+ * px is `unit` world px (8). The box slides by `shift`, the tail does not (9).
  */
 function drawBubbleSilhouette(
     graphics: Phaser.GameObjects.Graphics,
     width: number,
     height: number,
-    top: number,
     unit = 1,
     shift = 0,
 ): void {
-    // Every argument and row below is in frame px; one frame px is `unit`
-    // world px (8). The box slides by `shift`, the tail does not (9).
-    const rows: { left: number; right: number }[] = [];
-    for (let y = 0; y < height; y++) {
-        const edge = Math.min(y, height - 1 - y);
-        const inset = Math.max(0, 2 - edge);
-        rows.push({ left: shift - width / 2 + inset, right: shift + width / 2 - inset });
-    }
-    for (let y = 0; y < TAIL_HEIGHT; y++) {
-        const half = Math.max(1, TAIL_HALF_WIDTH - y);
-        rows.push({ left: -half, right: half });
-    }
-    for (const [y, row] of rows.entries()) {
-        graphics.fillStyle(0x1d1f3e, 1);
-        graphics.fillRect(row.left * unit, (top + y) * unit, (row.right - row.left) * unit, unit);
-        const above = rows[y - 1];
-        const below = rows[y + 1];
-        if (!above || !below) continue;
-        // The box's bottom row opens only over the tail's fill (the mouth).
-        const mouth = y === height - 1 ? 1 : 0;
-        const left = Math.max(row.left + 1, above.left, below.left + mouth);
-        const right = Math.min(row.right - 1, above.right, below.right - mouth);
-        if (right > left) {
-            graphics.fillStyle(0xfffbef, 1);
-            graphics.fillRect(left * unit, (top + y) * unit, (right - left) * unit, unit);
-        }
-    }
+    const outline = bubbleOutline({ width, height, offset: shift - width / 2 });
+    paintBubbleOutline(graphics, outline, LIGHT_BUBBLE_COLORS, unit);
 }
 
-/** Next even integer at or above `value` — keeps `-boxW / 2` whole. */
-function evenCeil(value: number): number {
-    const whole = Math.ceil(value);
-    return whole % 2 === 0 ? whole : whole + 1;
+/**
+ * Only the tail of that outline, and the box's bottom row over it (the
+ * mouth): what an art frame, which has no tail of its own, lacks.
+ */
+function drawBubbleTail(
+    graphics: Phaser.GameObjects.Graphics,
+    width: number,
+    height: number,
+    unit: number,
+    shift: number,
+): void {
+    const outline = bubbleOutline({ width, height, offset: shift - width / 2 });
+    const reach = TAIL_HALF_WIDTH + 1;
+    const tail = {
+        ...outline,
+        regions: outline.regions.map(rects =>
+            rects
+                .filter(r => r.y >= -TAIL_HEIGHT - 1)
+                .map(r => {
+                    const left = Math.max(r.x, -reach);
+                    const right = Math.min(r.x + r.w, reach);
+                    return { ...r, x: left, w: right - left };
+                })
+                .filter(r => r.w > 0),
+        ),
+    };
+    paintBubbleOutline(graphics, tail, LIGHT_BUBBLE_COLORS, unit);
 }
 
 /** The camera facts a bubble re-reads every time it is positioned. */
@@ -485,8 +475,8 @@ export function createSpeechBubble(
 
         graphics.clear?.();
         // Opaque — see the header.
-        graphics.fillStyle(0xfffbef, 1);
-        graphics.lineStyle(unit, 0x1d1f3e, 1);
+        graphics.fillStyle(LIGHT_BUBBLE_COLORS[1], 1);
+        graphics.lineStyle(unit, LIGHT_BUBBLE_COLORS[0], 1);
         if (useFrame) {
             frameObject = sizeNineSliceFrame(
                 scene,
@@ -499,16 +489,12 @@ export function createSpeechBubble(
             );
         }
         if (!frameObject) {
-            drawBubbleSilhouette(graphics, boxWUnits, boxHUnits, boxTop, unit, shiftUnits);
+            drawBubbleSilhouette(graphics, boxWUnits, boxHUnits, unit, shiftUnits);
         } else {
-            // The optional art frame has no tail. Cover its bottom stroke at
-            // the opening before drawing the two exposed tail edges.
-            const tailW = TAIL_HALF_WIDTH * unit;
-            const tailH = TAIL_HEIGHT * unit;
-            graphics.fillRect(-tailW + unit, -tailH - unit, tailW * 2 - 2 * unit, 2 * unit);
-            graphics.fillTriangle(-tailW, -tailH, tailW, -tailH, 0, 0);
-            graphics.lineBetween(-tailW, -tailH, 0, 0);
-            graphics.lineBetween(tailW, -tailH, 0, 0);
+            // The optional art frame has no tail: the same outline's tail
+            // and the mouth over it, so the frame's bottom stroke opens
+            // into the tail exactly as the drawn frame does.
+            drawBubbleTail(graphics, boxWUnits, boxHUnits, unit, shiftUnits);
         }
         if (icon) {
             icon.setPosition(shiftUnits * unit, -(TAIL_HEIGHT + PADDING_Y) * unit);

@@ -5,6 +5,7 @@ import { BALANCE } from './balance.config';
 import type { RoomEffects } from './room-effects.config';
 import type { CraftStationId } from './craft-recipes.config';
 import type { IndefiniteArticle } from '../lib/items/indefinite-item';
+import type { Compass } from '../lib/home-layout/facing';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -240,8 +241,24 @@ export interface FurnitureDef extends ObjectConfig {
      * (so it stands on its footprint at the 2D piece's size) and `feet` that
      * sheet's own drop. The 2D room keeps the front-on art at rot 0,
      * and draws this sheet's turned views at rot 1–3.
+     *
+     * `frames` is the way the piece faces in each of the strip's frames, in
+     * strip order (`facing.ts`; null for a diagonal no rotation draws), read
+     * off the sheet by eye: the generated strips do not share one order, and
+     * the manifest's "south,east,north,west" note is wrong for half of them
+     * (2026-11-29). `turnaroundFrame` draws the frame facing where the 3D
+     * model faces at each rotation, and `furniture-facing.spec.ts` holds the
+     * two views to one way.
      */
-    turnaround?: { sheet: string; art: { w: number; h: number }; feet?: number };
+    turnaround?: { sheet: string; art: { w: number; h: number }; feet?: number; frames: readonly (Compass | null)[] };
+    /**
+     * The way the rot-0 picture faces (`facing.ts`), when it is not front-on:
+     * a side-on rocking horse whose head points left is `'W'`. Absent: `'S'`,
+     * toward the camera. Each quarter-turn turns it clockwise, as the 3D
+     * model turns, and a turnaround draws the frame facing that way.
+     * Read off the picture by eye (2026-11-29 audit), never derived.
+     */
+    facing?: Exclude<Compass, 'S'>;
     layer: FurnitureLayer;
     /** How many distinct orientations exist: 1, 2 (h/v) or 4. */
     rotations: 1 | 2 | 4;
@@ -1290,7 +1307,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
     prop('stump_table', 'Stump_Table.None', {
-        turnaround: { sheet: 'Turn2_stump_table', art: { w: 85.5, h: 85.5 } },
+        // Round: its two views read the same either way, so `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn2_stump_table', art: { w: 85.5, h: 85.5 }, frames: ['S', 'W'] },
         footprint: { w: 3, h: 3 },
         layer: 'object',
         rotations: 1,
@@ -1304,7 +1322,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Rock_Brown.None',
     }),
     prop('stump_table_indoors', 'Stump_Table_Indoors.None', {
-        turnaround: { sheet: 'Turn2_stump_table_indoors', art: { w: 75.5, h: 75.5 } },
+        // Round: its two views read the same either way, so `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn2_stump_table_indoors', art: { w: 75.5, h: 75.5 }, frames: ['S', 'W'] },
         footprint: { w: 3, h: 3 },
         layer: 'object',
         rotations: 1,
@@ -1685,7 +1704,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         floorTop: { x: 6, y: 24, w: 36, h: 12 },
         // S opaque box: x=12..55, y=14..67 on a 68px canvas.
         // Fit its 44px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bed', art: { w: 49.5, h: 49.5 } },
+        turnaround: { sheet: 'Turn4_bed', art: { w: 49.5, h: 49.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 36 },
         footprint: { w: 2, h: 3 },
         layer: 'object',
@@ -1713,7 +1732,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('chair_wood', 'Chair_Wood.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_chair_wood_oct8', art: { w: 36, h: 36 } },
+        turnaround: { sheet: 'Turn4_chair_wood_oct8', art: { w: 36, h: 36 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 24 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -1728,7 +1747,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('chair_soft', 'Chair_Soft.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_chair_soft_oct8', art: { w: 23.5, h: 23.5 } },
+        turnaround: { sheet: 'Turn4_chair_soft_oct8', art: { w: 23.5, h: 23.5 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -1945,7 +1964,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bench', 'Bench_Wood.None', {
         // S opaque box: x=9..58, y=31..67 on a 68px canvas.
         // Fit its 50px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bench', art: { w: 43.5, h: 43.5 } },
+        turnaround: { sheet: 'Turn4_bench', art: { w: 43.5, h: 43.5 }, frames: ['S', 'W', 'N', 'E'] },
         footprint: { w: 2, h: 1 },
         layer: 'object',
         rotations: 4,
@@ -1959,6 +1978,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
     prop('mailbox', 'Mailbox_Wood_Front.None', {
+        // Side-on, its door to the left, as its model's.
+        facing: 'W',
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -2157,7 +2178,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('driftwood_table', 'Table_Driftwood_Deep.None', {
         // Selected S opaque box: x=10..57, y=28..67 on a 68px canvas.
         // Fit its 48px visible width to 32 display px, rounded to half px.
-        turnaround: { sheet: 'Turn4_driftwood_table_V2', art: { w: 45.5, h: 45.5 } },
+        // Front and back alike, ends alike: `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn4_driftwood_table_V2', art: { w: 45.5, h: 45.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 34 },
         footprint: { w: 2, h: 2 },
         boxTop: 24.5,
@@ -2264,7 +2286,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bathtub', 'Bathtub_Front.None', {
         // S opaque box: x=6..61, y=32..67 on a 68px canvas.
         // Fit its 56px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bathtub', art: { w: 39, h: 39 } },
+        turnaround: { sheet: 'Turn4_bathtub', art: { w: 39, h: 39 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 18 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -2280,7 +2302,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bed_double', 'Bed_Double_Front.None', {
         // S opaque box: x=12..54, y=5..67 on a 68px canvas.
         // Fit its 43px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bed_double', art: { w: 50.5, h: 50.5 } },
+        turnaround: { sheet: 'Turn4_bed_double', art: { w: 50.5, h: 50.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 45 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
@@ -2310,7 +2332,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bunk_bed', 'Bunk_Bed_Front.None', {
         // S opaque box: x=13..53, y=19..67 on a 68px canvas.
         // Fit its 41px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bunk_bed', art: { w: 53, h: 53 } },
+        turnaround: { sheet: 'Turn4_bunk_bed', art: { w: 53, h: 53 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 32, h: 33 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
@@ -2412,7 +2434,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('hammock', 'Hammock.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn2_hammock_oct8', art: { w: 42.5, h: 42.5 } },
+        // Its two ends are alike: `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn2_hammock_oct8', art: { w: 42.5, h: 42.5 }, frames: ['S', 'W'] },
         art: { w: 32, h: 26 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -2457,7 +2480,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('kotatsu', 'Kotatsu.None', {
         // Grounded S/E repair; N/W use the existing mirrored turnaround handling.
         // Keep the accepted 42.5px draw geometry and saved 2x1 footprint.
-        turnaround: { sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 } },
+        // Its sides are alike: `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 }, frames: ['S', 'W'] },
         art: { w: 32, h: 20 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -2515,7 +2539,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('sofa_cozy', 'Sofa_Cozy_Front.None', {
         // S opaque box: x=6..60, y=33..67 on a 68px canvas.
         // Fit its 55px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_sofa_cozy', art: { w: 39.5, h: 39.5 } },
+        turnaround: { sheet: 'Turn4_sofa_cozy', art: { w: 39.5, h: 39.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 16 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -2963,7 +2987,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // extras
     prop('extra_armchair_leather', 'Extra_Armchair_Leather.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_extra_armchair_leather_oct8', art: { w: 27, h: 27 } },
+        turnaround: { sheet: 'Turn4_extra_armchair_leather_oct8', art: { w: 27, h: 27 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3315,6 +3339,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Seed_Yellow.None',
     }),
     prop('garden_wheelbarrow', 'Garden_Wheelbarrow_Front.None', {
+        // Side-on, its wheel to the left, as its model's.
+        facing: 'W',
         art: { w: 20, h: 19 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3341,6 +3367,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Band_Tan.None',
     }),
     prop('music_gramophone', 'Music_Gramophone.None', {
+        // Its horn opens to the left, as its model's.
+        facing: 'W',
         art: { w: 16, h: 20 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3685,8 +3713,11 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Gummi_Gold.None',
     }),
     prop('toys_rocking_horse', 'Toys_Rocking_Horse.None', {
+        // Side-on, head to the left, as its model's.
+        facing: 'W',
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_toys_rocking_horse_oct8', art: { w: 31, h: 31 } },
+        // Frame 0 is head-on; the rot-0 picture is side-on, head left (`facing: 'W'`).
+        turnaround: { sheet: 'Turn4_toys_rocking_horse_oct8', art: { w: 31, h: 31 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3874,6 +3905,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     // doc 53 crafted pieces listed beside them belong to the crafting ticket.
     // Doll
     prop('doll_bulbasaur', 'Doll_Bulbasaur.None', {
+        // Side-on, head to the left: its model is turned to match (`FURNITURE_3D_FIT_ROWS`).
+        facing: 'W',
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -3996,6 +4029,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Stick_White.None',
     }),
     prop('bath_rubber_duck', 'Bath_Rubber_Duck.None', {
+        // Side-on, beak to the left, as its model's.
+        facing: 'W',
         art: { w: 16, h: 16 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4009,7 +4044,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('bath_toilet', 'Bath_Toilet.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_bath_toilet_oct8', art: { w: 36, h: 36 } },
+        turnaround: { sheet: 'Turn4_bath_toilet_oct8', art: { w: 36, h: 36 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4065,7 +4100,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('snorlax_beanbag', 'Snorlax_Beanbag.None', {
         // S opaque box: x=10..56, y=20..67 on a 68px canvas.
         // Fit its 47px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_snorlax_beanbag', art: { w: 46.5, h: 46.5 } },
+        turnaround: { sheet: 'Turn4_snorlax_beanbag', art: { w: 46.5, h: 46.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 30 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -4094,7 +4129,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('bed_canopy', 'Bed_Canopy_Front.None', {
         // S opaque box: x=17..50, y=0..67 on a 68px canvas.
         // Fit its 34px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_bed_canopy', art: { w: 64, h: 64 } },
+        turnaround: { sheet: 'Turn4_bed_canopy', art: { w: 64, h: 64 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 32, h: 55 },
         footprint: { w: 2, h: 2 },
         layer: 'object',
@@ -4133,7 +4168,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('anvil', 'Craft_Anvil.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn2_anvil_oct8', art: { w: 21.5, h: 21.5 } },
+        // Frame 1 points the horn away (facing W); facing E is that view mirrored, a stand-in (no horn-first view).
+        turnaround: { sheet: 'Turn2_anvil_oct8', art: { w: 21.5, h: 21.5 }, frames: ['S', 'W'] },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4149,7 +4185,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('spinning_wheel', 'Craft_Spinning_Wheel.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_spinning_wheel_oct8', art: { w: 19.5, h: 19.5 } },
+        turnaround: { sheet: 'Turn4_spinning_wheel_oct8', art: { w: 19.5, h: 19.5 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4164,7 +4200,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('loom', 'Loom_Front.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_loom_oct8', art: { w: 54.5, h: 54.5 } },
+        turnaround: { sheet: 'Turn4_loom_oct8', art: { w: 54.5, h: 54.5 }, frames: ['S', 'E', 'N', 'W'] },
         art: { w: 32, h: 33 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -4179,7 +4215,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('sewing_machine', 'Craft_Sewing_Machine_Front.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_sewing_machine_oct8', art: { w: 19.5, h: 19.5 } },
+        // Its two end views are drawn alike: `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn4_sewing_machine_oct8', art: { w: 19.5, h: 19.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 16, h: 22 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4194,7 +4231,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     }),
     prop('potters_wheel', 'Craft_Potters_Wheel.None', {
         // Published batch-2 strip; S opaque width matches the original display width.
-        turnaround: { sheet: 'Turn4_potters_wheel_oct8', art: { w: 26.5, h: 26.5 } },
+        // The model reads the same all round: `frames` keeps the order it always drew.
+        turnaround: { sheet: 'Turn4_potters_wheel_oct8', art: { w: 26.5, h: 26.5 }, frames: ['S', 'W', 'N', 'E'] },
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4380,7 +4418,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
     prop('patchwork_quilt_bed', 'Crafted_Patchwork_Bed.None', {
         // S opaque box: x=13..53, y=13..67 on a 68px canvas.
         // Fit its 41px visible width to 32 display px; zero empty feet.
-        turnaround: { sheet: 'Turn4_patchwork_quilt_bed', art: { w: 53, h: 53 } },
+        // The strip starts on the foot end (facing W, the side-on picture being its front) and turns clockwise.
+        turnaround: { sheet: 'Turn4_patchwork_quilt_bed', art: { w: 53, h: 53 }, frames: ['W', 'N', 'E', 'S'] },
         art: { w: 32, h: 22 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
@@ -4493,6 +4532,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Stone.None',
     }),
     prop('statue_cyndaquil', 'Statue_Cyndaquil.None', {
+        // Side-on, snout to the left: its model is turned to match (`FURNITURE_3D_FIT_ROWS`).
+        facing: 'W',
         art: { w: 18, h: 21 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4506,6 +4547,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Stone.None',
     }),
     prop('statue_totodile', 'Statue_Totodile.None', {
+        // Side-on, snout to the left: its model is turned to match (`FURNITURE_3D_FIT_ROWS`).
+        facing: 'W',
         art: { w: 15, h: 23 },
         footprint: { w: 1, h: 1 },
         layer: 'object',
@@ -4812,6 +4855,8 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         itemTexture: 'Mat_Fiber.None',
     }),
     prop('pelipper_post_box', 'Pelipper_Post_Box.None', {
+        // Side-on, beak to the left: its model is turned to match (`FURNITURE_3D_FIT_ROWS`).
+        facing: 'W',
         art: { w: 20, h: 21 },
         footprint: { w: 1, h: 1 },
         layer: 'object',

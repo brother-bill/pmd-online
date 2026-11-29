@@ -585,9 +585,14 @@ describe('createSpeechBubble — the doc 31 §7 nine-patch seam', () => {
         expect(nineSlices[0]['left']).toBe(8); // floor(1.7) === 1
         expect(nineSlices[0]['width']).toBe(Math.max(boxW, 16));
         expect(nineSlices[0]['height']).toBe(Math.max(boxH, 16));
-        // The drawn rect steps aside; the TAIL is still drawn either way.
+        // The drawn box steps aside; the TAIL is still drawn either way, from
+        // the one outline: its rows under the box and the mouth over them,
+        // nothing of the box above that.
+        const { unit } = bubble.metrics();
+        const rects = draws.filter(d => d.op === 'fillRect');
         expect(draws.some(d => d.op === 'fillRoundedRect')).toBe(false);
-        expect(draws.some(d => d.op === 'fillTriangle')).toBe(true);
+        expect(rects.some(d => d.args[1] === -unit && d.args[3] === unit)).toBe(true);
+        expect(rects.every(d => d.args[1] >= -5 * unit)).toBe(true);
     });
 });
 
