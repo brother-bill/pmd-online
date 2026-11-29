@@ -59,7 +59,7 @@ function host(open = true): View3dHandoverHost & { draw(): void; fail: ReturnTyp
  * the draw the copy must follow in the same task.
  */
 function viewCanvas(rect: { left: number; top: number; width: number; height: number } | null, readable = true): {
-    canvas: HTMLCanvasElement; redraw: ReturnType<typeof vi.fn>; drawImage: ReturnType<typeof vi.fn>;
+    canvas: HTMLCanvasElement; redraw: ReturnType<typeof vi.fn<() => void>>; drawImage: ReturnType<typeof vi.fn>;
 } {
     const canvas = document.createElement('canvas');
     canvas.width = 300;
@@ -67,7 +67,7 @@ function viewCanvas(rect: { left: number; top: number; width: number; height: nu
     const box = rect ?? { left: 0, top: 0, width: 0, height: 0 };
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top, toJSON: () => box } as DOMRect);
     const drawImage = vi.fn();
-    const redraw = vi.fn();
+    const redraw = vi.fn<() => void>();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
         (() => (readable ? { drawImage } : null)) as unknown as HTMLCanvasElement['getContext'],
     );
