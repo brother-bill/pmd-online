@@ -15,6 +15,7 @@ import {
     DISTRICT_DEPTHS,
     DISTRICT_LIGHTING_DEPTHS,
     WALKER_FEET_DY,
+    holdCameraAt,
     sortMonByFeet,
 } from '../../../../core/scenes/district-kit/district-plumbing';
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
@@ -92,7 +93,8 @@ import {
 } from './act2-square-cutscenes';
 import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
-import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
+import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
+import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -523,6 +525,15 @@ export class HubWorldScene extends DistrictScene {
     private twoWeathersSaid?: SquareWeather;
     /** The visit whose frames watch the dev tools' weather pin (`watchSquareWeatherPin`). */
     private squareWeatherWatchVisit?: number;
+    /** This visit's first weather read and mount, which the reveal waits for (`squareWeatherForReveal`). */
+    private squareWeatherStaging?: Promise<void>;
+    /**
+     * The square has faded in (or given up waiting on its weather) this
+     * visit: a weather mounted from here on crossfades in rather than pops.
+     */
+    private squareWeatherRevealed = false;
+    /** What the last entry's weather did at the reveal (`squareWeatherEntryReport`). */
+    private squareWeatherEntry?: SquareWeatherEntry;
 
     /** The townsfolk the story stands up this visit (`townsfolkReport`). */
     private townsfolkExpected: string[] = [];
@@ -776,6 +787,8 @@ export class HubWorldScene extends DistrictScene {
         this.crackedBell = undefined;
         this.takeDownSquareWeather();
         this.twoWeathersSaid = undefined;
+        this.squareWeatherStaging = undefined;
+        this.squareWeatherRevealed = false;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
@@ -982,6 +995,13 @@ export class HubWorldScene extends DistrictScene {
         // player (owner 2026-10-27: "the lights flicker on load").
         this.createSquareV5Objects();
         this.squareStaging = this.trackDebugLifecycle(this.stageSquareNight(), false, 'square night');
+        // …and Movement 3's weather, on the same terms (owner playtest
+        // 2026-11-29: the rain "flashes over the scene once it loads in"): the
+        // reveal waits for the rain to be falling over the whole view, or the
+        // heat's clouds to be up, before the square fades in. It is drawn, not
+        // fetched, so the wait is the story's read of the save, and it is
+        // bounded (`squareWeatherForReveal`).
+        this.squareWeatherStaging = this.trackDebugLifecycle(this.refreshSquareWeather(), false, 'square weather');
         void this.trackDebugLifecycle(this.squareStaging.then(() => this.createSquareV4Extras()), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
@@ -1298,6 +1318,9 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
         let next: 'grounds' | 'hall' | undefined;
+        // Where the tour left the camera: the scene's end re-follows the
+        // walker, and that follow snaps the scroll onto the walker at once.
+        let left: { x: number; y: number } | null = null;
         try {
             next = await this.runStoryScene(
                 script,
@@ -1305,12 +1328,11 @@ export class HubWorldScene extends DistrictScene {
                 async () => {
                     const ctx = this.guildTourContext(script);
                     await playDeskNews(ctx);
-                    if ((await askGuildTour(ctx)) === 'skip') {
-                        await playTourSkip(ctx);
-                        return 'hall' as const;
-                    }
-                    await playSquareTour(ctx);
-                    return 'grounds' as const;
+                    const skip = (await askGuildTour(ctx)) === 'skip';
+                    if (skip) await playTourSkip(ctx);
+                    else await playSquareTour(ctx);
+                    left = { x: this.cameras.main.scrollX, y: this.cameras.main.scrollY };
+                    return skip ? ('hall' as const) : ('grounds' as const);
                 },
             );
         } catch (error) {
@@ -1318,8 +1340,9 @@ export class HubWorldScene extends DistrictScene {
             next = 'hall';
         }
         if (!next || !alive()) return;
-        // The camera stays where the tour left it rather than drifting back to the walker under the fade.
-        this.cameras.main.stopFollow();
+        // The camera stays where the tour left it rather than jumping back to
+        // the walker under the fade (the scene's end re-followed the walker).
+        holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
             // Straight into the hall, by the door's curtain, as if up the north road and in.
@@ -1747,9 +1770,50 @@ export class HubWorldScene extends DistrictScene {
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
     }
 
-    /** The reveal waits for the square's night as well as the town's light (`stageSquareNight`). */
+    /**
+     * The reveal waits for the square's night as well as the town's light
+     * (`stageSquareNight`), and for its weather (`squareWeatherForReveal`).
+     */
     protected override async outdoorLightingReady(): Promise<void> {
-        await Promise.all([super.outdoorLightingReady(), this.squareStaging?.catch(() => undefined)]);
+        await Promise.all([
+            super.outdoorLightingReady(),
+            this.squareStaging?.catch(() => undefined),
+            this.squareWeatherForReveal(),
+        ]);
+    }
+
+    /**
+     * Hold the fade-in on this visit's weather, up to
+     * `BALANCE.squareWeatherReadyCapMs`. Past the cap the square fades in
+     * without it and the stall is reported; the read still lands, and its
+     * weather crossfades in then (`squareWeatherRevealed`).
+     */
+    private async squareWeatherForReveal(): Promise<void> {
+        const visit = this.hubVisitId;
+        const cap = BALANCE.squareWeatherReadyCapMs;
+        const gate = await squareWeatherReadyGate(this.squareWeatherStaging ?? Promise.resolve(), cap);
+        if (visit !== this.hubVisitId) return;
+        this.squareWeatherRevealed = true;
+        const look = this.squareWeatherLook?.look;
+        this.squareWeatherEntry = {
+            visit,
+            weather: look?.weather ?? null,
+            gate,
+            readyAt: performance.now(),
+            rain: look?.rain ? { drops: look.rain.drops.length, splashes: look.rain.splashes.length } : null,
+        };
+        if (gate === 'timed-out') {
+            this.crashReports.reportRejection('hub/square-weather-ready')(
+                new Error(`square weather not ready in ${cap}ms; the square faded in without it`),
+            );
+        }
+    }
+
+    /** The last square entry's weather at its reveal, and when the reveal began (`__pmdTestApi.squareWeatherEntry`). */
+    squareWeatherEntryReport(): (SquareWeatherEntry & { revealAt: number | null }) | null {
+        const entry = this.squareWeatherEntry;
+        if (!entry || entry.visit !== this.hubVisitId) return null;
+        return { ...entry, revealAt: this.revealStartedAt() };
     }
 
     /**
@@ -3249,7 +3313,7 @@ export class HubWorldScene extends DistrictScene {
                         if (!alive()) return null;
                         this.twoWeathersSaid = weather;
                         await this.refreshSquareWeather();
-                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS, twoWeathersAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }
@@ -3883,7 +3947,13 @@ export class HubWorldScene extends DistrictScene {
             if (this.squareWeatherLook?.look.weather === weather) return;
             this.takeDownSquareWeather();
             if (!weather) return;
-            const look = mountSquareWeather(this, weather, { reducedMotion: this.effectiveReducedMotion() });
+            // Before the reveal it is up at once, behind the fade-in; after it
+            // (a dev pin, a read that missed the cap, the Two weathers scene's
+            // own) it crossfades in over the square.
+            const look = mountSquareWeather(this, weather, {
+                reducedMotion: this.effectiveReducedMotion(),
+                fadeInMs: this.squareWeatherRevealed ? BALANCE.weatherCrossfadeMs : undefined,
+            });
             const stopFrame = this.onFrame('update', (_time, delta) => look.update(delta));
             this.squareWeatherLook = { look, stopFrame };
         } catch (error) {

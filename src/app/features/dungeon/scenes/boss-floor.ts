@@ -8,6 +8,7 @@ import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossForm
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
 import type { FloorStage } from './floor-staging';
+import { STORY_GUESTS, isStoryGuestId } from './story-guests';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
@@ -229,6 +230,13 @@ export interface BossFloorHost {
     mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }>;
     spawnLeader(x: number, y: number): DungeonPlayer;
     followLeader(): void;
+    /**
+     * Where the follow holds the view's center on the leader at `zoom`
+     * (the HUD bar's offset included), clamped to the floor's bounds unless
+     * `bounds` is false; null without a leader. What a return to the
+     * follow lands on, so the re-armed follow does not jump.
+     */
+    leaderFollowCenter(zoom?: number, bounds?: boolean): { x: number; y: number } | null;
     initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
     advanceFloor(): Promise<void>;
     seedFloorSyncEnemies(): void;
@@ -329,6 +337,12 @@ export class BossFloor {
     private formeHpScale = 1;
     private formeShiny = false;
     private formeChange: Promise<void> | null = null;
+    /**
+     * Dev tools' "Defeat every enemy" is felling the whole fight
+     * (`resolveWholeFightForDev`): a forme stood up meanwhile says no line,
+     * unless the Boss phase scenes switch asked for them.
+     */
+    private formeLinesMuted = false;
     /**
      * The story beat this boss-floor visit is (doc 35 §2.1 `boss-floor`),
      * asked of the director when the intro starts and played when the
@@ -952,7 +966,7 @@ export class BossFloor {
         const tile = this.formeBody ? { ...this.formeBody.position } : { ...this.host.bossArena.bossSpawns[0] };
         this.formeIndex = next;
         this.formeTile = tile;
-        const change = this.standForme(next, formes[next], tile, engine)
+        const change = this.standForme(next, formes[next], tile, engine, { sayLine: !this.formeLinesMuted })
             .catch(this.host.crashReports.reportRejection('dungeon/boss-forme'))
             .finally(() => {
                 if (this.formeChange === change) this.formeChange = null;
@@ -965,8 +979,14 @@ export class BossFloor {
         return true;
     }
 
-    /** Build forme `index` and put it on the board, then let it say its line. */
-    private async standForme(index: number, species: string, tile: GridPosition, engine: TurnEngine): Promise<void> {
+    /** Build forme `index` and put it on the board, then let it say its line (unless `sayLine` is false). */
+    private async standForme(
+        index: number,
+        species: string,
+        tile: GridPosition,
+        engine: TurnEngine,
+        opts: { sayLine: boolean },
+    ): Promise<void> {
         const runId = this.host.run.runInstanceId();
         const active = () => this.host.turnEngine === engine && this.host.run.runInstanceId() === runId && engine.isLive();
         const level = this.host.run.bossLevel();
@@ -1001,7 +1021,41 @@ export class BossFloor {
         // stand-up, as the opening seed named the first.
         this.host.seedFloorSyncEnemies();
         engine.addMessage('dungeon.log.boss.forme-change', { name: boss.speciesName });
-        await this.sayFormeChange(species, boss, active);
+        if (opts.sayLine) await this.sayFormeChange(species, boss, active);
+    }
+
+    /**
+     * The forme change in flight, or null: what Dev tools' "Defeat every
+     * enemy" waits for between two rounds of faints
+     * (`TurnEngine.debugDefeatAllEnemies`' `next`).
+     */
+    pendingFormeChange(): Promise<void> | null {
+        return this.formeChange;
+    }
+
+    /**
+     * Dev tools' "Defeat every enemy" (R79), and the story browser's "Play
+     * the outro" (R78) through it, on a boss fought in phases (owner
+     * playtest 2026-11-29: Deoxys's formes stood between Play the outro and
+     * the outro). The defeat runs `fell` for the whole fight: each forme
+     * that rises falls in turn through the real defeat path, and only the
+     * last fall wins, once, so the outro, the clear and the rewards are a
+     * real win's. With `phaseScenes` false (the Boss phase scenes switch
+     * off) the formes rise without their lines; the change itself, its log
+     * line and its replicated id are as in play. Generic over
+     * `BossDef.phases`; a boss fought as itself just falls.
+     */
+    async resolveWholeFightForDev<T>(
+        phaseScenes: boolean,
+        fell: (next: () => Promise<void> | null) => Promise<T>,
+    ): Promise<T> {
+        const muted = this.formeLinesMuted;
+        this.formeLinesMuted = !phaseScenes;
+        try {
+            return await fell(() => this.pendingFormeChange());
+        } finally {
+            this.formeLinesMuted = muted;
+        }
     }
 
     /**
@@ -1223,7 +1277,27 @@ export class BossFloor {
             setChoice: (id, option) => recordChoices ? story.setChoice(id, option) : Promise.resolve(),
             hasBeat: beat => story.hasBeat(beat),
             getStoryFlag: flag => save.getStoryFlag(flag),
+            guestWithTeam: flag => this.storyGuestAlly(flag) !== null,
         };
+    }
+
+    /**
+     * The story guest that sets `flag` on joining (`story-guests.ts`), as the
+     * live ally standing on this floor with the team, or null: it is not this
+     * dungeon's guest, it never came, or it fainted on the way.
+     */
+    private storyGuestAlly(flag: string): EnemyEntity | null {
+        const dungeonId = this.host.run.dungeon()?.id;
+        const guest = STORY_GUESTS.find(candidate => candidate.flag === flag && candidate.dungeonId === dungeonId);
+        if (!guest) return null;
+        const ally = (this.host.entityGrid?.getAllAllies() ?? []).find(entity => entity.id === guest.id && entity.stats.hp > 0);
+        return (ally as EnemyEntity | undefined) ?? null;
+    }
+
+    /** The run's first ally that is not a story guest: the Partner a scene names (null with none on the floor). */
+    private partnerAlly(): EnemyEntity | null {
+        const ally = (this.host.entityGrid?.getAllAllies() ?? []).find(entity => !isStoryGuestId(entity.id));
+        return (ally as EnemyEntity | undefined) ?? null;
     }
 
     /** The encounter this boss floor plays (boss-encounters.config.ts). */
@@ -1395,6 +1469,10 @@ export class BossFloor {
             healGraypatch: ms => this.host.healGraypatch(ms),
             reducedMotion: () => this.host.uiSettings.reduceMotion(),
             partnerBody: () => (isActive() ? this.partnerCutsceneBody() : null),
+            guestBody: flag => {
+                const ally = isActive() ? this.storyGuestAlly(flag) : null;
+                return ally ? this.allyCutsceneBody(ally) : null;
+            },
             reframe: () => this.bossScene?.camera.refresh(),
             cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
             declareKeeperAnimations: spec => {
@@ -1408,15 +1486,21 @@ export class BossFloor {
     }
 
     /**
-     * The Partner as a Keeper scene directs it: the run's first ally (the
-     * party's slot 1, the story's Partner), walked straight to its tile with
+     * The Partner as a Keeper scene directs it: the run's first ally that is
+     * not a story guest (the party's slot 1, the story's Partner; a guest
+     * left standing when the Partner has fainted is still the guest), walked straight to its tile with
      * the entity grid kept in step, as the walk-in does
      * (`walkAlliesToFlank`). Null with no ally on the floor (a co-op run is
      * leader-only).
      */
     private partnerCutsceneBody(): CutsceneBody | null {
-        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
-        if (!ally || typeof ally.cinematicTarget !== 'function') return null;
+        const ally = this.partnerAlly();
+        return ally ? this.allyCutsceneBody(ally) : null;
+    }
+
+    /** A live ally as a Keeper scene directs it, walked with the entity grid kept in step; null for one with no cinematic body. */
+    private allyCutsceneBody(ally: EnemyEntity): CutsceneBody | null {
+        if (typeof ally.cinematicTarget !== 'function') return null;
         const moveOnGrid = (from: GridPosition) => this.host.entityGrid?.moveEntity(ally, from, { ...ally.position });
         return {
             target: () => ally.cinematicTarget(),
@@ -1555,7 +1639,9 @@ export class BossFloor {
             covers: () => this.bossSceneCovers(),
             cssPerViewPx: () => (this.bossSceneCanvasBox()?.height ?? 0) / (this.host.stage.cameras.main.height || 1),
             speaker: () => this.bossSceneSpeaker(),
-            leader: () => this.bossSceneFollowRest(),
+            // Unclamped: the scene lifts the floor's bounds while it holds the
+            // camera, and `BossSceneCamera` clamps a painted arena's itself.
+            leader: zoom => this.host.leaderFollowCenter(zoom, false),
             refollow: () => this.host.followLeader(),
             stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
             floor: () => this.bossSceneFloor(),
@@ -1634,7 +1720,7 @@ export class BossFloor {
                 persistent: true,
             }));
         }
-        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
+        const ally = this.partnerAlly() ?? undefined;
         const allyAt = ally && typeof ally.cinematicTarget === 'function' ? ally.cinematicTarget() : null;
         if (ally && allyAt) {
             bodies.push({
@@ -1648,6 +1734,27 @@ export class BossFloor {
                 facing: () => ally.direction,
                 turn: direction => ally.cinematicFace(direction),
                 busy: () => scene.tweens.isTweening(allyAt),
+                persistent: true,
+            });
+        }
+        // Every other ally on the floor (a story guest such as Chime, a third
+        // member) answers its own lines by species, and keeps its facing for the fight.
+        // A peer's mirror is not this client's to stage (its stand-in is, below).
+        const others = (this.host.entityGrid?.getAllAllies() ?? []).filter(entity => !entity.isRemotePeer) as EnemyEntity[];
+        for (const other of others) {
+            if (other === ally || other.stats.hp <= 0 || typeof other.cinematicTarget !== 'function') continue;
+            const otherAt = other.cinematicTarget();
+            if (!otherAt) continue;
+            bodies.push({
+                ref: otherAt,
+                species: other.speciesName,
+                at: () => {
+                    const at = other.cinematicTarget();
+                    return at ? { x: at.x, y: at.y } : null;
+                },
+                facing: () => other.direction,
+                turn: direction => other.cinematicFace(direction),
+                busy: () => scene.tweens.isTweening(otherAt),
                 persistent: true,
             });
         }
@@ -1666,21 +1773,6 @@ export class BossFloor {
             }));
         }
         return bodies;
-    }
-
-    /**
-     * Where the dungeon's follow will hold the camera on the leader: the
-     * sprite less the camera's follow offset (the HUD bar's, `frameHudBar`),
-     * as Phaser's follow computes it. `release()` eases onto this, so the
-     * follow it re-arms has nothing left to drift (it eased onto the sprite
-     * itself until 2026-11-29, and the follow then slid the camera another
-     * half bar's height: a second move after the hand-back into the fight).
-     */
-    private bossSceneFollowRest(): { x: number; y: number } | null {
-        const sprite = this.host.player?.sprite;
-        if (!sprite) return null;
-        const offset = this.host.stage.cameras.main.followOffset;
-        return { x: sprite.x - (offset?.x ?? 0), y: sprite.y - (offset?.y ?? 0) };
     }
 
     /**

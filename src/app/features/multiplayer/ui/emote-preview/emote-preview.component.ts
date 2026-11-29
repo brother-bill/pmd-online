@@ -12,6 +12,7 @@ import type { ElementRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { getEmoteDef, PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emote-registry';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import { EmotePreviewArtService } from './emote-preview-art.service';
 import type { EmoteParticleStrip, EmotePreviewSpeaker, EmoteSpriteStrip } from './emote-preview-art.service';
 
@@ -110,16 +111,16 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
         }
 
         <ng-template #bubbleTpl let-content>
-            <span class="bubble" [class.face]="content.portrait">
+            <app-pmd-speech-bubble class="bubble" tone="light" [unit]="1" [class.face]="content.portrait">
                 @if (content.portrait) {
                 <img class="portrait" [src]="content.portrait" alt="" />
                 } @else {
                 <span class="glyph">{{ content.glyph }}</span>
                 }
-            </span>
+            </app-pmd-speech-bubble>
         </ng-template>
     `,
-    imports: [NgTemplateOutlet],
+    imports: [NgTemplateOutlet, PmdSpeechBubbleComponent],
     styles: [
         `
             /* Icon: fills the box it is put in (a tile's 32px art box, the
@@ -134,36 +135,22 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'glyph';
                 image-rendering: pixelated;
             }
 
-            /* The speech bubble the scene draws (speech-bubble.ts): an
-               opaque cream fill, a dark ink edge and a tail down to the
-               speaker. */
+            /* The speech bubble the scene draws: the game's one bubble
+               outline (app-pmd-speech-bubble, light), box and tail one
+               silhouette, at one CSS px a frame px as the scene draws it at
+               1x. It reserves the tail under itself (a 4px margin, set here
+               too for its first frame); the 1px padding keeps a portrait
+               inside the ink ring. */
             .bubble {
-                position: relative;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
                 width: 100%;
-                height: calc(100% - 5px);
-                margin-bottom: 5px;
-                background: #fffbef;
+                height: calc(100% - 4px);
+                margin-bottom: 4px;
+                padding: 1px;
                 color: #1d1f3e;
-                border: 1px solid #1d1f3e;
-                border-radius: 3px;
-            }
-
-            .bubble::after {
-                content: '';
-                position: absolute;
-                left: 50%;
-                bottom: -4px;
-                width: 6px;
-                height: 6px;
-                box-sizing: border-box;
-                background: #fffbef;
-                border-right: 1px solid #1d1f3e;
-                border-bottom: 1px solid #1d1f3e;
-                transform: translateX(-50%) rotate(45deg);
             }
 
             /* Emoji and the PMD marks are fallback-face glyphs: their own

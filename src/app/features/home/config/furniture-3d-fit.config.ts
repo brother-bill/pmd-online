@@ -21,8 +21,12 @@ export type Furniture3dAnchor = 'center' | 'wall' | 'back';
 
 export interface Furniture3dFitRow {
     /**
-     * The turn (radians about +y) that brings the file's front to face the
-     * room (+z, the camera) at rot 0. Absent: it faces +z already, or is round.
+     * The turn (radians about +y, three.js's sense) that brings the file's
+     * front (`FURNITURE_MODEL_FRONTS`) round to the way the piece's rot-0
+     * picture faces (`FurnitureDef.facing`): +z, the camera, for a front-on
+     * picture. Absent: it faces that way already, or is round.
+     * `furniture-facing.spec.ts` fails a turn that leaves the two views
+     * facing different ways.
      */
     readonly yaw?: number;
     /** A multiplier on the fitted uniform scale: below 1 for a model that should not fill its footprint. Absent: 1. */
@@ -90,7 +94,10 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     bed: { yaw: -Math.PI / 2, stretch: 1.35 },
     // The owner's "oversized" four (2026-11-24): each fills its cell at its
     // picture's height, and stands smaller now, at its own proportions.
-    table: { yaw: -Math.PI / 2, scale: 0.85, stretch: 1, exception: SMALLER },
+    // The table is the one of the room's Tripo pieces generated facing +Z:
+    // unturned, its planks run across the room as its 2D top's do (they ran
+    // front to back under a quarter turn, until the facing audit of 2026-11-29).
+    table: { scale: 0.85, stretch: 1, exception: SMALLER },
     chair_wood: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     lamp: { yaw: -Math.PI / 2, heightCells: 1.1, stretch: 1, exception: SMALLER },
     kitchen_fridge: { heightCells: 1.75, stretch: 1, exception: SMALLER },
@@ -195,10 +202,12 @@ export const FURNITURE_3D_FIT_ROWS: Readonly<Partial<Record<string, Furniture3dF
     statue_lugia: { exception: FIGURE },
     statue_dungeon: { exception: FIGURE },
     snorlax_beanbag: { exception: FIGURE },
-    doll_bulbasaur: { exception: DEEP },
-    statue_cyndaquil: { exception: DEEP },
-    statue_totodile: { exception: DEEP },
-    pelipper_post_box: { exception: DEEP },
+    // Side-on in 2D, head to the left (`facing: 'W'`), and generated facing
+    // +Z: a quarter turn shows the same profile (facing audit, 2026-11-29).
+    doll_bulbasaur: { yaw: -Math.PI / 2, exception: DEEP },
+    statue_cyndaquil: { yaw: -Math.PI / 2, exception: DEEP },
+    statue_totodile: { yaw: -Math.PI / 2, exception: DEEP },
+    pelipper_post_box: { yaw: -Math.PI / 2, exception: DEEP },
 
     stove: { exception: SQUARE },
     chess_table: { exception: SQUARE },

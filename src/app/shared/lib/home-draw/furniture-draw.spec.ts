@@ -324,7 +324,7 @@ describe('2D turnaround views (doc 58 §2.5–2.6)', () => {
     const piece = (frames: number): FurnitureDef => ({
         ...getFurnitureDef('bench')!, footprint: { w: 2, h: 1 }, rotations: 4,
         art: { w: 32, h: 20 }, feet: 2, boxTop: 4,
-        turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4 },
+        turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4, frames: frames === 8 ? ['S', null, 'W', null, 'N', null, 'E', null] : frames === 4 ? ['S', 'W', 'N', 'E'] : ['S', 'W'] },
     });
 
     it.each([2, 4, 8])('keeps front-on art at rot 0 and picks E/N/W from a %i-frame strip', frames => {

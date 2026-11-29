@@ -62,6 +62,8 @@ import type { PmdRunState } from '../../core/services/database/database.service'
 import { AssetService } from '../../core/services/asset.service';
 import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
+import { AmbienceService } from '../../core/services/ambience/ambience.service';
+import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
@@ -113,6 +115,8 @@ import { Home3dOverlayService } from '../../features/home/services/home-3d-overl
 import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../../features/home/services/home-renderer-preference.service';
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
+import { View3dHandoverService } from '../../features/home/services/view-3d-handover.service';
+import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
 import { FISHING_JUNK } from '../../shared/config/fishing/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
@@ -128,6 +132,8 @@ import { MpEventLogService } from '../../features/multiplayer/services/mp-event-
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { WorldConfigService } from '../../features/multiplayer/services/world-config.service';
 import { SquarePaintingService } from '../../features/town/services/square-painting.service';
+import { StoryDirectorService } from '../../features/story/services/story-director.service';
+import type { SquareWeather } from '../../features/story/lib/square-weather';
 import { ColosseumGateService } from '../../features/colosseum/services/colosseum-gate.service';
 import { ColosseumRunService } from '../../features/colosseum/services/colosseum-run.service';
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
@@ -166,6 +172,7 @@ import {
     removeScreenPixelGrid,
     type PixelGridCamera,
 } from '../../shared/lib/rendering/camera-pixel-grid';
+import { traceFollowFrame, type FollowTraceFrame, type TracedCamera } from '../../shared/lib/rendering/follow-handback';
 import {
     projectToScreenPx,
     signFlips,
@@ -385,6 +392,8 @@ export class TestApiService implements TestApiHookSink {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly view3dHandover = inject(View3dHandoverService);
+    private readonly sceneLoading = inject(SceneLoadingService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
@@ -402,8 +411,11 @@ export class TestApiService implements TestApiHookSink {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
+    private readonly ambience = inject(AmbienceService);
+    private readonly musicPlayer = inject(MusicService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
+    private readonly storyDirector = inject(StoryDirectorService);
     private readonly colosseumGate = inject(ColosseumGateService);
     private readonly colosseumRun = inject(ColosseumRunService);
     private readonly colosseumView = inject(Colosseum3dViewService);
@@ -793,6 +805,31 @@ export class TestApiService implements TestApiHookSink {
         if (scene?.scene?.key !== Scenes.Dungeon) return null;
         const player = scene.player;
         return player && !player.sprite?.isDestroyed ? player : null;
+    }
+
+    /** The running `startCameraTrace`: its frames and how to stop it. */
+    private cameraTraceRun: { frames: FollowTraceFrame[]; stop: () => void } | null = null;
+
+    private startCameraTrace(maxFrames: number): boolean {
+        this.takeCameraTrace();
+        const scene = this.scenes.getCurrentScene();
+        const cam = scene?.cameras?.main as unknown as TracedCamera | undefined;
+        if (!scene || !cam) return false;
+        const frames: FollowTraceFrame[] = [];
+        const record = () => {
+            if (frames.length < maxFrames) frames.push(traceFollowFrame(cam));
+        };
+        // Phaser.Core.Events.POST_RENDER, by name: this chunk imports Phaser for types only.
+        scene.game.events.on('postrender', record);
+        this.cameraTraceRun = { frames, stop: () => scene.game.events.off('postrender', record) };
+        return true;
+    }
+
+    private takeCameraTrace(): FollowTraceFrame[] {
+        const trace = this.cameraTraceRun;
+        this.cameraTraceRun = null;
+        trace?.stop();
+        return trace?.frames ?? [];
     }
 
     private cameraSample(): CameraSample | null {
@@ -1763,6 +1800,33 @@ export class TestApiService implements TestApiHookSink {
              */
             useSquare: (choice: SquareTestChoice | null, base?: string) =>
                 this.squarePainting.useTestSquare(choice, base),
+            /**
+             * Pin the square's Movement 3 weather, whatever the story or the
+             * day ('rain' | 'sun'), or lift the pin with null: Dev tools →
+             * Time and previews → Square weather, without `?dev`. A standing
+             * square redraws at once; follow it with `reenterScene()` to test
+             * an entry. A spec lifts it in its `finally`.
+             */
+            pinSquareWeather: (weather: SquareWeather | null) => {
+                this.storyDirector.pinSquareWeather(weather ?? undefined);
+            },
+            /**
+             * The square's weather at its last fade-in (owner playtest
+             * 2026-11-29): the weather up, the gate's verdict ('ready', or
+             * 'timed-out' past `BALANCE.squareWeatherReadyCapMs`), when the
+             * gate opened and when the fade-in began (both
+             * `performance.now()`, so `readyAt <= revealAt` is "the square
+             * faded in on its weather"), and the rain's drops and rings at
+             * the gate. Null off the square, or before this visit's gate.
+             */
+            squareWeatherEntry: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    squareWeatherEntryReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.squareWeatherEntryReport?.() ?? null;
+            },
 
             // ─── party chat (doc 23) ───
             /**
@@ -2219,6 +2283,46 @@ export class TestApiService implements TestApiHookSink {
                 enable: (on = true) => this.home3dOverlay.setForced(on),
                 close: () => this.home3dOverlay.close(),
                 isOpen: () => this.home3dOverlay.isOpen(),
+            },
+            /**
+             * Which layer is on screen over the game, read each animation
+             * frame by a spec sampling a view swap (decorate-entry's 3D
+             * journey): `hold`, a Decorate swap's held 3D picture
+             * (`View3dHandoverService`); `curtain`, the loading curtain black
+             * over everything (`coverOpaque`); `black`, Phaser's canvas shown
+             * with its camera faded all the way out (a door's fade, held);
+             * `2d`, Phaser's canvas shown with a picture on it; `3d`, a 3D
+             * view up with Phaser's canvas hidden; `none`, neither. A state probe, never a screenshot: the canvas's own
+             * visibility is what the park sets (`hideCanvasUntilFreshFrame`).
+             */
+            view3dLayers: () => {
+                const canvas = (this.scenes.getCurrentScene()?.game as { canvas?: HTMLCanvasElement } | undefined)?.canvas;
+                const phaserVisible = !!canvas && canvas.style.visibility !== 'hidden';
+                const hold = this.view3dHandover.hold();
+                const curtain = this.sceneLoading.coverOpaque();
+                const surfaces = {
+                    walk: this.home3dWalk.isOpen(),
+                    camp: this.camp3dWalk.isOpen(),
+                    editor: this.home3dOverlay.isOpen(),
+                };
+                const threeUp = surfaces.walk || surfaces.camp || surfaces.editor;
+                const shade = cameraShade(this.scenes.getCurrentScene()?.cameras?.main)?.alpha ?? 0;
+                const layer = hold?.phase === 'holding' ? 'hold'
+                    : curtain ? 'curtain'
+                        : phaserVisible ? (shade >= 0.99 ? 'black' : '2d')
+                            : threeUp ? '3d' : 'none';
+                return {
+                    layer,
+                    phaserVisible,
+                    hold: hold?.phase ?? null,
+                    holdFrame: !!hold?.frame,
+                    holdIndicator: !!hold?.indicator,
+                    curtain,
+                    curtainUp: !!this.sceneLoading.curtain(),
+                    shade,
+                    ...surfaces,
+                    renderer: { room: this.home3dWalk.renderer(), camp: this.campRenderer.renderer() },
+                };
             },
             /**
              * Phaser's loop, as a 3D view parks it: `running` is false while
@@ -3971,6 +4075,22 @@ export class TestApiService implements TestApiHookSink {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            /**
+             * Record the current scene's main camera once per DRAWN frame
+             * (the game's POST_RENDER, so each row is the scroll on screen)
+             * until `takeCameraTrace()`. A hand-back check reads it with
+             * `followJumps` (`follow-handback.ts`): no frame where the follow
+             * has the camera may move further than its lerp allows. Starting
+             * again drops the trace before. False with no scene.
+             */
+            startCameraTrace: (maxFrames = 3600) => this.startCameraTrace(maxFrames),
+            /** The frames recorded since `startCameraTrace`, and stop recording. */
+            takeCameraTrace: (): FollowTraceFrame[] => this.takeCameraTrace(),
+            /**
+             * The frames so far, still recording: what a wait reads ("the
+             * follow has had the camera for N frames since it took over").
+             */
+            peekCameraTrace: (): FollowTraceFrame[] => this.cameraTraceRun?.frames.slice() ?? [],
             dungeonNativeStage: () => dungeonStageSnapshot(
                 this.scenes.getCurrentScene()?.scene.key === 'DungeonScene' ? this.scenes.getCurrentScene() ?? null : null,
                 isDevMode() || environment.debugHooks,
@@ -4899,6 +5019,37 @@ export class TestApiService implements TestApiHookSink {
             },
 
             /**
+             * What is sounding, read-only (owner playtest 2026-11-29: the
+             * Landing's sea outlived the Landing, and was loud at master
+             * 10%):
+             *
+             *   __pmdTestApi.audioState()
+             *
+             * `music` is the music element (its track, whether it plays,
+             * and its gain as heard: the GainNode's value when `routed`).
+             * `ambience` is `AmbienceService.probe()`: the claims, the
+             * place's music, the loop that sounds and every loop element
+             * with its gain. A loop's gain at rest is `musicBase` × its
+             * `level` × master × music (`mix`). `mapMusic` is the track
+             * the live district says is its own (null off a district).
+             */
+            audioState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as { mapMusic?: () => string } | undefined;
+                return {
+                    mix: {
+                        graph: this.audioGraph.state(),
+                        master: this.audioSettings.master(),
+                        music: this.audioSettings.music(),
+                        sfx: this.audioSettings.sfx(),
+                    },
+                    musicBase: MUSIC_BASE_VOLUME,
+                    music: this.musicPlayer.probe(),
+                    ambience: this.ambience.probe(),
+                    mapMusic: typeof scene?.mapMusic === 'function' ? scene.mapMusic() : null,
+                };
+            },
+
+            /**
              * The UI-size preference (Settings → Interface), read it or set
              * it the way the slider does:
              *
@@ -5159,6 +5310,30 @@ export class TestApiService implements TestApiHookSink {
                 })),
             /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
             dungeonAllies: () => this.store.allyEntities().map(a => a.id),
+
+            /**
+             * Every ally on the live entity grid with its sprite as drawn:
+             * whether it is shown (`visible`, `alpha`) and inside the camera's
+             * view. The HUD snapshot (`dungeonState().allies`) is synced at turn
+             * boundaries, so through a boss floor's intro it still lists the
+             * floor before; this reads the grid. A Keeper scene's story guest
+             * (Chime at Latios and Rayquaza) is asserted here.
+             */
+            floorAllies: () => {
+                const cam = this.scenes.getCurrentScene()?.cameras?.main;
+                return (this.turnEngine?.getAllAllies() ?? []).map(ally => {
+                    const s = (ally as unknown as { sprite?: { x: number; y: number; visible: boolean; alpha: number; active: boolean } }).sprite;
+                    return {
+                        id: ally.id,
+                        species: ally.speciesName,
+                        x: ally.position.x,
+                        y: ally.position.y,
+                        hp: ally.stats.hp,
+                        shown: !!s && s.active && s.visible && s.alpha > 0,
+                        onCamera: !!s && !!cam && cam.worldView.contains(s.x, s.y),
+                    };
+                });
+            },
 
             /** Peer-mirror peerIds currently ON the local entity grid (MP:
              *  a downed / stairs-waiting teammate drops off, so this shrinks). */

@@ -20,7 +20,7 @@ import type { MapPoint } from '../../../../core/scenes/district-kit/district-map
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations } from './district-props';
 import { objectSheetFor } from './object-sheet';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth, holdCameraAt } from '../../../../core/scenes/district-kit/district-plumbing';
 import { GUILD_GROUNDS_LAMP_LAYOUTS, GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
 import { LampLightLayer } from '../../../../shared/lib/lighting/lamp-light-layer';
 import type { LampLightReport } from '../../../../shared/lib/lighting/lamp-light-layer';
@@ -318,6 +318,9 @@ export class GuildGroundsScene extends DistrictScene {
     protected async continueGuildTour(): Promise<void> {
         const visit = this.debugLifecycleVisit;
         const alive = () => visit === this.debugLifecycleVisit && this.scene.isActive();
+        // Where the tour left the camera (on the door): the scene's end
+        // re-follows the walker, and that follow snaps the scroll there.
+        let left: { x: number; y: number } | null = null;
         try {
             const script = await this.buildStoryScript();
             if (script && alive()) {
@@ -326,7 +329,10 @@ export class GuildGroundsScene extends DistrictScene {
                     await this.runStoryScene(
                         script,
                         [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                        () => playGroundsTour(this.guildTourContext(script), place => open[place]),
+                        async () => {
+                            await playGroundsTour(this.guildTourContext(script), place => open[place]);
+                            left = { x: this.cameras.main.scrollX, y: this.cameras.main.scrollY };
+                        },
                     );
                 }
             }
@@ -334,8 +340,8 @@ export class GuildGroundsScene extends DistrictScene {
             this.crashReports.reportRejection('guild-grounds/guild-tour')(error);
         }
         if (!alive()) return;
-        // The camera stays on the door rather than drifting back to the walker under the curtain.
-        this.cameras.main.stopFollow();
+        // The camera stays on the door rather than jumping back to the walker under the curtain.
+        holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
         await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', this.scene.key));
     }

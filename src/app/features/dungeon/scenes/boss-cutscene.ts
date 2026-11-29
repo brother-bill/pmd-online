@@ -105,6 +105,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * when there is none (a co-op run is leader-only).
      */
     partnerBody?: () => CutsceneBody | null;
+    /**
+     * A story guest's body on this floor (`story-guests.ts`, by the join
+     * flag it sets): the live ally that walked in with the team, for a
+     * Keeper scene's `guest` cast member. Null when it is not with the team.
+     */
+    guestBody?: (flag: string) => CutsceneBody | null;
     /** Hand the camera back to the scene's framing after a script's own pan (`{ pan }`). */
     reframe?: () => void;
     /**

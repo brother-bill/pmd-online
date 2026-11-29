@@ -127,6 +127,8 @@ export interface FollowTarget {
 
 /** A camera that can be pointed at a follow target. */
 export interface FollowingCamera extends PixelGridCamera {
+    /** Where the follow holds the target from the view's center (Phaser's `followOffset`). */
+    followOffset?: { x: number; y: number };
     startFollow(
         target: FollowTarget,
         roundPixels?: boolean,
@@ -135,8 +137,6 @@ export interface FollowingCamera extends PixelGridCamera {
         offsetX?: number,
         offsetY?: number,
     ): unknown;
-    /** Phaser's follow offset: the follow aims at the target less this. */
-    followOffset?: { x: number; y: number };
 }
 
 /** What `installScreenPixelGrid` hangs on the camera it patched. */
@@ -227,13 +227,14 @@ export function removeScreenPixelGrid(camera: PixelGridCamera): void {
  * and wants its scroll on the screen grid; the wrap installed underneath
  * reads that flag.
  *
- * The camera's follow offset (the HUD bar's, `DungeonScene.frameHudBar`) is
- * passed back in: Phaser's `startFollow` sets the offset it is given, 0 when
- * none, and jumps the camera onto the target with it. Re-armed with 0, every
- * re-follow (a boss scene's hand-back, a warp's landing, a leader switch)
- * snapped the camera onto the sprite for a frame and then slid it back by
- * half the bar's height once the bar's offset came back (owner playtest
- * 2026-11-29: the camera panned back into Mew's fight, then moved again).
+ * The camera's `followOffset` is passed back in as it stands. Phaser's
+ * `startFollow` WRITES the offset (0 when it is left out) and snaps the
+ * scroll to `target - offset` at once, and the dungeon holds its leader
+ * above the HUD's bottom bar with that offset (`hud-bar-framing.ts`). Left
+ * out, every re-arm snapped the camera onto the leader's own center and the
+ * next frame's `frameHudBar` put the offset back for the lerp to slide over:
+ * the jump at the end of every staged tip, floor encounter, boss scene,
+ * leader switch and warp (owner playtest 2026-11-29, `follow-handback.ts`).
  */
 export function followDungeonLeader(
     camera: FollowingCamera,

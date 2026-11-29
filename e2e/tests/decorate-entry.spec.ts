@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 
@@ -24,6 +24,8 @@ import { waitForPlayerControl, walkerRested } from '../helpers/walk';
  * (`decorate-return.spec.ts`), and the 3D camera's framing kept and given
  * back (`camp-3d-walk.service.spec.ts`).
  */
+
+test.describe.configure({ mode: 'serial' });
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
@@ -130,6 +132,10 @@ test('Decorate is reachable after every way through the base: yard, door, J, F, 
     await expect.poll(async () => (await editorState(page)).open).toBe(true);
     const docked = page.getByRole('dialog', { name: 'Your home in 3D' });
     await expect(docked, 'J stored 3D, so the editor opens in 3D').toBeVisible({ timeout: 30_000 });
+    // Walk mode's picture is held over the editor's view until that view has
+    // drawn, and keys are ignored while it holds (owner playtest 2026-11-29):
+    // Escape waits for the hold to go, on state, never a timer.
+    await page.waitForFunction(() => (window as any).__pmdTestApi.view3dLayers().hold !== 'holding', undefined, { timeout: 60_000 });
     // The Bag is open on an empty-handed open, so one Escape is the way
     // down to the 2D editor (`back`), which stays open.
     await page.keyboard.press('Escape');
@@ -192,3 +198,153 @@ function standing(page: Page): Promise<{ at: { x: number; y: number } | null; fa
         return { at: api.playerPos(), facing: api.playerFacing(), scene: api.currentScene() };
     });
 }
+
+/**
+ * Done in 3D: the surface bar's large button. The 2D editor stays mounted
+ * under the surface with its own Done, which the player cannot see there.
+ */
+function doneIn3d(page: Page): Locator {
+    return page.getByRole('dialog', { name: 'Your home in 3D' }).getByRole('button', { name: 'Done', exact: true });
+}
+
+/** A layer sample (`__pmdTestApi.view3dLayers`), one per animation frame. */
+interface LayerSample {
+    t: number;
+    layer: 'hold' | 'curtain' | 'black' | '2d' | '3d' | 'none';
+    hold: 'holding' | 'lifting' | null;
+    curtainUp: boolean;
+    walk: boolean;
+    camp: boolean;
+    editor: boolean;
+}
+
+interface LayerRun {
+    durationMs: number;
+    samples: LayerSample[];
+    /** Every CDN or app request started inside the window, as its path. */
+    requests: string[];
+}
+
+/** Sample which layer is on screen every animation frame, in the page, until `stopLayers`. */
+async function startLayers(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const w = window as any;
+        performance.setResourceTimingBufferSize(100_000);
+        const startedAt = performance.now();
+        const run = { startedAt, samples: [] as unknown[], stop: false };
+        w.__decorateLayers = run;
+        const tick = (): void => {
+            if (run.stop) return;
+            const probe = w.__pmdTestApi.view3dLayers();
+            run.samples.push({
+                t: Math.round(performance.now() - startedAt),
+                layer: probe.layer,
+                hold: probe.hold,
+                curtainUp: probe.curtainUp,
+                walk: probe.walk,
+                camp: probe.camp,
+                editor: probe.editor,
+            });
+            requestAnimationFrame(tick);
+        };
+        tick();
+    });
+}
+
+/**
+ * Wait until the incoming 3D view stands on its own (30 frames in a row on
+ * the 3D layer, no hold and no curtain), then stop sampling. A state wait:
+ * the frames are counted in the page, on its own clock.
+ */
+async function stopLayersOn3d(page: Page, surface: 'walk' | 'camp' | 'editor'): Promise<LayerRun> {
+    await page.waitForFunction(name => {
+        const run = (window as any).__decorateLayers;
+        const recent = run.samples.slice(-30);
+        return recent.length === 30 && recent.every((s: any) => s.layer === '3d' && !s.hold && !s.curtainUp && s[name]);
+    }, surface, { timeout: 60_000, polling: 'raf' });
+    return page.evaluate(() => {
+        const run = (window as any).__decorateLayers;
+        run.stop = true;
+        const endedAt = performance.now();
+        const requests = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+            .filter(entry => entry.startTime >= run.startedAt && entry.startTime <= endedAt)
+            .map(entry => entry.name.replace(/^https?:\/\/[^/]+\//, '').replace(/\?.*$/, ''));
+        return { durationMs: Math.round(endedAt - run.startedAt), samples: run.samples, requests };
+    });
+}
+
+/** The run's layer changes, for the message and the diagnostics line. */
+function layerChanges(run: LayerRun): string {
+    return run.samples
+        .filter((s, i) => i === 0 || s.layer !== run.samples[i - 1].layer)
+        .map(s => `${s.t}ms ${s.layer}`)
+        .join(' → ');
+}
+
+/** The 2D layer was never the one on screen, and what the swap cost (printed, never asserted). */
+function expectNever2d(run: LayerRun, what: string): void {
+    const shown2d = run.samples.filter(s => s.layer === '2d');
+    const held = run.samples.filter(s => s.hold === 'holding').length;
+    const sprites = run.requests.filter(path => /\.(png|webp|json)$/.test(path) && !/models\//.test(path)).length;
+    // Diagnostics for the handoff, read off the run, never asserted on.
+    console.log(`[decorate-3d] ${what}: ${run.durationMs}ms, ${run.samples.length} frames, held ${held}, `
+        + `${run.requests.length} requests (${sprites} image/atlas files) — ${layerChanges(run)}`);
+    expect(shown2d.length, `the 2D view is never on screen in 3D: ${what} (${layerChanges(run)})`).toBe(0);
+}
+
+test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a held picture, never the 2D view', async ({ game }) => {
+    // Four 3D mounts and two scene handoffs each way, as the journey above.
+    test.slow();
+    const { page } = game;
+    await game.skipWithoutAssets();
+    const interactKey = await keyFor(page, 'home.interact');
+    const editorKey = await keyFor(page, 'home.editor');
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        api.pickTerrain('forest');
+        await api.setHomeTier(1);
+        // A fresh device's own choice: the camp and the room in 3D (the reset chose 2D).
+        api.campRendererPreference.clear();
+        api.homeRendererPreference.clear();
+        await api.openPlot();
+    });
+    await waitInYard(page);
+    await page.waitForFunction(() => (window as any).__pmdTestApi.campRendererPreference.state().open, undefined, { timeout: 60_000 });
+
+    // ── The yard's Decorate from the camp in 3D: through the door under the
+    // curtain, onto the docked editor's camp, never the 2D yard pane.
+    const door = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().door as { x: number; y: number });
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y + 40), door)).toBe(true);
+    await walkerRested(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await startLayers(page);
+    await page.keyboard.press(editorKey);
+    await expect.poll(() => editorState(page), { timeout: 60_000 }).toMatchObject({ open: true, roomId: 'yard' });
+    expectNever2d(await stopLayersOn3d(page, 'editor'), 'the yard\'s Decorate, camp 3D → the editor\'s camp');
+
+    // ── Done: back out under the curtain onto the camp in 3D.
+    await startLayers(page);
+    await doneIn3d(page).click();
+    await waitInYard(page);
+    expectNever2d(await stopLayersOn3d(page, 'camp'), 'Done on the yard, the editor\'s camp → camp 3D');
+
+    // ── Into the house in 3D, then F in the room: walk mode → the editor's room.
+    await walkInByTheDoor(page, interactKey);
+    await page.waitForFunction(() => (window as any).__pmdTestApi.view3dLayers().walk, undefined, { timeout: 60_000 });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await startLayers(page);
+    await page.keyboard.press(editorKey);
+    await expect.poll(async () => (await editorState(page)).open).toBe(true);
+    const editorRun = await stopLayersOn3d(page, 'editor');
+    expectNever2d(editorRun, 'F in the room, walk 3D → the editor\'s room');
+    expect(editorRun.samples.some(s => s.hold === 'holding'), 'the walk view\'s picture is held while the editor\'s builds').toBe(true);
+
+    // ── Done in the room: the editor's room → walk mode.
+    await startLayers(page);
+    await doneIn3d(page).click();
+    await expect.poll(async () => (await editorState(page)).open).toBe(false);
+    const walkRun = await stopLayersOn3d(page, 'walk');
+    expectNever2d(walkRun, 'Done in the room, the editor\'s room → walk 3D');
+    expect(walkRun.samples.some(s => s.hold === 'holding'), 'the editor\'s picture is held while walk mode builds').toBe(true);
+    await waitForPlayerControl(page);
+});

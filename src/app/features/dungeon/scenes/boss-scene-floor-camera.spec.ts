@@ -14,9 +14,10 @@ import { buildBossArena } from '../lib/boss/boss-arena-builder';
  * - a question's box is measured while the vote is open, as it grows, so
  *   the framing widens with the question and the reply after it (Mew's
  *   "Wrong!", said in the same tall box) moves nothing;
- * - the hand-back lands where the dungeon's follow will hold the camera
- *   (the sprite less the follow offset), so the follow has nothing left
- *   to move after it.
+ * - the follow frames the leader around the HUD bar's cover as it was
+ *   while open, through a scene's fold, so the hand-back (onto
+ *   `leaderFollowCenter`, `follow-handback.ts`), the re-armed follow and
+ *   the reopened bar all agree and nothing moves after it.
  */
 
 const bossProto = BossFloor.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
@@ -62,12 +63,6 @@ describe('the boss scene camera on the boss floor', () => {
         expect(bossProto['bossSceneFloor'].call(rig({ painted: null }).boss)).toEqual({ x: 0, y: 0, width: 504, height: 408 });
     });
 
-    it('hands back onto where the follow rests: the leader less the follow offset', () => {
-        // Phaser's follow aims at target - followOffset; the HUD bar's offset
-        // is negative, so the rest is below the sprite.
-        expect(bossProto['bossSceneFollowRest'].call(rig().boss)).toEqual({ x: 252, y: 227 });
-    });
-
     it('measures a question\'s box while the vote is open, so the reply after it moves nothing', () => {
         const { boss, delayed, refresh } = rig();
         let voting = true;
@@ -94,33 +89,43 @@ describe('the boss scene camera on the boss floor', () => {
 });
 
 describe('the follow offset across a scene', () => {
-    const frameHudBar = (scene: object) =>
-        (DungeonScene.prototype as unknown as Record<string, (...a: unknown[]) => unknown>)['frameHudBar'].call(scene);
+    const call = (scene: object, method: string) =>
+        (DungeonScene.prototype as unknown as Record<string, (...a: unknown[]) => unknown>)[method].call(scene);
 
-    function scene(cover: number, cutscene: boolean) {
-        const camera = { followOffset: { x: 0, y: -23 }, height: 1080, zoom: 5 };
-        const state = { cover, cutscene };
-        const dungeon = {
+    function scene() {
+        const camera = { followOffset: { x: 0, y: 0 }, height: 1080, zoom: 5 };
+        const state = { cover: 0.2125, cutscene: false };
+        const dungeon = Object.assign(Object.create(DungeonScene.prototype) as object, {
             cameras: { main: camera },
+            hudBarOpenCover: 0,
             dungeonTurnStore: { hudBarCover: () => state.cover, cutsceneActive: () => state.cutscene },
-        };
+        });
         return { camera, state, dungeon };
     }
 
-    it('holds the open bar\'s offset while a scene folds the bar, so the hand-back has nothing left to drift', () => {
-        const { camera, state, dungeon } = scene(0, true);
-        frameHudBar(dungeon);
+    it('frames around the open bar\'s cover while a scene folds the bar, so the hand-back has nothing left to drift', () => {
+        const { camera, state, dungeon } = scene();
+        call(dungeon, 'frameHudBar');
+        // 0.2125 x 1080 / (2 x 5) = 22.95: half the bar's height, in world px.
         expect(camera.followOffset.y).toBe(-23);
-        // The scene ends and the bar opens again at the cover it had.
+        // The scene folds the bar: its cover reads 0, the framing keeps the open one.
+        state.cutscene = true;
+        state.cover = 0;
+        expect(call(dungeon, 'hudBarFramingCover')).toBe(0.2125);
+        call(dungeon, 'frameHudBar');
+        expect(camera.followOffset.y).toBe(-23);
+        // The scene ends and the bar opens at the cover it had: nothing changes.
         state.cutscene = false;
         state.cover = 0.2125;
-        frameHudBar(dungeon);
+        call(dungeon, 'frameHudBar');
         expect(camera.followOffset.y).toBe(-23);
     });
 
-    it('follows the bar outside a scene', () => {
-        const { camera, dungeon } = scene(0, false);
-        frameHudBar(dungeon);
+    it('follows the bar outside a scene, a bar that goes away included', () => {
+        const { camera, state, dungeon } = scene();
+        call(dungeon, 'frameHudBar');
+        state.cover = 0;
+        call(dungeon, 'frameHudBar');
         expect(camera.followOffset.y).toBe(0);
     });
 });

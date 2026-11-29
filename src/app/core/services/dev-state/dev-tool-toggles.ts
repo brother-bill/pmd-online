@@ -15,6 +15,7 @@ export const DEV_TOOL_TOGGLES = [
     'floorSkipKeys',
     'generatorKey',
     'damageTrace',
+    'bossPhaseScenes',
     'colliderMarkers',
     'netcodeLog',
 ] as const;

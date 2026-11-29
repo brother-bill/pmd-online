@@ -13,6 +13,9 @@ interface EncounterTestApi {
     dungeonState(): { phase: string; bossCount: number; endReason: string | null };
     currentScene(): string | null;
     arrange(work: () => Promise<void>): Promise<void>;
+    playerPromptReady(): boolean;
+    defeatEnemies(): number;
+    bossArenaAmbience(): { state: string; slug: string | null; visibleTiles: number; objects: { visible: boolean }[] } | null;
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -63,11 +66,70 @@ test.describe('first-visit boss encounters', () => {
     });
 });
 
+// Owner playtest 2026-11-29: after Zapdos fell, "Dungeon cleared!" opened over
+// the arena's tile map (the "old map"), because the settlement retired the
+// painting before it opened the results. Every arena, the collapse and a Rest
+// are `boss-arena-exit.spec.ts`; this is the one real fall, by Dev tools'
+// "Defeat every enemy" path (the test API's `defeatEnemies`), through the
+// real outro to the real results.
+test.describe('a boss arena after the fight', () => {
+    test('Zapdos falls: the outro and "Dungeon cleared!" stay on the Mt. Thunder painting', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const page = game.page;
+        await enterBossFloor(page, 'mt-thunder', 3217);
+        for (let lines = 0; ; lines++) {
+            expect(lines, 'the Zapdos intro settled within 48 lines').toBeLessThan(48);
+            const read = await advanceReadyLine(page, { encounter: 'outcome' });
+            if (read === 'settled') break;
+            if (read === 'choice') await page.locator('app-story-text-dialog .choice-option').first().press('Enter');
+        }
+        await page.waitForFunction(() => {
+            const api = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi;
+            return api.dungeonState().phase === 'player' && api.playerPromptReady() &&
+                !document.querySelector('app-story-text-dialog');
+        });
+        expect(await arena(page), 'the fight is on the painting').toMatchObject(PAINTED);
+        expect(await page.evaluate(() =>
+            (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.defeatEnemies())).toBe(1);
+
+        // The outro, read line by line: the painting under every one of them.
+        for (let lines = 0; ; lines++) {
+            expect(lines, 'the outro reached the results within 48 lines').toBeLessThan(48);
+            const read = await advanceReadyLine(page, { opens: 'app-expedition-results-dialog' });
+            if (read === 'settled' || read === 'scene') {
+                if (await page.locator('app-expedition-results-dialog').count()) break;
+                continue;
+            }
+            expect(await arena(page), `outro line ${lines} is on the painting`).toMatchObject(PAINTED);
+            if (read === 'choice') await page.locator('app-story-text-dialog .choice-option').first().press('Enter');
+        }
+        const results = page.locator('app-expedition-results-dialog');
+        await expect(results).toBeVisible();
+        await expect(results).toContainText('Dungeon cleared!');
+        expect(await arena(page), 'the results open over the painting, no tile drawn').toMatchObject(PAINTED);
+
+        await results.getByRole('button', { name: /return to town/i }).click();
+        await expect.poll(() => page.evaluate(() => (window as unknown as {
+            __pmdTestApi: EncounterTestApi;
+        }).__pmdTestApi.currentScene())).toBe('HubWorldScene');
+    });
+});
+
+/** The Mt. Thunder painting standing, with every tile of the floor under it hidden. */
+const PAINTED = { live: true, slug: 'mt-thunder', painting: true, visibleTiles: 0 };
+
+async function arena(page: Page) {
+    return page.evaluate(() => {
+        const seen = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.bossArenaAmbience();
+        return { live: !!seen && seen.state !== 'destroyed', slug: seen?.slug ?? null,
+            painting: seen?.objects[0]?.visible ?? false, visibleTiles: seen?.visibleTiles ?? -1 };
+    });
+}
+
 /** The reads Mew's camera test takes, besides `EncounterTestApi`'s. */
 interface CameraApi extends EncounterTestApi {
     cameraFrame(): { zoom: number; worldView: { x: number; y: number; width: number; height: number } } | null;
     phaserLoop(): { frame: number } | null;
-    playerPromptReady(): boolean;
     leaveDungeon(): boolean;
 }
 

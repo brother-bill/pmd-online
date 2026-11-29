@@ -1,5 +1,9 @@
 import { sheetTextureKey } from '../../../shared/lib/rendering/sheet-manifest';
 import type { WeatherType } from '../lib/turn-system/dungeon-turn.store';
+import type { RainProfile, ScreenVelocity } from '../../../shared/lib/weather/rain-field';
+
+/** The rain's shapes live with the field every rain layer shares (town and story scenes rain too). */
+export type { RainProfile, ScreenVelocity };
 
 /**
  * What each sky looks like (design doc 17).
@@ -16,19 +20,9 @@ import type { WeatherType } from '../lib/turn-system/dungeon-turn.store';
  * four frames of splash in a 16×16 cell. Tiled over the screen, that showed
  * as a wallpaper of synchronized splashes (owner report, Back Lanes 2F). The
  * layer's old scroll sign also sent it upward. Each drop is now its own
- * streak in a `RainField` (`lib/dungeon/weather/rain-field.ts`), drawn with
- * one `Graphics` object, with nothing to fetch.
+ * streak in a `RainField` (`shared/lib/weather/rain-field.ts`), drawn with
+ * one `Graphics` object (`RainLayer`), with nothing to fetch.
  */
-
-/**
- * On-screen velocity in canvas px per second, `+x` right and `+y` DOWN,
- * as the player sees it. For a tiled sky it is the drift of the art. For
- * rain it is the fall of a drop at middle depth.
- */
-export interface ScreenVelocity {
-    x: number;
-    y: number;
-}
 
 interface OverlayBase {
     /** Phaser blend mode: light effects SCREEN, weather that dims MULTIPLY. */
@@ -54,45 +48,6 @@ export interface SheetWeatherSpec extends OverlayBase {
      * often that it reads as wallpaper.
      */
     pixelScale?: number;
-}
-
-/**
- * Rain as a field of single drops. Lengths are in ART px, the same unit a
- * `bg/` sheet's pixels are in, so a streak is drawn at the overlays' one
- * pixel scale and never looks finer or coarser than the snow beside it.
- */
-export interface RainProfile {
-    /** Drops per 10,000 canvas px² of screen. The field scales to the canvas. */
-    density: number;
-    /** Hard cap on drops, whatever the screen size: the cost bound on a big canvas. */
-    maxDrops: number;
-    /** Streak length, far drop → near drop (art px). */
-    length: readonly [number, number];
-    /** Fall speed as a multiple of `velocity`, far → near. This is the parallax. */
-    speed: readonly [number, number];
-    /** Per-drop opacity, far → near (times the layer's `weatherOverlayAlpha`). */
-    alpha: readonly [number, number];
-    /** How long a drop falls before it lands, in seconds. */
-    fallSeconds: readonly [number, number];
-    /** Streak width (art px). */
-    thickness: number;
-    color: number;
-    /** Share of landings that leave a ring. A few, not every drop. */
-    splashChance: number;
-    splashMs: number;
-    /** A ring's final half-width (art px). Rings are drawn flat (half height). */
-    splashRadius: number;
-    /**
-     * `prefers-reduced-motion`: the same rain, calmer. Fewer drops falling
-     * slower, shorter streaks, no splashes. The rain does not freeze,
-     * because a still sheet of streaks over the floor reads as scratches,
-     * not weather.
-     */
-    reducedMotion: {
-        densityScale: number;
-        speedScale: number;
-        lengthScale: number;
-    };
 }
 
 /** A sky drawn by the layer itself; rain is the one today. */
@@ -142,6 +97,8 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
             splashChance: 0.25,
             splashMs: 260,
             splashRadius: 3,
+            // The nearest fifth slide past a touch faster than the floor; the rest keep to it.
+            nearLayer: { share: 0.2, parallax: 1.1 },
             reducedMotion: { densityScale: 0.4, speedScale: 0.35, lengthScale: 0.6 },
         },
     },

@@ -409,7 +409,6 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.skips;
     const still = ctx.reducedMotion();
-    const camera = ctx.scene.cameras.main;
     try {
         if (still) {
             const held = lightScene(ctx.scene, 'dusk', { reducedMotion: true });
@@ -423,7 +422,7 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
                 await pause(ctx, 160);
             }
             await ctx.say(say(L.open));
-            camera.shake(320, 0.004);
+            ctx.director.rumble('light', { reducedMotion: still });
         }
         const shop = ctx.npcAt('shop');
         const tms = ctx.npcAt('tmshop');
@@ -431,7 +430,7 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
         if (shop) void ctx.director.emote(shop, '?', 700);
         if (tms) await ctx.director.emote(tms, '!', 700);
         await ctx.say(say(L.side));
-        if (!still) camera.shake(260, 0.003);
+        if (!still) ctx.director.rumble('nudge', { reducedMotion: still });
         await ctx.say(say(L.back));
         await ctx.say(say(opts.dinner ? L.dinner : L.alone));
         await ctx.say(say(L.persian));

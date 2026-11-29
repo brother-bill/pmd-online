@@ -7,6 +7,7 @@ import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HomeRendererPreferenceService, type HomeRenderer } from './home-renderer-preference.service';
+import { View3dHandoverService } from './view-3d-handover.service';
 
 /**
  * Non-modal room renderer. The scene still owns every movement and verb.
@@ -29,7 +30,10 @@ export class Home3dWalkService extends FullViewHost {
     private readonly overlay = inject(Home3dOverlayService);
     private readonly preference = inject(HomeRendererPreferenceService);
     private readonly device = inject(HOME_3D_DEVICE);
+    private readonly handover = inject(View3dHandoverService);
     private readonly inside = signal(false);
+    /** The yard's Decorate walked in: walk mode stays down until the editor has had its turn (`holdForEditor`). */
+    private readonly editorFirst = signal(false);
     private readonly capable = signal(false);
     private readonly _held = signal(false);
     /**
@@ -50,13 +54,31 @@ export class Home3dWalkService extends FullViewHost {
     constructor() {
         super();
         inject(DestroyRef).onDestroy(() => this.deadline.disarm());
+        // The two surfaces the room's 3D comes up in, for a Decorate swap's
+        // hold (`View3dHandoverService`): walk mode, and the docked editor's
+        // view, whose failure is the room's too (`Home3dOverlayComponent.failed`).
+        this.handover.addHost(this);
+        this.handover.addHost({
+            isOpen: () => this.overlay.isOpen(),
+            whenDrawn: () => this.overlay.whenDrawn(),
+            fail: reason => {
+                this.fail(reason);
+                void this.overlay.close();
+            },
+        });
         effect(() => {
             const show = this.shows();
             untracked(() => {
                 if (show && !this.isOpen()) {
                     void this.open();
                     this.deadline.arm();
-                } else if (!show && this.isOpen()) void this.close();
+                } else if (!show && this.isOpen()) {
+                    // Decorate pressed in walk mode: the docked editor's view
+                    // comes up in its place, so this picture is held until it
+                    // has drawn, never the 2D room (owner playtest 2026-11-29).
+                    if (this.editor.open()) this.handover.begin();
+                    void this.close();
+                }
             });
         });
     }
@@ -112,7 +134,20 @@ export class Home3dWalkService extends FullViewHost {
         const indoorsOrLot = !!room && (!isOutdoorRoom(room) || this.overlay.sceneLot() !== null);
         return indoorsOrLot && this.inside() && this.capable() && this.overlay.enabled()
             && this.renderer() === '3d' && !this.editor.open()
-            && !this.overlay.isOpen() && !this._held();
+            && !this.overlay.isOpen() && !this._held() && !this.editorFirst();
+    }
+
+    /**
+     * The yard's Decorate walked the player in to open the editor on the
+     * Yard (`PlotScene.decorateIfWalkedIn`): the room's walk mode would only
+     * be built behind the curtain to be taken down again as the editor
+     * opens, and its close used to lift the curtain onto the 2D yard pane.
+     * So it stays down until the returned call: the scene makes it once the
+     * editor has opened (it is down for the editor anyway) or did not.
+     */
+    holdForEditor(): () => void {
+        this.editorFirst.set(true);
+        return () => this.editorFirst.set(false);
     }
 
     /** Called after the room has published its frame; never for the yard (a slot's view is not the yard). */
@@ -132,6 +167,7 @@ export class Home3dWalkService extends FullViewHost {
      * with the room; a failure's hold (`held`) does not.
      */
     leaveRoom(endVisit = false): Promise<void> {
+        this.editorFirst.set(false);
         if (endVisit) {
             this.visitRenderer.set(null);
             this.pendingCarry = null;

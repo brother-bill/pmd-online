@@ -10,19 +10,21 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
-import { MusicService } from '../music/music.service';
+import { MUSIC_BASE_VOLUME, MusicService } from '../music/music.service';
+import { SceneService } from '../scene/scene.service';
 import { ambienceTracks, catalogTrack } from '../../../shared/config/music-catalog';
-import { AMBIENCE_BGM, SOUTH_BGM } from '../../../shared/config/music-registry';
+import { AMBIENCE_BGM, HUB_BGM, SOUTH_BGM } from '../../../shared/config/music-registry';
 import { AMBIENCE_REGISTRY, AMBIENCE_TRACKS } from './ambience-registry';
 import type { AmbienceTrack } from './ambience-registry';
 import { AmbienceService } from './ambience.service';
 
 /**
  * The ambient beds (owner R21 point 33; owner 2026-11-28): the sea at the
- * Landing, the lake at the pond. A loop at row level × master × SFX, through
- * the graph's gain (never `el.volume`, which iOS ignores), fading in and
- * out; the place's library track as its music; the loop ducked under any
- * other music.
+ * Landing, the lake at the pond. A loop at a track's base × row level ×
+ * master × music, through the graph's gain (never `el.volume`, which iOS
+ * ignores), fading in and out; the place's library track as its music; the
+ * loop ducked under any other music; and every claim let go when the next
+ * scene visit starts (owner playtest 2026-11-29).
  */
 describe('AmbienceService', () => {
     /** Loops only: the loop's own behavior, with no music moving. */
@@ -42,6 +44,16 @@ describe('AmbienceService', () => {
     let restoreMedia: () => void;
     let played: string[];
     let paused: string[];
+
+    /** The loop's gain at the shipped defaults (master 30%, music 70%) unless told otherwise. */
+    function loopGain(level: number, master = 0.3, music = 0.7): number {
+        return MUSIC_BASE_VOLUME * level * master * music;
+    }
+
+    /** A new scene visit, as `BaseScene.init` publishes it. */
+    function startVisit(): void {
+        TestBed.inject(SceneService).setCurrentScene({} as never);
+    }
 
     beforeEach(() => {
         localStorage.clear();
@@ -93,18 +105,18 @@ describe('AmbienceService', () => {
         await vi.advanceTimersByTimeAsync(ms);
     }
 
-    it('swells a bed in from silence to row level × master × SFX, on the gain', async () => {
+    it('swells a bed in from silence to a track\'s base × row level × master × music, on the gain', async () => {
         const { ambience, settings } = await setup();
         settings.setMaster(0.8);
-        settings.setSfx(0.5);
+        settings.setMusic(0.5);
 
         ambience.play('landing-sea');
         expect(played.at(-1)).toContain('sound/ambience/landing-sea.mp3');
         const gain = gainOf('landing-sea.mp3');
-        expect(gain.gain.ramps().at(-1)?.value).toBeCloseTo(0.5 * 0.8 * 0.5, 5);
+        expect(gain.gain.ramps().at(-1)?.value).toBeCloseTo(loopGain(0.5, 0.8, 0.5), 5);
 
         await settle(BALANCE.ambience.fadeInMs);
-        expect(gain.gain.value).toBeCloseTo(0.2, 5);
+        expect(gain.gain.value).toBeCloseTo(0.35 * 0.5 * 0.8 * 0.5, 5);
         expect(audio.context().sources.at(-1)?.mediaElement.volume).toBe(1);
     });
 
@@ -116,34 +128,63 @@ describe('AmbienceService', () => {
         expect(el?.crossOrigin).toBe('anonymous');
     });
 
-    it('follows the master and SFX sliders live, and goes silent with SFX at 0 (no slider of its own)', async () => {
+    it('follows the master and music sliders live, and goes silent with either at 0 (no slider of its own)', async () => {
         const { ambience, settings } = await setup();
         ambience.play('landing-sea');
         await settle(BALANCE.ambience.fadeInMs);
         const gain = gainOf('landing-sea.mp3');
 
-        settings.setSfx(0.4);
+        settings.setMusic(0.4);
         TestBed.tick();
-        expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * 0.4, 5);
+        expect(gain.gain.value).toBeCloseTo(loopGain(0.5, 0.3, 0.4), 5);
 
-        settings.setSfx(0);
+        settings.setMusic(0);
         TestBed.tick();
         expect(gain.gain.value).toBe(0);
 
-        settings.setSfx(1);
-        settings.setMusic(0);
+        settings.setMusic(1);
+        settings.setMaster(0);
         TestBed.tick();
-        // The music slider is not the bed's.
-        expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        expect(gain.gain.value).toBe(0);
+
+        settings.setMaster(0.3);
+        settings.setSfx(0);
+        TestBed.tick();
+        // The SFX slider is not the bed's.
+        expect(gain.gain.value).toBeCloseTo(loopGain(0.5, 0.3, 1), 5);
+    });
+
+    it('at master 10% the loop\'s gain is exactly a tenth of its gain at 100% (owner playtest 2026-11-29)', async () => {
+        const { ambience, settings } = await setup();
+        settings.setMusic(1);
+        settings.setMaster(1);
+        ambience.play('landing-sea');
+        await settle(BALANCE.ambience.fadeInMs);
+        const gain = gainOf('landing-sea.mp3');
+        const full = gain.gain.value;
+        expect(full).toBeCloseTo(MUSIC_BASE_VOLUME * 0.5, 5);
+
+        settings.setMaster(0.1);
+        TestBed.tick();
+        expect(gain.gain.value / full).toBeCloseTo(0.1, 5);
+        // Nothing past the gain: the element itself is left wide open.
+        expect(audio.context().sources.at(-1)?.mediaElement.volume).toBe(1);
+    });
+
+    it('never adds gain over a track: every row\'s level is at most 1', () => {
+        for (const track of AMBIENCE_TRACKS) {
+            expect(track.level, track.id).toBeGreaterThan(0);
+            expect(track.level, track.id).toBeLessThanOrEqual(1);
+        }
     });
 
     it('lands on a slider moved during the swell', async () => {
         const { ambience, settings } = await setup();
         ambience.play('landing-sea');
-        settings.setSfx(0.5);
+        settings.setMusic(0.5);
         TestBed.tick();
         await settle(BALANCE.ambience.fadeInMs);
-        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(0.5 * 0.3 * 0.5, 5);
+        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(loopGain(0.5, 0.3, 0.5), 5);
     });
 
     it('ebbs a bed out on stop, then pauses it', async () => {
@@ -169,7 +210,7 @@ describe('AmbienceService', () => {
         await settle(BALANCE.ambience.fadeOutMs + BALANCE.ambience.fadeInMs);
 
         expect(paused).toEqual([]);
-        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(loopGain(0.5), 5);
         // One element for the session, never re-tapped.
         expect(audio.context().sources).toHaveLength(1);
     });
@@ -182,14 +223,14 @@ describe('AmbienceService', () => {
         ambience.play('pond-lake');
         expect(ambience.current()).toBe('pond-lake');
         await settle(BALANCE.ambience.fadeInMs);
-        expect(gainOf('pond-lake.mp3').gain.value).toBeCloseTo(0.25 * 0.3, 5);
+        expect(gainOf('pond-lake.mp3').gain.value).toBeCloseTo(loopGain(0.25), 5);
         expect(gainOf('landing-sea.mp3').gain.value).toBe(0);
         expect(paused.at(-1)).toContain('landing-sea.mp3');
 
         ambience.stop('pond-lake');
         expect(ambience.current()).toBe('landing-sea');
         await settle(BALANCE.ambience.fadeInMs);
-        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(0.5 * 0.3, 5);
+        expect(gainOf('landing-sea.mp3').gain.value).toBeCloseTo(loopGain(0.5), 5);
         expect(gainOf('pond-lake.mp3').gain.value).toBe(0);
     });
 
@@ -283,7 +324,7 @@ describe('AmbienceService', () => {
             const gain = await swollen('landing-sea.mp3');
             TestBed.tick();
             // Its own music is not "other" music: no duck.
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5), 5);
         });
 
         it('a theme over the place ducks the loop (it does not cut), and the place\'s music coming back raises it', async () => {
@@ -293,18 +334,18 @@ describe('AmbienceService', () => {
 
             void music.play('explorers_of_sky/1-14-end-of-day', { crossfadeMs: 900 });
             TestBed.tick();
-            expect(gain.gain.ramps().at(-1)?.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.ramps().at(-1)?.value).toBeCloseTo(loopGain(0.5) * BALANCE.ambience.duckLevel, 5);
             await settle(BALANCE.ambience.duckMs);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5) * BALANCE.ambience.duckLevel, 5);
             expect(paused.some(src => src.includes('landing-sea'))).toBe(false);
             // …and it stays there under the theme.
             await settle(10_000);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5) * BALANCE.ambience.duckLevel, 5);
 
             void music.play(ambience.placeMusic() ?? '', { crossfadeMs: 1200 });
             TestBed.tick();
             await settle(BALANCE.ambience.riseMs);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5), 5);
         });
 
         it('a stinger that ends lets the loop back up', async () => {
@@ -315,24 +356,24 @@ describe('AmbienceService', () => {
             void music.play('explorers_of_sky/1-13-job-clear', { loop: false });
             TestBed.tick();
             await settle(BALANCE.ambience.duckMs);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5) * BALANCE.ambience.duckLevel, 5);
 
             musicElement('1-13-job-clear').dispatchEvent(new Event('ended'));
             TestBed.tick();
             await settle(BALANCE.ambience.riseMs);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5), 5);
         });
 
-        it('a duck follows the SFX slider too', async () => {
+        it('a duck follows the music slider too', async () => {
             const { ambience, music, settings } = await setup(PLACES);
             ambience.play('landing-sea');
             const gain = await swollen('landing-sea.mp3');
             void music.play('explorers_of_sky/1-14-end-of-day');
             TestBed.tick();
             await settle(BALANCE.ambience.duckMs);
-            settings.setSfx(0.5);
+            settings.setMusic(0.5);
             TestBed.tick();
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * 0.5 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5, 0.3, 0.5) * BALANCE.ambience.duckLevel, 5);
         });
 
         it('the pond takes the music to the lake\'s track and gives the sea\'s back when it closes', async () => {
@@ -343,7 +384,7 @@ describe('AmbienceService', () => {
             expect(music.current()).toBe(LAKE_TRACK);
             const lake = await swollen('pond-lake.mp3');
             TestBed.tick();
-            expect(lake.gain.value).toBeCloseTo(0.25 * 0.3, 5);
+            expect(lake.gain.value).toBeCloseTo(loopGain(0.25), 5);
 
             ambience.stop('pond-lake');
             expect(music.current()).toBe(SEA_TRACK);
@@ -384,7 +425,7 @@ describe('AmbienceService', () => {
             const gain = await swollen('landing-sea.mp3');
             TestBed.tick();
             await settle(BALANCE.ambience.duckMs);
-            expect(gain.gain.value).toBeCloseTo(0.5 * 0.3 * BALANCE.ambience.duckLevel, 5);
+            expect(gain.gain.value).toBeCloseTo(loopGain(0.5) * BALANCE.ambience.duckLevel, 5);
         });
 
         it('a row with music and no loop still gives the place its music', async () => {
@@ -393,6 +434,94 @@ describe('AmbienceService', () => {
             expect(music.current()).toBe(SEA_TRACK);
             expect(ambience.current()).toBeNull();
             expect(played.some(src => src.includes('ambience/'))).toBe(false);
+        });
+    });
+    describe('a claim is its scene visit\'s (owner playtest 2026-11-29)', () => {
+        it('the next visit\'s start lets every claim go: the loop ebbs and pauses, the place\'s music fades out', async () => {
+            const { ambience, music } = await setup(PLACES);
+            void music.play(SOUTH_BGM);
+            ambience.play('landing-sea');
+            await settle(BALANCE.ambience.fadeInMs);
+
+            startVisit();
+            expect(ambience.isClaimed('landing-sea')).toBe(false);
+            expect(ambience.current()).toBeNull();
+            // Not the harbor theme either: the next scene plays its own.
+            expect(music.current()).toBeNull();
+            await settle(BALANCE.ambience.fadeOutMs);
+            expect(gainOf('landing-sea.mp3').gain.value).toBe(0);
+            expect(paused.some(src => src.includes('landing-sea.mp3'))).toBe(true);
+            expect(paused.some(src => src.includes(SEA_TRACK))).toBe(true);
+        });
+
+        it('the incoming scene asks for its track before the outgoing one shuts down, and gets its own', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            await settle(BALANCE.ambience.fadeInMs);
+
+            // A 0 ms transition: the square inits and creates first…
+            startVisit();
+            const squareTrack = ambience.placeMusic() ?? HUB_BGM;
+            void music.play(squareTrack, { crossfadeMs: 600, fadeInMs: 600 });
+            // …and the Landing's shutdown comes a step later.
+            ambience.stop('landing-sea', { handBackMusic: false });
+
+            expect(squareTrack).toBe(HUB_BGM);
+            expect(music.current()).toBe(HUB_BGM);
+            expect(ambience.probe()).toEqual(expect.objectContaining({ claims: [], placeMusic: null, current: null }));
+        });
+
+        it('a next scene that already plays its own track keeps it', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            void music.play(HUB_BGM);
+
+            startVisit();
+            expect(music.current()).toBe(HUB_BGM);
+        });
+
+        it('the pond\'s claim goes too, and its close afterwards changes nothing', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            ambience.play('pond-lake');
+
+            startVisit();
+            expect(ambience.current()).toBeNull();
+            expect(music.current()).toBeNull();
+            void music.play(HUB_BGM);
+            ambience.stop('pond-lake');
+            expect(music.current()).toBe(HUB_BGM);
+            expect(ambience.current()).toBeNull();
+        });
+
+        it('a visit with no claims touches nothing', async () => {
+            const { music } = await setup(PLACES);
+            void music.play(SOUTH_BGM);
+            startVisit();
+            expect(music.current()).toBe(SOUTH_BGM);
+        });
+
+        it('the visit\'s own claim after its start holds, so the Landing re-entered keeps its sea', async () => {
+            const { ambience, music } = await setup(PLACES);
+            ambience.play('landing-sea');
+            startVisit();
+            ambience.play('landing-sea');
+            expect(ambience.current()).toBe('landing-sea');
+            expect(music.current()).toBe(SEA_TRACK);
+        });
+
+        it('probe() reads the loop as heard, on the gain, and changes nothing', async () => {
+            const { ambience } = await setup(PLACES);
+            ambience.play('landing-sea');
+            await settle(BALANCE.ambience.fadeInMs);
+            const read = ambience.probe();
+            expect(read.claims).toEqual(['landing-sea']);
+            expect(read.placeMusic).toBe(SEA_TRACK);
+            expect(read.loops).toEqual([
+                { id: 'landing-sea', playing: expect.any(Boolean), routed: true, fading: false, gain: expect.any(Number), level: 0.5 },
+            ]);
+            expect(read.loops[0]?.gain).toBeCloseTo(loopGain(0.5), 5);
+            expect(ambience.probe()).toEqual(read);
         });
     });
 });

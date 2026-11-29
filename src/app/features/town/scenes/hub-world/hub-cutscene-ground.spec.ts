@@ -287,7 +287,6 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/yard-opening-cutscene.ts',
         'features/town/scenes/hub-world/pond-cutscene.ts',
         'features/town/scenes/hub-world/guild-induction-cutscene.ts',
-        'features/town/scenes/hub-world/act2-shore-cutscenes.ts',
     ];
 
     const sources = (dir: string, out: string[] = []): string[] => {

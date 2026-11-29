@@ -60,6 +60,7 @@ import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '..
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
@@ -386,6 +387,11 @@ export function describeKeeperCondition(condition: KeeperCondition): string {
         return quest ? `if you finished the quest "${quest.title}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
     }
     if ('beat' in condition) return `if the beat ${condition.beat} has played`;
+    if ('guest' in condition) {
+        const guest = STORY_GUESTS.find(candidate => candidate.flag === condition.guest);
+        const where = guest ? ` (${dungeonName(guest.dungeonId)})` : '';
+        return `if ${guest?.name ?? 'the story guest'} came with you${where} and is still on its feet here (${condition.guest})`;
+    }
     return `if you have already cleared ${dungeonName(condition.cleared)}`;
 }
 
@@ -819,7 +825,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'home-arrival',
             title: 'Arriving home for the first time',
-            where: 'The plot, once the tent is standing (home-arrival-cutscene.ts).',
+            where: "The plot, on the team's first arrival, straight after the family's thanks above, in the same sitting; once only (home-arrival-cutscene.ts).",
             beatId: 'home.arrival',
             entries: [
                 partner('story.home.arrival.1'),
@@ -1665,10 +1671,13 @@ const ACT2: ScriptSection = {
             where: 'The square, the first entry once Movement 1 or 2 is done (A2-3a; act2-shore-cutscenes.ts). Until the Clash, the square wears rain or a hard sun by game day (square-weather.ts).',
             beatId: 'act2.two-weathers',
             entries: [
+                stage('The Partner stands beside the hero.'),
                 when('on a rainy game day', table(L_WEATHERS.rain, ACT2_SHORE_CAST), table(L_WEATHERS.sun, ACT2_SHORE_CAST)),
-                stage('A "!" over the Kecleon shop.'),
+                stage('A "!" over the Kecleon shop; the pair look at it.'),
                 ...table(L_WEATHERS.town, ACT2_SHORE_CAST),
+                stage('A Wingull flies in from the sea, low through the weather, and lands a step in front of the pair: a hop, a shake, a "…". The pair turn to it.'),
                 ...table(L_WEATHERS.note, ACT2_SHORE_CAST),
+                stage('The Wingull flies back out to sea. The pair turn to each other.'),
                 ...table(L_WEATHERS.close, ACT2_SHORE_CAST),
             ],
         },

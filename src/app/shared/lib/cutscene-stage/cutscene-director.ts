@@ -6,6 +6,9 @@ import { CAMERA_FADE_EVENTS } from '../../../core/scenes/base/camera-fade-events
 import { prefersReducedMotion } from '../motion/reduced-motion';
 import { flashOnsetSpacingMs, whiteFlashShape } from '../rendering/white-flash-curve';
 import { playWhiteFlash, softenWhiteFade } from '../rendering/white-flash';
+import { BALANCE } from '../../config/balance.config';
+import { cameraRumbleShape, type CameraRumbleStrength } from '../rendering/camera-rumble-curve';
+import { playCameraRumble, type RumbleCamera } from '../rendering/camera-rumble';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
@@ -46,6 +49,10 @@ export class CutsceneDirector {
     private stripes: Phaser.GameObjects.Rectangle[] = [];
     /** The glyphs `emote` has up, from the pop to the end of the fade. */
     private readonly emotes = new Set<LiveEmote>();
+    /** How many rumbles this scene has played (`BALANCE.cameraRumble.maxPerScene`). */
+    private rumbles = 0;
+    /** When the last of them started, on the scene's clock. */
+    private lastRumbleAt = Number.NEGATIVE_INFINITY;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -136,6 +143,30 @@ export class CutsceneDirector {
     clearStripes(): void {
         for (const bar of this.stripes) bar.destroy();
         this.stripes = [];
+    }
+
+    /**
+     * Rumble the camera: the one soft shake (`camera-rumble.ts`,
+     * `BALANCE.cameraRumble`), at a named strength. Fire and forget; returns
+     * how long it is on screen, or 0 when it is not played: under reduced
+     * motion (no rumble at all), past this scene's `maxPerScene`, within
+     * `minGapMs` of the last one, or while a rumble at least as strong runs
+     * (never stacked). A director is one scene's, so the cap is per scene.
+     */
+    rumble(strength: CameraRumbleStrength, opts: { reducedMotion?: boolean } = {}): number {
+        if (opts.reducedMotion ?? prefersReducedMotion()) return 0;
+        const tuning = BALANCE.cameraRumble;
+        if (this.rumbles >= tuning.maxPerScene) return 0;
+        const now = this.scene.time?.now ?? 0;
+        if (now - this.lastRumbleAt < tuning.minGapMs) return 0;
+        const camera = this.scene.cameras?.main as unknown as RumbleCamera | undefined;
+        if (!camera?.shake) return 0;
+        const ms = playCameraRumble(camera, cameraRumbleShape(strength));
+        if (ms > 0) {
+            this.rumbles++;
+            this.lastRumbleAt = now;
+        }
+        return ms;
     }
 
     /**

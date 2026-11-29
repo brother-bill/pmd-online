@@ -2764,7 +2764,7 @@
                     "1": "There will be a small climate surcharge on all deposits. Nothing personal. The weather isn't personal either, I'm told."
                 },
                 "note": {
-                    "1": "A Wingull lands on the crossroads stone, soaked on one side and sunburned on the other, and drops a note.",
+                    "1": "Soaked on one side and sunburned on the other, the Wingull drops a note at your feet.",
                     "2": "It's from Lanturn, at Saltlight: \"The boats can't go out. The pilgrims can't climb the Steps. The sea and the land are not talking.\""
                 },
                 "partner": {
@@ -17358,6 +17358,12 @@
             "copied": "Address copied.",
             "copyFailed": "Couldn't copy. The address is selected: copy it yourself.",
             "edition": "Join with Minecraft: Java Edition {{version}} and the server's modpack. Bedrock Edition can't join."
+        },
+        "pages": {
+            "modpack": "Get the modpack",
+            "wiki": "Server wiki",
+            "newTab": "(opens {{site}} in a new tab)",
+            "hint": "The modpack page has the download for each launcher and how to install it. The wiki has the server's guides."
         }
     },
     "discordLink": {
@@ -17866,6 +17872,8 @@
             "generatorKeyHint": "While on, Esc on a floor opens the dungeon generator instead of the ground menu.",
             "damageTrace": "Damage trace",
             "damageTraceHint": "Lists every hit on a floor: raw damage, tuned damage and HP left.",
+            "bossPhaseScenes": "Boss phase scenes",
+            "bossPhaseScenesHint": "Defeat every enemy, and the story browser's Play the outro, fell every phase of a boss fought in phases (Deoxys's formes). While on, each phase change plays its scene on the way; while off, they are skipped.",
             "colliderMarkers": "Collider markers",
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",

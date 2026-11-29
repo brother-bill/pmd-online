@@ -123,6 +123,19 @@ describe('BossSceneCamera', () => {
         expect(state.refollows).toBe(1);
     });
 
+    it('asks for the leader at the zoom it returns to: where the follow will hold it, HUD bar offset and all', async () => {
+        const asked: number[] = [];
+        // The dungeon's follow holds the leader 22 px above the view's center.
+        const { camera, rig } = stage({ leader: zoom => (asked.push(zoom), { x: LEADER.x, y: LEADER.y + 22 }) });
+        rig.frame();
+        run(rig, 800);
+        const release = rig.release();
+        run(rig, 800);
+        await release;
+        expect(new Set(asked)).toEqual(new Set([5]));
+        expect(camera.centre.y).toBeCloseTo(LEADER.y + 22, 6);
+    });
+
     it('releases at once under Reduce motion', async () => {
         const { camera, state, rig } = stage();
         rig.frame();

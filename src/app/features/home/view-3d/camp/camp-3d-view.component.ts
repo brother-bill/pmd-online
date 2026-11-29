@@ -17,6 +17,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import { ConnectionHealthService, LibGameButtonDirective, LibGameStageDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -101,6 +102,7 @@ import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
+import { View3dHandoverService, reportNextFrame, withinMs } from '../../services/view-3d-handover.service';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -238,7 +240,7 @@ let decorateReasonIds = 0;
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameButtonDirective, LibGameStageDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent],
+    imports: [LibGameButtonDirective, LibGameStageDirective, View3dCameraToolsComponent, View3dLabelComponent, View3dPinchHintComponent, PmdSpeechBubbleComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.editing]': 'editing()' },
     /*
@@ -327,7 +329,7 @@ let decorateReasonIds = 0;
             <app-view-3d-label class="prompt-chip" kind="prompt" [text]="prompt.text" [x]="prompt.x" [y]="prompt.y" />
         }
         @for (line of chatChips(); track line.speaker) {
-            <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
+            <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y"><app-pmd-speech-bubble class="chat-bubble" tone="light">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</app-pmd-speech-bubble></span>
         }
         @for (emote of emoteChips(); track $index) {
             <span class="emote-chip" aria-hidden="true" [style.left.px]="emote.x" [style.top.px]="emote.y" [style.color]="emote.color">{{ emote.glyph }}</span>
@@ -364,8 +366,8 @@ let decorateReasonIds = 0;
      * - The prompt and the slot signs are app-view-3d-label, which sizes and
      *   draws itself.
      *
-     * - A speech bubble: dark text on white, as the 2D camp draws it (well over
-     *   4.5:1).
+     * - A speech bubble: the 2D camp's own (`app-pmd-speech-bubble`, light:
+     *   navy on cream, well over 4.5:1, box and tail one outline).
      *
      * - An emoji run moved onto the capitals' middle (emojiInkSegments):
      *   relative, so the line box stays put.
@@ -395,7 +397,9 @@ let decorateReasonIds = 0;
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
         .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
         .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; align-items: flex-start; --view3d-tool-min: 32px; }
-        .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
+        /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
+        .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
+        .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
         .chat-chip .ink-shift { position: relative; }
         .emote-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 1.6em; line-height: 1; text-shadow: 0.08em 0 #20242c, -0.08em 0 #20242c, 0 0.08em #20242c, 0 -0.08em #20242c; }
         .screen-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: #000; }
@@ -429,6 +433,7 @@ export class Camp3dViewComponent implements OnInit {
     /** The piece toolbar (#4474): drawn over the yard by whoever mounts the view, at the anchor this view publishes editing. */
     protected readonly toolbar = inject(HomePieceToolbarService);
     private readonly overlay = inject(Home3dOverlayService);
+    private readonly handover = inject(View3dHandoverService);
     private readonly pageOwners = inject(PageOwnerService);
     private readonly assets = inject(AssetService);
     private readonly crashReports = inject(CrashReportService);
@@ -691,6 +696,7 @@ export class Camp3dViewComponent implements OnInit {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
+        let unregisterPicture = (): void => undefined;
 
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
@@ -742,6 +748,8 @@ export class Camp3dViewComponent implements OnInit {
                 const frameArea = this.frameArea()?.nativeElement;
                 if (frameArea) observer.observe(frameArea);
                 uninstallProbe = this.installProbe();
+                // Its picture, for a Decorate swap to hold while the next view builds.
+                unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
                 // The editor's yard is where a keyboard player starts from:
                 // its keys are the editor's, and they work from here.
                 if (this.editing()) canvas.focus();
@@ -755,6 +763,7 @@ export class Camp3dViewComponent implements OnInit {
             observer?.disconnect();
             this.autoRun.stop();
             uninstallProbe();
+            unregisterPicture();
             this.scene?.dispose();
             this.scene = null;
             if (!this.editing()) {
@@ -939,6 +948,12 @@ export class Camp3dViewComponent implements OnInit {
             // scene follows the cursor at the editor's distance from here.
             scene.setCursor(this.cursorState());
             scene.setHighlight(this.highlighted());
+            // Its first frame worth showing, on walk mode's terms (the house
+            // and the yard's models in, the yard within the limit, and one
+            // more frame drawn), for a Decorate swap's held picture or the
+            // arrival's curtain (`View3dHandoverService`).
+            const ready = Promise.all([withinMs(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs), scene.houseSettled()]);
+            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene);
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.

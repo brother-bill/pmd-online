@@ -167,18 +167,6 @@ describe('followDungeonLeader', () => {
         expect(hasScreenPixelGrid(cam)).toBe(true);
     });
 
-    it('re-arms with the camera\'s own follow offset, never resetting it to 0', () => {
-        const calls: unknown[][] = [];
-        const cam = Object.assign(fakeCamera(), {
-            followOffset: { x: 0, y: -23 },
-            startFollow: (...args: unknown[]) => {
-                calls.push(args);
-            },
-        });
-        followDungeonLeader(cam, { x: 252, y: 204 }, 0.1);
-        expect(calls).toEqual([[{ x: 252, y: 204 }, true, 0.1, 0.1, 0, -23]]);
-    });
-
     it('re-following a new leader keeps the grid (the leader-switch path)', () => {
         const cam = fakeCamera();
         followDungeonLeader(cam, { x: 400, y: 300 }, 0.1);

@@ -1,5 +1,5 @@
 import { bounded } from '../../../core/scenes/base/camera-fade';
-import { endStaging, keeperBody, newStagingState, playStagingDirection } from './floor-staging';
+import { endStaging, keeperBody, newStagingState, playStagingDirection, returnFromStaging } from './floor-staging';
 import type { CutsceneBody, FloorStage, StagingHost } from './floor-staging';
 import { isStoryGuestLine } from './story-guests';
 import type { StoryGuestBeat, StoryGuestLine } from './story-guests';
@@ -19,7 +19,7 @@ import type { StoryGuestBeat, StoryGuestLine } from './story-guests';
  */
 
 /** What a guest scene plays on: the floor's leads, the guest's own live body, and a sparkle. */
-export interface StoryGuestStage extends Pick<FloorStage, 'hero' | 'partner' | 'director' | 'camera' | 'reducedMotion' | 'reframe'> {
+export interface StoryGuestStage extends Pick<FloorStage, 'hero' | 'partner' | 'director' | 'camera' | 'reducedMotion' | 'reframe' | 'followCenter'> {
     /** The guest's live body, or null once it is off the board. */
     guest(): CutsceneBody | null;
     /** A ring of gold sparkles off a body (`CutsceneDirector.sparkle`). */
@@ -40,6 +40,7 @@ export function storyGuestStagingHost(stage: StoryGuestStage): StagingHost {
         reducedMotion: () => stage.reducedMotion(),
         mayWalk: () => false,
         reframe: () => stage.reframe(),
+        followCenter: () => stage.followCenter?.() ?? null,
     };
 }
 
@@ -94,6 +95,7 @@ export async function playStoryGuestBeats(beats: readonly StoryGuestBeat[], play
             }
         }
         if (player.live()) await flush();
+        if (host && player.live()) await returnFromStaging(host, staging, () => player.live());
     } finally {
         if (host && player.live()) endStaging(host, staging);
         player.holdInput?.(false);
