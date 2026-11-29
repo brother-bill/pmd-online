@@ -316,6 +316,48 @@ describe('enforced variety (owner 2026-11-28)', () => {
     });
 });
 
+describe('the owner\'s original tracks (2026-11-29)', () => {
+    const ORIGINALS = { 'original/night-town': 'Night Town', 'original/sacred-shrine': 'Sacred Shrine' } as const;
+
+    it('are catalog rows marked original, with the uses the owner asked for', () => {
+        for (const [id, title] of Object.entries(ORIGINALS)) {
+            const row = ROWS.find(r => r.id === id) as (VibeRow & { source?: string }) | undefined;
+            expect(row?.title, id).toBe(title);
+            expect(row?.source, id).toBe('original');
+            expect(row?.described, id).toBe(true);
+            expect(row?.vibe, id).not.toBe('');
+            expect(catalogTrack(id)?.retired, id).toBe(false);
+        }
+        // Only these two are original: every other row is a game rip or the Stadium's rave.
+        expect(ROWS.filter(r => (r as { source?: string }).source === 'original').map(r => r.id)).toEqual(Object.keys(ORIGINALS));
+        expect(catalogTrack('original/night-town')?.uses).toEqual(['night', 'town', 'rest']);
+        expect(catalogTrack('original/sacred-shrine')?.uses).toEqual(['sacred', 'legendary']);
+        expect(REGISTRY.NIGHT_TOWN_BGM).toBe('original/night-town');
+        expect(REGISTRY.STORY_SCORE_BGM.sacredShrine).toBe('original/sacred-shrine');
+        expect(REGISTRY.BOSS_CUTSCENE_BGM.pass).toBe('original/sacred-shrine');
+    });
+
+    it('stream from sound/original/ and cross their loop seam (neither file loops on its own)', () => {
+        expect(musicTrackPath('original/night-town')).toBe('sound/original/night-town.mp3');
+        expect(musicTrackPath('original/sacred-shrine')).toBe('sound/original/sacred-shrine.mp3');
+        expect(REGISTRY.loopSeam('original/night-town')).toEqual(BALANCE.musicLoop.nightTown);
+        expect(REGISTRY.loopSeam('original/sacred-shrine')).toEqual(BALANCE.musicLoop.sacredShrine);
+        // A library track loops natively, as it always has.
+        expect(REGISTRY.loopSeam(REGISTRY.HUB_BGM)).toBeNull();
+        for (const id of Object.keys(ORIGINALS)) {
+            const seam = REGISTRY.loopSeam(id)!;
+            // The seam fits in a 75 s file, and a fade-in never outlasts the lead.
+            expect(seam.leadMs, id).toBeGreaterThan(0);
+            expect(seam.leadMs, id).toBeLessThan(10_000);
+            expect(seam.fadeInMs, id).toBeLessThanOrEqual(seam.leadMs);
+        }
+    });
+
+    it('are on the café radio\'s shelf', () => {
+        for (const id of Object.keys(ORIGINALS)) expect(REGISTRY.RESTAURANT_RADIO_TRACKS, id).toContain(id);
+    });
+});
+
 describe('pickTrack', () => {
     const SEEDS = Array.from({ length: 400 }, (_, i) => i * 7919 + 1);
 
@@ -345,10 +387,16 @@ describe('pickTrack', () => {
         const recent = pool.slice(0, BALANCE.musicPick.recentWindow);
         for (const seed of SEEDS) expect(recent).not.toContain(pickTrack('explore', { avoid: recent, seed }));
         // A use of exactly three: the window would empty it, so only the newest is skipped.
+        const festival = tracksFor('festival').map(track => track.id);
+        expect(festival.length).toBe(3);
+        const heard = new Set(SEEDS.map(seed => pickTrack('festival', { avoid: festival, seed })));
+        expect([...heard].sort()).toEqual(festival.slice(0, 2).sort());
+        // Four night tracks since the owner's Night Town (2026-11-29): the window
+        // skips the last three heard, so the one heard before them is next.
         const night = tracksFor('night').map(track => track.id);
-        expect(night.length).toBe(3);
-        const heard = new Set(SEEDS.map(seed => pickTrack('night', { avoid: night, seed })));
-        expect([...heard].sort()).toEqual(night.slice(0, 2).sort());
+        expect(night).toHaveLength(4);
+        expect(night).toContain(REGISTRY.NIGHT_TOWN_BGM);
+        for (const seed of SEEDS.slice(0, 40)) expect(pickTrack('night', { avoid: night, seed })).toBe(night[0]);
     });
 
     it('the same seed gives the same track, so a party hears one song', () => {

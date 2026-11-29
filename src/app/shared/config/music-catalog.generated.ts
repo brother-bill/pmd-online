@@ -302,4 +302,6 @@ export const MUSIC_CATALOG_ROWS: readonly MusicCatalogRow[] = [
     ['blue_rescue_team/2-1-goofy-unused-1', 'town comedy', 0],
     ['blue_rescue_team/2-2-training-unused-2', '', 0],
     ['custom/stadium-rave', 'festival', 0],
+    ['original/night-town', 'night town rest', 0],
+    ['original/sacred-shrine', 'sacred legendary', 0],
 ];

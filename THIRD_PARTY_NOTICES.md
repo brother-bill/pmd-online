@@ -182,6 +182,19 @@ PixelLab credit above, and Mudkip's design is The Pokémon Company's.
 | The Snug Burrow set's furniture (2026-11-24): every new piece but the curtains | Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette | 9 | `models/burrow_*.glb`, listed in `src/app/shared/config/model-registry.ts`; task ids in `docs/art/furniture-sets-2026-11/art-order/provenance/burrow.json` |
 | The Emberglow Parlor set's furniture (2026-11-24): every new piece but the drapes | Tripo3D, from each piece's art-order prompt, its colors then baked to the set's palette | 8 | `models/ember_*.glb`, listed in `src/app/shared/config/model-registry.ts`; task ids in `docs/art/furniture-sets-2026-11/art-order/provenance/ember.json` |
 
+## Generated music
+
+Two of the game's tracks were made for this project with an AI music
+generator rather than taken from a game's soundtrack. They are listed here
+so nobody takes them for a rip. ElevenLabs (https://elevenlabs.io) made
+them, on the project owner's own subscription. The owner picked them on
+2026-11-29 and leveled them to the rest of the library's loudness before
+the upload.
+
+| Music | Made with | Pieces | Where it is |
+|---|---|---|---|
+| Night Town (a calm music-box night theme) and Sacred Shrine (a slow, reverent shrine theme) | ElevenLabs, by the project's owner | 2 | `sound/original/` on the CDN, listed in `src/app/shared/config/music-registry.ts` |
+
 ## Third-party material in this repository
 
 Everything below is committed in this repository and is **not** covered by the

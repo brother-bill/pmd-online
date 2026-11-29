@@ -1,5 +1,5 @@
 {
-"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
+"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words; rows 299 and 300 are the owner's two original tracks, 2026-11-29, `source: original`, made with the owner's ElevenLabs subscription rather than ripped from a game, their vibe from the owner's description when picking them); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
 "tracks": [
 {
 "n": 1,
@@ -4031,8 +4031,7 @@
 "favorite": false,
 "tags": [
 "calm",
-"sacred",
-"mysterious"
+"sacred"
 ],
 "vibe": "",
 "uses": [
@@ -5385,6 +5384,45 @@
 "uses": [
 "festival"
 ],
+"inGame": true
+},
+{
+"n": 299,
+"id": "original/night-town",
+"title": "Night Town",
+"source": "original",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"night"
+],
+"vibe": "calm music-box night theme",
+"uses": [
+"night",
+"town",
+"rest"
+],
+"usesNote": "by hand: the owner's original (2026-11-29, ElevenLabs), picked for night, town and rest: the square and the camp after dark",
+"inGame": true
+},
+{
+"n": 300,
+"id": "original/sacred-shrine",
+"title": "Sacred Shrine",
+"source": "original",
+"described": true,
+"favorite": false,
+"tags": [
+"calm",
+"sacred"
+],
+"vibe": "slow reverent shrine theme",
+"uses": [
+"sacred",
+"legendary"
+],
+"usesNote": "by hand: the owner's original (2026-11-29, ElevenLabs), picked for sacred moments and a legendary's reveal where the moment is calm",
 "inGame": true
 }
 ]

@@ -79,7 +79,7 @@ import { classifyRejoinFollow } from './rejoin-follow';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
-import { HUB_BGM, STORY_BGM } from '../../../../shared/config/music-registry';
+import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
     ACT2_SQUARE_CAST,
     ACT2_SQUARE_DEX_NOS,
@@ -3576,7 +3576,7 @@ export class HubWorldScene extends DistrictScene {
                     setPlayerVisible: v => this.setPlayerVisible(v),
                     daysAway: week?.daysAway ?? null,
                     playScoreCue: () => this.playScoreCue(),
-                    restoreTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
+                    restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 1200),
                     restoreCamera: () => this.restoreCameraFollow(),
                 }),
             jirachiWeekAnimations(day, script),
@@ -3616,7 +3616,7 @@ export class HubWorldScene extends DistrictScene {
                     hill: () => ({ ...this.hillPoint }),
                     playSting: () => this.musicService.play(STORY_BGM.teamCharm, { fadeInMs: 600, crossfadeMs: 400 }),
                     playScoreCue: () => this.playScoreCue(),
-                    restoreTheme: () => this.musicService.crossfadeTo(HUB_BGM, 900),
+                    restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 900),
                     restoreCamera: () => this.restoreCameraFollow(),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
                     restagePost,
@@ -3959,7 +3959,7 @@ export class HubWorldScene extends DistrictScene {
                             fadeInMs: 600,
                             crossfadeMs: 400,
                         }),
-                    endSting: () => this.musicService.crossfadeTo(HUB_BGM, 900),
+                    endSting: () => this.musicService.crossfadeTo(this.mapMusic(), 900),
                     restoreCamera: () => this.restoreCameraFollow(),
                 }),
             teamAlakazamAnimations(),
@@ -3983,7 +3983,7 @@ export class HubWorldScene extends DistrictScene {
                     hillWaypoint: () => ({ ...this.hillPoint }),
                     setPlayerVisible: v => this.setPlayerVisible(v),
                     playEveningTheme: () => this.playScoreCue(),
-                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1200),
+                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 1200),
                     restoreCamera: () => this.restoreCameraFollow(),
                     bellArt,
                 }),

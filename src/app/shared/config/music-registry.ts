@@ -1,3 +1,4 @@
+import { BALANCE } from './balance.config';
 import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 /**
@@ -18,8 +19,59 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
  * the intro film's song with it.
  */
 export function musicTrackPath(track: string): string {
+    const original = ORIGINAL_TRACK_FILES[track];
+    if (original) return original;
     const file = track.endsWith('.mp3') || track.endsWith('.ogg') ? track : `${track}.mp3`;
     return file.startsWith('feature/') ? file : `sound/${file}`;
+}
+
+/**
+ * The owner's original tracks (`original/<slug>`, owner 2026-11-29: "i liked
+ * night-A and sacred-B"): made for this game with the owner's ElevenLabs
+ * subscription, not ripped from a game's soundtrack, and leveled to the
+ * library's loudness (-14.6 LUFS) before upload. 75 s each.
+ *
+ * Their files are spelled out in full, unlike the library's, for one reason:
+ * the CDN's `sound/manifest.json` (which the attribution and the catalog
+ * are checked against) has no `original` folder, so a static key is what
+ * puts them under the asset-reference check (`scripts/assets/cdn-keys.json`,
+ * `pnpm run test:asset-refs`). `musicTrackPath` reads them from here.
+ */
+const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
+    'original/night-town': 'sound/original/night-town.mp3',
+    'original/sacred-shrine': 'sound/original/sacred-shrine.mp3',
+};
+
+/**
+ * Night Town (original): a calm music-box night theme. The town's night bed:
+ * the square and the base camp play it in the lighting clock's `night` phase
+ * (`DistrictDescriptor.nightBgm`, `placeTrackAt`) instead of their own track.
+ */
+export const NIGHT_TOWN_BGM = 'original/night-town';
+
+/** Sacred Shrine (original): a slow, reverent shrine theme (the story score's `sacredShrine`, and a Keeper's `pass`). */
+const SACRED_SHRINE_BGM = 'original/sacred-shrine';
+
+/** How a track crosses its own loop point when the file cannot (`MusicService`). */
+export interface LoopSeam {
+    /** The next pass starts this long before the file ends, and the ending pass fades out over it. */
+    readonly leadMs: number;
+    /** The next pass fades in over this long; 0 starts it at full level. */
+    readonly fadeInMs: number;
+}
+
+/**
+ * The loop seam of a track that cannot loop on its own (`BALANCE.musicLoop`),
+ * or null for one the element's native loop carries. Both originals need one,
+ * measured on the uploaded files (2026-11-29): Night Town ends mid-note on a
+ * hard step into its first sample, a click on a native loop; Sacred Shrine
+ * fades out over its last four seconds and ends in 0.6 s of silence, a
+ * dip and a gap on a native loop.
+ */
+export function loopSeam(track: string): LoopSeam | null {
+    if (track === NIGHT_TOWN_BGM) return BALANCE.musicLoop.nightTown;
+    if (track === SACRED_SHRINE_BGM) return BALANCE.musicLoop.sacredShrine;
+    return null;
 }
 
 export const HUB_BGM = 'rescue_team_dx/1-13-pokemon-square';
@@ -177,8 +229,13 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
  * one (DX's Makuhita Dojo), which would give away a prize for free.
  *
  * In a café order: the calm towns and first dungeons, then the climbs, then
- * the big legendary and boss themes, and the endings with the main theme to
- * close the dial.
+ * the big legendary and boss themes, the owner's two originals, and the
+ * endings with the main theme to close the dial.
+ *
+ * The originals joined on 2026-11-29 (owner: "i liked night-A and sacred-B
+ * if we wanted to keep those"). Night Town is the town's night bed as well;
+ * the town-bed rule above is about the game rips' day themes, which the
+ * player hears on every visit, while Night Town only plays after dark.
  */
 export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     // Calm: a welcome, and the first dungeons.
@@ -212,6 +269,9 @@ export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-19-boss-battle',
     'blue_rescue_team/1-50-defy-the-legends-versus-legendary',
     'explorers_of_sky/1-68-dialga-s-fight-to-the-finish',
+    // The owner's originals (2026-11-29): a quiet pair after the big themes.
+    SACRED_SHRINE_BGM,
+    NIGHT_TOWN_BGM,
     // The endings, and the main theme.
     'explorers_of_sky/1-70-don-t-ever-forget',
     'blue_rescue_team/1-54-time-of-reunion',
@@ -603,6 +663,8 @@ export const STORY_SCORE_BGM = {
     aftermath: 'rescue_team_dx/1-59-aftermath',
     /** Mysterious, epic, bittersweet, lonely, sacred. */
     benevolentSpirit: 'rescue_team_dx/1-46-benevolent-spirit',
+    /** The owner's original (2026-11-29): "slow reverent shrine theme" (sacred, legendary). */
+    sacredShrine: SACRED_SHRINE_BGM,
 } as const;
 
 /** The ending (doc 71 §12): the unbinding, the credits, the return, Evensong. */
@@ -627,4 +689,12 @@ export const BOSS_CUTSCENE_BGM = {
     fight: 'explorers_of_sky/1-68-dialga-s-fight-to-the-finish',
     /** Reconciliation + life savings. */
     heartwarming: 'explorers_of_sky/1-15-heartwarming',
+    /**
+     * A Keeper who lets the team by without a fight (`pass`): Jirachi asleep
+     * in its crystal at the bottom of Wish Cave (A2-4c) and the star dreaming
+     * in The Nightmare (A3-5c). Calm legendary scenes with no reconciliation
+     * in them, which played the reconciliation theme until 2026-11-29; now
+     * the owner's original "slow reverent shrine theme".
+     */
+    pass: SACRED_SHRINE_BGM,
 } as const;

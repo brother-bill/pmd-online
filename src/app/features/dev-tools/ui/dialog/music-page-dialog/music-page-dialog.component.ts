@@ -43,6 +43,7 @@ const GAME_NAMES: Readonly<Record<string, string>> = {
     explorers_of_sky: 'Explorers of Sky',
     blue_rescue_team: 'Blue Rescue Team',
     custom: 'Made for this game',
+    original: "Original: the owner's own, not from a game",
     feature: 'A screen of its own',
     fanfare: 'Fanfare',
 };

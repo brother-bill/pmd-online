@@ -2587,6 +2587,64 @@ export const CREDITS: CreditsData = {
             ]
         },
         {
+            "heading": "Generated music",
+            "blocks": [
+                {
+                    "kind": "text",
+                    "text": [
+                        {
+                            "text": "Two of the game's tracks were made for this project with an AI music generator rather than taken from a game's soundtrack. They are listed here so nobody takes them for a rip. ElevenLabs ("
+                        },
+                        {
+                            "text": "https://elevenlabs.io",
+                            "href": "https://elevenlabs.io"
+                        },
+                        {
+                            "text": ") made them, on the project owner's own subscription. The owner picked them on 2026-11-29 and leveled them to the rest of the library's loudness before the upload."
+                        }
+                    ]
+                },
+                {
+                    "kind": "entries",
+                    "entries": [
+                        {
+                            "work": [
+                                {
+                                    "text": "Night Town (a calm music-box night theme) and Sacred Shrine (a slow, reverent shrine theme)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "ElevenLabs, by the project's owner"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "2"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "sound/original/ on the CDN, listed in src/app/shared/config/music-registry.ts"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "heading": "Third-party material in this repository",
             "blocks": [
                 {

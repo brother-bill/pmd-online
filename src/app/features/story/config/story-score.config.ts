@@ -152,8 +152,8 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     },
     'act2.jirachi-day-4': {
         kind: 'track',
-        track: STORY_SCORE_BGM.timeGearRemix,
-        why: 'The first Lantern Festival, names of forgotten things on the water; doc 68 asks for the calmest track: "nice song +1 and great ambience" (calm, bittersweet, lonely). It was the evening theme.',
+        track: STORY_SCORE_BGM.sacredShrine,
+        why: 'The first Lantern Festival, names of forgotten things set on the water: a rite, and doc 68 asks for the calmest track. The owner\'s original "slow reverent shrine theme" (sacred), which plays nowhere else in town. It was Time Gear (Remix), which still carries day 6 and Two seats, and the evening theme before that.',
     },
     'act2.jirachi-day-5': {
         kind: 'track',

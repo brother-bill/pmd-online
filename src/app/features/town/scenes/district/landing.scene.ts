@@ -439,7 +439,7 @@ export class LandingScene extends DistrictScene {
             restoreCamera: () => this.restoreCameraFollow(),
             playScoreCue: () => this.playScoreCue(),
             // Back to the place's sound: the sea's track once it is heard, not the harbor theme under it.
-            restoreTheme: () => this.musicService.crossfadeTo(this.placeSound.placeMusic() ?? this.descriptor.bgm, 1200),
+            restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 1200),
             fadeOut: ms => this.fadeOut(ms),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             faceStation: (key, toward) => {

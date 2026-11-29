@@ -11,7 +11,7 @@ The picker's numbers and the variety limit are that job's choices._
 
 | File | What it is |
 |---|---|
-| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (300: the CDN's 298 game and Stadium tracks and the owner's two originals, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
 | `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene, and `DUNGEON_BGM`, every dungeon's regular-floor track with its reason. #5120 moves scenes onto the picker. |
@@ -40,8 +40,8 @@ The picker's numbers and the variety limit are that job's choices._
 | `ambience` | A track the owner's notes name as ambience: the sound of a place more than a song. Each carries a kind (below). |
 
 A track may serve several uses. Every use has at least three tracks (the
-spec fails otherwise). The thinnest today are `night` and `festival`, three
-each.
+spec fails otherwise). The thinnest today is `festival`, with three;
+`night` has four since the owner's Night Town (2026-11-29).
 
 ## Ambience tracks
 
@@ -213,3 +213,62 @@ quests. A favorite that the 2026-11-26 shelf rework retired (the Blizzard
 Island medley) is back. The run playlist's wire bound
 (`BALANCE.restaurant.run.playlistMax`) went from 48 to 72 for it, so a
 build from before cannot join a run a newer host starts until it updates.
+
+## The owner's original tracks
+
+Owner, 2026-11-29: "i liked night-A and sacred-B if we wanted to keep
+those". Two tracks made for this game with the owner's ElevenLabs
+subscription, not ripped from a game, leveled to the library's loudness
+(-14.6 LUFS) and uploaded to `sound/original/` (75 s each). They are rows
+299 and 300 of the listening pass, with `source: "original"`, and the
+Music page files them under "Original" rather than a game.
+
+| Track | Id | Uses | Where it plays |
+|---|---|---|---|
+| Night Town ("calm music-box night theme") | `original/night-town` (`NIGHT_TOWN_BGM`) | night, town, rest | Pokémon Square and the base camp (every ground) in the lighting clock's `night` phase, in place of their own track; the café radio's shelf |
+| Sacred Shrine ("slow reverent shrine theme") | `original/sacred-shrine` (`STORY_SCORE_BGM.sacredShrine`, `BOSS_CUTSCENE_BGM.pass`) | sacred, legendary | Three story points, below; the café radio's shelf |
+
+**Night.** A town map may name a `nightBgm` beside its `bgm`
+(`DistrictDescriptor`). `placeTrackAt` picks it while the lighting clock is
+in its `night` phase (21:00 to 05:00 New York time, the sky the map draws),
+never under Always daytime or on a map with no outdoor lighting. Every place
+that gives a map its music back reads the hour through `mapMusic()`, and a
+map that stays up across dusk or dawn crossfades over
+`BALANCE.nightMusic.crossfadeMs`, but only while the music playing is still
+one of the map's own two tracks: a story scene, an ambient bed or a room's
+theme keeps the music until it hands it back. Before this no town music had
+a night variant.
+
+**Sacred Shrine's story points**, each one a calm sacred or legendary moment
+whose track also played somewhere else:
+
+1. A2-4b, the first Lantern Festival (`act2.jirachi-day-4`): names of
+   forgotten things set on the water, a rite, for which doc 68 asks for the
+   calmest track. It played Time Gear (Remix), which also carries day 6 and
+   Two seats and is on the café's favorites.
+2. A2-4c, Jirachi asleep in its crystal at the bottom of Wish Cave, and
+3. A3-5c, the star dreaming in The Nightmare: the two Keeper scenes that let
+   the team by without a fight (`pass`). Both played Heartwarming, the
+   reconciliation theme of every guardian, with nothing reconciled.
+
+Harrowfield's shrine carrot (A4-1a) keeps Rescue Team DX's Dream: the
+owner already tagged it sacred, and no other scene plays it. The variety
+rule holds: the spec counts Sacred Shrine as two fixed scenes (a story-score
+row and the guardian table's `pass` slot, one encounter file) and Night
+Town as one, every one under three.
+
+**Loops.** Neither file loops cleanly on its own: Night Town plays to its
+last sample and steps straight to its first (a click), and Sacred Shrine
+fades out over its last four seconds into 0.6 s of silence. `loopSeam`
+names both, and `MusicService` warms a second element and starts it just
+before the seam while the ending pass fades out (`BALANCE.musicLoop`:
+Night Town a 250 ms crossfade, Sacred Shrine a full-level start 2.5 s before
+the end, under a tail already at -38 dB). The element's native loop stays
+the fallback when a timer comes late. The files are not edited.
+
+**Adding another.** Its row goes in the listening pass with
+`source: "original"`, its file in `ORIGINAL_TRACK_FILES`
+(`music-registry.ts`, so the asset-reference check holds it to
+`scripts/assets/cdn-keys.json`, refreshed by `pnpm run audit:asset-refs --
+--write`), a `manual` row in `public/asset-attribution/audio.json`, and a
+line in `THIRD_PARTY_NOTICES.md`'s "Generated music".

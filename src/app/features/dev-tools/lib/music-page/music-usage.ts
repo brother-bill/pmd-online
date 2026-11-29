@@ -176,6 +176,9 @@ function buildIndex(): UsageIndex {
 
     // Places: the town's district descriptors, the region maps, the camps, the zones.
     index.add(HUB_DESCRIPTOR.bgm, { kind: 'place', where: 'Pokémon Square', detail: 'the town square' });
+    if (HUB_DESCRIPTOR.nightBgm) {
+        index.add(HUB_DESCRIPTOR.nightBgm, { kind: 'place', where: 'Pokémon Square at night', detail: "the lighting clock's night phase, in place of the square's own track" });
+    }
     index.add(NORTH_DESCRIPTOR.bgm, { kind: 'place', where: 'Guild Grounds', detail: "the town's north district" });
     index.add(SOUTH_DESCRIPTOR.bgm, { kind: 'place', where: 'The Landing', detail: "the town's south district" });
     index.add(GUILD_HALL_DESCRIPTOR.bgm, { kind: 'place', where: 'Guild hall', detail: 'inside the guild' });
@@ -184,6 +187,14 @@ function buildIndex(): UsageIndex {
     }
     for (const camp of CAMPS) {
         index.add(camp.descriptor.bgm, { kind: 'place', where: `Base camp: ${camp.id}`, detail: 'the west road on this ground' });
+    }
+    const campNights = new Map<string, string[]>();
+    for (const camp of CAMPS) {
+        if (camp.descriptor.nightBgm) campNights.set(camp.descriptor.nightBgm, [...(campNights.get(camp.descriptor.nightBgm) ?? []), camp.id]);
+    }
+    for (const [track, ids] of campNights) {
+        const grounds = ids.length === CAMPS.length ? 'every ground' : ids.join(', ');
+        index.add(track, { kind: 'place', where: 'Base camp at night', detail: `${grounds}, in place of the ground's own track` });
     }
     const zones = new Map<string, string[]>();
     for (const zone of ZONE_REGISTRY) {
@@ -234,6 +245,10 @@ function buildIndex(): UsageIndex {
         for (const [name, spec] of Object.entries(scenes)) {
             for (const track of keeperCues(spec)) {
                 index.add(track, { kind: 'keeper', where: `Act ${act}: ${keeperLabel(name)}`, detail: `crossfades in mid-scene (${name})` });
+            }
+            // A Keeper who lets the team by without a fight plays the pass's own track.
+            if ((spec as { pass?: unknown }).pass === true) {
+                index.add(BOSS_CUTSCENE_BGM.pass, { kind: 'keeper', where: `Act ${act}: ${keeperLabel(name)}`, detail: `no fight: from the outro on (${name})` });
             }
         }
     }

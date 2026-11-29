@@ -7,7 +7,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { PaintedWaterSpec } from '../../../../core/scenes/district-kit/district-painted-water';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { HUB_BGM } from '../../../../shared/config/music-registry';
+import { HUB_BGM, NIGHT_TOWN_BGM } from '../../../../shared/config/music-registry';
 import { SQUARE_SPAWN_DEFAULT } from '../../config/town-arrivals';
 import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';
 
@@ -588,6 +588,8 @@ export const HUB_DESCRIPTOR: DistrictDescriptor = {
     /** The districts' framing (doc 32 §2); was 4 until #1887 ("too zoomed in"). */
     zoom: 3,
     bgm: HUB_BGM,
+    /** After dark (the lighting clock's `night`), the owner's Night Town (2026-11-29). */
+    nightBgm: NIGHT_TOWN_BGM,
     presence: 'hub',
     stationsOnMap: false,
     /** First visit, and anything with no road behind it: the square's middle. */

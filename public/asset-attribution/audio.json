@@ -13307,6 +13307,40 @@
         "id3Sha256": "ec2cb7f9b71334e4493e389d5c9e4c149d5a105ea29c874afaf846b492286a95",
         "note": "Verbatim file metadata; may credit the album collectively. Does not establish track-level authorship or extraction provenance."
       }
+    },
+    {
+      "path": "sound/original/night-town.mp3",
+      "title": "Night Town",
+      "kind": "music",
+      "contributors": [],
+      "missingRoles": [
+        "composer",
+        "ripper"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "9ac657f846d3760aa6eca698edc6cbbce828268d6ceb7cb0090c720b5ce0ee05",
+        "use": "The town's night bed: Pokémon Square and the base camp after dark, and the café radio's shelf (src/app/shared/config/music-registry.ts, NIGHT_TOWN_BGM)",
+        "note": "Original track, not from a game soundtrack: made for this game by the project's owner with ElevenLabs (the owner's subscription) and picked on 2026-11-29, leveled to -14.6 LUFS before upload. 75.05 s, 192 kbps, no embedded tags. sha256 of the file as served on 2026-11-29. No ripper: nothing was ripped."
+      }
+    },
+    {
+      "path": "sound/original/sacred-shrine.mp3",
+      "title": "Sacred Shrine",
+      "kind": "music",
+      "contributors": [],
+      "missingRoles": [
+        "composer",
+        "ripper"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "c0aff7b623b2f657330880af599da8a9cf3a91e8b3d02e89cc22a6f90f95d86d",
+        "use": "The story score's sacred points and a Keeper's peaceful pass, and the café radio's shelf (src/app/shared/config/music-registry.ts, STORY_SCORE_BGM.sacredShrine, BOSS_CUTSCENE_BGM.pass)",
+        "note": "Original track, not from a game soundtrack: made for this game by the project's owner with ElevenLabs (the owner's subscription) and picked on 2026-11-29, leveled to -14.6 LUFS before upload. 75.05 s, 192 kbps, no embedded tags. sha256 of the file as served on 2026-11-29. No ripper: nothing was ripped."
+      }
     }
   ]
 }
