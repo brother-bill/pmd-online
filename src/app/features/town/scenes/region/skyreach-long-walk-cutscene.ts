@@ -240,10 +240,12 @@ export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkSto
         partner?.face('up');
         await bounded(ctx.director.wait(900));
         await tell(L.open);
-        // Not looking at the hero: up the stair at the bell, until the last word.
-        await tell(L.count.slice(0, -1));
+        // Not looking at the hero: up the stair at the bell, until "it feels like
+        // putting something down", and then to the hero for why the door was shut.
+        const turn = L.count.findIndex(line => line.key === 'story.act3.long-walk.4');
+        await tell(L.count.slice(0, turn));
         if (partner && hero) partner.faceToward(hero.position);
-        await tell(L.count.slice(-1));
+        await tell(L.count.slice(turn));
 
         // On up to the waystation, where Chime is tending the bell beside Bronzong.
         if (bell) {

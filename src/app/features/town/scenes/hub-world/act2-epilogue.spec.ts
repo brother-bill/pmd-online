@@ -166,7 +166,7 @@ describe('the epilogue scenes speak their tables', () => {
         await playSaltlightEpilogue(ctx);
 
         const L = ACT2_SALTLIGHT_EPILOGUE_LINES;
-        expect(keys).toEqual(keysOf([...L.open], [...L.meet], [...L.lit], [...L.bell], [...L.thanks], [...L.close]));
+        expect(keys).toEqual(keysOf([...L.open], [...L.why], [...L.meet], [...L.lit], [...L.bell], [...L.watch], [...L.thanks], [...L.close]));
     });
 });
 

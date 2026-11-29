@@ -422,7 +422,8 @@ describe('the scenes act on the painting', () => {
     it('A3-4a: the faces in the box follow the table, every speaker with an emotion, the keys as they were', () => {
         const nib = ACT3_SQUARE_LINES.nib;
         for (const line of Object.values(nib).flat()) if (line.who !== 'narrator') expect(line.emotion, line.key).toBeDefined();
-        expect(nib.shelf.map(line => line.key)).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `story.act3.nib.${n}`));
+        // Owner 2026-11-29 (points 69, 70): the pair notice the name is gone (3b, 3c), between the old lines.
+        expect(nib.shelf.map(line => line.key)).toEqual([1, 2, 3, '3b', '3c', 4, 5, 6, 7].map(n => `story.act3.nib.${n}`));
     });
 
     it('A3-2a: Palkia folds in on the opening line, the Partner walks to the door and off past the hero to the stairs', async () => {

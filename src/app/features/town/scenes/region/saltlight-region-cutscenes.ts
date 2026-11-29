@@ -272,6 +272,8 @@ export async function playSaltlightEpilogueOnMap(ctx: RegionStoryContext): Promi
         const walkedUp = bounded(Promise.all([kit.look(view, walk), shore ? kit.move(ampharos, shore) : Promise.resolve()]));
         await tell(L.open);
         await walkedUp;
+        // The pair, watching him go by: who he is to Lanturn, and why the lamp.
+        await tell(L.why);
         if (ampharos && lanturn) ampharos.faceToward(lanturn.position);
         if (lanturn) {
             lanturn.faceToward(ampharos?.position ?? lanturn.position);
@@ -289,6 +291,7 @@ export async function playSaltlightEpilogueOnMap(ctx: RegionStoryContext): Promi
         ctx.playSfx(BELL_RING_SFX);
         await lamp.dip();
         await tell(L.bell);
+        await tell(L.watch);
         await tell(L.thanks);
 
         // Ampharos walks home in the dark with the light at his back.

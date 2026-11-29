@@ -3064,6 +3064,14 @@
                         "1": "Dusk at Saltlight. Ampharos came up the coast road on foot, the whole way, carrying a lamp he did not need to bring.",
                         "2": "Lanturn is at the top of the lighthouse already, as every evening, with the matches."
                     },
+                    "why": {
+                        "1": "Isn't that Ampharos, from the guild? What's he doing all the way up the coast?",
+                        "2": "Everyone in town knows this one. Ampharos and Lanturn lit the guild's very first lamp together, before there was a guild. They were mates.",
+                        "3": "Then they split up. Ampharos stayed and ran the guild, and Lanturn came out here to the lighthouse. Ampharos writes letters instead of visiting.",
+                        "4": "The lighthouse that goes out at the second bell? Lanturn said it's gone out every single night.",
+                        "5": "One lamp, one keeper. Remember what Latios told us on the mountain? Held by one, a thing hangs by a thread.",
+                        "6": "(And held by more than one, it stays. Is that why he walked all this way? To hold it with Lanturn?)"
+                    },
                     "lanturn": {
                         "1": "You walked here. You never walk. You write.",
                         "2": "…It's holding.",
@@ -3080,11 +3088,21 @@
                     "bell": {
                         "1": "The second bell rings across the water. The lamp stays lit."
                     },
+                    "watch": {
+                        "1": "(whispering) Past the second bell. It's never once made it past the second bell.",
+                        "2": "So they're back together?",
+                        "3": "Shh. Watch."
+                    },
                     "close": {
                         "1": "Ampharos walks home in the dark, slowly, with the light at his back. The lighthouse burns all night for the first time, and every night after."
                     },
                     "partner": {
                         "1": "(looking up the coast) They didn't fix it. …It stayed lit anyway."
+                    },
+                    "home": {
+                        "1": "He's going home? After all that?",
+                        "2": "He came to hold it with Lanturn for one night, so it would set. It doesn't need him every night. It needed him not to leave it alone.",
+                        "3": "(Two who split up years ago, and the light stayed lit anyway. Nobody had to lose anything. I want to remember that one.)"
                     }
                 }
             }
@@ -12965,6 +12983,15 @@
                         "0": "On the last blow, every clock in the tower stops for one second. Then they all start again, in time.",
                         "1": "Fine. Go and see him. Tell him the hour is mine. …Tell him please. No. Don't tell him please."
                     },
+                    "talk": {
+                        "0": "Dialga turns back to its shelves, already dusting. {{partner}} hasn't moved. The bell is out, turned over and over, the way it was the morning you met.",
+                        "1": "(Just checking, they always say. Since Dialga touched that rattling shelf, they haven't stopped checking.)",
+                        "2": "You've gone quiet. Is it that shelf?",
+                        "3": "An hour that won't sit still, because somebody won't let it go. …I know a place like that.",
+                        "4": "At the old well I told you I asked for someone to remember my town with me. I never told you its name. It feels like if I say it to anyone, it'll get used up.",
+                        "5": "You think that shelf is your town's.",
+                        "6": "I think if I hope, and I'm wrong, I'll have to start counting all over again. So I'm not hoping. …Let's go and find the one with the pearl."
+                    },
                     "reward": "Dialga leaves something on the empty shelf, exactly where it belongs… (1,000 Poké)"
                 },
                 "revisit": {
@@ -13026,6 +13053,16 @@
                     },
                     "outro": {
                         "1": "Go on, then. Up the tower. If I go up there myself, it turns into a whole THING."
+                    },
+                    "talk": {
+                        "0": "Palkia goes back to measuring its walls, muttering widths. {{partner}} stays where they are.",
+                        "1": "\"Like somebody outside is still standing in it.\" That's what it said.",
+                        "2": "You think that somebody is you.",
+                        "3": "Every evening, on the beach, with the bell. All those evenings before you washed up. I thought nobody heard any of it.",
+                        "4": "(All those evenings on a beach, alone. And then one morning, there was me.)",
+                        "5": "If it IS my town up that tower… I don't know what I'll do. I don't even know what I'll WANT.",
+                        "6": "On Latios's mountain you said it yourself: you don't beat the gray by holding on harder, you beat it by not holding on alone. So we go up together.",
+                        "7": "…I did say that. I'm much better at saying things than doing them."
                     },
                     "reward": "Palkia folds a little room out of the air and leaves it behind. Something is inside… (1,000 Poké)"
                 },
@@ -13994,6 +14031,19 @@
                     "1": "Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is Evensong at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.",
                     "2": "The tower begins to play the evening song. The bell in {{partner}}'s paw makes no sound."
                 },
+                "visit": {
+                    "0": "(quietly) Go and look, if you like. The hour is held. Nothing in there moves until I wind it, and looking changes nothing.",
+                    "1": "Through the door, the hour is standing still. The lane is warm underfoot. Every window is lit, and nothing moves at all.",
+                    "2": "That's the bakery. They put the end loaves on the sill for whoever was late. That was always me.",
+                    "3": "Where is everybody?",
+                    "4": "Inside. It's thirteen past six. Everyone's home for the song. …Everyone but me.",
+                    "5": "And that's the tower. Every evening the Chimecho sing the roll call from the top: who's home, one name at a time, until everyone's in.",
+                    "6": "(A roll call. Who's home, and when all of them are. Dialga said something knew exactly when to come. …Who else was listening to that song?)",
+                    "7": "And that's the blue step. …It's empty. They waited and waited for me, and I was late, so they went in.",
+                    "8": "I used to think if I could only stand here again, I'd be all right. Now I'm standing here, and the first thing I wanted was for you to see it.",
+                    "9": "({{partner}} isn't looking at the bakery any more, or the tower. They're looking at me.)",
+                    "10": "You step back through the door onto the summit, and the hour is only a door again."
+                },
                 "refusal": {
                     "ask": "…",
                     "ask-opt": {
@@ -14014,12 +14064,16 @@
                 "4b": "(to the two of you) You have beaten us both, so you may as well know what the shouting is about. I have a town's hour. He has the same town's room.",
                 "4c": "And neither half is any use alone. A room with no time in it is a painting. An hour with no room is just noise. We've been pulling at it from both ends for days.",
                 "4d": "That's why your square keeps skipping, by the way. Sorry. Mostly him.",
+                "4e": "So which of you took it off the other?",
+                "4f": "Took? Nobody TOOK. It came apart when it went quiet. Everything does. We each caught a half, and neither of us will let go first.",
                 "8b": "…Evensong. Nobody's said it out loud but me. Not once, since.",
                 "11b": "(measuring the fold with one claw) It didn't empty the way places empty, either. A street at a time, a name at a time. It went all at once. Everyone was home.",
                 "11c": "At fourteen past six. The end of the evening song, when the last of them is in. (a gear catches) Something knew exactly when to come.",
                 "11d": "(the bell held tight) …I wasn't there. I was on my way home. When I got to the lane, there wasn't a lane.",
                 "17b": "(to the hero, as if it is rude to) And nobody wishes, so nobody calls, so you never cross. You keep every memory you lost on the way here. You simply never meet.",
                 "17c": "(turning to you) …You'd get them back. Everything you came here without.",
+                "17d": "(Everything I came here without. My name, maybe. A home I can't picture. …And no {{partner}}. Not ever. I wouldn't even know there was anyone to miss.)",
+                "17e": "(barely) I want it so much I can't breathe. And I don't want it at all. Both, at once. Is that allowed?",
                 "26b": "(to the two of you) We stop pulling, so your square stops skipping. But we only kept the house. Whatever took its people still has them.",
                 "26c": "Find where it keeps them. Then come back for your hour. On time, if you can manage it."
             },
@@ -14034,6 +14088,10 @@
                 "8": "I keep holding it like it's going to fix itself. Maybe it needs somebody who knows bells.",
                 "9": "By morning. I promise. I'll count it back to you myself.",
                 "10": "Rest. The bell will wait.",
+                "4b": "At the tower. Why did you shut the door?",
+                "4c": "Because I stood in my own lane at thirteen past six, and the thing I wanted most was for you to see it.",
+                "4d": "Home used to be a place. I think it's a who now. …Don't make it a big thing.",
+                "4e": "(I won't make it a big thing. I'll just remember they said it.)",
                 "ember": {
                     "1": "Just the little one. The other's finished. I can hear it."
                 },
@@ -14051,8 +14109,12 @@
                 "6": "(wincing) …Yeah. About that. Sorry. Really sorry. It's not my bit to say.",
                 "7": "We've got it. Your bell. Sableye says don't tell you yet. …I'm telling you.",
                 "8": "(holding the stack of slips up to the whole square) I'll give them all back. Every one. I promise.",
+                "8b": "Come to the mill. Sableye can explain it. He's better at explaining. He's worse at everything else.",
+                "6b": "(Zangoose. Team Rascal, who stole Latias's Soul Dew off the café counter. Standing at Chime's post, holding everybody's slips.)",
+                "6c": "Where's Chime? What did you do?",
+                "6d": "Nothing! Not to YOU. Sorry. Ask the little one.",
                 "open": {
-                    "1": "Morning. For the first time since you came to town, there is no Chimecho at the party post. The slip box is empty. The town has gathered, which it never does."
+                    "1": "Morning. For the first time since you came to town, there is no Chimecho at the party post. The slip box is empty. The whole square has gathered around Chime's spot, which it never does, and Zangoose is standing in it."
                 },
                 "nib": {
                     "0": "Nib drifts down from the post's roof.",
@@ -14060,7 +14122,12 @@
                     "report": "Magnemite's got a file on us. It's a big file. I came anyway."
                 },
                 "7b": "Chime wasn't fixing it. Chime was taking it to somebody. Somebody bad. We took it off Chime first.",
-                "7c": "…No. Chime promised. By morning, it said. It said it would count it back to me itself."
+                "7c": "…No. Chime promised. By morning, it said. It said it would count it back to me itself.",
+                "7d": "Taking it to who?",
+                "7e": "The buyer. The one Sableye used to steal for. Chime's been telling it things for years. Whose house is empty. Who's gone underground. Everything on the slips.",
+                "7f": "Did you hear? My slip! I handed Chime my slip every single time!",
+                "7g": "BZZT. Slips handed to Chime: all of them. Suspect revised. BZZT.",
+                "7h": "(The day of the heist, Chime knew it was the Soul Dew before anyone said a word. I thought it had heard the shouting.)"
             },
             "stash": {
                 "1": "Kekeke. Don't touch anything. Everything in here is somebody's. That's the point.",
@@ -14084,7 +14151,9 @@
                 "19": "We're thieves. We're not monsters. There's a difference, and it's a really important one to us.",
                 "20": "Where's Chime now?",
                 "21": "Under the big bell on the Steps. Every night. Listening for its boss.",
-                "22": "(the bell held tight) I've decided.",
+                "22": "(the bell held tight) Then that's where we're going. I want to hear Chime say it. To my face.",
+                "16d": "Every expedition? Ours too?",
+                "16e": "Yours most of all. You two go underground more than anybody. Every slip told Chime where you were. And it knew you'd never let go of that bell, so it asked for it nicely instead.",
                 "open": {
                     "1": "Nib leads you through the back lanes, by day this time, to a door behind the old mill.",
                     "2": "Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting."
@@ -14138,11 +14207,22 @@
                     "1": "I'll carry it.",
                     "2": "Don't… Fine. You carry it."
                 },
+                "why": {
+                    "1": "He left it with me when he flew north. \"Hold this till I'm back,\" he said. So I'd have something of his to hold that wasn't worry.",
+                    "2": "But why would the buyer want it? It isn't worth anything to anyone but you two.",
+                    "3": "That is what it's worth. A thing someone holds on to has a hold of its own. Take the thing, and the holding goes with it.",
+                    "4": "Sableye said whatever the buyer buys goes quiet. And everyone who'd miss it forgets they would.",
+                    "5": "Then if Team Rascal hadn't stolen it first… I'd have stopped missing him. While he was still up on that mountain.",
+                    "6": "And I'd have come home to a sister pouring one cup. Not knowing she had ever poured two.",
+                    "7": "(Team Rascal saved that, and nobody knew. We chased them across the whole town for it.)",
+                    "8": "(turning the bell over) Mine was on the same shelves. Two along from yours."
+                },
                 "chansey": {
                     "1": "Form 9-L, \"Return of Property, Legendary\". Sign here, dear. And here. And that one is for the cup."
                 },
                 "partner": {
-                    "1": "It looks right, back on the table. Like it never left."
+                    "1": "It looks right, back on the table. Like it never left.",
+                    "2": "Whatever took Evensong is the same thing that wanted this. I'm sure of it now."
                 }
             },
             "chime": {
@@ -14200,6 +14280,8 @@
                 "6": "(looking along the shelves, at every label in its own handwriting) …I wrote everybody's down. So nobody would lose theirs.",
                 "7": "I never wrote mine.",
                 "8": "…{{nib}}. Okay. I'll be that for a bit. Till mine comes home.",
+                "3b": "Its name is… it's Team Rascal's little one, it's… I said it yesterday. I KNOW I said it.",
+                "3c": "(I reach for the name over its words, the one I've read a hundred times, and there's nothing there. Not forgotten, like a word. Gone, like a stair that isn't.)",
                 "open": {
                     "1": "In the night, while Chime was being drawn up into the dark above the waystation bell, something reached for the stash behind the mill. A [key]graypatch[/key] bloomed between the shelves. Nib stayed in it alone, reading every label out loud, so none of them would go.",
                     "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf, and over its head, where a name should be, there is nothing at all."
@@ -14244,7 +14326,9 @@
                     "1": "Ho ho. M. She scratched it. With a tooth, I think. Small one, you've brought me half a name."
                 },
                 "after": {
-                    "1": "That one was the hardest label. I didn't know her name either."
+                    "1": "That one was the hardest label. I didn't know her name either.",
+                    "2": "Whiscash got half a name back. We'll get yours back too. All of it, not half.",
+                    "3": "(Evensong's hour went to Dialga's shelves, and its room went to Palkia's rift. So where does a name go, when something takes it?)"
                 }
             },
             "oath": {
@@ -14318,6 +14402,16 @@
                 "8": "…Yeah. Course you do.",
                 "9": "(to the hero; quiet) Don't let him do the brave thing. He's terrible at it. He thinks it's a sentence you finish.",
                 "10": "(to the team)\n…So. The sky is light.\nThere is nothing left to say.\nGo on. Time to go.",
+                "3b": "Say it. Say you'll go quiet up there. Say it to my FACE, so I know you know.",
+                "3c": "Likely, I will. Yes.\nThe mountain forgets itself.\nAnd me, with it. Hm.",
+                "3d": "Then WHY? For a road on a MAP? You've drawn a thousand roads! Leave this one blank!",
+                "3e": "Where the quiet went:\na town, a name, a song. All\nwaiting at road's end.",
+                "3f": "Eleven years, I\ndrew where it spread. Let me draw\none road that goes back.",
+                "3g": "And who goes back for YOU? I've carried you out of every hole you ever fell in. I can't carry you out of this one.",
+                "3h": "(They're both right. That's the worst part. Nobody here is wrong, and somebody's still going to lose.)",
+                "3i": "Charizard, stay. Help him hold it. Held by more than one, it stays. That's how the gray works.",
+                "3j": "Hold it HOW? I can't remember a mountain by heart. I can't even remember which tent he keeps the spoons in.",
+                "3k": "All I'd do up there is watch. I've watched him go gray every night since he said \"map\". In my head. I'm not doing it with my eyes open.",
                 "open": {
                     "1": "Dawn at the camp. Charizard has a pack on."
                 },
@@ -14353,7 +14447,9 @@
                     "1": "No answer. The mountain stands: his last hold set it. The hero picks up the map. Tyranitar picks up the spoon.",
                     "2": "He was right there. He was RIGHT there…",
                     "3": "(the map in your paws) Giratina said the remembered are only elsewhere. …So we remember him. Every word. And we take his road.",
-                    "4": "(the spoon in one claw) …Time. Go."
+                    "4": "(the spoon in one claw) …Time. Go.",
+                    "2b": "(I reach for his name, the way I reached for {{nib}}'s, and for one second there's only gray where it goes. …Alakazam. ALAKAZAM. It's still there. I'm holding it.)",
+                    "2c": "(wiping their eyes) Say it out loud. Darkrai said to, often, out loud. …Alakazam."
                 },
                 "walk": {
                     "1": "Tyranitar walks home alone across the snowfield, the spoon in one claw. Small birds lift off the snow ahead of him."
@@ -14408,12 +14504,22 @@
                 "corsola": {
                     "bound": {
                         "0": "Corsola is dragging a sack of shells down the rift. A faint chain of purple light runs from it into the dark.",
-                        "1": "Shells. For someone. They said they'd keep them forever. Isn't that nice. Isn't that nice."
+                        "1": "Shells. For someone. They said they'd keep them forever. Isn't that nice. Isn't that nice.",
+                        "2": "Corsola? From Saltlight? You're the one who told us rainbows don't come out at night!",
+                        "3": "Somebody gave me something sweet. Now it's so quiet in my head. Shells go down. Everything goes down.",
+                        "4": "Down to who? Who are the shells for?",
+                        "5": "Someone who keeps things. Forever and ever. Isn't that nice. …Stand aside. I'm delivering.",
+                        "6": "(The Wingull twins pinned it on the board: Corsola was giving its shells away, to SOMEONE. That light on it runs down into the dark. Whoever is holding the other end is the someone.)"
                     },
                     "freed": {
                         "0": "The chain of light snaps. Corsola blinks, as if it has just woken up.",
                         "1": "…I sold you a shell once. Badly. I'd like to do that again.",
-                        "2": "{{partner}} shares an Oran Berry with it. Corsola sets off home to Saltlight, dragging the sack behind it."
+                        "2": "{{partner}} shares an Oran Berry with it. Corsola sets off home to Saltlight, dragging the sack behind it.",
+                        "3": "Corsola, are you all right? What was that? Who were you taking them to?",
+                        "4": "…I don't remember a face. A voice, a very kind one. It said I'd never be lonely again, and it gave me a little sweet. Pink. Soft.",
+                        "5": "After that, all I wanted was to do what it said. It felt nice. It felt like nothing at all.",
+                        "6": "(A sweet, and then you do what it says. Team Rascal's buyer wanted things people would miss. Shells are what Corsola loves most. Is this how the buyer gets what it wants?)",
+                        "7": "Something at the bottom of all this wants things. Let's keep going, and keep our eyes open."
                     }
                 },
                 "wingull": {
