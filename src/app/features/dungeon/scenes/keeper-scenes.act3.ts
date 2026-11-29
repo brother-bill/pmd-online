@@ -171,7 +171,8 @@ export const CHIME_BELL: KeeperSceneSpec = {
         narrator('story.act3.chime.bell.intro.0'),
         narrator('story.act3.chime.bell.intro.0b'),
         k('story.act3.chime.bell.intro.1', 'Worried'),
-        partner('story.act3.chime.bell.intro.2', 'Determined'),
+        // #5072 R63: the betrayal named first, and Chime owns it.
+        partner('story.act3.chime.bell.intro.2', 'Angry'),
         k('story.act3.chime.bell.intro.3', 'Sad'),
         {
             when: { flag: CHIME_NORTHERN_RANGE_FLAG },
@@ -188,7 +189,11 @@ export const CHIME_BELL: KeeperSceneSpec = {
         partner('story.act3.chime.bell.intro.8', 'Surprised'),
         k('story.act3.chime.bell.intro.9', 'Worried'),
         k('story.act3.chime.bell.intro.10', 'Sad'),
+        // R63: 6:14, the hour Dialga and Palkia hold (A3-2a), and who was on the step.
+        k('story.act3.chime.bell.intro.10b', 'Crying'),
+        partner('story.act3.chime.bell.intro.10c', 'Teary-Eyed'),
         k('story.act3.chime.bell.intro.11', 'Sad'),
+        k('story.act3.chime.bell.intro.11b', 'Crying'),
     ],
     // The chain tightens; the voice goes flat.
     challenge: [k('story.act3.chime.bell.challenge.1')],
@@ -196,6 +201,7 @@ export const CHIME_BELL: KeeperSceneSpec = {
         narrator('story.act3.chime.bell.outro.0'),
         k('story.act3.chime.bell.outro.1', 'Sad'),
         k('story.act3.chime.bell.outro.2', 'Worried'),
+        k('story.act3.chime.bell.outro.2b', 'Crying'),
         k('story.act3.chime.bell.outro.3', 'Sad'),
         { leave: 'keeper' },
         narrator('story.act3.chime.bell.outro.4'),
@@ -358,10 +364,13 @@ export const DARKRAI_FIRST: KeeperSceneSpec = {
         k('story.keeper.darkrai.first.intro.7'),
         // "(looking away)": the town in the hills.
         { face: 'keeper', to: 'left' },
+        // #5072 R56: the town is named (Evensong, the Partner's), so A4-5a and A4-7c can pay it off.
         k('story.keeper.darkrai.first.intro.8', 'Sad'),
+        k('story.keeper.darkrai.first.intro.8b'),
         { emote: 'partner', glyph: '…' },
-        partner('story.keeper.darkrai.first.intro.9', 'Sad'),
+        partner('story.keeper.darkrai.first.intro.9', 'Teary-Eyed'),
         { face: 'keeper', to: 'partner' },
+        k('story.keeper.darkrai.first.intro.9b', 'Sad'),
         k('story.keeper.darkrai.first.intro.10'),
     ],
     choice: {
@@ -482,12 +491,31 @@ export const SHAYMIN_REVISIT: KeeperSceneSpec = {
 /** Both dragons' outro (doc 70 §10). */
 const DRAGON_OUTRO_KEY = 'story.act3.dragon.outro';
 
+/**
+ * #5072 R57 ("vague and confusing … a little more back and forth"): the
+ * Partner puts Team Alakazam's question in plain words, the hero ties the cost
+ * to what the act has shown (Nib's name, Evensong), and the dragon says where
+ * the road goes. Zekrom's scene is the other door and keeps in step: the same
+ * question, the hero's interruption, the same road.
+ */
 export const RESHIRAM_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
+        ...LEADS_FACE_KEEPER,
         k('story.keeper.reshiram.first.intro.1'),
+        { emote: 'partner', glyph: '!' },
+        partner('story.keeper.reshiram.first.intro.1b', 'Worried'),
+        k('story.keeper.reshiram.first.intro.1c'),
         k('story.keeper.reshiram.first.intro.2'),
+        { emote: 'hero', glyph: '…' },
+        hero('story.keeper.reshiram.first.intro.2b', 'Worried'),
+        k('story.keeper.reshiram.first.intro.2c', 'Sad'),
         k('story.keeper.reshiram.first.intro.3'),
+        { emote: 'partner', glyph: '!' },
+        partner('story.keeper.reshiram.first.intro.3b', 'Determined'),
+        k('story.keeper.reshiram.first.intro.3c'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.keeper.reshiram.first.intro.3d', 'Teary-Eyed'),
         // The shipped `tao-embers` quest: if Deino's truth-ember is home, Reshiram notices.
         { when: { flag: 'tao_ember_found' }, lines: [k('story.keeper.reshiram.first.intro.ember', 'Happy')] },
         k('story.keeper.reshiram.first.intro.4'),
@@ -508,8 +536,19 @@ export const RESHIRAM_REVISIT: KeeperSceneSpec = {
 export const ZEKROM_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     intro: [
+        ...LEADS_FACE_KEEPER,
         k('story.keeper.zekrom.first.intro.1', 'Determined'),
+        { emote: 'partner', glyph: '!' },
+        partner('story.keeper.zekrom.first.intro.1b', 'Worried'),
+        k('story.keeper.zekrom.first.intro.1c'),
         k('story.keeper.zekrom.first.intro.2'),
+        // "Someone always interrupts": this time it is the hero.
+        { emote: 'hero', glyph: '!' },
+        hero('story.keeper.zekrom.first.intro.2b', 'Worried'),
+        k('story.keeper.zekrom.first.intro.2c', 'Happy'),
+        k('story.keeper.zekrom.first.intro.2d', 'Determined'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.keeper.zekrom.first.intro.2e', 'Teary-Eyed'),
         k('story.keeper.zekrom.first.intro.3', 'Sad'),
     ],
     challenge: [k('story.keeper.zekrom.first.challenge.1', 'Determined')],

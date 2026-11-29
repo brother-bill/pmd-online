@@ -108,11 +108,12 @@ describe("Act 3's key Keepers, staged (Arceus, Dialga, Darkrai)", () => {
             (spec.choice?.replies[spec.choice.options[0]] ?? []).filter(entry => !isKeeperDirection(entry)).length +
             (spec.reward ? 1 : 0);
         expect(heard(DIALGA_FIRST)).toBe(12);
-        expect(heard(DARKRAI_FIRST)).toBe(13);
+        // #5072 R56 added two of Darkrai's lines (8b, 9b): the town is named.
+        expect(heard(DARKRAI_FIRST)).toBe(15);
         expect(heard(ARCEUS_FIRST)).toBe(16);
         const choiceKeys = (spec: KeeperSceneSpec) => (spec.choice ? 1 + spec.choice.options.length : 0);
         expect(spoken(DIALGA_FIRST)).toBe(12);
-        expect(spoken(DARKRAI_FIRST) - choiceKeys(DARKRAI_FIRST)).toBe(14);
+        expect(spoken(DARKRAI_FIRST) - choiceKeys(DARKRAI_FIRST)).toBe(16);
         expect(spoken(ARCEUS_FIRST) - choiceKeys(ARCEUS_FIRST)).toBe(18);
     });
 

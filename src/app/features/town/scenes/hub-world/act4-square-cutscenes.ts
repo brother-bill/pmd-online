@@ -297,7 +297,8 @@ export const ACT4_SQUARE_LINES = {
     // A4-7b
     post: {
         open: [narrator('story.act4.post.open.1')],
-        bell: [chime('story.act4.post.1', 'Surprised'), chime('story.act4.post.2', 'Happy')],
+        // #5072 R63: the apology Chime could not make by name at A3-3d, made first.
+        bell: [chime('story.act4.post.1', 'Surprised'), chime('story.act4.post.1b', 'Sad'), chime('story.act4.post.2', 'Happy')],
         forgive: [partner('story.act4.post.forgive.1', 'Sad'), narrator('story.act4.post.forgive.2')],
         blame: [partner('story.act4.post.blame.1'), narrator('story.act4.post.blame.2'), partner('story.act4.post.blame.3')],
         silent: [narrator('story.act4.post.silent.1'), partner('story.act4.post.silent.2')],
@@ -309,7 +310,12 @@ export const ACT4_SQUARE_LINES = {
     evensong: {
         open: [narrator('story.act4.evensong.open.1')],
         lane: [narrator('story.act4.evensong.lane.1'), slurpuff('story.act4.evensong.slurpuff.1', 'Happy'), narrator('story.act4.evensong.lane.2')],
-        lamps: [persian('story.act4.evensong.persian.1')],
+        // #5072 R56: Darkrai said nobody knew Evensong was there (A3-5b).
+        lamps: [
+            persian('story.act4.evensong.persian.1'),
+            narrator('story.act4.evensong.darkrai.1'),
+            partner('story.act4.evensong.darkrai.2', 'Teary-Eyed'),
+        ],
         step: [
             narrator('story.act4.evensong.step.0'),
             togekiss('story.act4.evensong.step.1'),
@@ -1398,8 +1404,8 @@ export async function playPost(ctx: Act3SquareContext, opts: { verdict: ChimeVer
         await arrived;
         chime?.face('up');
         for (const actor of pair) actor?.face('down');
-        const [softChime, giveBack] = say(L.bell);
-        await ctx.say([{ ...softChime, onShow: () => void (chime && director.emote(chime.sprite, '♪', 700)) }, giveBack]);
+        const [softChime, ...giveBack] = say(L.bell);
+        await ctx.say([{ ...softChime, onShow: () => void (chime && director.emote(chime.sprite, '♪', 700)) }, ...giveBack]);
         // The Partner's answer, and the bell taken on the line that takes it ("takes it without a word" opens the silent one).
         const verdict = say(L[opts.verdict ?? 'silent']);
         const take = (opts.verdict ?? 'silent') === 'silent' ? 0 : verdict.length - 1;
