@@ -62,6 +62,8 @@ import type { PmdRunState } from '../../core/services/database/database.service'
 import { AssetService } from '../../core/services/asset.service';
 import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
+import { AmbienceService } from '../../core/services/ambience/ambience.service';
+import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
@@ -402,6 +404,8 @@ export class TestApiService implements TestApiHookSink {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
+    private readonly ambience = inject(AmbienceService);
+    private readonly musicPlayer = inject(MusicService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
     private readonly colosseumGate = inject(ColosseumGateService);
@@ -4895,6 +4899,37 @@ export class TestApiService implements TestApiHookSink {
                     sfx: this.audioSettings.sfx(),
                     musicGain: this.audioSettings.musicGain(),
                     sfxGain: this.audioSettings.sfxGain(),
+                };
+            },
+
+            /**
+             * What is sounding, read-only (owner playtest 2026-11-29: the
+             * Landing's sea outlived the Landing, and was loud at master
+             * 10%):
+             *
+             *   __pmdTestApi.audioState()
+             *
+             * `music` is the music element (its track, whether it plays,
+             * and its gain as heard: the GainNode's value when `routed`).
+             * `ambience` is `AmbienceService.probe()`: the claims, the
+             * place's music, the loop that sounds and every loop element
+             * with its gain. A loop's gain at rest is `musicBase` × its
+             * `level` × master × music (`mix`). `mapMusic` is the track
+             * the live district says is its own (null off a district).
+             */
+            audioState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as { mapMusic?: () => string } | undefined;
+                return {
+                    mix: {
+                        graph: this.audioGraph.state(),
+                        master: this.audioSettings.master(),
+                        music: this.audioSettings.music(),
+                        sfx: this.audioSettings.sfx(),
+                    },
+                    musicBase: MUSIC_BASE_VOLUME,
+                    music: this.musicPlayer.probe(),
+                    ambience: this.ambience.probe(),
+                    mapMusic: typeof scene?.mapMusic === 'function' ? scene.mapMusic() : null,
                 };
             },
 

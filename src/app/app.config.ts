@@ -118,7 +118,7 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         providePmdSoundFx(),
-        // The sea at the Landing and the lake at the pond, at master × SFX, live (`AmbienceService`).
+        // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),

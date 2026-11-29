@@ -255,4 +255,39 @@ describe('AudioGraphService', () => {
         expect(el.volume).toBe(0.6);
         expect(audio.context().sources).toHaveLength(0);
     });
+    it('an element made while the context is interrupted waits, and the next gesture routes it', async () => {
+        const graph = service();
+        graph.volumeFor(element());
+        await graph.unlock();
+        const ctx = audio.context();
+        // iOS, the page back from the background: the first gesture's hook is long gone.
+        ctx.moveTo('suspended');
+
+        const el = element();
+        const level = graph.volumeFor(el);
+        expect(level.routed).toBe(false);
+
+        window.dispatchEvent(new PointerEvent('pointerdown'));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(level.routed).toBe(true);
+        level.set(0.1);
+        expect(ctx.gains.at(-1)?.gain.value).toBeCloseTo(0.1, 5);
+        expect(el.volume).toBe(1);
+    });
+
+    it('a context that resumes by itself routes everything waiting at once', async () => {
+        const graph = service();
+        await graph.unlock();
+        const ctx = audio.context();
+        ctx.moveTo('suspended');
+        const level = graph.volumeFor(element());
+        expect(level.routed).toBe(false);
+
+        ctx.moveTo('running');
+        await Promise.resolve();
+
+        expect(level.routed).toBe(true);
+    });
 });

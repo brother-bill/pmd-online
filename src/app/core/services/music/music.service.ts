@@ -113,6 +113,19 @@ export class MusicService {
         return this.currentTrack;
     }
 
+    /** The test API's read of the music element (`__pmdTestApi.audioState`); changes nothing. */
+    probe(): MusicProbe {
+        const el = this.audio;
+        const level = el ? this.levelOf(el) : null;
+        return {
+            track: this.currentTrack,
+            playing: !!el && !el.paused,
+            routed: level?.routed ?? false,
+            fading: level?.fading ?? false,
+            gain: level?.heard ?? 0,
+        };
+    }
+
     /**
      * Warm tracks ahead of a scripted beat (boss cutscene stingers): the
      * browser fetches/buffers each file into a detached element that
@@ -598,6 +611,20 @@ export interface PlayOptions {
      * of the same file.
      */
     parkOnBlock?: boolean;
+}
+
+/** `MusicService.probe()`: the element that plays the current track. */
+export interface MusicProbe {
+    /** The current (or autoplay-pending) track, or null. */
+    readonly track: string | null;
+    /** Its element is playing (not paused). */
+    readonly playing: boolean;
+    /** Its level is on a GainNode; false means `el.volume`. */
+    readonly routed: boolean;
+    /** A fade owns its level right now. */
+    readonly fading: boolean;
+    /** Its level as heard: the GainNode's value, or `el.volume` off the graph. */
+    readonly gain: number;
 }
 
 /** What the browser did with a `play()` — see `MusicService.play`. */
