@@ -4557,6 +4557,13 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /**
+     * Take the floor's turn system down. `preserveBossBackdrop` keeps a boss
+     * arena's painting (and the tile map it hides, hidden) for a teardown
+     * that stays on the same arena: a leader rebuild, or a run that ends
+     * there and leaves the scene (results, Rest), whose shutdown retires it.
+     * A new floor never preserves it.
+     */
     private cleanupTurnSystem(preserveMissionItemClaims = false, preserveBossBackdrop = false): void {
         if (!preserveBossBackdrop) {
             this.bossBackdrop?.destroy();
@@ -5140,7 +5147,9 @@ export class DungeonScene extends BaseScene {
             await this.quicksaveRun();
             void this.syncService.pushSnapshot();
             this.run.endRun();
-            this.cleanupTurnSystem();
+            // A Rest on a boss arena fades out from the arena, never its
+            // tile map: shutdown retires the painting (see `returnToHub`).
+            this.cleanupTurnSystem(false, true);
             this.dungeonTurnStore.endDungeon();
             this.changeScene();
         });
@@ -5775,7 +5784,13 @@ export class DungeonScene extends BaseScene {
         // Checkpoint sync (doc 09 §2) — validated no-op until login lands
         void this.syncService.pushSnapshot();
         this.run.endRun();
-        this.cleanupTurnSystem();
+        // The boss arena's painting stays up behind the results and through
+        // the fade out (owner playtest 2026-11-29: Zapdos's "Dungeon
+        // cleared!" opened over the arena's bare tile map, which the
+        // painting had hidden since the floor was built). Retiring it here
+        // put those tiles back on screen for the rest of the visit; the
+        // scene's shutdown retires it now, after the last frame is drawn.
+        this.cleanupTurnSystem(false, true);
         const ref = this.dialogService.open<
             ExpeditionResultsDialogComponent,
             ExpeditionResultsData

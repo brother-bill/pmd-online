@@ -28,6 +28,8 @@ import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 import { createRequire } from 'node:module';
 
+import { chainedScripts } from './run-scripts.mjs';
+
 const APP = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -145,7 +147,7 @@ test('no script runs a library freshness guard or reaches above this root', () =
     }
     // ng build itself runs under scripts/e2e-build.mjs's exit watchdog (#3563).
     assert.match(scripts['e2e:build'], /^(NODE_OPTIONS="[^"]*" )?node scripts\/e2e-build\.mjs$/);
-    assert.match(scripts['test'], /pnpm run test:library-resolution/);
+    assert.ok(chainedScripts(scripts['test']).includes('test:library-resolution'));
 });
 
 test('angular.json writes and reads only under this root', () => {

@@ -8,12 +8,16 @@ import type { ScriptScene } from '../../../town/lib/story-script/story-script-ca
 import type { StoryStep } from '../story-dev/story-timeline';
 
 /**
- * The story line's point for a scene's jump: the point that records its
- * beat, else its dungeon's boss (or clear) point, else null.
+ * The story line's point for a scene's jump: the point that PLAYS its beat
+ * (the beat's own point, or the sitting it plays in: the camp welcome is the
+ * tutorial's), else its dungeon's boss (or clear) point, else null. A point
+ * that only records the beat beside its own scene is not one: the tutorial's
+ * tent records `square.plot`, and its Play never shows Persian's grant.
  */
 export function pointForScene(steps: readonly StoryStep[], scene: Pick<ScriptScene, 'beatId' | 'dungeonId'>): number | null {
-    if (scene.beatId) {
-        const step = steps.find(s => s.adds.beats.includes(scene.beatId!));
+    const beatId = scene.beatId;
+    if (beatId) {
+        const step = steps.find(s => s.kind === 'beat' && (s.beat.id === beatId || s.alsoPlays?.includes(beatId)));
         if (step) return step.index;
     }
     if (scene.dungeonId) {

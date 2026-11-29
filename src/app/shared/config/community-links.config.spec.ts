@@ -6,6 +6,7 @@ import {
     type CommunityLinks,
     discordInviteToShow,
     minecraftHostToShow,
+    webPageToShow,
 } from './community-links.config';
 
 /**
@@ -18,6 +19,7 @@ import {
 
 const ROOT = resolve(process.cwd(), '../..');
 const CLIENT_TIME_ENV = resolve(ROOT, 'apps/client-time/src/environments/environment.prod.ts');
+const CLIENT_TIME_PATHS = resolve(ROOT, 'apps/client-time/src/app/app.paths.ts');
 const DISCORD_HOME = resolve(ROOT, 'apps/discord-bot/servers/home.yaml');
 
 const links = (over: Partial<CommunityLinks>): CommunityLinks => ({ ...COMMUNITY_LINKS_CONFIG, ...over });
@@ -49,6 +51,27 @@ describe('community links', () => {
         expect(discordInviteToShow(links({ discordInvite: 'http://discord.gg/abc123' }))).toBeNull();
         expect(discordInviteToShow(links({ discordInvite: 'https://discord.gg.example.com/abc123' }))).toBeNull();
         expect(discordInviteToShow(links({ discordInvite: 'javascript:alert(1)' }))).toBeNull();
+    });
+
+    it('ships the modpack and wiki pages as https pages on tahatime.com', () => {
+        expect(webPageToShow(COMMUNITY_LINKS_CONFIG.minecraftModpackUrl)).toBe('https://tahatime.com/minecraft/play');
+        expect(webPageToShow(COMMUNITY_LINKS_CONFIG.minecraftWikiUrl)).toBe('https://tahatime.com/minecraft/wiki');
+    });
+
+    it('links only https pages, never another scheme or a non-URL', () => {
+        expect(webPageToShow('  https://example.com/a  ')).toBe('https://example.com/a');
+        expect(webPageToShow('')).toBeNull();
+        expect(webPageToShow('http://example.com/a')).toBeNull();
+        expect(webPageToShow('javascript:alert(1)')).toBeNull();
+        expect(webPageToShow('/minecraft/wiki')).toBeNull();
+        expect(webPageToShow('https://user:pass@example.com/')).toBeNull();
+    });
+
+    it.runIf(existsSync(CLIENT_TIME_PATHS))("are tahatime.com's own Play and Wiki routes", () => {
+        const source = readFileSync(CLIENT_TIME_PATHS, 'utf8');
+        const path = (key: string) => new RegExp(`\\b${key}:\\s*'([^']+)'`).exec(source)?.[1];
+        expect(new URL(COMMUNITY_LINKS_CONFIG.minecraftModpackUrl).pathname).toBe(`/${path('minecraftPlay')}`);
+        expect(new URL(COMMUNITY_LINKS_CONFIG.minecraftWikiUrl).pathname).toBe(`/${path('minecraftWiki')}`);
     });
 
     it.runIf(existsSync(CLIENT_TIME_ENV))("is tahatime.com's published join address", () => {

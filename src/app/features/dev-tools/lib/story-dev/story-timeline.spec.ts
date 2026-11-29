@@ -99,6 +99,22 @@ describe('buildStoryTimeline (fixture campaigns)', () => {
         expect(sideA.adds.grants).toEqual(['plot']);
     });
 
+    it("records a beat a scene writes beside its own on that scene's step, and never makes it a point", () => {
+        // main.desk's scene also records side.b, which would otherwise wait for the cave.
+        const timeline = fixture({ effects: { 'main.desk': { beats: ['side.b'] } } });
+        const desk = timeline.steps.find(step => stepId(step) === 'beat:main.desk')!;
+        expect(desk.adds.beats).toEqual(['main.desk', 'side.b']);
+        expect(timeline.steps.map(stepId)).not.toContain('beat:side.b');
+        // And a beat its sitting joins can be due because of it.
+        const joined = fixture({
+            effects: { 'main.wake': { beats: ['main.after'] } },
+            sittings: { 'main.wake': ['main.desk'] },
+        });
+        const wake = joined.steps[0];
+        expect(wake.kind === 'beat' && wake.alsoPlays).toEqual(['main.desk']);
+        expect(wake.adds.beats).toEqual(['main.wake', 'main.after', 'main.desk']);
+    });
+
     it('stamps a campaign completion beat on the step that finishes it', () => {
         const timeline = fixture();
         const sideB = timeline.steps.find(step => stepId(step) === 'beat:side.b')!;
@@ -407,7 +423,36 @@ describe('the shipped story line', () => {
         const adds = (id: string) => timeline.steps.find(step => stepId(step) === `beat:${id}`)!.adds;
         expect(adds('act1.tutorial')).toMatchObject({ flags: ['tutorial-child-found'], grants: ['tutorial-plot'] });
         expect(adds('act1.alakazam-sighting').flags).toEqual(['team-alakazam-intro']);
-        expect(adds('square.plot').grants).toEqual(['plot']);
         expect(adds('act1.bidoof').clears).toEqual(['tiny-woods']);
+    });
+
+    it("plays the camp welcome once, straight after the tutorial family's thanks, as the game does (owner playtest 2026-11-29)", () => {
+        // The tutorial's tent records Persian's grant beat
+        // (`HomeDeedsService.grantTutorialPlot`), and the plot plays the
+        // welcome straight on from the thanks (`PlotScene.playHomeStory`).
+        // The line used to list Persian's grant (point 7) and the welcome
+        // (point 10) as points of their own, so Play said the welcome again.
+        const ids = timeline.steps.map(stepId);
+        expect(ids).not.toContain('beat:home.arrival');
+        expect(ids).not.toContain('beat:square.plot');
+        const tutorial = timeline.steps[ids.indexOf('beat:act1.tutorial')];
+        expect(tutorial.kind === 'beat' && tutorial.alsoPlays).toEqual(['home.arrival']);
+        expect(tutorial.adds.beats).toEqual(['act1.tutorial', 'square.plot', 'home.arrival']);
+        // Every point after the tutorial is set up with the welcome already heard.
+        for (let index = tutorial.index + 1; index < timeline.steps.length; index++) {
+            expect(stateBefore(timeline, index).beats, stepId(timeline.steps[index])).toEqual(
+                expect.arrayContaining(['square.plot', 'home.arrival']),
+            );
+        }
+    });
+
+    it('records every beat on exactly one point', () => {
+        const seen = new Map<string, string>();
+        for (const step of timeline.steps) {
+            for (const id of step.adds.beats) {
+                expect(seen.get(id), `${id} on ${stepId(step)}`).toBeUndefined();
+                seen.set(id, stepId(step));
+            }
+        }
     });
 });
