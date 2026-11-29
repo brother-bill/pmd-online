@@ -14,11 +14,16 @@
  * next one replaces it, so the waits after a press need no handle passed in.
  */
 
-/** A captured story line: its box, the line, its text then, and its Continue. */
+/**
+ * A captured story line: its box, the line, its text then, its serial then
+ * (the sizer's `data-line`, which the box bumps for every line it shows),
+ * and its Continue.
+ */
 export interface LineOwner {
     box: Element | null;
     line: Element | null;
     before: string | null;
+    serial: string | null;
     button: Element | null;
 }
 
@@ -45,9 +50,17 @@ export type EncounterEnd = { step: string } | 'outcome';
  * Read in the page: has this Continue stopped owning its line (a choice, a new
  * line, a retired or idle box), and has the line finished typing? `want`
  * turns it into the predicate a press waits on: `typed` after the press that
- * finishes the crawl, `answered` after the press that acknowledges the line
- * (consecutive identical lines can reuse every DOM node and text, so a ready
- * line restarting its typewriter is a new generation too).
+ * finishes the crawl, `answered` after the press that acknowledges the line.
+ *
+ * Consecutive identical lines reuse every DOM node and the text (the
+ * guardian outro's three boxes of dots), so the line's serial
+ * (`data-line`) is what says a new one is up. Watching Continue stop being
+ * ready was not enough: the typewriter runs on the wall clock, so on a busy
+ * main thread the next line typed out between two frames and the reader
+ * waited on a line it had already acknowledged (boss-scene-party, nightly
+ * 2026-11-28). A press that lands just as the crawl ends advances the line
+ * instead of finishing it, and the serial turns that into 'progressed' too.
+ * A line that is not ready is still answered (no serial on an older box).
  *
  * `owner` defaults to the line the last capture stored on the window.
  * `shows`, with `typed`: text the finished line must show, matched the way
@@ -55,10 +68,11 @@ export type EncounterEnd = { step: string } | 'outcome';
  * text, which holds only what has been typed (the full line is an attribute).
  */
 export function lineState({ owner, want, shows }: { owner?: LineOwner; want: LineWant; shows?: string | null }) {
-    const { box, line, before, button } = owner ?? (window as any).__pmdStoryLine as LineOwner;
+    const { box, line, before, serial, button } = owner ?? (window as any).__pmdStoryLine as LineOwner;
     const progressed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
         !line?.isConnected || box.querySelector('.story-line-sizer') !== line ||
-        line.getAttribute('data-text') !== before || !!box.querySelector('.choice-option') ||
+        line.getAttribute('data-text') !== before || line.getAttribute('data-line') !== serial ||
+        !!box.querySelector('.choice-option') ||
         !button?.isConnected || box.querySelector('button.advance-hint') !== button;
     const ready = !progressed && button!.classList.contains('ready');
     if (want === 'typed') {
@@ -136,7 +150,7 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = 
             const line = box.querySelector('.story-line-sizer');
             const before = line?.getAttribute('data-text') ?? null;
             if (before === null) return 'lineless';
-            w.__pmdStoryLine = { box, line, before, button };
+            w.__pmdStoryLine = { box, line, before, serial: line!.getAttribute('data-line'), button };
             if (document.activeElement !== button) (button as HTMLElement).focus();
             if (!button.classList.contains('ready')) return 'typing';
             const normalise = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -187,7 +201,7 @@ export function storyTurnState(seen: { frames?: number; journalLine: string; rea
         if (!visible(button) || text === null) return false;
         // A prompt line types out untouched, as `awaitStoryLine` leaves it.
         if (button!.hasAttribute('data-prompt')) return false;
-        (window as any).__pmdStoryLine = { box, line, before: text, button };
+        (window as any).__pmdStoryLine = { box, line, before: text, serial: line!.getAttribute('data-line'), button };
         if (document.activeElement !== button) (button as HTMLElement).focus();
         return button!.classList.contains('ready') ? 'ready' : 'typing';
     }

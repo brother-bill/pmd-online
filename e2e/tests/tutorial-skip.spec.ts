@@ -58,14 +58,18 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         await expect(warning).toBeVisible();
         await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
         await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toMatchObject({
-            terrain: 'forest', house: 'tent_charmander',
-        });
-        await expect(story).toBeVisible();
+        // The welcome plays: its box is up with a line once the camp is built.
+        await waitInPage(page, 'waiting for the welcome', () =>
+            !!document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text'));
         await readUntilBeat(page, 'home.arrival');
         await waitForPlayerControl(page);
         await expect(story).toBeHidden();
+        // The camp's house stands before its welcome plays (see the floor
+        // test below): checked once the welcome is read, not polled against
+        // the camp's loading screen.
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toMatchObject({
+            terrain: 'forest', house: 'tent_charmander', houseDrawn: true,
+        });
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return { profile: await api.getProfile(), bag: await api.bagContents(),
@@ -253,9 +257,15 @@ test.describe('from the plea-stage save', () => {
         await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
         await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
         await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
         await readUntilBeat(page, 'home.arrival');
         await waitForPlayerControl(page); await expect(story).toBeHidden();
+        // The camp builds its house before its welcome plays
+        // (`PlotScene.onDistrictCreate` awaits `createStructure`), so once
+        // the welcome is read the house stands. Polled straight after
+        // PlotScene became current, it raced the camp's own loading screen:
+        // on one CPU the curtain was still up ("The connection is slow")
+        // when the poll's 10s ran out (2026-11-29).
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn), 'the camp\'s house is drawn').toBe(true);
         const after = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
