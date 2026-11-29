@@ -6,10 +6,19 @@ import {
     readKeeperConditions,
     resolveKeeperBlock,
     type KeeperBeat,
+    type KeeperBlock,
     type KeeperCondition,
+    type KeeperLine,
+    type KeeperSceneSpec,
 } from './keeper-scene';
 import {
     ACT2_KEEPER_SCENES,
+    AZELF_FIRST,
+    GROUDON_FIRST,
+    KYOGRE_FIRST,
+    MESPRIT_FIRST,
+    RAYQUAZA_FIRST,
+    UXIE_FIRST,
     HO_OH_WILD_FIRST,
     CHIME_NORTHERN_RANGE_FLAG,
     HO_OH_FIRST,
@@ -19,6 +28,7 @@ import {
     TEAM_RASCAL_CHASE,
 } from './keeper-scenes.act2';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import en from '../../../../../public/i18n/en.json';
 import { BOSS_ENCOUNTERS } from '../config/boss-encounters.config';
 import { CHIME_GUEST, JIRACHI_GUEST, STORY_GUESTS, storyGuestFor } from './story-guests';
 
@@ -164,6 +174,88 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
     it('names every key under story.*', () => {
         for (const [name, spec] of Object.entries(ACT2_KEEPER_SCENES)) {
             for (const key of keeperSceneKeys(spec)) expect(key.startsWith('story.'), `${name}: ${key}`).toBe(true);
+        }
+    });
+});
+
+/** A key's English, by its dotted path. */
+function english(key: string): string {
+    let node: unknown = en;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    return typeof node === 'string' ? node : '';
+}
+
+/** Every line a block can play, both sides of every variant, in order. */
+function everyLine(block: KeeperBlock): KeeperLine[] {
+    return block.flatMap(entry => {
+        if ('when' in entry) return [...everyLine(entry.lines), ...everyLine(entry.otherwise ?? [])];
+        return isKeeperDirection(entry) ? [] : [entry];
+    });
+}
+
+function sceneLines(spec: KeeperSceneSpec): KeeperLine[] {
+    const replies = [spec.choice, spec.outroChoice].flatMap(choice => Object.values(choice?.replies ?? {}).flatMap(reply => everyLine(reply)));
+    return [spec.intro, spec.challenge, spec.outro, spec.after ?? []].flatMap(everyLine).concat(replies);
+}
+
+/** The line after `key` in a block's lines (both sides of each variant, flattened). */
+function after(block: KeeperBlock, key: string): KeeperLine | undefined {
+    const lines = everyLine(block);
+    return lines[lines.findIndex(line => line.key === key) + 1];
+}
+
+describe('Act 2 review, 2026-11-29: the team asks, and the hero has a mind of their own', () => {
+    it("every thought is the hero's, bracketed in its English, and the Latias, Latios and Mesprit scenes have them (doc 14 §4a)", () => {
+        const thoughtsBy = new Map<string, KeeperLine[]>();
+        for (const [name, spec] of Object.entries(ACT2_KEEPER_SCENES)) {
+            const thoughts = sceneLines(spec).filter(line => line.thought);
+            if (thoughts.length) thoughtsBy.set(name, thoughts);
+            for (const line of thoughts) {
+                expect(line.who, `${name}: ${line.key}`).toBe('hero');
+                expect(english(line.key), `${name}: ${line.key}`).toMatch(/^\(.*\)$/s);
+            }
+        }
+        expect([...thoughtsBy.keys()].sort()).toEqual(['LATIAS_FIRST', 'LATIOS_FIRST', 'MESPRIT_FIRST']);
+    });
+
+    it('Latios is asked why he fights before the fight, and why the mountain stayed after it, and answers both', () => {
+        expect(english('story.keeper.latios.first.intro.7')).toContain('Why are you fighting us? Latias sent us.');
+        expect(after(LATIOS_FIRST.intro, 'story.keeper.latios.first.intro.7')?.who).toBe('keeper');
+        // The gray said in plain words, for a player who skipped a day.
+        expect(english('story.keeper.latios.first.intro.1b')).toContain('When everyone forgets a place');
+        expect(english('story.keeper.latios.first.outro.3')).toMatch(/^Why is it still here\?/);
+        expect(after(LATIOS_FIRST.outro, 'story.keeper.latios.first.outro.3')?.who).toBe('keeper');
+        // What it changes for the team: the gray is beaten by not holding on alone.
+        expect(english('story.keeper.latios.first.outro.7')).toContain('not holding on alone');
+    });
+
+    it("Mesprit's confession is said to the hero: the Partner turns to them and names them, and the hero's thought answers first", () => {
+        const outro = MESPRIT_FIRST.outro;
+        const at = (key: string) => outro.findIndex(entry => !isKeeperDirection(entry) && 'key' in entry && entry.key === key);
+        const named = at('story.keeper.mesprit.first.outro.1b');
+        expect(outro[named - 1]).toEqual({ face: 'partner', to: 'hero' });
+        expect(english('story.keeper.mesprit.first.outro.1b')).toContain('{{player}}');
+        expect(outro[named + 1]).toEqual({ face: 'hero', to: 'partner' });
+        expect(outro[named + 2]).toMatchObject({ who: 'hero', thought: true });
+        expect(at('story.keeper.mesprit.first.outro.2')).toBeGreaterThan(named + 2);
+        expect(english('story.keeper.mesprit.first.outro.4')).toContain('human');
+    });
+
+    it('each legendary that does something strange is asked about it once, and answers', () => {
+        const asked: [KeeperSceneSpec, KeeperBlock, string][] = [
+            [HO_OH_FIRST, HO_OH_FIRST.outro, 'story.keeper.ho-oh.first.outro.decide.2'],
+            [KYOGRE_FIRST, KYOGRE_FIRST.challenge, 'story.keeper.kyogre.first.challenge.2'],
+            [GROUDON_FIRST, GROUDON_FIRST.challenge, 'story.keeper.groudon.first.challenge.2'],
+            [RAYQUAZA_FIRST, RAYQUAZA_FIRST.challenge, 'story.keeper.rayquaza.first.challenge.1b'],
+            [UXIE_FIRST, UXIE_FIRST.intro, 'story.keeper.uxie.first.intro.4b'],
+            [AZELF_FIRST, AZELF_FIRST.outro, 'story.keeper.azelf.first.outro.1b'],
+            [LATIAS_FIRST, LATIAS_FIRST.outro, 'story.keeper.latias.first.outro.1b'],
+        ];
+        for (const [, block, key] of asked) {
+            const question = everyLine(block).find(line => line.key === key);
+            expect(question?.who, key).toMatch(/^(hero|partner)$/);
+            expect(english(key), key).toContain('?');
+            expect(after(block, key)?.who, `${key} is answered`).toBe('keeper');
         }
     });
 });
