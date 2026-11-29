@@ -45,6 +45,9 @@ export const LIGHT_ASCEND = {
     stillFadeMs: 1400,
     /** A twinkle is shed this often on the way up. */
     twinkleEveryMs: 160,
+    /** A twinkle's glyph size (world px, before its grow from half) and its life. */
+    twinklePx: 14,
+    twinkleMs: 950,
     /** How far a twinkle drifts as it fades. */
     twinkleDriftPx: 10,
     /** The orb's core and halo radii. */
@@ -86,7 +89,7 @@ function shedTwinkle(scene: Phaser.Scene, x: number, y: number, depth: number, i
     // Evenly turned, never rolled: a flourish draws nothing from the seeded gameplay stream.
     const angle = (index * 2.399963) % (Math.PI * 2);
     const star = addCrispText(scene, x, y, '✦', {
-        fontSize: '10px',
+        fontSize: `${LIGHT_ASCEND.twinklePx}px`,
         color: LIGHT_ASCEND.twinkle,
         stroke: LIGHT_ASCEND.twinkleStroke,
         strokeThickness: 2,
@@ -100,7 +103,7 @@ function shedTwinkle(scene: Phaser.Scene, x: number, y: number, depth: number, i
         y: y + Math.sin(angle) * LIGHT_ASCEND.twinkleDriftPx + 6,
         scale: 1,
         alpha: 0,
-        duration: 650,
+        duration: LIGHT_ASCEND.twinkleMs,
         ease: 'Cubic.easeOut',
     }).then(() => star.destroy());
 }

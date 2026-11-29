@@ -80,10 +80,10 @@ export const SILHOUETTE_LOOK = {
     ink: 0x140c08,
     lamp: 0xffc865,
     moon: 0xa8b8ff,
-    /** The glow's two discs (stage px) and their alphas. */
-    glowRadius: 30,
-    glowAlpha: 0.22,
-    coreAlpha: 0.32,
+    /** The glow's outer radius (stage px), and its rings: how many, and what each adds. */
+    glowRadius: 34,
+    glowRings: 8,
+    ringAlpha: 0.075,
     /** A hop's height (stage px) and one hop's length. */
     hopPx: 4,
     hopMs: 180,
@@ -99,7 +99,7 @@ interface StagedShade {
 }
 
 /**
- * The light behind a remembered figure: two soft discs in its color (a
+ * The light behind a remembered figure: stacked soft rings in its color (a
  * lamp's gold, a cool night light), additive, centered on `at` of the held
  * black's stage, starting at alpha 0 for the caller to fade in. Null when
  * the black has nowhere to stand it. The Return's kitchen (A4-6c) lights
@@ -118,10 +118,13 @@ export function silhouetteGlow(
     const px = stagePixel(held) * scale;
     const color = kind === 'lamp' ? SILHOUETTE_LOOK.lamp : SILHOUETTE_LOOK.moon;
     const glow = scene.add.graphics({ x: point.x, y: point.y });
-    glow.fillStyle(color, SILHOUETTE_LOOK.glowAlpha);
-    glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * px);
-    glow.fillStyle(color, SILHOUETTE_LOOK.coreAlpha);
-    glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * 0.55 * px);
+    // Stacked additive rings, widest first: each adds a little, so the light
+    // falls off softly from a bright middle instead of ending in a hard disc.
+    const rings = SILHOUETTE_LOOK.glowRings;
+    for (let i = 0; i < rings; i++) {
+        glow.fillStyle(color, SILHOUETTE_LOOK.ringAlpha);
+        glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * px * (1 - i / rings));
+    }
     return glow.setScrollFactor(0).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
 }
 
