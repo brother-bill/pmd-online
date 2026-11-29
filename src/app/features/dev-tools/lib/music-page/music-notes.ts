@@ -26,7 +26,7 @@ export interface MusicPassRow {
     /** `<game>/<slug>`, the id `music-registry.ts` and `MusicService` use. */
     readonly id: string;
     readonly title: string;
-    /** The owner described it (tags or a note); 34 of 298 were not. */
+    /** The owner described it (tags or a note); 34 of the 300 are not. */
     readonly described: boolean;
     readonly favorite: boolean;
     readonly tags: readonly string[];

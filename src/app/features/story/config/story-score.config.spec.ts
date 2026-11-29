@@ -141,7 +141,9 @@ describe('the story score (owner R20)', () => {
 
     it('the Music page can read where each track is used, in story order', () => {
         expect(STORY_SCORE_USES.get(STORY_BGM.fartherAway)).toEqual(['act3.grief-talk', 'act4.festival']);
-        expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.timeGearRemix)).toEqual(['act2.jirachi-day-4', 'act2.jirachi-day-6', 'act4.two-seats']);
+        expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.timeGearRemix)).toEqual(['act2.jirachi-day-6', 'act4.two-seats']);
+        // The owner's original takes the first Lantern Festival (2026-11-29).
+        expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.sacredShrine)).toEqual(['act2.jirachi-day-4']);
         for (const [track, beats] of STORY_SCORE_USES) {
             expect(beats.length, track).toBeGreaterThan(0);
             expect(beats.length, track).toBeLessThanOrEqual(3);

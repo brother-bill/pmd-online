@@ -106,6 +106,14 @@ export interface DistrictDescriptor {
      */
     wholeDevicePixelZoom?: boolean;
     bgm: string;
+    /**
+     * The map's track in the lighting clock's `night` phase, in place of
+     * `bgm` (`placeTrackAt`, owner 2026-11-29). Only on a map with an
+     * outdoor `lighting` cycle: the square and the base camps play the
+     * owner's Night Town after dark. A map that stays up across dusk or dawn
+     * crossfades between the two (`DistrictScene`).
+     */
+    nightBgm?: string;
     presence: PresenceLocation;
     /**
      * The region this map IS, for a region's own map (doc 69 R2/R3): sent

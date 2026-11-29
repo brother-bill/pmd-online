@@ -661,6 +661,8 @@
     "sound/menu/Confirm.ogg",
     "sound/menu/Select.ogg",
     "sound/menu/Speak.ogg",
+    "sound/original/night-town.mp3",
+    "sound/original/sacred-shrine.mp3",
     "sprites/0000/manifest.json",
     "ui/Cursor.png",
     "ui/menu-border/MenuBorder-0.png",

@@ -18,6 +18,7 @@ import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
 } from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
+import { placeTrackAt, placeTrackChange } from '../../../../core/scenes/district-kit/place-music';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
@@ -872,7 +873,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 await claiming;
                 if (!alive()) return;
             }
-            this.musicService.play(this.placeSound.placeMusic() ?? this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+            this.musicService.play(this.mapMusic(), { crossfadeMs: 600, fadeInMs: 600 });
 
             const json = this.mapJson();
             if (!json) {
@@ -1022,6 +1023,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // walker, and only the walker moves under its own power.
             const swapKeeper = () => this.updateKeeperSwap();
             this.onFrame('update', swapKeeper);
+            // …and, on a map with a night track (the square, the camp), whether
+            // dusk or dawn has come while the player stood here.
+            if (this.descriptor.nightBgm) {
+                let checkAt = 0;
+                this.onFrame('update', time => {
+                    if (time < checkAt) return;
+                    checkAt = time + BALANCE.nightMusic.checkMs;
+                    this.followNightMusic();
+                });
+            }
 
             // A party run start is honoured on every town map (doc 50 §7a.5).
             // Taken before the subclass's ready hook, so it holds the slot by
@@ -3521,9 +3532,25 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         void this.musicService.play(track, { fadeInMs, crossfadeMs });
     }
 
-    /** The map's own track: the ambient bed's music while one is claimed, else the descriptor's. */
+    /**
+     * The map's own track: the ambient bed's music while one is claimed, else
+     * the descriptor's for the hour (its `nightBgm` at night, `placeTrackAt`).
+     */
     protected mapMusic(): string {
-        return this.placeSound.placeMusic() ?? this.descriptor.bgm;
+        return this.placeSound.placeMusic() ?? placeTrackAt(this.descriptor, this.lightingClock);
+    }
+
+    /**
+     * Night fell or ended while the map was up: crossfade to the hour's track,
+     * but only while the music is still the map's own (`placeTrackChange`).
+     * A claimed ambient bed owns the place's music, so it is left alone.
+     */
+    private followNightMusic(): void {
+        if (this.placeSound.placeMusic() !== null) return;
+        const next = placeTrackChange(this.descriptor, placeTrackAt(this.descriptor, this.lightingClock), this.musicService.current());
+        if (next === null) return;
+        const ms = BALANCE.nightMusic.crossfadeMs;
+        void this.musicService.play(next, { crossfadeMs: ms, fadeInMs: ms });
     }
 
     /**

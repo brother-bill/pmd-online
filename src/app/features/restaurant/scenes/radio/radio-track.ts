@@ -191,6 +191,9 @@ export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'blue_rescue_team/1-54-time-of-reunion': 'story.restaurant.radio.track.timeOfReunion',
     'explorers_of_sky/1-76-ending-theme': 'story.restaurant.radio.track.endingThemeEos',
     'explorers_of_sky/1-1-pokemon-exploration-team-theme': 'story.restaurant.radio.track.explorationTeamTheme',
+    // The owner's two originals on the shelf (2026-11-29), not from a game.
+    'original/sacred-shrine': 'story.restaurant.radio.track.sacredShrine',
+    'original/night-town': 'story.restaurant.radio.track.nightTown',
     // The owner's favorites (`RESTAURANT_FAVORITE_TRACKS`, from the music
     // catalog). `radio-track.spec.ts` fails on a favorite with no row here.
     'rescue_team_dx/1-24-friend-area-swamp': 'story.restaurant.radio.track.friendAreaSwampDx',

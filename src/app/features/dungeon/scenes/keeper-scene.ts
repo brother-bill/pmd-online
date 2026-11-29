@@ -1058,7 +1058,9 @@ async function playKeeperPass(
 ): Promise<void> {
     const active = () => ctx.isActive?.() !== false;
     const { director, music, sfx } = ctx;
-    music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 400, crossfadeMs: 400 });
+    // Nothing was fought, so nothing is reconciled: the calm legendary
+    // scene's own track, not the reconciliation theme (`BOSS_CUTSCENE_BGM.pass`).
+    music.play(BOSS_CUTSCENE_BGM.pass, { fadeInMs: 400, crossfadeMs: 400 });
     ctx.setEncounterStep?.('keeper.outro');
     await sayBeats(ctx, spec, resolveKeeperBlock(spec.outro, holds), stage);
     if (!active()) return;
