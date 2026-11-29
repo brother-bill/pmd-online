@@ -93,6 +93,9 @@ describe('BootNoticeComponent — the boot-timeout path', () => {
         at(T.slowAfterMs);
         const notice = root.querySelector('.notice');
         expect(notice?.getAttribute('role')).toBe('status');
+        // A search engine's render caught mid-boot never quotes it (owner 2026-11-29).
+        expect(notice?.tagName).toBe('DIV');
+        expect(notice?.hasAttribute('data-nosnippet')).toBe(true);
         expect(notice?.textContent).toContain('boot_notice.slow');
         expect(root.querySelector('.step')?.textContent).toContain('"step":"title.boot.assets"');
         expect(root.querySelector('.step')?.textContent).toContain('"percent":25');
