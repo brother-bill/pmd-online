@@ -6,7 +6,8 @@ import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
-import { APP_ROOT } from './site.ts';
+import { htmlLinks, parseHtml, textLinks } from './check.ts';
+import { APP_ROOT, SITE_ORIGIN } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
 import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
 
@@ -57,6 +58,28 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(result.written.includes(result.stylesheet));
     assert.equal(readFileSync(join(outDir, result.stylesheet), 'utf8'), readFileSync(STYLESHEET_SOURCE, 'utf8'));
     assert.ok(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8').includes(`href="${result.stylesheet}"`));
+});
+
+test("the app's index.html and llms.txt link the key pages, and every link they make into the static pages resolves", async () => {
+    const outDir = build();
+    const index = readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8');
+    const llms = readFileSync(join(APP_ROOT, 'public/llms.txt'), 'utf8');
+    writeFileSync(join(outDir, 'index.html'), index);
+    writeFileSync(join(outDir, 'llms.txt'), llms);
+    const result = await buildSite({ outDir, sitemapSeed: null });
+    assert.deepEqual(result.problems, []);
+    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), index);
+
+    const block = parseHtml(index).querySelector('app-root #pmd-about');
+    assert.ok(block, 'the static block is inside app-root');
+    const blockLinks = [...block.querySelectorAll('a[href]')].map(a => a.getAttribute('href'));
+    for (const path of ['/about/', '/guide/', '/wiki/contents/']) assert.ok(blockLinks.includes(path), `the static block links ${path}`);
+    assert.ok(htmlLinks(parseHtml(index)).length > blockLinks.length);
+
+    const llmsLinks = textLinks(llms);
+    for (const path of ['/about/', '/guide/', '/wiki/contents/', '/wiki/dungeons/', '/wiki/pokemon/']) {
+        assert.ok(llmsLinks.includes(`${SITE_ORIGIN}${path}`), `llms.txt links ${path}`);
+    }
 });
 
 test("the stylesheet's name carries its hash, and a stale one is removed", async () => {

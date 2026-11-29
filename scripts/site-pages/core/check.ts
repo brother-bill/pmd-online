@@ -19,7 +19,10 @@
  * sitemap and every sitemap URL real, no path emitted twice, nothing written
  * over the game's own files (index.html, ngsw.json, a script, anything in
  * ngsw.json's hashTable), and no page the service worker would answer with
- * the game (the BUILT ngsw.json's `navigationUrls`).
+ * the game (the BUILT ngsw.json's `navigationUrls`). And the way in from
+ * the app's own files: every link in the built `index.html` and `llms.txt`
+ * whose path the static pages own (the caller's `isStaticPath`) is a
+ * generated page, with the id its fragment names.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -67,6 +70,12 @@ export interface SiteCheckInput {
     spaTargets: Readonly<Record<string, readonly string[]>>;
     /** The text every page's `<footer>` must carry. */
     footerNotice: string;
+    /**
+     * True for a pathname under one of the site's static prefixes (`/about/x/`,
+     * `/wiki/x/`). A link from an {@link ENTRY_FILES} file to such a path must
+     * be a generated page.
+     */
+    isStaticPath: (pathname: string) => boolean;
     /** Where an informational line goes (the skipped service-worker rule). */
     log?: (line: string) => void;
 }
@@ -140,6 +149,62 @@ export function textProblems(entries: readonly { path: string; title: string; de
             if (first !== undefined) problems.push(`${entry.path}: ${field} is the same as ${first}'s: "${value}"`);
             else seen[field].set(value, entry.path);
         }
+    }
+    return problems;
+}
+
+/** The app's own files, in the output, that link into the static pages: the root page and the file for AI assistants. */
+export const ENTRY_FILES = Object.freeze(['/index.html', '/llms.txt']);
+
+/** The `href`s of a parsed page's links (`<a>`, `<area>`, `<link>`), as written. */
+export function htmlLinks(doc: Document): string[] {
+    return [...doc.querySelectorAll('a[href], area[href], link[href]')].map(element => element.getAttribute('href')!);
+}
+
+/**
+ * The URLs in a Markdown text such as `llms.txt`, as written: every link
+ * target (`[label](url)`, relative ones included), then every bare absolute
+ * URL outside them, less the punctuation that ends a sentence after it.
+ */
+export function textLinks(text: string): string[] {
+    const links: string[] = [];
+    const rest = text.replace(/\]\(\s*<?([^()\s<>]+)>?(?:\s+"[^"]*")?\s*\)/g, (_match, target: string) => {
+        links.push(target);
+        return '] ';
+    });
+    for (const match of rest.matchAll(/\bhttps?:\/\/[^\s<>()[\]"'`]+/g)) links.push(match[0].replace(/[.,;:!?*_]+$/, ''));
+    return links;
+}
+
+/**
+ * Problems with one entry file's links: each that points under a static
+ * prefix on `origin` must be a page in `pageIds` (exactly: `/about` is not
+ * `/about/`), and its fragment one of that page's ids. Relative links resolve
+ * against the root, where both entry files are served.
+ */
+export function entryLinkProblems(
+    file: string,
+    links: readonly string[],
+    options: { origin: string; isStaticPath: (pathname: string) => boolean; pageIds: ReadonlyMap<string, ReadonlySet<string>> },
+): string[] {
+    const problems: string[] = [];
+    for (const raw of links) {
+        let url: URL;
+        try {
+            url = new URL(raw, `${options.origin}/`);
+        } catch {
+            continue;
+        }
+        if (url.origin !== options.origin) continue;
+        const pathname = decodeURIComponent(url.pathname);
+        if (!options.isStaticPath(pathname)) continue;
+        const ids = options.pageIds.get(pathname);
+        if (!ids) {
+            problems.push(`${file}: link "${raw}" points under a static prefix, but ${pathname} is not a generated page`);
+            continue;
+        }
+        const fragment = url.hash ? decodeURIComponent(url.hash.slice(1)) : null;
+        if (fragment !== null && !ids.has(fragment)) problems.push(`${file}: link "${raw}": no id "${fragment}" on ${pathname}`);
     }
     return problems;
 }
@@ -448,6 +513,16 @@ export function checkSite(input: SiteCheckInput): string[] {
     }
     problems.push(...textProblems(texts));
     problems.push(...sitemapProblems(outDir, origin, paths, resolver));
+    for (const file of ENTRY_FILES) {
+        const onDisk = join(outDir, file);
+        if (!isFile(onDisk)) {
+            log(`[site-pages] no ${file} in ${outDir}: skipped its links into the static pages`);
+            continue;
+        }
+        const text = readFileSync(onDisk, 'utf8');
+        const links = /\.html?$/.test(file) ? htmlLinks(parseHtml(text)) : textLinks(text);
+        problems.push(...entryLinkProblems(file, links, { origin, isStaticPath: input.isStaticPath, pageIds }));
+    }
     return problems;
 }
 

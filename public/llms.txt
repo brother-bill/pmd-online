@@ -20,6 +20,26 @@ Open https://pmd-online.com/ and press Play. A personality quiz picks the Pokém
 - A camp and a home to build and decorate, crafting, flowers to grow and breed, fishing, Spinda's Café (a cooking game) and Pelipper's Trade Post for trading.
 - Challenges: the Pit (an endless descent), a weekly raid, a dojo and Marowak's Colosseum.
 
+## Guides
+
+- [About PMD Online](https://pmd-online.com/about/): what the game is, its features, co-op, languages, devices and controls, saving, and common questions.
+- [How to play](https://pmd-online.com/guide/): a beginner's guide to starting out, the controls, dungeons, saving, playing with friends and settings.
+
+## Wiki
+
+- [Wiki contents](https://pmd-online.com/wiki/contents/): every guide and reference page of the wiki in one list.
+- [Dungeons](https://pmd-online.com/wiki/dungeons/): the main-quest dungeons in order, with their floors, recommended level, rank and boss.
+- [Pokémon](https://pmd-online.com/wiki/pokemon/): every Pokémon in the game by National Dex number, where each is found and how it joins your team.
+- [The story](https://pmd-online.com/wiki/story/): the premise and every act, with spoilers kept below a warning.
+- [What the game has to offer](https://pmd-online.com/wiki/features/): everything you can do in the game, one linked line each.
+- [Dungeons & town](https://pmd-online.com/wiki/exploring/): taking a team into dungeons and the town that opens up as you go.
+- [Battle calculations](https://pmd-online.com/wiki/battle/): how a hit is worked out, from the main-series damage formula to the Mystery Dungeon rules on top.
+- [Items & effects](https://pmd-online.com/wiki/items/): food, seeds, orbs, held items and crafting goods.
+- [Your team](https://pmd-online.com/wiki/party/): levels, experience, moves, evolution and who comes with you into a dungeon.
+- [Recruitment & IQ](https://pmd-online.com/wiki/recruitment/): recruiting the Pokémon you beat and raising their IQ.
+- [Playing together](https://pmd-online.com/wiki/multiplayer/): co-op parties and Zosma, the public town.
+- [Patch notes](https://pmd-online.com/wiki/patch-notes/): every update so far, newest first.
+
 ## Not affiliated
 
 PMD Online is a non-commercial fan project. It is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery Dungeon belong to their respective owners.
