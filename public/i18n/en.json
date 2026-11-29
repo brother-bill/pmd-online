@@ -16095,7 +16095,7 @@
         "ledger": {
             "title": "Scene Ledger",
             "open": "Scenes",
-            "hint": "Every scene the team has seen, to read again. Reading one again changes nothing.",
+            "hint": "Every scene of the story, by act. One the team has seen replays where it happened, and nothing it does is kept.",
             "empty": "No scenes yet. Every scene the team sees is kept here.",
             "choice": {
                 "chosen": "Your answer: [item]{{option}}[/item] (also offered: {{others}})",
@@ -16208,6 +16208,23 @@
                 "epilogue-post": "The post",
                 "epilogue-evensong": "Evensong",
                 "epilogue-well": "The well"
+            },
+            "act": "Act {{n}}",
+            "count": "{{seen}} of {{total}} seen",
+            "jump": "Jump to an act",
+            "jump-to": "Jump to {{act}}",
+            "locked": "Not seen yet",
+            "chapter-locked": "A chapter not reached yet",
+            "replay": {
+                "staging": "Setting the stage for {{title}}…",
+                "playing": "Replaying: {{title}}. Nothing here is kept.",
+                "returning": "Back to where you were…",
+                "leave": "Leave replay",
+                "done": "Back where you were. Nothing the replay did was kept.",
+                "backup": "The scene could not be staged: this browser would not hold your save safely while it played (storage full or blocked). Nothing changed.",
+                "failed": "The scene could not be staged this time. Your save is as it was.",
+                "lines-company": "With other players around, a scene replays as its lines only.",
+                "lines-dungeon": "On a dungeon floor, a scene replays as its lines only."
             }
         },
         "speaker": {

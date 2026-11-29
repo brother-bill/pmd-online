@@ -120,7 +120,7 @@ describe('SceneLedgerService', () => {
 
     it('replays in a story box of its own, read-only, and writes nothing at all', async () => {
         const { ledger, writes, said, retire, spies } = setup();
-        await expect(ledger.replay('act1.bidoof')).resolves.toBe(true);
+        await expect(ledger.replayLines('act1.bidoof')).resolves.toBe(true);
         expect(said).toHaveLength(1);
         expect(said[0].map(line => line.text)).toEqual([
             'story.guardian.outro.1',
@@ -137,22 +137,22 @@ describe('SceneLedgerService', () => {
 
     it('replays a witnessed scene too', async () => {
         const { ledger, said, writes } = setup();
-        await expect(ledger.replay('act2.ho-oh')).resolves.toBe(true);
+        await expect(ledger.replayLines('act2.ho-oh')).resolves.toBe(true);
         expect(said[0].map(line => line.text)).toEqual(['k.ho-oh']);
         expect(writes).toEqual([]);
     });
 
     it('refuses a scene the save has not seen, showing nothing', async () => {
         const { ledger, said, writes } = setup();
-        await expect(ledger.replay('act2.saltlight')).resolves.toBe(false);
-        await expect(ledger.replay('act9.nowhere')).resolves.toBe(false);
+        await expect(ledger.replayLines('act2.saltlight')).resolves.toBe(false);
+        await expect(ledger.replayLines('act9.nowhere')).resolves.toBe(false);
         expect(said).toEqual([]);
         expect(writes).toEqual([]);
     });
 
     it('does not backfill the cast anchors of an old save (cast() would)', async () => {
         const { ledger, said, writes } = setup({ anchored: false });
-        await expect(ledger.replay('act1.bidoof')).resolves.toBe(true);
+        await expect(ledger.replayLines('act1.bidoof')).resolves.toBe(true);
         expect(said[0][0].speaker).toMatchObject({ dexNo: 25 });
         expect(writes).toEqual([]);
     });

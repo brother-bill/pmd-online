@@ -12,7 +12,7 @@ import type {
     StoryDevRefusal,
 } from '../../../services/story-dev/story-dev.service';
 import type { StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
-import type { StoryStep } from '../../../lib/story-dev/story-timeline';
+import type { StoryStep } from '../../../../town/lib/story-stage/story-timeline';
 import { STORY_DEV_LEGEND, StoryDevDialogComponent } from './story-dev-dialog.component';
 
 /**
