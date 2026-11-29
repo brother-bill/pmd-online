@@ -236,8 +236,9 @@ function writeOpen(open: ReadonlySet<string>): void {
             }
 
             .jump {
-                min-height: 44px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                /* 24 CSS px here, 44 under a finger (styles.scss): 44px would be 132 at zoom 3. */
+                min-height: var(--ui-target-min, 24px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
             }
 
@@ -257,7 +258,8 @@ function writeOpen(open: ReadonlySet<string>): void {
                 align-items: baseline;
                 gap: 8px;
                 width: 100%;
-                min-height: 44px;
+                /* 24 CSS px here, 44 under a finger (styles.scss): 44px would be 132 at zoom 3. */
+                min-height: var(--ui-target-min, 24px);
                 text-align: left;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 /* Screen space: an explicit line box, never the normal keyword. */
@@ -297,10 +299,13 @@ function writeOpen(open: ReadonlySet<string>): void {
             .ledger-row,
             .ledger-locked {
                 display: flex;
+                /* A card lays out in a column; a row reads its glyph beside its title. */
+                flex-direction: row;
                 align-items: baseline;
                 gap: 8px;
                 width: 100%;
-                min-height: 44px;
+                /* 24 CSS px here, 44 under a finger (styles.scss): 44px would be 132 at zoom 3. */
+                min-height: var(--ui-target-min, 24px);
                 margin-bottom: 4px;
                 text-align: left;
                 font-size: calc(12px * var(--ui-font-scale, 1));
