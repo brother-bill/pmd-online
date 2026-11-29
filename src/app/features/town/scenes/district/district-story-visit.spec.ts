@@ -38,6 +38,8 @@ function harness() {
         pokemonLoader: {}, scene: { isActive: () => true }, events: new EventEmitter(),
         trans: { instant: (key: string) => key },
         setStationSittersVisible: sitters, setPlayerVisible: visible, restoreCameraFollow: follow, sayStory: say,
+        // A scene cut short closes its story box (`DistrictScene.onShutdown`).
+        storySay: { close: vi.fn(), currentSpeaker: () => null },
         stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(), districtLabels: new Set(), clearInteractables: vi.fn(),
     });
     function replace() {

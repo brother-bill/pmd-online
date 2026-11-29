@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { APP_UPDATE_RELOAD, AppUpdateService } from './app-update.service';
+import { APP_UPDATE_RELOAD, AppUpdateService, isStaleChunkError } from './app-update.service';
+import { BuildVersionService } from '../build-version/build-version.service';
 
 /**
  * The offline shell must never strand a player on the build it cached
@@ -152,6 +153,59 @@ describe('AppUpdateService', () => {
             expect(settled).toBe(false);
             await vi.advanceTimersByTimeAsync(1);
             expect(settled).toBe(true);
+        });
+    });
+
+    describe('a lazy chunk that failed to load (Sentry PMD-ONLINE-7: an old tab after a deploy)', () => {
+        function withBuilds(booted: string, served: string | null, enabled = false) {
+            const made = setup(enabled);
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue(booted);
+            const servedVersion = vi.spyOn(build, 'servedVersion').mockResolvedValue(served);
+            return { ...made, servedVersion };
+        }
+
+        it('reads every engine\'s wording, and nothing else', () => {
+            expect(isStaleChunkError(new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-ABC.js'))).toBe(true);
+            expect(isStaleChunkError(new TypeError('error loading dynamically imported module: https://pmd-online.com/chunk-ABC.js'))).toBe(true);
+            expect(isStaleChunkError(new TypeError('Importing a module script failed.'))).toBe(true);
+            expect(isStaleChunkError(new TypeError('Failed to fetch'))).toBe(false);
+            expect(isStaleChunkError(undefined)).toBe(false);
+        });
+
+        it('with no worker in control, a newer build on the server puts the update prompt up, and never reloads', async () => {
+            const { service, reload } = withBuilds('2026.11.29+1c3040c', '2026.11.30+0000000');
+            await service.chunkFailed();
+            expect(service.prompting()).toBe(true);
+            expect(reload).not.toHaveBeenCalled();
+            // Reload is the player's press.
+            service.reload();
+            expect(reload).toHaveBeenCalledOnce();
+        });
+
+        it('the same build on the server is the network, not a deploy: no prompt', async () => {
+            const { service } = withBuilds('2026.11.29+1c3040c', '2026.11.29+1c3040c');
+            await service.chunkFailed();
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('an unreachable server, or a dev build with no stamp, says nothing', async () => {
+            const offline = withBuilds('2026.11.29+1c3040c', null);
+            await offline.service.chunkFailed();
+            expect(offline.service.prompting()).toBe(false);
+            TestBed.resetTestingModule();
+            const dev = withBuilds('dev', '2026.11.30+0000000');
+            await dev.service.chunkFailed();
+            expect(dev.servedVersion).not.toHaveBeenCalled();
+            expect(dev.service.prompting()).toBe(false);
+        });
+
+        it('a burst of failed chunks asks the server once, and a later failure asks again', async () => {
+            const { service, servedVersion } = withBuilds('a', 'a');
+            await Promise.all([service.chunkFailed(), service.chunkFailed(), service.chunkFailed()]);
+            expect(servedVersion).toHaveBeenCalledOnce();
+            await service.chunkFailed();
+            expect(servedVersion).toHaveBeenCalledTimes(2);
         });
     });
 });
