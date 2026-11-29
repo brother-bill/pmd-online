@@ -7112,7 +7112,9 @@
                 "signOutFailed": "Couldn't reach the account server, so this device is still signed in. Try again to sign out.",
                 "retrySignOut": "Try again",
                 "guest": "Guest",
-                "guestNumber": "Sign in to get your player name and number, the one other players see."
+                "guestNumber": "Sign in to get your player name and number, the one other players see.",
+                "timePlayed": "Time played: {{hours}} h {{minutes}} min",
+                "timePlayedMinutes": "Time played: {{minutes}} min"
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {

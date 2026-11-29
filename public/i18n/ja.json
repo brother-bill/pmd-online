@@ -4700,7 +4700,9 @@
                 "signOutFailed": "アカウントサーバーに接続できないため、この端末はログインしたままです。もう一度試してログアウトしてください。",
                 "retrySignOut": "もう一度試す",
                 "guest": "ゲスト",
-                "guestNumber": "ログインすると、ほかのプレイヤーに表示される プレイヤー名と番号が もらえます。"
+                "guestNumber": "ログインすると、ほかのプレイヤーに表示される プレイヤー名と番号が もらえます。",
+                "timePlayed": "プレイ時間: {{hours}}時間{{minutes}}分",
+                "timePlayedMinutes": "プレイ時間: {{minutes}}分"
             },
             "interface": {
                 "title": "インターフェース",

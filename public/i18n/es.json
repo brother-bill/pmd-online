@@ -4700,7 +4700,9 @@
                 "signOutFailed": "No se pudo contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Vuelve a intentarlo para cerrar la sesión.",
                 "retrySignOut": "Reintentar",
                 "guest": "Invitado",
-                "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores."
+                "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
+                "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
+                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
             },
             "interface": {
                 "title": "Interfaz",

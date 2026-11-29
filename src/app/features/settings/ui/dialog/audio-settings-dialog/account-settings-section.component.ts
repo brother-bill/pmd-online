@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -70,6 +71,13 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * already said yes); while one is in flight it is `aria-disabled`, never
  * `disabled`, so it keeps focus.
  *
+ * The card also says how long this save has been played ("Time played:
+ * 1 h 5 min", #5150), from `PlaytimeService.totalSeconds`, in every state: a
+ * guest's time counts too. The community build has no card (only the
+ * online-unavailable notice), so there the same line is a plain paragraph
+ * under the notice. It is plain text, never a live region: the total moves
+ * every minute or so, and a screen reader must not announce each one.
+ *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
 @Component({
@@ -82,6 +90,7 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
             <h2 id="account-section-title" class="title">{{ t('story.settings.account.title') }}</h2>
             @if (!online) {
             <app-online-unavailable class="account-row" data-state="unavailable" />
+            <p class="time-played-line" data-testid="settings-time-played">{{ timePlayed() }}</p>
             } @else {
             <div class="account-row">
                 <!-- The player card. Its picture is decorative (the name
@@ -108,6 +117,7 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                         @if (state() === 'signed-out') {
                         <p class="card-hint" data-testid="settings-player-guest-hint">{{ t('story.settings.account.guestNumber') }}</p>
                         }
+                        <p class="card-time" data-testid="settings-time-played">{{ timePlayed() }}</p>
                     </div>
                 </div>
                 <button
@@ -204,6 +214,14 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
             .account-action {
                 flex: none;
             }
+
+            /* The community build's time line, under the notice: the card's
+               text size and line box, as a row of its own. */
+            .time-played-line {
+                margin: 0 0 var(--ui-space-5);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
         `,
     ],
 })
@@ -216,6 +234,7 @@ export class AccountSettingsSectionComponent {
     private readonly aliases = inject(PlayerAliasService);
     private readonly localTeam = inject(LOCAL_TEAM_CARD);
     private readonly portraits = inject(PortraitLoaderService);
+    private readonly playtime = inject(PlaytimeService);
 
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
 
@@ -306,6 +325,20 @@ export class AccountSettingsSectionComponent {
             case 'sign-out-failed':
                 return this.t('story.settings.account.signOutFailed');
         }
+    }
+
+    /**
+     * "Time played: 1 h 5 min", or "Time played: 45 min" under an hour.
+     * Minutes are floored and hours never capped. A method for the same
+     * reason as `statusText`; the signal it reads still re-renders it.
+     */
+    protected timePlayed(): string {
+        const seconds = this.playtime.totalSeconds();
+        const totalMinutes = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) : 0;
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        if (hours === 0) return this.trans.instant('story.settings.account.timePlayedMinutes', { minutes }) as string;
+        return this.trans.instant('story.settings.account.timePlayed', { hours, minutes }) as string;
     }
 
     protected actionLabel(): string {
