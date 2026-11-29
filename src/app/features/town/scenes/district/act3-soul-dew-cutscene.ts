@@ -5,7 +5,7 @@ import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant'
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, sceneLine, sceneThought, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { CAFE_MARKS, type CafeVisitorContext } from './act2-cafe-cutscene';
 
 /**
@@ -92,6 +92,8 @@ const latias = sceneLine('latias');
 const latios = sceneLine('latios');
 const chansey = sceneLine('chansey');
 const partner = sceneLine('partner');
+const hero = sceneLine('hero');
+const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
 
 export const ACT3_SOUL_DEW_LINES = {
@@ -107,7 +109,29 @@ export const ACT3_SOUL_DEW_LINES = {
         latias('story.act3.soul-dew.come.1', 'Determined'),
         latios('story.act3.soul-dew.come.2', 'Angry'),
     ],
-    form: [chansey('story.act3.soul-dew.chansey.1', 'Happy'), partner('story.act3.soul-dew.partner.1', 'Happy')],
+    /**
+     * Owner playtest 2026-11-29 (point 71: "What was the importance of the
+     * soul dew"): what it is to the two of them (his keepsake, left with her
+     * when he flew north), why the buyer wanted it (what is held has a hold;
+     * A3-3b's "everyone who'd miss it forgets they would"), what Team Rascal
+     * saved by stealing it first, and the Partner's bell from the same shelves.
+     */
+    why: [
+        latias('story.act3.soul-dew.why.1', 'Teary-Eyed'),
+        partner('story.act3.soul-dew.why.2', 'Worried'),
+        latios('story.act3.soul-dew.why.3'),
+        hero('story.act3.soul-dew.why.4'),
+        latias('story.act3.soul-dew.why.5', 'Teary-Eyed'),
+        latios('story.act3.soul-dew.why.6', 'Sad'),
+        heroThinks('story.act3.soul-dew.why.7'),
+        partner('story.act3.soul-dew.why.8', 'Sad'),
+    ],
+    form: [
+        chansey('story.act3.soul-dew.chansey.1', 'Happy'),
+        partner('story.act3.soul-dew.partner.1', 'Happy'),
+        // The investigators' guess, said out loud (owner 2026-11-29), which A3-3d confirms.
+        partner('story.act3.soul-dew.partner.2', 'Determined'),
+    ],
 } as const satisfies Record<string, readonly SceneLine[]>;
 
 /**
@@ -150,7 +174,7 @@ export async function playSoulDew(ctx: CafeVisitorContext, opts: { latiasHome: '
     const arrive = (actor: StageActor | null, to: StagePoint | null, speed: number) =>
         actor && to ? bounded(Promise.all([actor.walkTo(to, speed), actor.fadeTo(1, ARRIVAL_FADE_MS)])) : Promise.resolve();
     try {
-        const [latiasActor, latiosActor, hero] = await Promise.all([
+        const [latiasActor, latiosActor, heroActor] = await Promise.all([
             // On `come` the siblings are not here yet: out of sight until they glide in.
             spawn(ACT3_SOUL_DEW_CAST.latias.species, come ? entrance('latias') : mark('latias'), { facing: come ? 'down' : 'right' }, come),
             spawn(ACT3_SOUL_DEW_CAST.latios.species, come ? entrance('latios') : mark('latios'), { facing: come ? 'down' : 'right' }, come),
@@ -158,7 +182,7 @@ export async function playSoulDew(ctx: CafeVisitorContext, opts: { latiasHome: '
             spawn(script.cast.partner.species, mark('partner'), { facing: 'up', variant: spriteVariantFor(script.cast.partner) }),
         ]);
         // The party stands at the counter as actors; the walker waits where it arrived.
-        if (hero) ctx.setPlayerVisible?.(false);
+        if (heroActor) ctx.setPlayerVisible?.(false);
         if (post) await ctx.director.panTo(soulDewView(post), 500);
         await ctx.say(say(L.open));
 
@@ -190,6 +214,10 @@ export async function playSoulDew(ctx: CafeVisitorContext, opts: { latiasHome: '
 
         // The Soul Dew back on the table.
         if (post) await ctx.director.sparkle({ x: post.x + 18, y: post.y + 10 }, 6, 12, 700);
+        // What it is to them, and what nearly happened to it: Latias turns to the party, Latios to her.
+        if (latiasActor && heroActor) latiasActor.faceToward(heroActor.position);
+        if (latiosActor && latiasActor) latiosActor.faceToward(latiasActor.position);
+        await ctx.say(say(L.why));
         // Chansey, with Form 9-L.
         const nurse = await spawn(ACT3_SOUL_DEW_CAST.chansey.species, entrance('chansey'), { facing: 'right' }, true);
         if (nurse) {

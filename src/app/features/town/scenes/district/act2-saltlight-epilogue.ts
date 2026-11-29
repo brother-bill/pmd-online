@@ -1,5 +1,5 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, sceneLine, sceneThought, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -41,10 +41,26 @@ export const ACT2_SALTLIGHT_EPILOGUE_DEX_NOS = Object.values(ACT2_SALTLIGHT_EPIL
 const ampharos = sceneLine('ampharos');
 const lanturn = sceneLine('lanturn');
 const partner = sceneLine('partner');
+const hero = sceneLine('hero');
+const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
 
 export const ACT2_SALTLIGHT_EPILOGUE_LINES = {
     open: [narrator('story.act2.epilogue.saltlight.open.1'), narrator('story.act2.epilogue.saltlight.open.2')],
+    /**
+     * Owner playtest 2026-11-29 (point 60, "no context or anything
+     * explained"): who the two are to each other, and why the lamp mattered,
+     * asked by the hero and answered by the Partner, with Latios's rule from
+     * A2-2d (held by one, it hangs by a thread) as the reminder.
+     */
+    why: [
+        hero('story.act2.epilogue.saltlight.why.1', 'Surprised'),
+        partner('story.act2.epilogue.saltlight.why.2'),
+        partner('story.act2.epilogue.saltlight.why.3', 'Sad'),
+        hero('story.act2.epilogue.saltlight.why.4'),
+        partner('story.act2.epilogue.saltlight.why.5'),
+        heroThinks('story.act2.epilogue.saltlight.why.6'),
+    ],
     meet: [
         lanturn('story.act2.epilogue.saltlight.lanturn.1', 'Surprised'),
         ampharos('story.act2.epilogue.saltlight.ampharos.1'),
@@ -55,11 +71,24 @@ export const ACT2_SALTLIGHT_EPILOGUE_LINES = {
         narrator('story.act2.epilogue.saltlight.bell.1'),
         lanturn('story.act2.epilogue.saltlight.lanturn.2', 'Surprised'),
     ],
+    /** The hero's wrong guess (they are back together), which the close corrects. */
+    watch: [
+        partner('story.act2.epilogue.saltlight.watch.1', 'Surprised'),
+        hero('story.act2.epilogue.saltlight.watch.2'),
+        partner('story.act2.epilogue.saltlight.watch.3', 'Happy'),
+    ],
     thanks: [
         ampharos('story.act2.epilogue.saltlight.ampharos.3', 'Happy'),
         lanturn('story.act2.epilogue.saltlight.lanturn.3'),
     ],
-    close: [narrator('story.act2.epilogue.saltlight.close.1'), partner('story.act2.epilogue.saltlight.partner.1', 'Happy')],
+    close: [
+        narrator('story.act2.epilogue.saltlight.close.1'),
+        partner('story.act2.epilogue.saltlight.partner.1', 'Happy'),
+        // He goes home, and it holds: what the scene is for, said by the two who watched.
+        hero('story.act2.epilogue.saltlight.home.1', 'Surprised'),
+        partner('story.act2.epilogue.saltlight.home.2'),
+        heroThinks('story.act2.epilogue.saltlight.home.3'),
+    ],
 } as const satisfies Record<string, readonly SceneLine[]>;
 
 function linesFor(ctx: Act2LandingContext): (table: readonly SceneLine[]) => StoryLine[] {
@@ -128,6 +157,7 @@ export async function playSaltlightEpilogue(ctx: Act2LandingContext): Promise<vo
         }
         await ctx.say(say(L.open));
         await walkedUp;
+        await ctx.say(say(L.why));
         await ctx.say(say(L.meet));
         // Two of them at the lamp: it comes up on the glass, brighter than it ever did alone.
         lamp = await lightSaltlightLamp(ctx.scene, black, still);
@@ -137,6 +167,7 @@ export async function playSaltlightEpilogue(ctx: Act2LandingContext): Promise<vo
         if (lamp) await lamp.holdThroughBell();
         else await black.flare(SALTLIGHT_LAMP, { peak: 0.55, inMs: still ? 0 : 300, holdMs: still ? 0 : 1200, outMs: still ? 0 : 1200 });
         await ctx.say(say(L.bell));
+        await ctx.say(say(L.watch));
         await ctx.say(say(L.thanks));
         // Ampharos walks home in the dark with the light at his back, and it burns on as the painting lifts.
         if (ampharos?.sprite.active) {
