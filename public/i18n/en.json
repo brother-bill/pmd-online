@@ -9074,6 +9074,10 @@
                 "retry": "Try again",
                 "loadMore": "Load older patch notes",
                 "opensInNewTab": "(opens in a new tab)"
+            },
+            "document": {
+                "title": "PMD Online wiki: the in-game guide to every system",
+                "description": "The player wiki inside PMD Online, a free Pokémon Mystery Dungeon fan game: dungeons, battle math, recruiting, items, co-op and the town, by the numbers."
             }
         },
         "restaurant": {
@@ -18235,6 +18239,32 @@
             "title": "Music page",
             "open": "Music page: every track, where it plays, vibes",
             "openHint": "Play any track, see every scene and story point that uses it, and keep your tags and vibe notes. Export gives them to the operator."
+        }
+    },
+    "site_home": {
+        "title": "PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game",
+        "description": "Play Pokémon Mystery Dungeon online with friends: a free, unofficial fan game in your browser. Co-op dungeons for up to eight players, no download.",
+        "h1": "PMD Online: a free Pokémon Mystery Dungeon fan game in your browser",
+        "intro": "PMD Online is a free, unofficial fan game in the style of the Mystery Dungeon series. Answer a personality quiz to find out which Pokémon you become, wake up on a beach beside your partner, and set out on an adventure you can share with your friends.",
+        "play": {
+            "heading": "Play Pokémon Mystery Dungeon online with friends",
+            "party": "PMD Online is a multiplayer game you can also play alone. Start a party in town and share its code: up to eight players explore the same dungeon floors together in co-op, each with their own leader, and a teammate can revive you if you fall. Signed-in players can also meet in Zosma, the public town, to chat and invite each other into a party. The wiki's page on playing together explains how.",
+            "devices": "There is nothing to download or install. The game runs in a web browser on a computer, tablet or phone, and you can play with a keyboard, a game controller or touch controls."
+        },
+        "kind": {
+            "heading": "What kind of game it is",
+            "crawler": "PMD Online is a roguelike dungeon crawler. A dungeon's floors are generated anew every time you enter, and battles are turn-based on a grid: you take a step or use a move, then the Pokémon around you take theirs. Find items, dodge traps, recruit the Pokémon you defeat and reach the stairs.",
+            "inspired": "It is inspired by Pokémon Mystery Dungeon: Rescue Team and Explorers of Sky, and it tells a story of its own. If you loved those games, it should feel like coming home."
+        },
+        "contents": {
+            "heading": "What is in it",
+            "dungeons": "A story campaign told in acts, and more than 100 dungeons on the main quest, from Tiny Woods onward, each ending on a boss floor. More than 900 Pokémon to meet, from Pikachu to Eevee, with recruiting, levels, IQ skills and evolution.",
+            "town": "Between expeditions, a town opens up as you go: set up your camp and decorate your home, craft, grow flowers, fish at Whiscash Pond, cook in Spinda's Café and trade at Pelipper's Trade Post. The game is in English, Spanish and Japanese."
+        },
+        "free": {
+            "heading": "Free and open source",
+            "source": "PMD Online is free to play, with no ads and nothing to buy. It is a non-commercial fan project, and its source code is on GitHub. New here? How to play covers the controls, dungeons, saving and playing with friends, about PMD Online answers common questions, and the wiki lists every page.",
+            "notice": "PMD Online is not affiliated with, endorsed or sponsored by Nintendo, Creatures, GAME FREAK, The Pokémon Company or Spike Chunsoft. Pokémon and Pokémon Mystery Dungeon belong to their respective owners."
         }
     }
 }

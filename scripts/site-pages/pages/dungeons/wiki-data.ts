@@ -373,6 +373,14 @@ export function bossLabel(boss: BossDef): string {
  * The first candidate whose length the check accepts (`LIMITS.description`),
  * richest first, so a long name drops a fact rather than failing the build.
  */
+/** The first candidate within the check's title range: the longest phrasing that fits, then shorter ones. */
+export function fitTitle(candidates: readonly string[]): string {
+    const { min, max } = LIMITS.title;
+    const fit = candidates.find(text => text.length >= min && text.length <= max);
+    if (!fit) throw new Error(`no title fits ${min}-${max} characters: ${JSON.stringify(candidates)}`);
+    return fit;
+}
+
 export function fitDescription(candidates: readonly string[]): string {
     const { min, max } = LIMITS.description;
     const fit = candidates.find(text => text.length >= min && text.length <= max);

@@ -35,6 +35,9 @@ export const DEFAULT_SHARE_IMAGE = Object.freeze({
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
+/** The sitemap's lastmod record (`lastmod.ts`): per path, the hash of its text and the day it last changed. */
+export const PAGE_DATES = fileURLToPath(new URL('../data/page-dates.json', import.meta.url));
+
 /** The page modules: one folder each, `pages/<name>/page.ts`. */
 export const PAGES_DIR = fileURLToPath(new URL('../pages/', import.meta.url));
 

@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
 import { htmlLinks, parseHtml, textLinks } from './check.ts';
-import { APP_ROOT, SITE_ORIGIN } from './site.ts';
+import { APP_ROOT, DEFAULT_SHARE_IMAGE, SITE_ORIGIN } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
 import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
 
@@ -65,6 +65,33 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(result.written.includes(result.stylesheet));
     assert.equal(readFileSync(join(outDir, result.stylesheet), 'utf8'), readFileSync(STYLESHEET_SOURCE, 'utf8'));
     assert.ok(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8').includes(`href="${result.stylesheet}"`));
+    // Every URL carries a lastmod, and the root its share image.
+    assert.ok(result.sitemap.every(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.lastmod ?? '')), 'every URL has a lastmod');
+    assert.deepEqual(result.sitemap[0], { loc: `${SITE_ORIGIN}/`, lastmod: result.sitemap[0].lastmod, images: [DEFAULT_SHARE_IMAGE.url] });
+});
+
+test('lastmod: --record-dates writes the record; an unchanged page keeps its date on a later build, a changed one gets the new date', async () => {
+    const outDir = build();
+    const record = join(tmp(), 'page-dates.json');
+    const modules = pagesDir({ one: ['/wiki/one/', '/wiki/two/'] });
+    const options = { outDir, pagesDir: modules, sitemapSeed: null, spaTargets: { '/': [] }, pageDates: record };
+    const first = await buildSite({ ...options, recordDates: true, date: '2026-11-01' });
+    assert.deepEqual(first.problems, []);
+    assert.deepEqual(first.unrecordedDates, ['/', '/wiki/one/', '/wiki/two/']);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(record, 'utf8'))), ['/', '/wiki/one/', '/wiki/two/']);
+
+    const second = await buildSite({ ...options, date: '2026-11-29' });
+    assert.deepEqual(second.unrecordedDates, []);
+    assert.deepEqual(second.sitemap.map(entry => entry.lastmod), ['2026-11-01', '2026-11-01', '2026-11-01']);
+    assert.match(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'), /<lastmod>2026-11-01<\/lastmod>/);
+
+    writeFileSync(join(outDir, 'index.html'), FIXTURE_INDEX.replace('<title>app</title>', '<title>app, changed</title>'));
+    const lines: string[] = [];
+    const third = await buildSite({ ...options, date: '2026-11-29', log: line => lines.push(line) });
+    assert.deepEqual(third.unrecordedDates, ['/']);
+    assert.deepEqual(third.sitemap.map(entry => entry.lastmod), ['2026-11-29', '2026-11-01', '2026-11-01']);
+    assert.ok(lines.some(line => /lastmod: 1 page\(s\) changed .*--record-dates/.test(line)), lines.join('\n'));
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(record, 'utf8'))), ['/', '/wiki/one/', '/wiki/two/'], 'a build without --record-dates writes nothing');
 });
 
 test("the app's index.html and llms.txt link the key pages (the check above holds those links to real pages)", () => {
@@ -152,7 +179,8 @@ test('main: 0 and a summary on a pass, 1 with no build, 2 on a bad argument', as
     const out = sink();
     const err = sink();
     const outDir = build();
-    assert.equal(await main(['--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
+    // The `--` is what `pnpm run site:pages -- --dist <dir>` hands over.
+    assert.equal(await main(['--', '--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
     assert.match(out.text(), /\[site-pages\] .*: \d+ page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
     assert.equal(await main(['--dist', tmp()], { out: out.stream, err: err.stream }), 1);
     assert.match(err.text(), /no build at .* run ng build first/);
