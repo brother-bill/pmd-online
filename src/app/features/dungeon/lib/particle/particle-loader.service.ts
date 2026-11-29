@@ -2,6 +2,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
+import { isDirection8, particleOrientation, travelDirection, type ParticleOrientation } from './particle-orientation';
 
 /**
  * Pokémon sprites render at depth 10, shadows at 9 (PMDAnimationDriver).
@@ -350,6 +351,36 @@ export class ParticleLoaderService {
         return this.animKey(key, 'down');
     }
 
+    /**
+     * The animation, mirror and rotation that face `key`'s art toward
+     * `dir` (`particle-orientation.ts`): a `.Dir5` sheet facing right plays
+     * its left row mirrored, a `.Dir1` sheet is turned onto the line. A
+     * `dir` that is not a facing plays the art as it is.
+     */
+    private faced(scene: Phaser.Scene, key: string, dir: string): { anim: string } & Omit<ParticleOrientation, 'row'> {
+        const facing = particleOrientation(key, isDirection8(dir) ? dir : 'down');
+        return { anim: this.resolveAnim(scene, key, facing.row), flipX: facing.flipX, rotation: facing.rotation };
+    }
+
+    /** A particle sprite at `worldX, worldY`, centred and faced as `faced` says. */
+    private addFacedSprite(
+        scene: Phaser.Scene,
+        key: string,
+        worldX: number,
+        worldY: number,
+        dir: string,
+        depth: number,
+    ): { sprite: Phaser.GameObjects.Sprite; anim: string } {
+        const { anim, flipX, rotation } = this.faced(scene, key, dir);
+        const sprite = scene.add
+            .sprite(worldX, worldY, key)
+            .setOrigin(0.5, 0.5)
+            .setDepth(depth)
+            .setFlipX(flipX)
+            .setRotation(rotation);
+        return { sprite, anim };
+    }
+
     /** Inert instance for unavailable particles — callers never special-case. */
     private noopInstance(scene: Phaser.Scene): ParticleInstance {
         const sprite = scene.add.sprite(-10000, -10000, '__DEFAULT').setVisible(false);
@@ -366,11 +397,7 @@ export class ParticleLoaderService {
         dir = 'down',
     ): Promise<ParticleInstance> {
         if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
-        const anim = this.resolveAnim(scene, key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 0.5)
-            .setDepth(EFFECT_DEPTH_OVER);
+        const { sprite, anim } = this.addFacedSprite(scene, key, worldX, worldY, dir, EFFECT_DEPTH_OVER);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));
@@ -396,11 +423,7 @@ export class ParticleLoaderService {
         dir = 'down',
     ): Promise<ParticleInstance> {
         if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
-        const anim = this.resolveAnim(scene, key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 0.5)
-            .setDepth(EFFECT_DEPTH_OVER);
+        const { sprite, anim } = this.addFacedSprite(scene, key, worldX, worldY, dir, EFFECT_DEPTH_OVER);
 
         let done = false;
         let resolve!: () => void;
@@ -442,11 +465,7 @@ export class ParticleLoaderService {
         dir = 'down',
     ): Promise<ParticleInstance> {
         if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
-        const anim = this.resolveAnim(scene, key, dir);
-        const sprite = scene.add
-            .sprite(worldX, worldY, key)
-            .setOrigin(0.5, 0.5)
-            .setDepth(EFFECT_DEPTH_OVER);
+        const { sprite, anim } = this.addFacedSprite(scene, key, worldX, worldY, dir, EFFECT_DEPTH_OVER);
 
         let timer: Phaser.Time.TimerEvent | null = null;
         let resolve!: () => void;
@@ -499,12 +518,11 @@ export class ParticleLoaderService {
         },
     ): Promise<ParticleInstance> {
         if (!(await this.ensureLoadedSafe(scene, key))) return this.noopInstance(scene);
-        const dir = opts?.dir ?? 'down';
-        const anim = this.resolveAnim(scene, key, dir);
-        const sprite = scene.add
-            .sprite(fromX, fromY, key)
-            .setOrigin(0.5, 0.5)
-            .setDepth(EFFECT_DEPTH_UNDER);
+        // A shot faces the way it flies: its own direction if the caller
+        // gave one, else the line it is about to travel (a `.Dir1` jet is
+        // turned onto it, a `.Dir8` shot plays that row).
+        const dir = opts?.dir ?? travelDirection(fromX, fromY, toX, toY) ?? 'down';
+        const { sprite, anim } = this.addFacedSprite(scene, key, fromX, fromY, dir, EFFECT_DEPTH_UNDER);
 
         let resolve!: () => void;
         const whenComplete = new Promise<void>(r => (resolve = r));

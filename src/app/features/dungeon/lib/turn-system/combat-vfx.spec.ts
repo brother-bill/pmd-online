@@ -68,6 +68,8 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         expect(events).toEqual([
             {
                 key: 'Ember',
+                // Faces the line it flies (particle-orientation.ts).
+                direction: 'right',
                 mode: 'to',
                 worldX: tileToWorld(1),
                 worldY: tileToWorld(2),
@@ -166,6 +168,7 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         expect(events).toEqual([
             {
                 key: 'Scratch',
+                direction: 'up-left',
                 mode: 'once',
                 worldX: tileToWorld(3),
                 worldY: tileToWorld(3),
@@ -198,6 +201,7 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         expect(events).toEqual([
             {
                 key: 'Mystery',
+                direction: 'right',
                 mode: 'once',
                 worldX: tileToWorld(2),
                 worldY: tileToWorld(1),
