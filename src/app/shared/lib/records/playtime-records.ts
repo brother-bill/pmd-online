@@ -35,7 +35,8 @@ export function emptyPlaytimeRecord(): PmdPlaytimeRecord {
     return { devices: {} };
 }
 
-function isDeviceId(id: string): boolean {
+/** An id a record keeps: non-empty and no longer than 64 characters. */
+export function isPlaytimeDeviceId(id: string): boolean {
     return id.length > 0 && id.length <= MAX_DEVICE_ID_LENGTH;
 }
 
@@ -84,7 +85,7 @@ export function playtimeRecordOf(raw: unknown): PmdPlaytimeRecord {
     const entries: [string, number][] = [];
     for (const [id, value] of Object.entries(raw['devices'])) {
         const seconds = wholeSeconds(value);
-        if (seconds !== null && isDeviceId(id)) entries.push([id, seconds]);
+        if (seconds !== null && isPlaytimeDeviceId(id)) entries.push([id, seconds]);
     }
     return canonical(entries);
 }
@@ -98,7 +99,7 @@ export function playtimeRecordOf(raw: unknown): PmdPlaytimeRecord {
  */
 export function addPlaytime(record: PmdPlaytimeRecord, deviceId: string, seconds: number): PmdPlaytimeRecord {
     const added = wholeSeconds(seconds);
-    if (added === null || !isDeviceId(deviceId)) return record;
+    if (added === null || !isPlaytimeDeviceId(deviceId)) return record;
     const before = Object.hasOwn(record.devices, deviceId) ? record.devices[deviceId] : 0;
     const after = Math.min(before + added, Number.MAX_SAFE_INTEGER);
     const others = Object.entries(record.devices).filter(([id]) => id !== deviceId);
