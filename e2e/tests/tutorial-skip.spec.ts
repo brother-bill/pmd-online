@@ -204,15 +204,31 @@ test.describe('from the plea-stage save', () => {
      * money, XP, found-child, home or payment receipt are injected.
      */
     test('solo tutorial skip retains its real picked-up haul and live progression without the quest reward', async ({ game }, testInfo) => {
+        // The beach plea, a floor built, a pickup walk, the camp built and
+        // the Partner's welcome read: one CPU's worth of scene builds and
+        // story lines, not a stall. On one pinned core with a second process
+        // competing for it (`taskset -c 0`, 2026-11-29) it took ~93s of
+        // test clock, and ran out its 90s on the camp's loading screen at
+        // 70% with the welcome still to come, the same report as the gate
+        // runner's (deploy run 46244751424, nightly 2026-11-28): PlotScene,
+        // no story box. Unloaded, the same core took ~74s. The time was the
+        // plea (~17s), Let's go to a standing floor (~17s), the floor's
+        // tips and pickup walk (~20s), the skip to PlotScene (~5s) and the
+        // camp's load and welcome (~17s).
+        test.slow();
         await game.skipWithoutAssets(['feature/district/forest.png']);
         const page = game.page;
-        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
-        const before = await page.evaluate(async () => {
+        // The Partner and the run seed with Phaser's loop asleep (`arrange`),
+        // not on the standing square: the recruit alone took 4.8s there.
+        const before = await page.evaluate(async seed => {
             const api = (window as any).__pmdTestApi;
-            return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
-        });
+            return api.arrange(async () => {
+                await api.recruitPartner('Pikachu');
+                api.pinNextRunSeed(seed);
+                return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
+            });
+        }, TUTORIAL_RUN_SEED);
         const story = page.locator('app-story-text-dialog');
-        await page.evaluate(seed => (window as any).__pmdTestApi.pinNextRunSeed(seed), TUTORIAL_RUN_SEED);
         // The square sends this save on to the beach for the plea.
         const go = await enterBeachPlea(page);
         await go.click();
