@@ -132,6 +132,8 @@ import { MpEventLogService } from '../../features/multiplayer/services/mp-event-
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { WorldConfigService } from '../../features/multiplayer/services/world-config.service';
 import { SquarePaintingService } from '../../features/town/services/square-painting.service';
+import { StoryDirectorService } from '../../features/story/services/story-director.service';
+import type { SquareWeather } from '../../features/story/lib/square-weather';
 import { ColosseumGateService } from '../../features/colosseum/services/colosseum-gate.service';
 import { ColosseumRunService } from '../../features/colosseum/services/colosseum-run.service';
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
@@ -413,6 +415,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly musicPlayer = inject(MusicService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
+    private readonly storyDirector = inject(StoryDirectorService);
     private readonly colosseumGate = inject(ColosseumGateService);
     private readonly colosseumRun = inject(ColosseumRunService);
     private readonly colosseumView = inject(Colosseum3dViewService);
@@ -1797,6 +1800,33 @@ export class TestApiService implements TestApiHookSink {
              */
             useSquare: (choice: SquareTestChoice | null, base?: string) =>
                 this.squarePainting.useTestSquare(choice, base),
+            /**
+             * Pin the square's Movement 3 weather, whatever the story or the
+             * day ('rain' | 'sun'), or lift the pin with null: Dev tools →
+             * Time and previews → Square weather, without `?dev`. A standing
+             * square redraws at once; follow it with `reenterScene()` to test
+             * an entry. A spec lifts it in its `finally`.
+             */
+            pinSquareWeather: (weather: SquareWeather | null) => {
+                this.storyDirector.pinSquareWeather(weather ?? undefined);
+            },
+            /**
+             * The square's weather at its last fade-in (owner playtest
+             * 2026-11-29): the weather up, the gate's verdict ('ready', or
+             * 'timed-out' past `BALANCE.squareWeatherReadyCapMs`), when the
+             * gate opened and when the fade-in began (both
+             * `performance.now()`, so `readyAt <= revealAt` is "the square
+             * faded in on its weather"), and the rain's drops and rings at
+             * the gate. Null off the square, or before this visit's gate.
+             */
+            squareWeatherEntry: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    squareWeatherEntryReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.squareWeatherEntryReport?.() ?? null;
+            },
 
             // ─── party chat (doc 23) ───
             /**
@@ -5280,6 +5310,30 @@ export class TestApiService implements TestApiHookSink {
                 })),
             /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
             dungeonAllies: () => this.store.allyEntities().map(a => a.id),
+
+            /**
+             * Every ally on the live entity grid with its sprite as drawn:
+             * whether it is shown (`visible`, `alpha`) and inside the camera's
+             * view. The HUD snapshot (`dungeonState().allies`) is synced at turn
+             * boundaries, so through a boss floor's intro it still lists the
+             * floor before; this reads the grid. A Keeper scene's story guest
+             * (Chime at Latios and Rayquaza) is asserted here.
+             */
+            floorAllies: () => {
+                const cam = this.scenes.getCurrentScene()?.cameras?.main;
+                return (this.turnEngine?.getAllAllies() ?? []).map(ally => {
+                    const s = (ally as unknown as { sprite?: { x: number; y: number; visible: boolean; alpha: number; active: boolean } }).sprite;
+                    return {
+                        id: ally.id,
+                        species: ally.speciesName,
+                        x: ally.position.x,
+                        y: ally.position.y,
+                        hp: ally.stats.hp,
+                        shown: !!s && s.active && s.visible && s.alpha > 0,
+                        onCamera: !!s && !!cam && cam.worldView.contains(s.x, s.y),
+                    };
+                });
+            },
 
             /** Peer-mirror peerIds currently ON the local entity grid (MP:
              *  a downed / stairs-waiting teammate drops off, so this shrinks). */

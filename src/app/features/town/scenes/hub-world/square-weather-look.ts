@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import type { SquareWeather } from '../../../story/lib/square-weather';
 import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
-import { RainField } from '../../../dungeon/lib/weather/rain-field';
+import type { RainField } from '../../../../shared/lib/weather/rain-field';
+import { RainLayer, canvasRainPixelScale } from '../../../../shared/lib/weather/rain-layer';
+import { wrapInto } from '../../../../shared/lib/weather/rain-field';
 import { WEATHER_PIXEL_SCALE } from '../../../dungeon/lib/weather/weather-overlay';
 import { TEXTURE_FILTER } from '../../../../shared/lib/lighting/lighting-textures';
 import {
@@ -16,12 +18,14 @@ import {
  * and the Two weathers scene mounts the weather its lines describe before
  * the first line. The numbers are `SQUARE_WEATHER_LOOK`'s.
  *
- * - **Rain**: a cool overcast tint, and the dungeon's `RainField` (streaks
- *   with depth, and rings where some land) in a heavier profile. The field
- *   counts in canvas px and is drawn through one `Graphics` at `1 / zoom`,
- *   pinned to the camera's center (the zoom's fixed point), so a streak is
- *   the same size on screen at every zoom; its pixel scale grows with the
- *   canvas, so a 4K canvas gets streaks as thick as a 1080p one's look.
+ * - **Rain**: a cool overcast tint, and the dungeon's rain (`RainLayer`:
+ *   streaks with depth, and rings where some land) in a heavier profile. It
+ *   is drawn at `1 / zoom` about the camera's center, so a streak is the
+ *   same size on screen at every zoom, and its drops keep to the cobbles
+ *   while the camera follows the leader (owner playtest 2026-11-29); its
+ *   pixel scale grows with the canvas, so a 4K canvas gets streaks as thick
+ *   as a 1080p one's look. It is mounted already falling (`RainLayer`), so
+ *   the square can fade in on it.
  * - **Heat**: the white haze, and clouds painted in code (no cloud art
  *   exists for the town; `SQUARE_CLOUD_ART_BRIEF`), soft white puffs baked
  *   once per texture manager and tinted per use: each a dark shade on the
@@ -30,13 +34,15 @@ import {
  *   They drift across a loop of sky a little larger than the view, so the
  *   view always has some and none pops in.
  *
- * Under reduced motion both are still sheets: the streaks drawn once where
- * they are, no rings, and the clouds where they stand (the shade still
- * keeps to the ground under a moving camera; it never moves on its own).
+ * Under reduced motion both are still sheets: the streaks drawn where they
+ * are, no rings, and the clouds where they stand (the streaks and the shade
+ * still keep to the ground under a moving camera; neither moves on its own).
  *
- * Every layer has scroll factor 0, sits at the story light's depths (over
- * the map and its actors, under the DOM dialog) and is taken down by
- * `destroy()`. Presentation only: the rain's stream is its own
+ * Every layer has scroll factor 0 (the tints are flat washes over the view;
+ * the rain and the clouds place themselves on the world each frame), sits at
+ * the story light's depths (over the map and its actors, under the DOM
+ * dialog) and is taken down by `destroy()`. Mounted whole in one call, so a
+ * square that mounts it before its fade-in fades in on its weather. Presentation only: the rain's stream is its own
  * (`Math.random` by default), never the gameplay RNG.
  */
 
@@ -55,6 +61,12 @@ export interface SquareWeatherOptions {
     reducedMotion: boolean;
     /** The rain's [0, 1) stream. */
     random?: () => number;
+    /**
+     * Fade the whole look in over this many ms, for a weather that arrives on
+     * a square already showing (a dev pin, a read that missed the reveal).
+     * Absent: up at once, for a square that mounts it behind its fade-in.
+     */
+    fadeInMs?: number;
 }
 
 /** The rain layer, above the tints (`STORY_LIGHT_DEPTH + i`), where `lightScene`'s rain sits. */
@@ -81,7 +93,7 @@ export const SQUARE_CLOUD_ART_BRIEF = {
 
 /** Canvas px per art px for the rain on a canvas `height` px tall: never under the dungeon's 2. */
 export function rainPixelScale(height: number): number {
-    return Math.max(WEATHER_PIXEL_SCALE, height / SQUARE_WEATHER_LOOK.rain.canvasPxPerPixelScale);
+    return canvasRainPixelScale(height, SQUARE_WEATHER_LOOK.rain.canvasPxPerPixelScale);
 }
 
 /** One puff of a cloud: offsets and radius as shares of the cloud's width. */
@@ -122,11 +134,7 @@ export function cloudSeat(i: number, look: SquareCloudLook = SQUARE_WEATHER_LOOK
     return { u, v, width: min + (max - min) * (((i * 0.7548) % 1 + 1) % 1) };
 }
 
-/** `value` wrapped into `[low, low + period)`. */
-export function wrapInto(value: number, low: number, period: number): number {
-    if (!(period > 0)) return low;
-    return low + (((value - low) % period) + period) % period;
-}
+export { wrapInto };
 
 /**
  * The view in scroll-factor-0 px: a scroll-factor-0 object at `p` is drawn
@@ -176,13 +184,13 @@ export function mountSquareWeather(scene: Phaser.Scene, weather: SquareWeather, 
     const look = weather === 'rain' ? SQUARE_WEATHER_LOOK.rain : SQUARE_WEATHER_LOOK.heat;
     addTints(scene, look.tints, parts);
 
-    let rainLayer: { field: RainField; graphics: Phaser.GameObjects.Graphics; pixelScale: number } | null = null;
+    let rainLayer: RainLayer | null = null;
     const clouds: Cloud[] = [];
     const drifted = { x: 0, y: 0 };
 
     if (weather === 'rain') {
         rainLayer = mountRain(scene, still, opts.random ?? Math.random);
-        if (rainLayer) parts.push(rainLayer.graphics);
+        parts.push(rainLayer.graphics);
     } else {
         const cloudLook = SQUARE_WEATHER_LOOK.heat.clouds;
         for (let i = 0; i < cloudLook.count; i++) {
@@ -209,22 +217,15 @@ export function mountSquareWeather(scene: Phaser.Scene, weather: SquareWeather, 
         }
     };
     placeClouds();
+    if (opts.fadeInMs && opts.fadeInMs > 0) fadePartsIn(scene, parts, opts.fadeInMs);
 
-    let drawnKey = '';
     return {
         weather,
         rain: rainLayer?.field ?? null,
         clouds: clouds.length,
         update(dtMs: number) {
             if (rainLayer) {
-                const camera = scene.cameras.main;
-                const key = `${camera.width}x${camera.height}@${camera.zoom}`;
-                // A still sheet only redraws when the canvas or the zoom changed.
-                if (still && key === drawnKey) return;
-                drawnKey = key;
-                rainLayer.field.resize(camera.width, camera.height);
-                if (!still) rainLayer.field.step(dtMs);
-                drawRain(scene, rainLayer.field, rainLayer.graphics, rainLayer.pixelScale);
+                rainLayer.update(dtMs);
                 return;
             }
             if (!still) {
@@ -259,57 +260,31 @@ function addTints(scene: Phaser.Scene, tints: readonly WeatherTint[], parts: Pha
     );
 }
 
-function mountRain(
-    scene: Phaser.Scene,
-    still: boolean,
-    random: () => number,
-): { field: RainField; graphics: Phaser.GameObjects.Graphics; pixelScale: number } {
-    const camera = scene.cameras.main;
+function mountRain(scene: Phaser.Scene, still: boolean, random: () => number): RainLayer {
     const look = SQUARE_WEATHER_LOOK.rain;
-    const pixelScale = rainPixelScale(camera.height);
+    const pixelScale = rainPixelScale(scene.cameras.main.height);
     // The look's velocity is for the dungeon's pixel scale; a bigger canvas falls as far in a second.
     const speedUp = pixelScale / WEATHER_PIXEL_SCALE;
-    const field = new RainField({
+    return new RainLayer(scene, {
         profile: look.profile,
         velocity: { x: look.velocity.x * speedUp, y: look.velocity.y * speedUp },
         pixelScale,
         random,
         reducedMotion: still,
+        still,
+        depth: SQUARE_RAIN_DEPTH,
+        alpha: look.alpha,
+        name: 'square-weather:rain',
     });
-    const graphics = scene.add
-        .graphics()
-        .setScrollFactor(0)
-        .setDepth(SQUARE_RAIN_DEPTH)
-        .setAlpha(look.alpha)
-        .setName('square-weather:rain');
-    field.resize(camera.width, camera.height);
-    drawRain(scene, field, graphics, pixelScale);
-    return { field, graphics, pixelScale };
 }
 
-/** The field in canvas px: the graphics sits at the camera's center at `1 / zoom` (the dungeon layer's idiom). */
-function drawRain(scene: Phaser.Scene, field: RainField, graphics: Phaser.GameObjects.Graphics, pixelScale: number): void {
-    const camera = scene.cameras.main;
-    const zoom = camera.zoom || 1;
-    graphics.setPosition(camera.width / 2, camera.height / 2).setScale(1 / zoom);
-    const ox = camera.width / 2;
-    const oy = camera.height / 2;
-    const { color, thickness } = SQUARE_WEATHER_LOOK.rain.profile;
-    const width = thickness * pixelScale;
-    graphics.clear();
-    for (const drop of field.drops) {
-        const alpha = field.dropAlpha(drop);
-        if (alpha <= 0) continue;
-        const tail = field.tail(drop);
-        graphics.lineStyle(width, color, alpha);
-        graphics.lineBetween(tail.x - ox, tail.y - oy, drop.x - ox, drop.y - oy);
-    }
-    for (const splash of field.splashes) {
-        const { radius, alpha } = field.splashShape(splash);
-        if (alpha <= 0) continue;
-        graphics.lineStyle(width, color, alpha * 0.8);
-        // Flat: the cobbles are seen from above at a slant.
-        graphics.strokeEllipse(splash.x - ox, splash.y - oy, radius * 2, radius);
+/** Each part from 0 up to the alpha it was mounted at. */
+function fadePartsIn(scene: Phaser.Scene, parts: readonly Phaser.GameObjects.GameObject[], ms: number): void {
+    for (const part of parts) {
+        const shown = part as Phaser.GameObjects.GameObject & { alpha: number; setAlpha(alpha: number): unknown };
+        const alpha = shown.alpha;
+        shown.setAlpha(0);
+        scene.tweens.add({ targets: shown, alpha, duration: ms });
     }
 }
 

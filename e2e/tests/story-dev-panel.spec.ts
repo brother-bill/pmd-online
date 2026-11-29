@@ -38,6 +38,24 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * (owner playtest 2026-11-29). Every other row's travel and press is a row of
  * the service spec's table.
  *
+ * The third test is Dev tools → Time and previews → Square weather, pinned to
+ * a rain day, and the square entered under it (owner playtest 2026-11-29:
+ * the rain "flashes over the scene once it loads in"). Its subject is a real
+ * scene entry: the square holds its fade-in until the rain is falling over
+ * the whole view, which only the reveal on a live Phaser loop can show. The
+ * drop math (the rain keeping to the cobbles while the camera follows the
+ * leader) and the gate's cap are unit-pinned in `rain-field.spec.ts`,
+ * `rain-layer.spec.ts`, `square-weather-gate.spec.ts` and
+ * `square-weather-look.spec.ts`.
+ *
+ * The second outro is Latios's (owner playtest 2026-11-29: "Pikachu talks
+ * to Chime in the outro and their sprite isn't there"): its subject is the
+ * story guest across that same seam. The jump meets Chime on Northern Range
+ * 1F as a player does, its join read in the real box. Chime then comes down
+ * the stairs into the Keeper's room with the team, and is on the floor,
+ * drawn and on camera, for the line the Partner says to it after the win.
+ * Who is on stage for every Keeper line is `keeper-scene-presence.spec.ts`'s.
+ *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
  */
@@ -108,6 +126,10 @@ function raiseTeam(page: Page, level: number): Promise<void> {
 }
 
 /** The real save is parked (`STORY_DEV_BACKUP_KEY`): the dev slot is up. */
+function chimeOnFloor(page: Page): Promise<{ id: string; shown: boolean; onCamera: boolean } | null> {
+    return page.evaluate(() => (window as any).__pmdTestApi.floorAllies().find((ally: { species: string }) => ally.species === 'Chimecho') ?? null);
+}
+
 function slotParked(page: Page): Promise<boolean> {
     return page.evaluate(() => localStorage.getItem('pmd.storyDev.realSave.v1') !== null);
 }
@@ -325,6 +347,91 @@ test.describe('the developer story browser', () => {
             // Recorded as a win records it: the first meeting and the clear.
             await expect.poll(() => cleared(page, 'meteor-cave'), { timeout: 60_000 }).toBe(true);
             expect(await slotParked(page)).toBe(true);
+        } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('Square weather pinned to rain: the square fades in only once its rain is falling (owner playtest 2026-11-29)', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            await expect(page.locator('app-debug-menu')).toBeAttached();
+            await page.keyboard.press('F3');
+            await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
+            const rain = page.getByTestId('dev-square-weather-rain');
+            await rain.click();
+            await expect(rain).toHaveAttribute('aria-pressed', 'true');
+            await page.keyboard.press('F3');
+            await expect(page.getByTestId('dev-tools-hub')).toHaveCount(0);
+
+            // Enter the square again under the pin, as a walk in from a road would.
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
+            await page.waitForFunction(() => {
+                const entry = (window as any).__pmdTestApi.squareWeatherEntry();
+                return entry?.revealAt != null;
+            }, null, { timeout: 60_000 });
+            const entry = await page.evaluate(() => (window as any).__pmdTestApi.squareWeatherEntry());
+            expect(entry).toMatchObject({ weather: 'rain', gate: 'ready' });
+            // The fade-in began after the weather was ready, never before it.
+            expect(entry.readyAt).toBeLessThanOrEqual(entry.revealAt);
+            // …on rain already falling: drops across the view and rings where some landed.
+            expect(entry.rain.drops).toBeGreaterThan(50);
+            expect(entry.rain.splashes).toBeGreaterThan(0);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.sceneSprites('square-weather:rain').length)).toBe(1);
+        } finally {
+            await page.evaluate(() => (window as any).__pmdTestApi.pinSquareWeather(null));
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('Play the outro at Latios: Chime joins on Northern Range 1F, walks onto the summit with the team, and stands there for the line said to it', async ({ game }) => {
+        // Chime's join on floor 1, two floor builds and a Keeper scene of
+        // fifteen lines read through the real box, around a won fight: the
+        // Act 1 finale test's reasons for its test.slow().
+        test.slow();
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            const join = EN.story.act2.chime.northern.join;
+            const latios = EN.story.keeper.latios.first;
+            const panel = await openStoryBrowser(page);
+            await panel.getByTestId('story-dev-tab-story').click();
+            await panel.locator('[data-play-outro="beat:act2.latios"]').click();
+            await expect(panel).toHaveCount(0);
+
+            // Floor 1, as a player meets Chime: the jump waits for its join to
+            // be read. A line is read on the scene it began on: the dungeon first.
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('DungeonScene');
+            for (const key of ['1', '2', '3', '4', '5'] as const) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(join[key]) })).toBe('read');
+            }
+            await expect
+                .poll(() => page.evaluate(() => (window as any).__pmdTestApi.bossEncounter()), { timeout: 60_000 })
+                .toMatchObject({ dungeonId: 'northern-range', firstVisit: true });
+            // On the summit with the team, drawn and in the picture.
+            await expect.poll(() => chimeOnFloor(page), { timeout: 30_000 }).toMatchObject({ id: 'story-guest-chime', shown: true, onCamera: true });
+
+            // The scene as the slot's save plays it (Latias stayed home), the
+            // fight won for the leader between the challenge and the outro.
+            const lines = [
+                latios.intro['1'], latios.intro['2'], latios.intro['3'], latios.intro['4'],
+                latios.stay['1'], latios.stay['2'], latios.stay['3'], latios.intro['5'],
+                latios.challenge['1'],
+                latios.outro['1'], latios.outro['2'], latios.outro.stay['1'], latios.outro.stay['2'],
+                latios.reward,
+            ];
+            for (const line of lines) {
+                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
+            }
+            // The Partner's line to Chime: Chime is there to hear it.
+            const sizer = page.locator('app-story-text-dialog .story-line-sizer');
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(latios.after.chime), { timeout: 30_000 });
+            expect(await chimeOnFloor(page)).toMatchObject({ id: 'story-guest-chime', shown: true, onCamera: true });
+            expect(await advanceReadyLine(page, { shows: plainStoryText(latios.after.chime) })).toBe('read');
+            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act2.latios');
         } finally {
             await setDevQuery(page, false);
         }
