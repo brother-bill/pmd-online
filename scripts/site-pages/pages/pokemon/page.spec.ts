@@ -1,0 +1,127 @@
+import { strict as assert } from 'node:assert';
+import { cpSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { PMD_RECRUIT_DATA } from '../../../../src/app/features/dungeon/lib/progression/pmd-recruit-data.generated.ts';
+import { recruitBase, wildRecruitChance } from '../../../../src/app/features/dungeon/lib/progression/recruitment.ts';
+import { getPMDSpecies } from '../../../../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
+import { siteSpecies } from '../../../generate-site-portraits.ts';
+import { buildSite } from '../../core/build.ts';
+import { parseHtml } from '../../core/check.ts';
+import { createSiteContext, renderPage } from '../../core/layout.ts';
+import { APP_ROOT, spaLinkTargets } from '../../core/site.ts';
+import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { pages as dungeonPages } from '../dungeons/page.ts';
+import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
+import { pages, portraitAlt } from './page.ts';
+
+const dirs: string[] = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+
+const all = () => [...dungeonPages(), ...pages()];
+
+test('one page per shown species (spawn tables, bosses, partners), plus the hub', () => {
+    const [hub, ...rest] = pages();
+    assert.equal(hub.path, POKEMON_PATH);
+    assert.equal(hub.parent, '/wiki/contents/');
+    assert.ok(hub.hub && hub.nav);
+    const shown = wikiData().species;
+    assert.deepEqual(new Set(shown.map(s => s.name)), new Set(siteSpecies()));
+    assert.deepEqual(rest.map(p => p.path), shown.map(s => s.path));
+    assert.equal(new Set(rest.map(p => p.path)).size, rest.length, 'slugs are unique');
+    assert.equal(rest.find(p => p.h1 === 'Bidoof')!.title, 'Bidoof – Pokémon | PMD Online Wiki');
+});
+
+test('dex number and types are the engine adapter’s', () => {
+    for (const species of wikiData().species) {
+        const info = getPMDSpecies(species.name)!;
+        assert.equal(species.dexNo, info.num, species.name);
+        assert.deepEqual(species.types, info.types, species.name);
+    }
+});
+
+test('recruit data matches the generated table and the engine rules', () => {
+    for (const species of wikiData().species) {
+        if (!species.wild) {
+            assert.equal(species.foundIn.length, 0, species.name);
+            continue;
+        }
+        const info = getPMDSpecies(species.name)!;
+        const bst = Object.values(info.baseStats).reduce((a, b) => a + b, 0);
+        const row = PMD_RECRUIT_DATA[info.id];
+        if (row) {
+            assert.equal(species.wild.source, 'table', species.name);
+            assert.deepEqual(species.wild.data, row, species.name);
+        } else {
+            assert.equal(species.wild.source, 'estimate', species.name);
+            assert.deepEqual(species.wild.data, recruitBase(info.id, bst, PMD_RECRUIT_DATA, { hasPrevo: info.hasPrevo }), species.name);
+        }
+        for (const band of species.wild.levels) {
+            assert.equal(band.chance, wildRecruitChance(info.id, bst, band.from, PMD_RECRUIT_DATA, { hasPrevo: info.hasPrevo }), species.name);
+        }
+    }
+});
+
+test('a species page shows its portrait (never 0000), floors, base rate and boss role', async () => {
+    const site = createSiteContext(all(), await spaLinkTargets());
+    for (const species of wikiData().species) {
+        const page = site.page(species.path)!;
+        const doc = parseHtml(renderPage(page, site, { stylesheet: '/s.css' }));
+        const img = doc.querySelector('main img');
+        const row = portraitRow(species.name);
+        if (row) {
+            assert.ok(img, species.name);
+            assert.equal(img.getAttribute('src'), portraitUrl(row));
+            assert.match(img.getAttribute('src')!, /^https:\/\/assets\.tahatime\.com\/portraits\/\d{4}\//);
+            assert.doesNotMatch(img.getAttribute('src')!, /\/portraits\/0000\//, species.name);
+            assert.equal(img.getAttribute('alt'), `${species.name} portrait`);
+            assert.equal(img.getAttribute('width'), String(PORTRAIT_PX));
+            assert.equal(img.getAttribute('height'), String(PORTRAIT_PX));
+            assert.equal(img.getAttribute('loading'), 'lazy');
+        } else {
+            assert.equal(img, null, species.name);
+        }
+        const text = doc.querySelector('main')!.textContent!;
+        if (species.wild && !species.wild.data.fixed && species.wild.data.boostable) {
+            assert.ok(text.includes(`base rate is ${percent(species.wild.data.baseRate)}`), species.name);
+        }
+        const hrefs = new Set([...doc.querySelectorAll('main a')].map(a => a.getAttribute('href')!));
+        for (const href of hrefs) assert.ok(site.has(href), `${species.path} links ${href}`);
+        for (const { dungeon } of species.foundIn) assert.ok(hrefs.has(dungeon.path), `${species.name} in ${dungeon.def.id}`);
+        for (const { dungeon } of species.bossOf) assert.ok(hrefs.has(dungeon.path), `${species.name} boss of ${dungeon.def.id}`);
+    }
+});
+
+test('a species with no portrait row says so in words', async () => {
+    const species = wikiData().species[0];
+    const page = pages().find(p => p.path === species.path)!;
+    assert.equal(portraitAlt(species), `${species.name} portrait`);
+    const site = createSiteContext(all(), await spaLinkTargets());
+    const original = species.portrait;
+    species.portrait = null;
+    try {
+        const doc = parseHtml(renderPage(page, site, { stylesheet: '/s.css' }));
+        assert.equal(doc.querySelector('main img'), null);
+        assert.match(doc.querySelector('main')!.textContent!, new RegExp(`No portrait of ${species.name} yet`));
+    } finally {
+        species.portrait = original;
+    }
+});
+
+test('boss recruiting: a group boss never joins, a single boss on a revisit', () => {
+    const { speciesByName } = wikiData();
+    assert.deepEqual(speciesByName.get('Meltan')!.bossOf.map(b => b.recruitable), [false]);
+    assert.deepEqual(speciesByName.get('Bidoof')!.bossOf.map(b => b.recruitable), [false]);
+    assert.deepEqual(speciesByName.get('Articuno')!.bossOf.map(b => b.recruitable), [true]);
+    assert.equal(speciesByName.get('Pikachu')!.partner, true);
+});
+
+test('the real site builds and passes the check: every link resolves', async () => {
+    const outDir = fixtureBuild();
+    dirs.push(outDir);
+    // What the real pages link from public/ (the credits' attribution records), as core/build.spec.ts copies it.
+    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
+    const result = await buildSite({ outDir, sitemapSeed: null });
+    assert.deepEqual(result.problems, []);
+    assert.ok(result.pages.length > wikiData().species.length + wikiData().dungeons.length);
+});
