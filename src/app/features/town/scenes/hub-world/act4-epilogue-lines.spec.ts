@@ -51,6 +51,7 @@ const NARRATION = [
     'story.act4.evensong.open.1',
     'story.act4.evensong.lane.1',
     'story.act4.evensong.lane.2',
+    'story.act4.evensong.darkrai.1',
     'story.act4.evensong.step.0',
     'story.act4.evensong.tower.1',
     'story.act4.evensong.river.1',

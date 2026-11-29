@@ -13205,9 +13205,11 @@
                         "5": "Cresselia says a lot of things. Softly. In a voice for babies.",
                         "6": "Yes. I give them nightmares. A place with bad dreams, nobody walks into. A place nobody walks into, everybody talks about. \"Don't go near the crater.\" They say it every night, to their children. For years.",
                         "7": "A feared place is a remembered place. Fear is the cheapest memory there is. I can afford it.",
-                        "8": "(looking away) …There was a town in the hills, once. Nobody was afraid of it. A nice town. Nobody's afraid of it now, either. Nobody knows it was there.",
-                        "9": "(the bell in their paw) …",
-                        "10": "I don't keep places safe. I keep them talked about. It's ugly. It works."
+                        "8": "(looking away) …There was a town in the hills, once. Evensong. A tower of Chimecho sang it to bed every dusk. Nobody was afraid of it. A nice town.",
+                        "9": "(the bell in their paw) …Evensong is my town.",
+                        "10": "I don't keep places safe. I keep them talked about. It's ugly. It works.",
+                        "8b": "I flew over it every night and never gave it one bad dream. Then one evening it went quiet, all at once, and now nobody knows it was there. (a hiss) If they'd feared it, they'd still be saying its name.",
+                        "9b": "(a long silence) …Then say its name. Often. Out loud. You may be the only one left who can."
                     },
                     "verdict": {
                         "ask": "What do you say to Darkrai?",
@@ -13220,7 +13222,7 @@
                         "1": "Get out. I'll show you the door."
                     },
                     "outro": {
-                        "condemn": "Then find a better way. Quickly. I'll keep doing mine until you do.",
+                        "condemn": "Then find a better way. Quickly, before there's another Evensong. I'll keep doing mine until you do.",
                         "concede": "Don't say that too loudly. It's worse when somebody agrees."
                     },
                     "reward": "Darkrai leaves something at the edge of the crater, where nobody walks… (1,000 Poké)"
@@ -13414,10 +13416,17 @@
                 "first": {
                     "intro": {
                         "1": "Fwoooh. You've come to ask what's true. Good. Most people come to ask what's nice.",
-                        "2": "Here is what's true. The mountain is going quiet. Whoever holds it will likely go quiet with it. That's small, and sharp, and true.",
+                        "2": "Here is what's true. The mountain's Refrain was taken, and it is forgetting itself. Whoever holds it in shape by memory will likely be forgotten along with it. That's small, and sharp, and true.",
                         "3": "(a correction, mostly to itself) \"Likely.\" Not \"certainly.\" I like to be exact. It's the only kindness I'm good at.",
                         "4": "Truth is a lamp, not a reason. It shows you the road. It doesn't walk it for you.",
-                        "ember": "(to the ember Deino carried home) You found the true one. Good. The others were only warm."
+                        "ember": "(to the ember Deino carried home) You found the true one. Good. The others were only warm.",
+                        "1b": "Alakazam wants to hold Vast Ice Mountain still, long enough to read the road to the map's edge off it. Charizard says it will cost him. Which of them is right?",
+                        "1c": "Both of them. That is the trouble with true things. They don't take sides.",
+                        "2b": "Forgotten… the way Nib's name was? The way Evensong was?",
+                        "2c": "The same way. Not a name this time. All of him.",
+                        "3b": "Then tell him not to. He'd listen to you. He won't listen to Charizard.",
+                        "3c": "I won't tell him anything but what's true. Here is the rest of it: that road runs to wherever the quiet takes things. Everything that was taken is at the end of it.",
+                        "3d": "…Evensong. Nib's name. Chime."
                     },
                     "challenge": {
                         "1": "Show me what's true about you. Exactly."
@@ -13469,9 +13478,15 @@
             "zekrom": {
                 "first": {
                     "intro": {
-                        "1": "Vrrrzzt. You want to know if it's worth it. Let me tell you about worth. Some things are worth more than… no. Wait. Let me start again.",
-                        "2": "Some things you do because someone must. Even when they cost. Especially when… Vrrzzt. That's the whole speech. I've never once finished it. Someone always interrupts.",
-                        "3": "(quietly, for once) …The one who holds the mountain will know it was worth it. That's the only person who has to."
+                        "1": "Vrrrzzt. You have come to ask if it's worth it. They all climb up here to ask me that.",
+                        "2": "Some things you do because someone must. Even when they cost. Especially when…",
+                        "3": "(quietly, for once) …The one who holds the mountain will know it was worth it. That's the only person who has to.",
+                        "1b": "Is it? Alakazam wants to hold Vast Ice Mountain still, long enough to read the road to the map's edge off it. Charizard says the mountain will take him with it.",
+                        "1c": "Let me tell you about worth. Some things are worth more than… no. Wait. Let me start again.",
+                        "2b": "Even if it costs him everything?",
+                        "2c": "Vrrzzt. You see? Someone always interrupts. I have never once finished that speech.",
+                        "2d": "Yes. Even then. That road runs to wherever the quiet takes things. Everything that was taken is at the end of it.",
+                        "2e": "…Evensong. Nib's name. Chime."
                     },
                     "challenge": {
                         "1": "Now. Show me something worth believing in!"
@@ -13817,7 +13832,7 @@
                 "5": "…That's the lane.",
                 "6": "That's the lane behind the bakery. Third house. The blue step. That's… that's the blue step.",
                 "7": "…Huh. It IS a step.",
-                "8": "(very quietly) …Then this is yours as well. Its hour. It stopped at dusk. Fourteen past six. I have never once been able to wind it.",
+                "8": "(very quietly) …Then it is yours. Evensong. Its hour stopped at dusk, at fourteen past six exactly, and I have never once been able to wind it.",
                 "9": "Why is it still here? Everything else that goes quiet just… goes.",
                 "10": "It's the wrong shape for forgetting. I said.",
                 "11": "Because someone will not stop remembering it. A thing cannot finish leaving while it is held. Not by a Keeper. By a child on a beach, every evening, with a bell.",
@@ -13833,14 +13848,14 @@
                 "21": "And then you never came.",
                 "22": "…",
                 "23": "(after a while) So. What do we do with it now?",
-                "24": "We hold it. Fourteen past six. Until someone comes back for it properly. (a gear catches) …I am good at holding.",
+                "24": "We hold it. Together, for once: my hour in your room. Fourteen past six, kept, until someone comes back for it properly. (a gear catches) …I am good at holding.",
                 "25": "You're good at shelves.",
                 "26": "It is the same thing.",
                 "open": {
-                    "1": "The top of Temporal Tower, at dusk. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air."
+                    "1": "The top of Temporal Tower, at dusk, beside the empty shelf that would not stop rattling. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air."
                 },
                 "door": {
-                    "1": "Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is a town at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.",
+                    "1": "Dialga winds. Palkia opens its hands. Between them a doorway of dusk light opens, and through it is Evensong at thirteen minutes past six: rooftops, the lane, the blue step, and above them a tower of Chimecho.",
                     "2": "The tower begins to play the evening song. The bell in {{partner}}'s paw makes no sound."
                 },
                 "refusal": {
@@ -13859,7 +13874,18 @@
                 },
                 "close": {
                     "1": "{{partner}} walks past you to the stairs without a word. You follow."
-                }
+                },
+                "4b": "(to the two of you) You have beaten us both, so you may as well know what the shouting is about. I have a town's hour. He has the same town's room.",
+                "4c": "And neither half is any use alone. A room with no time in it is a painting. An hour with no room is just noise. We've been pulling at it from both ends for days.",
+                "4d": "That's why your square keeps skipping, by the way. Sorry. Mostly him.",
+                "8b": "…Evensong. Nobody's said it out loud but me. Not once, since.",
+                "11b": "(measuring the fold with one claw) It didn't empty the way places empty, either. A street at a time, a name at a time. It went all at once. Everyone was home.",
+                "11c": "At fourteen past six. The end of the evening song, when the last of them is in. (a gear catches) Something knew exactly when to come.",
+                "11d": "(the bell held tight) …I wasn't there. I was on my way home. When I got to the lane, there wasn't a lane.",
+                "17b": "(to the hero, as if it is rude to) And nobody wishes, so nobody calls, so you never cross. You keep every memory you lost on the way here. You simply never meet.",
+                "17c": "(turning to you) …You'd get them back. Everything you came here without.",
+                "26b": "(to the two of you) We stop pulling, so your square stops skipping. But we only kept the house. Whatever took its people still has them.",
+                "26c": "Find where it keeps them. Then come back for your hour. On time, if you can manage it."
             },
             "long-walk": {
                 "1": "I lost count today.",
@@ -13877,7 +13903,8 @@
                 },
                 "noctowl": {
                     "1": "Hoo. Nervous little thing, that one. Chimes like it's been caught."
-                }
+                },
+                "9b": "(chime, chime) …You shouldn't hand things to me so easily. I mean… I'll be careful with it."
             },
             "empty-post": {
                 "1": "Did you hear? The post's EMPTY. Did you hear? Nobody's ever heard that.",
@@ -13895,7 +13922,9 @@
                     "0": "Nib drifts down from the post's roof.",
                     "let": "You let us run. So I came to you first.",
                     "report": "Magnemite's got a file on us. It's a big file. I came anyway."
-                }
+                },
+                "7b": "Chime wasn't fixing it. Chime was taking it to somebody. Somebody bad. We took it off Chime first.",
+                "7c": "…No. Chime promised. By morning, it said. It said it would count it back to me itself."
             },
             "stash": {
                 "1": "Kekeke. Don't touch anything. Everything in here is somebody's. That's the point.",
@@ -13936,7 +13965,10 @@
                 "report": {
                     "1": "BZZT. Stolen property ratio: one hundred and four. Returned ratio: pending. …BZZT. This complicates the file.",
                     "2": "Everything complicates your file."
-                }
+                },
+                "16b": "The Soul Dew. Chime told Spinda to keep it on the café counter, where everyone could see it.",
+                "16c": "And who d'you think it told about the counter? We just got there first. Every time.",
+                "18b": "It asked for the bell so nicely. I said no for ages. And then I just… handed it over."
             },
             "climb": {
                 "ask": "Chime's under the bell on the Steps. Tonight?",
@@ -13982,8 +14014,8 @@
                     "intro": {
                         "0": "The waystation at night. Bronzong's bell hangs silent. Chime hangs beneath it, listening up into the bell's mouth.",
                         "1": "(a soft chime) …One, two. You came as two. Good.",
-                        "2": "I've got it back. I want to know why.",
-                        "3": "(chime) Sableye. Of course. I should have counted three behind me on the Steps. I'm usually so good at counting.",
+                        "2": "I trusted you with it. You were taking it to the buyer. I want to know why.",
+                        "3": "(chime) …Yes. I was. I got it halfway up the Steps before Sableye took it off me. (chime) And I was relieved. Isn't that awful? I was so relieved.",
                         "5": "Who are you working for?",
                         "6": "I don't work for it. I… belong to it. There's a difference. …No. There isn't.",
                         "7": "I was the evening song in a tower, once. Everybody listened. Nobody ever came up. One night a voice did. It said it would listen to me forever, and it gave me something sweet, and I ate it. And after that it was so quiet in my head. So quiet. It's lovely when it's quiet.",
@@ -13994,7 +14026,10 @@
                         "0b": "A faint purple chain of light runs from Chime up into the dark.",
                         "northern-range": "On the Northern Range you said I was the best roll-caller in the world. I was so happy I didn't ring once.",
                         "kind": "You were kind to me on every road we walked. I was so happy I didn't ring once.",
-                        "sky-tower": "On Sky Tower you told me I didn't have to fix everything. I wanted that to be true so much."
+                        "sky-tower": "On Sky Tower you told me I didn't have to fix everything. I wanted that to be true so much.",
+                        "10b": "Fourteen past six. The end of the evening song, when everyone is in. I told it. It came. And then there was nobody left to sing to.",
+                        "10c": "…Someone small was sitting on that step. Waiting for me. And you told it when.",
+                        "11b": "I'm sorry. I have been sorry every single evening since. It doesn't ring. Sorry never rings. I've tried."
                     },
                     "challenge": {
                         "1": "(the chain tightens; the voice goes flat) It wants the bell. While somebody outside still remembers the town, the town isn't finished, and it can't have a thing that isn't finished. Give me the bell."
@@ -14004,7 +14039,8 @@
                         "1": "I'm sorry. I'm sorry. It's so much quieter when I do what it says.",
                         "2": "Zangoose has the slips? Good. Zangoose counts badly, but honestly.",
                         "3": "Tell everyone I'm sorry. Tell them by name. I can't. I don't have the list any more.",
-                        "4": "Chime is gone. Bronzong's bell rings once by itself, in the wind. {{partner}} holds their own bell and does not look up."
+                        "4": "Chime is gone. Bronzong's bell rings once by itself, in the wind. {{partner}} holds their own bell and does not look up.",
+                        "2b": "(to {{partner}}) The little one on the step. I'm sorriest for that. Wherever it takes me, I'll be sorry for that."
                     },
                     "verdict": {
                         "ask": "Chime…",
@@ -14022,15 +14058,15 @@
             "nib": {
                 "1": "Hey. HEY. Little one. Get off the shelf, you're not stock.",
                 "2": "…Hi.",
-                "3": "HEY. You. Hey you!",
+                "3": "HEY. You. Hey you! …Hey. Hang on. I've yelled its name a thousand times. Where's it gone?",
                 "4": "Say your name for them. Go on. Your name. Sorry. Say it.",
                 "5": "It's… it's…",
                 "6": "(looking along the shelves, at every label in its own handwriting) …I wrote everybody's down. So nobody would lose theirs.",
                 "7": "I never wrote mine.",
-                "8": "…{{nib}}. Okay. I'll be that for a bit.",
+                "8": "…{{nib}}. Okay. I'll be that for a bit. Till mine comes home.",
                 "open": {
-                    "1": "In the night, something reached for the stash. A [key]graypatch[/key] bloomed in the hideout, and Nib stayed to keep the labels straight.",
-                    "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf."
+                    "1": "In the night, while Chime was being drawn up into the dark above the waystation bell, something reached for the stash behind the mill. A [key]graypatch[/key] bloomed between the shelves. Nib stayed in it alone, reading every label out loud, so none of them would go.",
+                    "2": "In the morning the town is standing outside the mill. The shelves are intact. Every label is legible. Nib is sitting on the top shelf, and over its head, where a name should be, there is nothing at all."
                 },
                 "sit": {
                     "1": "{{partner}} sits down on the floor next to the shelf, and says nothing, which is the right thing."
@@ -14050,11 +14086,17 @@
                     "hey-you": "Hey You"
                 },
                 "after": {
-                    "1": "Team Rascal joins the town that afternoon, openly. The town takes turns guarding the stash."
+                    "1": "Team Rascal joins the town that afternoon, openly. The town takes turns guarding the stash. Nobody can remember the little one's real name, however hard they try. Everybody tries."
+                },
+                "taken": {
+                    "1": "(very quietly) Sorry. It's like the old dear on Canal Street. I know it's ours. I KNOW I know it. It just isn't there.",
+                    "2": "It couldn't get the stash. The kid wouldn't let it. So it took the one thing in here with no label on it.",
+                    "3": "It's the buyer. It took a name, the way it took Evensong.",
+                    "4": "It's okay. I've still got everybody else's. Look. They're all still on the shelves."
                 }
             },
             "dragon": {
-                "outro": "Tell him what I said. He won't like it. Neither will the loud one."
+                "outro": "Go and tell Alakazam what I said, word for word. He won't like it. His loud friend will like it even less."
             },
             "returns": {
                 "open": {
@@ -14163,19 +14205,29 @@
                 "9": "…",
                 "10": "Boss.",
                 "open": {
-                    "1": "The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Gray is creeping up his arms."
+                    "1": "The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up his arms. The mountain is forgetting itself, and it is forgetting him with it."
                 },
                 "grey": {
-                    "1": "The words stop on \"about\". He goes gray from the feet up, and is gone. The map drops into the snow. The spoon drops beside it."
+                    "1": "The words stop on \"about\". The gray reaches his face, and he is Silenced the way the places were: all at once. He is gone. The map drops into the snow. The spoon drops beside it."
                 },
                 "after": {
-                    "1": "No answer. The mountain stands: his last hold set it. The hero picks up the map. Tyranitar picks up the spoon."
+                    "1": "No answer. The mountain stands: his last hold set it. The hero picks up the map. Tyranitar picks up the spoon.",
+                    "2": "He was right there. He was RIGHT there…",
+                    "3": "(the map in your paws) Giratina said the remembered are only elsewhere. …So we remember him. Every word. And we take his road.",
+                    "4": "(the spoon in one claw) …Time. Go."
                 },
                 "walk": {
                     "1": "Tyranitar walks home alone across the snowfield, the spoon in one claw. Small birds lift off the snow ahead of him."
                 },
                 "2b": "and down. That is where\neach line I ever drew was\ngoing. All of them.",
-                "3b": "(a breath)\nI should have drawn where\nit went. Hm. I will put that\nin the margin. There."
+                "3b": "(a breath)\nI should have drawn where\nit went. Hm. I will put that\nin the margin. There.",
+                "3c": "Alakazam… your arms. You're going gray. Like the places do.",
+                "3d": "I hold it by heart,\nso as it forgets itself,\nit forgets me too.",
+                "5b": "Then let us hold it with you.",
+                "5c": "You cannot. Not yet.\nYou do not know it by heart.\nI have drawn it twice.",
+                "5d": "Tell Charizard he\nwas right. He will be so loud.\nTell him anyway.",
+                "7b": "(to Tyranitar)\nThank you for staying.\nYou always stayed. Now go home.\nFeed the birds for me.",
+                "7c": "Boss. Stay."
             },
             "letter": {
                 "1": "\"To whoever reads the board. I heard. I'm not coming back to the team. It was always his team. I'd only stand where he isn't.\"",
@@ -15053,11 +15105,13 @@
                     "0": "The Chasm's mouth is black with nightmares. Darkrai stands in it.",
                     "1": "I kept it dark. Nothing else wanders in. You understand now.",
                     "2": "It parts the dark for you, and no one else.",
-                    "3": "Get out. …Come back out, I mean. Come back out."
+                    "3": "Get out. …Come back out, I mean. Come back out.",
+                    "evensong": "Evensong is down there. Everything that went quiet is. (a hiss) Go and fetch it back up."
                 },
                 "condemn": {
                     "0": "The mouth is lit by a line of the guild's lamps. Darkrai stands among them, uneasy.",
-                    "1": "You were right. I'm glad I was not. Lamps. It's lamps now. They're so BRIGHT."
+                    "1": "You were right. I'm glad I was not. Lamps. It's lamps now. They're so BRIGHT.",
+                    "evensong": "Every lamp has a name on it. I asked them to light one for Evensong. (a hiss) …It's the brightest. Go and fetch it back up."
                 }
             },
             "lost-and-found": {
@@ -15066,7 +15120,9 @@
                 "2": "(no chime at all) One, two. Good.",
                 "3": "It's lonely down there. It's always been lonely down there. Go on.",
                 "4": "Why are you helping?",
-                "5": "I'm not. I'm counting. (a soft chime) …I'm helping a little."
+                "5": "I'm not. I'm counting. (a soft chime) …I'm helping a little.",
+                "6": "(turning to the empty hook) That hook is for your bell. I was going to hang it there myself. (a soft chime) …I'm sorry. I'll keep saying it until somebody counts it.",
+                "7": "(quietly) …That's one."
             },
             "pecharunt": {
                 "first": {
@@ -15356,7 +15412,8 @@
                 },
                 "close": {
                     "1": "The party post is Chime's again. {{partner}} carries Chime's bell now, which rings; you carry {{partner}}'s."
-                }
+                },
+                "1b": "I've got my list back. So I can say it myself now, by name. (a soft chime) {{partner}}. I'm sorry. For the bell. For the step. For Evensong. You're first on the list."
             },
             "evensong": {
                 "open": {
@@ -15397,6 +15454,10 @@
                 "whiscash": {
                     "1": "Ho ho. Mantine. Her name was Mantine. She lived by this river.",
                     "2": "(beat) She's not here. She'd be very old. Ho ho. I'm very old. I'll sit here a while."
+                },
+                "darkrai": {
+                    "1": "On the hill road above the town, a dark shape watches the lamps come on, door by door, and comes no closer.",
+                    "2": "(looking up the hill) Darkrai said nobody knew it was here. …Everybody knows now."
                 }
             },
             "well": {
@@ -17575,7 +17636,8 @@
             "dungeon": "Dungeon",
             "time": "Time and previews",
             "network": "Network and assets",
-            "session": "Session"
+            "session": "Session",
+            "music": "Music"
         },
         "story": {
             "browser": "Story browser: jump to any scene",
@@ -17920,6 +17982,11 @@
             "squareWeatherRain": "Rain day",
             "squareWeatherSun": "Sun day",
             "squareWeatherHint": "Pins Movement 3's two weathers over the square, and the Two weathers scene, to a rain day or a sun day, whatever the game day. Story follows the save again. Not saved."
+        },
+        "music": {
+            "title": "Music page",
+            "open": "Music page: every track, where it plays, vibes",
+            "openHint": "Play any track, see every scene and story point that uses it, and keep your tags and vibe notes. Export gives them to the operator."
         }
     }
 }

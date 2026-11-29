@@ -11,7 +11,7 @@ The picker's numbers and the variety limit are that job's choices._
 
 | File | What it is |
 |---|---|
-| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it. The game never does. |
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
 | `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene. #5120 moves scenes onto the picker. |
@@ -89,6 +89,14 @@ up (75). Under any other music (a theme, a cutscene) the loop ducks to
   gameplay RNG stream, so picking music never moves a combat roll.
 - A retired track is never offered.
 
+## The Music page
+
+Dev tools → Music → Music page (owner R19, `docs/debug-tools.md`) lists
+every track with the owner's notes, Play, and where it plays. The owner
+edits tags, vibes and favorites there (kept in that browser) and exports
+them in the listening page's shape; folding an export back in is step 1
+below, the owner's words as they are.
+
 ## How to add or change a track
 
 1. Edit its row in `music-vibes.data.json`. Keep the owner's `tags` and
@@ -135,8 +143,9 @@ in at its own moment. Each row's `why` quotes the owner's note that
 justifies the track. `DistrictScene.runStoryScene` applies the row when a
 beat's scene starts and gives the map its own track back after, so no
 cutscene restores music by hand; a scene's `playScoreCue` resolves through
-the same row. `STORY_SCORE_USES` is where each track is used, for the
-Music page.
+the same row. `STORY_SCORE_USES` is where each track is used, and
+`STORY_SCORE_OWNER_FLAGGED` the six story points the owner named as wrong
+or weak music, which the Dev tools Music page marks for review.
 
 Its spec holds the score's own rules: every played town beat has a row, no
 track is the choice of more than 3 story points, every favorite is used

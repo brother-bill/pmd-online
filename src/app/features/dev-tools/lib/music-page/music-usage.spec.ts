@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import * as REGISTRY from '../../../../shared/config/music-registry';
+import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { STORY_SCORE_OWNER_FLAGGED } from '../../../story/config/story-score.config';
+import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { RESTAURANT_FAVORITE_TRACKS } from '../../../restaurant/scenes/radio/radio-track';
+import { MUSIC_PASS } from './music-pass';
+import { beatLabel, musicFlags, musicUsage } from './music-usage';
+
+/** Every track string a registry export holds: a constant, a table's values, a list's items. */
+function registryTracks(): Map<string, string> {
+    const out = new Map<string, string>();
+    const visit = (value: unknown, path: string) => {
+        if (typeof value === 'string') {
+            if (value.includes('/')) out.set(path, value);
+        } else if (Array.isArray(value)) {
+            value.forEach((item, i) => visit(item, `${path}[${i}]`));
+        } else if (value !== null && typeof value === 'object') {
+            for (const [key, item] of Object.entries(value)) visit(item, `${path}.${key}`);
+        }
+    };
+    for (const [name, value] of Object.entries(REGISTRY)) if (typeof value !== 'function') visit(value, name);
+    return out;
+}
+
+describe('the Music page\'s usage index', () => {
+    it('lists every track music-registry.ts names somewhere the game plays it', () => {
+        const usage = musicUsage();
+        const missing = [...registryTracks()].filter(([, track]) => !(usage.get(track)?.length));
+        expect(missing).toEqual([]);
+    });
+
+    it('names a dungeon\'s regular floors by its name, through the game\'s own rule', () => {
+        const usage = musicUsage();
+        for (const def of DUNGEON_REGISTRY) {
+            const where = (usage.get(REGISTRY.bgmForDungeon(def)) ?? []).filter(u => u.kind === 'dungeon').map(u => u.where);
+            expect(where, def.id).toContain(def.displayName);
+        }
+    });
+
+    it('names the town\'s places from their descriptors, and the café lobby', () => {
+        const where = (track: string) => (musicUsage().get(track) ?? []).map(u => `${u.kind}:${u.where}`);
+        expect(where(REGISTRY.HUB_BGM)).toContain('place:Pokémon Square');
+        expect(where(REGISTRY.NORTH_BGM)).toContain('place:Guild Grounds');
+        expect(where(REGISTRY.SOUTH_BGM)).toContain('place:The Landing');
+        expect(where(REGISTRY.RESTAURANT_LOBBY_BGM)).toContain("place:Spinda's Café");
+        expect(where(REGISTRY.FOREST_BGM)).toContain('place:Base camp: forest');
+    });
+
+    it('lists each story-score row under its story point, with how it plays and why', () => {
+        const stash = (musicUsage().get(REGISTRY.STORY_SCORE_BGM.powerOfDarkness) ?? []).find(u => u.beat === 'act3.stash');
+        expect(stash?.kind).toBe('story');
+        expect(stash?.where).toBe(beatLabel('act3.stash'));
+        expect(stash?.detail).toMatch(/^from the first line: .*betrayal/);
+        // A cue mid-scene and an ambient bed are uses too (A3-7e, the map).
+        const map = [REGISTRY.STORY_SCORE_BGM.seaOfTime, REGISTRY.AMBIENCE_BGM.summitWind].map(track =>
+            (musicUsage().get(track) ?? []).find(u => u.beat === 'act3.map')?.detail ?? '',
+        );
+        expect(map[0]).toMatch(/^a cue mid-scene/);
+        expect(map[1]).toMatch(/^the ambient bed \(summit-wind\)/);
+    });
+
+    it('reads the Keeper scenes\' { music } cues', () => {
+        const pecharunt = Object.keys(ACT4_KEEPER_SCENES).find(name => name.startsWith('PECHARUNT_FIRST'));
+        expect(pecharunt).toBeDefined();
+        const where = (musicUsage().get(REGISTRY.BOSS_ENDING_BGM.endingTheme) ?? []).filter(u => u.kind === 'keeper');
+        expect(where.map(u => u.where)).toContain('Act 4: Pecharunt (first)');
+    });
+
+    it('lists the café radio: each day\'s song, the shelf, the favorites and the records', () => {
+        const cafe = (track: string) => (musicUsage().get(track) ?? []).filter(u => u.kind === 'cafe').map(u => u.where);
+        expect(cafe(REGISTRY.RESTAURANT_DAY_TRACKS[0])).toContain("Day 1's song");
+        expect(cafe(REGISTRY.RESTAURANT_RADIO_TRACKS[0])).toContain("The radio's shelf");
+        expect(cafe(REGISTRY.RESTAURANT_RECORD_TRACKS[0])).toContain('An earned record');
+        for (const track of RESTAURANT_FAVORITE_TRACKS) expect(cafe(track), track).toContain("The head chef's favorites");
+    });
+
+    it('a track the pass lists but nothing plays has no use', () => {
+        const unused = MUSIC_PASS.filter(row => !musicUsage().has(row.id));
+        expect(unused.length).toBeGreaterThan(0);
+        expect(unused.length).toBeLessThan(MUSIC_PASS.length);
+    });
+});
+
+describe('the owner\'s R20 flags', () => {
+    it('mark the tracks each flagged story point plays now, with the owner\'s words', () => {
+        const flags = musicFlags();
+        const flaggedBeats = new Set([...flags.values()].flat().map(flag => flag.beat));
+        expect([...flaggedBeats].sort()).toEqual(Object.keys(STORY_SCORE_OWNER_FLAGGED).sort());
+        const clash = flags.get(REGISTRY.STORY_SCORE_BGM.palkiasOnslaught)?.find(flag => flag.beat === 'act2.clash');
+        expect(clash?.note).toMatch(/much more dramatic/);
+        expect(clash?.where).toBe(beatLabel('act2.clash'));
+        expect(flags.get(REGISTRY.AMBIENCE_BGM.summitWind)?.map(flag => flag.beat)).toContain('act3.map');
+        expect(flags.get(REGISTRY.HUB_BGM)).toBeUndefined();
+    });
+});

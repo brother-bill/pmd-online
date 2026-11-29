@@ -750,13 +750,19 @@ walks with the team if A4-0a was kept.
 **A4-5a, "The mouth"** (E, **core** (tiny), key, B1F entry; beat
 `act4.mouth`). Reads `darkrai-verdict` (doc 68 §2.9):
 - `concede`: the Chasm's mouth is black with nightmares. Darkrai stands in
-  it. "I kept it dark. Nothing else wanders in. You understand now." It
-  parts the dark for the team and no one else. "Get out. …Come back out, I
-  mean. Come back out."
+  it. "I kept it dark. Nothing else wanders in. You understand now."
+  "Evensong is down there. Everything that went quiet is. Go and fetch it
+  back up." It parts the dark for the team and no one else. "Get out.
+  …Come back out, I mean. Come back out."
 - `condemn`: Darkrai has lifted its nightmares, everywhere. The mouth is lit
   instead by a line of the guild's lamps. Darkrai stands among them,
   uneasy. "You were right. I'm glad I was not. Lamps. It's lamps now.
-  They're so BRIGHT."
+  They're so BRIGHT." "Every lamp has a name on it. I asked them to light
+  one for Evensong. …It's the brightest. Go and fetch it back up."
+- Both sides name Evensong, the town Darkrai remembered at Dark Crater
+  (doc 70 A3-5b, owner #5072 R56: "if its relevant later in the story, it
+  should be notable"): `story.act4.mouth.concede.evensong`,
+  `.condemn.evensong`.
 
 With Terapagos's **Stellar Lamp**, the descent's dark floors (B30F to B39F)
 are lit; without it, they play as dark floors.
@@ -775,6 +781,12 @@ Chime is here. Bound, keeping the shelves. It does not fight.
 > **Chime:** It's lonely down there. It's always been lonely down there. Go on.
 > **Partner:** Why are you helping?
 > **Chime:** I'm not. I'm counting. _(a soft chime)_ …I'm helping a little.
+> **Chime:** _(turning to the empty hook)_ That hook is for your bell. I was going to hang it there myself. _(a soft chime)_ …I'm sorry. I'll keep saying it until somebody counts it.
+> **Partner:** _(quietly)_ …That's one.
+
+(Owner #5072 R63: Chime's remorse is said wherever the betrayal is. The
+Partner counting the apology is not the verdict; that is still read at the
+post, A4-7b.)
 
 **A4-5c, Pecharunt** (S, **core**, key, B40F; beats `act4.pecharunt`,
 `act4.unbinding`). The finale. Doc 13 §9, reconciled with doc 68: an
@@ -1041,6 +1053,7 @@ chime of the UI, the "name returned" stinger (doc 14 §6).
 small bell of its own.
 
 > **Chime:** _(a soft chime; then, surprised)_ …Oh. That one wasn't nerves. I don't think I've ever done one that wasn't nerves.
+> **Chime:** I've got my list back. So I can say it myself now, by name. _(a soft chime)_ {{partner}}. I'm sorry. For the bell. For the step. For Evensong. You're first on the list.
 > **Chime:** I've come to give something back. It's not the same bell. It's mine. It rings. I'm told that's a selling point.
 
 The Partner, reading `chime-verdict` (doc 70 A3-3d):
@@ -1075,6 +1088,14 @@ lighting **a lamp for every name that is gone**, door by door. That is what
 the guild was for, all along.
 
 > **Persian:** _(paying for the lamps)_ Put it on the guild's account. …Yes. I thought of that myself.
+
+On the hill road above the town, a dark shape watches the lamps come on,
+door by door, and comes no closer.
+
+> **Partner:** _(looking up the hill)_ Darkrai said nobody knew it was here. …Everybody knows now.
+
+(Darkrai's town in the hills, doc 70 A3-5b, owner #5072 R56;
+`story.act4.evensong.darkrai.1–2`.)
 
 (Persian's grudge against "the lamps are an expense", doc 60 §4, paid.)
 
@@ -1754,8 +1775,11 @@ subtree. The act card is `story.campaign.act4.card.*`.
   `farewell.0`, `farewell.lets-go`, `bell.0`, `bell.1`; `three-seats.open.*`,
   `.3`, `.close.1`; `return.open.*`, `bell.1`, `hill.*`, `dance.2`;
   `names.open.1`, `.2`, `.3`; `post.open.1`, `forgive.2`, `blame.2`,
-  `silent.1`, `post.5`, `close.1`; `evensong.open.1`, `lane.*`, `step.0`,
-  `tower.1`, `river.1`; `well.open.1`, `close.1`.
+  `silent.1`, `post.5`, `close.1`; `evensong.open.1`, `lane.*`,
+  `darkrai.1`, `step.0`, `tower.1`, `river.1`; `well.open.1`, `close.1`.
+- The Act 3 dialogue pass (owner #5072 R56, R63, 2026-11-29; doc 70 §20)
+  added `mouth.concede.evensong`, `mouth.condemn.evensong`,
+  `lost-and-found.6`, `.7`, `post.1b` and `evensong.darkrai.1`, `.2`.
 - Lines with no text in the playout: `festival.whiscash.1` ("Ho ho.
   Lanterns. The pond remembers the last ones."), `festival.ogerpon.1`
   ("Gapon!"), `pecharunt.first.challenge.1` (the playout's "That's STUPID.

@@ -1,12 +1,4 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    computed,
-    inject,
-    output,
-    signal,
-} from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../../shared/config/item-registry';
@@ -23,38 +15,23 @@ import {
     STORY_BGM,
     THEME_BGM,
 } from '../../../../shared/config/music-registry';
-import { copyText } from '@singularity/ngx-ui';
-
-interface ManifestTrack {
-    file: string;
-    title: string;
-    seconds: number;
-}
-
-interface TrackRow {
-    /** Registry-style path: `<game>/<slug>` (no extension). */
-    path: string;
-    game: string;
-    title: string;
-    seconds: number;
-    /** ThemeTags / dungeon ids / special slots currently playing this track. */
-    usedBy: string[];
-}
-
-const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
+import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
 
 /**
  * F3 → Asset map (user request): the ground-truth table of every name↔asset
  * mapping — item sprites (rendered from the live CDN, so a mis-mapped or
- * missing texture is visible at a glance), status glyphs, trap/object
- * sprites, and the music catalog with editable mood tags. Export dumps the
- * whole thing as JSON for LLM-assisted curation; moods persist in
- * localStorage so they survive reloads until exported.
+ * missing texture is visible at a glance), status glyphs and trap/object
+ * sprites. Export dumps the whole thing as JSON for LLM-assisted curation.
+ *
+ * Its Music tab is a way to the Dev tools Music page (owner R19), which
+ * lists every track with where it plays and the owner's notes. The per-track
+ * "mood" this tab used to keep (`pmd-debug-music-moods`) is folded into
+ * those notes the first time the page opens (`MusicNotesService`).
  */
 @Component({
     selector: 'app-debug-asset-map',
     standalone: true,
-    imports: [FormsModule],
+    imports: [LibGameButtonDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="map-panel" role="dialog" aria-label="Asset map">
@@ -73,7 +50,7 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
                     Traps/Objects ({{ objects.length }})
                 </button>
                 <button type="button" class="tab" [class.active]="tab() === 'music'" (click)="tab.set('music')">
-                    Music ({{ tracks().length }})
+                    Music
                 </button>
                 <span class="spacer"></span>
                 <button type="button" class="tab export" (click)="exportJson()">Export JSON</button>
@@ -150,29 +127,15 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
                     </tbody>
                 </table>
                 } @case ('music') {
-                <table>
-                    <thead>
-                        <tr><th>track</th><th>title</th><th>len</th><th>used by</th><th>mood</th></tr>
-                    </thead>
-                    <tbody>
-                        @for (t of tracks(); track t.path) {
-                        <tr>
-                            <td class="mono">{{ t.path }}</td>
-                            <td>{{ t.title }}</td>
-                            <td>{{ t.seconds }}s</td>
-                            <td class="desc">{{ t.usedBy.join(', ') || '—' }}</td>
-                            <td>
-                                <input
-                                    class="mood"
-                                    type="text"
-                                    placeholder="mood…"
-                                    [ngModel]="moodOf(t.path)"
-                                    (ngModelChange)="setMood(t.path, $event)" />
-                            </td>
-                        </tr>
-                        }
-                    </tbody>
-                </table>
+                <div class="music-note">
+                    <p>
+                        Every track, where it plays, the owner's tags and vibe notes, and Play, are on the Music page. Moods
+                        written here before are folded into its vibes the first time it opens.
+                    </p>
+                    <button type="button" libGameBtn variant="secondary" data-testid="asset-map-open-music" (click)="openMusic.emit()">
+                        Open the Music page
+                    </button>
+                </div>
                 } }
             </div>
         </div>
@@ -287,14 +250,18 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
                 background: rgba(122, 58, 58, 0.35);
             }
 
-            .mood {
-                background: #1c2438;
-                border: 1px solid #3a4a6a;
-                border-radius: 4px;
-                color: inherit;
-                font: inherit;
-                padding: 2px 6px;
-                width: 140px;
+            .music-note {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                padding: 10px 4px;
+                max-width: 60ch;
+            }
+
+            .music-note p {
+                margin: 0;
+                line-height: 1.4;
             }
         `,
     ],
@@ -304,13 +271,13 @@ export class DebugAssetMapComponent {
     private readonly gallery = inject(AssetGalleryService);
 
     readonly closed = output<void>();
+    /** The Music tab's button: the hub opens the Music page. */
+    readonly openMusic = output<void>();
 
     protected readonly tab = signal<'items' | 'statuses' | 'traps' | 'music'>('items');
     protected readonly status = signal<string | null>(null);
     /** Texture keys whose <img> failed to load — visibly broken + exported. */
     protected readonly missing = signal<ReadonlySet<string>>(new Set());
-    protected readonly moods = signal<Record<string, string>>(this.loadMoods());
-    private readonly manifest = signal<Record<string, { music: ManifestTrack[] }>>({});
 
     protected readonly items = Object.values(ITEM_REGISTRY).map(def => ({
         id: def.id,
@@ -330,41 +297,6 @@ export class DebugAssetMapComponent {
         texture: cfg.baseTexture,
     }));
 
-    /** Track catalog joined with everything the registries assign it to. */
-    protected readonly tracks = computed<TrackRow[]>(() => {
-        const usedBy = new Map<string, string[]>();
-        const use = (track: string, by: string) => {
-            usedBy.set(track, [...(usedBy.get(track) ?? []), by]);
-        };
-        for (const [tag, track] of Object.entries(THEME_BGM)) use(track, `theme:${tag}`);
-        for (const [id, track] of Object.entries(DUNGEON_BGM_OVERRIDES)) use(track, `dungeon:${id}`);
-        for (const [key, track] of Object.entries(STORY_BGM)) use(track, `story:${key}`);
-        for (const [key, track] of Object.entries(BOSS_CUTSCENE_BGM)) use(track, `cutscene:${key}`);
-        use(HUB_BGM, 'special:hub');
-        use(MENU_BGM, 'special:menu');
-        use(QUIZ_BGM, 'special:quiz');
-        use(BOSS_BATTLE_BGM, 'special:boss-battle');
-
-        const rows: TrackRow[] = [];
-        for (const [game, entry] of Object.entries(this.manifest())) {
-            for (const track of entry.music ?? []) {
-                const path = `${game}/${track.file.replace(/\.(mp3|ogg)$/, '')}`;
-                rows.push({
-                    path,
-                    game,
-                    title: track.title,
-                    seconds: track.seconds,
-                    usedBy: usedBy.get(path) ?? [],
-                });
-            }
-        }
-        return rows;
-    });
-
-    constructor() {
-        void this.loadManifest();
-    }
-
     protected itemUrl(texture: string): string {
         return this.assets.getAssetUrl(`item/${texture}.png`);
     }
@@ -375,20 +307,6 @@ export class DebugAssetMapComponent {
 
     protected markMissing(texture: string): void {
         this.missing.update(prev => new Set(prev).add(texture));
-    }
-
-    protected moodOf(path: string): string {
-        return this.moods()[path] ?? '';
-    }
-
-    protected setMood(path: string, mood: string): void {
-        this.moods.update(prev => {
-            const next = { ...prev };
-            if (mood.trim()) next[path] = mood.trim();
-            else delete next[path];
-            localStorage.setItem(MOODS_STORAGE_KEY, JSON.stringify(next));
-            return next;
-        });
     }
 
     /** The whole mapping as one JSON doc — download + clipboard for the LLM. */
@@ -418,8 +336,9 @@ export class DebugAssetMapComponent {
              * judgement on assets the map never showed.
              */
             assetVerdicts: this.gallery.allVerdicts(),
+            // Every track with where it plays and the owner's notes is the
+            // Music page's export; this keeps the registry's assignments.
             music: {
-                tracks: this.tracks().map(t => ({ ...t, mood: this.moods()[t.path] ?? null })),
                 themeAssignments: THEME_BGM,
                 dungeonOverrides: DUNGEON_BGM_OVERRIDES,
                 story: STORY_BGM,
@@ -436,29 +355,8 @@ export class DebugAssetMapComponent {
         URL.revokeObjectURL(a.href);
         const copied = await copyText(json, document);
         this.status.set(
-            `✔ exported ${this.items.length} items, ${this.tracks().length} tracks ` +
+            `✔ exported ${this.items.length} items ` +
                 (copied ? '(downloaded + clipboard)' : '(downloaded; the clipboard refused)'),
         );
-    }
-
-    private async loadManifest(): Promise<void> {
-        try {
-            const res = await fetch(this.assets.getAssetUrl('sound/manifest.json'));
-            if (res.ok) {
-                this.manifest.set(await res.json());
-            } else {
-                this.status.set('✖ sound/manifest.json not reachable — music tab empty');
-            }
-        } catch {
-            this.status.set('✖ sound/manifest.json not reachable — music tab empty');
-        }
-    }
-
-    private loadMoods(): Record<string, string> {
-        try {
-            return JSON.parse(localStorage.getItem(MOODS_STORAGE_KEY) ?? '{}');
-        } catch {
-            return {};
-        }
     }
 }

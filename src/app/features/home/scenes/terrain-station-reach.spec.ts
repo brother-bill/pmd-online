@@ -51,13 +51,22 @@ function marker(id: TerrainId, name: string): { x: number; y: number } {
     return { x: point.x, y: point.y };
 }
 
+/** One flood per camp and body for the whole file: a `MapReach` is read-only, and canyon's costs ~30ms. */
+const floods = new Map<string, ReturnType<typeof mapReach>>();
+
 /**
  * The camp flooded from its arrival spawn, with the house standing as solid
  * on a pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`, ticket #3303 step 3) and
  * as the drawing it is everywhere else.
  */
-function campReach(id: TerrainId, body?: Parameters<typeof mapReach>[2]) {
-    return mapReach(terrainObstacles(id), marker(id, 'spawn'), body, campSolidBoxes(id, marker(id, 'house')));
+function campReach(id: TerrainId, body: Parameters<typeof mapReach>[2] = DEFAULT_BODY) {
+    const key = `${id}|${body.dx},${body.dy},${body.halfWidth},${body.halfHeight}`;
+    let reach = floods.get(key);
+    if (!reach) {
+        reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body, campSolidBoxes(id, marker(id, 'house')));
+        floods.set(key, reach);
+    }
+    return reach;
 }
 
 /**
@@ -259,17 +268,11 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
                 y: origin.y + (y + 0.5) * CELL_PX - DEFAULT_BODY.dy,
             });
             // Flooded from the arrival, so "from the door" is the porch below it in the same flood.
-            const before = mapReach(fixture, marker(id, 'spawn'), undefined, campSolidBoxes(id, door));
+            const before = campReach(id);
             const narrow = NARROW_YARDS[id];
             let fits: { x: number; y: number } | null = null;
             for (let y = 0; y < size.h - 1 && !fits; y++) {
                 for (let x = 0; x < size.w - 1 && !fits; x++) {
-                    const piece: PlacedItem = { instanceId: 'well-0', furnitureId: def.id, x, y, rot: 0, layer: def.layer };
-                    if (!validatePlacement({ room, tier: 1, placedInBucket: 0, blockedGround: blocked }, piece).ok) continue;
-                    // The box a standing piece is on a solid-prop camp (`yardPieceBox`), stood on every camp.
-                    const box = yardPieceBox(piece, origin)!;
-                    const reach = mapReach(fixture, marker(id, 'spawn'), undefined, [...campSolidBoxes(id, door), box]);
-                    if (!reach.standable(porch)) continue;
                     const ring: { x: number; y: number }[] = [];
                     for (let dy = -1; dy <= 2; dy++) {
                         for (let dx = -1; dx <= 2; dx++) {
@@ -277,6 +280,19 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
                             ring.push(centre(x + dx, y + dy));
                         }
                     }
+                    // A standing piece only takes ground away, so ground the flood
+                    // without it does not reach, the flood with it cannot reach either.
+                    // Asking that first leaves canyon at most two re-floods of its 180k cells
+                    // instead of thirteen, the ones that timed the case out on a busy
+                    // gate runner (2026-11-29). The verdict is the same.
+                    if (!before.standable(porch)) continue;
+                    if (narrow ? !ring.some(at => before.standable(at)) : !ring.every(at => before.standable(at))) continue;
+                    const piece: PlacedItem = { instanceId: 'well-0', furnitureId: def.id, x, y, rot: 0, layer: def.layer };
+                    if (!validatePlacement({ room, tier: 1, placedInBucket: 0, blockedGround: blocked }, piece).ok) continue;
+                    // The box a standing piece is on a solid-prop camp (`yardPieceBox`), stood on every camp.
+                    const box = yardPieceBox(piece, origin)!;
+                    const reach = mapReach(fixture, marker(id, 'spawn'), undefined, [...campSolidBoxes(id, door), box]);
+                    if (!reach.standable(porch)) continue;
                     const open = narrow
                         ? ring.every(at => !before.standable(at) || reach.standable(at)) && ring.some(at => reach.standable(at))
                         : ring.every(at => reach.standable(at));
@@ -292,11 +308,10 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         // An exception that stops being needed is one to delete: a camp on
         // NARROW_YARDS must have no cell whose whole ring is open ground.
         for (const id of Object.keys(NARROW_YARDS) as TerrainId[]) {
-            const fixture = terrainObstacles(id);
             const door = marker(id, 'house');
             const size = exteriorSize(1);
             const origin = yardOrigin(door, 1, size);
-            const reach = mapReach(fixture, marker(id, 'spawn'), undefined, campSolidBoxes(id, door));
+            const reach = campReach(id);
             const open = (x: number, y: number) => reach.standable({
                 x: origin.x + (x + 0.5) * CELL_PX - DEFAULT_BODY.dx,
                 y: origin.y + (y + 0.5) * CELL_PX - DEFAULT_BODY.dy,
