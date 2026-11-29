@@ -9,7 +9,10 @@
  * A species page has its dex number, types and portrait, the dungeons and
  * floors it is found on, which dungeon it is the boss of, and how it joins:
  * the engine's own recruit rules (`recruitment.ts` over `PMD_RECRUIT_DATA`),
- * called the way the turn engine calls them.
+ * called the way the turn engine calls them. "Moves it learns" is its
+ * level-up list (`learnedMoves` in `pages/moves/`: the Explorers of Sky table
+ * in `pmd-learnset.generated.ts`, @pkmn's for a species that table lacks),
+ * each move linked to its row on its type's move page.
  */
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -30,6 +33,7 @@ import {
     type SpeciesFacts,
     type WildRecruit,
 } from '../dungeons/wiki-data.ts';
+import { learnedMoves, moveHref, type Learnset } from '../moves/page.ts';
 
 export function speciesTitle(species: SpeciesFacts): string {
     return `${species.name} – Pokémon${WIKI_TITLE_SUFFIX}`;
@@ -179,7 +183,54 @@ ${parts}</section>
 `;
 }
 
-function speciesBody(species: SpeciesFacts) {
+/** What a learnset row says for a level: 0 is the mainline games' move learned on evolving. */
+export function learnLevelText(level: number): string {
+    return level === 0 ? EVOLVING_LEVEL : String(level);
+}
+
+/** The level cell of a move learned on evolving. */
+export const EVOLVING_LEVEL = 'On evolving';
+
+/** The "In the game" cell of a learnset row. */
+export const LEARNED = 'Learned';
+export const SKIPPED = 'Skipped: the game withholds this move';
+
+function learnsetSource(species: SpeciesFacts, learnset: Learnset): Html {
+    if (learnset.source === 'explorers') {
+        return html`<p>${species.name} learns these moves as it levels up, from the Explorers of Sky level-up list the game uses for it. A move the game withholds is skipped when its level comes.</p>
+`;
+    }
+    return html`<p>Explorers of Sky has no level-up list for ${species.name}, so the game uses the mainline games' list, shown here with each move at the first level any of them teaches it. A move the game withholds is skipped.</p>
+`;
+}
+
+function movesSection(species: SpeciesFacts, learnset: Learnset, site: SiteContext): Html {
+    const rows = learnset.moves;
+    const evolving = rows.some(entry => entry.level === 0);
+    const body =
+        rows.length === 0
+            ? html`<p>${species.name} learns no moves by level.</p>
+`
+            : html`${learnsetSource(species, learnset)}<table>
+<caption>Moves ${species.name} learns by level</caption>
+<thead>
+<tr><th scope="col">Level</th><th scope="col">Move</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">In the game</th></tr>
+</thead>
+<tbody>
+${rows.map(
+                  ({ level, move }) => html`<tr><td>${learnLevelText(level)}</td><td>${site.link(moveHref(move), move.name)}</td><td>${move.type}</td><td>${move.category}</td><td>${move.implemented ? LEARNED : SKIPPED}</td></tr>
+`,
+              )}</tbody>
+</table>
+${evolving && html`<p>${EVOLVING_LEVEL}: the mainline games teach the move as the Pokémon evolves. The game never teaches it on a level-up, but a Pokémon can start with it, and the move relearner offers it.</p>
+`}`;
+    return html`<section aria-labelledby="moves">
+<h2 id="moves">Moves it learns</h2>
+${body}</section>
+`;
+}
+
+function speciesBody(species: SpeciesFacts, learnset: Learnset) {
     return (site: SiteContext): Html => html`<p class="site-lede">${species.name} in PMD Online, a free Pokémon Mystery Dungeon fan game you play in the browser.</p>
 ${portrait(species)}<table>
 <caption>${species.name} at a glance</caption>
@@ -191,7 +242,7 @@ ${portrait(species)}<table>
 <tr><th scope="row">Story partner</th><td>${species.partner ? 'Yes' : 'No'}</td></tr>
 </tbody>
 </table>
-${whereSection(species, site)}${recruitSection(species, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
+${whereSection(species, site)}${recruitSection(species, site)}${movesSection(species, learnset, site)}<p>${site.link(POKEMON_PATH, 'Every Pokémon in the wiki')}</p>
 `;
 }
 
@@ -222,8 +273,9 @@ ${species.map(
 `;
 }
 
-export function pages(): SitePage[] {
+export async function pages(): Promise<SitePage[]> {
     const { species } = wikiData();
+    const learnsets = await Promise.all(species.map(entry => learnedMoves(entry.name)));
     const hub: SitePage = {
         path: POKEMON_PATH,
         title: `Pokémon – where to find them${WIKI_TITLE_SUFFIX}`,
@@ -243,13 +295,13 @@ export function pages(): SitePage[] {
     return [
         hub,
         ...species.map(
-            (entry): SitePage => ({
+            (entry, i): SitePage => ({
                 path: entry.path,
                 title: speciesTitle(entry),
                 description: speciesDescription(entry),
                 h1: entry.name,
                 parent: POKEMON_PATH,
-                body: speciesBody(entry),
+                body: speciesBody(entry, learnsets[i]),
             }),
         ),
     ];
