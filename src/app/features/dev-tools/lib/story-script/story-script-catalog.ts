@@ -473,13 +473,29 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     if (spec.choice) out.push(ask(spec.choice));
     out.push(...keeperBlock(spec, spec.challenge, keeper));
     if (spec.pass) out.push(stage('No fight.'));
-    else if (spec.intro.length || spec.challenge.length) out.push(stage('The fight.'));
+    else if (spec.intro.length || spec.challenge.length) out.push(...fightEntries(spec));
     if (spec.wash === 'graypatch') out.push(stage('The gray lifts off the arena.'));
     out.push(...keeperBlock(spec, spec.outro, keeper));
     if (spec.outroChoice) out.push(ask(spec.outroChoice));
     if (spec.reward) out.push(narrator(spec.reward.key));
     if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
     if (spec.pass) out.push(stage('The floor is passed without a fight.'));
+    return out;
+}
+
+/**
+ * The fight, and a `phases` boss's forme changes in it (owner R82): each
+ * forme's fall, the next one standing up, and what it says then.
+ */
+function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
+    const changes = spec.formeChanges ?? [];
+    if (changes.length === 0) return [stage('The fight.')];
+    const out: ScriptEntry[] = [stage(`The fight, in formes: ${changes.length + 1} of them, one after another.`)];
+    for (const change of changes) {
+        out.push(stage(`A forme falls; ${change.forme} stands up on its tile at full HP.`));
+        out.push(...keeperBlock(spec, change.beats, change.forme));
+    }
+    out.push(stage('The last forme falls.'));
     return out;
 }
 
