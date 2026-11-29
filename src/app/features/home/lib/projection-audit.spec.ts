@@ -7,6 +7,7 @@ import {
     getFurnitureDef,
     rotatedFootprint,
 } from '../../../shared/config/furniture-registry';
+import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { RgbaImage } from '../../../shared/lib/wardrobe/wardrobe-art';
 import { artSize, feetOffset } from '../../../shared/lib/home-draw/furniture-draw';
 import {
@@ -262,9 +263,9 @@ describe('(e) one art box for every rotation', () => {
     });
 
     it.each([2, 4, 8])('clears (e) for a %i-frame turnaround covering all rotations', frames => {
-        const def = {
+        const def: FurnitureDef = {
             ...getFurnitureDef('bench')!, rotations: 4 as const,
-            turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4 },
+            turnaround: { sheet: `Turn${frames}_fixture`, art: { w: 32, h: 48 }, feet: 4, frames: frames === 8 ? ['S', null, 'W', null, 'N', null, 'E', null] : frames === 4 ? ['S', 'W', 'N', 'E'] : ['S', 'W'] },
         };
         expect(rulesOf(auditRow(def, null))).not.toContain('one-box');
         for (const rot of [0, 1, 2, 3]) {
@@ -272,7 +273,7 @@ describe('(e) one art box for every rotation', () => {
             expect(feetOf(def, rot)).toEqual(feetOffset(def, rot));
         }
         // An unsupported strip cannot exempt a row from the missing-view rule.
-        expect(rulesOf(auditRow({ ...def, turnaround: { ...def.turnaround, sheet: 'Turn3_fixture' } }, null)))
+        expect(rulesOf(auditRow({ ...def, turnaround: { ...def.turnaround!, sheet: 'Turn3_fixture' } }, null)))
             .toContain('one-box');
     });
 
@@ -545,7 +546,7 @@ describe('the box candidates (doc 58 §2.4)', () => {
     it('leave the planned turnarounds out, but not the pilot', () => {
         expect(isBoxCandidate(getFurnitureDef('kotatsu')!)).toBe(false);
         expect(PLANNED_TURNAROUNDS.has('driftwood_table')).toBe(false);
-        expect(isBoxCandidate({ ...getFurnitureDef('dresser')!, turnaround: { sheet: 'X', art: { w: 32, h: 25 } } })).toBe(
+        expect(isBoxCandidate({ ...getFurnitureDef('dresser')!, turnaround: { sheet: 'X', art: { w: 32, h: 25 }, frames: ['S', 'W'] } })).toBe(
             false,
         );
     });

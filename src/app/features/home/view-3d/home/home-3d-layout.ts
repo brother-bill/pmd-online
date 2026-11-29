@@ -3,7 +3,7 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { furnitureAnimation, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { cellPhase } from '../../../dungeon/lib/sheets/animated-prop';
 import type { Home3dStripPlay } from './home-3d-strip';
-import { furniture3dKind } from '../../../../shared/lib/home-layout/furniture-3d-kind';
+import { furniture3dKind, turnaroundFrame } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import {
     CELL_PX,
     WALL_FACE_PX,
@@ -229,8 +229,13 @@ export interface Home3dBox extends Home3dPieceBase {
 /** A camera-facing card whose strip view is fixed by placement rotation. */
 export interface Home3dTurnaround extends Omit<Home3dCard, 'kind'> {
     readonly kind: 'turnaround';
-    /** The nearest quarter-turn: the strip view it shows. */
+    /** The nearest quarter-turn. */
     readonly rot: PlacedItem['rot'];
+    /**
+     * The strip frame it shows (`turnaroundFrame`: the view facing where a
+     * model of it would face at `rot`), mirrored when `flipX`.
+     */
+    readonly frame: number;
     /** Degrees clockwise on the plan (doc 73 §2.2), what its contact shadow turns by. */
     readonly heading: number;
 }
@@ -515,9 +520,10 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         const at = gridToWorld(grid, stand.x + footprint.w / 2, stand.y + footprint.h);
         const turned = item.rot % 2 === 1;
         const heading = poseHeading(item);
+        const view = turnaroundFrame(def.turnaround.frames, item.rot, def.facing);
         return {
             instanceId: item.instanceId, furnitureId: item.furnitureId,
-            kind: 'turnaround', sheet, animated: true, flipX: false, tint: def.tint,
+            kind: 'turnaround', sheet, animated: true, flipX: view.flipX, frame: view.frame, tint: def.tint,
             w: (turned ? art.h : art.w) * HOME_3D_WORLD_PER_PX,
             h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
             x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
