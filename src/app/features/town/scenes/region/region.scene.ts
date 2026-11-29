@@ -185,6 +185,7 @@ export abstract class RegionScene extends DistrictScene {
                 this.player.face(facing);
             },
             restoreCamera: () => this.restoreCameraFollow(),
+            map: this.storyMap,
         };
     }
 

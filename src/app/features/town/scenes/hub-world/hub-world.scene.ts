@@ -3684,6 +3684,7 @@ export class HubWorldScene extends DistrictScene {
                     restoreCamera: () => this.restoreCameraFollow(),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
                     restagePost,
+                    map: this.storyMap,
                 }),
             animations ?? (cast ? act2SquareAnimations(cast) : []),
         );
