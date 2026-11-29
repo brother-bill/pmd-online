@@ -164,32 +164,35 @@ describe('SummitBlizzard (A3-7e)', () => {
         expect(made).toHaveLength(1 + blizzard!.drifts.length);
     });
 
-    it('whites out both sides of the ground, the fire and the sky, under the cast, and leaves the marks\' snow clear', () => {
+    it('whites out both sides of the ground and the sky, under the cast, and leaves the pair\'s snow and the rocks above clear', () => {
         const { blizzard, tweens } = harness();
         const { drifts: D, sky: K } = SUMMIT_BLIZZARD;
         const sheets = blizzard!.drifts as unknown as Fake[];
-        expect(sheets).toHaveLength(K.bands + 3 * D.bands);
+        // The sky band and the two banks: no mound (the Observatory's fire is not on the summit).
+        expect(sheets).toHaveLength(K.bands + 2 * D.bands);
         for (const sheet of sheets) expect(sheet.depth).toBe(BACKDROP_UNDER_CAST_DEPTH);
         const box = (sheet: Fake) => {
             const [x, y, w, h] = [sheet['x'], sheet['y'], sheet['w'], sheet['h']] as number[];
             return { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
         };
         const banks = sheets.slice(K.bands).map(box);
-        // Nothing of either bank reaches the open snow between the marks.
-        for (const at of [SUMMIT_STAGING.alakazam, SUMMIT_STAGING.tyranitar]) {
-            for (const bank of banks) expect(at.x < bank.x0 || at.x > bank.x1, `${at.x} in ${bank.x0}..${bank.x1}`).toBe(true);
-        }
-        // Each bank is full (all its sheets overlap) on the camp's tents (x 40) and hut (x 260).
+        // Nothing of either bank reaches the pair: their frames span x 122 to 179
+        // (Alakazam's idle reaches 16 px left of his mark, Tyranitar's tail 18 px right of his).
+        const pair = { x0: SUMMIT_STAGING.alakazam.x - 16, x1: SUMMIT_STAGING.tyranitar.x + 18 };
+        for (const bank of banks) expect(bank.x1 < pair.x0 || bank.x0 > pair.x1, `${bank.x0}..${bank.x1}`).toBe(true);
+        // Each bank is full (all its sheets overlap) on the ground at the frame's sides…
         const over = (x: number, y: number) => banks.filter(b => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1).length;
-        expect(over(40, 140)).toBe(D.bands);
-        expect(over(260, 140)).toBe(D.bands);
-        // …and the mound is full on the camp's cooking fire (x 200, row 138), just right of Tyranitar's mark.
-        expect(over(200, 138)).toBe(D.bands);
+        expect(over(40, 160)).toBe(D.bands);
+        expect(over(280, 160)).toBe(D.bands);
+        // …and lies on the ground only: the left rocks and the outcrop above it stay as painted.
+        for (const bank of banks) expect(bank.y0).toBeGreaterThanOrEqual(D.top);
+        expect(over(40, 110)).toBe(0);
+        expect(over(260, 110)).toBe(0);
         // Their alphas stack to the peak, and they sway with the wind.
         const one = sheets[K.bands]!.alpha;
         expect(1 - Math.pow(1 - one, D.bands)).toBeCloseTo(D.peak);
         const sway = tweens.find(t => Array.isArray(t.targets) && t.props['repeat'] === -1);
-        expect(sway?.targets).toHaveLength(3 * D.bands);
+        expect(sway?.targets).toHaveLength(2 * D.bands);
         // The sky band sits over the sky, never the ground the cast stands on.
         for (const sheet of sheets.slice(0, K.bands)) expect(box(sheet).y1).toBeLessThanOrEqual(K.bottom);
     });

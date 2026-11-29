@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { BackdropPoint } from '../../../story/scenes/story-staging';
-import { STORY_BACKDROPS, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
+import { STORY_BACKDROPS, STORY_BACKDROP_STAND_INS, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { ACT2_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
@@ -78,11 +78,17 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [130, 29, 18],
     ],
     // The camp's snow, lit and in the tents' shade (A3-7c's team, and the
-    // summit's two while it stands in for the summit, `SUMMIT_BACKDROP`).
+    // summit's two while it stands in for the summit, `STORY_BACKDROP_STAND_INS`).
     observatory: [
         [241, 251, 254],
         [228, 246, 253],
         [166, 202, 228],
+    ],
+    // The summit's snow ledge, its two whites and its blue shade (A3-7d, A3-7e).
+    'vast-ice-summit': [
+        [251, 254, 251],
+        [246, 252, 250],
+        [192, 223, 246],
     ],
     // The cliff path up to the lighthouse, lit and in shade (A2-5e's Ampharos),
     // and the beach's sand below the huts (A2-1a's pair and Corsola).
@@ -295,8 +301,21 @@ function pixel(image: RgbaImage, at: BackdropPoint): Rgb {
 const inPalette = (rgb: Rgb, palette: readonly Rgb[] | undefined) =>
     (palette ?? []).some(color => color[0] === rgb[0] && color[1] === rgb[1] && color[2] === rgb[2]);
 
+/**
+ * A painting that waits on the CDN is drawn over its stand-in under the same
+ * marks (`STORY_BACKDROP_STAND_INS`), so each of its points is checked on the
+ * stand-in as well.
+ */
+function onStandIns(anchors: readonly Anchor[]): Anchor[] {
+    return anchors.flatMap(anchor => {
+        const standIn = STORY_BACKDROP_STAND_INS[anchor.backdrop];
+        return standIn ? [{ ...anchor, what: `${anchor.what} (on ${standIn}, its stand-in)`, backdrop: standIn }] : [];
+    });
+}
+
 describe('story backdrop anchors', () => {
-    const anchors = [...SQUARE_ANCHORS, ...PAINTING_CAST_ANCHORS, ...keeperAnchors()];
+    const own = [...SQUARE_ANCHORS, ...PAINTING_CAST_ANCHORS, ...keeperAnchors()];
+    const anchors = [...own, ...onStandIns(own)];
 
     it('finds every staged point, the Keeper cameos included', () => {
         expect(anchors.map(anchor => anchor.what)).toEqual(
@@ -312,6 +331,8 @@ describe('story backdrop anchors', () => {
                 'A3-2a The Hour Before: palkia',
                 'A3-4a Nib: nameless',
                 'A4-7a Names: ampharos',
+                'The map: Alakazam in the snow (on observatory, its stand-in)',
+                'KYUREM_FIRST Tyranitar cameo (start) (on observatory, its stand-in)',
             ]),
         );
     });
@@ -353,4 +374,45 @@ describe('story backdrop anchors', () => {
             expect(inPalette(rgb, palette), `${anchor.what} at (${anchor.at.x}, ${anchor.at.y}) is rgb(${rgb.join(', ')})`).toBe(true);
         },
     );
+});
+
+/**
+ * The summit's two on its own painting (`summit-staging.ts`): each sprite's
+ * frame, as these two species' idle frames reach round the mark (measured
+ * off the CDN's `Idle-Anim.png` on 2026-11-29, every frame of the facing the
+ * scene starts them in), holds no pixel of the painting's dark rock, and
+ * the row under the frame's feet is the ledge's snow.
+ */
+describe('the summit (A3-7d, A3-7e)', () => {
+    /** Painting px round the mark: Alakazam facing down, Tyranitar facing left (his tail to the right). */
+    const FRAMES = [
+        { who: 'Alakazam', at: SUMMIT_STAGING.alakazam, left: 16, right: 14, up: 22, feet: 4 },
+        { who: 'Tyranitar', at: SUMMIT_STAGING.tyranitar, left: 9, right: 18, up: 22, feet: 6 },
+    ];
+    /** The outcrop's and the rocks' colors are all dark; the snow, the cloud sea and the sky are not. */
+    const isRock = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2] < 330;
+
+    it.each(FRAMES.map(frame => [frame.who, frame] as const))('%s is drawn clear of the rocks, feet on the snow', (_who, frame) => {
+        const image = painting(SUMMIT_BACKDROP);
+        const rock: string[] = [];
+        for (let y = frame.at.y - frame.up; y <= frame.at.y + frame.feet; y++) {
+            for (let x = frame.at.x - frame.left; x <= frame.at.x + frame.right; x++) {
+                if (isRock(pixel(image, { x, y }))) rock.push(`${x},${y}`);
+            }
+        }
+        expect(rock, `${frame.who}'s frame over rock`).toEqual([]);
+        const feet = { x: frame.at.x, y: frame.at.y + frame.feet };
+        expect(inPalette(pixel(image, feet), FLOOR[SUMMIT_BACKDROP]), `${frame.who}'s feet at (${feet.x}, ${feet.y})`).toBe(true);
+    });
+
+    it('stands Tyranitar at Alakazam\'s right shoulder, side by side and not over him', () => {
+        const [alakazam, tyranitar] = FRAMES;
+        expect(tyranitar.at.x - tyranitar.left).toBeGreaterThanOrEqual(alakazam.at.x + alakazam.right);
+        expect(Math.abs(tyranitar.at.y + tyranitar.feet - (alakazam.at.y + alakazam.feet))).toBeLessThanOrEqual(2);
+    });
+
+    it('walks Tyranitar home off the right of the frame, not down behind the story box', () => {
+        expect(SUMMIT_STAGING.walkOff.x).toBeGreaterThan(WIDTH);
+        expect(SUMMIT_STAGING.walkOff.y).toBeLessThanOrEqual(STORY_BOX_TOP);
+    });
 });
