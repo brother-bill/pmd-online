@@ -342,6 +342,41 @@ describe('A2-5d "The old well": the Partner on the rim (CS-4)', () => {
         expect(bell.partner).toBe('up');
     });
 
+    // Owner R51, R52: the scene is its own lead-up, whatever the hill heard.
+    it.each([
+        { kept: true, bell: 'story.act2.well.bell.1' },
+        { kept: false, bell: 'story.act2.well.bell.quiet.1' },
+    ])('tells every player the town and the wish before the ask (kept the bell promise: $kept)', async ({ kept, bell }) => {
+        const { ctx, blocks } = wellContext({ reply: 'met' });
+        await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: kept });
+        const firsts = blocks.map(block => block.keys[0]);
+        expect(firsts.slice(0, 6)).toEqual([
+            'story.act2.well.open.1',
+            'story.act2.well.lead.1',
+            bell,
+            'story.act2.well.town.1',
+            'story.act2.well.wish.1',
+            WELL_REPLY_CHOICE.id,
+        ]);
+        expect(firsts).not.toContain(kept ? 'story.act2.well.bell.quiet.1' : 'story.act2.well.bell.1');
+        // The lead and the wish are said to the hero's face (the hero stands west of the rim).
+        expect(blocks[1].partner).toBe('left');
+        expect(blocks[4].partner).toBe('left');
+        expect(blocks[3].keys.at(-1)).toBe('story.act2.well.bell.2');
+    });
+
+    it.each([
+        { reply: 'unwish', keys: ['story.act2.well.reply.unwish.1'] },
+        { reply: 'met', keys: ['story.act2.well.reply.met.1'] },
+        { reply: 'sit', keys: ['story.act2.well.reply.sit.1', 'story.act2.well.reply.sit.2'] },
+    ] as const)('answers the $reply reply with its own line before the close', async ({ reply, keys }) => {
+        const { ctx, blocks } = wellContext({ reply });
+        await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: false });
+        const at = blocks.findIndex(block => block.keys[0] === WELL_REPLY_CHOICE.id);
+        expect(blocks[at + 1].keys).toEqual(keys);
+        expect(blocks[at + 2].keys[0]).toBe('story.act2.well.close.2');
+    });
+
     it('walks the hero onto the rim beside the Partner on the sit reply, before its line', async () => {
         const { ctx, hero, blocks } = wellContext({ reply: 'sit', still: false });
         await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: false });
@@ -370,10 +405,10 @@ describe('A2-5d "The old well": the Partner on the rim (CS-4)', () => {
     it('at the close, the Partner faces the hero, then both look up while the camera holds on the bell', async () => {
         const { ctx, blocks, wait, partner } = wellContext({ reply: 'sit', still: false });
         await playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise: false });
-        const close = blocks.find(block => block.keys[0] === 'story.act2.well.close.1')!;
+        const close = blocks.find(block => block.keys[0] === 'story.act2.well.close.2')!;
         // The hero sits to the Partner's left.
         expect(close.partner).toBe('left');
-        expect(close.keys).toEqual(['story.act2.well.close.1', 'story.act2.well.close.2', 'story.act2.well.close.3']);
+        expect(close.keys).toEqual(['story.act2.well.close.2', 'story.act2.well.close.2b', 'story.act2.well.close.3']);
         const last = blocks.at(-1)!;
         expect(last.keys).toEqual(['story.act2.well.close.4']);
         expect(last).toMatchObject({ partner: 'up', hero: 'up' });
