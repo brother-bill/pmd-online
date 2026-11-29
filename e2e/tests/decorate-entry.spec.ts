@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 
@@ -199,6 +199,14 @@ function standing(page: Page): Promise<{ at: { x: number; y: number } | null; fa
     });
 }
 
+/**
+ * Done in 3D: the surface bar's large button. The 2D editor stays mounted
+ * under the surface with its own Done, which the player cannot see there.
+ */
+function doneIn3d(page: Page): Locator {
+    return page.getByRole('dialog', { name: 'Your home in 3D' }).getByRole('button', { name: 'Done', exact: true });
+}
+
 /** A layer sample (`__pmdTestApi.view3dLayers`), one per animation frame. */
 interface LayerSample {
     t: number;
@@ -316,7 +324,7 @@ test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a hel
 
     // ── Done: back out under the curtain onto the camp in 3D.
     await startLayers(page);
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await doneIn3d(page).click();
     await waitInYard(page);
     expectNever2d(await stopLayersOn3d(page, 'camp'), 'Done on the yard, the editor\'s camp → camp 3D');
 
@@ -333,7 +341,7 @@ test('Decorate in 3D stays in 3D both ways, in the room and from the yard: a hel
 
     // ── Done in the room: the editor's room → walk mode.
     await startLayers(page);
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await doneIn3d(page).click();
     await expect.poll(async () => (await editorState(page)).open).toBe(false);
     const walkRun = await stopLayersOn3d(page, 'walk');
     expectNever2d(walkRun, 'Done in the room, the editor\'s room → walk 3D');
