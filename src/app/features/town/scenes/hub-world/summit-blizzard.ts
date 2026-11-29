@@ -29,14 +29,19 @@ import { BACKDROP_UNDER_CAST_DEPTH, STORY_LIGHT_DEPTH, type HeldBlack } from '..
  * - **A gust**: `gust()` whitens the whole frame for a moment (the held
  *   black's flare), for the beats the scene times one to.
  * - **The whiteout**: a slate overcast band down the sky, and banks of
- *   blown snow up both sides of the ground, over the painting and under the
- *   cast, swaying with the wind. The open snow between them, where the cast
- *   stands, stays clear. While the Observatory stands in for the summit
- *   (`SUMMIT_BACKDROP`) the banks are what hide its camp: the tents on the
- *   left, the hut on the right and a mound over the fire, and the overcast
- *   puts out its dawn sky
- *   (owner playtest 2026-11-29: "it doesnt seem like a snowfield or a
- *   mountain"). Painting px, `SUMMIT_BLIZZARD.drifts`.
+ *   blown snow low over both sides of the ground, over the painting and
+ *   under the cast, swaying with the wind. The open snow between them, where
+ *   the cast stands, stays clear, and so do the rocks above them. The band
+ *   and the overcast keep the summit gray: the painting's far peaks carry a
+ *   faint pink light, and the scene is overcast. Painting px,
+ *   `SUMMIT_BLIZZARD.drifts` and `.sky`.
+ *
+ * Until 2026-11-29 the summit drew the Observatory's camp, and the banks
+ * stood tall (from row 82, at 0.9) to hide its tents and hut, with a mound
+ * over its fire. The summit's own painting has none of those (and while it
+ * waits on the CDN the Observatory stands in uncovered,
+ * `STORY_BACKDROP_STAND_INS`), so the mound went and the banks came down to
+ * the ground.
  *
  * Under reduced motion the skies are still sheets (the floor's rule), the
  * overcast does not breathe and a gust does nothing. With no sky loader (a
@@ -61,31 +66,26 @@ export const SUMMIT_BLIZZARD = {
      * The whiteout, in painting px (`held.screenPoint`). Each bank is `bands`
      * nested sheets whose alphas stack to `peak` where they all overlap, so
      * its feathered edges fade out over `feather` px. `left` is covered from
-     * the frame's edge to `edge - feather` and gone by `edge` (the
-     * Observatory's tents); `right` starts at `edge` and is full by `edge +
-     * feather` (its hut). Both run from `top` (feathered down over
-     * `topFeather`) to the frame's foot. The marks (`SUMMIT_STAGING`, x 160
-     * and 184) stand in the clear between.
+     * the frame's edge to `edge - feather` and gone by `edge` (over the
+     * left rocks' feet); `right` starts at `edge` and is full by `edge +
+     * feather` (under the outcrop, where Tyranitar walks off). Both run from
+     * `top` (feathered down over `topFeather`) to the frame's foot, so the
+     * rocks above stay as painted. The pair (`SUMMIT_STAGING`, x 138 and
+     * 161, their frames x 122 to 179) stand in the clear between.
      */
     drifts: {
         color: 0xe2e8ef,
-        peak: 0.9,
+        peak: 0.75,
         bands: 12,
-        left: { edge: 146, feather: 40 },
-        right: { edge: 202, feather: 34 },
-        /**
-         * A mound of blown snow over the camp's cooking fire, just right of
-         * Tyranitar's mark (a summit has no fire), feathered on every side.
-         * It stops short of the mark's x; Tyranitar is drawn over its edge.
-         */
-        mound: { x0: 186, x1: 222, y0: 118, y1: 158, feather: 8 },
-        top: 82,
-        topFeather: 22,
+        left: { edge: 104, feather: 40 },
+        right: { edge: 196, feather: 40 },
+        top: 124,
+        topFeather: 24,
         /** The banks sway with the wind: this far (painting px) and back, ms each way. */
         swayPx: 3,
         swayMs: 2600,
     },
-    /** The overcast band down the sky, feathered out by `bottom` (painting px), over the painting's dawn. */
+    /** The overcast band down the sky, feathered out by `bottom` (painting px), over the far peaks' pink light. */
     sky: { color: 0x5d6677, peak: 0.42, bands: 6, bottom: 104, feather: 56 },
 } as const;
 
@@ -216,7 +216,7 @@ interface Box {
 
 /**
  * The whiteout's sheets over `held`'s painting, at alpha 0 (the blizzard
- * fades each to its `alpha`): the sky band, then the two snow banks and the fire's mound. Each
+ * fades each to its `alpha`): the sky band, then the two snow banks. Each
  * soft-edged shape is `bands` nested sheets, the n-th shrunk by n steps of
  * its feather from the sides that fade, each at the alpha that stacks to the
  * shape's peak where all overlap. Under the cast, over the overcast.
@@ -253,9 +253,6 @@ function whiteoutSheets(scene: Phaser.Scene, held: HeldBlack): { rect: Phaser.Ga
     shape({ x0: 0, y0: 0, x1: PAINTING.w, y1: K.bottom }, { bottom: K.feather }, K.color, K.peak, K.bands, false);
     shape({ x0: -margin, y0: D.top, x1: D.left.edge, y1: PAINTING.h + margin }, { right: D.left.feather, top: D.topFeather }, D.color, D.peak, D.bands, true);
     shape({ x0: D.right.edge, y0: D.top, x1: PAINTING.w + margin, y1: PAINTING.h + margin }, { left: D.right.feather, top: D.topFeather }, D.color, D.peak, D.bands, true);
-    const M = D.mound;
-    const f = M.feather;
-    shape({ x0: M.x0, y0: M.y0, x1: M.x1, y1: M.y1 }, { left: f, right: f, top: f, bottom: f }, D.color, D.peak, D.bands, true);
     return out;
 }
 
