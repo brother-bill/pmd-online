@@ -7,7 +7,8 @@ source docs 13 (§2, §3, §8, §9 above all), 14, 15, 20, 60 and 61. Design
 only: no code was changed. Part 1 of the build (Movements 0 to 3, the map
 road, story descents) and part 2 (Movements 4 to 7, the credits, the
 epilogue, the release) landed 2026-11-03; §19 to §21 record what the build
-changed, the lines it wrote, and the decisions it took._
+changed, the lines it wrote, and the decisions it took. §22 is the owner's
+dialogue pass of 2026-11-29 (#5072 R30, R31, R60, R61)._
 
 **Status: approved by the owner 2026-11-03** ("I like the writeup… begin
 working on Act 4"). The §17 questions are taken as recommended, as the
@@ -1849,3 +1850,100 @@ subtree. The act card is `story.campaign.act4.card.*`.
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
 
+
+## §22 The owner's dialogue pass (#5072 R30, R31, R60, R61; 2026-11-29)
+
+The owner's notes, quoted, and what changed for each scene. Voices are
+kept; Alakazam's lines stay haiku (#5072 R33), and `crossing-reply`, the
+three `loyal-mercy-*`, `blank-lantern` and `darkrai-verdict` keep their
+choice ids. Act 2 to 4 scenes are English only for now (operator,
+2026-11-29), so every new key is English; the ten Act 4 keys that already
+had Spanish and Japanese (Alakazam's three haiku, the R56 and R63 lines)
+are unchanged. The scene sections above still read as the playout; this
+section is what the build says now, scene by scene.
+
+- **R60** ("the entire plot doesn't make much sense based on what I saw in
+  the dev tools scene changer. The scene before Act 4 completes confused
+  me"): every scene now says its beat out loud. The thread that was never
+  said is the villain's name. Acts 1 to 3 only ever say "the buyer"; Act 4
+  showed a nameplate reading Pecharunt and never joined the two. Now
+  Calyrex names it (A4-1b, `calyrex.first.rev.2`: "The one your town calls
+  the buyer has a name: Pecharunt"), Kirlia says the Loyal Three answer to
+  it and how its mochi binds them (A4-2a, `lastlight.8–12`), and the
+  Partner says it to its face (A4-5c, `pecharunt.first.intro.4b`, `.4c`).
+  The scene before the act card (A4-6b and A4-6c, one sitting) now says
+  why Alakazam is on the hill (`three-seats.open.3`), whose the empty
+  third place is (Charizard's, `close.2`), and how long the hero has been
+  gone (a hundred days, `return.open.3`, which Vow 3's "count" answer
+  already said).
+- **R31** ("It would be nice if we were a bit more helpful to the player in
+  most of these dialogues when it comes to reminding / mentioning /
+  repeating things"), said at A4-1c: before the bell is offered, the
+  Partner says Calyrex's revelation again in plain words: what comes home
+  when Pecharunt lets go, and Uxie's rule, that the hero goes home with
+  their memories (`hold-it.remind.1–6`). The bell is named as Evensong's
+  (`hold-it.open.2`), and the counting says what it counts (`hold-it.8`).
+  Calyrex reminds the player why they have no memories (Act 2's toll,
+  `calyrex.first.meal.11`); the Lost and Found names its shelves
+  (`lost-and-found.8`); the epilogue says where Nib's name went
+  (`names.open.2`), why Chime is free (`post.open.2`), what came back to
+  Evensong and what did not (`evensong.open.2`), and where the cracked
+  bell came from (`well.open.2`).
+- **R30** ("take our time with more emotional scenes. Maybe ellipsis,
+  pokemon choking up/tearing up portraits with nothing to say"): a
+  wordless beat is a "…" line with a Teary-Eyed or Crying face, eighteen
+  of them now (two from before, both given the face). They fall where the
+  act hurts: Tyranitar with the spoon (A4-0a), the hero and the Partner
+  after Calyrex's rule (A4-1b, with a two-second held silence), the hero
+  on the hill (A4-1c), at the festival (A4-4a), when the hero remembers
+  (A4-5c), through the farewell (A4-5d, with held silences either side of
+  the Partner crying), after the bell, on the hill at the Return, Tyranitar
+  beside Alakazam, Sableye when Nib's name rings, and the Partner on the
+  blue step.
+- **R61** ("the point about a person who dances when eating good food,
+  should be made more into the plot"), said at A4-4a: the little dance is a
+  thread now. It starts at Calyrex's meal (A4-1b). At the festival a new
+  beat, after the lanterns and before the hero's own (`festival.dance.0–8`):
+  the Partner buys two buns to see it, the hero dances, and the Partner,
+  who has been practicing, dances too, badly, because "when you go home,
+  somebody here still has to do it. Every good dinner." Both hop where they
+  stand. At the farewell the Partner promises to keep it
+  (`pecharunt.first.farewell.5b`); at the Return they have
+  (`return.dance.1`, "I kept your dance going"); and in Evensong the
+  Partner does it at Slurpuff's bun (`evensong.lane.1b`, `.1c`).
+
+**Scene by scene** (the story browser's points on 2026-11-29):
+
+| Point | Scene | What it states now |
+|---|---|---|
+| 101 | A4-0a Two seats | Alakazam was Silenced on Vast Ice Mountain and left the map (`open.2`); everything the buyer took went to the Silent Chasm, and the team goes to bring it back (`plain.0–6`); the first door is Apple Woods, past Harrowfield (`road.2`) |
+| 102 | A4-1a Harrowfield | The carrot is for the forgotten king Alakazam's map marks in Apple Woods (`harrowfield.2b`) |
+| 103 | A4-1b Calyrex | Why the hero has no memories (`meal.11`); the buyer is Pecharunt, at the bottom of the Chasm (`rev.2`, `.2b`); what that means for the two of them, and their silence (`rev.5b–5d`) |
+| 104 | A4-1c Hold it for me | The revelation, said again; Uxie's rule; the bell is Evensong's (`open.2`, `remind.1–6`, `8`) |
+| 105 | A4-2a Lastlight | The Loyal Three answer to Pecharunt; its mochi binds; the three Paths, any order (`lastlight.8–12`) |
+| 107 to 109 | A4-2b to A4-2d the Loyal Three | After each mask, the Partner says what the snap showed (`<friend>.first.after.1`) |
+| 110 | Kirlia and the masks | Next is Uproar Forest, then the Chasm (`masks.3`) |
+| 111 | A4-3a Ogerpon | Who holds the chains, and that its letting go frees them (`ogerpon.first.outro.8b`) |
+| 114 | A4-3b Terapagos | What the Stellar Lamp is for (`terapagos.first.outro.3`) |
+| 112 | A4-4a Lantern Festival #2 | The dance beat (R61); the hero's lantern is the one they lost (`hero.0`, `hero.1`); tomorrow is the Chasm (`close.3`) |
+| 113 | A4-4b The walk | Where they go today and what it costs (`walk.open.3–6`) |
+| 115 | A4-5a The mouth | Forty floors, Pecharunt at the bottom (`mouth.down`, both verdicts) |
+| 116 | A4-5b The Lost and Found | The shelves, by name; twenty floors more (`lost-and-found.8`, `.9`) |
+| 117 | A4-5c Pecharunt, the unbinding | The buyer named to its face (`intro.4b`, `.4c`); what goes home, by name, and Alakazam waking (`unbind.6`); the hero's grief, wordless (`remember.2`) |
+| 117 | A4-5d The farewell | Uxie's rule as it happens (`farewell.0b`); held silences (`1b`, `2b`); the dance promised (`5b`, `5c`); after the bell (`bell.1b`) |
+| 118 | A4-6b Three seats, A4-6c The Return | Why Alakazam is back; whose the third place is; a hundred days; the hill, wordless (`return.seen.1`, `.2`); the dance kept (`dance.1`, `.3`) |
+| 119 to 122 | A4-7a to A4-7d | Nib's name (`names.open.2`, `.4b`), Chime free (`post.open.2`), Evensong without its years and the dance (`evensong.open.2`, `lane.1b`, `.1c`, `step.9`), the cracked bell (`well.open.2`) |
+
+**The walk's roadside** (owner R8, left over from #1960): on the fallback
+square Magnemite stood 14.5 px from Jirachi's stone. `act4WalkRoadside` now
+judges each speaker's spot where the ground puts it (`StageGround.nearest`),
+and when neither side of the road settles clear, slides the stop along the
+road (an eighth of the gap at a time, at most half of it) to the nearest
+clear place. The known-gap case in `act4-walk-cutscene.spec.ts` is a plain
+`it` again.
+
+**Not in this pass.** `b-structure` (the act's last required dungeons) and
+`b-devline` (two points that read alike) have not landed in this checkout,
+so nothing here builds on them; when they land, a door this act names in
+its lines (Apple Woods first, the three Paths, Uproar Forest, the Chasm) is
+the one to check against.

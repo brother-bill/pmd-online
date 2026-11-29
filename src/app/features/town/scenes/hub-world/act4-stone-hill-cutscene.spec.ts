@@ -170,7 +170,7 @@ describe('A4-0a "Two seats", staged', () => {
 
     it('says every line of the table in order (no text changes)', async () => {
         const run = await recordedRun(LIVE, twoSeats);
-        expect(run.said).toEqual([...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.road)]);
+        expect(run.said).toEqual([...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.plain), ...keys(L.road)]);
     });
 
     it('declares what each species plays, before the first spawn', async () => {
@@ -224,14 +224,18 @@ describe('A4-0a "Two seats", staged', () => {
         expect(run.facingAtLine.get(L.starly[0].key)?.get('Starly')).toBe('down');
     });
 
-    it('passes the map from Tyranitar to the Partner with a sparkle, and puts a "…" over the Partner at the margin note', async () => {
+    it('passes the map from Tyranitar to the Partner with a sparkle, puts a "…" over the Partner at the margin note, and one over Tyranitar for his wordless line', async () => {
         const run = await recordedRun(LIVE, twoSeats);
         const handover = L.map.at(-1)!.key;
         expect(run.directorCalls.filter(call => call.kind === 'sparkle')).toEqual([
             { kind: 'sparkle', species: 'Tyranitar', line: handover },
             { kind: 'sparkle', species: 'Eevee', line: handover },
         ]);
-        expect(run.directorCalls.filter(call => call.kind === 'emote')).toEqual([{ kind: 'emote', species: 'Eevee', glyph: '…', line: 'story.act4.two-seats.10' }]);
+        expect(run.directorCalls.filter(call => call.kind === 'emote')).toEqual([
+            { kind: 'emote', species: 'Eevee', glyph: '…', line: 'story.act4.two-seats.10' },
+            // R30: "…" with nothing to say, the spoon in his claw.
+            { kind: 'emote', species: 'Tyranitar', glyph: '…', line: 'story.act4.two-seats.plain.1' },
+        ]);
     });
 
     it('holds the camera on the stone, then the gate for the road', async () => {
@@ -239,7 +243,7 @@ describe('A4-0a "Two seats", staged', () => {
             const run = await recordedRun(LIVE, twoSeats, { reducedMotion });
             const kind = reducedMotion ? 'cut' : 'pan';
             const stone = LIVE.layout.jirachiStone;
-            for (const key of [...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin)]) {
+            for (const key of [...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.plain)]) {
                 expect(run.lookAtLine.get(key), key).toEqual({ kind, at: offset(stone, TWO_SEATS_MARKS.camera) });
             }
             expect(run.lookAtLine.get(L.road[0].key)).toEqual({ kind, at: LIVE.layout.stageGate });
@@ -305,7 +309,7 @@ describe('A4-1c "Hold it for me", staged', () => {
 
     it('says every line of the table in order (no text changes)', async () => {
         const run = await recordedRun(LIVE, holdIt);
-        expect(run.said).toEqual([...keys(L.open), ...keys(L.talk)]);
+        expect(run.said).toEqual([...keys(L.open), ...keys(L.remind), ...keys(L.talk)]);
         expect(keys(L.talk)).toContain(ask);
     });
 
@@ -338,7 +342,7 @@ describe('A4-1c "Hold it for me", staged', () => {
     it('turns the Partner to the hero on the ask, and ends on a ♪ over them', async () => {
         const run = await recordedRun(LIVE, holdIt);
         const before = keys(L.talk).slice(0, keys(L.talk).indexOf(ask));
-        for (const key of [...keys(L.open), ...before]) expect(run.facingAtLine.get(key)?.get('Eevee'), key).toBe('up');
+        for (const key of [...keys(L.open), ...keys(L.remind), ...before]) expect(run.facingAtLine.get(key)?.get('Eevee'), key).toBe('up');
         // The line's own onShow runs after the record of who faced where; the next line shows the turn.
         const after = keys(L.talk)[keys(L.talk).indexOf(ask) + 1];
         const hero = run.cast.find(entry => entry.species === 'Pikachu')!;

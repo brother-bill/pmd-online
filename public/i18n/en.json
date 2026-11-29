@@ -14356,10 +14356,21 @@
                 "10": "…He wrote it in the margin. He actually wrote it.",
                 "11": "Always does.",
                 "open": {
-                    "1": "Tyranitar is sitting on the crossroads stone where Jirachi slept, holding a spoon. He has been there all night."
+                    "1": "Tyranitar is sitting on the crossroads stone where Jirachi slept, holding a spoon. He has been there all night.",
+                    "2": "Up on Vast Ice Mountain, Alakazam went gray and was gone: Silenced, the way the lost places go. He left the team his map. Tyranitar kept his spoon."
                 },
                 "road": {
-                    "1": "On the Dungeon Gate, a dotted line in Alakazam's handwriting runs across the Hollow Crown to the edge of the world, with eight doors along it."
+                    "1": "On the Dungeon Gate, a dotted line in Alakazam's handwriting runs across the Hollow Crown to the edge of the world, with eight doors along it.",
+                    "2": "The first door on it is Apple Woods, past a farm village called Harrowfield."
+                },
+                "plain": {
+                    "0": "Tyranitar turns the spoon over in his claw, and says nothing for a long time.",
+                    "1": "…",
+                    "2": "Okay. I'm going to say it out loud, so it's real.",
+                    "3": "Everything the buyer took went somewhere. Evensong. Nib's name. Kyurem's song. And Alakazam.",
+                    "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
+                    "5": "Bring him back.",
+                    "6": "We will."
                 }
             },
             "harrowfield": {
@@ -14374,7 +14385,8 @@
                 "9": "…Still no. Nice try, though.",
                 "open": {
                     "1": "Harrowfield, a harvest village at the edge of Apple Woods. Wind in the barley, a cart, cows somewhere. By the road there is an old stone, and Miltank beside it with a carrot."
-                }
+                },
+                "2b": "A carrot for nobody, at the edge of Apple Woods. Alakazam's map marks a king in those woods. A king nobody remembers."
             },
             "hold-it": {
                 "1": "Here. Take it.",
@@ -14384,9 +14396,18 @@
                 "5": "Then I have a reason to come back.",
                 "6": "(a long beat) …That's not fair. That's such a good line. I'd decided to be sad.",
                 "7": "(putting the bell away) Okay. I'll hold it.",
-                "8": "I started counting again, by the way. Don't ask what from.",
+                "8": "I started counting again, by the way. Days. This time I know what I'm counting to.",
                 "open": {
-                    "1": "That night. Crickets. {{partner}} has the bell out, turning it over and over."
+                    "1": "That night. Crickets. {{partner}} has the bell out, turning it over and over.",
+                    "2": "It is the little bell from Evensong, the one thing {{partner}} kept from home. It has never rung."
+                },
+                "remind": {
+                    "1": "Calyrex said it out loud at dinner. So I'm going to say it out loud too. For practice.",
+                    "2": "When Pecharunt opens its hands, everything it took comes home. Evensong. Nib's name. Alakazam. And your memories, the ones you paid to cross.",
+                    "3": "Uxie's rule: the ties and the place go home together. Your memories are the ties. So when they come back, you go back with them. To your world. Not here.",
+                    "4": "…",
+                    "5": "Yeah.",
+                    "6": "Crickets. For a while, neither of you says anything."
                 }
             },
             "lastlight": {
@@ -14397,6 +14418,11 @@
                 "5": "You're nervous. It's fine. Everyone who reads this board is nervous.",
                 "6": "Three masked bullies hold the Paths. They take a toll. The toll is always something you'd miss.",
                 "7": "(feeling something from the hero) …You've been somewhere sad. Recently. Be careful on the Paths. They can smell it.",
+                "8": "The three answer to the one at the bottom of the Silent Chasm. Pecharunt. Your town calls it the buyer, I think.",
+                "9": "It fed them sweets, a long time ago. Mochi. Whoever eats its mochi is chained to it, and does what it wants.",
+                "10": "Chime belonged to the buyer too. Sableye said so. …Was it a mochi?",
+                "11": "Probably. It's always a mochi.",
+                "12": "Rock Path, Side Path, Forest Path: one of them on each, in any order. Get past all three, and the way to the Chasm opens up.",
                 "open": {
                     "1": "Lastlight, the Lampkeepers' farthest outpost: a single lamp on a post at the end of the road, unlit for years."
                 },
@@ -14407,6 +14433,7 @@
             "masks": {
                 "1": "They're not bullies. They're the bullied, in masks.",
                 "2": "(holding the three masks the team brought back) These aren't theirs. There's a forest past the last Path. Something lives there that everybody calls an ogre. I'd start there.",
+                "3": "Then that's next. Uproar Forest, to give the masks back to whoever they belong to. Then the Chasm.",
                 "open": {
                     "1": "Lastlight. The team lays three masks on Kirlia's board: stone-gray, blue and red."
                 }
@@ -14449,7 +14476,8 @@
                         "7": "You DID! Just now! With your feet!",
                         "8": "(no longer joking; every leaf on it still) …You did. Where did you learn it?",
                         "9": "I… don't know.",
-                        "10": "We do. A harvest king sees what a meal remembers. It is the one gift that did not leave us with our name."
+                        "10": "We do. A harvest king sees what a meal remembers. It is the one gift that did not leave us with our name.",
+                        "11": "You came up out of a well with no memories. The lake ones told you why: crossing between worlds costs the memories that tie you to the old one. But a meal remembers what a head forgets. Your feet kept one thing."
                     },
                     "show": "Would you like to see where it came from? You may say no. It will hurt either way. Later, or now.",
                     "show-opt": {
@@ -14498,13 +14526,17 @@
                     },
                     "rev": {
                         "1": "(a long rustle) …The lake one. The one with the shelves. It told you the rule? The ties and the place go home together.",
-                        "2": "When the chained one at the edge of the world opens its hands, everything it holds goes home. Your memories with them. And then…",
+                        "2": "The one your town calls the buyer has a name: Pecharunt. It sits at the bottom of the Silent Chasm, at the end of your map, and keeps everything it takes on chains.",
                         "3": "We would rather not finish that sentence at dinner.",
                         "4": "Then I'll finish it. Then you go home.",
                         "5": "(the bell in their paw) …I knew. Uxie said. I just didn't… I didn't KNOW.",
                         "6": "We are sorry. Remembering is what a harvest king has left to give. We hand it out with the pie.",
                         "7": "The steeds, for once, both lower their heads and say nothing.",
-                        "8": "The orchard goes down another thirty-nine floors. We planted them in a hurry, a long time ago. Come back and eat there, one day."
+                        "8": "The orchard goes down another thirty-nine floors. We planted them in a hurry, a long time ago. Come back and eat there, one day.",
+                        "2b": "When it opens its hands, everything it holds goes home. Your memories with them. And then…",
+                        "5b": "If we bring everyone back, you go back too. Back across the dark, to your world. To your kitchen. And you won't be here.",
+                        "5c": "…",
+                        "5d": "…"
                     },
                     "reward": "Calyrex wraps the rest of the pie in a leaf for the road. Something glints under it… (1,000 Poké)"
                 },
@@ -14651,7 +14683,10 @@
                     },
                     "pulled": "The chain pulls Okidogi away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
-                    "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up."
+                    "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up.",
+                    "after": {
+                        "1": "It wasn't guarding a road. It was guarding its friends, and the chain made it forget which. That's Pecharunt's mochi."
+                    }
                 },
                 "revisit": {
                     "intro": {
@@ -14721,7 +14756,10 @@
                     },
                     "pulled": "The chain pulls Munkidori away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
-                    "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up."
+                    "mask": "Where Munkidori stood, a blue mask lies on the path: the Wellspring Mask. The team picks it up.",
+                    "after": {
+                        "1": "\"It said it would remember us forever.\" That's Pecharunt. It keeps people by never letting them go."
+                    }
                 },
                 "revisit": {
                     "intro": {
@@ -14786,7 +14824,10 @@
                     },
                     "pulled": "The chain pulls Fezandipiti away up the path, toward the [key]Chasm[/key].",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
-                    "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up."
+                    "mask": "Where Fezandipiti stood, a red mask lies on the path: the Hearthflame Mask. The team picks it up.",
+                    "after": {
+                        "1": "Three friends, one bag of sweets, and every one of them sorry for the other two. The chain is the only mean thing here."
+                    }
                 },
                 "revisit": {
                     "intro": {
@@ -14852,7 +14893,8 @@
                         "9": "(the teal mask, a little crooked) There's a festival in your town? With lights? I've never been to a festival as a guest. Only as the ogre.",
                         "10": "Can I come?",
                         "11": "You can come.",
-                        "12": "GAPON!"
+                        "12": "GAPON!",
+                        "8b": "We will. The one holding their chains is Pecharunt, at the bottom of the Chasm. When it lets go, they're free."
                     },
                     "mercy": {
                         "kind": "You were kind to them. I can smell it on the masks.",
@@ -14915,7 +14957,8 @@
                     "outro": {
                         "0": "The shell cracks, and light spills out of it, warm and steady.",
                         "1": "Mm-hm. Good. Take it down with you.",
-                        "2": "Terapagos gives the team the Stellar Lamp. Down in the Chasm, the dark floors will be lit."
+                        "2": "Terapagos gives the team the Stellar Lamp. Down in the Chasm, the dark floors will be lit.",
+                        "3": "The Chasm goes dark near the bottom. With this, we'll see where we're going."
                     },
                     "reward": "Something glints in the crystal where the shell was… (1,000 Poké)"
                 },
@@ -15030,7 +15073,8 @@
                     "0": "Enamorus's ribbon is tied to {{partner}}'s lantern, loosely."
                 },
                 "hero": {
-                    "0": "Your lantern has no words on it: a small drawing of someone doing a little dance. {{partner}} sees it and says nothing."
+                    "0": "Your lantern has no words on it, only a small drawing of someone doing a little dance: the one you lost. {{partner}} sees it and says nothing.",
+                    "1": "…"
                 },
                 "ampharos": {
                     "1": "…I'll get there. Everyone. Like at the start."
@@ -15042,13 +15086,29 @@
                 "close": {
                     "0": "The lanterns go out on the water.",
                     "1": "Tomorrow, then.",
-                    "2": "Tomorrow."
+                    "2": "Tomorrow.",
+                    "3": "Tomorrow, the Silent Chasm."
+                },
+                "dance": {
+                    "0": "There is a stall of festival buns by the pier. {{partner}} buys two, hands you one, and watches your feet.",
+                    "1": "Go on. Eat. I want to see it.",
+                    "2": "You take a bite. It is very good. Your feet do the little dance before you can stop them.",
+                    "3": "There it is.",
+                    "4": "Calyrex said your feet remember someone your head can't. Somebody who did that dance whenever the food was good.",
+                    "5": "So I've been practicing. Watch.",
+                    "6": "{{partner}} bites the other bun and does the little dance. Badly. Very badly.",
+                    "7": "When you go home, somebody here still has to do it. Every good dinner. That's my job now.",
+                    "8": "…"
                 }
             },
             "walk": {
                 "open": {
                     "1": "The next morning. The whole town is in the square.",
-                    "2": "They walk you both across it to the Dungeon Gate, past the Old Well."
+                    "2": "They walk you both across it to the Dungeon Gate, past the Old Well.",
+                    "3": "Everybody came. They know where we're going.",
+                    "4": "The Silent Chasm, all the way down to Pecharunt. We bring back everything it took. And then you…",
+                    "5": "I know.",
+                    "6": "…Let's walk."
                 },
                 "whiscash": {
                     "1": "(touching the well's rim on the way past) For luck. Ho ho. It is now."
@@ -15112,7 +15172,8 @@
                     "0": "The mouth is lit by a line of the guild's lamps. Darkrai stands among them, uneasy.",
                     "1": "You were right. I'm glad I was not. Lamps. It's lamps now. They're so BRIGHT.",
                     "evensong": "Every lamp has a name on it. I asked them to light one for Evensong. (a hiss) …It's the brightest. Go and fetch it back up."
-                }
+                },
+                "down": "Forty floors down. Pecharunt is at the bottom, with everything it took. Let's go and get them."
             },
             "lost-and-found": {
                 "0": "The hoard's outer room: shelves like the Rascals' stash, with no labels at all.",
@@ -15122,7 +15183,9 @@
                 "4": "Why are you helping?",
                 "5": "I'm not. I'm counting. (a soft chime) …I'm helping a little.",
                 "6": "(turning to the empty hook) That hook is for your bell. I was going to hang it there myself. (a soft chime) …I'm sorry. I'll keep saying it until somebody counts it.",
-                "7": "(quietly) …That's one."
+                "7": "(quietly) …That's one.",
+                "8": "Kyurem's song. Alakazam's pen. Evensong's sign. Everything the buyer took ends up down here.",
+                "9": "Twenty more floors. It's at the bottom. It always is."
             },
             "pecharunt": {
                 "first": {
@@ -15139,7 +15202,9 @@
                         "9": "…",
                         "10": "I hear everything people forget. It's very noisy, being me.",
                         "11": "And YOU. The old clock offered you home! The whole town! And you shut the door! Who shuts the DOOR?",
-                        "12": "(The shell pops open again.) Chains rattle in the dark, and three friends are dragged up on them: Okidogi, Munkidori, Fezandipiti, bound again."
+                        "12": "(The shell pops open again.) Chains rattle in the dark, and three friends are dragged up on them: Okidogi, Munkidori, Fezandipiti, bound again.",
+                        "4b": "You're the buyer. You took Evensong. You took Nib's name. You took Alakazam.",
+                        "4c": "Took? I KEPT them. Somebody has to keep things. Ehehe~."
                     },
                     "refusal": {
                         "trade": "I'm not trading them. Not even for my town.",
@@ -15196,7 +15261,8 @@
                         "2": "Everything hanging in the hollow lifts, slowly, like the festival's lanterns on the water going the wrong way: up.",
                         "3": "A music box. A mountain's song. A spoon-shaped light. A little one's name. A front door with a blue step. Three friends, falling gently out of their chains and landing in a heap.",
                         "4": "…There you two are.",
-                        "5": "A Chimecho, dropping to the floor, free. A town."
+                        "5": "A Chimecho, dropping to the floor, free. A town.",
+                        "6": "Everything the buyer ever took is going home. Evensong, and its tower. Nib's name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes."
                     },
                     "trio": {
                         "0": "At the edge of the light, three small shapes: the lake trio.",
@@ -15206,7 +15272,8 @@
                         "4": "Hah. (says nothing else, and waits)"
                     },
                     "remember": {
-                        "1": "You remember. All of it. The kitchen. The cup. The little dance. Their name, which is yours to know."
+                        "1": "You remember. All of it. The kitchen. The cup. The little dance. Their name, which is yours to know.",
+                        "2": "…"
                     },
                     "mochi": {
                         "0": "Pecharunt, very small now, holds out one mochi in both hands."
@@ -15228,13 +15295,19 @@
                         "3": "(holding your paw, tight; then looking down at their own paws, holding on) …Look at me. Holding on. Like that.",
                         "4": "(opening their paw; putting the bell into yours) You said hold it for you. I held it. Now you hold it for me.",
                         "5": "Then I've got a reason for you to come back.",
-                        "lets-go": "You say it. {{partner}} lets go."
+                        "lets-go": "You say it. {{partner}} lets go.",
+                        "0b": "Uxie's rule. Your memories came home, so you go home with them: back across the dark, the way you came.",
+                        "1b": "…",
+                        "2b": "…",
+                        "5b": "And I'll keep your dance. Every good dinner. I promised.",
+                        "5c": "…"
                     },
                     "bell": {
                         "0": "The bell rings. For the first time. One clear ring, with everything else silent.",
                         "1": "You are gone, and the sound goes with you. {{partner}} is alone in the light of the opened Chasm, with Chime, the Loyal Three and a small Pecharunt at the edges.",
                         "2": "…It rang.",
-                        "3": "(a beat) Day one."
+                        "3": "(a beat) Day one.",
+                        "1b": "…"
                     },
                     "credits": {
                         "1": "The guild, some time later. {{partner}} is telling the new recruits a story.",
@@ -15309,20 +15382,25 @@
                 "5": "Leave it. Let the map\nbe wrong a while. Some lines are\nbetter left undrawn.",
                 "open": {
                     "1": "The hill above town, at dusk. Tyranitar is sitting on the grass with two empty places beside him. Starly is on his head.",
-                    "2": "Footsteps. Alakazam walks up the hill, sits down in the middle place, and floats a spoon out of somewhere."
+                    "2": "Footsteps. Alakazam walks up the hill, sits down in the middle place, and floats a spoon out of somewhere.",
+                    "3": "Alakazam is back. When Pecharunt let go, everything the Chasm kept came home, and he woke in the snow where he went gray.",
+                    "4": "Tyranitar looks at him for a long time.",
+                    "5": "…"
                 },
                 "pay": {
                     "1": "…At least, I suppose,\nthe paperwork survived. Hm.\nSomeone kept it paid.",
                     "2": "Yes."
                 },
                 "close": {
-                    "1": "The third place stays empty. Nobody moves into it."
+                    "1": "The third place stays empty. Nobody moves into it.",
+                    "2": "It is Charizard's. He left the team before the mountain, and it stays his."
                 }
             },
             "return": {
                 "open": {
                     "1": "The Old Well in the square, at dusk. No child this time.",
-                    "2": "Faint voices rise out of the well, many at once, every one telling the same story by a different fireside."
+                    "2": "Faint voices rise out of the well, many at once, every one telling the same story by a different fireside.",
+                    "3": "It has been a hundred days since the bell rang in the Chasm and you were gone. {{partner}} comes to the well every dusk anyway."
                 },
                 "voice": {
                     "1": "Ho ho. So there's this well, small one…",
@@ -15349,7 +15427,8 @@
                 "narration": {
                     "1": "One small wish brought you here.",
                     "2": "This time, nobody wished.",
-                    "3": "Everybody remembered."
+                    "3": "Everybody remembered.",
+                    "4": "A whole world's worth of remembering, calling you back across the dark."
                 },
                 "bell": {
                     "1": "A ring, from the hill path. At the well, {{partner}} turns round."
@@ -15364,8 +15443,13 @@
                     "count": "Day one hundred. I kept count. It's a round number. I'd have been annoyed if you'd come back on ninety-nine."
                 },
                 "dance": {
-                    "1": "(after a while) …You've got a dance, you know. I saw.",
-                    "2": "You do the little dance, sitting down. {{partner}} leans on you."
+                    "1": "(after a while) I kept your dance going, you know. Every good dinner. The whole guild thinks I've gone strange.",
+                    "2": "You do the little dance, sitting down. {{partner}} leans on you.",
+                    "3": "There. Now there are two of us again."
+                },
+                "seen": {
+                    "1": "…",
+                    "2": "…"
                 }
             },
             "names": {
@@ -15377,8 +15461,10 @@
                 "6": "Kekeke. We're calling you Nib.",
                 "7": "Sorry. Nib. Sorry. Nib.",
                 "open": {
-                    "1": "The guild hall. Ampharos has a list of every name that came home."
-                }
+                    "1": "The guild hall. Ampharos has a list of every name that came home.",
+                    "2": "The buyer took Nib's name in a graypatch, while Nib was guarding Team Rascal's stash. It came home with everything else."
+                },
+                "4b": "…"
             },
             "post": {
                 "1": "(a soft chime; then, surprised) …Oh. That one wasn't nerves. I don't think I've ever done one that wasn't nerves.",
@@ -15389,7 +15475,8 @@
                 "6": "Every one. I promised.",
                 "7": "(at its post) One, two, three, four. Good.",
                 "open": {
-                    "1": "Chime comes back across the square, slowly, holding a small bell of its own."
+                    "1": "Chime comes back across the square, slowly, holding a small bell of its own.",
+                    "2": "Chime belonged to the buyer for years. When Pecharunt opened its hands, Chime came free with everyone else."
                 },
                 "forgive": {
                     "1": "Somebody told me you didn't know what you were doing. I didn't believe them. I'm trying to.",
@@ -15417,11 +15504,14 @@
             },
             "evensong": {
                 "open": {
-                    "1": "{{partner}}'s town is on the map again. You walk in together at dusk."
+                    "1": "{{partner}}'s town is on the map again. You walk in together at dusk.",
+                    "2": "Evensong came back when Pecharunt let go: the lane, the bakery, the tower. The years it spent in the dark did not. Everyone here is old now, or gone."
                 },
                 "lane": {
                     "1": "The lane. The bakery: Slurpuff, very old, is opening it anyway.",
-                    "2": "Many of the houses are dark. Ampharos and the Lampkeepers are lighting a lamp for every name that is gone, door by door. That is what the guild was for, all along."
+                    "2": "Many of the houses are dark. Ampharos and the Lampkeepers are lighting a lamp for every name that is gone, door by door. That is what the guild was for, all along.",
+                    "1b": "{{partner}} takes the bun, bites, and does a little dance. Slurpuff stares.",
+                    "1c": "It's a long story. It's got a bell in it."
                 },
                 "slurpuff": {
                     "1": "You're hungry for a bun with the sugar on top. You always were."
@@ -15438,7 +15528,8 @@
                     "5": "Shh. I know. A big Keeper with a clock came by this morning. It said you shut a door. (beat) Good. I'd have hated you to miss all this.",
                     "6": "(seeing the bell in your paw) …That's my bell. The little one. I gave it you so you'd come home on time. Did it work?",
                     "7": "…Eventually.",
-                    "8": "Keep it. It rang for somebody. That's all a bell's for."
+                    "8": "Keep it. It rang for somebody. That's all a bell's for.",
+                    "9": "…"
                 },
                 "tower": {
                     "1": "Then the tower. Chime goes up into the empty Chimecho tower, for the first time in years, and sings the evening song from it. The whole town stops to listen."
@@ -15463,7 +15554,8 @@
             "well": {
                 "1": "Kshaaa… Ash can be carried. So can a bell, it seems. Good.",
                 "open": {
-                    "1": "Ho-Oh's cracked bell hangs at the Old Well."
+                    "1": "Ho-Oh's cracked bell hangs at the Old Well.",
+                    "2": "It is Ho-Oh's, from the tower that burned. {{partner}} hung it there the morning you went down the Chasm."
                 },
                 "close": {
                     "1": "The bell never rings."

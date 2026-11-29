@@ -53,12 +53,19 @@ export const CROSSING_REPLY_OPTIONS = ['asked', 'again', 'dance'] as const;
 const C = firstScene('calyrex');
 
 /** Calyrex, thinking out loud: Uxie's rule, made personal. Said after every reply. */
-const REVELATION: KeeperLine[] = [
+const REVELATION: KeeperBeat[] = [
     k(`${C}.rev.1`),
+    // R60: the buyer has a name, and a place at the end of the map.
     k(`${C}.rev.2`, 'Sad'),
+    k(`${C}.rev.2b`, 'Sad'),
     k(`${C}.rev.3`),
     partner(`${C}.rev.4`, 'Determined'),
     partner(`${C}.rev.5`, 'Sad'),
+    // R60: what the rule means for the two of them, said plainly; R30: then nothing, from either.
+    partner(`${C}.rev.5b`, 'Crying'),
+    hero(`${C}.rev.5c`, 'Teary-Eyed'),
+    partner(`${C}.rev.5d`, 'Crying'),
+    { pause: 2000 },
     k(`${C}.rev.6`, 'Sad'),
     narrator(`${C}.rev.7`),
     // The descent's "there is more" (doc 68 §3.9): 59F, the story walked 20.
@@ -125,6 +132,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         k(`${C}.meal.8`),
         hero(`${C}.meal.9`, 'Worried'),
         k(`${C}.meal.10`),
+        // R31: why the hero has no memories (Act 2's toll), and what the dance is.
+        k(`${C}.meal.11`),
         // "Show me.": the hero's choice to look, not a branch.
         { prompt: `${C}.show` },
         // The crossing (doc 13 §2's third twist), over black, second person.
@@ -149,7 +158,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         { pause: 4000 },
         { when: yveltal('admit'), lines: [partner(`${C}.after.admit`, 'Sad')] },
         { when: yveltal('deny'), lines: [partner(`${C}.after.deny`, 'Sad')] },
-        { when: yveltal('silent'), lines: [partner(`${C}.after.silent`, 'Sad')] },
+        // R30: the Partner's silence is a wordless beat, with its face.
+        { when: yveltal('silent'), lines: [partner(`${C}.after.silent`, 'Teary-Eyed')] },
         partner(`${C}.after.1`, 'Sad'),
         partner(`${C}.after.2`, 'Crying'),
     ],
@@ -253,7 +263,8 @@ function loyalOne(
         outroChoice: loyalMercy(who),
         reward: { money: 1000, key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.
-        after: [{ prop: LOYAL_MASK[who] }, narrator(`${base}.mask`)],
+        // R60: the Partner says what the snap showed, after the mask.
+        after: [{ prop: LOYAL_MASK[who] }, narrator(`${base}.mask`), partner(`${base}.after.1`, 'Sad')],
     };
 }
 
@@ -348,6 +359,8 @@ export const OGERPON_FIRST: KeeperSceneSpec = {
         k(`${OG}.outro.6`, 'Sad'),
         k(`${OG}.outro.7`, 'Worried'),
         k(`${OG}.outro.8`, 'Determined'),
+        // R60: who holds the chains, and that opening its hands frees them.
+        partner(`${OG}.outro.8b`, 'Determined'),
         {
             // `loyal-mercy`, read: all three kind, or any silent.
             when: LOYAL_MERCY_ALL_KIND,
@@ -374,7 +387,14 @@ export const TERAPAGOS_FIRST: KeeperSceneSpec = {
     intro: [k(`${TE}.intro.1`), k(`${TE}.intro.2`), k(`${TE}.intro.3`)],
     challenge: [k(`${TE}.challenge.1`)],
     // The Stellar Lamp over the hero's head as it is given (art pass 2).
-    outro: [narrator(`${TE}.outro.0`), k(`${TE}.outro.1`), { prop: 'stellarLamp', at: 'hero' }, narrator(`${TE}.outro.2`)],
+    outro: [
+        narrator(`${TE}.outro.0`),
+        k(`${TE}.outro.1`),
+        { prop: 'stellarLamp', at: 'hero' },
+        narrator(`${TE}.outro.2`),
+        // R60: what the lamp is for.
+        partner(`${TE}.outro.3`, 'Happy'),
+    ],
     reward: { money: 1000, key: `${TE}.reward` },
 };
 
@@ -469,11 +489,15 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         k(`${P}.intro.2`, 'Inspired'),
         partner(`${P}.intro.3`, 'Determined'),
         k(`${P}.intro.4`, 'Happy'),
+        // R60: the buyer, named to its face, and what it took.
+        partner(`${P}.intro.4b`, 'Angry'),
+        k(`${P}.intro.4c`, 'Joyous'),
         k(`${P}.intro.5`),
         hero(`${P}.intro.6`),
         k(`${P}.intro.7`, 'Angry'),
         k(`${P}.intro.8`, 'Joyous'),
-        hero(`${P}.intro.9`),
+        // R30: the hero, hearing about the dancing one, with nothing to say.
+        hero(`${P}.intro.9`, 'Teary-Eyed'),
         k(`${P}.intro.10`),
         k(`${P}.intro.11`, 'Angry'),
         // The Partner answers with their own words from the tower (`refusal`).
@@ -526,6 +550,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
         narrator(`${P}.unbind.5`),
+        // R60: what going home means, by name, and Alakazam waking.
+        narrator(`${P}.unbind.6`),
         // The lake trio, at the edge of the light: Uxie remembers three.
         narrator(`${P}.trio.0`),
         { enter: 'uxie' },
@@ -539,6 +565,9 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { black: true },
         narrator(`${P}.remember.1`),
         { black: false },
+        // R30: the grief, with nothing to say.
+        hero(`${P}.remember.2`, 'Crying'),
+        { pause: 1500 },
         narrator(`${P}.mochi.0`),
         // "Keep it.": the one option, written by the pen.
         { prompt: `${P}.keep-ask` },
@@ -549,11 +578,21 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // ── The farewell (A4-5d): no jokes ──
         { music: null },
         narrator(`${P}.farewell.0`),
+        // R60: why the hero is going, in Uxie's words.
+        narrator(`${P}.farewell.0b`),
         partner(`${P}.farewell.1`, 'Worried'),
+        // R30: slower; a '…' each, and the held silences between.
+        hero(`${P}.farewell.1b`, 'Teary-Eyed'),
+        { pause: 1500 },
         partner(`${P}.farewell.2`, 'Crying'),
+        partner(`${P}.farewell.2b`, 'Crying'),
+        { pause: 1500 },
         partner(`${P}.farewell.3`, 'Sad'),
         partner(`${P}.farewell.4`, 'Teary-Eyed'),
         partner(`${P}.farewell.5`, 'Teary-Eyed'),
+        // R61: the dance the Partner promised at the festival (A4-4a).
+        partner(`${P}.farewell.5b`, 'Crying'),
+        hero(`${P}.farewell.5c`, 'Crying'),
     ],
     // Vow 3, then the room goes white (the engine's fade): the hero, going.
     outroChoice: THIRD_VOW,
@@ -564,6 +603,9 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { pause: 1500 },
         narrator(`${P}.bell.0`),
         narrator(`${P}.bell.1`),
+        // R30: alone, with nothing to say yet.
+        partner(`${P}.bell.1b`, 'Crying'),
+        { pause: 1500 },
         partner(`${P}.bell.2`, 'Teary-Eyed'),
         partner(`${P}.bell.3`, 'Sad'),
         // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
@@ -637,6 +679,8 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
                 narrator('story.act4.mouth.concede.2'),
                 { emote: 'keeper', glyph: '…' },
                 k('story.act4.mouth.concede.3', 'Worried'),
+                // R60: how far down, and who is there.
+                partner('story.act4.mouth.down', 'Determined'),
             ],
             otherwise: [
                 narrator('story.act4.mouth.condemn.0'),
@@ -645,6 +689,7 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
                 k('story.act4.mouth.condemn.1', 'Worried'),
                 k('story.act4.mouth.condemn.evensong'),
                 { emote: 'partner', glyph: '…' },
+                partner('story.act4.mouth.down', 'Determined'),
             ],
         },
     ],
@@ -682,6 +727,9 @@ export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
         k('story.act4.lost-and-found.6', 'Sad'),
         { emote: 'partner', glyph: '…' },
         partner('story.act4.lost-and-found.7', 'Sad'),
+        // R31: what is on the shelves, by name, and where the rest is.
+        partner('story.act4.lost-and-found.8', 'Teary-Eyed'),
+        k('story.act4.lost-and-found.9', 'Sad'),
     ],
     challenge: [],
     outro: [],
