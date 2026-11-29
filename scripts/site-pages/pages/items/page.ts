@@ -1,0 +1,260 @@
+/**
+ * `/wiki/items/<category>/` (#5123): one page per item category of
+ * `ITEM_REGISTRY`, under the `items` wiki section's page (`/wiki/items/`,
+ * written by `pages/wiki-sections/`). Furniture is left out: its pages
+ * belong to the home wiki (`wiki-home`).
+ *
+ * Each item is one table row, anchored by its id (`/wiki/items/seed/#warp_seed`):
+ * - its icon, the first link of `itemIconChain` on the asset CDN. A static
+ *   page runs no script, so it cannot walk the chain on a 404 the way
+ *   `ItemIconComponent` does; the first link is the best picture there is.
+ *   A `strip` icon (one row of square frames) is cropped to frame 0 with
+ *   `object-fit` and `object-position` in a square box;
+ * - its name and what it does, `describeItem` word for word;
+ * - who can trade it: a party trade by `TRADE_CATEGORY_RULES` (through
+ *   `isTradeable`, which also refuses Poké), and Pelipper's Trade Post by
+ *   `isVaultEligible`, the Post's own rule. They are two different rules,
+ *   and the wiki's "Trading & the Trade Post" section explains both;
+ * - how it compares with Explorers of Sky, from the wiki's `EXPLORERS_SAME`
+ *   and `EXPLORERS_DIFFERENT`, shown as they are.
+ */
+import { isVaultEligible } from '@singularity/pmd-contracts';
+
+import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { describeItem, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
+import { itemIconChain, type ItemIcon } from '../../../../src/app/shared/lib/items/item-icon.ts';
+import { isTradeable, TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
+import { environment } from '../../../../src/environments/environment.prod.ts';
+import { itemListNode } from '../../core/head.ts';
+import { html, type Html } from '../../core/html.ts';
+import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
+
+/** The `items` wiki section's page, which these pages sit under. */
+export const PARENT_PATH = '/wiki/items/';
+
+/** The categories with a page here. Furniture's are the home wiki's. */
+export type PageCategory = Exclude<ItemCategoryId, 'furniture'>;
+
+/** The asset CDN the production build reads (`environment.prod.ts`), no trailing slash. */
+export const ASSET_BASE = environment.assetBaseUrl.replace(/\/+$/, '');
+
+/** The square an icon is drawn in, in CSS px. */
+export const ICON_SIZE = 32;
+
+interface CategoryCopy {
+    /** The page's h1, and its label on the contents page and in the category list. */
+    h1: string;
+    /** The `<title>`: 10–60 characters. */
+    title: string;
+    /** The meta description: 70–160 characters. */
+    description: string;
+    /** The lede under the h1. */
+    lede: string;
+}
+
+/**
+ * The words for each category's page, in reading order. A mapped `Record`,
+ * so a new `ItemCategoryId` does not compile until it has a page here (or
+ * is left out next to furniture on purpose).
+ */
+export const CATEGORY_PAGES: Readonly<Record<PageCategory, CategoryCopy>> = {
+    food: {
+        h1: 'Food items',
+        title: 'Food items | PMD Online wiki',
+        description: 'Every food item in PMD Online, the free Pokémon Mystery Dungeon fan game: apples, Gummis and more, and what each one does.',
+        lede: 'Food fills your Belly in a dungeon, and some of it does more: a Gummi raises IQ, and a few foods heal.',
+    },
+    berry: {
+        h1: 'Berries',
+        title: 'Berries | PMD Online wiki',
+        description: 'Every Berry in PMD Online, the free Pokémon Mystery Dungeon fan game, with what each one does when eaten or thrown.',
+        lede: 'Berries cure a status or restore HP or PP when eaten, and give their effect to whoever they hit when thrown.',
+    },
+    drink: {
+        h1: 'Drinks',
+        title: 'Drinks | PMD Online wiki',
+        description: 'Every drink in PMD Online, the free Pokémon Mystery Dungeon fan game: Elixirs, stat drinks and what each one does.',
+        lede: 'Drinks restore PP or Belly, raise stats for the rest of the floor, or raise one stat for good.',
+    },
+    seed: {
+        h1: 'Seeds',
+        title: 'Seeds | PMD Online wiki',
+        description: 'Every seed in PMD Online, the free Pokémon Mystery Dungeon fan game, what it does eaten or thrown, and how it compares.',
+        lede: 'Seeds are eaten for their effect, and many of them can be thrown to give it to a foe instead.',
+    },
+    orb: {
+        h1: 'Wonder Orbs',
+        title: 'Wonder Orbs | PMD Online wiki',
+        description: 'Every Wonder Orb in PMD Online, the free Pokémon Mystery Dungeon fan game, what it does on a floor and how it compares.',
+        lede: 'An Orb is used up at once, and works on the whole team, every foe in the room or the whole floor.',
+    },
+    held: {
+        h1: 'Held items',
+        title: 'Held items | PMD Online wiki',
+        description: 'Every held item in PMD Online, the Pokémon Mystery Dungeon fan game: bands, scarves, specs, Mega Stones and evolution items.',
+        lede: 'A team member holds one item at a time for its bonus. Mega Stones and evolution items are held items too.',
+    },
+    throwable: {
+        h1: 'Throwing items',
+        title: 'Throwing items | PMD Online wiki',
+        description: 'Every throwing item in PMD Online, the free Pokémon Mystery Dungeon fan game: spikes, rocks, their damage and range.',
+        lede: 'Throwing items are ammunition, thrown at a foe in a straight line or lobbed in an arc over walls. Poké, the money you pick up, is filed here too.',
+    },
+    tm: {
+        h1: 'TMs',
+        title: 'TMs | PMD Online wiki',
+        description: 'Every TM in PMD Online, the free Pokémon Mystery Dungeon fan game, and the move each one teaches a member of your team.',
+        lede: 'A TM teaches its move to a team member, once.',
+    },
+    key: {
+        h1: 'Keys and the Link Box',
+        title: 'Keys and the Link Box | PMD Online wiki',
+        description: 'The Key and the Link Box in PMD Online, the free Pokémon Mystery Dungeon fan game: a sealed staircase and two linked moves.',
+        lede: 'A Key opens a sealed staircase, and a Link Box links two of a team member’s moves together.',
+    },
+    box: {
+        h1: 'Deposit boxes',
+        title: 'Deposit boxes | PMD Online wiki',
+        description: 'Every deposit box in PMD Online, the free Pokémon Mystery Dungeon fan game, found in dungeons and opened back in town.',
+        lede: 'A deposit box is carried out of a dungeon and opened by Xatu at the guild. It is never used from the bag.',
+    },
+    material: {
+        h1: 'Crafting materials',
+        title: 'Crafting materials | PMD Online wiki',
+        description: 'Every crafting material in PMD Online, the free Pokémon Mystery Dungeon fan game, spent at a crafting station to make things.',
+        lede: 'Materials are gathered, bought or crafted, and most are spent at a crafting station.',
+    },
+    tool: {
+        h1: 'Tools',
+        title: 'Tools | PMD Online wiki',
+        description: 'Every tool in PMD Online, the free Pokémon Mystery Dungeon fan game: the watering cans and the tools a recipe needs.',
+        lede: 'A tool is kept, never used up: it lets you tend your garden, or make a recipe that names it.',
+    },
+};
+
+/** The categories with a page, in reading order. */
+export const PAGE_CATEGORIES = Object.keys(CATEGORY_PAGES) as PageCategory[];
+
+/** The site path of a category's page. */
+export function categoryPath(category: PageCategory): SitePath {
+    return `${PARENT_PATH}${category}/`;
+}
+
+/** A category's items, by name. */
+export function categoryItems(category: PageCategory): ItemDef[] {
+    return Object.values(ITEM_REGISTRY)
+        .filter(item => item.category === category)
+        .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
+}
+
+/** The icon a row shows: the chain's first link, or none. */
+export function rowIcon(itemId: string): ItemIcon | undefined {
+    return itemIconChain(itemId)[0];
+}
+
+/** An icon's absolute URL on the CDN. */
+export function iconUrl(icon: Pick<ItemIcon, 'path'>): string {
+    return `${ASSET_BASE}/${icon.path.replace(/^\/+/, '')}`;
+}
+
+/**
+ * The icon's `<img>`. The box is square, so a strip (square frames side by
+ * side) scaled to `cover` fills it with its height and spills sideways, and
+ * `object-position: left` keeps frame 0 in view. A still icon is `contain`ed.
+ * The stylesheet's `height: auto` would size the box off the PNG instead, so
+ * the size is set on the element as well.
+ */
+export function renderIcon(icon: ItemIcon, alt: string): Html {
+    const fit = icon.strip ? 'object-fit: cover; object-position: left center' : 'object-fit: contain';
+    return html`<img src="${iconUrl(icon)}" alt="${alt}" width="${ICON_SIZE}" height="${ICON_SIZE}" loading="lazy" style="width: ${ICON_SIZE}px; height: ${ICON_SIZE}px; ${fit}">`;
+}
+
+/** The trade cell's words. */
+export function tradeText(itemId: string): string {
+    const party = isTradeable(itemId) ? 'Yes' : 'No';
+    const post = isVaultEligible(itemId) ? 'Yes' : 'No';
+    return `In a party: ${party}. At the Trade Post: ${post}.`;
+}
+
+/** The words for a category's party trade rule. */
+export function categoryTradeSentence(category: PageCategory): string {
+    return TRADE_CATEGORY_RULES[category] === 'yes'
+        ? 'You can hand these to a friend in your party.'
+        : 'You cannot hand these to a friend in your party.';
+}
+
+/** What a row says when an item has not been checked against Explorers of Sky. */
+export const NOT_COMPARED = 'Not compared yet.';
+/** What a row says before the Bulbapedia link of an item that works as in Explorers of Sky. */
+export const SAME_AS_EXPLORERS = 'Same as in Explorers of Sky.';
+
+/** The Explorers of Sky cell. */
+export function explorersCell(itemId: string): Html {
+    const group = EXPLORERS_SAME[itemId];
+    if (group) {
+        const page = EXPLORERS_ITEM_PAGES[group];
+        return html`${SAME_AS_EXPLORERS} <a href="${page.href}" rel="noopener">${page.label}</a>`;
+    }
+    return html`${EXPLORERS_DIFFERENT[itemId] ?? NOT_COMPARED}`;
+}
+
+function row(item: ItemDef): Html {
+    const icon = rowIcon(item.id);
+    return html`<tr id="${item.id}">
+<td>${icon && renderIcon(icon, `${item.name} icon`)}</td>
+<th scope="row">${item.name}</th>
+<td>${describeItem(item.id)}</td>
+<td>${tradeText(item.id)}</td>
+<td>${explorersCell(item.id)}</td>
+</tr>
+`;
+}
+
+function categoryNav(current: PageCategory, site: SiteContext): Html {
+    return html`<nav aria-label="Item categories">
+<h2 id="item-categories">Other item categories</h2>
+<ul>
+${PAGE_CATEGORIES.filter(category => category !== current).map(
+    category => html`<li>${site.link(categoryPath(category), CATEGORY_PAGES[category].h1)}</li>
+`,
+)}</ul>
+</nav>
+`;
+}
+
+function body(category: PageCategory, site: SiteContext): Html {
+    const copy = CATEGORY_PAGES[category];
+    const items = categoryItems(category);
+    const count = items.length === 1 ? 'There is 1 item in this category.' : `There are ${items.length} items in this category.`;
+    return html`<p class="site-lede">${copy.lede}</p>
+<p>${count} ${categoryTradeSentence(category)} The Trade Post deals only in the goods it holds for you, so it has a rule of its own. Every item and its effect is in ${site.link(PARENT_PATH, 'Items & effects')}.</p>
+<table>
+<caption>${copy.h1} in PMD Online</caption>
+<thead><tr><th scope="col">Icon</th><th scope="col">Item</th><th scope="col">What it does</th><th scope="col">Trade</th><th scope="col">Compared with Explorers of Sky</th></tr></thead>
+<tbody>
+${items.map(row)}</tbody>
+</table>
+${categoryNav(category, site)}`;
+}
+
+export function pages(): SitePage[] {
+    return PAGE_CATEGORIES.map((category, index) => {
+        const copy = CATEGORY_PAGES[category];
+        const path = categoryPath(category);
+        return {
+            path,
+            title: copy.title,
+            description: copy.description,
+            h1: copy.h1,
+            parent: PARENT_PATH,
+            hub: { label: copy.h1, order: index },
+            body: site => body(category, site),
+            jsonLd: site => [
+                itemListNode(
+                    `${copy.h1} in PMD Online`,
+                    categoryItems(category).map(item => ({ name: item.name, url: `${site.url(path)}#${item.id}`, description: describeItem(item.id) })),
+                ),
+            ],
+        };
+    });
+}

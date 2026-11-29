@@ -13666,6 +13666,10 @@
                     "outro": {
                         "1": "The sky through the hole was different again last night. Still not mine. I'll keep looking."
                     }
+                },
+                "forme": {
+                    "attack": "(the hum drops an octave) Defense: measured. Now I would like to measure you from the other… I changed my mind. Attack Forme. Please hold still.",
+                    "speed": "(the hum goes thin and quick) Too much push, not enough data. One more… Speed. I changed my mind again. Try to keep up; I'm told that's polite here."
                 }
             }
         },
@@ -16461,7 +16465,8 @@
             },
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
-                "called-help": "{{name}} called for help!"
+                "called-help": "{{name}} called for help!",
+                "forme-change": "{{name}} stood back up in a new Forme!"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",

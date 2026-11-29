@@ -3,7 +3,7 @@ import { NEVER } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SLOT_POINTER_KEY, unfreezeSaveSlotForTests } from '../save-slots/save-slot-pointer';
@@ -11,6 +11,9 @@ import { SyncService } from './sync.service';
 import { LAST_SYNCED_KEY } from './last-synced';
 import { answerPmdApiAsSent, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * Save slots, as the sync sees them (owner 2026-11-03). Slot 1 talks to
@@ -84,9 +87,9 @@ describe('SyncService save slots', () => {
                         getMissions: () => Promise.resolve(state.missions),
                         getSyncExtra: () => Promise.resolve(undefined),
                         isFreshInstall: () => Promise.resolve(fresh),
-                        importBlob: (next: PmdSaveBlob) => {
+                        importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);
-                            return Promise.resolve();
+                            return Promise.resolve(NOTHING_KEPT);
                         },
                     },
                 },
