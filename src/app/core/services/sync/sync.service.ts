@@ -39,7 +39,8 @@ import {
     type PendingRestore,
 } from './save-owner';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
-import { sameSaveContent, saveContentHash } from './save-content';
+import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
+import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { isAccountMismatch, isOtherAccount } from './save-account';
@@ -1185,10 +1186,41 @@ export class SyncService {
                 this.rememberSynced(serverBlob.savedAt, local, userId);
                 return { action: 'in-sync', done: true };
             }
+            // Apart only in play time, which is merged and never chosen
+            // between (#5150): there is nothing to ask either.
+            if (sameSaveIgnoringPlaytime(local, serverBlob)) {
+                return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
+            }
             this._conflict.set({ server: serverBlob, local });
             return { action: 'offer-restore', done: false, serverBlob };
         }
         return { action: 'offline', done: true };
+    }
+
+    /**
+     * The local save and `server` are one save apart from play time
+     * (`sameSaveIgnoringPlaytime`). The local save is this account's or
+     * nobody's yet (another account's, or a pending restore, was settled by
+     * the owner checks above), and both copies' play really happened, so
+     * the server's entries are merged into the local record
+     * (`mergePlaytime`) and the result is handled as the in-sync branch
+     * handles a save played since: nothing to send when the local record now
+     * holds no more than the server's, a push of the union otherwise.
+     */
+    private async mergePlaytimeDuringResolve(
+        server: PmdSaveBlob,
+        userId: number | null,
+        session: number,
+    ): Promise<SyncOutcome | null> {
+        const serverPlaytime = blobPlaytime(server);
+        await this.save.mergeTownPlaytime(serverPlaytime);
+        if (session !== this.session) return null;
+        const merged = await this.buildSaveBlob();
+        if (samePlaytime(blobPlaytime(merged), serverPlaytime)) {
+            this.rememberSynced(server.savedAt, merged, userId);
+            return { action: 'in-sync', done: true };
+        }
+        return this.pushDuringResolve(session);
     }
 
     /**
@@ -1418,12 +1450,23 @@ export class SyncService {
      * not a snapshot of it from a minute ago.
      */
     async keepLocalSave(): Promise<boolean> {
-        if (!this._conflict()) return false;
+        const pending = this._conflict();
+        if (!pending) return false;
         this._conflict.set(null);
         try {
             // The player chose this save for the account signed in: it is
             // that account's from here, whoever it belonged to before.
             this.claimOwnership();
+            // The cloud copy being forked away from is this account's, and
+            // its play time was really played (#5150): the fork carries its
+            // entries rather than drop them. Best-effort — a failed merge
+            // must not cost the player the save they chose.
+            const serverPlaytime = blobPlaytime(pending.server);
+            if (Object.keys(serverPlaytime.devices).length > 0) {
+                await this.save
+                    .mergeTownPlaytime(serverPlaytime)
+                    .catch(this.crashReports.reportRejection('sync/keep-local-playtime'));
+            }
             // The fork's own `savedAt` is what the server will hold from here,
             // and `putSnapshot` records it — so the next boot recognises this
             // device's save instead of offering the same fork again.
@@ -1475,11 +1518,16 @@ export class SyncService {
      * survives another device's newer snapshot. Another account's save, or
      * a guest's, is replaced whole. When the merge kept a recipe the cloud
      * did not have, a checkpoint push is queued so the cloud gets the union.
+     *
+     * Play time (#5150) is merged under the same condition (`mergePlaytime`,
+     * per device the larger count), so an older snapshot never lowers what
+     * this device counted; a merge that raised the restored record queues a
+     * push the same way.
      */
     async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
         const sameAccount = userId !== null && !readPendingRestore() && this.localOwner() === userId;
         if (userId !== null) this.beginRestore(userId);
-        const recipesKept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount });
+        const kept = await this.save.importBlob(blob, { keepKnownRecipes: sameAccount, keepPlaytime: sameAccount });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
         // rather than the blob as it arrived: `importBlob` normalises a few
@@ -1491,7 +1539,7 @@ export class SyncService {
         this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId);
         // The stamp just written describes the merged save, so nothing else
         // would see it differs from the cloud's until the next change.
-        if (recipesKept > 0) this.markDirty();
+        if (kept.recipesKept > 0 || kept.playtimeRaised) this.markDirty();
     }
 
     /** The local save as a blob, or `fallback` if it cannot be assembled. */

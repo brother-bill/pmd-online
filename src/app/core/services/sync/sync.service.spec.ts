@@ -4,7 +4,7 @@ import { NEVER } from 'rxjs';
 import { SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SyncService } from './sync.service';
 import { ReconcileLease } from './reconcile-lease';
@@ -26,6 +26,9 @@ import {
     type PmdApiReply,
 } from '../../../../testing/pmd-api-testing';
 import { sentJson } from '../../../../testing/fake-pmd-save';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * The reconciliation guard, on the path it is actually reached by (#458
@@ -142,10 +145,10 @@ function fakeSave() {
         isFreshInstall(): Promise<boolean> {
             return Promise.resolve(this.fresh);
         },
-        importBlob(blob: PmdSaveBlob): Promise<void> {
+        importBlob(blob: PmdSaveBlob): Promise<ImportBlobResult> {
             this.imported.push(blob);
             this.state = structuredClone(blob);
-            return Promise.resolve();
+            return Promise.resolve(NOTHING_KEPT);
         },
     };
 }

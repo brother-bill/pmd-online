@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { SAVE_ERRORS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
@@ -13,6 +13,9 @@ import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { answeredAccount, isAccountMismatch, isOtherAccount } from './save-account';
 import { SyncService } from './sync.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * Ticket #4061 (found reviewing #1399): a save request names its account.
@@ -92,8 +95,9 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
                         isFreshInstall: async () => false,
-                        importBlob: async (next: PmdSaveBlob) => {
+                        importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);
+                            return NOTHING_KEPT;
                         },
                     },
                 },

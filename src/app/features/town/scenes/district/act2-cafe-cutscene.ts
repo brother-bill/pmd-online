@@ -98,7 +98,7 @@ export interface Act2CafeContext {
     restoreCamera(): void;
 }
 
-/** What A2-2a adds: a stage to stand Latias and the party on. */
+/** What A2-2a and A3-3c add: a stage to stand their cast and the party on. */
 export interface CafeVisitorContext extends Act2CafeContext {
     stage: CutsceneStage;
     /** The walker hides while the party is staged as actors (the scene's runner shows it again). */

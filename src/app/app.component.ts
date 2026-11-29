@@ -1,5 +1,6 @@
 import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
+import { PlaytimeService } from './core/services/playtime/playtime.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
@@ -50,6 +51,9 @@ export class AppComponent {
         // build that can no longer be served (app-update.service.ts).
         inject(AppUpdateService).start();
         inject(InputDeviceService).start();
+        // Active play time (#5150): counted from the input above, written
+        // to the save at a low cadence (playtime.service.ts).
+        inject(PlaytimeService).start();
         // The language packs are initialised before bootstrap, by
         // provideGameLanguage (app.config.ts), so the first frame is
         // already in the player's language.

@@ -363,6 +363,22 @@ describe('PokemonLoaderService coats', () => {
         ).toBe(managers[1]);
     });
 
+    it('draws a form the manifest has, and the base art for one it lacks (a boss forme, owner R82)', async () => {
+        const manifest = charizard();
+        const base = manifest.variants['0000'];
+        manifest.variants['0002'] = { animations: base.animations, metadata: { id: '0002', name: 'Form_2', path: '0002' } } as typeof base;
+        const { scene, atlas } = makeFakeScene(manifest);
+        const formed = await service.loadPokemon(scene, '0006', 'Charizard', { form: '0002', animations: ['Idle'] });
+        expect(formed?.getCurrentVariantId()).toBe('0002');
+        expect(folders(atlas)).toEqual(new Set(['0002']));
+        // A form under its own cache key: the base coat is a second manager.
+        const plain = await service.loadPokemon(scene, '0006', 'Charizard', { animations: ['Idle'] });
+        expect(plain).not.toBe(formed);
+        expect(plain?.getCurrentVariantId()).toBe('0000');
+        const missing = await service.loadPokemon(scene, '0006', 'Charizard', { form: '0003', animations: ['Idle'] });
+        expect(missing?.getCurrentVariantId()).toBe('0000');
+    });
+
     it('a species with no shiny art loads the base coat, without an error', async () => {
         const { scene } = makeFakeScene(makeManifest(['Idle']));
         const manager = await service.loadPokemon(scene, '0352', 'Kecleon', { shiny: true });

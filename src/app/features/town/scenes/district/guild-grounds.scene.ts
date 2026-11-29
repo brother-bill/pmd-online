@@ -6,7 +6,7 @@ import {
     cafeVisitorAnimations,
     playCafeVisitor,
 } from './act2-cafe-cutscene';
-import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
+import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew, soulDewAnimations } from './act3-soul-dew-cutscene';
 import { LATIAS_HOME_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { ColosseumGateService } from '../../../colosseum/services/colosseum-gate.service';
 import { lightingAtTime, lightingPhaseAtTime } from '../../../../shared/lib/lighting/lighting-clock';
@@ -463,7 +463,7 @@ export class GuildGroundsScene extends DistrictScene {
         });
     }
 
-    /** A3-3c at Spinda's door (`act3-soul-dew-cutscene.ts`). */
+    /** A3-3c at Spinda's counter, both siblings on stage (`act3-soul-dew-cutscene.ts`). */
     private async playSoulDewBeat(due: DueStoryBeat): Promise<void> {
         const where = 'guild-grounds/soul-dew';
         const guard = this.cafeSceneGuard();
@@ -473,21 +473,28 @@ export class GuildGroundsScene extends DistrictScene {
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
             const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
             const latiasHome = home === 'stay' || home === 'come' ? home : null;
-            const told = await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], async () => {
-                await playSoulDew(
-                    {
-                        scene: this,
-                        director: this.sceneDirector!,
-                        script,
-                        speciesName: species => this.storyState.speciesName(species),
-                        say: guard.say,
-                        cafeAt: () => this.stationAt(CAFE_STATION),
-                        restoreCamera: () => this.restoreCameraFollow(),
-                    },
-                    { latiasHome },
-                );
-                return true;
-            });
+            const told = await this.runStoryScene(
+                script,
+                [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                async () => {
+                    await playSoulDew(
+                        {
+                            scene: this,
+                            director: this.sceneDirector!,
+                            stage: this.sceneStage!,
+                            script,
+                            speciesName: species => this.storyState.speciesName(species),
+                            say: guard.say,
+                            cafeAt: () => this.stationAt(CAFE_STATION),
+                            setPlayerVisible: visible => this.setPlayerVisible(visible),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        },
+                        { latiasHome },
+                    );
+                    return true;
+                },
+                soulDewAnimations(script),
+            );
             if (told !== true) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before the map was left');
             await this.recordStoryBeat(due, SOUL_DEW_BEAT);
