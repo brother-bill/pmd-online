@@ -56,6 +56,9 @@ export async function playArticunoIntro(ctx: ArticunoEncounterContext): Promise<
             articuno('story.act1.articuno.decline'),
             articuno('story.act1.articuno.grudge'),
             script.hero('story.act1.articuno.ask'),
+            // Why the mountains (owner playtest 2026-11-29): said while one
+            // is still ahead, so the route is a reason, not a list.
+            ...(!thunder || !blaze ? [articuno('story.act1.articuno.why')] : []),
             articuno(routeKey),
             articuno('story.act1.articuno.follow'),
         ]);

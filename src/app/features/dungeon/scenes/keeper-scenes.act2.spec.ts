@@ -76,14 +76,27 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
         const outs = [...HO_OH_FIRST.intro, ...HO_OH_FIRST.challenge].filter(entry => 'fire' in entry && entry.fire === 'out');
         expect(outs).toEqual([]);
         // Burning as the outro opens; out the moment the narrator says Ho-Oh lets it go, before "It is only ash now".
-        expect(HO_OH_FIRST.outro.slice(0, 4)).toEqual([
-            { fire: 'lit' },
-            { who: 'narrator', key: 'story.keeper.ho-oh.first.outro.1' },
-            { fire: 'out' },
-            { who: 'keeper', key: 'story.keeper.ho-oh.first.outro.2', emotion: 'Sad' },
-        ]);
+        const outro = HO_OH_FIRST.outro;
+        expect(outro[0]).toEqual({ fire: 'lit' });
+        const goesOut = outro.findIndex(entry => 'fire' in entry && entry.fire === 'out');
+        expect(outro[goesOut - 1]).toEqual({ who: 'narrator', key: 'story.keeper.ho-oh.first.outro.1' });
+        expect(outro[goesOut + 1]).toEqual({ who: 'keeper', key: 'story.keeper.ho-oh.first.outro.2', emotion: 'Sad' });
         // The off-story scene's partner says it too: "It's a fire. On a mountain."
         expect(HO_OH_WILD_FIRST.intro[0]).toEqual({ fire: 'lit' });
+    });
+
+    it("says why Ho-Oh lets its fire go out before it does, and what that means for the team after (owner playtest 2026-11-29)", () => {
+        const keys = HO_OH_FIRST.outro.flatMap(entry => ('key' in entry ? [entry.key] : []));
+        const at = (key: string) => keys.indexOf(`story.keeper.ho-oh.first.outro.${key}`);
+        // The decision, in order, all before the narrator's "it lets the fire go out".
+        const decision = ['decide.1', 'decide.2', 'decide.3', 'decide.4', 'decide.5'].map(at);
+        expect(decision.every(index => index >= 0)).toBe(true);
+        expect([...decision].sort((a, b) => a - b)).toEqual(decision);
+        expect(Math.max(...decision)).toBeLessThan(at('1'));
+        // What it means: said once the fire is out, before the bell is found in the ash.
+        expect(at('onward.1')).toBeGreaterThan(at('2'));
+        expect(at('onward.2')).toBeGreaterThan(at('onward.1'));
+        expect(at('onward.2')).toBeLessThan(at('3'));
     });
 
     it('plays each shore legendary\'s title-film set piece on its first word and its challenge, in every scene it has (owner R12)', () => {

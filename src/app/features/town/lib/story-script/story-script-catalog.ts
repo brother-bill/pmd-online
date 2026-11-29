@@ -1036,6 +1036,7 @@ const SQUARE: ScriptSection = {
 // ─── Act 1: the Keepers ───
 
 const ARTICUNO_ROUTES: ScriptEntry[] = [
+    when('while Mt. Thunder or Mt. Blaze is not cleared', [as('Articuno')('story.act1.articuno.why')]),
     when('if neither Mt. Thunder nor Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.both')]),
     when('if only Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.thunder')]),
     when('if only Mt. Thunder is cleared', [as('Articuno')('story.act1.articuno.route.blaze')]),
