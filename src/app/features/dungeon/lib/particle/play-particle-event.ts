@@ -116,7 +116,10 @@ export async function playParticleEvent(
                     targetY = posY + delta.y * tiles * tile;
                 }
                 await loader.playTo(scene, key, posX, posY, targetX, targetY, {
-                    dir,
+                    // A shot at a target with no facing of its own faces
+                    // the line it flies (the loader reads it off the two
+                    // points); it used to fly every sheet's DOWN row.
+                    dir: data.direction,
                     // The same speed the damage number's impactDelayMs
                     // assumes, so the number lands with the particle
                     speed: BALANCE.projectileSpeedPxPerSec,

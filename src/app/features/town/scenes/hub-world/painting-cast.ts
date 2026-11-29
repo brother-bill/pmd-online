@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { stageDirection, type CutsceneAnimationDecl, type CutsceneStage, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
-import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { addCrispText } from '../../../../shared/lib/canvas-text/canvas-text';
@@ -100,27 +99,7 @@ export function paintingRole(member: { species: string }, mark: PaintingMark, sc
     return { species: member.species, ...mark, ...(scale !== undefined ? { scale } : {}) };
 }
 
-/** Cues by line index within a block (`cueLines`). */
-export type LineCues = Readonly<Partial<Record<number, () => void>>>;
-
-/**
- * The same lines with a cue run as each listed one shows (`StoryLine.onShow`,
- * by index): a glyph, a turn, a walk set going. A cue never holds the box.
- */
-export function cueLines(lines: readonly StoryLine[], cues: LineCues): StoryLine[] {
-    return lines.map((line, i) => {
-        const cue = cues[i];
-        if (!cue) return line;
-        const before = line.onShow;
-        return {
-            ...line,
-            onShow: () => {
-                before?.();
-                cue();
-            },
-        };
-    });
-}
+export { cueLines, type LineCues } from './line-cues';
 
 export class PaintingCast<K extends string> {
     private readonly actors = new Map<K, StageActor>();

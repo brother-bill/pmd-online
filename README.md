@@ -1,5 +1,9 @@
 # PMD Online
 
+**Play it now, free, in your browser: [pmd-online.com](https://pmd-online.com/)**
+
+[How to play](https://pmd-online.com/guide/) · [Player wiki](https://pmd-online.com/wiki/) · [About](https://pmd-online.com/about/)
+
 Mystery Dungeon with your friends, in a browser tab.
 
 PMD Online is an **unofficial, free, non-commercial fan game** inspired by

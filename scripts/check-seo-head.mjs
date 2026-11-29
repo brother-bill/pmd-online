@@ -1,6 +1,7 @@
 // Holds a BUILT index.html to scripts/seo-head.mjs's rules: title and
 // description lengths, canonical, the Open Graph and Twitter cards, the one
-// JSON-LD block, one h1 and the static block inside app-root.
+// JSON-LD block, one h1, the static block before app-root, and data-nosnippet
+// on the splash and the slow-boot notice.
 //
 //   node scripts/check-seo-head.mjs                 # the production build
 //   node scripts/check-seo-head.mjs --dist <dir>    # another build (dist/apps/pmd-online-e2e, …)
@@ -46,7 +47,7 @@ export function main(argv, { out = process.stdout, err = process.stderr } = {}) 
         err.write(`[seo-head] ${index} fails ${problems.length} rule(s):\n${problems.map(p => `  - ${p}`).join('\n')}\n`);
         return 1;
     }
-    out.write(`[seo-head] ${index}: title, description, canonical, cards, JSON-LD, h1 and static block OK\n`);
+    out.write(`[seo-head] ${index}: title, description, canonical, cards, JSON-LD, h1, static block and boot overlays' data-nosnippet OK\n`);
     return 0;
 }
 

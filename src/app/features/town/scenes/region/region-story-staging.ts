@@ -11,6 +11,7 @@ import type { StoryScript } from '../../../story/lib/story-script';
 import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import { poiNpcPoint } from '../district/district-poi';
 import type { RegionMapDef } from './region-maps';
+import type { StoryMapStage } from '../../lib/story-map/story-map';
 
 /**
  * What a story scene told on a region map needs from it (`RegionScene`,
@@ -36,6 +37,13 @@ export interface RegionStoryContext {
     /** Stand the walker on a point, facing a way, without a walk. */
     standPlayer(at: StagePoint, facing: Direction8): void;
     restoreCamera(): void;
+    /**
+     * The map on screen (`story-map.ts`): a scene cues a view as a line comes
+     * up and takes it down a few lines on; the dialogue goes on over it. The
+     * story host takes it down when the scene ends. Absent (a spec's stand-in
+     * context), the scene plays without it.
+     */
+    map?: StoryMapStage;
 }
 
 /** A point moved by an offset. */

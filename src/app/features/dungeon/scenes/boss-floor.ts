@@ -8,6 +8,7 @@ import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossForm
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
 import type { FloorStage } from './floor-staging';
+import { STORY_GUESTS, isStoryGuestId } from './story-guests';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
@@ -16,7 +17,7 @@ import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config'
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import { pickRaidRecruit } from '../../../shared/config/raid-config';
@@ -26,7 +27,7 @@ import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialo
 import type { StoryTextData } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
-import { arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
+import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny } from '../lib/boss/boss-variant';
 import {
@@ -663,10 +664,11 @@ export class BossFloor {
         // Warm every cutscene stinger now — the arena build + walk-in give
         // the downloads a head start, so the guardian's "snap" cue lands on
         // the beat for first-time (cache-cold) players.
+        // A boss with its own arrival, fight or after-battle track warms those.
         this.host.musicService.preload([
-            BOSS_CUTSCENE_BGM.depths,
-            BOSS_CUTSCENE_BGM.fight,
-            BOSS_CUTSCENE_BGM.heartwarming,
+            bossIntroTrack(def.id) ?? BOSS_CUTSCENE_BGM.depths,
+            bossFightTrack(def.id) ?? BOSS_CUTSCENE_BGM.fight,
+            bossOutroTrack(def.id) ?? BOSS_CUTSCENE_BGM.heartwarming,
             BOSS_BATTLE_BGM,
         ]);
 
@@ -1276,7 +1278,27 @@ export class BossFloor {
             setChoice: (id, option) => recordChoices ? story.setChoice(id, option) : Promise.resolve(),
             hasBeat: beat => story.hasBeat(beat),
             getStoryFlag: flag => save.getStoryFlag(flag),
+            guestWithTeam: flag => this.storyGuestAlly(flag) !== null,
         };
+    }
+
+    /**
+     * The story guest that sets `flag` on joining (`story-guests.ts`), as the
+     * live ally standing on this floor with the team, or null: it is not this
+     * dungeon's guest, it never came, or it fainted on the way.
+     */
+    private storyGuestAlly(flag: string): EnemyEntity | null {
+        const dungeonId = this.host.run.dungeon()?.id;
+        const guest = STORY_GUESTS.find(candidate => candidate.flag === flag && candidate.dungeonId === dungeonId);
+        if (!guest) return null;
+        const ally = (this.host.entityGrid?.getAllAllies() ?? []).find(entity => entity.id === guest.id && entity.stats.hp > 0);
+        return (ally as EnemyEntity | undefined) ?? null;
+    }
+
+    /** The run's first ally that is not a story guest: the Partner a scene names (null with none on the floor). */
+    private partnerAlly(): EnemyEntity | null {
+        const ally = (this.host.entityGrid?.getAllAllies() ?? []).find(entity => !isStoryGuestId(entity.id));
+        return (ally as EnemyEntity | undefined) ?? null;
     }
 
     /** The encounter this boss floor plays (boss-encounters.config.ts). */
@@ -1448,7 +1470,12 @@ export class BossFloor {
             healGraypatch: ms => this.host.healGraypatch(ms),
             reducedMotion: () => this.host.uiSettings.reduceMotion(),
             partnerBody: () => (isActive() ? this.partnerCutsceneBody() : null),
+            guestBody: flag => {
+                const ally = isActive() ? this.storyGuestAlly(flag) : null;
+                return ally ? this.allyCutsceneBody(ally) : null;
+            },
             reframe: () => this.bossScene?.camera.refresh(),
+            cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
@@ -1460,15 +1487,21 @@ export class BossFloor {
     }
 
     /**
-     * The Partner as a Keeper scene directs it: the run's first ally (the
-     * party's slot 1, the story's Partner), walked straight to its tile with
+     * The Partner as a Keeper scene directs it: the run's first ally that is
+     * not a story guest (the party's slot 1, the story's Partner; a guest
+     * left standing when the Partner has fainted is still the guest), walked straight to its tile with
      * the entity grid kept in step, as the walk-in does
      * (`walkAlliesToFlank`). Null with no ally on the floor (a co-op run is
      * leader-only).
      */
     private partnerCutsceneBody(): CutsceneBody | null {
-        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
-        if (!ally || typeof ally.cinematicTarget !== 'function') return null;
+        const ally = this.partnerAlly();
+        return ally ? this.allyCutsceneBody(ally) : null;
+    }
+
+    /** A live ally as a Keeper scene directs it, walked with the entity grid kept in step; null for one with no cinematic body. */
+    private allyCutsceneBody(ally: EnemyEntity): CutsceneBody | null {
+        if (typeof ally.cinematicTarget !== 'function') return null;
         const moveOnGrid = (from: GridPosition) => this.host.entityGrid?.moveEntity(ally, from, { ...ally.position });
         return {
             target: () => ally.cinematicTarget(),
@@ -1612,6 +1645,7 @@ export class BossFloor {
             leader: zoom => this.host.leaderFollowCenter(zoom, false),
             refollow: () => this.host.followLeader(),
             stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
+            floor: () => this.bossSceneFloor(),
         });
         const talk = new TalkStaging({
             bodies: () => this.bossTalkBodies(ctx),
@@ -1687,7 +1721,7 @@ export class BossFloor {
                 persistent: true,
             }));
         }
-        const ally = (this.host.entityGrid?.getAllAllies() ?? [])[0] as EnemyEntity | undefined;
+        const ally = this.partnerAlly() ?? undefined;
         const allyAt = ally && typeof ally.cinematicTarget === 'function' ? ally.cinematicTarget() : null;
         if (ally && allyAt) {
             bodies.push({
@@ -1701,6 +1735,27 @@ export class BossFloor {
                 facing: () => ally.direction,
                 turn: direction => ally.cinematicFace(direction),
                 busy: () => scene.tweens.isTweening(allyAt),
+                persistent: true,
+            });
+        }
+        // Every other ally on the floor (a story guest such as Chime, a third
+        // member) answers its own lines by species, and keeps its facing for the fight.
+        // A peer's mirror is not this client's to stage (its stand-in is, below).
+        const others = (this.host.entityGrid?.getAllAllies() ?? []).filter(entity => !entity.isRemotePeer) as EnemyEntity[];
+        for (const other of others) {
+            if (other === ally || other.stats.hp <= 0 || typeof other.cinematicTarget !== 'function') continue;
+            const otherAt = other.cinematicTarget();
+            if (!otherAt) continue;
+            bodies.push({
+                ref: otherAt,
+                species: other.speciesName,
+                at: () => {
+                    const at = other.cinematicTarget();
+                    return at ? { x: at.x, y: at.y } : null;
+                },
+                facing: () => other.direction,
+                turn: direction => other.cinematicFace(direction),
+                busy: () => scene.tweens.isTweening(otherAt),
                 persistent: true,
             });
         }
@@ -1719,6 +1774,17 @@ export class BossFloor {
             }));
         }
         return bodies;
+    }
+
+    /**
+     * The map a boss scene stands on, WORLD px (`BossSceneCameraHost.floor`):
+     * the arena's painting where it has one, otherwise the arena's tiles.
+     * The camera keeps every framing on it (owner playtest 2026-11-29).
+     */
+    private bossSceneFloor(): Rect | null {
+        const painted = this.host.bossBackdrop?.paintedRect() ?? null;
+        if (painted) return painted;
+        return arenaFloorRect(this.host.bossArena);
     }
 
     /** The lone boss is on screen (or failed to load): frame the real cast. */
@@ -1836,16 +1902,31 @@ export class BossFloor {
      * the framing can widen once for a long line and never breathes back.
      */
     private measureBossSceneBoxSoon(): void {
+        this.measureBossSceneBoxWhile(() => false);
+    }
+
+    /**
+     * Measure the box once it has settled, and again every
+     * `dialogSettleMs` while `open()` holds: a party vote's box grows as its
+     * replies appear, after the prompt has typed, and keeps that height for
+     * the lines after it. Measured only after the next `say`, it re-framed
+     * the scene on the line after the reply: on Mew's "Wrong!", the camera
+     * moved away from a box that had not changed (owner playtest 2026-11-29).
+     * Measured while the vote is open, the framing widens as the question's
+     * box does, and the reply moves nothing.
+     */
+    private measureBossSceneBoxWhile(open: () => boolean): void {
         if (!this.bossScene) return;
+        const scene = this.bossScene;
         this.host.stage.time.delayedCall(BALANCE.bossSceneCamera.dialogSettleMs, () => {
-            const scene = this.bossScene;
-            if (!scene || typeof document === 'undefined') return;
+            if (this.bossScene !== scene || typeof document === 'undefined') return;
             const measured = measureStoryBoxCovers();
-            if (measured.length === 0) return;
             const known = this.bossSceneBoxCovers;
-            if (known && topmost(measured) >= topmost(known) - 1) return;
-            this.bossSceneBoxCovers = measured;
-            scene.camera.refresh();
+            if (measured.length > 0 && !(known && topmost(measured) >= topmost(known) - 1)) {
+                this.bossSceneBoxCovers = measured;
+                scene.camera.refresh();
+            }
+            if (open()) this.measureBossSceneBoxWhile(open);
         });
     }
 
@@ -2040,6 +2121,8 @@ export class BossFloor {
             if (line.choice) line.choice.party = {
                 progress: () => this.host.partyVote.progress(), result, choose,
             };
+            let voting = true;
+            this.measureBossSceneBoxWhile(() => voting);
             try {
                 const [, option] = await Promise.all([
                     this.host.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
@@ -2053,6 +2136,7 @@ export class BossFloor {
                 // A departed player decides locally; cancellation never invents a verdict.
                 localRetry = true;
             } finally {
+                voting = false;
                 choose(null);
                 if (this.bossChoiceAbort === controller) this.bossChoiceAbort = undefined;
                 if (this.bossEncounterState) this.bossEncounterState.openChoice = false;

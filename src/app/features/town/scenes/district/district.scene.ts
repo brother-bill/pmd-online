@@ -41,7 +41,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import { MusicService } from '../../../../core/services/music/music.service';
 import { AmbienceService } from '../../../../core/services/ambience/ambience.service';
 import type { AmbienceId } from '../../../../core/services/ambience/ambience-registry';
-import { storyScore, storyScoreCue } from '../../../story/config/story-score.config';
+import { storyScore, storyScoreCue, type StoryScore } from '../../../story/config/story-score.config';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PeerPresence, PresenceLocation } from '../../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -153,7 +153,7 @@ import {
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
-import { mountLetterboxBackdrop, outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } from '../../../../core/scenes/district-kit/district-letterbox';
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
@@ -190,6 +190,7 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { StoryMapService } from '../../services/story-map.service';
 import {
     REGION_STORIES,
     readStandAt,
@@ -295,6 +296,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
+    /** A cutscene's map (`story-map.ts`): handed to every story context, taken down when a scene ends. */
+    protected readonly storyMap = inject(StoryMapService);
     protected readonly save = inject(SaveService);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
@@ -912,6 +915,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             }
             this.adoptMap(mounted);
             this.standInForMissingPainting();
+            // The part of the painting the camera may show: all of it, less a
+            // generator's border (Halfturn's white edge columns, owner
+            // playtest 2026-11-29). The fit, the camera bounds, the crop and
+            // the letterbox all read this one rect.
+            const fullMap = { width: this.map.widthPx, height: this.map.heightPx };
+            const view = paintingViewRect(fullMap, this.descriptor.paintingInset);
+            cropToView(mounted.art.below, fullMap, view);
+            cropToView(mounted.art.above, fullMap, view);
             const onBaseZoom = (zoom: number): void => this.setWorldTextZoom(zoom);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
@@ -921,13 +932,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 // (district-letterbox.ts, owner 2026-10-21). A Friend Area
                 // picks its zoom for whole device px first (#4613).
                 const descriptor = this.descriptor;
-                const map = { width: this.map.widthPx, height: this.map.heightPx };
+                const map = { width: view.width, height: view.height };
                 const game = gameOf(this);
                 this.releaseViewportFit = installDistrictViewportFit(this, descriptor.zoom, map.width, onBaseZoom,
-                    view => outdoorFitZoom(descriptor, view, map, renderScaleOf(game)));
+                    camera => outdoorFitZoom(descriptor, camera, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
-                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, fullMap, view);
                 // The margin is the painting continued, so it takes the
                 // painting's night (operator 2026-11-22: an unlit mirror read
                 // as a lighter or darker strip with a seam at the map's edge).
@@ -963,10 +974,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
             this.player.face(mounted.facing);
             this.attachPlayerCollider();
-            followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, {
-                width: this.map.widthPx,
-                height: this.map.heightPx,
-            }, { centreShortAxes: this.letterboxesSmallMap() });
+            followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, view,
+                { centreShortAxes: this.letterboxesSmallMap() });
 
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
@@ -3502,6 +3511,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // not start its callback on a replacement visit's stage/player.
             return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
+            // However the scene ended (its last line, a skip, a scene change
+            // under it), a map it brought up goes with it.
+            this.storyMap?.hide();
             stopTalk();
             framing.clear();
             if (ownsVisit()) talk.end();
@@ -3544,10 +3556,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * no scored beat, the evening theme (`storyScoreCue`).
      */
     protected playScoreCue(): void {
-        const track = storyScoreCue(this.beatInPlay ?? null);
+        const track = storyScoreCue(this.beatInPlay ?? null, beat => this.storyScoreRow(beat));
         if (!track) return;
         const { fadeInMs, crossfadeMs } = BALANCE.storyScore;
         void this.musicService.play(track, { fadeInMs, crossfadeMs });
+    }
+
+    /** `beat`'s row of the story score (`story-score.config.ts`); a spec's probe may stand in its own rows. */
+    protected storyScoreRow(beat: string): StoryScore | undefined {
+        return storyScore(beat);
     }
 
     /**
@@ -3581,7 +3598,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
         // Falsy, not just null: a scene double built from the prototype has no field initializers.
-        const score = beat ? storyScore(beat) : undefined;
+        const score = beat ? this.storyScoreRow(beat) : undefined;
         if (!score) return null;
         const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
         if (score.kind === 'track') {
@@ -3880,6 +3897,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        // A cutscene's map never outlives the map it was shown on.
+        if (this.cutsceneActive) this.storyMap?.hide();
         this.departure?.cancel();
         this.departure = undefined;
         this.interactableOwner = undefined;

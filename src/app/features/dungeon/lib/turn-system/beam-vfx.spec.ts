@@ -128,6 +128,8 @@ describe('A5 — the `beam` animation type', () => {
                 key: 'Flash_Cannon',
                 fallbackKey: 'Flash_Cannon.None',
                 beamFallback: undefined,
+                // The impact faces down the beam (a `.Dir8` shot's row).
+                direction: 'right',
                 mode: 'once',
                 worldX: tileToWorld(5),
                 worldY: tileToWorld(5),

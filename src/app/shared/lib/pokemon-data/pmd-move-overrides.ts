@@ -137,7 +137,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     watergun: { particleKey: 'Bubbles_Blue' },
     // No Bubble_Beam sheet on the CDN — reuse the bubble family
     bubblebeam: { particleKey: 'Bubbles_Blue' },
-    hydropump: { particleKey: 'Water_Spout_Up' },
+    // RSE's own Hydro Pump jet, one row pointing down that the loader turns
+    // onto the line it flies (`.Dir1`, particle-orientation.ts). It was
+    // `Water_Spout_Up`: Water Spout's 160px upright geyser, which slid
+    // across the floor standing up whichever way the user faced (owner
+    // playtest 2026-11-29: it did not come "from the pokemon its coming
+    // from"). The full key plays exactly that sheet.
+    hydropump: { particleKey: 'Hydro_Pump_RSE.Dir1', animationType: 'projectile' }, // gitleaks:allow (a sheet name)
     flamethrower: { particleKey: 'Flamethrower' },
     fireblast: { particleKey: 'Fire_Blast' },
     // Electric's `beamFallbackKey` is the Lightning beam (see the beam block

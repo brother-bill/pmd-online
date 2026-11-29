@@ -56,7 +56,7 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (loading.curtain(); as curtain) {
-            <div class="curtain"
+            <div class="curtain" data-nosnippet
                 [class.covering]="curtain.coverMs > 0"
                 [class.revealing]="curtain.revealing"
                 (animationend)="coverEnded($event, curtain.visit)"

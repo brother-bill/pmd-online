@@ -1039,7 +1039,20 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 176,037 B (2026-11-25, the headroom ticket: 2,945 B under
+     * Measured 177,929 B (2026-11-29: the actors' eased size on a zoom,
+     * `TexelScaleEase` in `pmd-actor-scale.ts` and `PmdBillboard`, about
+     * +340 B. `main` measured 179,192 B that day, 8 B under this ceiling,
+     * and the branch 179,531 B; paid for, with 1,271 B to spare for the
+     * next PR, by the Cliff's cloud sea leaving for a chunk of its own,
+     * `camp-3d-clouds.ts`, which the first frame worth showing waits for
+     * under a drop (`Camp3dScene.propsSettled`), and by the watered beds'
+     * sparkle player, `particle-sheet-player.ts` with the flipbook under
+     * it, becoming `Camp3dGardenMarks`' dynamic import on the first wet
+     * bed, `particleSheetPath` moving to `particle-sheet-path.ts` so the
+     * camp carries no flipbook at all; 177,935 B after merging `main`'s
+     * rain and Keeper-floor companions, #2042 and #2043, the same day,
+     * 1,265 B to spare);
+     * 176,037 B (2026-11-25, the headroom ticket: 2,945 B under
      * `main`'s 178,982 B by the spec's own measure, 3,163 B under this
      * ceiling. The hover outline's hull and ring, `ObjectOutline`, about
      * 2.1 KB, left for the editor's chunk, which the camp asks for after
