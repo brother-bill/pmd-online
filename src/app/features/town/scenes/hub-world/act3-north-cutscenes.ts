@@ -22,6 +22,8 @@ import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutsce
 import { stageInPainting } from './act2-shore-cutscenes';
 import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-square-cutscenes';
 import { cueLines, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 
 // stage-audit: features/town/scenes/hub-world/worst-oath-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/grief-talk-cutscene.spec.ts
@@ -560,7 +562,9 @@ export const OBSERVATORY_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations(
  * doors.
  */
 export async function playObservatory(ctx: Act2SquareContext): Promise<void> {
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the map wall, the east held, the last road (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.observatory));
     const L = ACT3_NORTH_LINES.observatory;
     const S = OBSERVATORY_STAGING;
     const still = ctx.reducedMotion();
@@ -774,7 +778,9 @@ const MAP_BLIZZARD = 0x9a9a9a;
  * left out, and on plain black nobody is staged; the lines still play.
  */
 export async function playMap(ctx: Act2SquareContext): Promise<void> {
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the blank corner filling in, line by line (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.summit));
     const L = ACT3_NORTH_LINES.map;
     const S = SUMMIT_STAGING;
     const D = MAP_DRAIN;

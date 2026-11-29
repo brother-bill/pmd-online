@@ -67,6 +67,25 @@ describe('gateDetail', () => {
         expect(detail.flags[1].text).toBe(enInstant('set_out.detail.flag.monster_house'));
     });
 
+    it("an Act 1 place says why to go before it is cleared, and what changed in town after (owner playtest 2026-11-29)", () => {
+        const detail = (cleared: boolean, def = TINY_WOODS) => {
+            const row = dungeonRow(rowContext(cleared), def, 0);
+            return gateDetail({ t, row, info: entryInfo(infoContext(), { kind: 'dungeon', row }), storyHere: false, raidClaimed: false });
+        };
+        expect(detail(false).lead).toEqual({
+            kind: 'why',
+            heading: enInstant('set_out.detail.lead.why'),
+            text: enInstant('story.act1.lead.tiny-woods.why'),
+        });
+        expect(detail(true).lead).toEqual({
+            kind: 'after',
+            heading: enInstant('set_out.detail.lead.after'),
+            text: enInstant('story.act1.lead.tiny-woods.after'),
+        });
+        // Past Act 1's ten places there is no line, rather than an empty one.
+        expect(detail(false, CAPPING).lead).toBeUndefined();
+    });
+
     it('a story descent says both lengths on the Floors tile, the full depth only once cleared (D16)', () => {
         const ctx = infoContext({ storyDescentFloors: id => (id === TINY_WOODS.id ? 2 : null) });
         const floors = (cleared: boolean) =>
