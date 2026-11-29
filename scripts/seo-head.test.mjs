@@ -14,6 +14,7 @@ import { fileURLToPath, URL } from 'node:url';
 
 import { checkHtml, main } from './check-seo-head.mjs';
 import { SEO_LIMITS, SITE_URL } from './seo-head.mjs';
+import { chainedScripts } from './run-scripts.mjs';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = path => readFileSync(join(APP_ROOT, path), 'utf8');
@@ -123,5 +124,5 @@ test('the production build checks its index.html, and pnpm run test runs this fi
     const scripts = JSON.parse(read('package.json')).scripts;
     assert.match(scripts.build, /ng build .*&& node scripts\/check-seo-head\.mjs/);
     assert.equal(scripts['test:seo-head'], 'node --test scripts/seo-head.test.mjs');
-    assert.match(scripts.test, /pnpm run test:seo-head &&/);
+    assert.ok(chainedScripts(scripts.test).includes('test:seo-head'));
 });

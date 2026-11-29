@@ -28,6 +28,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { argv, env, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { runScriptCommand } from './lib/package-manager.mjs';
+
+/** `pnpm run test`, without needing `pnpm` on PATH (lib/package-manager.mjs). */
+const testRun = runScriptCommand('test');
+
 const WORKER = /vitest\/dist\/workers\/forks\.js/;
 
 /** `Pss` + `SwapPss` in bytes from a `smaps_rollup`, or null when the text has neither. */
@@ -114,7 +119,7 @@ export function readProcesses() {
 function measure(workers) {
     return new Promise(resolve => {
         const started = Date.now();
-        const child = spawn('pnpm', ['run', 'test'], {
+        const child = spawn(testRun.command, testRun.args, {
             env: { ...env, VITEST_MAX_WORKERS: String(workers) },
             stdio: ['ignore', 'ignore', 'pipe'],
         });
