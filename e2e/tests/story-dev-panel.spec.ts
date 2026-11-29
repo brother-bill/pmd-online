@@ -55,6 +55,8 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * the stairs into the Keeper's room with the team, and is on the floor,
  * drawn and on camera, for the line the Partner says to it after the win.
  * Who is on stage for every Keeper line is `keeper-scene-presence.spec.ts`'s.
+ * The same walk reads the team's questions to Latios (Act 2 review
+ * 2026-11-29) and checks the hero's thought is drawn as one in the real box.
  *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
@@ -414,17 +416,32 @@ test.describe('the developer story browser', () => {
             // On the summit with the team, drawn and in the picture.
             await expect.poll(() => chimeOnFloor(page), { timeout: 30_000 }).toMatchObject({ id: 'story-guest-chime', shown: true, onCamera: true });
 
-            // The scene as the slot's save plays it (Latias stayed home), the
-            // fight won for the leader between the challenge and the outro.
+            // The scene as the slot's save plays it (Latias stayed home, and
+            // the Partner says why), the team asking why he fights and why the
+            // mountain stayed (Act 2 review 2026-11-29), the fight won for the
+            // leader between the challenge and the outro.
             const lines = [
-                latios.intro['1'], latios.intro['2'], latios.intro['3'], latios.intro['4'],
+                latios.intro['1'], latios.intro['1b'], latios.intro['2'], latios.intro['3'], latios.intro['4'],
                 latios.stay['1'], latios.stay['2'], latios.stay['3'], latios.intro['5'],
+                latios.intro['6'], latios.intro['7'], latios.intro['8'], latios.intro['9'],
                 latios.challenge['1'],
-                latios.outro['1'], latios.outro['2'], latios.outro.stay['1'], latios.outro.stay['2'],
+                latios.outro['1'], latios.outro['2'], latios.outro['3'], latios.outro['4'], latios.outro['5'],
+                latios.outro['6'], latios.outro['7'], latios.outro.stay['1'], latios.outro.stay['2'],
                 latios.reward,
             ];
+            const box = page.locator('app-story-text-dialog');
             for (const line of lines) {
-                expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
+                if (line === latios.intro['6']) {
+                    // The hero's thought (doc 14 §4a): drawn as a thought, and its
+                    // tag says so, in the real box over the real floor.
+                    await expect(box.locator('.story-line-sizer')).toHaveAttribute('data-text', plainStoryText(line), { timeout: 30_000 });
+                    await expect(box.locator('.line-slot')).toHaveClass(/\bthought\b/);
+                    await expect(box.locator('.speaker-name')).toHaveText(/, thinking$/);
+                }
+                // A line naming the Partner ({{partner}}) is matched on the words after the name.
+                const shows = plainStoryText(line).split('}}').at(-1)!;
+                expect(await advanceReadyLine(page, { shows })).toBe('read');
+                if (line === latios.intro['6']) await expect(box.locator('.line-slot.thought')).toHaveCount(0);
             }
             // The Partner's line to Chime: Chime is there to hear it.
             const sizer = page.locator('app-story-text-dialog .story-line-sizer');

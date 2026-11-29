@@ -609,7 +609,8 @@
             "party-waiting": "Esperando la decisión del grupo…",
             "party-start": "Tu grupo está eligiendo una respuesta.",
             "party-result": "El grupo eligió: {{option}}",
-            "speaker": "{{name}}:"
+            "speaker": "{{name}}:",
+            "thinking": "{{name}}, pensando"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}}, en el aire…",

@@ -44,6 +44,7 @@ function deepNoop(): unknown {
 interface Said {
     key: string;
     speaker: string | undefined;
+    thought?: boolean;
 }
 
 function harness(pick: 'stay' | 'come' = 'stay') {
@@ -63,7 +64,7 @@ function harness(pick: 'stay' | 'come' = 'stay') {
         dungeonId: 'pitfall-valley',
         script: new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER }),
         say: async (lines: (string | StoryLine)[]) => {
-            for (const line of lines) if (typeof line !== 'string') said.push({ key: line.text, speaker: line.speaker?.name });
+            for (const line of lines) if (typeof line !== 'string') said.push({ key: line.text, speaker: line.speaker?.name, ...(line.thought ? { thought: true } : {}) });
             return {};
         },
         partyChoice: async (asked: { promptKey: string; optionKeys: string[]; speaker?: { name?: string } }) => {
@@ -125,6 +126,16 @@ describe('A2-2b, Latias at Pitfall Valley (doc 68 §2.4)', () => {
         });
     }
 
+    it("plays the hero's thought before her question as a thought, in the hero's own box (doc 14 §4a)", async () => {
+        const { ctx, said } = harness();
+        await playKeeperOutro(ctx, LATIAS_FIRST, harness().memory);
+        const thoughts = said.filter(line => line.thought);
+        expect(thoughts).toEqual([{ key: 'story.keeper.latias.first.outro.3', speaker: 'Hero', thought: true }]);
+        // Thought, then asked: the thought is the last thing before the question.
+        const asked = said.findIndex(line => line.key === 'story.keeper.latias.first.ask');
+        expect(said[asked - 1]).toEqual(thoughts[0]);
+    });
+
     it('keeps her question and both answers word for word (doc 68 §2.4)', () => {
         const first = en.story.keeper.latias.first;
         expect(first.outro['2']).toBe('He told me to stay home. He said it was because he loves me.');
@@ -133,7 +144,21 @@ describe('A2-2b, Latias at Pitfall Valley (doc 68 §2.4)', () => {
         expect(first['ask-opt'].come).toBe('Come with us.');
         // The consequences Northern Range reads: she keeps a cup poured for him, or she comes along.
         expect(first.reply.stay['2']).toContain('cup of tea poured for him');
-        expect(first.reply.come['3']).toContain('right behind you');
+        // "Come" says where she will be, since she is not in the party on the
+        // way up (Act 2 review 2026-11-29: "right behind you" left the team
+        // asking where she was): at the gray's edge, which Latios's floor
+        // repeats when she sweeps in.
+        expect(first.reply.come['3']).toContain('wait at its edge');
+        expect(en.story.keeper.latios.first.come['0']).toContain('where she said she');
+    });
+
+    it("holds her to the café's promise before she asks, and says why she stays when she does (Act 2 review 2026-11-29)", () => {
+        const first = en.story.keeper.latias.first;
+        expect(first.outro['1b']).toContain('At the café');
+        expect(first.reply.stay['1b']).toContain('Are you sure?');
+        expect(first.reply.stay['1c']).toContain('he asked me to stay');
+        // Latios's floor says it again for a player who skipped her floor.
+        expect(en.story.keeper.latios.first.stay['2']).toContain('you asked her to stay');
     });
 
     it('never says she is unseen, names her brother, or uses the old café wording', () => {

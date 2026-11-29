@@ -609,7 +609,8 @@
             "party-waiting": "仲間の選択を待っています…",
             "party-start": "仲間と返答を選びます。",
             "party-result": "仲間の選択：{{option}}",
-            "speaker": "{{name}}："
+            "speaker": "{{name}}：",
+            "thinking": "{{name}}（こころの こえ）"
         },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ、コインは空中に…",

@@ -1685,6 +1685,108 @@ lists above where a scene has one, and here where it does not):
   meaning something different. `close.1` ("…Yeah.") became the sit
   reply's `reply.sit.2`.
 
+### §2.7c The owner's Act 2 review: the team asks, the hero thinks, the toll lands (2026-11-29)
+
+The owner, playing Act 2 in the story browser on 2026.11.29+1c3040c:
+Latios "says he doesn't want to forget the mountain he's on and battles
+us", with no word on why, and no Latias although she had agreed to come;
+the heroes never ask a legendary about anything strange it does; Pikachu
+speaks to the hero in Mesprit's outro and that was not obvious; the hero
+"could have thoughts for themselves", and should not validate the
+Partner every time; and at the end of The Toll the Partner should be
+shocked, not calm. Seen in the browser first: the story browser plays
+Latios with no `latias-home` answer, so the stay branch, and the summit
+had the hero, the Partner and Chime, no Latias and no reason given.
+
+What changed, scene by scene. Old lines are quoted before the arrow;
+"new" lines did not exist. No music changed (ticket #5206), nor any Act 1
+scene (#5205).
+
+**The thought line** (doc 14 §4a). A new way to show the hero's own mind:
+`StoryLine.thought`, drawn slanted behind a dotted rule with the tag
+"<name>, thinking", in brackets in the pack. Act 2 uses eight.
+
+**A2-2b, Latias** (`LATIAS_FIRST`). At the café she was going "whatever he
+said"; now the Partner holds her to it before her question, she says why
+she wavers, and the hero thinks before the team answers. Stay: the Partner
+asks if she is sure, and she says why she stays. Come: she says where she
+will be, since she is not in the party on the way up.
+- `outro.1b` (Partner, new): Then why do you look so worried? At the café you said you were going up there, whatever he said.
+- `outro.1c` (Latias, new): I did say that. Then I watched you fight, and I thought about what's up there. It was strong enough to keep HIM.
+- `outro.3` (hero, thought, new): (She's asking us. Not her brother, not herself. Whatever we say, she'll do it.)
+- `reply.stay.1b` (Partner, new): Are you sure? At the café you were ready to fly up there alone.
+- `reply.stay.1c` (Latias, new): I'm sure he asked me to stay. That's the one thing about that mountain I'm sure of.
+- `reply.come.3`: "I'll be right behind you, all the way to the top." → But I can't walk the mountain's paths with you. On the wing I'd fly straight into the gray. So I'll wait at its edge, at the very top, and we go in together. Don't be long!
+
+**A2-2d, Latios** (`LATIOS_FIRST`). The gray said in plain words; Latias's
+arrival (come) or absence (stay) explained; the hero thinks, then asks why
+he fights, and he answers; after the fight the Partner asks why the
+mountain stayed, and the answer is what the team takes away about the
+gray, which lands on the Partner harder than on the hero.
+- `intro.1`: "…Not snow gray. Forgetting gray. In the middle of it, Latios, holding it back." → The summit of the Northern Range is gray. Not snow gray: forgetting gray. In the middle of it is Latios, holding it back.
+- `intro.1b` (Partner, new): It's like the gray patches in town. When everyone forgets a place, it fades… and then one day it's just not there.
+- `come.0` (narrator, new): Latias sweeps in from the edge of the gray, where she said she'd wait for you.
+- `stay.2`: "She's home. She's keeping a cup poured for you." → She's home. She wanted to come, but you asked her to stay, so she stayed. She's keeping a cup poured for you.
+- `intro.6` (hero, thought, new): (Make him? Latias sent us to bring him home, not to fight him.)
+- `intro.7` (hero, new): Why are you fighting us? Latias sent us. We came to help you!
+- `intro.8` (Latios, new): Because I can't stop on my own. I've held this mountain so long, my mind won't open its grip. Knock me loose.
+- `intro.9` (Latios, new): And if you're strong enough to do that… then maybe I'm not the only one who can hold it.
+- `outro.3` (Partner, new): Why is it still here? You said if you stopped thinking about it, it'd be gone.
+- `outro.4` (Latios, new): I thought I was the only one holding it. I wasn't, any more. You walked every path of it to get up here. It's in your heads now too.
+- `outro.5` (Latios, new): The gray takes a place nobody holds on to. Held by one, it hangs by a thread. Held by more than one, it stays.
+- `outro.6` (hero, thought, new): ({{partner}} has gone very still. Like that meant a lot more to them than it did to me.)
+- `outro.7` (Partner, new): (quietly) …More than one. So you don't beat the gray by holding on harder. You beat it by not holding on alone.
+
+**The team asks** (one question and its answer where a legendary does
+something strange; voices kept):
+- Ho-Oh, `outro.2b` (Partner, new): You kept that fire burning all this time. Why let it go out now? / `outro.2c` (Ho-Oh, new): Because you stood on the east wall, and I told you about the bells. The tower is not only in me now. Ash can rest when someone else remembers.
+- Kyogre, `challenge.2` (Partner, new): Wait, we don't want your half of anything! Why fight us? / `challenge.3` (Kyogre, new): Hroom. Everyone who comes to the shore leans one way. A fight shows me which. …I'll ask you after.
+- Groudon, `challenge.2` (hero, new): Why does everything on this coast want to fight? / `challenge.3` (Groudon, new): Because the water fights me every day. GRAH. I forgot how to do anything else.
+- Rayquaza, `challenge.1b` (Partner, new): Why do we have to fight you? We only came to ask about the silence! / `challenge.1c` (Rayquaza, new): Hrah! Because whatever's eating the sky won't ask nicely either. Can't stand up to me, can't stand up to that.
+- Uxie, `intro.4b` (Partner, new): You forgot something? I didn't think Keepers could forget. / `intro.4c` (Uxie, new): Mm. Neither did I. One: I don't like it. Two: I'll be watching the shelves more closely.
+- Azelf, `outro.1b` (hero, new): Why ask me that at all? I'm already here. I can't un-cross. / `outro.1c` (Azelf, new): Hah. Not for now. For later. One day you'll have to answer it again, with your eyes open. Now you've heard it once.
+
+**A2-5b, Mesprit's outro** (`MESPRIT_FIRST`). The Partner turns from
+Mesprit to the hero (`{ face: 'partner', to: 'hero' }`) and names them,
+the hero turns back, and the hero's thought answers first. The
+confession says "human" and "You." out loud. After it, a second thought
+finds no anger, which is what the reply is made of.
+- `outro.1b` (Partner, new): (turning to you) {{player}}. Not Mesprit. You. This part is for you.
+- `outro.1c` (hero, thought, new): ({{partner}} won't look up from the water. Whatever this is, they've been carrying it since the beach.)
+- `outro.3`: "…And the water moved. And then there was someone on the beach." → At the old well. I asked for somebody, anybody, to remember my town with me. And the water moved. And the next morning, there was someone on the beach. You.
+- `outro.4`: "It cost you everything you were. Because of me." → You weren't a Pokémon before, {{player}}. You were human, from a whole other world. And crossing over cost you everything you were. Because of me.
+- `outro.6` (hero, thought, new): (Human. A whole world, and I can't remember one thing about it. I should be angry. …Why can't I find it?)
+
+**A2-5d, the old well: the toll lands** (`act2-well-cutscene.ts`). The
+Partner no longer explains the cost calmly. A wrong first reaction (it was
+only memories, and memories come back), the hero saying what the ties were,
+a held silence (the Partner looks down at the water, a "…" over them), a
+"…" in the Stunned face, a sentence that breaks off, the hero's own doubt,
+and only then the understanding, in tears. The un-wish is its own line, so
+the hero's thought (part of them wants to say yes) comes before the reply,
+and the close no longer has the hero simply reassure the Partner. The
+"you go home" half of Uxie's rule stays Act 4's (A4-1b, "I knew. Uxie said.
+I just didn't… I didn't KNOW.").
+- `wish.4`: "And crossing costs. Rayquaza said so. Uxie said so." → And crossing costs. Rayquaza said so. Uxie said it costs everything that ties you to your old world.
+- `wish.4b` (Partner, new): Everything? No. Uxie meant your memories. Just memories. Memories can come back, Jirachi said there are doors, we just have to…
+- `wish.4c` (hero, new): My home. Everyone who knew me. Every one of them is a memory I don't have.
+- (a held silence: the Partner looks down, "…" over them)
+- `wish.4d` (Partner, Stunned, new): …
+- `wish.4e` (Partner, new): I didn't ask for that. I only asked for someone to remember WITH. I never asked for it to take your whole…
+- `wish.4f` (hero, thought, new): ({{partner}}'s paws are shaking on the stone. I should tell them it's all right. I don't know if it is.)
+- `wish.5`: "It cost everything that tied you to your world. Your home. Everyone who knew you. I asked for someone to remember with, and it took everything you had to remember." → …It took everything you had to remember. So I'd have someone to remember with. That's what I did.
+- `wish.7`: "Every day since the beach is a day you'd have had at home. I count them so I never pretend it was nothing." → (wiping their eyes) I've counted every day since the beach. I think part of me knew. I counted so I'd never pretend it was nothing.
+- `unwish.1` (Partner, new; the old prompt's words): If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.
+- `unwish.2` (hero, thought, new): (Un-wish me. Part of me wants to let them. I'd know my own name. I'd be home. …And I'd never have known {{partner}} at all.)
+- `ask` (the `well-reply` prompt; its options unchanged): "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home." → …Would you want me to? Tell me the truth.
+- `close.2b`: "No. It's not awful." → …A little. Part of me is still angry about the beach. But I want to keep it too.
+- `close.3`: "…Day fifty-one, by the way. I'm still counting. I think I'm counting something different now." → (a wet laugh) …A little. Okay. I can carry a little. …Day fifty-one, by the way. I'm still counting. I think I'm counting something different now.
+
+The English is the language of record; es and ja carry none of these
+scenes yet, so only the box's "thinking" label went into all three packs.
+`keeper-scenes.act2.spec.ts`, `keeper-scenes.latias.spec.ts`,
+`square-old-well.spec.ts` and `story-thought-render.spec.ts` pin it.
+
 ### §2.8 Act 2's sound and light
 
 | Scene | Time of day | Ambience (ElevenLabs, §3.3) | Music |

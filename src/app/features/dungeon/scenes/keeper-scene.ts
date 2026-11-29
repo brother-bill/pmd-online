@@ -72,6 +72,12 @@ export interface KeeperLine {
      * speaker, and every Pokémon it is said to, to a body on stage.
      */
     offstage?: string;
+    /**
+     * Thought, not said (`StoryLine.thought`): the hero's own mind before
+     * they answer (doc 14 §4a). Nobody on stage hears it, so it addresses
+     * no one, but the thinker is still on stage.
+     */
+    thought?: true;
 }
 
 /**
@@ -467,6 +473,11 @@ export function keeperCastMember(spec: KeeperSceneSpec, who: KeeperSpeaker): Kee
 }
 
 function lineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {
+    const said = spokenLineFor(ctx, spec, line);
+    return line.thought ? { ...said, thought: true } : said;
+}
+
+function spokenLineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {
     const { script } = ctx;
     const emotion = line.emotion ?? 'Normal';
     switch (line.who) {

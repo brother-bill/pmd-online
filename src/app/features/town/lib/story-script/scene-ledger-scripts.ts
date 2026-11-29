@@ -92,6 +92,7 @@ function convert(entries: readonly ScriptEntry[], sceneParams: Readonly<Record<s
                 who: ledgerSpeaker(entry.speaker, entry.cast, entry.voice) ?? 'narrator',
                 key: entry.key,
                 ...(entry.emotion ? { emotion: entry.emotion } : {}),
+                ...(entry.thought ? { thought: true as const } : {}),
                 ...withParams(entry.params, sceneParams),
             });
         }
