@@ -67,6 +67,15 @@ export type StoryHomeGrant = 'tutorial-plot' | 'plot';
 export interface StoryBeatEffects {
     flags?: readonly string[];
     grants?: readonly StoryHomeGrant[];
+    /**
+     * Beats the scene records besides its own. The tutorial's tent grant
+     * records `square.plot` (`HomeDeedsService.grantTutorialPlot`), so a
+     * player who went through the tutorial never sits through Persian's
+     * grant, and the camp welcome is due the moment the family has thanked
+     * them. Without it the line listed both as later points of their own,
+     * and the welcome played twice (owner playtest 2026-11-29).
+     */
+    beats?: readonly string[];
 }
 
 export interface StoryTimelineInput {
@@ -299,7 +308,7 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
     const beatAdds = (beat: StoryBeatDef, clear: string | null): StoryStepAdds => {
         const effect = effects[beat.id] ?? {};
         return {
-            beats: [beat.id],
+            beats: [beat.id, ...(effect.beats ?? []).filter(id => id !== beat.id)],
             clears: clear ? [clear] : [],
             flags: [...(effect.flags ?? []), ...(clear ? clearFlags(clear) : [])],
             grants: [...(effect.grants ?? [])],
@@ -322,12 +331,13 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
             for (const id of sittings[step.beat.id] ?? []) {
                 const entry = allBeats.find(({ beat }) => beat.id === id);
                 if (!entry || sim.beats.has(id) || !isDueNow(entry.campaign, entry.beat)) continue;
-                sim.beats.add(id);
                 joined.push(id);
                 const more = beatAdds(entry.beat, null);
+                const fresh = more.beats.filter(beat => !sim.beats.has(beat));
+                for (const beat of fresh) sim.beats.add(beat);
                 adds = {
                     ...adds,
-                    beats: [...adds.beats, id],
+                    beats: [...adds.beats, ...fresh],
                     flags: [...adds.flags, ...more.flags],
                     grants: [...adds.grants, ...more.grants],
                 };

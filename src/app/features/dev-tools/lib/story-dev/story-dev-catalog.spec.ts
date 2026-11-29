@@ -143,6 +143,9 @@ describe('story sittings (R62)', () => {
         const sittings = storySittings();
         expect(sittings['act4.pecharunt']).toEqual([...PECHARUNT_ALSO_PLAYS]);
         expect(sittings['act4.three-seats']).toEqual(['act4.return']);
+        // The camp welcome plays straight on from whichever scene first sends the team home.
+        expect(sittings['act1.tutorial']).toEqual(['home.arrival']);
+        expect(sittings['square.plot']).toEqual(['home.arrival']);
         const written = writtenBeatIds(BUILT_IN_STORY_CAMPAIGNS);
         for (const [host, beats] of Object.entries(sittings)) {
             expect(written.has(host), host).toBe(true);
