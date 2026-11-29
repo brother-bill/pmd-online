@@ -63,6 +63,7 @@ export const STORY_DEV_LEGEND: Readonly<Record<StoryDevTab, string>> = {
         'Start now = accept the quest and go play it. Every row writes the dev save slot first, except Hear.',
     story:
         'Play = write the save to just before the point and go where it plays. Set only = write the save and stay here. ' +
+        'Play the outro (boss points) = Play, then the fight won for you on the first turn, so the post-battle scene plays; press it again to replay. ' +
         'Quests: Start now = write the save, accept the quest and go into its dungeon; Set progress here = write the save to just before it and stay. ' +
         'Intro / Outro = read the lines only; nothing is written.',
     script:
@@ -175,6 +176,11 @@ export class StoryDevDialogComponent {
 
     protected async play(index: number): Promise<void> {
         await this.travel(() => this.dev.jumpTo(index, { travel: true }));
+    }
+
+    /** A boss point's post-battle scene: Play, then the win (`StoryDevService.playBossOutro`, R78). */
+    protected async playOutro(index: number): Promise<void> {
+        await this.travel(() => this.dev.playBossOutro(index));
     }
 
     protected async setOnly(index: number): Promise<void> {

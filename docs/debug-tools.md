@@ -112,6 +112,7 @@ trigger and face button already means something in town and in the 3D camp.
 |---|---|---|
 | The hub itself | F3; the Dev tools row of the main menu, the town menu, the dungeon ground menu | F3 |
 | **Story browser**: every story point by act and plot line; Play one, then Back / Replay / Next from its banner; a throwaway dev save slot, Restore gives the save back | Dev tools → Story (first entry) | — |
+| **Play the outro** (story browser, on every point fought on a boss floor: a story boss, a guardian clear, a boss beat such as the Act 1 finale; R78): a boss's post-battle scene plays only after the win, and the next point's jump writes the save past it. This is Play, then the win: the save written to just before the point, the boss floor entered with its intro read in the real box, and on the leader's first turn **Defeat every enemy on this floor** pressed for you, so the real outro plays and records what a win records. Press it again (on the row or the banner) to replay it from the same save | Dev tools → Story → Story browser → Story tab, or the dev-slot banner | — |
 | Story script, dialogs, story flags, game overview and coverage (the browser's other tabs) | Dev tools → Story | — |
 | Reset story (everything / Act 1), reset missions | Dev tools → Story → Resets | — |
 | Map browser (preview any town, camp, Friend Area, interior, story stage, arena; then Previous / Next / Category from its banner) | Dev tools → Maps | `[` / `]` step while previewing |

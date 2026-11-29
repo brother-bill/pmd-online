@@ -37,6 +37,8 @@ interface Neighbour {
     short: string;
     /** The whole name, for the accessible label. */
     label: string;
+    /** A boss point, with a post-battle scene to play (`StoryPointRow.bossOutro`, R78). */
+    outro: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ interface Neighbour {
  * browser): up for as long as the real save is parked, so nobody forgets
  * they are playing a throwaway copy. It names the point the slot was put
  * at and carries the ways on: the panel, the previous point, replay this
- * one, the next one (so A1-5, A1-6, A1-7 can be watched back to back
+ * one (and, on a boss point, play its outro: R78), the next one (so A1-5, A1-6, A1-7 can be watched back to back
  * without reopening Settings), out of a dungeon, and Restore.
  *
  * It is also where a travel reports (owner, 2026-11-01: "it teleports me to
@@ -112,6 +114,9 @@ interface Neighbour {
                     }
                     @if (here(); as h) {
                         <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-replay" [attr.aria-label]="'Replay ' + h.label" (click)="jumpTo(h.index)">Replay</button>
+                        @if (h.outro) {
+                            <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-outro" [attr.aria-label]="'Play the outro of ' + h.label" (click)="playOutro(h.index)">Play the outro</button>
+                        }
                     }
                     @if (next(); as n) {
                         <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-next" [attr.aria-label]="'Next: ' + n.label" (click)="jumpTo(n.index)">Next: {{ n.short }}</button>
@@ -297,6 +302,7 @@ export class StoryDevBannerComponent {
             index,
             short: row.group === 'dungeons' ? row.title : row.chapter,
             label: `point ${index + 1}: ${row.chapter} ${row.title}`,
+            outro: row.bossOutro === true,
         };
     }
 
@@ -308,6 +314,12 @@ export class StoryDevBannerComponent {
     protected async jumpTo(index: number): Promise<void> {
         this.dialogs.closeAll();
         await this.dev.jumpTo(index, { travel: true });
+    }
+
+    /** A boss point's post-battle scene, from the same save each press (R78). */
+    protected async playOutro(index: number): Promise<void> {
+        this.dialogs.closeAll();
+        await this.dev.playBossOutro(index);
     }
 
     protected async retry(): Promise<void> {
