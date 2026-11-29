@@ -643,7 +643,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(files.length, 'dialog components found').toBeGreaterThan(20);
         const offenders = files.filter(file =>
             innermostBlocks(read(file)).some(
-                ([, selector, body]) =>
+                ([selector, body]) =>
                     /\.title(?![-\w])/.test(selector.split('*/').pop()!) &&
                     /line-height:/.test(body),
             ),
