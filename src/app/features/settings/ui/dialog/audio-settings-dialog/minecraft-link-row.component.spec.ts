@@ -122,6 +122,20 @@ describe('MinecraftLinkRowComponent', () => {
         expect(address!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('links the modpack and the wiki right under the address', async () => {
+        signedIn.set(false);
+        const host = await render();
+        const pages = host.querySelector('app-minecraft-pages-row')!;
+        const address = host.querySelector('app-minecraft-server-address')!;
+        expect(address.compareDocumentPosition(pages) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(pages.querySelector('[data-testid="settings-minecraft-modpack"]')?.getAttribute('href')).toBe(
+            'https://tahatime.com/minecraft/play',
+        );
+        expect(pages.querySelector('[data-testid="settings-minecraft-wiki"]')?.getAttribute('href')).toBe(
+            'https://tahatime.com/minecraft/wiki',
+        );
+    });
+
     it('says linking is off when the API says so', async () => {
         const host = await render({ ...unlinked, availability: 'unavailable' });
         expect(status(host)).toBe("Minecraft: linking isn't available right now");
