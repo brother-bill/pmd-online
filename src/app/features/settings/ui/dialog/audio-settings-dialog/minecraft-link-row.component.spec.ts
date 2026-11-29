@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { provideCommunityLinksStub } from '../../../services/community-links/community-links.testing';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 
 /**
@@ -69,6 +70,8 @@ describe('MinecraftLinkRowComponent', () => {
                 { provide: TranslationService, useValue: { instant, getCurrentLang: () => 'en' } },
                 { provide: PmdAuthService, useValue: { isSignedIn: signedIn, accountVersion: 1, renewSession: async () => false } },
                 { provide: DialogService, useValue: { confirm } },
+                // The server address beside the flow reads the community links; not this spec's request.
+                provideCommunityLinksStub(),
             ],
         });
     });

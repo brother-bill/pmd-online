@@ -187,6 +187,15 @@ import {
 } from '../../../../core/scenes/district-kit/click-walk';
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
+import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import {
+    REGION_STORIES,
+    readStandAt,
+    regionPaintingTextureKey,
+    regionStoryHandOffData,
+    regionStoryPainting,
+    type RegionStory,
+} from '../region/region-story-handoff';
 
 /** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
 const PEER_PROMPT_PREFIX = 'peer:';
@@ -237,6 +246,14 @@ export interface DistrictStationNpc {
  */
 export interface DistrictInteractableBody extends DistrictStationNpc {
     facing: Direction8;
+}
+
+/** A visit's arrival story (`DistrictScene.playArrivalStory`), as the story browser reads it. */
+export interface DistrictArrivalStory {
+    /** The arrival moment was answered and any scene it started has ended. */
+    settled: boolean;
+    /** The beat the director handed the arrival; null before the answer, or when it handed none. */
+    beat: string | null;
 }
 
 /**
@@ -474,6 +491,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private beatInPlay: string | null = null;
     /** The ambient bed the story score holds for the scene now playing, if it claimed one. */
     private scoreClaim: AmbienceId | null = null;
+    /** This visit's arrival story (`playArrivalStory`), as `arrivalStoryForDebug` reads it. */
+    private visitArrival: DistrictArrivalStory = { settled: true, beat: null };
     protected sceneDirector?: CutsceneDirector;
     protected sceneStage?: CutsceneStage;
     /** The ambient-chatter layer, once a map has mounted one. */
@@ -797,6 +816,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.departing = false;
             this.dialogBusy = false;
             this.cutsceneActive = false;
+            // Unsettled from the first frame on a map that asks on arrival:
+            // the walker is free well before the question is raised.
+            this.visitArrival = { settled: !this.raisesArrivalStory(), beat: null };
             this.nearestTarget = null;
             this.playerCollider = undefined;
             this.exitZones = [];
@@ -864,10 +886,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.districtLighting = lighting;
             const from = (data as { from?: string } | undefined)?.from;
             this.arrivedFrom = from;
-            const mounted = mountDistrictMap(this, this.descriptor, json, {
-                from,
-                debug: this.debugMarkers,
-            });
+            // The way back from a region story stands the walker where it
+            // stood before the hand-off (`region-story-handoff.ts`).
+            const mounted = standArrivalAt(
+                mountDistrictMap(this, this.descriptor, json, {
+                    from,
+                    debug: this.debugMarkers,
+                }),
+                readStandAt(data),
+            );
             // A subclass may refuse a map that mounted without what it needs
             // (a native home's painting or supports). Admission precedes the
             // map's adoption, the lighting mount, ambience and the walker.
@@ -3244,6 +3271,53 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
+     * Does this map raise a story moment on arrival (`playArrivalStory`)?
+     * Read as each visit starts, so `arrivalStoryForDebug` is unsettled from
+     * the first frame rather than from the end of the map's ready hook.
+     */
+    protected raisesArrivalStory(): boolean {
+        return false;
+    }
+
+    /**
+     * This visit's arrival story: the director's answer to the arrival
+     * moment, then `play`, which stages whatever scene that answer starts.
+     * Settled once both are done, however they ended.
+     *
+     * Published for the story browser (`arrivalStoryForDebug`). Its travel
+     * into a station used to open the station while the arrival was still
+     * asking: the walker is free from the first frame and the question is
+     * raised only at the end of the ready hook, so Spinda's café scene (A2-2a)
+     * started under, or over, whatever station the travel opened, and was
+     * cut short there (R80).
+     */
+    protected async playArrivalStory(
+        answer: Promise<DueStoryBeat | null>,
+        play: (due: DueStoryBeat | null) => Promise<void>,
+    ): Promise<void> {
+        const story: DistrictArrivalStory = { settled: false, beat: null };
+        this.visitArrival = story;
+        try {
+            const due = await answer;
+            if (this.visitArrival !== story) return;
+            story.beat = due?.beat.id ?? null;
+            await play(due);
+        } finally {
+            story.settled = true;
+        }
+    }
+
+    /**
+     * The story browser's read of this visit's arrival: `settled` once the
+     * arrival moment was answered and any scene it started has ended, and
+     * the beat the director handed it (null: none). Settled from the start
+     * on a map that asks nothing on arrival.
+     */
+    arrivalStoryForDebug(): DistrictArrivalStory {
+        return { ...this.visitArrival };
+    }
+
+    /**
      * Record a beat the scene just played: through the director when it
      * handed that beat out, otherwise straight onto the save.
      *
@@ -3626,6 +3700,45 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return fadeCameraToBlack(this.cameras.main, ms, CAMERA_FADE_EVENTS);
     }
 
+    /** True while this visit to the map is the live one (a later visit, or a shutdown, ends it). */
+    protected currentVisit(): () => boolean {
+        const visit = this.lightingVisit.current();
+        return () => visit() && this.scene.isActive();
+    }
+
+    /**
+     * Hand a story scene to the region map it happens on
+     * (`region-story-handoff.ts`, R85): the walker held, this map faded out,
+     * and the region loaded behind the curtain with the scene in its data
+     * and, for a scene that returns, where the walker stands now. The region
+     * plays it on arrival and records the beat; this records nothing.
+     *
+     * False, with nothing done, when the scene waits for the region's
+     * painting (`waitsForPainting`) and it is not in the texture cache within
+     * a story painting's wait: the caller tells the scene over its own
+     * painting, as it did before the regions were walkable. A painting that
+     * loads here is the one the region draws (`queueDistrictAssets` skips a
+     * held texture), so a story never stands on the missing-painting
+     * stand-in. True once handed off, or when this map was left on the way.
+     */
+    protected async handOffRegionStory(story: RegionStory, alive: () => boolean): Promise<boolean> {
+        const row = REGION_STORIES[story.beat];
+        if (row.waitsForPainting) {
+            const painted = await loadStoryImage(this, regionPaintingTextureKey(story.beat), regionStoryPainting(story.beat), BACKDROP_LOAD_TIMEOUT_MS);
+            if (!alive()) return true;
+            if (!painted) return false;
+        }
+        const sprite = this.player?.sprite;
+        const back = row.returns && sprite
+            ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
+            : null;
+        if (this.player) this.player.inputLocked = true;
+        await this.fadeOut(500);
+        if (!alive()) return true;
+        void this.transitionToLazy(row.scene, regionStoryHandOffData({ story, back }));
+        return true;
+    }
+
     /**
      * A CDN path as a URL, through the one joiner (`AssetService`). Public
      * for the story staging kit, which loads a cutscene backdrop on the
@@ -3790,4 +3903,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
 function inRect(at: MapPoint, rect: Readonly<MapRect>): boolean {
     return at.x >= rect.x && at.x <= rect.x + rect.w && at.y >= rect.y && at.y <= rect.y + rect.h;
+}
+
+/**
+ * An arrival with a `standAt` (the way back from a region story) stands
+ * there and faces that way instead of at its spawn, held inside the map.
+ * Any other arrival is the map's own.
+ */
+export function standArrivalAt(
+    mounted: MountedDistrictMap,
+    standAt: { at: MapPoint; facing: Direction8 } | null,
+): MountedDistrictMap {
+    if (!standAt) return mounted;
+    const x = Math.min(Math.max(standAt.at.x, 0), mounted.data.widthPx);
+    const y = Math.min(Math.max(standAt.at.y, 0), mounted.data.heightPx);
+    return { ...mounted, spawn: { x, y }, facing: standAt.facing };
 }

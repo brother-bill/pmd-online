@@ -22,6 +22,7 @@
 import type { StoryCampaign } from '../../../story/lib/campaign';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
+import { bossFloorDungeon } from './story-timeline';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
@@ -156,7 +157,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.saltlight': {
         chapter: 'A2-1a',
         title: 'Saltlight',
-        scene: 'Landing arrival, the visit after the sea sound, told over the Saltlight dusk painting (found there, never pushed).',
+        scene: "Landing arrival, the visit after the sea sound (found there, never pushed): handed to Saltlight's own map, which tells it and sends the player back. Over the Saltlight dusk painting only when Saltlight's painting will not load.",
     },
     'act2.ho-oh': {
         chapter: 'A2-1b',
@@ -276,7 +277,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.epilogue.saltlight': {
         chapter: 'A2-5e',
         title: 'Ampharos goes to Saltlight',
-        scene: 'Landing arrival after the act card, told over the Saltlight dusk painting.',
+        scene: "Landing arrival after the act card: handed to Saltlight's own map, which tells it and sends the player back. Over the Saltlight dusk painting only when Saltlight's painting will not load.",
     },
     'act3.square-skips': {
         chapter: 'A3-0a',
@@ -455,7 +456,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.harrowfield': {
         chapter: 'A4-1a',
         title: 'Harrowfield',
-        scene: 'Square entry after Two seats, over the Harrowfield painting; the shrine carrot is this beat.',
+        scene: "Square entry after Two seats: handed to Harrowfield's own map, which tells it and sends the player back (over the Harrowfield painting only when the village's painting will not load); the shrine carrot is this beat.",
     },
     'act4.calyrex': {
         chapter: 'A4-1b',
@@ -683,6 +684,12 @@ export interface StoryPointRow {
     sitting?: string;
     beatId?: string;
     dungeonId?: string;
+    /**
+     * The point is fought on a boss floor, so it has a post-battle scene
+     * that only the win plays: the row offers "Play the outro" (R78,
+     * `bossFloorDungeon`). Absent on every other point.
+     */
+    bossOutro?: true;
 }
 
 export function storyPointRows(
@@ -691,7 +698,7 @@ export function storyPointRows(
     bossSpecies: (dungeonId: string) => string,
 ): StoryPointRow[] {
     const nameOf = (id: string) => dungeons.find(d => d.id === id)?.displayName ?? prettyId(id);
-    return steps.map(step => {
+    const pointRow = (step: StoryStep): StoryPointRow => {
         if (step.kind === 'beat') {
             const info = STORY_BEAT_DEV_INFO[step.beat.id];
             return {
@@ -723,7 +730,8 @@ export function storyPointRows(
             cutscene: step.kind === 'boss',
             dungeonId: step.dungeonId,
         };
-    });
+    };
+    return steps.map(step => ({ ...pointRow(step), ...(bossFloorDungeon(step) ? { bossOutro: true as const } : {}) }));
 }
 
 /** What a boss or clear point plays on its boss floor. */

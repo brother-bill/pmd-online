@@ -3361,7 +3361,7 @@
                     "show-home": "Aquí hay una casa de muestra hasta que alguien compre la parcela.",
                     "price": "Escritura: {{price}} Poké",
                     "host-unsold": "Tus amigos pueden comprar la escritura de esta parcela por {{price}} Poké.",
-                    "host-signed-out": "Inicia sesión desde el menú principal para que tus amigos puedan comprar esta parcela.",
+                    "host-signed-out": "Inicia sesión desde Ajustes para que tus amigos puedan comprar esta parcela.",
                     "host-unshared": "Deja que tus amigos visiten tu casa (el letrero del camino, Quién puede visitar) y podrán comprar esta parcela.",
                     "unread": "No se pudo contactar con la oficina de parcelas. Inténtalo más tarde.",
                     "buyable": "Esta parcela junto a la casa de {{team}} será tuya si compras la escritura.",
@@ -3456,7 +3456,7 @@
                     "version-conflict": "La parcela cambió mientras no estabas. Inténtalo de nuevo.",
                     "rate-limited": "Espera un momento antes de volver a intentarlo.",
                     "success": "Hecho.",
-                    "signed-out": "Inicia sesión desde el menú principal para tener una escritura.",
+                    "signed-out": "Inicia sesión desde Ajustes para tener una escritura.",
                     "offline": "No se pudo contactar con la oficina de parcelas. Inténtalo de nuevo.",
                     "invalid-response": "La oficina de parcelas envió una respuesta inesperada. Inténtalo de nuevo.",
                     "unavailable": "Las parcelas no están disponibles ahora. Inténtalo de nuevo.",
@@ -3485,10 +3485,10 @@
                     "none": "Nadie ha dejado todavía una dirección en el registro."
                 },
                 "quiet": "Hoy el camino está tranquilo.",
-                "sign-in": "Inicia sesión desde el menú principal para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
+                "sign-in": "Inicia sesión desde Ajustes para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
                 "friends": {
                     "none": "Aún no tienes amigos. Elige una casa en el Directorio y pulsa Añadir amigo.",
-                    "signed-out": "Inicia sesión desde el menú principal para ver a tus amigos y sus puertas.",
+                    "signed-out": "Inicia sesión desde Ajustes para ver a tus amigos y sus puertas.",
                     "loading": "Consultando tu lista de amigos…",
                     "unknown": "Tu lista de amigos aún no se ha cargado.",
                     "loaded": "Tu lista de amigos está al día.",
@@ -4696,7 +4696,9 @@
                 "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión.",
                 "signingOut": "Cerrando sesión…",
                 "signOutFailed": "No se pudo contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Vuelve a intentarlo para cerrar la sesión.",
-                "retrySignOut": "Reintentar"
+                "retrySignOut": "Reintentar",
+                "guest": "Invitado",
+                "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores."
             },
             "interface": {
                 "title": "Interfaz",
@@ -6207,14 +6209,14 @@
         "wiki": {
             "comments": {
                 "title": "Comentarios",
-                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta de Google.",
+                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta.",
                 "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
                 "loading": "Cargando comentarios…",
                 "loadMore": "Cargar más comentarios",
                 "moreReplies": "Cargar más respuestas",
                 "unreachable": "No se han podido cargar los comentarios.",
                 "retry": "Reintentar",
-                "signIn": "Inicia sesión con Google para comentar",
+                "signIn": "Inicia sesión para comentar",
                 "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
                 "posted": "Comentario publicado.",
                 "replyPosted": "Respuesta publicada.",
@@ -8124,7 +8126,7 @@
                 "friends": "Amigos",
                 "sent": "Solicitud enviada",
                 "reason": {
-                    "signed-out": "Inicia sesión desde el menú principal para añadir amigos.",
+                    "signed-out": "Inicia sesión desde Ajustes para añadir amigos.",
                     "busy": "Un momento…"
                 }
             }
@@ -8788,6 +8790,124 @@
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque."
         },
+        "ledger": {
+            "title": "Registro de escenas",
+            "open": "Escenas",
+            "hint": "Cada escena que el equipo ha visto, para volver a leerla. Leerla otra vez no cambia nada.",
+            "empty": "Aún no hay escenas. Cada escena que vea el equipo se guarda aquí.",
+            "choice": {
+                "chosen": "Tu respuesta: [item]{{option}}[/item] (también se ofrecía: {{others}})",
+                "chosen-only": "Tu respuesta: [item]{{option}}[/item]",
+                "unrecorded": "Las respuestas: {{options}}"
+            },
+            "scene": {
+                "act1-awakening": "Despertar en la playa",
+                "act1-tutorial": "La cría perdida de Smeargle",
+                "home-arrival": "En casa por primera vez",
+                "act1-bidoof": "Bidoof en el Bosque Diminuto",
+                "act1-alakazam-sighting": "El Equipo Alakazam está de paso",
+                "act1-guild-induction": "El ingreso en el Gremio de los Fareros",
+                "act1-first-graypatch": "La primera mancha gris",
+                "act1-vignette-bell": "La campana del atardecer",
+                "act1-mewtwo": "Mewtwo en la Cueva Occidental",
+                "act1-wrongness-posted": "Se publica el trabajo equivocado",
+                "act1-wrongness-1": "El tablón cancela el trabajo",
+                "act1-lugia": "La canción de Lugia",
+                "square-charter": "La carta fundacional",
+                "square-chat-intro": "La insignia del Chat rápido",
+                "square-plot": "La parcela del camino del oeste",
+                "square-pond": "Abre el Estanque de Whiscash",
+                "square-yard": "Abre el patio de juegos",
+                "square-post-intro": "La estación de correo de Pelipper",
+                "act2-sea-sound": "El sonido del mar",
+                "act2-team-alakazam": "El Equipo Alakazam, otra vez",
+                "act2-jirachi-day-1": "Una estrella que bostezó",
+                "act2-saltlight": "Saltlight",
+                "act2-ho-oh": "Ho-Oh en la torre quemada",
+                "act2-celebi": "Celebi",
+                "act2-cafe-visitor": "Un cliente legendario",
+                "act2-latias": "Latias",
+                "act2-rascal-heist": "El golpe del Equipo Granuja",
+                "act2-rascal-chase": "La persecución por los callejones",
+                "act2-latios": "Latios",
+                "act2-two-weathers": "Dos climas",
+                "act2-kyogre": "Kyogre",
+                "act2-groudon": "Groudon",
+                "act2-clash": "El choque",
+                "act2-rayquaza": "Rayquaza",
+                "act2-jirachi-day-2": "El deseo de Kecleon",
+                "act2-jirachi-day-3": "Chime y la estrella",
+                "act2-jirachi-day-4": "El Festival de los Farolillos",
+                "act2-jirachi-day-5": "El deseo de Whiscash",
+                "act2-jirachi-day-6": "El deseo que no se pidió",
+                "act2-jirachi-day-7": "La cama de Jirachi",
+                "act2-uxie": "Uxie, el conocimiento",
+                "act2-mesprit": "Mesprit, la emoción",
+                "act2-azelf": "Azelf, la voluntad",
+                "act2-old-well": "El viejo pozo",
+                "act2-epilogue-kecleon-dinner": "La cena de los hermanos Kecleon",
+                "act2-epilogue-saltlight": "Ampharos se va a Saltlight",
+                "act3-square-skips": "La plaza salta en el tiempo",
+                "act3-briefing": "El Estribillo",
+                "act3-halfturn": "Halfturn",
+                "act3-dialga": "Dialga",
+                "act3-corsola-bound": "Corsola, atrapado",
+                "act3-palkia": "Palkia",
+                "act3-phione": "Phione",
+                "act3-offer": "La hora de antes",
+                "act3-long-walk": "El largo paseo",
+                "act3-empty-post": "El correo vacío",
+                "act3-stash": "El escondite",
+                "act3-soul-dew": "El Rocío Bondad",
+                "act3-chime": "Bajo la campana del refugio",
+                "act3-nib": "Nib",
+                "act3-return-to-sender": "Devuelto al remitente",
+                "act3-worst-oath": "El peor juramento",
+                "act3-giratina": "Giratina",
+                "act3-grief-talk": "La charla sobre el duelo",
+                "act3-regigigas": "Regigigas",
+                "act3-star-dreaming": "Una estrella que sueña",
+                "act3-wingull-bound": "Un gemelo Wingull, atrapado",
+                "act3-cresselia": "Cresselia",
+                "act3-pachirisu-bound": "Pachirisu, atrapado",
+                "act3-darkrai": "Darkrai",
+                "act3-arceus": "Arceus",
+                "act3-shaymin": "Shaymin",
+                "act3-the-road-north": "El Observatorio",
+                "act3-reshiram": "Reshiram",
+                "act3-zekrom": "Zekrom",
+                "act3-charizard-goes": "Charizard se marcha",
+                "act3-kyurem": "Kyurem",
+                "act3-map": "El mapa",
+                "act3-epilogue-charizard-letter": "La carta de Charizard",
+                "act3-epilogue-charter": "La carta atrasada",
+                "act4-two-seats": "Dos asientos",
+                "act4-harrowfield": "Harrowfield",
+                "act4-calyrex": "Calyrex y la travesía",
+                "act4-hold-it": "Guárdamelo",
+                "act4-enamorus": "Enamorus",
+                "act4-lastlight": "Lastlight",
+                "act4-okidogi": "Okidogi",
+                "act4-munkidori": "Munkidori",
+                "act4-fezandipiti": "Fezandipiti",
+                "act4-masks": "Kirlia y las tres máscaras",
+                "act4-ogerpon": "Ogerpon",
+                "act4-terapagos": "Terapagos",
+                "act4-festival": "El segundo Festival de los Farolillos",
+                "act4-walk": "El camino hasta la puerta",
+                "act4-mouth": "La boca del abismo",
+                "act4-lost-and-found": "Objetos perdidos",
+                "act4-pecharunt": "El tesoro de Pecharunt",
+                "act4-unbinding": "La liberación",
+                "act4-farewell": "La despedida",
+                "act4-three-seats": "Tres asientos",
+                "act4-return": "El regreso",
+                "epilogue-names": "Nombres, en voz alta",
+                "epilogue-post": "El correo",
+                "epilogue-evensong": "Canto de vísperas",
+                "epilogue-well": "El pozo"
+            }
+        },
         "speaker": {
             "everyone": "Todos"
         },
@@ -8809,6 +8929,45 @@
             "climb": {
                 "later": {
                     "2": "Cuando estemos listos, los Escalones están en la pestaña Historia de la Puerta de la mazmorra."
+                }
+            }
+        },
+        "keeper": {
+            "deoxys": {
+                "first": {
+                    "intro": {
+                        "1": "(un zumbido que cambia de tono) Oh. Habitantes locales. Quietos, por favor; los estoy midiendo.",
+                        "2": "Cuatro patas, o dos. Cálidos. Gravedad: cortés. La gravedad de este planeta es tan cortés.",
+                        "3": "Acaba de cambiar de forma. A mitad de frase.",
+                        "4": "Cambié de opinión. Me pasa a todo yo a la vez. Uno se acostumbra.",
+                        "5": "(Caí por ese agujero del techo. Cada noche miro a través de él y el cielo es distinto. Un agujero debería mostrar el mismo cielo dos veces. ¿No?)"
+                    },
+                    "challenge": {
+                        "1": "Última medición: con cuánta fuerza empujan de vuelta. ¡Por la ciencia!"
+                    },
+                    "outro": {
+                        "1": "(un zumbido que cambia de tono) …Más fuerte de lo previsto. Me encanta equivocarme. Es la única manera de aprender algo.",
+                        "2": "Si alguna noche ven mi cielo, el de la estrella verde baja en el horizonte, díganme hacia dónde miraban."
+                    },
+                    "reward": "Deoxys deja unas monedas en una espiral perfecta, por razones que solo él conoce… (1.000 Poké)",
+                    "after": {
+                        "1": "¿Eso era un Pokémon o una tormenta muy educada?"
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "¡Especímenes! Digo, amigos. Cambié de opinión. Amigos."
+                    },
+                    "challenge": {
+                        "1": "¡Ahora mídanme ustedes a mí!"
+                    },
+                    "outro": {
+                        "1": "Anoche el cielo del agujero volvió a ser distinto. Sigue sin ser el mío. Seguiré buscando."
+                    }
+                },
+                "forme": {
+                    "attack": "(el zumbido baja una octava) Defensa: medida. Ahora quisiera medirlos desde el otro… Cambié de opinión. Forma Ataque. Quietos, por favor.",
+                    "speed": "(el zumbido se vuelve fino y rápido) Mucho empuje, pocos datos. Una más… Velocidad. Cambié de opinión otra vez. Intenten seguirme el ritmo; me dicen que aquí eso es de buena educación."
                 }
             }
         }
@@ -10351,7 +10510,8 @@
             },
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
-                "called-help": "¡{{name}} pidió ayuda!"
+                "called-help": "¡{{name}} pidió ayuda!",
+                "forme-change": "¡{{name}} se levantó en una nueva Forma!"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",
@@ -10585,7 +10745,7 @@
         "pane": {
             "tab": "Pokémon viajeros",
             "loading": "Preguntando a brobot por tus Pokémon…",
-            "signedOut": "Inicia sesión desde el menú principal para traer tus Pokémon de brobot, el bot de Twitch.",
+            "signedOut": "Inicia sesión desde Ajustes para traer tus Pokémon de brobot, el bot de Twitch.",
             "offline": "Mover Pokémon entre brobot y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",
             "unavailable": "brobot no responde ahora mismo, así que nada puede moverse. Inténtalo de nuevo en un rato.",
             "retry": "Reintentar",
@@ -10635,7 +10795,7 @@
             "sentBack": "{{species}} va de camino a brobot."
         },
         "refusal": {
-            "signedOut": "Primero inicia sesión desde el menú principal.",
+            "signedOut": "Primero inicia sesión desde Ajustes.",
             "offline": "Eso necesita conexión. No se ha movido nada.",
             "unavailable": "brobot no ha respondido, así que no se ha movido nada. Inténtalo de nuevo en un rato.",
             "rosterFull": "Tu lista está llena. Libera a un Pokémon en el mostrador del equipo para hacer sitio a {{species}}.",
@@ -10653,7 +10813,7 @@
         "link": {
             "button": "Vincular cuenta de Twitch",
             "start": {
-                "signedOut": "Inicia sesión desde el menú principal antes de vincular Twitch.",
+                "signedOut": "Inicia sesión desde Ajustes antes de vincular Twitch.",
                 "offline": "Vincular Twitch necesita conexión.",
                 "unavailable": "La vinculación con Twitch no está disponible ahora mismo. Inténtalo más tarde."
             },
@@ -10749,7 +10909,7 @@
     "minecraftTravel": {
         "pane": {
             "loading": "Consultando tus Pokémon en Minecraft…",
-            "signedOut": "Inicia sesión desde el menú principal para enviar Pokémon a Minecraft y traerlos de vuelta.",
+            "signedOut": "Inicia sesión desde Ajustes para enviar Pokémon a Minecraft y traerlos de vuelta.",
             "offline": "Mover Pokémon entre Minecraft y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",
             "unavailable": "Los viajes a Minecraft no responden ahora mismo, así que nada puede moverse. Inténtalo de nuevo en un rato.",
             "notAvailable": "Los viajes a Minecraft no están abiertos ahora mismo.",
@@ -10814,7 +10974,7 @@
             "anchor": "{{name}} forma parte de tu historia, así que se queda en PMD.",
             "inParty": "{{name}} está en tu grupo. Pásalo al almacén en el mostrador del equipo antes de enviarlo.",
             "holding": "{{name}} lleva un objeto. Los objetos equipados se quedan en PMD, así que quítaselo primero en el mostrador del equipo.",
-            "signedOut": "Inicia sesión desde el menú principal primero.",
+            "signedOut": "Inicia sesión desde Ajustes primero.",
             "offline": "Eso necesita conexión. No se movió nada.",
             "unavailable": "Los viajes a Minecraft no respondieron, así que no se movió nada. Inténtalo de nuevo en un rato.",
             "rosterFull": "Tu equipo está lleno. Libera a un Pokémon en el mostrador del equipo para hacer sitio a {{name}}.",

@@ -13,6 +13,7 @@ import { AudioSettingsService } from '../../../../../core/services/audio-setting
 import type { AuthIdentity } from '@singularity/auth-contract';
 import { BrobotTransferService } from '../../../../../core/services/transfer/brobot-transfer.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -27,6 +28,7 @@ import { AudioSettingsDialogComponent } from './audio-settings-dialog.component'
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
+import { provideCommunityLinksStub } from '../../../services/community-links/community-links.testing';
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { HomeEditorStore } from '../../../../home/services/home-editor.store';
@@ -74,6 +76,8 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+            // The account section's player card fetches the pseudonym (its own spec covers it).
+            { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
             // The save slots section reads the save and the run (its own spec covers it).
             { provide: SaveSlotsService, useValue: saveSlotsStub() },
             // Controls reads the home 3D overlay, whose `campYard` reads the editor's open room.
@@ -854,6 +858,8 @@ describe('Settings private sign-in methods', () => {
         // over its route definitions, answered by HttpTestingController.
         TestBed.configureTestingModule({ providers: [
             provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+            // The Minecraft and Discord rows read the community links; this test verifies only its own requests.
+            provideCommunityLinksStub(),
             { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },
             provideSessionEndpoints(pmdSessionEndpoints),
         ] });

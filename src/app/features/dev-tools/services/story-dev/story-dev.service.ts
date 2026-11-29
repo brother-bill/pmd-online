@@ -21,21 +21,24 @@ import { TEAM_NAMED_FLAG } from '../../../../shared/lib/team/team-name';
 import { storyCampaigns } from '../../../story/lib/campaign-registry';
 import '../../../story/lib/campaigns';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { runDungeonDevAction } from '../../../dungeon/services/dungeon-dev-actions';
+import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
 import {
     STORY_BEAT_DEV_INFO,
     STORY_BEAT_TRIGGERS,
     buildDialogCatalog,
+    prettyId,
     questChain,
     storyBeatEffects,
     storySittings,
     storyPointRows,
 } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
-import { arrivalExpectation, storyMapName } from '../../lib/story-dev/story-dev-arrival';
+import { arrivalExpectation, bossOutroArrival, storyMapName } from '../../lib/story-dev/story-dev-arrival';
 import type { ArrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
 import { describeStoryDevDiff, diffStoryDevRecords } from '../../lib/story-dev/story-dev-diff';
 import type { StoryDevDiff, StoryDevRecord } from '../../lib/story-dev/story-dev-diff';
-import { buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../../lib/story-dev/story-timeline';
+import { bossFloorDungeon, buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../../lib/story-dev/story-timeline';
 import type {
     StoryPointState,
     StoryStep,
@@ -75,7 +78,8 @@ export type StoryDevRefusal =
     | 'no-point'
     | 'travel'
     | 'failed'
-    | 'cancelled';
+    | 'cancelled'
+    | 'no-win';
 
 export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     gate: 'The story browser needs ?dev (or ?debug) and an admin account.',
@@ -87,6 +91,9 @@ export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     travel: 'The save is written, but the scene did not come up in time. Use the banner to try again.',
     failed: 'The jump threw before the scene could play it; the console and the crash report say where. Use the banner to try again.',
     cancelled: 'Canceled before the scene came up. The save is written as the point; Retry goes there again.',
+    'no-win':
+        'The boss floor came up, but the fight was not won for its outro: the leader\'s turn never opened ' +
+        '(the intro is given 10 minutes to be read), or the floor refused the win (a party guest\'s floor). Use the banner to try again.',
 };
 
 /** A long action under way, as the panel's and the banner's strip show it. */
@@ -112,10 +119,16 @@ export interface StoryDevChangeReport {
     diff: StoryDevDiff;
 }
 
-/** A travel: where it goes (the strip's label) and how. */
+/**
+ * A travel: where it goes (the strip's label) and how. `go` resolves true on
+ * arrival, false when the scene never came up (the `travel` refusal), or a
+ * refusal of its own when it came up and what it was for did not happen.
+ */
 interface Travel {
     label: string;
-    go: () => Promise<boolean>;
+    go: () => Promise<boolean | StoryDevRefusal>;
+    /** The banner's line once it landed (a travel with no write before it). */
+    arrival?: () => ArrivalExpectation | null;
 }
 
 interface ApplyOptions {
@@ -148,6 +161,10 @@ interface LiveScene {
     floorLiveForDebug?: (floor?: number) => boolean;
     /** `BaseScene.rebuildDebugScene`: restart this scene and resolve once the new visit's `onCreate` has settled. */
     rebuildDebugScene?: () => Promise<void>;
+    /** `DistrictScene.arrivalStoryForDebug`: the arrival moment answered and its scene over; the beat it was handed. */
+    arrivalStoryForDebug?: () => { settled: boolean; beat: string | null };
+    /** `DungeonScene.devAction`: a Dev tools → Dungeon button, pressed through `runDungeonDevAction`. */
+    devAction?: (action: 'defeatAll') => DungeonDevRefusal | null;
 }
 
 /** Who the dev slot's team is: the real save's leader, nature and Partner when it has them. */
@@ -197,6 +214,14 @@ export function describeTeamLevels(levels: TeamLevels, names: Record<TeamRole, s
 /** Polls, bounded: travel waits on scene state that has no event to await. */
 const POLL_MS = 100;
 const SCENE_WAIT_MS = 60_000;
+/**
+ * How long "Play the outro" waits for the leader's first turn on the boss
+ * floor. The intro is read in the real story box first, at the reader's
+ * pace, so this is a reader's bound, not a scene's; Cancel ends it sooner.
+ */
+const BOSS_INTRO_WAIT_MS = 10 * 60_000;
+/** `defeatAll` refusals that mean "not yet" on a boss floor: the intro still holds the prompt, or the swarm is not up. */
+const WIN_NOT_YET: ReadonlySet<DungeonDevRefusal> = new Set<DungeonDevRefusal>(['not-your-turn', 'no-enemies']);
 /** How often `elapsedMs` moves under a strip. */
 const ELAPSED_TICK_MS = 1_000;
 
@@ -287,6 +312,8 @@ export class StoryDevService {
 
     /** Set by `cancel()`; read by every bounded wait. Reset when an action begins. */
     private cancelled = false;
+    /** The arrival scene the last `waitForControl` sat through (a beat id), or null. */
+    private arrivalScene: string | null = null;
     private ticker: ReturnType<typeof setInterval> | null = null;
     /** The last jump asked for, for `retry()`. */
     private lastJump: (() => Promise<StoryDevRefusal | null>) | null = null;
@@ -443,6 +470,66 @@ export class StoryDevService {
             });
         this.lastJump = run;
         return run();
+    }
+
+    /**
+     * "Play the outro" on a boss point (R78, owner: "not sure if the dev
+     * scene dialogue isn't letting us see post battle dialogues because I
+     * have seen none when I go to the next scene"). A boss's post-battle
+     * scene is its own script (`BOSS_ENCOUNTERS[id].first.outro`), played
+     * only by the win (`runBossOutroCinematic`, through the engine's
+     * annihilation hook), and the next point's jump writes the save past it.
+     *
+     * So this is Play, then the win: the save written to just before the
+     * point, the boss floor entered as Play enters it, its intro read in the
+     * real box, and on the leader's first open prompt Dev tools → Dungeon →
+     * "Defeat every enemy" pressed (`runDungeonDevAction`, R79). Every enemy
+     * falls through the real defeat path, so the real outro plays and records
+     * what play records (the beat, the choices, `bossFirstMetFlag`, the
+     * clear). Pressed again, it writes the same save and plays it again.
+     */
+    async playBossOutro(index: number): Promise<StoryDevRefusal | null> {
+        const step = this.timeline().steps[index];
+        const dungeonId = step ? bossFloorDungeon(step) : null;
+        if (!step || !dungeonId) return 'no-point';
+        const dungeon = this.dungeonName(dungeonId);
+        const run = () =>
+            this.applyState(stateBefore(this.timeline(), index), {
+                level: this.levelFor(step),
+                at: { point: index },
+                writeLabel: `Writing the save to just before ${this.pointLabel(index)}`,
+                changeLabel: `${this.pointLabel(index)}, for its outro`,
+                travel: { label: `Traveling to ${dungeon} boss floor for the outro`, go: () => this.travelToOutro(step, dungeon) },
+                arrival: () => bossOutroArrival(dungeon),
+            });
+        this.lastJump = run;
+        return run();
+    }
+
+    /** The boss floor as Play reaches it, then the win once the intro has handed the leader the prompt. */
+    private async travelToOutro(step: StoryStep, dungeon: string): Promise<boolean | StoryDevRefusal> {
+        if (!(await this.travelTo(step))) return false;
+        this.progressTo(`Reading the intro on ${dungeon} boss floor; the fight is won for you on the first turn`, 'travelling');
+        return this.winBossFight();
+    }
+
+    /**
+     * Press "Defeat every enemy" on the leader's first open prompt of the
+     * boss floor: no cutscene, no dialog, the floor live. Until then the
+     * button says "not yet" (`WIN_NOT_YET`), and any other refusal is final.
+     * True once it acted; `no-win` when it never could.
+     */
+    private async winBossFight(): Promise<true | StoryDevRefusal> {
+        let refusal = 'not-your-turn' as DungeonDevRefusal | null;
+        const pressed = await this.waitFor(() => {
+            const scene = this.currentScene();
+            if (scene?.scene.key !== Scenes.Dungeon || !this.run.onBossFloor()) return false;
+            if (scene.cutsceneActive || this.dialogs.hasOpenDialogs() || !scene.floorLiveForDebug?.()) return false;
+            refusal = runDungeonDevAction(scene, 'defeatAll');
+            return refusal === null || !WIN_NOT_YET.has(refusal);
+        }, BOSS_INTRO_WAIT_MS);
+        if (this.cancelled) return 'cancelled';
+        return pressed && refusal === null ? true : 'no-win';
     }
 
     /** The whole line played: every beat, every clear, standing in the square. */
@@ -610,7 +697,7 @@ export class StoryDevService {
                 this.progressTo(opts.travel.label, 'travelling');
                 const arrived = await opts.travel.go();
                 if (this.cancelled) return this.ended(opts.travel.label, 'cancelled');
-                if (!arrived) return this.ended(opts.travel.label, 'travel');
+                if (arrived !== true) return this.ended(opts.travel.label, arrived || 'travel');
                 this._arrival.set(opts.arrival?.(written) ?? null);
             }
             return null;
@@ -638,7 +725,9 @@ export class StoryDevService {
         try {
             const arrived = await travel.go();
             if (this.cancelled) return this.ended(travel.label, 'cancelled');
-            return arrived ? null : this.ended(travel.label, 'travel');
+            if (arrived !== true) return this.ended(travel.label, arrived || 'travel');
+            this._arrival.set(travel.arrival?.() ?? null);
+            return null;
         } catch (error) {
             this.crashReports.reportRejection('story-dev/travel')(error);
             return this.ended(travel.label, 'failed');
@@ -939,6 +1028,17 @@ export class StoryDevService {
     openStationIn(scene: MapPreviewSceneKey, key: string): Promise<StoryDevRefusal | null> {
         return this.travelOnly({
             label: `Opening the ${key} station`,
+            // The map's arrival scene played before the station opened: said,
+            // so a scene the save still owes reads as the save's, not the
+            // station's (R80, Spinda's café on every Guild Grounds row).
+            arrival: () => {
+                const beat = this.arrivalScene;
+                if (!beat) return null;
+                return {
+                    canFire: true,
+                    text: `${this.beatName(beat)} (${beat}) is due on this save, so it played on arrival before the ${key} station opened. Mark it played on the Flags tab to skip it.`,
+                };
+            },
             go: () => this.goToStation(scene, key),
         });
     }
@@ -1079,12 +1179,51 @@ export class StoryDevService {
         return this.scenes.getCurrentScene() as unknown as LiveScene | undefined;
     }
 
-    /** The walker is standing and free: no cutscene, no lock, no dialog. */
+    /**
+     * The walker is standing and free: no cutscene, no lock, no dialog, and
+     * the map's arrival story settled (`DistrictScene.arrivalStoryForDebug`).
+     *
+     * The arrival is part of it because the walker is free from a map's first
+     * frame while its arrival moment is still being asked: a station opened
+     * in that gap went under, or over, the scene the arrival then started,
+     * and cut it short (R80: Spinda's café, A2-2a, on every Guild Grounds
+     * station row). A scene the arrival is playing holds the bound open, since
+     * it lasts as long as the reader takes; the strip says which scene it is,
+     * and Cancel still ends the wait.
+     */
     private waitForControl(): Promise<boolean> {
-        return this.waitFor(() => {
+        this.arrivalScene = null;
+        const label = this._progress()?.label;
+        const playing = (): string | null => {
             const scene = this.currentScene();
-            return !!scene?.player && !scene.player.inputLocked && !scene.cutsceneActive && !this.dialogs.hasOpenDialogs();
-        });
+            const arrival = scene?.arrivalStoryForDebug?.();
+            return arrival && !arrival.settled && arrival.beat && scene?.cutsceneActive ? arrival.beat : null;
+        };
+        return this.waitFor(
+            () => {
+                const scene = this.currentScene();
+                const beat = playing();
+                if (beat && beat !== this.arrivalScene) {
+                    this.arrivalScene = beat;
+                    if (label) this.progressTo(`${label}, after ${this.beatName(beat)}: due on this save, it plays on arrival first`, 'travelling');
+                }
+                return (
+                    !!scene?.player &&
+                    !scene.player.inputLocked &&
+                    !scene.cutsceneActive &&
+                    !this.dialogs.hasOpenDialogs() &&
+                    scene.arrivalStoryForDebug?.().settled !== false
+                );
+            },
+            SCENE_WAIT_MS,
+            () => playing() !== null,
+        );
+    }
+
+    /** "A2-2a A legendary customer", or the id prettied when the catalog has no row. */
+    private beatName(beat: string): string {
+        const info = STORY_BEAT_DEV_INFO[beat];
+        return info ? `${info.chapter} ${info.title}` : prettyId(beat);
     }
 
     /** True once `work` settles within `ms`; false at the bound (the work is left to finish on its own). */
@@ -1100,12 +1239,14 @@ export class StoryDevService {
         }
     }
 
-    private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS): Promise<boolean> {
-        const until = Date.now() + ms;
+    /** True once `test` passes within `ms`; while `hold` is true the bound starts over. */
+    private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS, hold?: () => boolean): Promise<boolean> {
+        let until = Date.now() + ms;
         while (Date.now() < until) {
             if (test()) return true;
             if (this.cancelled) return false;
             await new Promise(resolve => setTimeout(resolve, POLL_MS));
+            if (hold?.()) until = Date.now() + ms;
         }
         return test();
     }

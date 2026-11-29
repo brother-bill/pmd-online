@@ -45,6 +45,24 @@ const DOOR_TEXT: Readonly<Record<'pond', string>> = {
     pond: 'Whiscash Pond is still closed with the save as written (it opens on the first graypatch with Tiny Woods cleared, or at Bronze rank)',
 };
 
+/**
+ * Said after every boss floor's arrival (R78, owner: "I have seen none [no
+ * post-battle dialogue] when I go to the next scene"): the outro is a scene
+ * of its own that only the win plays, and the next point's jump writes the
+ * save past it.
+ */
+export const BOSS_OUTRO_NOTE = 'The outro follows the win; "Play the outro" on this point skips the fight and plays it.';
+
+/** The banner once "Play the outro" has pressed the win (`StoryDevService.playBossOutro`). */
+export function bossOutroArrival(dungeon: string): ArrivalExpectation {
+    return {
+        canFire: true,
+        text:
+            `On the boss floor of ${dungeon}: every enemy was felled through the real defeat path, so the outro plays now ` +
+            'and records what a win records. "Play the outro" again replays it from the same save.',
+    };
+}
+
 export interface ArrivalExpectation {
     /** The point's trigger can fire from the save as written. */
     canFire: boolean;
@@ -68,9 +86,9 @@ export function arrivalExpectation(
         return {
             canFire: true,
             text:
-                step.kind === 'boss'
-                    ? `On the boss floor of ${dungeon}: its own story scene plays on this first visit.`
-                    : `On the boss floor of ${dungeon}: beat the guardian to record the clear.`,
+                (step.kind === 'boss'
+                    ? `On the boss floor of ${dungeon}: its own story scene plays on this first visit. `
+                    : `On the boss floor of ${dungeon}: beat the guardian to record the clear. `) + BOSS_OUTRO_NOTE,
         };
     }
     const beat = step.beat;
@@ -120,7 +138,7 @@ function homeText(beat: StoryBeatDef, names: ArrivalNames): string {
         case 'board':
             return 'Waiting for: the job board. It was opened for you; the posting shows there.';
         case 'boss':
-            return `On the boss floor of ${names.dungeon(home.dungeonId)}: the scene plays as the boss floor is entered.`;
+            return `On the boss floor of ${names.dungeon(home.dungeonId)}: the scene plays as the boss floor is entered. ${BOSS_OUTRO_NOTE}`;
         case 'floor':
             return `On floor ${home.floor} of ${names.dungeon(home.dungeonId)}: it is in the stairs' room.`;
     }

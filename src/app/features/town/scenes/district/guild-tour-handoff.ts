@@ -14,7 +14,7 @@ import { isRecord } from '../../../../shared/lib/util/is-record';
  * the desk), the Guild Grounds' places, and the hall, where the induction
  * itself plays and the beat is recorded. Each leg after the first is handed
  * the beat in its transition data, the Long Walk's shape
- * (`region/long-walk-handoff.ts`). Only the hall records anything: a tour
+ * (`region/region-story-handoff.ts`). Only the hall records anything: a tour
  * left halfway records nothing, and the desk offers it again.
  *
  * Its own small file so the square (in the main bundle) can build the data

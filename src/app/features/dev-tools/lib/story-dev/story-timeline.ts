@@ -142,6 +142,18 @@ export function isDungeonBeat(beat: StoryBeatDef): boolean {
     return beat.home.kind === 'boss' || beat.home.kind === 'floor';
 }
 
+/**
+ * The dungeon whose boss floor a step is played on, or null: a story boss,
+ * a guardian clear, and a beat whose home is a boss (the Act 1 finale).
+ * Those are the points with a post-battle scene, the outro, which only the
+ * win plays (`boss-floor.ts`, `runBossOutroCinematic`), so the story
+ * browser gives them "Play the outro" (R78).
+ */
+export function bossFloorDungeon(step: StoryStep): string | null {
+    if (step.kind !== 'beat') return step.dungeonId;
+    return step.beat.home.kind === 'boss' ? step.beat.home.dungeonId : null;
+}
+
 function beatDungeon(beat: StoryBeatDef): string | null {
     return beat.home.kind === 'boss' || beat.home.kind === 'floor' ? beat.home.dungeonId : null;
 }

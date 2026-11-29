@@ -237,18 +237,40 @@ export class LandingScene extends DistrictScene {
         void this.mountFestivalAfterglow();
         // …and the arrival's story moment, whose one beat here (the pond's
         // unlock) needs the map staged.
-        void this.raiseArrivalMoment();
+        void this.raiseArrivalMoment().catch(this.crashReports.reportRejection('landing/arrival'));
     }
 
     /**
      * Arriving on the Landing is a story moment: `hub-enter` at this district
      * (doc 35 §2.1), which is the home the registry gives `square.pond` and
-     * `square.post-intro`. Only the pond plays on arrival; Pelipper's
-     * introduction is still told at the Trade Post counter, where it always
-     * was, so an arrival that is handed it plays nothing.
+     * `square.post-intro`. The pond and the Act 2 and Act 4 Landing scenes
+     * play on arrival; Pelipper's introduction is still told at the Trade
+     * Post counter, where it always was, so an arrival that is handed it
+     * plays nothing.
      */
-    private async raiseArrivalMoment(): Promise<void> {
-        const due = await this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key });
+    private raiseArrivalMoment(): Promise<void> {
+        const alive = this.currentVisit();
+        return this.playArrivalStory(this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key }), due =>
+            this.playArrival(due, alive),
+        );
+    }
+
+    /** Its arrival scenes (`playArrivalStory`): the story browser waits for them. */
+    protected override raisesArrivalStory(): boolean {
+        return true;
+    }
+
+    /** What the arrival's answer plays here: Saltlight's hand-off, an Act 2 or Act 4 scene, else the pond. */
+    private async playArrival(due: DueStoryBeat | null, alive: () => boolean): Promise<void> {
+        // Saltlight's two scenes (A2-1a, A2-5e) are told on Saltlight's own
+        // map: the Landing hands them off, and the hamlet plays them, records
+        // the beat and sends the player back here (`SaltlightScene`). They are
+        // told here, over the Saltlight dusk painting, only when the
+        // hamlet's own painting will not load.
+        const beat = due?.beat.id;
+        if ((beat === 'act2.saltlight' || beat === SALTLIGHT_EPILOGUE_BEAT) && alive()) {
+            if (await this.handOffRegionStory({ beat }, alive)) return;
+        }
         if (due && (due.beat.id === SEA_SOUND_BEAT || due.beat.id === 'act2.saltlight')) {
             await this.playAct2Landing(due);
             return;

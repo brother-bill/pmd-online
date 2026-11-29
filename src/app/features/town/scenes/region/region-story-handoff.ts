@@ -1,0 +1,147 @@
+import { Scenes } from '../../../../shared/enums/scenes';
+import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
+import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { isRecord } from '../../../../shared/lib/util/is-record';
+import { isDirection8 } from '../../../../shared/lib/grid/heading';
+import type { Direction8 } from '../../../../shared/types/grid';
+import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
+
+/**
+ * A story scene a town map hands to the region map it happens on (R85): the
+ * beat's home stays the town map (the director raises it there), the home
+ * fades out and the region loads with the scene in its transition data, and
+ * the region plays it on arrival and records the beat once it has ended.
+ *
+ * - A3-2b, the Long Walk: the square to the Skyreach waystation. The player
+ *   stays there afterwards and walks home down the stair.
+ * - A2-1a, Saltlight, and A2-5e, Ampharos goes to Saltlight: the Landing to
+ *   Saltlight. A4-1a, Harrowfield: the square to Harrowfield. These three
+ *   were told over a painting at home, and still are whenever the region's
+ *   own painting is not there to stand on (`waitsForPainting`): the player
+ *   never sees the flat missing-painting stand-in in a story moment. Once
+ *   told, the player goes back to where they stood at home (`back`).
+ *
+ * Its own small file so the square and the Landing (in the main bundle) can
+ * build the transition data without pulling the region chunk in with it.
+ */
+
+/** The Long Walk's own facts, read at the hand-off: whether it is night there (Noctowl's rule from Act 2), and whether the team took Ho-Oh's cracked ember (`faraway-ember` = take). */
+export interface LongWalkStory {
+    beat: typeof ACT3_BEATS.longWalk;
+    night: boolean;
+    tookEmber: boolean;
+}
+
+/** The scenes that carry nothing but their beat. */
+export type PlainRegionStoryBeat = 'act2.saltlight' | typeof SALTLIGHT_EPILOGUE_BEAT | typeof ACT4_BEATS.harrowfield;
+
+/** One region story, by its beat. */
+export type RegionStory = LongWalkStory | { beat: PlainRegionStoryBeat };
+
+export type RegionStoryBeat = RegionStory['beat'];
+
+export interface RegionStoryRow {
+    /** The region map that tells it. */
+    scene: RegionMapScene;
+    /** True when the player goes back home once it is told; false when they stay on the region. */
+    returns: boolean;
+    /**
+     * True when the home tells it over a painting instead while the region's
+     * own painting does not load: the hand-off waits for it first
+     * (`regionPaintingTextureKey`), and does not happen without it.
+     */
+    waitsForPainting: boolean;
+}
+
+/** Every region story: which map tells it, and what happens around it. */
+export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> = {
+    [ACT3_BEATS.longWalk]: { scene: Scenes.RegionSkyreach, returns: false, waitsForPainting: false },
+    'act2.saltlight': { scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true },
+    [SALTLIGHT_EPILOGUE_BEAT]: { scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true },
+    [ACT4_BEATS.harrowfield]: { scene: Scenes.RegionHarrowfield, returns: true, waitsForPainting: true },
+};
+
+/** The CDN path of the painting a region story stands on. */
+export function regionStoryPainting(beat: RegionStoryBeat): string {
+    return REGION_PAINTINGS[REGION_STORIES[beat].scene];
+}
+
+/**
+ * The texture key that painting loads under: the region map's own
+ * (`belowTextureKey` of its descriptor, which `region-story-handoff.spec.ts`
+ * holds equal), so a painting the home loaded is the one the region draws.
+ */
+export function regionPaintingTextureKey(beat: RegionStoryBeat): string {
+    return `${REGION_STORIES[beat].scene}-below`;
+}
+
+/** Where the player stood at home, to go back to once the scene is told. */
+export interface RegionStoryBack {
+    scene: Scenes;
+    at: { x: number; y: number };
+    facing: Direction8;
+}
+
+export interface RegionStoryHandOff {
+    story: RegionStory;
+    /** Null when the player stays on the region afterwards. */
+    back: RegionStoryBack | null;
+}
+
+/** The transition data for the hand-off: an arrival by the gate's spawn, carrying the scene. */
+export function regionStoryHandOffData(handOff: RegionStoryHandOff): { from: 'gate'; regionStory: RegionStoryHandOff } {
+    const story: RegionStory =
+        handOff.story.beat === ACT3_BEATS.longWalk
+            ? { beat: handOff.story.beat, night: handOff.story.night, tookEmber: handOff.story.tookEmber }
+            : { beat: handOff.story.beat };
+    const back = handOff.back ? { scene: handOff.back.scene, at: { ...handOff.back.at }, facing: handOff.back.facing } : null;
+    return { from: 'gate', regionStory: { story, back } };
+}
+
+const SCENE_KEYS: ReadonlySet<string> = new Set(Object.values(Scenes));
+const isPoint = (value: unknown): value is { x: number; y: number } =>
+    isRecord(value) && Number.isFinite(value['x']) && Number.isFinite(value['y']);
+
+/**
+ * The story a region arrival carries, or null: an ordinary visit (the gate's
+ * **Visit**, the road), data that is not the hand-off's shape, or a story
+ * another region tells (`scene` is the arriving region's key).
+ */
+export function readRegionStoryHandOff(data: unknown, scene: string): RegionStoryHandOff | null {
+    if (!isRecord(data) || !isRecord(data['regionStory'])) return null;
+    const { story, back } = data['regionStory'];
+    const parsed = readStory(story);
+    if (!parsed || REGION_STORIES[parsed.beat].scene !== scene) return null;
+    if (back === null || back === undefined) return { story: parsed, back: null };
+    if (!isRecord(back)) return null;
+    const { scene: home, at, facing } = back;
+    if (typeof home !== 'string' || !SCENE_KEYS.has(home) || !isPoint(at) || typeof facing !== 'string' || !isDirection8(facing)) return null;
+    return { story: parsed, back: { scene: home as Scenes, at: { x: at.x, y: at.y }, facing } };
+}
+
+function readStory(story: unknown): RegionStory | null {
+    if (!isRecord(story) || typeof story['beat'] !== 'string' || !Object.hasOwn(REGION_STORIES, story['beat'])) return null;
+    const beat = story['beat'] as RegionStoryBeat;
+    if (beat !== ACT3_BEATS.longWalk) return { beat };
+    const { night, tookEmber } = story;
+    if (typeof night !== 'boolean' || typeof tookEmber !== 'boolean') return null;
+    return { beat, night, tookEmber };
+}
+
+/**
+ * Where a town map arrival stands when it is the way back from a region
+ * story (`back`): the point and facing in `standAt`, or null for any other
+ * arrival. The town map clamps it to its own bounds.
+ */
+export function readStandAt(data: unknown): { at: { x: number; y: number }; facing: Direction8 } | null {
+    if (!isRecord(data) || !isRecord(data['standAt'])) return null;
+    const { x, y, facing } = data['standAt'];
+    if (!Number.isFinite(x) || !Number.isFinite(y) || typeof facing !== 'string' || !isDirection8(facing)) return null;
+    return { at: { x: x as number, y: y as number }, facing };
+}
+
+/** The transition data for the way back: stand where the player stood, facing as they were. */
+export function standAtData(back: RegionStoryBack): { standAt: { x: number; y: number; facing: Direction8 } } {
+    return { standAt: { x: back.at.x, y: back.at.y, facing: back.facing } };
+}

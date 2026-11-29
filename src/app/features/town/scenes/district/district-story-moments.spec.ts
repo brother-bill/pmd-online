@@ -4,6 +4,7 @@ import { GuildGroundsScene } from './guild-grounds.scene';
 import { LandingScene } from './landing.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
+import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { getTownFeature, isFeatureRemembered } from '../../../../shared/config/town/town-features';
 import type { TownFeatureId } from '../../../../shared/config/town/town-features';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
@@ -38,6 +39,7 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
     const scene = Object.assign(Object.create(proto), {
         descriptor: { key },
         scene: { isActive: () => true },
+        currentVisit: () => () => true,
         storyDirector: director,
         storyState: {
             hasBeat: async (beat: string) => director.beats.has(beat),
@@ -68,6 +70,7 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
         refreshStationTints: vi.fn(),
         stationAt: () => null,
         player: { sprite: {} },
+        crashReports: fakeCrashReports(),
     }) as T;
     return { scene, director, marked, scenes };
 }
@@ -352,5 +355,110 @@ describe('GuildGroundsScene arrival moment — the Play Yard', () => {
         expect(scenes).toHaveLength(1);
         expect(director.played).not.toHaveBeenCalled();
         expect(marked).toEqual(['square.yard']);
+    });
+});
+
+describe("GuildGroundsScene arrival — Spinda's café (A2-2a, R80)", () => {
+    /**
+     * Act 2 open, the café not yet played: what the story browser writes for
+     * every point from Team Alakazam to Saltlight, and the save a player
+     * holds the first time they walk up the north road in Act 2.
+     */
+    const ACT2_OPEN = ['act1.awakening', 'act1.tutorial', 'act1.guild-induction', 'square.charter', 'square.yard', 'act1.complete'];
+
+    /**
+     * `told`: what `runStoryScene` answers (true: the scene reached its last
+     * line; undefined: the visit ended before it started). `leaveDuring`:
+     * the visit ends while the scene runs.
+     */
+    const arrive = (opts: { told: true | undefined; leaveDuring?: boolean }) => {
+        const made = standIn(GuildGroundsScene.prototype, Scenes.DistrictNorth, { held: ACT2_OPEN });
+        let owned = true;
+        let release!: () => void;
+        const playing = new Promise<void>(resolve => (release = resolve));
+        const degradations: string[] = [];
+        const runStoryScene = vi.fn(async (_script: unknown, dexNos: number[]) => {
+            made.scenes.push(dexNos);
+            await playing;
+            if (opts.leaveDuring) owned = false;
+            return opts.told;
+        });
+        Object.assign(made.scene, {
+            runStoryScene,
+            currentVisit: () => () => owned,
+            crashReports: {
+                captureDegradation: vi.fn((where: string, message: string) => degradations.push(`${where}: ${message}`)),
+                reportRejection: (where: string) => (error: unknown) => degradations.push(`crash ${where}: ${String(error)}`),
+            },
+        });
+        const debug = () => (made.scene as unknown as { arrivalStoryForDebug(): { settled: boolean; beat: string | null } }).arrivalStoryForDebug();
+        const done = call(GuildGroundsScene.prototype, made.scene, 'playArrivalStory',
+            (made.scene as unknown as { raiseStoryMoment(m: unknown): Promise<unknown> }).raiseStoryMoment({ kind: 'hub-enter', where: Scenes.DistrictNorth }),
+            (due: { beat: { id: string } } | null) =>
+                due?.beat.id === 'act2.cafe-visitor'
+                    ? call(GuildGroundsScene.prototype, made.scene, 'playCafeVisitorBeat', due)
+                    : Promise.resolve(),
+        ) as Promise<void>;
+        return { ...made, done, release, debug, degradations, runStoryScene };
+    };
+
+    it('is unsettled while the café plays and names it, then settles once it has been told and recorded', async () => {
+        const { done, release, debug, director, scenes, degradations } = arrive({ told: true });
+
+        await vi.waitFor(() => expect(scenes).toHaveLength(1));
+        expect(debug()).toEqual({ settled: false, beat: 'act2.cafe-visitor' });
+        expect(director.played).not.toHaveBeenCalled();
+
+        release();
+        await done;
+
+        expect(debug()).toEqual({ settled: true, beat: 'act2.cafe-visitor' });
+        expect(director.playedIds()).toEqual(['act2.cafe-visitor']);
+        expect(degradations).toEqual([]);
+    });
+
+    it('records nothing when the visit ended before the scene started, and says so', async () => {
+        const { done, release, debug, director, marked, degradations } = arrive({ told: undefined });
+
+        release();
+        await done;
+
+        expect(director.played).not.toHaveBeenCalled();
+        expect(marked).toEqual([]);
+        expect(degradations).toEqual([
+            'guild-grounds/cafe-visitor: A2-2a did not finish before it started; its beat stays unplayed',
+        ]);
+        // Settled all the same: nothing waits on it forever.
+        expect(debug().settled).toBe(true);
+    });
+
+    it('records nothing when the map was left mid-scene, and says so', async () => {
+        const { done, release, director, marked, degradations } = arrive({ told: true, leaveDuring: true });
+
+        release();
+        await done;
+
+        expect(director.played).not.toHaveBeenCalled();
+        expect(marked).toEqual([]);
+        expect(degradations).toEqual([
+            'guild-grounds/cafe-visitor: A2-2a did not finish before the map was left; its beat stays unplayed',
+        ]);
+    });
+
+    it('is due again on the next arrival after an interrupted one, and played once told', async () => {
+        const first = arrive({ told: undefined });
+        first.release();
+        await first.done;
+        expect(first.director.played).not.toHaveBeenCalled();
+
+        const answer = await first.director.moment({ kind: 'hub-enter', where: Scenes.DistrictNorth });
+        expect(answer.due?.beat.id).toBe('act2.cafe-visitor');
+    });
+
+    it('is settled from the start on a map that asks nothing on arrival', () => {
+        const scene = Object.assign(Object.create(GuildGroundsScene.prototype), { visitArrival: { settled: true, beat: null } });
+        expect((scene as { arrivalStoryForDebug(): unknown }).arrivalStoryForDebug()).toEqual({ settled: true, beat: null });
+        expect(call(GuildGroundsScene.prototype, scene, 'raisesArrivalStory')).toBe(true);
+        expect(call(LandingScene.prototype, scene, 'raisesArrivalStory')).toBe(true);
     });
 });

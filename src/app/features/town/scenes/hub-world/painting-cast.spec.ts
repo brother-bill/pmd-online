@@ -1,0 +1,478 @@
+import { describe, expect, it, vi } from 'vitest';
+import { backdropTextureKey, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
+import type { BackdropPoint } from '../../../story/scenes/story-staging';
+import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { PAINTING_GLYPH_DEPTH, cueLines, paintingAnimations } from './painting-cast';
+import type { Act2SquareContext } from './act2-square-cutscenes';
+import { ACT3_SQUARE_LINES, HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, playHalfturn, playHourBefore, playNib } from './act3-square-cutscenes';
+import { OBSERVATORY_STAGING, RETURNS_STAGING, playObservatory, playReturnToSender } from './act3-north-cutscenes';
+import {
+    HARROWFIELD_STAGING,
+    LASTLIGHT_STAGING,
+    NAMES_STAGING,
+    RETURN_HILL_STAGING,
+    THREE_SEATS_STAGING,
+    playHarrowfield,
+    playLastlight,
+    playNames,
+    playReturn,
+    playThreeSeats,
+    type Act4SquareContext,
+} from './act4-square-cutscenes';
+import { SALTLIGHT_STAGING, playSaltlight, type Act2LandingContext } from '../district/act2-landing-cutscenes';
+
+/**
+ * Owner R5 (point 64, and Act 4): "it would be nice to see the sprites in
+ * this cutscene of the pokemon. its odd just seeing the dialogue boxes and a
+ * still image." Every story point that was a painting and boxes now stands
+ * its speakers on the painting (`PaintingCast`); this plays each of them over
+ * a fake painting and reads who stood where.
+ *
+ * The fake camera is the painting's own 320×180, so a pinned sprite's screen
+ * position IS its painting point. Tweens land at once, every line's `onShow`
+ * runs as the box would show it, and a delayed call fires at once. The marks
+ * themselves are held to each painting's pixels by
+ * `story-backdrop-anchors.spec.ts`.
+ */
+
+interface FakeObject {
+    name: string;
+    x: number;
+    y: number;
+    alpha: number;
+    active: boolean;
+    width: number;
+    height: number;
+    displayHeight: number;
+    scaleX: number;
+    [setter: string]: unknown;
+}
+
+function fakeObject(name: string, size = { width: 32, height: 32 }): FakeObject {
+    const object: FakeObject = { name, x: 0, y: 0, alpha: 1, active: true, displayHeight: size.height, scaleX: 1, ...size };
+    const chain = (fn: (...args: number[]) => void) => (...args: number[]) => {
+        fn(...args);
+        return object;
+    };
+    Object.assign(object, {
+        setScrollFactor: chain(sf => void (object['scrollFactor'] = sf)),
+        setDepth: chain(depth => void (object['depth'] = depth)),
+        setAngle: chain(() => undefined),
+        setVisible: chain(() => undefined),
+        setOrigin: chain(() => undefined),
+        setAlpha: chain(alpha => void (object.alpha = alpha)),
+        setScale: chain(() => undefined),
+        setPosition: chain((x, y) => void ((object.x = x), (object.y = y))),
+        setText: chain(() => undefined),
+        style: { update: () => undefined },
+        destroy: vi.fn(() => void (object.active = false)),
+    });
+    return object;
+}
+
+interface Staged {
+    species: string;
+    opts: { facing?: string; footing?: string; variant?: unknown };
+    sprite: FakeObject;
+    walks: string[];
+    facing: string | undefined;
+}
+
+type Snapshot = Record<string, { at: BackdropPoint; facing: string | undefined; alpha: number }>;
+
+function harness(backdrop: StoryBackdrop, opts: { still?: boolean; painting?: boolean } = {}) {
+    const { still = false, painting = true } = opts;
+    const staged: Staged[] = [];
+    const removed: string[] = [];
+    const said: string[] = [];
+    const glyphs: { text: string; x: number; y: number; object: FakeObject }[] = [];
+    const snapshots = new Map<string, Snapshot>();
+    const declared: CutsceneAnimationDecl[] = [];
+    /** Species spawned before the scene declared anything. */
+    const undeclared: string[] = [];
+    const camera = { width: 320, height: 180, shake: vi.fn() };
+    const errorHandlers = new Set<(file: { key?: string }) => void>();
+    const scene = {
+        cameras: { main: camera },
+        assetUrl: (path: string) => `https://cdn.test/${path}`,
+        load: {
+            isLoading: () => false,
+            once: vi.fn(),
+            on: vi.fn((_event: string, fn: (file: { key?: string }) => void) => void errorHandlers.add(fn)),
+            off: vi.fn((_event: string, fn: (file: { key?: string }) => void) => void errorHandlers.delete(fn)),
+            // Anything not cached (a prop) answers a 404 at once.
+            image: vi.fn((key: string) => {
+                for (const fn of [...errorHandlers]) fn({ key });
+            }),
+            start: vi.fn(),
+        },
+        textures: { exists: (key: string) => painting && key === backdropTextureKey(backdrop) },
+        add: {
+            rectangle: vi.fn(() => fakeObject('sheet')),
+            image: vi.fn((_x: number, _y: number, key: string) => fakeObject(key, { width: 320, height: 180 })),
+            text: vi.fn((x: number, y: number, text: string) => {
+                const object = fakeObject(`text:${text}`);
+                object.x = x;
+                object.y = y;
+                glyphs.push({ text, x, y, object });
+                return object;
+            }),
+        },
+        tweens: {
+            add: vi.fn((tween: { targets: object; duration: number; onComplete?: () => void; [prop: string]: unknown }) => {
+                const { targets, duration: _duration, onComplete, ...props } = tween;
+                Object.assign(targets, props);
+                onComplete?.();
+            }),
+            killTweensOf: vi.fn(),
+        },
+        time: { delayedCall: vi.fn((_ms: number, fn: () => void) => fn()) },
+    };
+    const stage = {
+        ensureLoaded: vi.fn(async (decl: CutsceneAnimationDecl = []) => void declared.push(decl)),
+        spawn: vi.fn(async (species: string, _at: BackdropPoint, spawnOpts: Staged['opts']) => {
+            if (declared.length === 0) undeclared.push(species);
+            const member: Staged = { species, opts: spawnOpts, sprite: fakeObject(species), walks: [], facing: spawnOpts.facing };
+            staged.push(member);
+            return {
+                sprite: member.sprite,
+                shadow: fakeObject(`${species}-shadow`),
+                driver: { pinDepth: vi.fn(), playWalk: (direction: string) => void member.walks.push(direction) },
+                face: (direction: string) => void (member.facing = direction),
+                species,
+            };
+        }),
+        remove: vi.fn((actor: { species: string }) => void removed.push(actor.species)),
+    };
+    const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
+    const partner = { species: 'Eevee', dexNo: 133, name: 'Partner' };
+    const ctx = {
+        scene,
+        stage,
+        director: { wait: vi.fn(async () => undefined), emote: vi.fn(async () => undefined), panTo: vi.fn(async () => undefined) },
+        script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
+        speciesName: (species: string) => species,
+        say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
+            for (const line of lines) {
+                if (typeof line === 'string') continue;
+                said.push(line.text);
+                line.onShow?.();
+                // Let a cue's walk or entrance land before the snapshot, as a box's read time would.
+                await new Promise(resolve => setTimeout(resolve, 0));
+                const snapshot: Snapshot = {};
+                for (const member of staged) {
+                    snapshot[member.species] = {
+                        at: { x: Math.round(member.sprite.x), y: Math.round(member.sprite.y) },
+                        facing: member.facing,
+                        alpha: member.sprite.alpha,
+                    };
+                }
+                snapshots.set(line.text, snapshot);
+            }
+            return {};
+        }),
+        waypoint: () => ({ x: 500, y: 500 }),
+        npcAt: () => null,
+        stationAt: () => null,
+        playerSprite: { x: 500, y: 500 },
+        reducedMotion: () => still,
+        setPlayerVisible: vi.fn(),
+        playScoreCue: vi.fn(),
+        playMusic: vi.fn(),
+        playSfx: vi.fn(),
+        restoreTheme: vi.fn(),
+        restoreCamera: vi.fn(),
+    };
+    return { ctx, scene, stage, staged, removed, said, glyphs, snapshots, declared, undeclared };
+}
+
+type Ctx = ReturnType<typeof harness>['ctx'];
+const square = (ctx: Ctx) => ctx as unknown as Act2SquareContext;
+
+interface SceneRow {
+    name: string;
+    backdrop: StoryBackdrop;
+    play: (ctx: Ctx) => Promise<unknown>;
+    /** Who is on the painting once it has played (the pair is Pikachu and Eevee). */
+    cast: string[];
+    /** Where each stood (and faced) as one line showed. */
+    at: { line: string; marks: Record<string, { at: BackdropPoint; facing?: string }> };
+}
+
+const PAIR = ['Eevee', 'Pikachu'];
+
+const SCENES: SceneRow[] = [
+    {
+        name: 'A2-1a Saltlight',
+        backdrop: 'saltlight-dusk',
+        play: ctx => playSaltlight(ctx as unknown as Act2LandingContext),
+        cast: ['Corsola', 'Lanturn', 'Wingull', ...PAIR],
+        at: {
+            line: 'story.act2.saltlight.open.1',
+            marks: {
+                Lanturn: SALTLIGHT_STAGING.lanturn,
+                Corsola: SALTLIGHT_STAGING.corsola,
+                Wingull: SALTLIGHT_STAGING.wingull,
+                Pikachu: SALTLIGHT_STAGING.hero,
+                Eevee: SALTLIGHT_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A3-1a Halfturn',
+        backdrop: 'halfturn',
+        play: ctx => playHalfturn(square(ctx)),
+        cast: ['Hoothoot', 'Lapras', 'Slowpoke', ...PAIR],
+        at: {
+            line: 'story.act3.halfturn.open.1',
+            marks: {
+                Lapras: HALFTURN_STAGING.lapras,
+                Hoothoot: HALFTURN_STAGING.hoothoot,
+                Slowpoke: HALFTURN_STAGING.slowpoke,
+                Pikachu: HALFTURN_STAGING.hero,
+                Eevee: HALFTURN_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A3-2a The Hour Before',
+        backdrop: 'door-of-dusk',
+        play: ctx => playHourBefore(square(ctx), { wellReply: null }),
+        cast: ['Dialga', 'Palkia', ...PAIR],
+        at: {
+            line: 'story.act3.offer.1',
+            marks: {
+                Dialga: HOUR_BEFORE_STAGING.dialga,
+                Palkia: HOUR_BEFORE_STAGING.palkia,
+                Pikachu: HOUR_BEFORE_STAGING.hero,
+                Eevee: HOUR_BEFORE_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A3-4a Nib',
+        backdrop: 'hideout',
+        play: ctx => playNib(square(ctx)),
+        cast: ['Sableye', 'Shuppet', 'Zangoose', ...PAIR],
+        at: {
+            line: 'story.act3.nib.1',
+            marks: {
+                Shuppet: NIB_STAGING.nameless,
+                Sableye: NIB_STAGING.sableye,
+                Zangoose: NIB_STAGING.zangoose,
+                Pikachu: NIB_STAGING.hero,
+                Eevee: NIB_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A3-4b Return to sender',
+        backdrop: 'pond-morning',
+        play: ctx => playReturnToSender(square(ctx), { nibName: 'Keepsake' }),
+        cast: ['Shuppet', 'Whiscash'],
+        at: { line: 'story.act3.returns.open.1', marks: { Whiscash: RETURNS_STAGING.whiscash, Shuppet: RETURNS_STAGING.nib } },
+    },
+    {
+        name: 'A3-7a The Observatory',
+        backdrop: 'observatory',
+        play: ctx => playObservatory(square(ctx)),
+        cast: ['Alakazam', 'Charizard', 'Cubchoo', 'Tyranitar'],
+        at: {
+            line: 'story.act3.observatory.open.1',
+            marks: {
+                Alakazam: OBSERVATORY_STAGING.alakazam,
+                Tyranitar: OBSERVATORY_STAGING.tyranitar,
+                Charizard: OBSERVATORY_STAGING.charizard,
+                Cubchoo: OBSERVATORY_STAGING.cubchoo,
+            },
+        },
+    },
+    {
+        name: 'A4-1a Harrowfield',
+        backdrop: 'harrowfield',
+        play: ctx => playHarrowfield(square(ctx)),
+        cast: ['Applin', 'Miltank', 'Skwovet', ...PAIR],
+        at: {
+            line: 'story.act4.harrowfield.open.1',
+            marks: {
+                Miltank: HARROWFIELD_STAGING.miltank,
+                Skwovet: HARROWFIELD_STAGING.skwovet,
+                Applin: HARROWFIELD_STAGING.applin,
+                Pikachu: HARROWFIELD_STAGING.hero,
+                Eevee: HARROWFIELD_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A4-2a Lastlight',
+        backdrop: 'lastlight',
+        play: ctx => playLastlight(square(ctx)),
+        cast: ['Kirlia', 'Lampent', 'Spiritomb', ...PAIR],
+        at: {
+            line: 'story.act4.lastlight.open.1',
+            marks: {
+                Lampent: LASTLIGHT_STAGING.lampent,
+                Kirlia: LASTLIGHT_STAGING.kirlia,
+                Spiritomb: LASTLIGHT_STAGING.spiritomb,
+                Pikachu: LASTLIGHT_STAGING.hero,
+                Eevee: LASTLIGHT_STAGING.partner,
+            },
+        },
+    },
+    {
+        name: 'A4-6b Three seats',
+        backdrop: 'hill-dusk',
+        play: ctx => playThreeSeats(square(ctx), { paidCharter: true }),
+        cast: ['Alakazam', 'Starly', 'Tyranitar'],
+        at: {
+            line: 'story.act4.three-seats.1',
+            marks: { Tyranitar: THREE_SEATS_STAGING.tyranitar, Starly: THREE_SEATS_STAGING.starly, Alakazam: THREE_SEATS_STAGING.alakazam },
+        },
+    },
+    {
+        name: 'A4-6c The Return (the hill)',
+        backdrop: 'hill-dusk',
+        play: ctx => playReturn(ctx as unknown as Act4SquareContext, { vow: 'remember', raikouWaiting: false }),
+        cast: [...PAIR],
+        at: { line: 'story.act4.return.hill.1', marks: { Pikachu: RETURN_HILL_STAGING.hero, Eevee: RETURN_HILL_STAGING.partner } },
+    },
+    {
+        name: 'A4-7a Names',
+        backdrop: 'guild-hall',
+        play: ctx => playNames(square(ctx), { hadNickname: true }),
+        cast: ['Ampharos', 'Sableye', 'Shuppet', 'Zangoose', ...PAIR],
+        at: {
+            line: 'story.act4.names.open.1',
+            marks: {
+                Ampharos: NAMES_STAGING.ampharos,
+                Shuppet: NAMES_STAGING.nib,
+                Sableye: NAMES_STAGING.sableye,
+                Zangoose: NAMES_STAGING.zangoose,
+                Pikachu: NAMES_STAGING.hero,
+                Eevee: NAMES_STAGING.partner,
+            },
+        },
+    },
+];
+
+describe('every painting-only story point stands its speakers on the painting (owner R5)', () => {
+    for (const row of SCENES) {
+        describe(row.name, () => {
+            it('stands its cast on their marks, pinned over the painting (off the map), and takes them all off after', async () => {
+                const h = harness(row.backdrop);
+                await row.play(h.ctx);
+                expect([...new Set(h.staged.map(member => member.species))].sort()).toEqual([...row.cast].sort());
+                for (const member of h.staged) expect(member.opts.footing, member.species).toBe('air');
+                const snapshot = h.snapshots.get(row.at.line);
+                expect(snapshot, `no snapshot at ${row.at.line}`).toBeDefined();
+                for (const [species, mark] of Object.entries(row.at.marks)) {
+                    expect(snapshot?.[species]?.at, `${species} at ${row.at.line}`).toEqual(mark.at);
+                    expect(snapshot?.[species]?.facing, `${species} facing at ${row.at.line}`).toBe(mark.facing);
+                }
+                expect(h.removed.sort()).toEqual(h.staged.map(member => member.species).sort());
+            });
+
+            it('declares every species it stages inside the scene, before the first spawn', async () => {
+                const h = harness(row.backdrop);
+                await row.play(h.ctx);
+                expect(h.undeclared).toEqual([]);
+                const species = h.declared.flat().map(need => need.species);
+                for (const name of row.cast) expect(species, name).toContain(name);
+                for (const need of h.declared.flat()) expect(need.animations.length, need.species).toBeGreaterThan(0);
+            });
+
+            it('says every line, and stages nobody, on plain black', async () => {
+                const lit = harness(row.backdrop);
+                await row.play(lit.ctx);
+                const black = harness(row.backdrop, { painting: false });
+                await row.play(black.ctx);
+                expect(black.staged).toEqual([]);
+                expect(black.stage.ensureLoaded).not.toHaveBeenCalled();
+                expect(black.said).toEqual(lit.said);
+            });
+
+            it('under reduced motion stands the same cast, and nobody walks', async () => {
+                const h = harness(row.backdrop, { still: true });
+                await row.play(h.ctx);
+                expect([...new Set(h.staged.map(member => member.species))].sort()).toEqual([...row.cast].sort());
+                for (const member of h.staged) expect(member.walks, member.species).toEqual([]);
+            });
+        });
+    }
+});
+
+describe('the scenes act on the painting', () => {
+    it('A3-4a: Sableye shouts (💢 over him, on the painting\'s layer), the Partner walks over and sits, and Nib tries the name on', async () => {
+        const h = harness('hideout');
+        await playNib(square(h.ctx));
+        const shout = h.glyphs.find(glyph => glyph.text === '💢');
+        expect(shout).toBeDefined();
+        expect(shout?.x).toBe(NIB_STAGING.sableye.at.x);
+        expect(shout?.object['scrollFactor']).toBe(0);
+        expect(shout?.object['depth']).toBe(PAINTING_GLYPH_DEPTH);
+        expect(shout?.object.active).toBe(false);
+        const eevee = h.staged.find(member => member.species === 'Eevee')!;
+        expect(eevee.walks).toEqual(['left']);
+        expect(h.snapshots.get('story.act3.nib.after.1')?.['Eevee']).toMatchObject({ at: NIB_STAGING.sit, facing: 'up' });
+        expect(h.glyphs.filter(glyph => glyph.text === '♪').map(glyph => glyph.x)).toContain(NIB_STAGING.nameless.at.x);
+    });
+
+    it('A3-4a: the faces in the box follow the table, every speaker with an emotion, the keys as they were', () => {
+        const nib = ACT3_SQUARE_LINES.nib;
+        for (const line of Object.values(nib).flat()) if (line.who !== 'narrator') expect(line.emotion, line.key).toBeDefined();
+        expect(nib.shelf.map(line => line.key)).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `story.act3.nib.${n}`));
+    });
+
+    it('A3-2a: Palkia folds in on the opening line, the Partner walks to the door and off past the hero to the stairs', async () => {
+        const h = harness('door-of-dusk');
+        await playHourBefore(square(h.ctx), { wellReply: null });
+        expect(h.snapshots.get('story.act3.offer.open.1')?.['Palkia']?.at).toEqual(HOUR_BEFORE_STAGING.palkia.at);
+        expect(h.snapshots.get('story.act3.offer.18')?.['Eevee']).toMatchObject({ at: HOUR_BEFORE_STAGING.threshold, facing: 'up' });
+        expect(h.snapshots.get('story.act3.offer.close.1')?.['Pikachu']?.facing).toBe('down');
+        const eevee = h.staged.find(member => member.species === 'Eevee')!;
+        expect(eevee.walks).toHaveLength(2);
+        expect(eevee.walks[0]).toBe('up-left');
+    });
+
+    it('A4-6b: Alakazam walks up from off the frame on "Footsteps." and sits in the middle place; the third stays empty', async () => {
+        const h = harness('hill-dusk');
+        await playThreeSeats(square(h.ctx), { paidCharter: false });
+        expect(h.snapshots.get('story.act4.three-seats.open.1')?.['Alakazam']?.at).toEqual(THREE_SEATS_STAGING.from);
+        expect(h.snapshots.get('story.act4.three-seats.open.2')?.['Alakazam']).toMatchObject({ at: THREE_SEATS_STAGING.alakazam.at, facing: 'up' });
+        expect(h.snapshots.get('story.act4.three-seats.3')?.['Alakazam']?.facing).toBe('right');
+        expect(h.snapshots.get('story.act4.three-seats.4')?.['Tyranitar']?.facing).toBe('right');
+        const seats = Object.values(h.snapshots.get('story.act4.three-seats.close.1') ?? {}).map(entry => entry.at);
+        expect(seats).not.toContainEqual(THREE_SEATS_STAGING.third);
+    });
+
+    it('A4-6c: the hero does the little dance where they sit, and the Partner leans in', async () => {
+        const h = harness('hill-dusk');
+        await playReturn(h.ctx as unknown as Act4SquareContext, { vow: null, raikouWaiting: false });
+        expect(h.snapshots.get('story.act4.return.dance.2')?.['Eevee']).toMatchObject({ at: RETURN_HILL_STAGING.lean, facing: 'up-left' });
+        expect(h.snapshots.get('story.act4.return.dance.2')?.['Pikachu']?.at).toEqual(RETURN_HILL_STAGING.hero.at);
+    });
+});
+
+describe('paintingAnimations and cueLines', () => {
+    it('declares Idle for those who stand and Idle and Walk for those who cross, once per species', () => {
+        expect(paintingAnimations([{ species: 'Eevee' }, { species: 'Eevee', walks: true }, { species: 'Lapras' }])).toEqual([
+            { species: 'Eevee', animations: ['Idle', 'Walk'] },
+            { species: 'Lapras', animations: ['Idle'] },
+        ]);
+    });
+
+    it('runs a cue as its line shows, after the line\'s own', () => {
+        const order: string[] = [];
+        const lines = cueLines(
+            [
+                { text: 'a', onShow: () => void order.push('own a') },
+                { text: 'b' },
+            ] as StoryLine[],
+            { 0: () => void order.push('cue a'), 1: () => void order.push('cue b') },
+        );
+        for (const line of lines) line.onShow?.();
+        expect(order).toEqual(['own a', 'cue a', 'cue b']);
+    });
+});

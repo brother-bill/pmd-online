@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { COMMUNITY_LINKS, discordInviteToShow } from '../../../../../shared/config/community-links.config';
+import { discordInviteToShow } from '../../../../../shared/config/community-links.config';
+import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 
 /**
  * Options → Discord, the section after Minecraft (owner, 2026-11-28): a link
- * to Bill's server, labeled with the server's own name. Renders nothing while
- * `COMMUNITY_LINKS` has no invite.
+ * to Bill's server, labeled with the server's own name. The invite is
+ * `CommunityLinksService`'s: api-time's once it answers, the build's
+ * `COMMUNITY_LINKS` until then or when it cannot. Renders nothing while there
+ * is no invite.
  *
  * A real link (`<a href>`), not a button that opens a window, so a pointer,
  * a touch and the browser's own link handling all work on it. It wears
@@ -21,7 +24,7 @@ import { COMMUNITY_LINKS, discordInviteToShow } from '../../../../../shared/conf
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (invite; as invite) {
+        @if (invite(); as invite) {
             <h2 class="title controls-title">{{ t('discordLink.title') }}</h2>
             <div class="account-row">
                 <a libGameBtn variant="secondary" class="discord-link" data-testid="settings-discord-link"
@@ -75,13 +78,17 @@ import { COMMUNITY_LINKS, discordInviteToShow } from '../../../../../shared/conf
 })
 export class DiscordLinkRowComponent {
     private readonly trans = inject(TranslationService);
-    private readonly links = inject(COMMUNITY_LINKS);
+    private readonly community = inject(CommunityLinksService);
 
-    protected readonly invite = discordInviteToShow(this.links);
+    protected readonly invite = computed(() => discordInviteToShow(this.community.links()));
+
+    constructor() {
+        void this.community.load();
+    }
 
     /** "Join Bill's server on Discord." A method, like the dialog's lines: the language is not a signal. */
     protected linkText(): string {
-        return this.trans.instant('discordLink.join', { name: this.links.discordServerName.trim() }) as string;
+        return this.trans.instant('discordLink.join', { name: this.community.links().discordServerName.trim() }) as string;
     }
 
     protected t(key: string): string {

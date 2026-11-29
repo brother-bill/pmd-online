@@ -9,6 +9,7 @@ import { castLines, lightScene, sceneLine, type BackdropPoint, type SceneCastMem
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
+import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
 
@@ -17,10 +18,14 @@ import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.co
  *
  * - A3-0a "The square skips": the light stutters, the brothers stand side by side.
  * - A3-0b "The Refrain": Team Alakazam walk in by the gate and name it.
- * - A3-1a "Halfturn": the ferry village, over its painting from the square (§14 item 2).
+ * - A3-1a "Halfturn": the ferry village, over its painting from the square
+ *   (§14 item 2), with Lapras in the river, Hoothoot on the bell frame,
+ *   Slowpoke on the path and the pair on the bank (`HALFTURN_STAGING`).
  * - A3-2a "The Hour Before": the offer at the top of the tower, and the
  *   refusal in the Partner's words (`refusal`). Over the `door-of-dusk`
- *   painting: there is no walkable summit set (§14 item 4).
+ *   painting (there is no walkable summit set, §14 item 4), Dialga and
+ *   Palkia either side of the door and the pair before it
+ *   (`HOUR_BEFORE_STAGING`).
  * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime. Its
  *   lines are here; it is told at the Skyreach waystation, where it happens
  *   (`region/skyreach-long-walk-cutscene.ts`): the square hands it over.
@@ -32,7 +37,8 @@ import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.co
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
  *   Partner asks it beside the walker, as Act 2's chase offer
  *   (`playSquareReask`).
- * - A3-4a "Nib": the morning after, over the hideout painting; `nib-nickname`.
+ * - A3-4a "Nib": the morning after, over the hideout painting, Nib on the top
+ *   shelf and the gang and the pair below it (`NIB_STAGING`); `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
  * imports it). Stage directions live in the play functions. The context is
@@ -311,7 +317,7 @@ export const ACT3_SQUARE_LINES = {
         open: [narrator('story.act3.nib.open.1'), narrator('story.act3.nib.open.2')],
         shelf: [
             sableye('story.act3.nib.1', 'Angry'),
-            nameless('story.act3.nib.2'),
+            nameless('story.act3.nib.2', 'Worried'),
             sableye('story.act3.nib.3', 'Worried'),
             zangoose('story.act3.nib.4', 'Worried'),
             nameless('story.act3.nib.5', 'Worried'),
@@ -336,7 +342,11 @@ export interface Act3SquareContext extends Act2SquareContext {
 
 const TEAM = [ACT3_SQUARE_CAST.alakazam, ACT3_SQUARE_CAST.charizard, ACT3_SQUARE_CAST.tyranitar];
 
-/** The staged cast per scene: the scenes not listed stage no one (they are told over a painting). */
+/**
+ * The cast the square stages on its own map, per scene. The scenes told over
+ * a painting (A3-1a, A3-2a, A3-3b, A3-4a) declare their own cast inside the
+ * scene (`stage.ensureLoaded`).
+ */
 export function act3SquareAnimations(scene: 'refrain' | 'emptyPost'): CutsceneAnimationDecl {
     const cast = scene === 'refrain' ? TEAM : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib];
     return cast.map(member => ({ species: member.species, animations: CUTSCENE_WALK_ANIMATIONS }));
@@ -437,25 +447,116 @@ export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A3-1a: Halfturn, over its painting. */
+/**
+ * A3-1a's marks on the Halfturn painting (painting px, each body's middle):
+ * Lapras in the river off the jetty, Hoothoot up on the bell frame's beam,
+ * Slowpoke on the cobbles down to the jetty, and the pair on the grass of
+ * the bank, looking down the river. A village seen from above: everyone at
+ * `scale` against the painting, so a body is not as tall as a house.
+ */
+export const HALFTURN_STAGING = {
+    lapras: { at: { x: 248, y: 120 }, facing: 'left' },
+    hoothoot: { at: { x: 156, y: 93 }, facing: 'down' },
+    slowpoke: { at: { x: 178, y: 108 }, facing: 'left' },
+    partner: { at: { x: 128, y: 110 }, facing: 'right' },
+    hero: { at: { x: 112, y: 114 }, facing: 'right' },
+    scale: 0.7,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** What A3-1a loads (declared in the scene): nobody walks; each stands and turns. */
+export function halfturnAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations(
+        [ACT3_SQUARE_CAST.lapras, ACT3_SQUARE_CAST.hoothoot, ACT3_SQUARE_CAST.slowpoke, script.cast.hero, script.cast.partner].map(member => ({
+            species: member.species,
+        })),
+    );
+}
+
+/**
+ * A3-1a: Halfturn, over its painting, with its people on it
+ * (`HALFTURN_STAGING`). Lapras sighs at its own ferry; Hoothoot and Slowpoke
+ * turn to the pair for their lines; the Partner turns up the path, toward
+ * whoever is keeping the time.
+ */
 export async function playHalfturn(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.halfturn;
-    const black = await overBackdrop(ctx.scene, 'halfturn', ctx.reducedMotion() ? 0 : 600);
+    const S = HALFTURN_STAGING;
+    const still = ctx.reducedMotion();
+    const black = await overBackdrop(ctx.scene, 'halfturn', still ? 0 : 600);
+    let cast: PaintingCast<'lapras' | 'hoothoot' | 'slowpoke' | 'hero' | 'partner'> | null = null;
     try {
-        await ctx.say(say(L.open));
-        await ctx.say(say(L.ferry));
-        await ctx.say(say(L.town));
-        await black.lift(ctx.reducedMotion() ? 0 : 700);
+        cast = await PaintingCast.stand(
+            ctx,
+            black,
+            {
+                lapras: paintingRole(ACT3_SQUARE_CAST.lapras, S.lapras, S.scale),
+                hoothoot: paintingRole(ACT3_SQUARE_CAST.hoothoot, S.hoothoot, S.scale),
+                slowpoke: paintingRole(ACT3_SQUARE_CAST.slowpoke, S.slowpoke, S.scale),
+                ...pairRoles(ctx.script, S, S.scale),
+            },
+            { still, animations: halfturnAnimations(ctx.script) },
+        );
+        const c = cast;
+        await ctx.say(cueLines(say(L.open), { 0: () => void c.emote('lapras', '…') }));
+        await ctx.say(cueLines(say(L.ferry), { 1: () => c.face('lapras', 'up-left') }));
+        await ctx.say(
+            cueLines(say(L.town), {
+                0: () => {
+                    c.face('hoothoot', 'down-left');
+                    void c.emote('hoothoot', '…');
+                },
+                1: () => c.face('slowpoke', 'left'),
+                3: () => {
+                    c.face('partner', 'up');
+                    void c.emote('partner', '!');
+                },
+            }),
+        );
+        await black.lift(still ? 0 : 700);
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreCamera();
     }
 }
 
 /**
+ * A3-2a's marks on the `door-of-dusk` painting (painting px): Dialga and
+ * Palkia on the summit either side of the painted door, facing each other
+ * across it; the pair in front of it, looking up at it. The Partner walks up
+ * to the `threshold` in the door's light for the refusal, and on "walks past
+ * you to the stairs" off the bottom of the frame (`stairs`, not checked: it
+ * is where the Partner leaves to).
+ */
+export const HOUR_BEFORE_STAGING = {
+    dialga: { at: { x: 90, y: 114 }, facing: 'right' },
+    palkia: { at: { x: 232, y: 114 }, facing: 'left' },
+    hero: { at: { x: 148, y: 124 }, facing: 'up' },
+    partner: { at: { x: 172, y: 124 }, facing: 'up' },
+    threshold: { x: 160, y: 112 },
+    stairs: { x: 150, y: 200 },
+    scale: 0.8,
+} as const;
+
+/** What A3-2a loads (declared in the scene): the Partner walks to the door and away; the rest stand and turn. */
+export function hourBeforeAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([
+        { species: ACT3_SQUARE_CAST.dialga.species },
+        { species: ACT3_SQUARE_CAST.palkia.species },
+        { species: script.cast.hero.species },
+        { species: script.cast.partner.species, walks: true },
+    ]);
+}
+
+/**
  * A3-2a: the top of Temporal Tower at dusk, told over the `door-of-dusk`
- * painting with an amber glow for the door. The refusal is asked in the Partner's voice (the
+ * painting with an amber glow for the door, the two guardians and the pair
+ * on it (`HOUR_BEFORE_STAGING`). Palkia folds in on the opening line; the
+ * two quarrel across the door and turn to the pair when the Partner speaks;
+ * the door's light comes up and the guardians turn to it; the Partner walks
+ * up to the threshold for the refusal, pushes it shut, and walks off past
+ * the hero at the end. The refusal is asked in the Partner's voice (the
  * prompt box carries the Partner's portrait, §14 item 5); the middle option
  * answers what the hero said at the well (`well-reply`), and is left out on
  * a save that never answered it. Resolves with the refusal (a box closed
@@ -465,29 +566,65 @@ export async function playHalfturn(ctx: Act2SquareContext): Promise<void> {
 export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: WellReply | null }): Promise<RefusalAnswer> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.offer;
+    const S = HOUR_BEFORE_STAGING;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'door-of-dusk', still ? 0 : 900);
     const dusk = 0xffb35c;
+    let cast: PaintingCast<'dialga' | 'palkia' | 'hero' | 'partner'> | null = null;
     try {
-        await ctx.say(say(L.open));
-        await ctx.say(say(L.quarrel));
-        await ctx.say(say(L.lane));
-        await ctx.say(say(L.offer));
-        // The door of dusk opens; the tower plays the evening song (the score's cue, after silence).
+        cast = await PaintingCast.stand(
+            ctx,
+            black,
+            { dialga: paintingRole(ACT3_SQUARE_CAST.dialga, S.dialga, S.scale), ...pairRoles(ctx.script, S, S.scale) },
+            { still, animations: hourBeforeAnimations(ctx.script) },
+        );
+        const c = cast;
+        // "Then the air folds, and Palkia is there too."
+        await ctx.say(cueLines(say(L.open), { 0: () => void c.enter('palkia', paintingRole(ACT3_SQUARE_CAST.palkia, S.palkia, S.scale), still ? 0 : 900) }));
+        await ctx.say(
+            cueLines(say(L.quarrel), {
+                0: () => void c.emote('dialga', '💢'),
+                3: () => void c.emote('palkia', '♪'),
+            }),
+        );
+        // The Partner speaks up: both turn to the pair.
+        await ctx.say(
+            cueLines(say(L.lane), {
+                0: () => void c.emote('partner', '!'),
+                2: () => {
+                    c.face('palkia', 'down-left');
+                    c.face('dialga', 'down-right');
+                },
+            }),
+        );
+        await ctx.say(cueLines(say(L.offer), { 1: () => c.face('partner', 'left') }));
+        // The door of dusk opens; the tower plays the evening song (the score's cue, after silence). The guardians and the pair turn to it.
         ctx.playScoreCue();
         void black.flare(dusk, { peak: 0.45, inMs: still ? 0 : 900, holdMs: 4000, outMs: still ? 0 : 1200 });
+        c.face('dialga', 'up-right');
+        c.face('palkia', 'up-left');
+        c.face('partner', 'up');
         await ctx.say(say(L.door));
-        // A long silence: four seconds, no box (doc 70 A3-2a).
-        await pause(ctx, still ? 1500 : 4000);
+        // A long silence: four seconds, no box (doc 70 A3-2a). The Partner walks up to the door in it.
+        await Promise.all([pause(ctx, still ? 1500 : 4000), c.move('partner', S.threshold, 'up')]);
         await ctx.say(say(L.threshold));
         const answer = await askRefusal(ctx, opts.wellReply);
         await ctx.say(say(L.shut));
+        // The glow goes back to being two halves: the two face each other again.
+        c.face('dialga', 'right');
+        c.face('palkia', 'left');
+        c.face('partner', 'down');
         await ctx.say(say(L.hold));
+        // "walks past you to the stairs without a word. You follow."
+        const leaving = c.move('partner', S.stairs, 'down', { alpha: 0, ms: 2200 });
+        c.face('hero', 'down');
         await ctx.say(say(L.close));
+        await leaving;
         await black.lift(still ? 0 : 900);
         return answer;
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreTheme();
         ctx.restoreCamera();
     }
@@ -742,22 +879,86 @@ export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { compan
 }
 
 /**
+ * A3-4a's marks on the hideout painting (painting px), as A3-3b stands its
+ * cast there (`STASH_STAGING`): Nib floats on the top shelf among the labels
+ * it wrote, Sableye and Zangoose stand below it looking up, and the pair
+ * stands in front of the shelves to the right. On `sit` ("sits down on the
+ * floor next to the shelf") the Partner walks over under Nib.
+ */
+export const NIB_STAGING = {
+    nameless: { at: { x: 50, y: 72 }, facing: 'down' },
+    sableye: { at: { x: 84, y: STASH_FRONT_Y }, facing: 'up-left' },
+    zangoose: { at: { x: 108, y: STASH_FRONT_Y }, facing: 'up-left' },
+    partner: { at: { x: 150, y: STASH_FRONT_Y }, facing: 'left' },
+    hero: { at: { x: 174, y: STASH_FRONT_Y }, facing: 'left' },
+    sit: { x: 56, y: STASH_FRONT_Y },
+} as const;
+
+/** What A3-4a loads (declared in the scene): the Partner walks to the shelf; the rest stand, turn and float. */
+export function nibAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([
+        { species: ACT3_SQUARE_CAST.nameless.species },
+        { species: ACT3_SQUARE_CAST.sableye.species },
+        { species: ACT3_SQUARE_CAST.zangoose.species },
+        { species: script.cast.hero.species },
+        { species: script.cast.partner.species, walks: true },
+    ]);
+}
+
+/**
  * A3-4a: the morning after Chime, at the mill, over the hideout painting and
- * graypatch grey. One comedy beat, then none (doc 13 §12 rule 7).
+ * graypatch grey, with Nib on the top shelf and the gang and the pair below
+ * it (`NIB_STAGING`). One comedy beat, then none (doc 13 §12 rule 7):
+ * Sableye's shout pops a 💢, Nib looks along the shelves at its own labels,
+ * the Partner walks over and sits under it, and Nib tries the name on with a
+ * ♪. The faces in the box follow the table's emotions (`ACT3_SQUARE_LINES.nib`).
  * No music. Resolves with the nickname (`keepsake` when the box closed
  * without one: the warm one).
  */
 export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.nib;
+    const S = NIB_STAGING;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'hideout', still ? 0 : 600);
+    let cast: PaintingCast<'nameless' | 'sableye' | 'zangoose' | 'hero' | 'partner'> | null = null;
     try {
+        cast = await PaintingCast.stand(
+            ctx,
+            black,
+            {
+                nameless: paintingRole(ACT3_SQUARE_CAST.nameless, S.nameless),
+                sableye: paintingRole(ACT3_SQUARE_CAST.sableye, S.sableye),
+                zangoose: paintingRole(ACT3_SQUARE_CAST.zangoose, S.zangoose),
+                ...pairRoles(ctx.script, S),
+            },
+            { still, animations: nibAnimations(ctx.script) },
+        );
+        const c = cast;
         await ctx.say(say(L.open));
         void black.flare(0x9a9a9a, { peak: 0.35, inMs: still ? 0 : 600, holdMs: 1200, outMs: still ? 0 : 900 });
-        await ctx.say(say(L.shelf));
-        await ctx.say(say(L.sit));
+        await ctx.say(
+            cueLines(say(L.shelf), {
+                0: () => void c.emote('sableye', '💢'),
+                1: () => void c.emote('nameless', '…'),
+                2: () => void c.hop('sableye'),
+                3: () => {
+                    c.face('zangoose', 'left');
+                    void c.emote('zangoose', '…');
+                },
+                // "looking along the shelves, at every label in its own handwriting"
+                5: () => c.face('nameless', 'right'),
+                6: () => {
+                    c.face('nameless', 'down');
+                    void c.emote('nameless', '…');
+                },
+            }),
+        );
+        // "sits down on the floor next to the shelf, and says nothing".
+        c.face('zangoose', 'up-left');
+        await Promise.all([ctx.say(say(L.sit)), c.move('partner', S.sit, 'up')]);
         const sableye = ACT3_SQUARE_CAST.sableye;
+        c.face('sableye', 'up');
         const result = await ctx.say([
             ctx.script.choice(
                 NIB_NICKNAME_CHOICE.id,
@@ -769,15 +970,23 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
         ]);
         const picked = result[NIB_NICKNAME_CHOICE.id];
         const nickname: NibNickname = picked === 'tag' || picked === 'hey-you' ? picked : 'keepsake';
-        if (nickname === 'hey-you') await ctx.say(say(L.heyYou));
+        if (nickname === 'hey-you') await ctx.say(cueLines(say(L.heyYou), { 0: () => void c.emote('sableye', '♪') }));
         // ▯▯▯ tries it on: `{{nib}}` is the nickname from here.
         const named = castLines(ctx.script.with({ nib: ctx.script.t(nibNameKey(nickname)) }), ACT3_SQUARE_CAST, ctx.speciesName);
-        await ctx.say(named(L.tried));
+        await ctx.say(
+            cueLines(named(L.tried), {
+                0: () => {
+                    void c.emote('nameless', '♪');
+                    void c.hop('nameless');
+                },
+            }),
+        );
         await ctx.say(say(L.after));
         await black.lift(still ? 0 : 700);
         return nickname;
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreTheme();
         ctx.restoreCamera();
     }
