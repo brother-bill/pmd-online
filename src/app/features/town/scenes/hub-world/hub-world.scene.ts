@@ -92,7 +92,7 @@ import {
 } from './act2-square-cutscenes';
 import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
-import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
+import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -3249,7 +3249,7 @@ export class HubWorldScene extends DistrictScene {
                         if (!alive()) return null;
                         this.twoWeathersSaid = weather;
                         await this.refreshSquareWeather();
-                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS, twoWeathersAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }
