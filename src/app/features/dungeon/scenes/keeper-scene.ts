@@ -624,6 +624,7 @@ function keeperStagingHost(ctx: BossEncounterContext, stage: KeeperStage | null)
         camera: () => ctx.scene.cameras.main,
         reducedMotion: () => motionReduced(ctx),
         reframe: () => ctx.reframe?.(),
+        panTarget: at => ctx.cameraTarget?.(at) ?? { x: at.x, y: at.y },
         // In the room, under every Pokémon and over their shadows (the particles' own under-layer).
         legendRings: (look, at) =>
             playLegendRings(ctx.scene, look, at, {

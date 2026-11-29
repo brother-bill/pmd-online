@@ -1,7 +1,8 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
-import { advanceReadyLine } from '../helpers/tutorial-story';
+import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
+import EN from '../../public/i18n/en.json';
 
 /** The scene owner must expose personal clears through isDungeonCleared. */
 interface EncounterTestApi {
@@ -62,6 +63,14 @@ test.describe('first-visit boss encounters', () => {
     });
 });
 
+/** The reads Mew's camera test takes, besides `EncounterTestApi`'s. */
+interface CameraApi extends EncounterTestApi {
+    cameraFrame(): { zoom: number; worldView: { x: number; y: number; width: number; height: number } } | null;
+    phaserLoop(): { frame: number } | null;
+    playerPromptReady(): boolean;
+    leaveDungeon(): boolean;
+}
+
 async function dungeonState(page: Page): Promise<{ phase: string; bossCount: number; endReason: string | null }> {
     return page.evaluate(() => (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.dungeonState());
 }
@@ -73,6 +82,125 @@ async function dungeonState(page: Page): Promise<{ phase: string; bossCount: num
 // Buried Relic first visit only"); a boss floor's pass ending in the run's
 // real clear is Articuno's test above, and a real reply through the party
 // ballot reaching the save is boss-arena-ambience.spec.ts's Moltres choice.
+//
+// What is still a browser's is the camera round a WRONG reply (owner
+// playtest 2026-11-29: "the camera in Mew's cutscene pans offcenter off the
+// map to the left … I got a question wrong on the quiz and it jarringly
+// moved away, then the fight began and the camera panned back"). The real
+// story box is what the camera framed around: a question's box, measured,
+// re-framed the scene mid-quiz to zoom 2 over the 21-tile arena. The camera
+// is sampled on every frame, in the page, from the quiz to the first turn.
+// The framing rules are unit-pinned in boss-scene-camera.spec.ts ("Mew's
+// quiz") and, for every Keeper scene, keeper-scene-camera.spec.ts.
+
+/** The seed whose draw puts a question answered by its first reply wrongly (woods, then memory). */
+const MEW_WRONG_SEED = 4242;
+/** The arena's tiles, world px: the map Buried Relic's unpainted boss floor draws. */
+const ARENA = { x: 0, y: 0, width: 21 * 24, height: 17 * 24 };
+
+interface CameraSample {
+    frame: number;
+    x: number; y: number; width: number; height: number; zoom: number;
+    /** The story line on screen, or null between boxes. */
+    line: string | null;
+}
+
+/** How far a sampled view shows past the arena on an axis it fits, or sits off-centre on one it cannot. */
+function pastArena(s: CameraSample): number {
+    const axis = (start: number, size: number, floorStart: number, floorSize: number) => {
+        const before = floorStart - start, after = start + size - (floorStart + floorSize);
+        return size <= floorSize + 0.5 ? Math.max(0, before, after) : Math.abs(before - after) / 2;
+    };
+    return Math.max(axis(s.x, s.width, ARENA.x, ARENA.width), axis(s.y, s.height, ARENA.y, ARENA.height));
+}
+
+test("Mew's quiz: a wrong reply moves no camera, every frame stays on the arena, and the fight's hand-back is one move", async ({ game }) => {
+    await game.skipWithoutAssets();
+    const page = game.page;
+    await enterBossFloor(page, 'buried-relic', MEW_WRONG_SEED);
+    // One sampler, in the page: a read a frame, no round trip a frame.
+    await page.evaluate(() => {
+        const w = window as unknown as { __pmdTestApi: CameraApi; __mewCamera?: { on: boolean; samples: unknown[] } };
+        const api = w.__pmdTestApi;
+        const log = { on: true, samples: [] as unknown[] };
+        w.__mewCamera = log;
+        const tick = () => {
+            if (!log.on) return;
+            const frame = api.cameraFrame();
+            const view = frame?.worldView;
+            if (view && frame) log.samples.push({
+                frame: api.phaserLoop()?.frame ?? -1, x: view.x, y: view.y, width: view.width, height: view.height, zoom: frame.zoom,
+                line: document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text') ?? null,
+            });
+            requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    });
+
+    // Read to the fight, taking the quiz and then each question's first reply.
+    const replies: string[] = [];
+    let settled = false;
+    for (let lines = 0; lines < 24 && !settled; lines++) {
+        const read = await advanceReadyLine(page, { encounter: 'outcome' });
+        settled = read === 'settled';
+        if (read !== 'choice') continue;
+        const open = await page.evaluate(() => ({
+            options: [...document.querySelectorAll('app-story-text-dialog .choice-option')].map(o => o.textContent?.trim() ?? ''),
+            text: document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text') ?? null,
+        }));
+        const quiz = open.options.findIndex(option => option.endsWith(EN.story.act1.mew.offer.quiz));
+        await page.locator('app-story-text-dialog .choice-option').nth(Math.max(0, quiz)).press('Enter');
+        await page.waitForFunction(before => {
+            const box = document.querySelector('app-story-text-dialog');
+            return !box || !box.querySelector('.choice-option') ||
+                box.querySelector('.story-line-sizer')?.getAttribute('data-text') !== before;
+        }, open.text, { polling: 'raf' });
+        replies.push(open.text ?? '');
+    }
+    expect(settled, "Mew's scene settled within 24 lines").toBe(true);
+    // The fight's first turn, then a beat more for anything the follow still had to do.
+    await expect.poll(() => page.evaluate(() => {
+        const api = (window as unknown as { __pmdTestApi: CameraApi }).__pmdTestApi;
+        return api.dungeonState().phase === 'player' && api.playerPromptReady();
+    }), 'the fight reaches a live prompt').toBe(true);
+    const after = await page.evaluate(() => (window as unknown as { __pmdTestApi: CameraApi }).__pmdTestApi.phaserLoop()?.frame ?? 0);
+    await page.waitForFunction(from => ((window as unknown as { __pmdTestApi: CameraApi }).__pmdTestApi.phaserLoop()?.frame ?? 0) > from + 45, after);
+    const samples = await page.evaluate(() => {
+        const log = (window as unknown as { __mewCamera: { on: boolean; samples: unknown[] } }).__mewCamera;
+        log.on = false;
+        return log.samples;
+    }) as CameraSample[];
+
+    const said = samples.map(s => s.line);
+    expect(said, 'the seed drew a question its first reply gets wrong').toContain(plainStoryText(EN.story.act1.mew.wrong));
+    expect(replies.length, 'the offer and at least one question were answered').toBeGreaterThanOrEqual(2);
+
+    // 1. No frame of it shows past the arena (or holds it off-centre where the view is wider).
+    const off = samples.filter(s => pastArena(s) > 0.5);
+    expect(off.slice(0, 3), 'frames that show past the arena').toEqual([]);
+
+    // 2. The wrong reply moves nothing: from Mew's "Wrong!" to the taunt's
+    // last frame the camera holds. (A question's box grows as its replies
+    // appear, and the framing may widen with it, on the arena; the reply is
+    // said in that same box.)
+    const wrong = said.indexOf(plainStoryText(EN.story.act1.mew.wrong));
+    const taunt = said.lastIndexOf(plainStoryText(EN.story.act1.mew.taunt));
+    expect(taunt, 'the taunt was sampled after the wrong reply').toBeGreaterThan(wrong);
+    const held = samples[wrong];
+    const moved = samples.slice(wrong, taunt + 1)
+        .filter(s => Math.abs(s.x - held.x) > 0.5 || Math.abs(s.y - held.y) > 0.5 || Math.abs(s.zoom - held.zoom) > 1e-3);
+    expect(moved.slice(0, 3), 'camera moves from the wrong reply to the taunt').toEqual([]);
+
+    // 3. The hand-back is one move: once the zoom is back to the fight's, nothing more travels.
+    const last = samples[samples.length - 1];
+    let landed = samples.length - 1;
+    while (landed > taunt && Math.abs(samples[landed - 1].zoom - last.zoom) < 1e-3) landed--;
+    const tail = samples.slice(landed)
+        .filter(s => Math.abs(s.x - samples[landed].x) > 1 || Math.abs(s.y - samples[landed].y) > 1);
+    expect(tail.slice(0, 3), 'camera moves after the hand-back landed').toEqual([]);
+
+    expect(await page.evaluate(() => (window as unknown as { __pmdTestApi: CameraApi }).__pmdTestApi.leaveDungeon())).toBe(true);
+});
 
 // Mt. Blaze's Moltres choice is played on boss-arena-ambience.spec.ts's mt-blaze
 // entry, which already walks that boss intro to the fight.

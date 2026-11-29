@@ -2,6 +2,8 @@ import { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
+import type { WorldRect } from '../../../../shared/lib/rendering/room-camera-bounds';
 
 export interface BossArena {
     tiles: Tile[][];
@@ -118,4 +120,17 @@ export function arenaSlotsAround(arena: BossArena, anchor: GridPosition): GridPo
         x: anchor.x + (slot.x - arena.playerSpawn.x),
         y: anchor.y + (slot.y - arena.playerSpawn.y),
     }));
+}
+
+/**
+ * The arena's tiles as a world rect (WORLD px, from the grid's top-left):
+ * the map a boss scene on an unpainted arena keeps its camera on
+ * (`BossSceneCameraHost.floor`). Null without an arena or with no tiles.
+ */
+export function arenaFloorRect(arena: Pick<BossArena, 'tiles'> | null | undefined): WorldRect | null {
+    const columns = arena?.tiles.length ?? 0;
+    const rows = arena?.tiles[0]?.length ?? 0;
+    if (columns === 0 || rows === 0) return null;
+    const side = DungeonConfig.TILE.TILE_SIZE;
+    return { x: 0, y: 0, width: columns * side, height: rows * side };
 }

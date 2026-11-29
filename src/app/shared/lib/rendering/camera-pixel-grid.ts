@@ -132,7 +132,11 @@ export interface FollowingCamera extends PixelGridCamera {
         roundPixels?: boolean,
         lerpX?: number,
         lerpY?: number,
+        offsetX?: number,
+        offsetY?: number,
     ): unknown;
+    /** Phaser's follow offset: the follow aims at the target less this. */
+    followOffset?: { x: number; y: number };
 }
 
 /** What `installScreenPixelGrid` hangs on the camera it patched. */
@@ -222,12 +226,21 @@ export function removeScreenPixelGrid(camera: PixelGridCamera): void {
  * the camera flag — because the dungeon renders 24px art at an integer zoom
  * and wants its scroll on the screen grid; the wrap installed underneath
  * reads that flag.
+ *
+ * The camera's follow offset (the HUD bar's, `DungeonScene.frameHudBar`) is
+ * passed back in: Phaser's `startFollow` sets the offset it is given, 0 when
+ * none, and jumps the camera onto the target with it. Re-armed with 0, every
+ * re-follow (a boss scene's hand-back, a warp's landing, a leader switch)
+ * snapped the camera onto the sprite for a frame and then slid it back by
+ * half the bar's height once the bar's offset came back (owner playtest
+ * 2026-11-29: the camera panned back into Mew's fight, then moved again).
  */
 export function followDungeonLeader(
     camera: FollowingCamera,
     target: FollowTarget,
     lerp: number,
 ): void {
-    camera.startFollow(target, true, lerp, lerp);
+    const offset = camera.followOffset;
+    camera.startFollow(target, true, lerp, lerp, offset?.x ?? 0, offset?.y ?? 0);
     installScreenPixelGrid(camera);
 }

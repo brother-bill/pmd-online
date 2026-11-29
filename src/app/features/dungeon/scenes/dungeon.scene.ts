@@ -4723,6 +4723,13 @@ export class DungeonScene extends BaseScene {
     private frameHudBar(): void {
         const camera = this.cameras.main;
         if (!camera?.followOffset) return;
+        // A scene folds the bar under its story box (a cover of 0) and opens
+        // it again when it ends. The offset the open bar set is held across
+        // the fold, so the camera a scene hands back already rests where the
+        // reopened bar wants it: dropped to 0 and set again, the follow slid
+        // half the bar's height after every hand-back, a second move after
+        // the one into Mew's fight (owner playtest 2026-11-29).
+        if (this.dungeonTurnStore.cutsceneActive()) return;
         const y = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, camera.zoom);
         if (camera.followOffset.y !== y) camera.followOffset.y = y;
     }
