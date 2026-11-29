@@ -1,18 +1,21 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { APP_ROOT } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
 import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+/** A fixture build carrying what the real pages link from public/ (the credits' attribution records). */
 const build = (options?: { ngsw?: boolean }) => {
     const dir = fixtureBuild(options);
+    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(dir, 'asset-attribution'), { recursive: true });
     dirs.push(dir);
     return dir;
 };
@@ -76,7 +79,10 @@ test('the sitemap keeps every URL of the hand-written seed', async () => {
     const result = await buildSite({ outDir, sitemapSeed: seed });
     assert.deepEqual(result.problems, []);
     const locs = readSitemapLocs(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'));
-    assert.deepEqual(locs, ['https://pmd-online.com/', 'https://pmd-online.com/status.html', 'https://pmd-online.com/wiki/contents/']);
+    // The seed first, then every page the real modules emit (more as page tickets land).
+    assert.deepEqual(locs.slice(0, 2), ['https://pmd-online.com/', 'https://pmd-online.com/status.html']);
+    assert.ok(locs.includes('https://pmd-online.com/wiki/contents/'));
+    assert.deepEqual(locs, result.sitemapUrls);
 });
 
 test('modules are found by reading the folder, in name order', async () => {
@@ -125,7 +131,7 @@ test('main: 0 and a summary on a pass, 1 with no build, 2 on a bad argument', as
     const err = sink();
     const outDir = build();
     assert.equal(await main(['--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
-    assert.match(out.text(), /\[site-pages\] .*: 1 page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
+    assert.match(out.text(), /\[site-pages\] .*: \d+ page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
     assert.equal(await main(['--dist', tmp()], { out: out.stream, err: err.stream }), 1);
     assert.match(err.text(), /no build at .* run ng build first/);
     assert.equal(await main(['--nope'], { out: out.stream, err: err.stream }), 2);

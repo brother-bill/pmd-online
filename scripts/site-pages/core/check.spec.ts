@@ -210,9 +210,10 @@ test("the generator never writes the app's files", () => {
 test("a page the service worker answers with the game fails; with no ngsw.json the rule is skipped and says so", () => {
     assert.equal(isSpaNavigation('/wiki/contents/', FIXTURE_NAVIGATION_URLS), false);
     assert.equal(isSpaNavigation('/wiki/contents', FIXTURE_NAVIGATION_URLS), false);
-    assert.equal(isSpaNavigation('/about/', FIXTURE_NAVIGATION_URLS), true);
-    const page = fixturePage({ path: '/about/' });
-    has(check([page]).problems, /the service worker answers \/about\/ with the game/);
+    assert.equal(isSpaNavigation('/about/', FIXTURE_NAVIGATION_URLS), false);
+    assert.equal(isSpaNavigation('/play/', FIXTURE_NAVIGATION_URLS), true);
+    const page = fixturePage({ path: '/play/' });
+    has(check([page]).problems, /the service worker answers \/play\/ with the game/);
     const skipped = check([page], { ngsw: false });
     assert.deepEqual(skipped.problems, []);
     assert.ok(skipped.logs.some(line => /no ngsw.json .* skipped the service-worker navigation rule/.test(line)), skipped.logs.join('\n'));
