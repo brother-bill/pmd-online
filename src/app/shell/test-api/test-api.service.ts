@@ -62,6 +62,8 @@ import type { PmdRunState } from '../../core/services/database/database.service'
 import { AssetService } from '../../core/services/asset.service';
 import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
+import { AmbienceService } from '../../core/services/ambience/ambience.service';
+import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
@@ -166,6 +168,7 @@ import {
     removeScreenPixelGrid,
     type PixelGridCamera,
 } from '../../shared/lib/rendering/camera-pixel-grid';
+import { traceFollowFrame, type FollowTraceFrame, type TracedCamera } from '../../shared/lib/rendering/follow-handback';
 import {
     projectToScreenPx,
     signFlips,
@@ -402,6 +405,8 @@ export class TestApiService implements TestApiHookSink {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
+    private readonly ambience = inject(AmbienceService);
+    private readonly musicPlayer = inject(MusicService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
     private readonly colosseumGate = inject(ColosseumGateService);
@@ -793,6 +798,31 @@ export class TestApiService implements TestApiHookSink {
         if (scene?.scene?.key !== Scenes.Dungeon) return null;
         const player = scene.player;
         return player && !player.sprite?.isDestroyed ? player : null;
+    }
+
+    /** The running `startCameraTrace`: its frames and how to stop it. */
+    private cameraTraceRun: { frames: FollowTraceFrame[]; stop: () => void } | null = null;
+
+    private startCameraTrace(maxFrames: number): boolean {
+        this.takeCameraTrace();
+        const scene = this.scenes.getCurrentScene();
+        const cam = scene?.cameras?.main as unknown as TracedCamera | undefined;
+        if (!scene || !cam) return false;
+        const frames: FollowTraceFrame[] = [];
+        const record = () => {
+            if (frames.length < maxFrames) frames.push(traceFollowFrame(cam));
+        };
+        // Phaser.Core.Events.POST_RENDER, by name: this chunk imports Phaser for types only.
+        scene.game.events.on('postrender', record);
+        this.cameraTraceRun = { frames, stop: () => scene.game.events.off('postrender', record) };
+        return true;
+    }
+
+    private takeCameraTrace(): FollowTraceFrame[] {
+        const trace = this.cameraTraceRun;
+        this.cameraTraceRun = null;
+        trace?.stop();
+        return trace?.frames ?? [];
     }
 
     private cameraSample(): CameraSample | null {
@@ -3971,6 +4001,22 @@ export class TestApiService implements TestApiHookSink {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            /**
+             * Record the current scene's main camera once per DRAWN frame
+             * (the game's POST_RENDER, so each row is the scroll on screen)
+             * until `takeCameraTrace()`. A hand-back check reads it with
+             * `followJumps` (`follow-handback.ts`): no frame where the follow
+             * has the camera may move further than its lerp allows. Starting
+             * again drops the trace before. False with no scene.
+             */
+            startCameraTrace: (maxFrames = 3600) => this.startCameraTrace(maxFrames),
+            /** The frames recorded since `startCameraTrace`, and stop recording. */
+            takeCameraTrace: (): FollowTraceFrame[] => this.takeCameraTrace(),
+            /**
+             * The frames so far, still recording: what a wait reads ("the
+             * follow has had the camera for N frames since it took over").
+             */
+            peekCameraTrace: (): FollowTraceFrame[] => this.cameraTraceRun?.frames.slice() ?? [],
             dungeonNativeStage: () => dungeonStageSnapshot(
                 this.scenes.getCurrentScene()?.scene.key === 'DungeonScene' ? this.scenes.getCurrentScene() ?? null : null,
                 isDevMode() || environment.debugHooks,
@@ -4895,6 +4941,37 @@ export class TestApiService implements TestApiHookSink {
                     sfx: this.audioSettings.sfx(),
                     musicGain: this.audioSettings.musicGain(),
                     sfxGain: this.audioSettings.sfxGain(),
+                };
+            },
+
+            /**
+             * What is sounding, read-only (owner playtest 2026-11-29: the
+             * Landing's sea outlived the Landing, and was loud at master
+             * 10%):
+             *
+             *   __pmdTestApi.audioState()
+             *
+             * `music` is the music element (its track, whether it plays,
+             * and its gain as heard: the GainNode's value when `routed`).
+             * `ambience` is `AmbienceService.probe()`: the claims, the
+             * place's music, the loop that sounds and every loop element
+             * with its gain. A loop's gain at rest is `musicBase` × its
+             * `level` × master × music (`mix`). `mapMusic` is the track
+             * the live district says is its own (null off a district).
+             */
+            audioState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as { mapMusic?: () => string } | undefined;
+                return {
+                    mix: {
+                        graph: this.audioGraph.state(),
+                        master: this.audioSettings.master(),
+                        music: this.audioSettings.music(),
+                        sfx: this.audioSettings.sfx(),
+                    },
+                    musicBase: MUSIC_BASE_VOLUME,
+                    music: this.musicPlayer.probe(),
+                    ambience: this.ambience.probe(),
+                    mapMusic: typeof scene?.mapMusic === 'function' ? scene.mapMusic() : null,
                 };
             },
 

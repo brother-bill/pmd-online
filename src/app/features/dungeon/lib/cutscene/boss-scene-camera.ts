@@ -23,8 +23,9 @@
  *   up to two tiles from where the scene framed it — and from then on
  *   `pin()`s the camera against the warp, whose landing would otherwise
  *   re-centre it on the leader and re-arm the follow;
- * - on `release()`, eases the centre back onto the leader and the zoom back
- *   to the one the scene started from, then re-arms the follow;
+ * - on `release()`, eases the center back onto where the follow will hold
+ *   the leader (its HUD bar offset included) and the zoom back to the one
+ *   the scene started from, then re-arms the follow;
  * - on a boss arena's painting (`stage()`), slides every framing toward
  *   showing nothing but the painting, as far as that hides nobody who was
  *   on screen (`nudgeIntoStage`), and eases `release()` onto where the
@@ -71,8 +72,13 @@ export interface BossSceneCameraHost {
     cssPerViewPx(): number;
     /** Whoever is speaking now, or null (a narrator, no box, someone unstaged). */
     speaker(): Rect | null;
-    /** The leader's sprite position — where `release()` lands. */
-    leader(): { x: number; y: number } | null;
+    /**
+     * Where the dungeon's follow will hold the view's center on the leader
+     * at `zoom` (the leader less the HUD bar's follow offset, unclamped):
+     * where `release()` lands, so the re-armed follow takes over without a
+     * jump (`follow-handback.ts`).
+     */
+    leader(zoom: number): { x: number; y: number } | null;
     /** Re-arm the dungeon's follow (`followDungeonLeader`). */
     refollow(): void;
     /**
@@ -212,7 +218,7 @@ export class BossSceneCamera {
         if (!this.held || this.releasing) return Promise.resolve();
         this.releasing = true;
         const zoom = this.restoreZoom;
-        const leader = this.restingOn(this.host.leader(), zoom);
+        const leader = this.restingOn(this.host.leader(zoom), zoom);
         const finish = () => {
             if (this.destroyed) return;
             this.held = false;
@@ -234,7 +240,7 @@ export class BossSceneCamera {
         return new Promise(resolve => {
             this.start(
                 () => {
-                    const at = this.restingOn(this.host.leader(), zoom) ?? leader;
+                    const at = this.restingOn(this.host.leader(zoom), zoom) ?? leader;
                     return { x: at.x, y: at.y, zoom };
                 },
                 this.tuning.easeOutMs,

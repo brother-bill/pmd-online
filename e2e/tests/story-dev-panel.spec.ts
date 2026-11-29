@@ -168,6 +168,16 @@ test.describe('the developer story browser', () => {
             await setOnly(page, panel, 'beat:act1.guild-induction');
             const act1 = await beatsPlayed(page);
             expect(act1).toEqual(expect.arrayContaining(['act1.awakening', 'act1.tutorial', 'act1.alakazam-sighting']));
+            // The camp welcome plays once, straight after the tutorial
+            // family's thanks, as Play does (owner playtest 2026-11-29): the
+            // tutorial's row names it as the same sitting, it has no point
+            // of its own (it was point 10, and walking home from any point
+            // after the tutorial said it a second time), and a jump past the
+            // tutorial writes it heard, with the tent's `square.plot`.
+            await expect(panel.locator('[data-point-id="beat:act1.tutorial"]')).toContainText('Same sitting: then A1-H');
+            await expect(panel.locator('[data-point-id="beat:home.arrival"]')).toHaveCount(0);
+            await expect(panel.locator('[data-point-id="beat:square.plot"]')).toHaveCount(0);
+            expect(act1).toEqual(expect.arrayContaining(['square.plot', 'home.arrival']));
             expect(act1).not.toContain('act1.guild-induction');
             expect(await cleared(page, 'tiny-woods')).toBe(true);
             expect(await slotParked(page)).toBe(true);

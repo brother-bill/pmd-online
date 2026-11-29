@@ -25,6 +25,8 @@ import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { bossFloorDungeon } from './story-timeline';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
+import { PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
+import { HOME_ARRIVAL_BEAT } from '../../../story/lib/home-arrival';
 
 export interface StoryBeatDevInfo {
     /** Doc 15's / doc 19's numbering, e.g. 'A1-4'. */
@@ -40,7 +42,8 @@ export interface StoryBeatDevInfo {
  * doc 19's order (the Square). Effects are the writes the beat's own scene
  * makes beside `markBeat`, read from the scenes:
  * `act1.tutorial` — `DungeonScene`'s memory room sets `tutorial-child-found`
- * and the run's settlement grants the tutorial tent;
+ * and the run's settlement grants the tutorial tent, which records
+ * `square.plot` (`HomeDeedsService.grantTutorialPlot`);
  * `act1.alakazam-sighting` — `HubWorldScene` sets `team-alakazam-intro`;
  * `square.plot` — `HubWorldScene` grants the plot (`HomeDeedsService.grantPlot`).
  */
@@ -53,8 +56,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act1.tutorial': {
         chapter: 'A1-1b',
         title: 'The lost child: plea, rescue and thanks',
-        scene: 'Plea on the beach, the tutorial run, then the family thanks you at home (PlotScene).',
-        effects: { flags: ['tutorial-child-found'], grants: ['tutorial-plot'] },
+        scene: 'Plea on the beach, the tutorial run, then the family thanks you at home (PlotScene), and the Partner welcomes you to the camp straight after.',
+        effects: { flags: ['tutorial-child-found'], grants: ['tutorial-plot'], beats: [PLOT_GRANT_BEAT] },
     },
     'act1.bidoof': {
         chapter: 'A1-2',
@@ -106,7 +109,9 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'home.arrival': {
         chapter: 'A1-H',
         title: 'Arriving home for the first time',
-        scene: 'The plot (PlotScene), once Persian has granted it.',
+        scene:
+            "The plot (PlotScene), on the first arrival: straight after the tutorial family's thanks, in the same sitting. " +
+            "A save from before the tutorial handoff hears it after Persian's grant instead.",
     },
     'square.charter': {
         chapter: 'S-1',
@@ -611,7 +616,7 @@ export interface StoryBeatTrigger {
 
 export const STORY_BEAT_TRIGGERS: Readonly<Record<string, StoryBeatTrigger>> = {
     'act1.awakening': { does: 'the beach cold open, which plays as the beach loads' },
-    'home.arrival': { does: 'arriving at your camp, once Persian has granted it' },
+    'home.arrival': { does: "arriving at your camp for the first time, straight after the tutorial family's thanks" },
     'square.pond': { does: 'arriving on the Landing (south road) with the pond open', door: 'pond' },
     'square.yard': { station: 'yard', does: "walking up to the Play Yard's table on the Guild Grounds (north road)" },
     'square.post-intro': { station: 'post', does: "walking up to Pelipper's Trade Post counter on the Landing (south road)" },
@@ -644,13 +649,29 @@ const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
+ * The camp welcome (`home.arrival`) is the first arrival's second scene
+ * (`PlotScene.playHomeStory`): it plays straight on from the family's
+ * thanks, which records `act1.tutorial`, and on a save from before the
+ * tutorial handoff straight on from Persian's grant, which sends the team
+ * to the plot. Either way it plays once, in the sitting of the scene that
+ * brought the team home first, and never as a point of its own: the line
+ * had it as one (point 10), and its Play said the welcome a second time
+ * after the tutorial had already said it (owner playtest 2026-11-29).
+ */
+const HOME_SITTINGS: Readonly<Record<string, readonly string[]>> = {
+    'act1.tutorial': [HOME_ARRIVAL_BEAT],
+    [PLOT_GRANT_BEAT]: [HOME_ARRIVAL_BEAT],
+};
+
+/**
  * Every beat whose scene plays other beats in the same sitting, keyed by the
  * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
- * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell) and the square's
- * chained scenes. Each sitting is one point on the line (R62).
+ * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell), the square's
+ * chained scenes and the plot's welcome. Each sitting is one point on the
+ * line (R62).
  */
 export function storySittings(): Record<string, readonly string[]> {
-    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS };
+    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS, ...HOME_SITTINGS };
     for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
         const story = encounter.story;
         if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;

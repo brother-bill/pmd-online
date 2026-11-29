@@ -634,8 +634,9 @@ export class LandingScene extends DistrictScene {
      * from the one where A2-0a played; that scene starts it itself. It is
      * the Landing's sound from then on: the generated wash under the owner's
      * sea track, claimed before the district's music so the sea's track is
-     * the first note and the harbor theme never starts. The shutdown lets it
-     * go.
+     * the first note and the harbor theme never starts. Whatever scene
+     * comes next lets it go at its own start (`AmbienceService`: the claim
+     * is this visit's), and the sea's track with it.
      */
     protected override async beforeDistrictMusic(): Promise<void> {
         let heard: boolean;
@@ -894,8 +895,6 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
-        // The next scene plays its own track: no handing the harbor theme back on the way out.
-        this.placeSound.stop('landing-sea', { handBackMusic: false });
         this.sea?.destroy();
         this.sea = undefined;
         this.ambientNpcs?.destroy();

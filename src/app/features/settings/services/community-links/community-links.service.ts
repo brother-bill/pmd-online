@@ -61,8 +61,8 @@ export function parseCommunityLinksAnswer(body: unknown): CommunityLinksAnswer |
  * a malformed body, the community build with no server), they are the
  * build's own `COMMUNITY_LINKS`. Once it answers, its two values replace
  * those, and a null one hides its row (it becomes empty, which the rows'
- * `*ToShow` reads turn into nothing). The edition and the server's name have
- * no API value and stay the build's.
+ * `*ToShow` reads turn into nothing). The edition, the server's name and the
+ * modpack and wiki pages have no API value and stay the build's.
  *
  * The request is {@link GET_COMMUNITY_LINKS} through `pmdRoute`, public, so
  * no session goes with it. Nothing is asked at

@@ -114,11 +114,14 @@ export function turnaroundStripFrames(sheet: string): number | null {
     return match ? Number(match[1]) : null;
 }
 
-/** Same cardinal pick as 3D; rot 0 deliberately keeps the front-on picture. */
-export function turnedFrame(def: Pick<FurnitureDef, 'turnaround'>, rot: number): { frame: number; flipX: boolean } | null {
-    if (!def.turnaround || rot === 0) return null;
-    const frames = turnaroundStripFrames(def.turnaround.sheet);
-    return frames === null ? null : turnaroundFrame(frames, rot as PlacedItem['rot']);
+/**
+ * Same cardinal pick as 3D (`turnaroundFrame`: the frame facing where the
+ * model faces); rot 0 deliberately keeps the front-on picture.
+ */
+export function turnedFrame(def: Pick<FurnitureDef, 'turnaround' | 'facing'>, rot: number): { frame: number; flipX: boolean } | null {
+    if (!def.turnaround || rot === 0 || turnaroundStripFrames(def.turnaround.sheet) === null) return null;
+    const { frame, flipX } = turnaroundFrame(def.turnaround.frames, rot as PlacedItem['rot'], def.facing);
+    return { frame, flipX };
 }
 
 /** Name added to the loaded strip, rather than creating another texture. */

@@ -48,7 +48,7 @@ export class AudioGraphService implements OnDestroy {
     private readonly waiting = new Set<MediaVolume>();
 
     constructor() {
-        this.hookFirstGesture();
+        this.hookGestures();
     }
 
     /**
@@ -73,7 +73,7 @@ export class AudioGraphService implements OnDestroy {
         }
         const live = this.liveContext();
         if (live) handle.route(live);
-        else this.waiting.add(handle);
+        else this.wait(handle);
         return handle;
     }
 
@@ -119,10 +119,7 @@ export class AudioGraphService implements OnDestroy {
             }
         }
         if (ctx.state !== 'running') return false;
-        for (const handle of [...this.waiting]) {
-            handle.route(ctx);
-            this.waiting.delete(handle);
-        }
+        this.routeWaiting(ctx);
         return true;
     }
 
@@ -156,6 +153,33 @@ export class AudioGraphService implements OnDestroy {
     ngOnDestroy(): void {
         this.releaseGestureHook?.();
         this.releaseGestureHook = undefined;
+        if (this.context) this.context.onstatechange = null;
+    }
+
+    /**
+     * Hold a handle on `el.volume` until the context runs, and make sure
+     * something is listening for the gesture that gets it running.
+     *
+     * The first gesture's hook comes off once it worked, but a context can
+     * stop running again later: iOS interrupts it when the page goes to the
+     * background or a call comes in. An element made in that window (the
+     * Landing's sea, the pond's lake, the next track) used to wait for an
+     * `unlock()` nobody would call, and played at `el.volume` for good,
+     * which iOS ignores: full volume whatever the sliders said. So waiting
+     * re-arms the hook, and a context that resumes by itself
+     * (`statechange`) routes everything waiting at once.
+     */
+    private wait(handle: MediaVolume): void {
+        this.waiting.add(handle);
+        this.hookGestures();
+    }
+
+    /** Route every waiting handle into the running context. */
+    private routeWaiting(ctx: AudioContext): void {
+        for (const handle of [...this.waiting]) {
+            handle.route(ctx);
+            this.waiting.delete(handle);
+        }
     }
 
     private liveContext(): AudioContext | null {
@@ -173,7 +197,11 @@ export class AudioGraphService implements OnDestroy {
             return null;
         }
         try {
-            this.context = new ctor();
+            const ctx = new ctor();
+            ctx.onstatechange = () => {
+                if (ctx.state === 'running') this.routeWaiting(ctx);
+            };
+            this.context = ctx;
         } catch {
             // Safari caps how many contexts a page may hold; a refusal here
             // means the fallback is all we get.
@@ -186,7 +214,9 @@ export class AudioGraphService implements OnDestroy {
     private releaseGestureHook?: () => void;
 
     /**
-     * The backstop unlock: any gesture anywhere, until one works.
+     * The backstop unlock: any gesture anywhere, until one works. Armed at
+     * construction, and again whenever a handle has to wait (`wait`). A
+     * second call while armed does nothing.
      *
      * Not `{ once: true }` — a `resume()` can be refused (a synthetic click,
      * a gesture the browser does not count) and giving up after the first
@@ -194,11 +224,12 @@ export class AudioGraphService implements OnDestroy {
      * passive so nothing a control does with the event can hide it from us
      * and nothing we do here can block the control.
      */
-    private hookFirstGesture(): void {
-        if (typeof window === 'undefined') return;
+    private hookGestures(): void {
+        if (this.releaseGestureHook || typeof window === 'undefined') return;
         const events = ['pointerdown', 'keydown', 'touchend'] as const;
         const stop = () => {
             for (const type of events) window.removeEventListener(type, onGesture, true);
+            if (this.releaseGestureHook === stop) this.releaseGestureHook = undefined;
         };
         const onGesture = () => {
             void this.unlock().then(live => {
@@ -246,6 +277,16 @@ export class MediaVolume {
     /** The level asked for, 0..1 (a fade's target while one runs). */
     get value(): number {
         return this.wanted;
+    }
+
+    /**
+     * The level as it is heard right now, 0..1: the GainNode's own value
+     * when routed (mid-ramp included), else `el.volume`. A read for probes
+     * (`__pmdTestApi.audioState`); levels are still set through `set` and
+     * `fadeTo`.
+     */
+    get heard(): number {
+        return this.gain ? this.gain.gain.value : this.el.volume;
     }
 
     /** Jump to a level, abandoning any fade. */

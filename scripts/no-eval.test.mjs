@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 
 import { ALLOWED, findEvalCalls, main, scanBuild } from './no-eval.mjs';
+import { chainedScripts } from './run-scripts.mjs';
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -142,6 +143,6 @@ test('no build is a failure, not a pass', () => {
 test('the deploy build runs the guard after ng build, and pnpm run test runs this file', () => {
     const pkg = JSON.parse(readFileSync(join(APP_ROOT, 'package.json'), 'utf8'));
     assert.match(pkg.scripts.build, /\bng build && .*node scripts\/no-eval\.mjs(?: && |$)/);
-    assert.match(pkg.scripts.test, /pnpm run test:no-eval\b/);
+    assert.ok(chainedScripts(pkg.scripts.test).includes('test:no-eval'));
     assert.equal(pkg.scripts['test:no-eval'], 'node --test scripts/no-eval.test.mjs');
 });

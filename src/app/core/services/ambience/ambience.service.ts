@@ -4,7 +4,8 @@ import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
-import { MusicService } from '../music/music.service';
+import { MUSIC_BASE_VOLUME, MusicService } from '../music/music.service';
+import { SceneService } from '../scene/scene.service';
 import { isAutoplayBlocked } from '../../boot/boot-sequence';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { AMBIENCE_REGISTRY } from './ambience-registry';
@@ -21,6 +22,19 @@ import type { AmbienceId, AmbienceTrack } from './ambience-registry';
  * pond closes, with no caller knowing about the other. Claims are
  * idempotent: a second `play` of a held bed moves it to the top, a `stop` of
  * a bed nobody holds does nothing.
+ *
+ * **A claim belongs to the scene visit that made it** (owner playtest
+ * 2026-11-29: leaving the Landing, the sea stayed and the square's music
+ * never came). Every visit start (`SceneService.onVisitStart`, inside the
+ * incoming scene's `init`) lets go of every claim, whatever the exit was: a
+ * road, a door, fast travel, the dungeon gate, a party follow, a reset, the
+ * main menu. Nothing has to remember to call `stop` on the way out. It has
+ * to be the incoming `init` and not the outgoing shutdown: a 0 ms transition
+ * creates the next scene first, so a square that asked `placeMusic()` for
+ * its track before the Landing shut down was told the sea's. On that leave
+ * the place's music goes too, if it is still what plays (it fades over
+ * `fadeOutMs`, with the loop): the next scene plays its own, and a scene
+ * that plays none is left quiet rather than at the seaside.
  *
  * What the place sounds of, two layers:
  *
@@ -40,10 +54,15 @@ import type { AmbienceId, AmbienceTrack } from './ambience-registry';
  *   `AudioGraphService` (a GainNode; `el.volume` is read-only on iOS) and
  *   nowhere else.
  *
- * Behavior (decided): a loop's level is its row's `level` × master × SFX.
- * It is a sound of the world, not a song, so the SFX slider owns it and
- * there is no new slider; muting SFX mutes it, live. The place's music is
- * a song and stays on master × music like every other track.
+ * Behavior (decided, owner playtest 2026-11-29: "loud in the landing zone
+ * and in the lake even though master volume is at 10%"): a loop is part of
+ * the place's score, so the MUSIC slider owns it, as it owns the place's
+ * music; there is no Ambience slider. Its gain is `MUSIC_BASE_VOLUME` ×
+ * its row's `level` × master × music, on the same footing as every track,
+ * so at master 10% it is a tenth of its gain at 100%, and a muted music
+ * slider (or master) silences it, live. A `level` of 1 adds nothing over a
+ * track: the loop then sits under the music by its own mastering (the sea
+ * at -25.3 LUFS and the lake at -27.4, against a library near -14.6).
  *
  * Under any OTHER music (a theme, a cutscene's track, a stinger) the loop
  * does not cut: it ducks to `BALANCE.ambience.duckLevel` of its level over
@@ -62,6 +81,7 @@ export class AmbienceService implements OnDestroy {
     private readonly music = inject(MusicService);
     private readonly injector = inject(EnvironmentInjector);
     private readonly tracks = inject(AMBIENCE_REGISTRY);
+    private readonly scenes = inject(SceneService);
 
     /** Held claims, oldest first. */
     private readonly claims: AmbienceId[] = [];
@@ -76,25 +96,29 @@ export class AmbienceService implements OnDestroy {
     private ducked = false;
     private levelEffect?: EffectRef;
     private releaseGestureRetry?: () => void;
+    private releaseVisitHook?: () => void;
 
     /**
-     * Arm the live level: the SFX and master sliders, and other music
-     * starting or ending, reach a loop that is playing. `provideAmbience()`
-     * calls it at boot; a second call is a no-op.
+     * Arm the live level (the music and master sliders, and other music
+     * starting or ending, reach a loop that is playing) and the leave (every
+     * scene visit start lets go of every claim). `provideAmbience()` calls
+     * it at boot; a second call is a no-op.
      */
     start(): void {
         if (this.levelEffect) return;
         this.levelEffect = effect(
             () => {
-                this.settings.sfxGain();
+                this.settings.musicGain();
                 this.music.track();
                 untracked(() => this.applyLevel());
             },
             { injector: this.injector },
         );
+        this.releaseVisitHook = this.scenes.onVisitStart(() => this.leavePlace());
     }
 
     ngOnDestroy(): void {
+        this.releaseVisitHook?.();
         this.releaseGestureRetry?.();
         for (const bed of this.beds.values()) {
             if (bed.playing) bed.el.pause();
@@ -109,7 +133,7 @@ export class AmbienceService implements OnDestroy {
         const at = this.claims.indexOf(id);
         if (at >= 0) this.claims.splice(at, 1);
         this.claims.push(id);
-        this.sync(true);
+        this.sync('hand-back');
     }
 
     /**
@@ -122,7 +146,17 @@ export class AmbienceService implements OnDestroy {
         const at = this.claims.indexOf(id);
         if (at < 0) return;
         this.claims.splice(at, 1);
-        this.sync(options.handBackMusic !== false);
+        this.sync(options.handBackMusic === false ? 'keep' : 'hand-back');
+    }
+
+    /**
+     * A new scene visit has started: every claim was the last visit's. The
+     * loop ebbs, and the place's music fades out if it still plays.
+     */
+    private leavePlace(): void {
+        if (this.claims.length === 0) return;
+        this.claims.length = 0;
+        this.sync('leave');
     }
 
     /** The loop that sounds now, or null (nothing claimed, or the place's loop is not shipped). */
@@ -138,17 +172,40 @@ export class AmbienceService implements OnDestroy {
         return (this.place && this.row(this.place)?.music) ?? null;
     }
 
+    /** The test API's read of the place's sound (`__pmdTestApi.audioState`); changes nothing. */
+    probe(): AmbienceProbe {
+        return {
+            claims: [...this.claims],
+            placeMusic: this.placeMusic(),
+            current: this.audible,
+            loops: [...this.beds].map(([id, bed]) => ({
+                id,
+                playing: !bed.el.paused,
+                routed: bed.level.routed,
+                fading: bed.level.fading,
+                gain: bed.level.heard,
+                level: this.row(id)?.level ?? 0,
+            })),
+        };
+    }
+
     /** True while `id` is claimed, whether or not it can sound yet. */
     isClaimed(id: AmbienceId): boolean {
         return this.claims.includes(id);
     }
 
-    private sync(handBackMusic: boolean): void {
+    /**
+     * What sounds now that the claims changed. `music` is what happens to
+     * the place's music when the last claim goes: the displaced track comes
+     * back (`hand-back`), it is left for the caller (`keep`), or the visit is
+     * over and it fades out (`leave`).
+     */
+    private sync(music: PlaceMusicExit): void {
         const place = this.claims.at(-1) ?? null;
         if (place !== this.place) {
             const previous = this.place;
             this.place = place;
-            this.moveMusic(previous, place, handBackMusic);
+            this.moveMusic(previous, place, music);
         }
         const row = place ? this.row(place) : undefined;
         const next = row?.file && row.shipped ? row.id : null;
@@ -162,16 +219,23 @@ export class AmbienceService implements OnDestroy {
     }
 
     /** The place moved from `previous` to `next`: its music follows, if the place still owns the music. */
-    private moveMusic(previous: AmbienceId | null, next: AmbienceId | null, handBack: boolean): void {
+    private moveMusic(previous: AmbienceId | null, next: AmbienceId | null, exit: PlaceMusicExit): void {
         const now = untracked(this.music.track);
         const previousMusic = previous ? this.row(previous)?.music : undefined;
         const nextMusic = next ? this.row(next)?.music : undefined;
+        if (exit === 'leave') {
+            // The visit is over. Its music goes with it, unless the next
+            // scene has already started its own (then it is not ours).
+            if (previousMusic && now === previousMusic) void this.music.stop(BALANCE.ambience.fadeOutMs);
+            this.displaced = null;
+            return;
+        }
         // A theme or a cutscene's track over the place is not ours to cut.
         const placeOwnsMusic = previous === null || previousMusic === undefined || now === null || now === previousMusic;
         if (placeOwnsMusic) {
             if (previous === null) this.displaced = now;
             if (nextMusic) this.playMusic(nextMusic);
-            else if (previousMusic && this.displaced && (next !== null || handBack)) this.playMusic(this.displaced);
+            else if (previousMusic && this.displaced && (next !== null || exit === 'hand-back')) this.playMusic(this.displaced);
         }
         if (next === null) this.displaced = null;
     }
@@ -272,9 +336,10 @@ export class AmbienceService implements OnDestroy {
         if (row && bed && !bed.level.fading) bed.level.set(this.target(row));
     }
 
+    /** The loop's gain: a track's base × its row's level × master × music, ducked under other music. */
     private target(row: AmbienceTrack): number {
         const duck = this.isDucked() ? BALANCE.ambience.duckLevel : 1;
-        return row.level * this.settings.sfxGain() * duck;
+        return MUSIC_BASE_VOLUME * row.level * this.settings.musicGain() * duck;
     }
 
     private row(id: AmbienceId): AmbienceTrack | undefined {
@@ -295,6 +360,35 @@ export class AmbienceService implements OnDestroy {
         this.beds.set(row.id, bed);
         return bed;
     }
+}
+
+/** What becomes of the place's music when its last claim goes (`sync`). */
+type PlaceMusicExit = 'hand-back' | 'keep' | 'leave';
+
+/** `AmbienceService.probe()`: what the place sounds of now, read-only. */
+export interface AmbienceProbe {
+    /** Held claims, oldest first; the last is the place. */
+    readonly claims: readonly AmbienceId[];
+    /** The place's music while a bed is claimed, or null (`placeMusic()`). */
+    readonly placeMusic: string | null;
+    /** The loop that sounds now, or null (`current()`). */
+    readonly current: AmbienceId | null;
+    /** Every loop element made this session, playing or not. */
+    readonly loops: readonly AmbienceLoopProbe[];
+}
+
+export interface AmbienceLoopProbe {
+    readonly id: AmbienceId;
+    /** The element is playing (not paused). */
+    readonly playing: boolean;
+    /** Its level is on a GainNode (`MediaVolume.routed`); false means `el.volume`. */
+    readonly routed: boolean;
+    /** A fade owns the level right now. */
+    readonly fading: boolean;
+    /** The level as heard: the GainNode's value, or `el.volume` off the graph. */
+    readonly gain: number;
+    /** The row's own `level`, before `MUSIC_BASE_VOLUME` × master × music. */
+    readonly level: number;
 }
 
 interface Bed {

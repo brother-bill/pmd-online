@@ -7,6 +7,7 @@ import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machin
 import { cookTicks, ingredientKey, timedDishIn } from '../../lib/kitchen/kitchen-recipes';
 import { DONENESS_LOOKS } from '../../config/restaurant/doneness-look';
 import { foodTexture } from './food-art';
+import { bubbleOutline, paintBubbleOutline } from '../../../../shared/lib/bubble/bubble-outline';
 import type { FoodArt } from './food-art';
 import {
     DISTRICT_DEPTHS,
@@ -109,6 +110,9 @@ const TAG_LIT = '#ffd54f';
 const ON_ROW = 0.001;
 /** How far a station block's top stands above its own cell (a counter is 16×20: 4 px). */
 const TOP_RISE = 4;
+
+/** A crate's order bubble: the one bubble outline round a 14×12 box (its 12×10 inside), computed once. */
+const CRATE_CALL_BUBBLE = bubbleOutline({ width: 14, height: 12 });
 
 const COLOURS = {
     flame: 0xff8a2a,
@@ -616,16 +620,15 @@ export class StationsView {
             ui.lineStyle(1, COLOURS.call, alpha);
             this.corners(x, y);
             if (c === target) continue;
-            // The bubble: a 12×10 box, its tail pointing down at the crate's top.
-            const cx = x + PX / 2;
-            const top = y - TOP_RISE - 15 + bob;
-            ui.fillStyle(COLOURS.callInk, 1).fillRoundedRect(cx - 7, top - 1, 14, 12, 3);
-            ui.fillTriangle(cx - 3, top + 10, cx + 3, top + 10, cx, top + 14);
-            ui.fillStyle(COLOURS.call, 1).fillRoundedRect(cx - 6, top, 12, 10, 2.5);
-            ui.fillTriangle(cx - 2, top + 9, cx + 2, top + 9, cx, top + 12.5);
+            // The bubble: the game's one bubble outline (`bubble-outline.ts`),
+            // a 14×12 box, its tail's tip on the crate's top.
+            const cx = Math.round(x + PX / 2);
+            const tip = Math.round(y - TOP_RISE - 1 + bob);
+            paintBubbleOutline(ui, CRATE_CALL_BUBBLE, [COLOURS.callInk, COLOURS.call], 1, cx, tip);
+            const middle = tip + CRATE_CALL_BUBBLE.box.y + CRATE_CALL_BUBBLE.box.h / 2;
             const texture = this.crateTextures.get(c);
-            if (texture) this.images.takeSized(texture.key, cx, top + 5, 8, 8, UI_DEPTH + 0.5, 0.5, 0.5, texture.frame);
-            else this.glyphs.take('!', cx, top + 10, UI_DEPTH + 1, CALL_MARK_COLOUR);
+            if (texture) this.images.takeSized(texture.key, cx, middle, 8, 8, UI_DEPTH + 0.5, 0.5, 0.5, texture.frame);
+            else this.glyphs.take('!', cx, middle + 5, UI_DEPTH + 1, CALL_MARK_COLOUR);
         }
     }
 

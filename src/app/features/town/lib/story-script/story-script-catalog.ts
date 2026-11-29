@@ -819,7 +819,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'home-arrival',
             title: 'Arriving home for the first time',
-            where: 'The plot, once the tent is standing (home-arrival-cutscene.ts).',
+            where: "The plot, on the team's first arrival, straight after the family's thanks above, in the same sitting; once only (home-arrival-cutscene.ts).",
             beatId: 'home.arrival',
             entries: [
                 partner('story.home.arrival.1'),
@@ -1665,10 +1665,13 @@ const ACT2: ScriptSection = {
             where: 'The square, the first entry once Movement 1 or 2 is done (A2-3a; act2-shore-cutscenes.ts). Until the Clash, the square wears rain or a hard sun by game day (square-weather.ts).',
             beatId: 'act2.two-weathers',
             entries: [
+                stage('The Partner stands beside the hero.'),
                 when('on a rainy game day', table(L_WEATHERS.rain, ACT2_SHORE_CAST), table(L_WEATHERS.sun, ACT2_SHORE_CAST)),
-                stage('A "!" over the Kecleon shop.'),
+                stage('A "!" over the Kecleon shop; the pair look at it.'),
                 ...table(L_WEATHERS.town, ACT2_SHORE_CAST),
+                stage('A Wingull flies in from the sea, low through the weather, and lands a step in front of the pair: a hop, a shake, a "…". The pair turn to it.'),
                 ...table(L_WEATHERS.note, ACT2_SHORE_CAST),
+                stage('The Wingull flies back out to sea. The pair turn to each other.'),
                 ...table(L_WEATHERS.close, ACT2_SHORE_CAST),
             ],
         },

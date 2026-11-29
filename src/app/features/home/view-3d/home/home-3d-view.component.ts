@@ -1,4 +1,5 @@
 import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
+import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -209,7 +210,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * Every camera gesture has a named button.
  */
 @Component({
-    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent, PmdSpeechBubbleComponent],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -238,7 +239,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                     <!-- A chat line over its speaker, as the 2D room floats
                          it (doc 23 §2). The chat log already carries it to
                          assistive tech; this is its visual twin. -->
-                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
+                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y"><app-pmd-speech-bubble class="chat-bubble" tone="light">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</app-pmd-speech-bubble></span>
                 }
                 @for (emote of emoteChips(); track $index) {
                     <!-- A story's emotion glyph over a body, as the 2D room
@@ -312,8 +313,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         /* The prompt, the slot sign and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom
            (inPane), and draws its own panel. */
-        /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
-        .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
+        /* A speech bubble: the 2D room's own (app-pmd-speech-bubble, light: navy on cream, well over 4.5:1, box and tail one outline). */
+        /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
+        .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
+        .chat-bubble { display: block; padding: 4px 8px; color: #1d1f3e; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
         /* A story's glyph: the 2D director's colour on its dark stroke (#20242c). */

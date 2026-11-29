@@ -147,6 +147,7 @@ import {
     keepLabelOnMap,
     monDepth,
     obstacleShapes,
+    refollowWalker,
     sortMonByFeet,
 } from '../../../../core/scenes/district-kit/district-plumbing';
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
@@ -942,7 +943,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.playerAnimations(leader),
                 spriteVariantFor(leader),
             ]);
-            await this.waitForPlayerInitialization();
+            await this.waitForPlayerInitialization(alive);
             if (!alive()) return;
 
             // Resolve the arrival before building the walker: sprite, shadow and
@@ -1351,7 +1352,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected reattachToPlayerSprite(): void {
         this.attachPlayerCollider();
         this.attachExitOverlaps();
-        if (this.player?.sprite) this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
+        if (this.player?.sprite) refollowWalker(this.cameras.main, this.player.sprite);
     }
 
     /**
@@ -1506,11 +1507,21 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * with the walker arriving a moment later into a scene nobody finished
      * building. `HubWorldPlayer.ready` settles on the load itself: built,
      * retired by a shutdown, or failed with the loader's own error.
+     *
+     * A retired walker is this visit's end, not a failure, so `alive` (the
+     * visit's own check, not just `scene.isActive()`) decides. A restart
+     * while the walker loads (a reset's `rebuildDebugScene`, the plot's
+     * `restageForTerrain`) retires the old visit's walker with no sprite and
+     * leaves the scene active for the NEW visit. Asked of the scene alone,
+     * the old visit threw here: its rejection failed the new visit's curtain
+     * (`BaseScene.create`, `sceneLoading.fail`) and rejected the e2e reset
+     * waiting on it ("PlotScene player sprite failed to initialize",
+     * operator 2026-11-29).
      */
-    protected async waitForPlayerInitialization(): Promise<void> {
+    protected async waitForPlayerInitialization(alive: () => boolean): Promise<void> {
         const player = this.player;
         await player?.ready;
-        if (!player?.sprite && this.scene.isActive()) {
+        if (!player?.sprite && alive()) {
             throw new Error(`${this.descriptor.key} player sprite failed to initialize`);
         }
     }
@@ -3674,9 +3685,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected restoreCameraFollow(): void {
-        if (this.player?.sprite) {
-            this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
-        }
+        if (this.player?.sprite) refollowWalker(this.cameras.main, this.player.sprite);
     }
 
     /**
