@@ -38,6 +38,10 @@ export interface CutsceneActor {
         playWalk(direction: Direction8): void;
         setIdle(direction: Direction8): void;
         preloadAnimations?(names: readonly string[]): Promise<void>;
+        /** The way it faces now (`PMDAnimationDriver.facing`), read by talk staging. */
+        readonly facing?: Direction8;
+        /** Holding a pose talk staging must not stand up (`PMDAnimationDriver.posed`). */
+        readonly posed?: boolean;
     };
     destroy(): void;
 }

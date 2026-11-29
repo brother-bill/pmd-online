@@ -1,0 +1,191 @@
+/**
+ * The static site-page generator (#5123): real, crawlable HTML pages on
+ * pmd-online.com, written at build time from the game's own data, beside the
+ * app in the same output. nginx serves `<path>/index.html` as a file, so a
+ * page here needs nothing from the deploy.
+ *
+ *   node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs \
+ *       scripts/site-pages/core/build.ts [--dist <dir>]
+ *
+ * `pnpm run build` runs it last (after boot-js, no-eval and the notice check,
+ * so the ngsw.json it reads is the final one); `pnpm run site:pages` runs it
+ * alone. `--dist` is the build's output path (`dist/apps/pmd-online`, whose
+ * `browser/` is the served root) or the served root itself; the production
+ * build's is the default.
+ *
+ * What it does: imports every `pages/<name>/page.ts` (found by reading the
+ * folder, so a page ticket edits nothing here), renders each page through
+ * `layout.ts`, writes the hashed stylesheet and `sitemap.xml`, then runs
+ * `check.ts` over what it wrote and exits 1 on any problem. It never writes
+ * the app's own files: `check.ts` fails the build if it did.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+
+import { checkSite, pathProblem, type CheckedPage } from './check.ts';
+import { createSiteContext, renderPage } from './layout.ts';
+import type { PageModule, SitePage } from './page.ts';
+import { APP_ROOT, FOOTER_NOTICE, PAGES_DIR, SITE_ORIGIN, SITEMAP_SEED, spaLinkTargets } from './site.ts';
+import { readSitemapLocs, renderSitemap, sitemapUrls } from './sitemap.ts';
+
+/** The stylesheet's source. */
+export const STYLESHEET_SOURCE = fileURLToPath(new URL('./site.css', import.meta.url));
+
+/** The folder in the output the stylesheet goes into. */
+export const STYLESHEET_DIR = 'static';
+
+/** The production build's served root. */
+export const DEFAULT_OUT_DIR = join(APP_ROOT, 'dist/apps/pmd-online/browser');
+
+/** A page and the module that emitted it. */
+export interface EmittedPage {
+    page: SitePage;
+    /** `pages/<name>/page.ts`. */
+    source: string;
+}
+
+/** The stylesheet's output path: its name carries a hash of its text, since every .css is served immutable. */
+export function stylesheetPath(css: string): string {
+    const hash = createHash('sha256').update(css).digest('hex').slice(0, 12);
+    return `/${STYLESHEET_DIR}/site.${hash}.css`;
+}
+
+/** Every page every module emits, in folder order. A folder without a page.ts, or a module without `pages()`, throws. */
+export async function loadPages(pagesDir: string): Promise<EmittedPage[]> {
+    const folders = readdirSync(pagesDir, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => entry.name)
+        .sort();
+    const emitted: EmittedPage[] = [];
+    for (const folder of folders) {
+        const file = join(pagesDir, folder, 'page.ts');
+        const source = `pages/${folder}/page.ts`;
+        if (!existsSync(file)) throw new Error(`${source} is missing: every folder under pages/ is one page module`);
+        const module = (await import(pathToFileURL(file).href)) as Partial<PageModule>;
+        if (typeof module.pages !== 'function') throw new Error(`${source} does not export pages()`);
+        for (const page of await module.pages()) emitted.push({ page, source });
+    }
+    return emitted;
+}
+
+export interface BuildOptions {
+    /** The served root to write into. */
+    outDir: string;
+    pagesDir?: string;
+    /** The hand-written sitemap to keep every URL of; `null` for none. */
+    sitemapSeed?: string | null;
+    /** The app's linkable URLs; `spaLinkTargets()` when absent. */
+    spaTargets?: Readonly<Record<string, readonly string[]>>;
+    origin?: string;
+    log?: (line: string) => void;
+}
+
+export interface BuildResult {
+    pages: CheckedPage[];
+    /** Output paths written (`/wiki/contents/index.html`). */
+    written: string[];
+    stylesheet: string;
+    sitemapUrls: string[];
+    problems: string[];
+}
+
+function write(outDir: string, outputPath: string, text: string, written: string[]): void {
+    const file = join(outDir, outputPath);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    written.push(outputPath);
+}
+
+/** Renders, writes and checks the site into `outDir`. */
+export async function buildSite(options: BuildOptions): Promise<BuildResult> {
+    const { outDir } = options;
+    const origin = options.origin ?? SITE_ORIGIN;
+    const log = options.log ?? (() => undefined);
+    if (!existsSync(join(outDir, 'index.html'))) {
+        throw new Error(`no build at ${outDir} (no index.html): run ng build first`);
+    }
+    const emitted = await loadPages(options.pagesDir ?? PAGES_DIR);
+    const spaTargets = options.spaTargets ?? (await spaLinkTargets());
+    const site = createSiteContext(
+        emitted.map(entry => entry.page),
+        spaTargets,
+        origin,
+    );
+    const written: string[] = [];
+
+    const css = readFileSync(STYLESHEET_SOURCE, 'utf8');
+    const stylesheet = stylesheetPath(css);
+    const cssDir = join(outDir, STYLESHEET_DIR);
+    if (existsSync(cssDir)) {
+        for (const name of readdirSync(cssDir)) {
+            if (/^site\.[0-9a-f]+\.css$/.test(name) && `/${STYLESHEET_DIR}/${name}` !== stylesheet) rmSync(join(cssDir, name));
+        }
+    }
+    write(outDir, stylesheet, css, written);
+
+    // A path the check refuses (`/`, `/x`, `/../`) is never written: `/`
+    // would land on the app's own index.html. The check still reports it.
+    const rendered = new Set<string>();
+    for (const { page } of emitted) {
+        if (rendered.has(page.path) || pathProblem(page.path)) continue;
+        rendered.add(page.path);
+        write(outDir, `${page.path}index.html`, renderPage(page, site, { stylesheet }), written);
+    }
+
+    const seedFile = options.sitemapSeed === undefined ? SITEMAP_SEED : options.sitemapSeed;
+    const seed = seedFile && existsSync(seedFile) ? readSitemapLocs(readFileSync(seedFile, 'utf8')) : [];
+    const urls = sitemapUrls(origin, [...rendered], seed);
+    write(outDir, '/sitemap.xml', renderSitemap(urls), written);
+
+    const pages = emitted.map(({ page, source }) => ({ path: page.path, source }));
+    const problems = checkSite({ outDir, origin, pages, written, spaTargets, footerNotice: FOOTER_NOTICE, log });
+    return { pages, written, stylesheet, sitemapUrls: urls, problems };
+}
+
+/** `--dist <dir>`: the build's output path or its served root. */
+export function resolveOutDir(dist: string | undefined): string {
+    if (dist === undefined) return DEFAULT_OUT_DIR;
+    const browser = join(dist, 'browser');
+    return existsSync(browser) && statSync(browser).isDirectory() ? browser : dist;
+}
+
+export async function main(
+    argv: readonly string[],
+    { out = process.stdout, err = process.stderr }: { out?: NodeJS.WritableStream; err?: NodeJS.WritableStream } = {},
+): Promise<number> {
+    let dist: string | undefined;
+    for (let i = 0; i < argv.length; i++) {
+        if (argv[i] === '--dist' && argv[i + 1]) dist = argv[++i];
+        else {
+            err.write(`[site-pages] Unknown argument ${argv[i]}. Usage: build.ts [--dist <dir>]\n`);
+            return 2;
+        }
+    }
+    const outDir = resolveOutDir(dist);
+    let result: BuildResult;
+    try {
+        result = await buildSite({ outDir, log: line => out.write(`${line}\n`) });
+    } catch (error) {
+        err.write(`[site-pages] ${(error as Error).message}\n`);
+        return 1;
+    }
+    const fromHere = relative(process.cwd(), outDir);
+    const where = fromHere && !fromHere.startsWith('..') ? fromHere : outDir;
+    if (result.problems.length) {
+        err.write(
+            `[site-pages] ${where} fails ${result.problems.length} rule(s):\n${result.problems.map(p => `  - ${p}`).join('\n')}\n`,
+        );
+        return 1;
+    }
+    const pageCount = new Set(result.pages.map(page => page.path)).size;
+    out.write(
+        `[site-pages] ${where}: ${pageCount} page(s), ${result.stylesheet}, sitemap.xml (${result.sitemapUrls.length} URLs); check OK\n`,
+    );
+    return 0;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+    process.exitCode = await main(process.argv.slice(2));
+}

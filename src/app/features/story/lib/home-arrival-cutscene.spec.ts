@@ -29,7 +29,7 @@ describe('home welcome', () => {
         expect(actor.face).toHaveBeenCalledWith('right');
         expect(ctx.director.emote).toHaveBeenCalledWith(actor.sprite, '!');
         expect(say).toHaveBeenCalledTimes(2);
-        expect(say.mock.calls[1][0]).toHaveLength(4);
+        expect(say.mock.calls[1][0]).toHaveLength(3);
         expect(homeArrivalAnimations(script)[0].species).toBe('Squirtle');
     });
 

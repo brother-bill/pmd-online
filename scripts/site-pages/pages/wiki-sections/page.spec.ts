@@ -1,0 +1,223 @@
+import { strict as assert } from 'node:assert';
+import { cpSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { buildSite } from '../../core/build.ts';
+import { parseHtml } from '../../core/check.ts';
+import { createSiteContext, renderPage } from '../../core/layout.ts';
+import { APP_ROOT, PAGES_DIR, spaLinkTargets } from '../../core/site.ts';
+import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { pages as contentsPages } from '../contents/page.ts';
+import {
+    COOP_PARAGRAPH_KEYS,
+    COOP_PARAMS,
+    COOP_TOPIC_TITLE,
+    DESCRIPTION_OVERRIDES,
+    DIFFERENCE_LABEL,
+    EN_PACK,
+    NOTE_LABEL,
+    PARENT_PATH,
+    pages,
+    readerHref,
+    renderFigure,
+    rewriteHref,
+    sectionPath,
+    topicIds,
+    translate,
+} from './page.ts';
+
+const spa = await spaLinkTargets();
+const all = [...contentsPages(), ...pages()];
+const site = createSiteContext(all, spa);
+const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
+const docOf = (id: string) => docs.get(sectionPath(id))!;
+const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const inRange = (value: string, low: number, high: number) => value.length >= low && value.length <= high;
+
+test('one page per section, in WIKI_SECTIONS order, at /wiki/<id>/ with the id unchanged', () => {
+    const list = pages();
+    assert.equal(list.length, WIKI_SECTIONS.length);
+    list.forEach((page, i) => {
+        const section = WIKI_SECTIONS[i];
+        assert.equal(page.path, `/wiki/${section.id}/`);
+        assert.equal(page.h1, section.title);
+        assert.equal(page.parent, PARENT_PATH);
+        assert.deepEqual(page.hub, { label: section.title, order: i });
+    });
+    for (const section of WIKI_SECTIONS) assert.ok(spa['/wiki'].includes(section.id), `/wiki#${section.id} is the same section`);
+});
+
+test('titles fit 10-60 characters and every title and description is unique on the site', () => {
+    for (const page of pages()) assert.ok(inRange(page.title, 10, 60), `${page.path}: "${page.title}"`);
+    for (const field of ['title', 'description', 'h1'] as const) {
+        const values = all.map(page => page[field]);
+        assert.equal(new Set(values).size, values.length, `${field}s are unique`);
+    }
+});
+
+test('description overrides cover exactly the summaries outside 70-160, and fit it themselves', () => {
+    const missing = WIKI_SECTIONS.filter(section => !inRange(section.summary, 70, 160)).map(section => section.id);
+    assert.deepEqual(Object.keys(DESCRIPTION_OVERRIDES).sort(), missing.sort());
+    for (const [id, description] of Object.entries(DESCRIPTION_OVERRIDES)) {
+        assert.ok(inRange(description, 70, 160), `${id}: ${description.length} characters`);
+    }
+    for (const page of pages()) assert.ok(inRange(page.description, 70, 160), page.path);
+    // Pinned word for word: a change here is a deliberate edit, as a change to wiki.content.ts would be.
+    assert.deepEqual(DESCRIPTION_OVERRIDES, {
+        features: 'Everything you can do in PMD Online, the free Pokémon Mystery Dungeon fan game, one linked line each.',
+        traps: 'The traps hidden on PMD Online dungeon floors, what each one does when you step on it, and the one tile that helps.',
+        statuses: 'Every status condition PMD Online tracks in a dungeon, what each one does to a Pokémon, and how long it lasts.',
+        party: 'Your team in PMD Online: levels, experience, moves, evolution and which Pokémon come with you into a dungeon.',
+        recruitment: 'Recruit the Pokémon you beat in PMD Online dungeons, and feed them Gummis to raise their IQ and learn IQ skills.',
+        home: 'Build, decorate and sleep in your own place in PMD Online, and invite your friends over to visit your home.',
+        fishing: 'Fishing in PMD Online: cast a line at the Landing pond for Pokémon, prizes and records, and which rod is used.',
+        dojo: 'The dojo in PMD Online: a belt ladder of practice bouts against set teams, and friendly spars with other players.',
+        pastimes: 'The Play Yard and other pastimes in PMD Online: games that pay tickets, where nothing can set your progress back.',
+        gaps: 'What is missing or not finished yet in PMD Online, and where it still differs from the Pokémon Mystery Dungeon games.',
+    });
+});
+
+test('every page renders the summary and every topic as an h2, with its paragraphs, bullets and boxes', () => {
+    for (const section of WIKI_SECTIONS) {
+        const doc = docOf(section.id);
+        const main = doc.querySelector('main')!;
+        assert.equal(text(main.querySelector('h1')), section.title);
+        assert.equal(text(main.querySelector('.site-lede')), section.summary);
+        const ids = topicIds(section.topics);
+        const paragraphs = [...main.querySelectorAll('p')].map(text);
+        const items = [...main.querySelectorAll('li')].map(text);
+        section.topics.forEach((topic, i) => {
+            const heading = doc.getElementById(ids[i]);
+            assert.equal(heading?.localName, 'h2', `${section.id}: ${topic.title}`);
+            if (topic.title !== COOP_TOPIC_TITLE) {
+                assert.equal(text(heading), topic.title);
+                for (const paragraph of topic.paragraphs ?? []) assert.ok(paragraphs.includes(paragraph), `${section.id}: ${paragraph}`);
+            }
+            for (const bullet of topic.bullets ?? []) assert.ok(items.includes(bullet), `${section.id}: ${bullet}`);
+            if (topic.difference) assert.ok(paragraphs.includes(`${DIFFERENCE_LABEL} ${topic.difference}`), `${section.id}: difference`);
+            if (topic.note) assert.ok(paragraphs.includes(`${NOTE_LABEL} ${topic.note}`), `${section.id}: note`);
+        });
+        assert.ok(!text(main).includes('Code sources'), `${section.id}: no sources disclosure`);
+        for (const source of section.sources) assert.ok(!text(main).includes(source), `${section.id}: ${source} is not shown`);
+    }
+});
+
+test('every table renders its caption, scoped headings and every row', () => {
+    for (const section of WIKI_SECTIONS) {
+        const tables = section.topics.flatMap(topic => [topic.table, topic.extraTable].filter(t => t !== undefined));
+        const rendered = [...docOf(section.id).querySelectorAll('main table')];
+        assert.equal(rendered.length, tables.length, section.id);
+        tables.forEach((table, i) => {
+            const element = rendered[i];
+            assert.equal(text(element.querySelector('caption')), table.caption);
+            assert.deepEqual([...element.querySelectorAll('thead th')].map(th => th.getAttribute('scope')), table.headings.map(() => 'col'));
+            assert.deepEqual([...element.querySelectorAll('thead th')].map(text), [...table.headings]);
+            const rows = [...element.querySelectorAll('tbody tr')];
+            assert.equal(rows.length, table.rows.length, `${section.id}: ${table.caption}`);
+            rows.forEach((row, r) => {
+                assert.deepEqual([...row.children].map(text), table.rows[r].map(cell => cell.replace(/\s+/g, ' ').trim()));
+                assert.equal(row.children[0].getAttribute('scope'), 'row');
+            });
+        });
+    }
+});
+
+test('/wiki#id links become /wiki/<id>/ pages that exist; https links carry rel="noopener"', () => {
+    let rewritten = 0;
+    for (const section of WIKI_SECTIONS) {
+        const anchors = [...docOf(section.id).querySelectorAll('main a')];
+        for (const link of section.topics.flatMap(topic => topic.links ?? [])) {
+            const href = rewriteHref(link.href);
+            const anchor = anchors.find(a => a.getAttribute('href') === href && text(a) === link.label);
+            assert.ok(anchor, `${section.id}: ${link.label} -> ${href}`);
+            if (link.href.startsWith('/wiki#')) {
+                rewritten++;
+                assert.match(href, /^\/wiki\/[a-z][a-z-]*\/$/);
+                assert.ok(site.page(href), `${href} is a generated page`);
+                assert.equal(href, sectionPath(link.href.slice('/wiki#'.length)));
+            }
+            if (href.startsWith('https://')) assert.equal(anchor.getAttribute('rel'), 'noopener');
+        }
+        for (const anchor of anchors) assert.ok(!/^\/wiki#/.test(anchor.getAttribute('href') ?? '') || spa['/wiki'].includes(anchor.getAttribute('href')!.slice(6)));
+    }
+    assert.ok(rewritten > 20, `the features list alone links most sections (${rewritten})`);
+});
+
+test('Co-op turns shows the Journal lines from en.json with the reader params', () => {
+    const section = WIKI_SECTIONS.find(s => s.topics.some(topic => topic.title === COOP_TOPIC_TITLE));
+    assert.ok(section, 'a section has the co-op topic');
+    const pack = JSON.parse(readFileSync(EN_PACK, 'utf8'));
+    const doc = docOf(section.id);
+    const id = topicIds(section.topics)[section.topics.findIndex(topic => topic.title === COOP_TOPIC_TITLE)];
+    const heading = doc.getElementById(id)!;
+    assert.equal(text(heading), pack.story.journal.coop_title);
+    const shown = [...heading.parentElement!.querySelectorAll('p')].map(text);
+    const expected = COOP_PARAGRAPH_KEYS.map(key => pack.story.journal[key.split('.').pop()!]
+        .replace('{{range}}', String(COOP_PARAMS.range))
+        .replace('{{seconds}}', String(COOP_PARAMS.seconds)));
+    assert.deepEqual(shown, expected);
+    assert.ok(shown.every(line => !line.includes('{{')));
+    assert.ok(shown[0].includes(`${COOP_PARAMS.range} tiles`));
+    assert.ok(shown[1].includes(`${COOP_PARAMS.seconds}-second`));
+});
+
+test('translate fills holes and refuses a missing key or param', () => {
+    const pack = { a: { b: 'x {{n}} y {{ m }}' } };
+    assert.equal(translate('a.b', { n: 1, m: 'two' }, pack), 'x 1 y two');
+    assert.throws(() => translate('a.c', {}, pack), /no string/);
+    assert.throws(() => translate('a.b', { n: 1 }, pack), /no value/);
+});
+
+test('the planting figure shows its caption, a still only when one exists, and never the Journal action', () => {
+    const sections = WIKI_SECTIONS.filter(section => section.topics.some(topic => topic.figure));
+    assert.ok(sections.length > 0);
+    for (const section of sections) {
+        const main = docOf(section.id).querySelector('main')!;
+        for (const { figure } of section.topics.filter(topic => topic.figure)) {
+            assert.ok([...main.querySelectorAll('figcaption')].map(text).includes(figure!.caption));
+            if (figure!.journalAction) assert.ok(!text(main).includes(figure!.journalAction), 'no journal action');
+        }
+        assert.equal(main.querySelectorAll('figure img').length, 0, 'no still on the CDN yet');
+    }
+    const still = { url: 'https://assets.tahatime.com/x.png', alt: 'A flower bed', width: 320, height: 64 };
+    const figure = parseHtml(`<!DOCTYPE html><html><body>${renderFigure({ kind: 'planting-timelapse', caption: 'c', journalAction: 'Open' }, { 'planting-timelapse': still })}</body></html>`);
+    const img = figure.querySelector('figure img')!;
+    assert.equal(img.getAttribute('src'), still.url);
+    assert.equal(img.getAttribute('alt'), still.alt);
+    assert.equal(img.getAttribute('width'), '320');
+    assert.equal(img.getAttribute('height'), '64');
+    assert.ok(!text(figure.body).includes('Open'));
+});
+
+test('every page links Comments and Patch notes to the SPA reader, by fragment once the site allows it', () => {
+    for (const doc of docs.values()) {
+        const heading = doc.getElementById('comments-and-patch-notes')!;
+        const hrefs = [...heading.parentElement!.querySelectorAll('a')].map(a => [text(a), a.getAttribute('href')]);
+        assert.deepEqual(hrefs.slice(0, 2), [
+            ['Comments', readerHref(site, 'comments')],
+            ['Patch notes', readerHref(site, 'patch-notes')],
+        ]);
+    }
+    assert.equal(readerHref(site, 'comments'), '/wiki', 'the core lists only sections as /wiki fragments today');
+    const wider = createSiteContext(all, { ...spa, '/wiki': [...spa['/wiki'], 'comments', 'patch-notes'] });
+    assert.equal(readerHref(wider, 'comments'), '/wiki#comments');
+    assert.equal(readerHref(wider, 'patch-notes'), '/wiki#patch-notes');
+});
+
+test('the build writes every section, lists each in sitemap.xml, and its check passes', async () => {
+    const outDir = fixtureBuild();
+    // The credits link the attribution records the real build copies from public/.
+    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
+    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    assert.deepEqual(result.problems, []);
+    for (const section of WIKI_SECTIONS) {
+        assert.ok(result.written.includes(`/wiki/${section.id}/index.html`), section.id);
+        assert.ok(result.sitemapUrls.includes(`https://pmd-online.com/wiki/${section.id}/`), section.id);
+    }
+    const contents = parseHtml(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8'));
+    for (const section of WIKI_SECTIONS) {
+        assert.ok(contents.querySelector(`main a[href="/wiki/${section.id}/"]`), `contents lists ${section.id}`);
+    }
+});

@@ -907,6 +907,47 @@
                 },
                 "board": {
                     "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!"
+                },
+                "tour": {
+                    "ask": "Antes de los formularios: sois nuevos en el pueblo. ¿Os enseño los alrededores de camino al gremio? No está lejos. Intentaré no gritar.",
+                    "ask-opt": {
+                        "tour": "Enséñanos el pueblo",
+                        "skip": "Directos al gremio"
+                    },
+                    "skip": {
+                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está subiendo por el camino del norte, tras la puerta de la casa del árbol."
+                    },
+                    "inside": "Pasad. Sentret tiene vuestros formularios. Yo iré enseguida: tengo que entrar COMO ES DEBIDO.",
+                    "square": {
+                        "intro": "Esta es la plaza. Todo lo que un equipo necesita antes de salir, y todo lo que necesita al volver a casa.",
+                        "shop": "La tienda de los hermanos Kecleon. Semillas, orbes, bayas, y dos hermanos que os dirán, cada uno, que el tímido es el otro.",
+                        "bank": "El banco de Persian. El dinero que guardáis allí se queda allí, aunque os desmayéis en una mazmorra. Desmayarse da mucha menos vergüenza con ahorros.",
+                        "board": "El tablón de trabajos. Aquí publican los Pokémon que necesitan ayuda. Cada aviso es un nombre que alguien quiere mantener encendido.",
+                        "gate": "Y la puerta de las mazmorras. El trabajo está ahí fuera. Y volved por ella, también. Esa es la parte más importante.",
+                        "north": "¡¡Y ahora, al NORTE!! Los Terrenos del Gremio están subiendo por ese camino. …Dije que lo INTENTARÍA.",
+                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!"
+                    },
+                    "grounds": {
+                        "intro": "¡Los Terrenos del Gremio! Donde los miembros entrenan, comen, juegan y a veces echan la siesta en el césped. La siesta no está en el juramento. Tampoco está en contra.",
+                        "cafe": {
+                            "open": "El Café de Spinda. Spinda cocina, los miembros comen, y a veces los miembros cocinan mientras Spinda mira desde una distancia prudente.",
+                            "soon": "Ahí estará el Café de Spinda, cuando el pueblo lo recuerde. Spinda ya está practicando. El olor… va mejorando."
+                        },
+                        "dojo": {
+                            "open": "El dojo de Marowak. Elegid un rival de entrenamiento y medíos en el tatami. Marowak mantiene el tatami barrido, y lleva la cuenta.",
+                            "soon": "El dojo de Marowak. Sus puertas siguen cerradas hasta que un equipo demuestre lo que vale en las mazmorras. Llegaréis."
+                        },
+                        "colosseum": {
+                            "open": "¡El Coliseo de Marowak! Combates ante el público. Hitmonchan anuncia las puertas. A gritos. Aún más alto que yo.",
+                            "soon": "El Coliseo de Marowak tiene su sitio en ese césped: combates ante el público, cuando su dojo os abra las puertas."
+                        },
+                        "yard": {
+                            "open": "El Patio de juegos. Juegos, mesas y Munchlax, que no es un juego pero los gana todos.",
+                            "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
+                        },
+                        "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
+                        "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                    }
                 }
             },
             "bell": {
@@ -928,6 +969,11 @@
                 "close": {
                     "1": "He decidido que esta campana volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
+                },
+                "intro": {
+                    "1": "Se está poniendo el sol. Desde aquí arriba se oye a todo el pueblo preparándose para dormir.",
+                    "2": "Algunas noches el silencio es agradable. Otras, parece que está esperando algo.",
+                    "3": "…¿Te puedo enseñar una cosa? No se la enseño a cualquiera."
                 }
             },
             "articuno": {
@@ -962,7 +1008,7 @@
             "mew": {
                 "intro": {
                     "1": "¡Un examen! Tres preguntas. Después hay mucho menos que barrer.",
-                    "2": "Mi primo serio de la cueva prefiere el otro tipo de examen. A mí me gustan las opciones."
+                    "2": "Mi primo gruñón de la cueva prefiere el otro tipo de examen. Dice que soy ruidoso. ¡No soy ruidoso, soy ENTUSIASTA!"
                 },
                 "offer": {
                     "prompt": "¿Preguntas o combate? Que todos opinen.",
@@ -1023,32 +1069,39 @@
                         "b": "Acero",
                         "c": "Fantasma"
                     }
+                },
+                "ahead": {
+                    "1": "¡Una pista para el camino! Más adelante, tres bestias siguen esperando a un pájaro que les dijo que esperaran. ¡Sed amables con ellas!",
+                    "2": "Más allá, el mar se ha vuelto gris. Algo enorme le canta, completamente solo.",
+                    "3": "Últimamente las cosas no paran de olvidarse de sí mismas. …Ni yo consigo que eso tenga gracia."
                 }
             },
             "mewtwo": {
                 "intro": {
                     "1": "Alto. Ya estás bastante cerca.",
-                    "2": "Te sentí tres pisos más abajo. Una mente pequeña y ruidosa… que carga con algo que no es suyo.",
-                    "3": "…¿Algo que no es mío?",
-                    "4": "Ni siquiera sabes lo que cargas. …Interesante."
+                    "2": "Te sentí tres pisos más abajo. Una mente pequeña y ruidosa.",
+                    "3": "…¿Ruidosa?",
+                    "4": "Ruidosa. Aunque no la más ruidosa. Ese honor es de cierta molestia rosa que no para de reírse.",
+                    "5": "Y le faltan cosas. Tus recuerdos humanos se han ido y, aun así, respondes a un amigo."
                 },
                 "hook": {
-                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante."
+                    "1": "No llegaste aquí por accidente. Te llamaron. Pregúntate quién te llamó."
                 },
                 "challenge": {
-                    "1": "Sin respuesta. Entonces pondré a prueba la respuesta que eres. En pie."
+                    "1": "Sin respuesta. Entonces pondré a prueba lo que respondió. En pie."
                 },
                 "outro": {
-                    "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
-                    "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
+                    "1": "Suficiente. Peleas como algo que piensa quedarse.",
+                    "2": "Cruzar hasta aquí te costó tus recuerdos. Perdido no es lo mismo que destruido.",
                     "3": "Ve al mar. Su [key]Guardián[/key] te mostrará lo que se puede hacer recordando juntos.",
-                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos."
+                    "4": "Y cuando sepas quién te llamó, vuelve. Me gustaría oírlo.",
+                    "5": "Una cosa más. Pasada esta cueva, la rosa te espera con sus preguntas. Me llamará su primo. No soy su primo."
                 },
                 "reward": {
                     "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
                 },
                 "after": {
-                    "1": "…¿Nos acaba de poner deberes? Bien. Buscaremos tu pasado juntos, como prometí."
+                    "1": "…¿Nos acaba de poner deberes?"
                 }
             },
             "lugia": {
@@ -1066,11 +1119,17 @@
                     "2": "Temía perder el mar. Cantando solo, olvidé escuchar su respuesta.",
                     "3": "Me despertaste. Ahora el agua responde, y cantamos juntos.",
                     "4": "A tu canción también le faltan versos. No puedo devolverte tus recuerdos humanos.",
-                    "5": "Pero puedes crear recuerdos mientras los buscas. Recuerda con tu amigo; ayuda a los otros Guardianes a hacer lo mismo.",
+                    "5": "Pero puedes crear recuerdos nuevos mientras los buscas, con tu amigo a tu lado.",
                     "6": "Las olas han vuelto. Tu pasado sigue perdido, pero sigo aquí. Lo encontraremos juntos. Ya lo he decidido."
                 },
                 "reward": {
                     "1": "El mar devuelve algo que guardaba… (1.000 Poké)"
+                },
+                "healed": {
+                    "1": "…El mar ha recuperado su color. Había olvidado lo azul que era.",
+                    "2": "Ese gris era una [key]mancha gris[/key]: un lugar que olvida su propia canción. Si se queda sola, se olvida hasta desaparecer.",
+                    "3": "No es solo el mar. El silencio se extiende, y los otros Guardianes cantan solos, como yo.",
+                    "4": "Encuéntralos, pequeña canción. Canta con ellos, y sus lugares también recordarán."
                 }
             },
             "graypatch": {
@@ -1078,11 +1137,16 @@
             },
             "wrongness1": {
                 "post": "SE BUSCA ESCOLTA: Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. Firmado: D.",
-                "cancel": "CANCELADO: Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. Firmado: D.",
+                "cancel": "CANCELADO: Por favor, no vengáis. Esta mañana fui al viejo camino y no estaba. Ni cortado ni inundado. Simplemente no estaba. Aún recuerdo cada paso. Perdón por las molestias. Firmado: D.",
                 "talk": "Hablar con tu compañero",
                 "partner": {
-                    "1": "El camino ya no está, pero alguien lo recuerda. Tus recuerdos perdidos no son todo lo que eres.",
-                    "2": "Prometí que buscaríamos tu pasado juntos. Voy a cumplirlo."
+                    "1": "Espera. ¿El camino… ya no está? ¡Los caminos no dejan de existir así como así!",
+                    "2": "El Equipo Alakazam dijo que el silencio se extiende. Creía que hablaban de pájaros. No de un camino entero.",
+                    "3": "Y el formulario W-4, «por si algo os des-sucede»… Creía que era una broma.",
+                    "4": "Todavía no sé qué está pasando. Pero estaremos atentos, y encontraremos tu pasado igual. Ya lo he decidido."
+                },
+                "hero": {
+                    "1": "D recuerda un camino que ya no existe. Yo estoy en un lugar real y no recuerdo nada de él."
                 }
             },
             "moltres": {
@@ -2657,11 +2721,10 @@
         },
         "home": {
             "arrival": {
-                "1": "¡Siéntete como en casa! Es una tienda. El lujo es cuestión de actitud.",
-                "2": "El pueblo está por este camino, a la derecha. Intenta no conquistarlo antes del desayuno.",
+                "1": "¡Siéntete como en casa! No es gran cosa. El lujo es cuestión de actitud.",
+                "2": "El pueblo está por este camino, a la derecha.",
                 "3": "¡Después, a por el mundo! Los misterios del universo, tus recuerdos perdidos… todo.",
-                "4": "¿El universo entero? Vale. Pero si mis recuerdos están debajo de la cama, miramos ahí primero.",
-                "5": "Trato hecho. Tú, yo y ni un solo límite sensato."
+                "4": "…Mmm. Supongo que sí. …Tampoco sabría por dónde más empezar."
             },
             "closed": {
                 "1": "Un camino cubierto de hierba sale de la plaza hacia el oeste. Termina en una parcela para vivienda de la que el pueblo ya no habla, y sigue cerrada hasta que Persian entregue la escritura, cosa que hace cuando el gremio acoge a tu equipo. Vuelve después del ingreso."

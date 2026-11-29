@@ -14,11 +14,13 @@ import { lightSaltlightLamp, type SaltlightLamp } from './saltlight-lamp-light';
  * not get back together. The lamp holds past the second bell for the first
  * time (A2-1a: "by the second bell it's out"), and every night after.
  *
- * Like A2-1a (`playSaltlight`), it is told from the Landing over the
- * `saltlight-dusk` painting rather than on Saltlight's own map
- * (`SaltlightScene`, `region-saltlight`, which draws the lamp lit once this
- * beat has played). Unlike A2-1a, whose lamp is a flare over the whole
- * screen, this one is lit ON the painting (owner R17, point 60): a halo at
+ * Since R85 the Landing hands it to Saltlight's own map (`SaltlightScene`,
+ * `playSaltlightEpilogueOnMap` in `saltlight-region-cutscenes.ts`, with these
+ * lines), which draws the lamp lit once this beat has played. What follows
+ * is the telling over the `saltlight-dusk` painting that the Landing falls
+ * back to while Saltlight's painting will not load. Unlike A2-1a, whose
+ * lamp is a flare over the whole screen, this one is lit ON the painting
+ * (owner R17, point 60): a halo at
  * the lantern room and a beam turning over the sea (`saltlight-lamp-light.ts`),
  * which dips at the second bell and holds. Ampharos walks up the cliff path
  * to it, and home again under the close, with the light at his back. The

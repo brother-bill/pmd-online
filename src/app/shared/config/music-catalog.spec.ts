@@ -5,8 +5,10 @@ import { gameplayRng, seedGameplayRng } from '../lib/util/rng';
 import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import {
+    AMBIENCE_KINDS,
     MUSIC_CATALOG,
     MUSIC_USES,
+    ambienceTracks,
     catalogTrack,
     favoriteTracks,
     isRetiredTrack,
@@ -38,6 +40,7 @@ interface VibeRow {
     readonly usesNote?: string;
     readonly inGame: boolean;
     readonly retired?: boolean;
+    readonly ambience?: string;
 }
 
 const ROWS = (VIBES as { tracks: readonly VibeRow[] }).tracks;
@@ -227,6 +230,62 @@ describe('the music catalog over the owner\'s listening pass', () => {
         const plusOne = ROWS.filter(row => /\+1/.test(row.vibe ?? '')).map(row => row.id);
         expect(favoriteTracks().map(track => track.id).sort()).toEqual([...plusOne].sort());
         expect(favoriteTracks().length).toBe(21);
+    });
+});
+
+/**
+ * The tracks the owner's music notes name as ambience (2026-11-28, for
+ * #5114: "ambient sound can use our new music data"), with the kind each
+ * note describes. Every one is in the owner's own words in `vibe`.
+ */
+const OWNER_AMBIENCE: Readonly<Record<string, (typeof AMBIENCE_KINDS)[number]>> = {
+    'rescue_team_dx/1-39-the-mountain-of-fire-1': 'fire',
+    'rescue_team_dx/1-40-the-mountain-of-fire-2': 'fire',
+    'rescue_team_dx/1-55-rayquaza-s-domain': 'wind',
+    'rescue_team_dx/1-66-friend-area-rainbow-peak': 'wind',
+    'rescue_team_dx/1-68-friend-area-cryptic-cave': 'wind',
+    'rescue_team_dx/1-69-friend-area-southern-island': 'sea',
+    'rescue_team_dx/1-70-friend-area-final-island': 'wind',
+    'rescue_team_dx/1-73-friend-area-legendary-island': 'sea',
+    'rescue_team_dx/1-74-friend-area-deep-sea-current': 'underwater',
+    'rescue_team_dx/1-75-friend-area-healing-forest': 'river',
+    'rescue_team_dx/1-76-friend-area-seafloor-cave': 'underwater',
+    'rescue_team_dx/1-77-friend-area-volcanic-pit': 'fire',
+    'rescue_team_dx/1-78-friend-area-stratos-lookout': 'wind',
+    'explorers_of_sky/1-66-temporal-pinnacle': 'plain',
+    'explorers_of_sky/1-71-have-to-get-home': 'plain',
+};
+
+describe('ambience tracks (owner 2026-11-28)', () => {
+    it('the owner\'s ambience notes are the ambience use, each with its kind', () => {
+        const named = Object.fromEntries(ambienceTracks().map(track => [track.id, track.ambience]));
+        expect(named).toEqual(OWNER_AMBIENCE);
+        for (const row of ROWS.filter(r => r.ambience !== undefined)) {
+            expect(row.vibe ?? '', row.id).toMatch(/ambien/i);
+        }
+    });
+
+    it('a track carries a kind exactly when it has the ambience use', () => {
+        for (const track of MUSIC_CATALOG) {
+            expect(track.ambience !== null, track.id).toBe(track.uses.includes('ambience'));
+        }
+    });
+
+    it('ambienceTracks(kind) is that kind only, and every kind has a track', () => {
+        for (const kind of AMBIENCE_KINDS) {
+            const tracks = ambienceTracks(kind);
+            expect(tracks.length, kind).toBeGreaterThan(0);
+            for (const track of tracks) expect(track.ambience, track.id).toBe(kind);
+        }
+        expect(AMBIENCE_KINDS.flatMap(kind => ambienceTracks(kind)).length).toBe(ambienceTracks().length);
+    });
+
+    it('the row rule refuses an ambience use without its kind, or a kind it does not know', () => {
+        const row = { id: 'rescue_team_dx/1-69-friend-area-southern-island', described: true, uses: ['sea'] };
+        expect(() => catalogRows({ tracks: [{ ...row, uses: ['sea', 'ambience'] }] })).toThrow(/go together/);
+        expect(() => catalogRows({ tracks: [{ ...row, ambience: 'sea' }] })).toThrow(/go together/);
+        expect(() => catalogRows({ tracks: [{ ...row, uses: ['ambience'], ambience: 'rain' }] })).toThrow(/unknown ambience kind/);
+        expect(catalogRows({ tracks: [{ ...row, uses: ['ambience'], ambience: 'sea' }] })).toEqual([[row.id, 'ambience', 0, 'sea']]);
     });
 });
 

@@ -1,5 +1,5 @@
 {
-"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used (docs/design/music-catalog.md)",
+"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
 "tracks": [
 {
 "n": 1,
@@ -745,8 +745,10 @@
 "vibe": "ambient sounds for large area of lava/fire on a mountain",
 "uses": [
 "danger",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "fire",
 "usesNote": "by hand: the owner's lava/fire mountain ambience",
 "inGame": false
 },
@@ -764,8 +766,10 @@
 "vibe": "another setambient sounds for large area of lava/fire on a mountain. Getting more intense",
 "uses": [
 "reveal",
-"danger"
+"danger",
+"ambience"
 ],
+"ambience": "fire",
 "inGame": false
 },
 {
@@ -1075,8 +1079,10 @@
 "uses": [
 "legendary",
 "dread",
-"sacred"
+"sacred",
+"ambience"
 ],
+"ambience": "wind",
 "usesNote": "review: Rayquaza's domain (legendary added)",
 "inGame": true
 },
@@ -1294,8 +1300,10 @@
 "vibe": "windy ambient music",
 "uses": [
 "rest",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "wind",
 "usesNote": "by hand: windy, lonely calm; the snow camp's bed",
 "inGame": true
 },
@@ -1333,8 +1341,10 @@
 "vibe": "windy ambience with bells",
 "uses": [
 "rest",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "wind",
 "inGame": false
 },
 {
@@ -1352,8 +1362,10 @@
 "vibe": "water splashing on coast and wind ambience",
 "uses": [
 "rest",
-"sea"
+"sea",
+"ambience"
 ],
+"ambience": "sea",
 "inGame": true
 },
 {
@@ -1371,8 +1383,10 @@
 "uses": [
 "night",
 "reveal",
-"rest"
+"rest",
+"ambience"
 ],
+"ambience": "wind",
 "usesNote": "by hand: twinkling, windy island ambience reads as a night sky",
 "inGame": true
 },
@@ -1435,8 +1449,10 @@
 "uses": [
 "reveal",
 "rest",
-"sea"
+"sea",
+"ambience"
 ],
+"ambience": "sea",
 "inGame": false
 },
 {
@@ -1452,8 +1468,10 @@
 ],
 "vibe": "underwater ambience",
 "uses": [
-"sea"
+"sea",
+"ambience"
 ],
+"ambience": "underwater",
 "inGame": true
 },
 {
@@ -1472,8 +1490,10 @@
 "uses": [
 "rest",
 "town",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "river",
 "inGame": true
 },
 {
@@ -1496,8 +1516,10 @@
 "dread",
 "danger",
 "explore",
-"sea"
+"sea",
+"ambience"
 ],
+"ambience": "underwater",
 "inGame": false
 },
 {
@@ -1516,8 +1538,10 @@
 "uses": [
 "reveal",
 "danger",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "fire",
 "inGame": false
 },
 {
@@ -1535,8 +1559,10 @@
 "vibe": "cliffside windy ambience",
 "uses": [
 "rest",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "wind",
 "inGame": true
 },
 {
@@ -2978,8 +3004,10 @@
 "reveal",
 "dread",
 "danger",
-"explore"
+"explore",
+"ambience"
 ],
+"ambience": "plain",
 "inGame": false
 },
 {
@@ -3071,8 +3099,10 @@
 ],
 "vibe": "ambient",
 "uses": [
-"rest"
+"rest",
+"ambience"
 ],
+"ambience": "plain",
 "inGame": false
 },
 {

@@ -68,6 +68,8 @@ function setup() {
         resolveFrozenRun: vi.fn(async () => {}),
         grants: { drain: vi.fn(async () => {}) },
         maybePlayStoryCutscenes: vi.fn(async () => null), maybeAskTeamName: vi.fn(async () => {}),
+        // What a story scene's talk staging reads each frame (`talk-staging.ts`).
+        districtStations: () => [], storySay: { currentSpeaker: () => null },
         crashReports,
     });
     let current: unknown = hub;

@@ -117,6 +117,19 @@ describe('the Guild Grounds: the road south to Pokémon Square', () => {
         expect(scene.promptAnchor).toEqual({ x: 160, y: 680 });
     });
 
+    it('hides the prompt and says nothing while a cutscene owns input, and offers it again after', () => {
+        const { scene, prompt, announce, call } = standIn(GuildGroundsScene.prototype, { at: ON_THE_ROAD });
+        Object.assign(scene, { cutsceneActive: true });
+        call('updatePrompt');
+        expect(scene.nearestTarget).toBe('exit:hub');
+        expect(prompt.visible).toBe(false);
+        expect(announce).not.toHaveBeenCalled();
+        Object.assign(scene, { cutsceneActive: false });
+        call('updatePrompt');
+        expect(prompt.visible).toBe(true);
+        expect(announce).toHaveBeenCalledTimes(1);
+    });
+
     it('offers nothing from across the lawn', () => {
         const { scene, prompt, call } = standIn(GuildGroundsScene.prototype, { at: { x: 160, y: 560 } });
         call('updatePrompt');

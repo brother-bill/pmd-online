@@ -4,9 +4,8 @@ import { reachGrid } from '../../../../../testing/station-reach';
 import { faults, fmt, near, onGround, stageRun } from '../../../../../testing/stage-walk-audit';
 import type { StageRunParts } from '../../../../../testing/stage-walk-audit';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
-import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
-import { CAFE_SEAT_DX, CAFE_STATION, playCafeVisitor } from './act2-cafe-cutscene';
+import { CAFE_MARKS, CAFE_STATION, cafeMark, playCafeVisitor } from './act2-cafe-cutscene';
 import type { CafeVisitorContext } from './act2-cafe-cutscene';
 import { colosseumBuildingLayout } from './colosseum-building';
 import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -27,9 +26,10 @@ import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
  * footprints, and the Colosseum's walls once its gate is open).
  *
  * One scene stages a cast here: A2-2a (`act2-cafe-cutscene.ts`), which seats
- * Latias beside the café's lawn table and has her rise 72px over the trees
- * behind it. She is a walker: she sits on the lawn, sorts by her feet, and
- * her rise is a `walkTo`, so she is held to every rule a walker is. Each
+ * Latias by Spinda's counter, stands the hero and the Partner in front of
+ * it, and has her rise 72px over the café. All three are walkers: they
+ * stand on the grounds, sort by their feet, and her rise is a `walkTo`, so
+ * they are held to every rule a walker is. Each
  * place an arrival can stand the player is a run (the beat plays on
  * arrival), with and without the Colosseum up; the cast is judged by
  * `station-reach.ts`'s flood (`stage-walk-audit.ts`).
@@ -48,17 +48,6 @@ function stationAt(key: string): MapPoint {
     if (!row) throw new Error(`no '${key}' station on the Guild Grounds`);
     const at = MAP.anchors.get(row.anchor) ?? row;
     return { x: at.x, y: at.y };
-}
-
-/** `GuildGroundsScene.cafeTableAt`: the `stump_table` point nearest the café's door. */
-function cafeTableAt(): MapPoint {
-    const door = stationAt(CAFE_STATION);
-    const tables = MAP.stations.filter(station => station.name === 'stump_table');
-    if (tables.length === 0) throw new Error('north.json has no stump_table point');
-    const nearest = tables.reduce((best, table) =>
-        Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
-    );
-    return { x: nearest.x, y: nearest.y };
 }
 
 interface GroundsCase {
@@ -91,7 +80,6 @@ function cafeContext({ scene, stage, director }: StageRunParts): CafeVisitorCont
         speciesName: species => species,
         say: async () => ({}),
         cafeAt: () => stationAt(CAFE_STATION),
-        cafeTableAt,
         restoreCamera: () => undefined,
     };
 }
@@ -106,23 +94,25 @@ describe.each(CASES)('Guild Grounds scenes keep to the ground: $name', grounds =
         for (const arrival of ARRIVALS) expect(onGround(grid, arrival), fmt(arrival)).toBe(true);
     });
 
-    it('A2-2a the café visitor: Latias sits on the café lawn and rises on clear ground, from every arrival', async () => {
-        const table = cafeTableAt();
-        // Where the scene asks to seat her: beside the table, facing it.
-        const seat: StagePoint = { x: table.x + CAFE_SEAT_DX, y: table.y - 2 };
+    it('A2-2a the café visitor: Latias and the party stand by the counter and she rises on clear ground, from every arrival', async () => {
+        const post = stationAt(CAFE_STATION);
         const problems: string[] = [];
         for (const arrival of ARRIVALS) {
             const ground = stageGround({ width: MAP.widthPx, height: MAP.heightPx, colliders: grounds.colliders, home: arrival });
             const cast = await stageRun(ground, parts => playCafeVisitor(cafeContext(parts)));
-            expect(cast.map(actor => actor.species), `player at ${fmt(arrival)}`).toEqual(['Latias']);
-            const [latias] = cast;
-            // A walker on the lawn, sat where the scene asked: the seat is
-            // already ground, so the stage did not have to move her off a wall.
-            expect(latias.footing).toBe('ground');
-            expect(onGround(grid, seat), `seat ${fmt(seat)}`).toBe(true);
-            expect(near(latias.spawn, seat), `spawned at ${fmt(latias.spawn)}, asked ${fmt(seat)}`).toBe(true);
+            expect(cast.map(actor => actor.species).sort(), `player at ${fmt(arrival)}`).toEqual(['Eevee', 'Latias', 'Pikachu']);
+            for (const who of Object.keys(CAFE_MARKS) as (keyof typeof CAFE_MARKS)[]) {
+                const mark = cafeMark(post, who);
+                const actor = cast.find(member => member.species === { latias: 'Latias', hero: HERO.species, partner: PARTNER.species }[who])!;
+                // A walker on the grounds, stood where the scene asked: every
+                // mark is already ground, so the stage did not move it off a wall.
+                expect(actor.footing).toBe('ground');
+                expect(onGround(grid, mark), `${who} mark ${fmt(mark)}`).toBe(true);
+                expect(near(actor.spawn, mark), `${who} spawned at ${fmt(actor.spawn)}, asked ${fmt(mark)}`).toBe(true);
+            }
+            const latias = cast.find(member => member.species === 'Latias')!;
             expect(latias.walks.length, 'Latias never rose').toBe(1);
-            // Her rise heads north, away from the table, not round it.
+            // Her rise heads north, away from the party, not round it.
             const [rise] = latias.walks;
             const end = rise.legs.at(-1) ?? rise.from;
             expect(end.y, `rise ends at ${fmt(end)}`).toBeLessThan(rise.from.y);

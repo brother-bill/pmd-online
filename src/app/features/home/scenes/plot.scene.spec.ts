@@ -73,7 +73,7 @@ describe('the real unpaid 2D home welcome consumes only its owned pending presen
     it.each([false, true])('plays Partner and the actual road even with historic arrival %s; clears pending once', async historic => {
         const f = welcomeFixture(historic); await f.play();
         expect(f.say).toHaveBeenCalledTimes(2); expect(f.walkTo).toHaveBeenCalledWith({ x: 284, y: 136 });
-        expect(f.say.mock.calls[1][0]).toHaveLength(4);
+        expect(f.say.mock.calls[1][0]).toHaveLength(3);
         expect(f.profile.storyFlags).toEqual({ 'tutorial-skip-home-pending': false, unrelated: true });
         expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
         expect(f.markBeat).toHaveBeenCalledTimes(historic ? 0 : 1);

@@ -1,10 +1,21 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { stubMediaElementPlayback } from '../../../../testing/fake-audio-context';
 import { AmbienceService } from '../../../core/services/ambience/ambience.service';
+import { MusicService } from '../../../core/services/music/music.service';
+import { AMBIENCE_BGM, SOUTH_BGM } from '../../../shared/config/music-registry';
 import { PondOverlayService } from './pond-overlay.service';
 
 describe('PondOverlayService', () => {
+    // The lake's loop and its track really play: jsdom cannot.
+    let restoreMedia: () => void;
+    beforeEach(() => (restoreMedia = stubMediaElementPlayback()));
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        restoreMedia();
+    });
+
     function service(): PondOverlayService {
         TestBed.configureTestingModule({});
         return TestBed.inject(PondOverlayService);
@@ -55,5 +66,16 @@ describe('PondOverlayService', () => {
         await pond.close();
         await opened;
         expect(ambience.isClaimed('pond-lake')).toBe(false);
+    });
+
+    it('the lake\'s ambience track is the pond\'s music while it is up, and the Landing\'s comes back after (owner 2026-11-28)', async () => {
+        const pond = service();
+        const music = TestBed.inject(MusicService);
+        void music.play(SOUTH_BGM);
+        const opened = pond.open();
+        expect(music.current()).toBe(AMBIENCE_BGM.pondLake);
+        await pond.close();
+        await opened;
+        expect(music.current()).toBe(SOUTH_BGM);
     });
 });

@@ -39,6 +39,7 @@ function standIn<T extends object>(proto: T, key: Scenes, options: Options) {
     const scene = Object.assign(Object.create(proto), {
         descriptor: { key },
         scene: { isActive: () => true },
+        currentVisit: () => () => true,
         storyDirector: director,
         storyState: {
             hasBeat: async (beat: string) => director.beats.has(beat),
@@ -384,7 +385,7 @@ describe("GuildGroundsScene arrival — Spinda's café (A2-2a, R80)", () => {
         });
         Object.assign(made.scene, {
             runStoryScene,
-            visitOwned: () => () => owned,
+            currentVisit: () => () => owned,
             crashReports: {
                 captureDegradation: vi.fn((where: string, message: string) => degradations.push(`${where}: ${message}`)),
                 reportRejection: (where: string) => (error: unknown) => degradations.push(`crash ${where}: ${String(error)}`),
