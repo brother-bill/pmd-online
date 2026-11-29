@@ -84,7 +84,8 @@ export async function playMoltresIntro(ctx: BossEncounterContext, storyState: En
         if (!active()) return;
         await ctx.say([zapdos('story.act1.moltres.departure.1', 'Angry')]);
         if (!active()) return;
-        ctx.scene.cameras.main.shake(300, 0.008);
+        // Zapdos leaves in a thunderclap: a light rumble under the flash (none under Reduce motion).
+        director.rumble('light', { reducedMotion: ctx.reducedMotion?.() });
         await bounded(director.flashWhite(1));
         if (!active()) return;
         cameo?.destroy();

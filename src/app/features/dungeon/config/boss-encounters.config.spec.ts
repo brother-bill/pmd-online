@@ -41,7 +41,7 @@ function noop<T extends object>(): T {
 }
 
 /**
- * A stand-in for the Phaser scene a mood's entrance pokes (`cameras.main.shake`,
+ * A stand-in for the Phaser scene a mood's entrance pokes (the camera,
  * tweens, sprites): every property is callable and every call returns another.
  */
 function deepNoop(): unknown {

@@ -33,6 +33,7 @@ function harness(side: MoltresSide) {
             fadeToWhite: vi.fn(async () => undefined), fadeFromWhite: vi.fn(async () => undefined),
             flashWhite: vi.fn(async () => undefined), stripeWipe: vi.fn(async () => undefined),
             clearStripes: vi.fn(), exclaim: vi.fn(async () => undefined),
+            rumble: vi.fn(() => 0),
         },
         music: { play: vi.fn(), stop: vi.fn(async () => undefined) },
         sfx: { play: vi.fn(async () => undefined) },
@@ -45,7 +46,7 @@ function harness(side: MoltresSide) {
         }),
         partyChoice: vi.fn(async (_choice: BossPartyChoice) => side as string),
         passWithoutFight: vi.fn(), awardMoney: vi.fn(),
-        scene: { cameras: { main: { shake: vi.fn() } } },
+        scene: { cameras: { main: {} } },
     };
     return { ctx, story, said, boss, cameo, play: moltresEncounter(story),
         context: ctx as unknown as BossEncounterContext };
@@ -153,7 +154,8 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.ctx.director.exclaim).toHaveBeenCalledExactlyOnceWith(h.boss.sprite);
         expect(h.ctx.sfx.play).toHaveBeenCalledWith('EVT_Roar');
         expect(h.ctx.director.exclaim.mock.invocationCallOrder[0]).toBeLessThan(h.ctx.say.mock.invocationCallOrder[0]);
-        expect(h.ctx.scene.cameras.main.shake).toHaveBeenCalled();
+        // Zapdos' thunderclap: the one soft rumble, through the director.
+        expect(h.ctx.director.rumble).toHaveBeenCalledWith('light', expect.anything());
         expect(h.ctx.director.flashWhite).toHaveBeenCalled();
         expect(h.cameo.destroy).toHaveBeenCalledTimes(1);
         expect(h.boss.destroy).toHaveBeenCalledTimes(1);

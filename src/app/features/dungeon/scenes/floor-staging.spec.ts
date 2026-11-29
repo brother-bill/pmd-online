@@ -49,8 +49,9 @@ function fakeStage(opts: { reduced?: boolean; partner?: boolean; enemy?: boolean
     const hero = fakeBody({ x: 100, y: 200 }, 'hero', log);
     const partner = fakeBody({ x: 80, y: 200 }, 'partner', log);
     const enemy = fakeBody({ x: 100, y: 100 }, 'enemy', log);
-    const camera = { shake: vi.fn(), stopFollow: vi.fn(), centerOn: vi.fn() };
+    const camera = { stopFollow: vi.fn(), centerOn: vi.fn() };
     const director = {
+        rumble: vi.fn(() => 0),
         wait: vi.fn(async () => undefined),
         flashWhite: vi.fn(async () => undefined),
         emote: vi.fn(async () => undefined),
@@ -162,11 +163,12 @@ describe('playStagingDirection: each direction on the body it names', () => {
         expect(reframe).not.toHaveBeenCalled();
     });
 
-    it('shakes by its weight and waits it out', async () => {
-        const { host, camera, director } = floorHost();
+    it('rumbles by its weight (the one soft rumble) and waits it out, played or dropped', async () => {
+        const { host, director } = floorHost();
         await play(host, [{ shake: 'heavy' }]);
-        expect(camera.shake).toHaveBeenCalledWith(...tuning.shake.heavy);
-        expect(director.wait).toHaveBeenCalledWith(tuning.shake.heavy[0]);
+        expect(director.rumble).toHaveBeenCalledWith('heavy', { reducedMotion: false });
+        // The director may drop it (the scene's cap, never stacked); the beat keeps its length.
+        expect(director.wait).toHaveBeenCalledWith(BALANCE.cameraRumble.strengths.heavy.ms);
     });
 
     it('flashes white once or twice, never more', async () => {
@@ -259,7 +261,7 @@ describe('Reduce motion', () => {
         expect(director.panTo).not.toHaveBeenCalled();
         expect(camera.stopFollow).toHaveBeenCalled();
         expect(camera.centerOn).toHaveBeenCalledWith(keeper.target()?.x, keeper.target()?.y);
-        expect(camera.shake).not.toHaveBeenCalled();
+        expect(director.rumble).not.toHaveBeenCalled();
     });
 });
 

@@ -217,3 +217,67 @@ describe('CutsceneDirector white flashes (owner R9: the one white flash)', () =>
         expect(main.fadeEffect.alpha).toBe(1);
     });
 });
+
+describe('CutsceneDirector.rumble (owner playtest 2026-11-29: the one soft shake)', () => {
+    /** A scene whose camera is a recorder and whose clock the test moves. */
+    function rumbleScene() {
+        const clock = { now: 0 };
+        const shakes: { duration: number; intensity: number }[] = [];
+        const events = { on: vi.fn(), once: vi.fn(), off: vi.fn() };
+        const effect = { isRunning: false, progress: 0, _offsetX: 0, _offsetY: 0 };
+        const camera = {
+            scene: { events },
+            zoom: 5,
+            shakeEffect: effect,
+            on: vi.fn(),
+            once: vi.fn(),
+            off: vi.fn(),
+            shake: (duration: number, intensity: number) => {
+                shakes.push({ duration, intensity });
+                // Each one plays out before the next ask (the cap and gap are under test, not stacking).
+                effect.isRunning = false;
+            },
+        };
+        const scene = { cameras: { main: camera }, time: clock } as unknown as Phaser.Scene;
+        return { scene, clock, shakes };
+    }
+
+    afterEach(() => setReducedMotionOverride(undefined));
+
+    it('plays a named strength on the camera\'s own shake at intensity 0 (the curve does the moving)', () => {
+        const { scene, shakes } = rumbleScene();
+        const ms = new CutsceneDirector(scene).rumble('light');
+        expect(ms).toBe(BALANCE.cameraRumble.strengths.light.ms);
+        expect(shakes).toEqual([{ duration: BALANCE.cameraRumble.strengths.light.ms, intensity: 0 }]);
+    });
+
+    it('none under reduced motion, the setting\'s or the scene\'s own', () => {
+        const { scene, shakes } = rumbleScene();
+        expect(new CutsceneDirector(scene).rumble('heavy', { reducedMotion: true })).toBe(0);
+        setReducedMotionOverride(true);
+        expect(new CutsceneDirector(scene).rumble('heavy')).toBe(0);
+        expect(shakes).toHaveLength(0);
+    });
+
+    it('a burst is one bump: none within minGapMs of the last', () => {
+        const { scene, clock, shakes } = rumbleScene();
+        const director = new CutsceneDirector(scene);
+        expect(director.rumble('nudge')).toBeGreaterThan(0);
+        clock.now = BALANCE.cameraRumble.minGapMs - 1;
+        expect(director.rumble('nudge')).toBe(0);
+        clock.now = BALANCE.cameraRumble.minGapMs;
+        expect(director.rumble('nudge')).toBeGreaterThan(0);
+        expect(shakes).toHaveLength(2);
+    });
+
+    it('capped per scene: a director plays maxPerScene and no more; the next scene starts afresh', () => {
+        const { scene, clock, shakes } = rumbleScene();
+        const director = new CutsceneDirector(scene);
+        for (let i = 0; i < BALANCE.cameraRumble.maxPerScene + 3; i++) {
+            director.rumble('light');
+            clock.now += BALANCE.cameraRumble.minGapMs;
+        }
+        expect(shakes).toHaveLength(BALANCE.cameraRumble.maxPerScene);
+        expect(new CutsceneDirector(scene).rumble('light')).toBeGreaterThan(0);
+    });
+});

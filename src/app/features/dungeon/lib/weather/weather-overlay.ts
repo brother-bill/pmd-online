@@ -109,6 +109,26 @@ export function scrollDrift(
     return { x: (scroll.x * zoom) / pixelScale, y: (scroll.y * zoom) / pixelScale };
 }
 
+/**
+ * The `tilePosition` change that holds a tiled sky's art under the screen's
+ * center while the camera zooms from `from` to `to`. The pattern is laid
+ * from the sprite's top-left corner at `pixelScale / zoom` (art px under
+ * sprite px), and the sprite is centered on the zoom's fixed point, so the
+ * art under the center is `tilePosition + (size / 2) * zoom / pixelScale`;
+ * the change cancels what the new zoom does to that sum.
+ */
+export function zoomAnchorDrift(
+    size: { width: number; height: number },
+    from: number,
+    to: number,
+    pixelScale: number = PIXEL_SCALE,
+): { x: number; y: number } {
+    return {
+        x: ((size.width / 2) * (from - to)) / pixelScale,
+        y: ((size.height / 2) * (from - to)) / pixelScale,
+    };
+}
+
 /** Canvas px per art px for a tiled sky: its own, or the overlays' one scale. */
 export function sheetPixelScale(spec: SheetWeatherSpec): number {
     return spec.pixelScale ?? PIXEL_SCALE;
@@ -408,19 +428,43 @@ export class WeatherOverlayLayer {
     }
 
     /**
-     * The wheel and the pinch both change zoom mid-floor. Re-fit on change
-     * only — `setTileScale` rebuilds the fill pattern, so doing it every
-     * frame would be a per-frame canvas redraw for nothing.
+     * The wheel and the pinch both change zoom mid-floor, and a boss scene
+     * eases it. Re-fit on change only — `setTileScale` rebuilds the fill
+     * pattern, so doing it every frame would be a per-frame canvas redraw
+     * for nothing.
+     *
+     * The re-fit keeps the sky over the floor (owner playtest 2026-11-29:
+     * "the clouds in dungeons also move with the camera"). A tile sprite's
+     * pattern is laid from its top-left corner, so a new tile scale alone
+     * slid the whole fill across the screen (`zoomAnchorDrift`): one wheel
+     * step jumped the clouds, and a scene's zoom ease swept them past the
+     * floor. The fill is moved back so the art under the screen's center,
+     * the zoom's fixed point and so the one world point a zoom never moves,
+     * stays where it was.
      */
     private trackZoom(): void {
         const camera = this.deps.scene.cameras.main;
         const zoom = camera?.zoom || 1;
         if (zoom === this.lastZoom) return;
+        const previous = this.lastZoom;
         this.lastZoom = zoom;
         const scale =
             (this.active?.kind === 'tiled' ? sheetPixelScale(this.active.spec) : PIXEL_SCALE) /
             zoom;
-        if (this.active?.kind === 'tiled') this.active.sprite.setTileScale(scale, scale);
+        if (this.active?.kind === 'tiled') {
+            const sprite = this.active.sprite;
+            if (previous > 0) {
+                const drift = zoomAnchorDrift(
+                    { width: sprite.width, height: sprite.height },
+                    previous,
+                    zoom,
+                    sheetPixelScale(this.active.spec),
+                );
+                sprite.tilePositionX += drift.x;
+                sprite.tilePositionY += drift.y;
+            }
+            sprite.setTileScale(scale, scale);
+        }
         // The vignette must frame the VISIBLE area exactly, so unlike the
         // oversized tile sheet it shrinks as the camera zooms in.
         this.vignette?.setDisplaySize(camera.width / zoom, camera.height / zoom);
