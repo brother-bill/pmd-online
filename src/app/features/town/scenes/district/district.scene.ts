@@ -246,6 +246,14 @@ export interface DistrictInteractableBody extends DistrictStationNpc {
     facing: Direction8;
 }
 
+/** A visit's arrival story (`DistrictScene.playArrivalStory`), as the story browser reads it. */
+export interface DistrictArrivalStory {
+    /** The arrival moment was answered and any scene it started has ended. */
+    settled: boolean;
+    /** The beat the director handed the arrival; null before the answer, or when it handed none. */
+    beat: string | null;
+}
+
 /**
  * One outdoor map (doc 32 §1/§6, H1).
  *
@@ -477,6 +485,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         hubMenu?.setCutscene?.(this, active);
     }
     private cutsceneFlag = false;
+    /** This visit's arrival story (`playArrivalStory`), as `arrivalStoryForDebug` reads it. */
+    private visitArrival: DistrictArrivalStory = { settled: true, beat: null };
     protected sceneDirector?: CutsceneDirector;
     protected sceneStage?: CutsceneStage;
     /** The ambient-chatter layer, once a map has mounted one. */
@@ -800,6 +810,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.departing = false;
             this.dialogBusy = false;
             this.cutsceneActive = false;
+            // Unsettled from the first frame on a map that asks on arrival:
+            // the walker is free well before the question is raised.
+            this.visitArrival = { settled: !this.raisesArrivalStory(), beat: null };
             this.nearestTarget = null;
             this.playerCollider = undefined;
             this.exitZones = [];
@@ -3249,6 +3262,53 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected async raiseStoryMoment(moment: StoryMoment): Promise<DueStoryBeat | null> {
         const { due } = await this.storyDirector.moment(moment);
         return due?.delivery === 'home' ? due : null;
+    }
+
+    /**
+     * Does this map raise a story moment on arrival (`playArrivalStory`)?
+     * Read as each visit starts, so `arrivalStoryForDebug` is unsettled from
+     * the first frame rather than from the end of the map's ready hook.
+     */
+    protected raisesArrivalStory(): boolean {
+        return false;
+    }
+
+    /**
+     * This visit's arrival story: the director's answer to the arrival
+     * moment, then `play`, which stages whatever scene that answer starts.
+     * Settled once both are done, however they ended.
+     *
+     * Published for the story browser (`arrivalStoryForDebug`). Its travel
+     * into a station used to open the station while the arrival was still
+     * asking: the walker is free from the first frame and the question is
+     * raised only at the end of the ready hook, so Spinda's café scene (A2-2a)
+     * started under, or over, whatever station the travel opened, and was
+     * cut short there (R80).
+     */
+    protected async playArrivalStory(
+        answer: Promise<DueStoryBeat | null>,
+        play: (due: DueStoryBeat | null) => Promise<void>,
+    ): Promise<void> {
+        const story: DistrictArrivalStory = { settled: false, beat: null };
+        this.visitArrival = story;
+        try {
+            const due = await answer;
+            if (this.visitArrival !== story) return;
+            story.beat = due?.beat.id ?? null;
+            await play(due);
+        } finally {
+            story.settled = true;
+        }
+    }
+
+    /**
+     * The story browser's read of this visit's arrival: `settled` once the
+     * arrival moment was answered and any scene it started has ended, and
+     * the beat the director handed it (null: none). Settled from the start
+     * on a map that asks nothing on arrival.
+     */
+    arrivalStoryForDebug(): DistrictArrivalStory {
+        return { ...this.visitArrival };
     }
 
     /**
