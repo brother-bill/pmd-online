@@ -96,5 +96,12 @@
         "sha256": "29a89dc3c13152fa38ca9a386da0492127e9884974f761cc590e8532f73a30b4",
         "width": 320,
         "height": 180
+    },
+    {
+        "key": "feature/story/vast-ice-summit.png",
+        "bytes": 19984,
+        "sha256": "186c367ffbb3878be5b9be521bdb736f3304d46f5707396edc28b69e45f14a7f",
+        "width": 320,
+        "height": 180
     }
 ]
