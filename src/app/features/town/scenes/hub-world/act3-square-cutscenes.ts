@@ -10,6 +10,8 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
 
@@ -445,7 +447,9 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
  */
 export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     const { stage, director } = ctx;
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the east, the blank corner, the Riven Hours on the Gate (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.refrain));
     const L = ACT3_SQUARE_LINES.refrain;
     const gate = ctx.waypoint('gate', 0, 24);
     const leader = await stage.spawn(TEAM[0].species, gate, { facing: 'down', depth: 40 });

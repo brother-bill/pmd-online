@@ -571,6 +571,25 @@
             "node_route": "On the story route of {{acts}}.",
             "act_short": "Act {{n}}",
             "node_beacon": "A story scene waits here."
+        },
+        "story_map": {
+            "title": {
+                "alakazam": "Alakazam's map",
+                "gate": "The Dungeon Gate",
+                "guild": "The guild's map"
+            },
+            "square": "your town",
+            "summary": {
+                "title": "{{title}}, shown on screen.",
+                "here": "You are here: {{places}}.",
+                "marked": "Marked: {{places}}.",
+                "route": "A road is drawn from {{from}} to {{to}}.",
+                "unknown": "A question mark over {{places}}: nobody has drawn it yet.",
+                "gray": "Gone gray: {{places}}.",
+                "gray_spreads": "The gray spreads over {{places}}.",
+                "recedes": "The gray pulls back from {{places}}.",
+                "close_up": "In the corner, a picture of {{place}}."
+            }
         }
     },
     "natures": {
@@ -2616,6 +2635,7 @@
                 "9": "I would go myself.\nBut someone must watch the sea.\nCharizard? Seasick.",
                 "10": "ONE time!",
                 "11": "Go, then. See for me.\nReport back when you are done.\nUse full sentences.",
+                "5b": "(staring at the map) All that gray… that's the quiet? There's so much of it. It's nearly everything past the coast.",
                 "11b": "Mt. Faraway, then the Spine of the Sky. We'll report back. In full sentences.",
                 "7b": "(turning back to you)\nSo. You two, a task.\nThe map is moving at last.\nI need eyes on it.",
                 "4b": "Wait. You flew all night… to see US?",

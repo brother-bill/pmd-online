@@ -190,6 +190,7 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { StoryMapService } from '../../services/story-map.service';
 import {
     REGION_STORIES,
     readStandAt,
@@ -295,6 +296,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly assetService = inject(AssetService);
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
+    /** A cutscene's map (`story-map.ts`): handed to every story context, taken down when a scene ends. */
+    protected readonly storyMap = inject(StoryMapService);
     protected readonly save = inject(SaveService);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
@@ -3502,6 +3505,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // not start its callback on a replacement visit's stage/player.
             return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
         } finally {
+            // However the scene ended (its last line, a skip, a scene change
+            // under it), a map it brought up goes with it.
+            this.storyMap?.hide();
             stopTalk();
             framing.clear();
             if (ownsVisit()) talk.end();
@@ -3880,6 +3886,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        // A cutscene's map never outlives the map it was shown on.
+        if (this.cutsceneActive) this.storyMap?.hide();
         this.departure?.cancel();
         this.departure = undefined;
         this.interactableOwner = undefined;
