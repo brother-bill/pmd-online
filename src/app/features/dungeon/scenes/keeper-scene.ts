@@ -515,7 +515,9 @@ export class KeeperStage {
                 this.ctx.scene.tweens.add({ targets: actor.sprite, alpha: 1, duration: 200 });
             }),
         );
-        this.ctx.scene.cameras.main.shake(140, 0.004);
+        // A body landing: the softest rumble, and a gang dashing in one
+        // after another is one bump (`BALANCE.cameraRumble.minGapMs`).
+        this.ctx.director.rumble('nudge', { reducedMotion: motionReduced(this.ctx) });
         // A second Keeper bursting in is an arrival too (Raikou on Ho-Oh's
         // peak): the reveal beat, over the one who arrived.
         await playRevealBeat(this.ctx, actor, KEEPER_REVEAL_CUES.swift);
@@ -905,7 +907,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
         case 'loud': {
             void music.stop(300);
             entrance();
-            ctx.scene.cameras.main.shake(400, 0.01);
+            director.rumble('heavy', { reducedMotion: motionReduced(ctx) });
             await bounded(director.flashWhite(2, 120, 90));
             await bounded(director.fadeToWhite(250));
             const actor = await stageKeeper(ctx);
@@ -918,7 +920,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             await bounded(director.fadeToWhite(200));
             const actor = await stageKeeper(ctx);
             await bounded(director.fadeFromWhite(200));
-            ctx.scene.cameras.main.shake(180, 0.006);
+            director.rumble('light', { reducedMotion: motionReduced(ctx) });
             await reveal(actor);
             return actor;
         }

@@ -22,13 +22,15 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import {
     ensureWeatherTexture,
     screenDrift,
+    scrollDrift,
     sheetPixelScale,
     WeatherOverlayLayer,
     WEATHER_OVERLAY_DEPTH,
     WEATHER_PIXEL_SCALE,
+    zoomAnchorDrift,
     type WeatherOverlayDeps,
 } from './weather-overlay';
-import { RainField } from './rain-field';
+import { RainField, wrapInto } from '../../../../shared/lib/weather/rain-field';
 
 /**
  * The weather layer (doc 17) — the half that can be tested without a GPU:
@@ -77,6 +79,9 @@ interface FakeTileSprite {
     tilePositionX: number;
     tilePositionY: number;
     tileScaleX: number;
+    /** The size it was built at (a tile sprite's own, never refitted). */
+    width: number;
+    height: number;
     destroyed: boolean;
     /** Every `setFrame` call — the constructor's frame is NOT one. */
     frameSets: (string | number)[];
@@ -126,19 +131,22 @@ interface FakeScene {
     /** Run every queued tween to its end value. */
     settleTweens(): void;
     setZoom(zoom: number): void;
+    /** Move the camera, as following the leader does. */
+    scrollBy(x: number, y: number): void;
 }
 
 function fakeScene(): FakeScene {
     const objects: FakeTileSprite[] = [];
     const graphics: FakeGraphics[] = [];
     const tweens: PendingTween[] = [];
-    const camera = { width: 800, height: 450, zoom: 5 };
+    const camera = { width: 800, height: 450, zoom: 5, scrollX: 0, scrollY: 0 };
 
     let uuid = 0;
     const makeObject = (
         key: string,
         frame: string | number | undefined,
         tiled: boolean,
+        size: { width: number; height: number } = { width: 0, height: 0 },
     ): FakeTileSprite => {
         const object: FakeTileSprite = {
             // Images keep their key; tile sprites get Phaser's UUID canvas.
@@ -153,6 +161,8 @@ function fakeScene(): FakeScene {
             tilePositionX: 0,
             tilePositionY: 0,
             tileScaleX: 1,
+            width: size.width,
+            height: size.height,
             destroyed: false,
             frameSets: [],
             setOrigin: () => object,
@@ -177,11 +187,11 @@ function fakeScene(): FakeScene {
             tileSprite: (
                 _x: number,
                 _y: number,
-                _w: number,
-                _h: number,
+                width: number,
+                height: number,
                 key: string,
                 frame?: string | number,
-            ) => makeObject(key, frame, true),
+            ) => makeObject(key, frame, true, { width, height }),
             image: (_x: number, _y: number, key: string) => makeObject(key, undefined, false),
             graphics: () => {
                 let style = 1;
@@ -242,6 +252,10 @@ function fakeScene(): FakeScene {
         },
         setZoom(zoom: number) {
             camera.zoom = zoom;
+        },
+        scrollBy(x: number, y: number) {
+            camera.scrollX += x;
+            camera.scrollY += y;
         },
     };
 }
@@ -541,10 +555,13 @@ describe('direction: a sky moves the way its velocity says, on screen', () => {
         layer.update(1000);
         const atZoom5 = onScreen(sprite, 'sandstorm').x;
         fake.setZoom(10);
+        // The zoom's own re-fit moves the fill too (`zoomAnchorDrift`): measure from after it.
+        layer.update(0);
+        const refitted = onScreen(sprite, 'sandstorm').x;
         layer.update(1000);
         // Before 2026-11-10 the drift was divided by the TILE scale
         // (2 / zoom), so it ran `zoom` times too fast and doubled here.
-        expect(onScreen(sprite, 'sandstorm').x - atZoom5).toBeCloseTo(atZoom5);
+        expect(onScreen(sprite, 'sandstorm').x - refitted).toBeCloseTo(atZoom5);
         expect(atZoom5).toBeCloseTo(sheetSpec('sandstorm').velocity.x);
     });
 
@@ -585,7 +602,137 @@ describe('direction: a sky moves the way its velocity says, on screen', () => {
     });
 });
 
+/**
+ * The weather belongs to the floor, not the camera (owner playtest
+ * 2026-11-29: "the rain moves with the camera"). The layer is pinned to the
+ * camera to cover the view, and what it shows keeps to the floor as the
+ * camera follows the leader: every sky, rain included, under reduced motion
+ * too (that motion is the camera's, not the weather's).
+ */
+describe('every sky keeps to the floor while the camera moves', () => {
+    it('scrollDrift is the scroll times the zoom, in art px', () => {
+        expect(scrollDrift({ x: 10, y: -4 }, 5)).toEqual({ x: 25, y: -10 });
+        expect(scrollDrift({ x: 10, y: 0 }, 5, 4)).toEqual({ x: 12.5, y: 0 });
+    });
+
+    it.each(SHEET_WEATHERS)('%s: the fill moves with the floor, on top of its own drift', async weather => {
+        const { fake, layer } = makeLayer();
+        await layer.apply(weather);
+        const sprite = tiled(fake);
+        layer.update(0);
+        const x0 = sprite.tilePositionX;
+        const y0 = sprite.tilePositionY;
+        fake.scrollBy(6, -2);
+        layer.update(0);
+        const scale = sheetPixelScale(sheetSpec(weather));
+        expect(sprite.tilePositionX - x0).toBeCloseTo((6 * 5) / scale, 9);
+        expect(sprite.tilePositionY - y0).toBeCloseTo((-2 * 5) / scale, 9);
+        // A frame with no camera move adds only the sky's own drift.
+        const x1 = sprite.tilePositionX;
+        layer.update(100);
+        expect(sprite.tilePositionX - x1).toBeCloseTo(screenDrift(sheetSpec(weather).velocity, 0.1, scale).x, 9);
+    });
+
+    it('under reduced motion the sky stops drifting but still keeps to the floor', async () => {
+        const { fake, layer } = makeLayer({ reducedMotion: true });
+        await layer.apply('fog');
+        const sprite = tiled(fake);
+        layer.update(500);
+        expect(sprite.tilePositionX).toBe(0);
+        fake.scrollBy(4, 0);
+        layer.update(16);
+        expect(sprite.tilePositionX).toBeCloseTo((4 * 5) / WEATHER_PIXEL_SCALE, 9);
+    });
+
+    it('rain: every drop keeps its point on the floor as the camera follows the leader', async () => {
+        const { fake, layer } = makeLayer();
+        await layer.apply('rain');
+        layer.update(0);
+        const rain = layer.activeRain()!;
+        const before = rain.drops.map(d => ({ x: d.x, y: d.y, parallax: d.parallax }));
+        fake.scrollBy(3, 1);
+        layer.update(0);
+        const { x, y, w, h } = rain.bounds();
+        rain.drops.forEach((drop, i) => {
+            const k = before[i].parallax;
+            expect(drop.x).toBeCloseTo(wrapInto(before[i].x - 3 * 5 * k, x, w), 6);
+            expect(drop.y).toBeCloseTo(wrapInto(before[i].y - 1 * 5 * k, y, h), 6);
+        });
+        // The field moved; the graphics it is drawn on stayed pinned to the camera.
+        expect(fake.graphics[0].scrollFactor).toBe(0);
+    });
+
+    it('rain is mounted already falling, rings and all, so the floor never shows an empty first second', async () => {
+        const { layer } = makeLayer();
+        await layer.apply('rain');
+        const rain = layer.activeRain()!;
+        expect(rain.splashes.length).toBeGreaterThan(0);
+        expect(Math.max(...rain.drops.map(d => d.age / d.life))).toBeGreaterThan(0.75);
+    });
+});
+
 /** Rain (2026-11-10): single drawn drops, falling. */
+/**
+ * A zoom keeps the sky over the floor (owner playtest 2026-11-29: "the
+ * clouds in dungeons also move with the camera"). The zoom's fixed point is
+ * the screen's center, so the world point under it never moves while the
+ * camera zooms, and neither may the art drawn there. Before, the re-fit set
+ * only the tile scale, and the pattern (laid from the sprite's corner) slid
+ * by half the sprite's size times the zoom change: at 800 px wide, one
+ * wheel step from 5 to 6 moved the clouds 400 art px.
+ */
+describe('a zoom keeps the sky over the floor', () => {
+    /** The art px drawn at the screen's center: the corner's art plus half the sprite in art px. */
+    function artAtCenter(sprite: FakeTileSprite): { x: number; y: number } {
+        return {
+            x: sprite.tilePositionX + sprite.width / 2 / sprite.tileScaleX,
+            y: sprite.tilePositionY + sprite.height / 2 / sprite.tileScaleX,
+        };
+    }
+
+    it.each(SHEET_WEATHERS)('%s: a wheel step and a scene\'s zoom ease leave the art under the center where it was', async w => {
+        // Reduced motion, so the only thing moving the fill is the camera.
+        const { fake, layer } = makeLayer({ reducedMotion: true });
+        await layer.apply(w);
+        fake.settleTweens();
+        const sprite = tiled(fake);
+        const before = artAtCenter(sprite);
+
+        fake.setZoom(6);
+        layer.update(16);
+        expect(artAtCenter(sprite).x).toBeCloseTo(before.x, 6);
+        expect(artAtCenter(sprite).y).toBeCloseTo(before.y, 6);
+
+        // An ease, frame by frame, out past the base and back in.
+        for (const zoom of [5.8, 5.2, 4.4, 3.1, 2.5, 3.7, 5, 7.25, 10]) {
+            fake.setZoom(zoom);
+            layer.update(16);
+            expect(artAtCenter(sprite).x, `${w} at zoom ${zoom}`).toBeCloseTo(before.x, 6);
+            expect(artAtCenter(sprite).y, `${w} at zoom ${zoom}`).toBeCloseTo(before.y, 6);
+        }
+    });
+
+    it('the art still keeps its size on screen through the zoom', async () => {
+        const { fake, layer } = makeLayer({ reducedMotion: true });
+        await layer.apply('cloudy');
+        fake.settleTweens();
+        const sprite = tiled(fake);
+        fake.setZoom(8);
+        layer.update(16);
+        // Art px × tile scale × zoom = canvas px per art px.
+        expect(sprite.tileScaleX * 8).toBeCloseTo(sheetPixelScale(sheetSpec('cloudy')));
+    });
+
+    it('zoomAnchorDrift cancels the new zoom at the center, in art px', () => {
+        const size = { width: 1600, height: 900 };
+        expect(zoomAnchorDrift(size, 5, 5)).toEqual({ x: 0, y: 0 });
+        const drift = zoomAnchorDrift(size, 5, 6);
+        expect(drift.x).toBeCloseTo((-800 * 1) / WEATHER_PIXEL_SCALE);
+        expect(drift.y).toBeCloseTo((-450 * 1) / WEATHER_PIXEL_SCALE);
+        expect(zoomAnchorDrift(size, 6, 5, 4).x).toBeCloseTo(200);
+    });
+});
+
 describe('rain', () => {
     const RAIN = WEATHER_OVERLAYS.rain;
     if (RAIN.source !== 'procedural') throw new Error('rain is drawn');

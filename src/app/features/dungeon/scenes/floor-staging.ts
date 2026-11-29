@@ -4,6 +4,7 @@ import { bounded } from '../../../core/scenes/base/camera-fade';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { cameraRumbleShape } from '../../../shared/lib/rendering/camera-rumble-curve';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import type { LegendRingLook } from '../../../shared/lib/cutscene-stage/legend-rings';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
@@ -101,7 +102,10 @@ export function isFaceLead(to: KeeperFaceTarget): to is 'hero' | 'partner' | 'ke
  *   It is block-local like `{ black }`: the block's end hands the camera
  *   back to the scene's framing.
  * - `{ shake }` rumbles the camera, `light` (the swift mood's) or `heavy`
- *   (the loud mood's). Dropped entirely under Reduce motion.
+ *   (the loud mood's): the one soft rumble (`director.rumble`,
+ *   `BALANCE.cameraRumble`), capped per scene and never stacked. The beat
+ *   holds for the rumble's length either way. Dropped entirely under
+ *   Reduce motion.
  * - `{ flash }` flashes the screen white once or twice (two at most, WCAG
  *   2.3.1's three flashes a second).
  * - `{ anim: id, name, fallback? }` plays one animation once (`Nod`,
@@ -151,8 +155,8 @@ export interface StagingHost {
     readonly bodies: StagingBodies;
     /** The tile a `{ walk }`'s `to` is an offset from: the Keeper's own. */
     readonly origin: GridPosition;
-    readonly director: Pick<CutsceneDirector, 'wait' | 'flashWhite' | 'emote' | 'panTo'>;
-    camera(): Pick<Phaser.Cameras.Scene2D.Camera, 'shake' | 'stopFollow' | 'centerOn'>;
+    readonly director: Pick<CutsceneDirector, 'wait' | 'flashWhite' | 'emote' | 'panTo' | 'rumble'>;
+    camera(): Pick<Phaser.Cameras.Scene2D.Camera, 'stopFollow' | 'centerOn'>;
     /** Reduce motion (the in-game setting): walks snap, pans cut, shakes go. */
     reducedMotion(): boolean;
     /**
@@ -217,9 +221,8 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
     const tuning = BALANCE.keeperDirections;
     if ('shake' in entry) {
         if (host.reducedMotion()) return;
-        const [ms, intensity] = tuning.shake[entry.shake];
-        host.camera().shake(ms, intensity);
-        await bounded(host.director.wait(ms));
+        host.director.rumble(entry.shake, { reducedMotion: false });
+        await bounded(host.director.wait(cameraRumbleShape(entry.shake).totalMs));
         return;
     }
     if ('flash' in entry) {
