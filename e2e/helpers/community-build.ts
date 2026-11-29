@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { test as base } from '@playwright/test';
+import { runScriptCommand } from '../../scripts/lib/package-manager.mjs';
 import { AssetDiskCache, CDN_ORIGIN } from './asset-mirror-core';
 import { AssetFetchQueue, CommunityAssetSource, communityAssetCacheDir } from './node-asset-fetch';
 import type { AssetFetchFailure } from './node-asset-fetch';
@@ -114,7 +115,9 @@ async function buildCommunity(): Promise<void> {
     }
     console.log(`[community-build] building (${reason}): pnpm run e2e:build:community`);
     const code = await new Promise<number>((resolve, reject) => {
-        const child = spawn('pnpm', ['run', 'e2e:build:community'], { cwd: APP_ROOT, stdio: 'inherit' });
+        // No bare `pnpm`: a Corepack-only clone has none on PATH (lib/package-manager.mjs).
+        const { command, args } = runScriptCommand('e2e:build:community');
+        const child = spawn(command, args, { cwd: APP_ROOT, stdio: 'inherit' });
         child.on('error', reject);
         child.on('exit', status => resolve(status ?? 1));
     });
