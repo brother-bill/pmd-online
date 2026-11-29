@@ -188,11 +188,38 @@ async function enterArenaTogether(a: Player, b: Player, seed: number): Promise<[
         });
     }
     // One authority: exactly one of the two leads, and its order reached both.
-    await expect.poll(async () => {
-        const [sa, sb] = [await scene(a.page), await scene(b.page)];
-        return sa.leading !== sb.leading && sa.shared?.phase === 'intro' && sb.shared?.phase === 'intro';
-    }, { message: 'the party never settled on one scene authority' }).toBe(true);
-    return (await scene(a.page)).leading ? [a, b] : [b, a];
+    // Waited for in each page, not with an `expect.poll` over both: on a
+    // loaded box one `partyScene()` round trip took 4-5s, so the poll's 10s
+    // ran out inside its FIRST pass, whose two reads (A leading, B not, both
+    // ordered into the intro) already held (job 7424, run 4's trace).
+    for (;;) {
+        const leadA = await introLeading(a.page);
+        const leadB = await introLeading(b.page);
+        if (leadA !== leadB && await introLeading(a.page) === leadA) return leadA ? [a, b] : [b, a];
+        // Both claim the scene, or neither does, until the floor's election
+        // settles (`FloorSyncService.reevaluateHost`): wait for either to move.
+        await Promise.race([introLeading(a.page, leadA), introLeading(b.page, leadB)]);
+    }
+}
+
+/**
+ * Whether `page` leads its party scene, once the leader's intro order has
+ * reached it; with `not`, once that answer is no longer `not`. One in-page
+ * wait on state, with no timeout of its own. A wait that loses
+ * `enterArenaTogether`'s race ends at a later state change or when its page
+ * closes; `Promise.race` already holds a handler for that rejection.
+ */
+async function introLeading(page: Page, not?: boolean): Promise<boolean> {
+    const settled = await page.waitForFunction(
+        (previous: boolean | null) => {
+            const s = (window as any).__pmdTestApi.partyScene();
+            if (s?.shared?.phase !== 'intro' || s.local !== 'intro') return false;
+            return s.leading === previous ? false : { leading: s.leading as boolean };
+        },
+        not ?? null,
+        { polling: 100 },
+    ).then(handle => handle.jsonValue() as Promise<{ leading: boolean }>);
+    return settled.leading;
 }
 
 /** What `readUntil` reads up to: a waiting notice, or a phase of our own. */
