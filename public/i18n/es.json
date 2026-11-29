@@ -9149,11 +9149,11 @@
                         "2": "Esto es lo verdadero. Se llevaron el Estribillo de la montaña, y se está olvidando de sí misma. Quien la sostenga con la memoria probablemente será olvidado con ella. Es pequeño, y afilado, y verdadero.",
                         "1b": "Alakazam quiere sujetar la montaña de hielo el tiempo suficiente para leer en ella el camino hasta el borde del mapa. Charizard dice que le costará caro. ¿Quién de los dos tiene razón?",
                         "1c": "Los dos. Eso es lo malo de las cosas verdaderas. No toman partido.",
-                        "2b": "¿Olvidado… como el nombre de Nib? ¿Como Canto de Vísperas?",
+                        "2b": "¿Olvidado… como el nombre de {{nib}}? ¿Como Canto de Vísperas?",
                         "2c": "De la misma manera. Esta vez no será un nombre. Será todo él.",
                         "3b": "Entonces dile que no lo haga. A ti te escucharía. A Charizard no le hace caso.",
                         "3c": "No le diré nada más que lo verdadero. Y aquí está el resto: ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
-                        "3d": "…Canto de Vísperas. El nombre de Nib. Chime."
+                        "3d": "…Canto de Vísperas. El nombre de {{nib}}. Chime."
                     }
                 }
             },
@@ -9167,7 +9167,7 @@
                         "2b": "¿Aunque le cueste todo?",
                         "2c": "Vrrzzt. ¿Lo ves? Siempre interrumpe alguien. Nunca he terminado ese discurso.",
                         "2d": "Sí. Incluso así. Ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
-                        "2e": "…Canto de Vísperas. El nombre de Nib. Chime."
+                        "2e": "…Canto de Vísperas. El nombre de {{nib}}. Chime."
                     }
                 }
             }

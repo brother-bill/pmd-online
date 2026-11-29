@@ -3051,6 +3051,14 @@ export class HubWorldScene extends DistrictScene {
             this.crashReports.reportRejection('hub/owed-grants')(error);
         }
         if (!alive()) return;
+        // The Old Well stands before the entry's scene plays, so a scene that
+        // walks past it or frames its corner (the walk to the gate, the Return,
+        // Two seats at the stone beside it) finds it there (owner playtest
+        // 2026-11-29: "the well is gone in these later scenes in act 4"). It
+        // is read again after the beat below, for the scene that changes its
+        // look (Team Alakazam's map lists it).
+        await this.refreshOldWell();
+        if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
