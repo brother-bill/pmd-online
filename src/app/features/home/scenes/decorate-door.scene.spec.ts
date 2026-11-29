@@ -221,7 +221,7 @@ describe('the room opens on the Yard once, after a walk-in', () => {
         expect(opened.leaveInterior).not.toHaveBeenCalled();
         const spotless = arrived({ decorate: 'yard', back: { x: 'nowhere' } });
         const releaseWalk = vi.fn();
-        spotless.releaseWalkForEditor = releaseWalk;
+        spotless['releaseWalkForEditor'] = releaseWalk;
         scene.decorateIfWalkedIn.call(spotless);
         await vi.waitFor(() => expect(spotless.editor.whenClosed).toHaveBeenCalledOnce());
         const [then] = spotless.editor.whenClosed.mock.calls[0] as [() => void];
