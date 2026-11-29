@@ -57,7 +57,22 @@ const PREVIEWS: readonly { id: string; scene: string }[] = [
 function exportSave(page: Page): Promise<Record<string, unknown>> {
     return page.evaluate(async () => {
         const { savedAt: _savedAt, ...content } = await (window as any).__pmdTestApi.exportSave();
-        return content;
+        // Time played keeps counting while the test looks around (PlaytimeService
+        // flushes it into the town records row and stamps that row), so the
+        // comparison leaves out exactly that field and that row's stamp. Every
+        // other field of the row, and of the save, is still compared.
+        const withoutPlaytime = (value: unknown): unknown => {
+            if (Array.isArray(value)) return value.map(withoutPlaytime);
+            if (value === null || typeof value !== 'object') return value;
+            const row = value as Record<string, unknown>;
+            const isTownRecords = 'pendingRunReports' in row;
+            return Object.fromEntries(
+                Object.entries(row)
+                    .filter(([key]) => !(isTownRecords && (key === 'playtime' || key === 'updatedAt')))
+                    .map(([key, inner]) => [key, withoutPlaytime(inner)]),
+            );
+        };
+        return withoutPlaytime(content) as Record<string, unknown>;
     });
 }
 
