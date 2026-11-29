@@ -1,11 +1,12 @@
 # PMD Online
 
-> PMD Online is a free, unofficial Pokémon Mystery Dungeon fan game that runs in a web browser. There is nothing to download or install, and it can be played alone or in co-op with friends.
+> PMD Online is a free, unofficial Pokémon Mystery Dungeon fan game that runs in a web browser: a multiplayer roguelike dungeon crawler inspired by Rescue Team and Explorers of Sky. There is nothing to download or install, and it can be played alone or in co-op with up to eight friends.
 
 - Play: https://pmd-online.com/
 - Price: free. No download, no install.
 - Devices: a computer, tablet or phone, with a keyboard, a controller or touch.
 - Languages: English, Spanish and Japanese.
+- Source code: https://github.com/brother-bill/pmd-online (GPL-3.0).
 
 ## How to play
 

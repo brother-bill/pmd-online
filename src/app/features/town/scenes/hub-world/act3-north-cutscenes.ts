@@ -93,6 +93,7 @@ const zangoose = sceneLine('zangoose');
 const nib = sceneLine('nib');
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
+const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
 const heroThinks = sceneThought('hero');
 
@@ -114,7 +115,14 @@ export const ACT3_NORTH_LINES = {
     returns: {
         open: [narrator('story.act3.returns.open.1'), narrator('story.act3.returns.open.2')],
         shell: [narrator('story.act3.returns.shell.0'), whiscash('story.act3.returns.shell.1', 'Happy')],
-        after: [nib('story.act3.returns.after.1', 'Happy')],
+        after: [
+            nib('story.act3.returns.after.1', 'Happy'),
+            // Owner 2026-11-29 (points 69, 70): the gap where the name goes is
+            // said to, and the question it leaves (where does a taken name go?)
+            // is carried to Giratina (A3-4d).
+            partner('story.act3.returns.after.2', 'Determined'),
+            heroThinks('story.act3.returns.after.3', 'Doubtful'),
+        ],
     },
     // A3-4c
     oath: {
@@ -192,6 +200,22 @@ export const ACT3_NORTH_LINES = {
             charizard('story.act3.charizard-goes.1'),
             alakazam('story.act3.charizard-goes.2'),
             charizard('story.act3.charizard-goes.3', 'Angry'),
+            // Owner playtest 2026-11-29 (point 94: "more quarrel"): the
+            // quarrel, with reasons on both sides. Charizard makes him say the
+            // cost; Alakazam says what is at the road's end and what his eleven
+            // years were for; Charizard says what nobody can carry him out of.
+            // The hero sees both are right; the Partner asks Charizard to help
+            // hold it (A2-2d's rule) and hears why he cannot.
+            charizard('story.act3.charizard-goes.3b', 'Angry'),
+            alakazam('story.act3.charizard-goes.3c'),
+            charizard('story.act3.charizard-goes.3d', 'Angry'),
+            alakazam('story.act3.charizard-goes.3e'),
+            alakazam('story.act3.charizard-goes.3f'),
+            charizard('story.act3.charizard-goes.3g', 'Teary-Eyed'),
+            heroThinks('story.act3.charizard-goes.3h', 'Doubtful'),
+            partner('story.act3.charizard-goes.3i', 'Worried'),
+            charizard('story.act3.charizard-goes.3j', 'Angry'),
+            charizard('story.act3.charizard-goes.3k', 'Sad'),
             alakazam('story.act3.charizard-goes.4'),
             charizard('story.act3.charizard-goes.5', 'Angry'),
         ],
@@ -251,6 +275,11 @@ export const ACT3_NORTH_LINES = {
         after: [
             narrator('story.act3.map.after.1'),
             partner('story.act3.map.after.2', 'Crying'),
+            // Owner 2026-11-29 ("more dramatic"): the ▯▯▯ over his last words is
+            // the gray reaching for his name, as it took Nib's; the hero holds
+            // it, and the Partner says it out loud, as Darkrai told them to.
+            heroThinks('story.act3.map.after.2b', 'Doubtful'),
+            partner('story.act3.map.after.2c', 'Teary-Eyed'),
             hero('story.act3.map.after.3', 'Sad'),
             tyranitar('story.act3.map.after.4', 'Sad'),
         ],

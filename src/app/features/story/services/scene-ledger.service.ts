@@ -8,8 +8,8 @@ import { StorySayService } from './story-say.service';
 import { migrateStoryRecord } from '../lib/story-record';
 import { storyCampaigns } from '../lib/campaign-registry';
 import { StoryScript } from '../lib/story-script';
-import { hasSeenBeat, ledgerReplayLines, sceneLedgerGroups } from '../lib/scene-ledger';
-import type { LedgerMemory, SceneLedgerGroup, SceneLedgerScripts } from '../lib/scene-ledger';
+import { hasSeenBeat, ledgerReplayLines, sceneLedgerActs, sceneLedgerGroups } from '../lib/scene-ledger';
+import type { LedgerMemory, SceneLedgerAct, SceneLedgerGroup, SceneLedgerScripts } from '../lib/scene-ledger';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
 
@@ -25,11 +25,76 @@ export const SCENE_LEDGER_SCRIPTS = new InjectionToken<() => Promise<SceneLedger
     factory: () => () => Promise.resolve(new Map()),
 });
 
+/** Why a replay cannot stage its scene right now, so it is read in the story box instead. */
+export type SceneStageBlock =
+    /** No stage in this build (a spec, a build without `town`). */
+    | 'unavailable'
+    /** In a party or in Zosma: the stage would walk this player away from the others. */
+    | 'company'
+    /** On a dungeon floor: a replay stages from town and comes back there. */
+    | 'dungeon'
+    /** A replay, the story browser's slot or a map preview is already up, or no walker stands yet. */
+    | 'busy';
+
+/** How a staged replay ended. The real save is back and the player where they were, every time. */
+export type SceneStageOutcome =
+    /** The scene played to its end. */
+    | 'replayed'
+    /** The player left it (Leave replay). */
+    | 'left'
+    /** The scene has no place on the story line to stage it from. */
+    | 'no-stage'
+    /** The real save could not be parked (storage full or blocked): nothing was staged. */
+    | 'backup'
+    /** The scene's map, floor or arena did not come up in time, or the scene never began there. */
+    | 'travel'
+    /** Something threw on the way; reported. */
+    | 'failed';
+
+/**
+ * The stage a ledger replay plays on (owner playtest 2026-11-29: a replay
+ * should "replay the entire cutscene the same way the dev scene editor panel
+ * does it"). `town` provides it (`SceneLedgerStageService`, the story
+ * browser's write and travel on a throwaway save); `story` may not import
+ * `town`, hence the token.
+ */
+export interface SceneLedgerStage {
+    /** Why no replay can stage right now, or null. */
+    blocker(): SceneStageBlock | null;
+    /** Can this beat be staged at all (it has a place on the story line)? */
+    canStage(beatId: string): boolean;
+    /** Stage `beatId`'s scene and play it; resolves once the real save is back and the player where they were. */
+    replay(beatId: string, titleKey: string): Promise<SceneStageOutcome>;
+}
+
+/** No stage: every replay is read in the story box. */
+export const NO_SCENE_STAGE: SceneLedgerStage = {
+    blocker: () => 'unavailable',
+    canStage: () => false,
+    replay: () => Promise.resolve('no-stage'),
+};
+
+export const SCENE_LEDGER_STAGE = new InjectionToken<SceneLedgerStage>('SCENE_LEDGER_STAGE', {
+    providedIn: 'root',
+    factory: () => NO_SCENE_STAGE,
+});
+
+/** What one replay did: staged in the world, or read in the story box (and why). */
+export type LedgerReplayResult =
+    | { mode: 'stage'; outcome: SceneStageOutcome }
+    | { mode: 'lines'; played: boolean; block: SceneStageBlock | null };
+
 /**
  * The scene ledger's reads and its replay (R86; the pure half is
  * `lib/scene-ledger.ts`).
  *
- * **Read-only by construction.** Every call here READS the save, once, and
+ * **A replay stages the scene** where the stage can (`SCENE_LEDGER_STAGE`):
+ * its map or arena, its actors, camera, effects, weather and music, played by
+ * the real scene code on a throwaway save the stage parks the real one for
+ * and puts back whole. Where it cannot (a party, a dungeon floor, a beat with
+ * no place on the line), the lines are read in the story box, as below.
+ *
+ * **The lines-only replay is read-only by construction.** Every call here READS the save, once, and
  * the replay goes to the story box through a session of its own: no
  * `markBeat`, `markWitnessed`, `setChoice`, `setStoryFlag`, `played`, grant
  * or cast backfill (`peekCast`, not `cast`). A choice is shown as a line,
@@ -40,6 +105,7 @@ export const SCENE_LEDGER_SCRIPTS = new InjectionToken<() => Promise<SceneLedger
 @Injectable({ providedIn: 'root' })
 export class SceneLedgerService {
     private readonly scripts = inject(SCENE_LEDGER_SCRIPTS);
+    private readonly stage = inject(SCENE_LEDGER_STAGE);
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
@@ -53,11 +119,43 @@ export class SceneLedgerService {
     }
 
     /**
+     * The whole list by act and chapter, locked scenes included (without
+     * their titles). Unreleased campaigns are left out unless this save has
+     * seen something of one (the story browser's slot can play them).
+     */
+    async acts(): Promise<SceneLedgerAct[]> {
+        const [scripts, memory] = await Promise.all([this.scripts(), this.memory()]);
+        const campaigns = storyCampaigns().filter(
+            campaign => campaign.released !== false || campaign.beats.some(beat => hasSeenBeat(beat.id, memory)),
+        );
+        return sceneLedgerActs(campaigns, scripts, memory);
+    }
+
+    /**
+     * Replay one scene this save has seen: staged when the stage can, read in
+     * the story box otherwise. Nothing is shown for a scene this save has not
+     * seen. A staged replay closes every dialog first (the caller reopens
+     * the ledger after it).
+     */
+    async replay(beatId: string, titleKey: string): Promise<LedgerReplayResult> {
+        const block = this.stage.blocker();
+        if (block === null && this.stage.canStage(beatId) && hasSeenBeat(beatId, await this.memory())) {
+            return { mode: 'stage', outcome: await this.stage.replay(beatId, titleKey) };
+        }
+        return { mode: 'lines', played: await this.replayLines(beatId), block };
+    }
+
+    /** Why a replay would be read rather than staged right now, or null when it stages. */
+    stageBlock(): SceneStageBlock | null {
+        return this.stage.blocker();
+    }
+
+    /**
      * Replay one scene in the story box; resolves when the player has read
      * it to the end (or closed it). False, and nothing shown, for a scene
      * this save has not seen or that has no script.
      */
-    async replay(beatId: string): Promise<boolean> {
+    async replayLines(beatId: string): Promise<boolean> {
         const [scripts, memory, cast, params] = await Promise.all([
             this.scripts(),
             this.memory(),

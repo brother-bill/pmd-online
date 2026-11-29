@@ -5,7 +5,7 @@
  * page here needs nothing from the deploy.
  *
  *   node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs \
- *       scripts/site-pages/core/build.ts [--dist <dir>]
+ *       scripts/site-pages/core/build.ts [--dist <dir>] [--record-dates]
  *
  * `pnpm run build` runs it last (after boot-js, no-eval and the notice check,
  * so the ngsw.json it reads is the final one); `pnpm run site:pages` runs it
@@ -15,7 +15,8 @@
  *
  * What it does: imports every `pages/<name>/page.ts` (found by reading the
  * folder, so a page ticket edits nothing here), renders each page through
- * `layout.ts`, writes the hashed stylesheet and `sitemap.xml`, then runs
+ * `layout.ts`, writes the hashed stylesheet and `sitemap.xml` (each URL's
+ * `lastmod` from `lastmod.ts`'s record, which `--record-dates` updates), then runs
  * `check.ts` over what it wrote (and over the links the app's index.html and
  * llms.txt make into it) and exits 1 on any problem. It never writes
  * the app's own files: `check.ts` fails the build if it did.
@@ -26,10 +27,21 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 
 import { checkSite, pathProblem, type CheckedPage } from './check.ts';
+import { buildDate, pageHash, readPageDates, resolveLastmods, writePageDates } from './lastmod.ts';
 import { createSiteContext, renderPage } from './layout.ts';
 import type { PageModule, SitePage } from './page.ts';
-import { APP_ROOT, FOOTER_NOTICE, isStaticSitePath, PAGES_DIR, SITE_ORIGIN, SITEMAP_SEED, spaLinkTargets } from './site.ts';
-import { readSitemapLocs, renderSitemap, sitemapUrls } from './sitemap.ts';
+import {
+    APP_ROOT,
+    DEFAULT_SHARE_IMAGE,
+    FOOTER_NOTICE,
+    isStaticSitePath,
+    PAGE_DATES,
+    PAGES_DIR,
+    SITE_ORIGIN,
+    SITEMAP_SEED,
+    spaLinkTargets,
+} from './site.ts';
+import { readSitemapLocs, renderSitemap, sitemapUrls, type SitemapEntry } from './sitemap.ts';
 
 /** The stylesheet's source. */
 export const STYLESHEET_SOURCE = fileURLToPath(new URL('./site.css', import.meta.url));
@@ -81,6 +93,12 @@ export interface BuildOptions {
     spaTargets?: Readonly<Record<string, readonly string[]>>;
     origin?: string;
     log?: (line: string) => void;
+    /** The lastmod record (`lastmod.ts`); `null` for none, so every URL gets {@link BuildOptions.date}. */
+    pageDates?: string | null;
+    /** Write the record back with every changed page at {@link BuildOptions.date}. */
+    recordDates?: boolean;
+    /** The date a changed page is stamped with; `buildDate()` when absent. */
+    date?: string;
 }
 
 export interface BuildResult {
@@ -89,6 +107,10 @@ export interface BuildResult {
     written: string[];
     stylesheet: string;
     sitemapUrls: string[];
+    /** Every URL of the sitemap, with its lastmod and images. */
+    sitemap: SitemapEntry[];
+    /** Paths whose text is not the record's (new or changed since it was last written). */
+    unrecordedDates: string[];
     problems: string[];
 }
 
@@ -129,16 +151,38 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
     // A path the check refuses (`/`, `/x`, `/../`) is never written: `/`
     // would land on the app's own index.html. The check still reports it.
     const rendered = new Set<string>();
+    const hashes: Record<string, string> = { '/': pageHash(readFileSync(join(outDir, 'index.html'), 'utf8')) };
+    const images = new Map<string, string[]>([[`${origin}/`, [DEFAULT_SHARE_IMAGE.url]]]);
     for (const { page } of emitted) {
         if (rendered.has(page.path) || pathProblem(page.path)) continue;
         rendered.add(page.path);
-        write(outDir, `${page.path}index.html`, renderPage(page, site, { stylesheet }), written);
+        const text = renderPage(page, site, { stylesheet });
+        hashes[page.path] = pageHash(text);
+        if (page.image) images.set(origin + page.path, [page.image.url]);
+        write(outDir, `${page.path}index.html`, text, written);
+    }
+
+    const datesFile = options.pageDates === undefined ? PAGE_DATES : options.pageDates;
+    const lastmods = resolveLastmods(hashes, datesFile ? readPageDates(datesFile) : {}, options.date ?? buildDate({ cwd: APP_ROOT }));
+    if (datesFile && options.recordDates) {
+        writePageDates(datesFile, lastmods.record);
+        log(`[site-pages] recorded ${lastmods.unrecorded.length} new or changed page date(s) in ${relative(APP_ROOT, datesFile)}`);
+    } else if (datesFile && lastmods.unrecorded.length > 0) {
+        log(
+            `[site-pages] lastmod: ${lastmods.unrecorded.length} page(s) changed since ${relative(APP_ROOT, datesFile)} and carry the build's date; ` +
+                'record them with pnpm run site:pages -- --dist <dir> --record-dates',
+        );
     }
 
     const seedFile = options.sitemapSeed === undefined ? SITEMAP_SEED : options.sitemapSeed;
     const seed = seedFile && existsSync(seedFile) ? readSitemapLocs(readFileSync(seedFile, 'utf8')) : [];
     const urls = sitemapUrls(origin, [...rendered], seed);
-    write(outDir, '/sitemap.xml', renderSitemap(urls), written);
+    const sitemap = urls.map((loc): SitemapEntry => {
+        const path = loc.startsWith(`${origin}/`) ? loc.slice(origin.length) : null;
+        const lastmod = path !== null && Object.hasOwn(lastmods.dates, path) ? lastmods.dates[path] : undefined;
+        return { loc, ...(lastmod ? { lastmod } : {}), ...(images.has(loc) ? { images: images.get(loc) } : {}) };
+    });
+    write(outDir, '/sitemap.xml', renderSitemap(sitemap), written);
 
     const pages = emitted.map(({ page, source }) => ({ path: page.path, source }));
     const problems = checkSite({
@@ -151,7 +195,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
         isStaticPath: isStaticSitePath,
         log,
     });
-    return { pages, written, stylesheet, sitemapUrls: urls, problems };
+    return { pages, written, stylesheet, sitemapUrls: urls, sitemap, unrecordedDates: lastmods.unrecorded, problems };
 }
 
 /** `--dist <dir>`: the build's output path or its served root. */
@@ -166,17 +210,21 @@ export async function main(
     { out = process.stdout, err = process.stderr }: { out?: NodeJS.WritableStream; err?: NodeJS.WritableStream } = {},
 ): Promise<number> {
     let dist: string | undefined;
+    let recordDates = false;
     for (let i = 0; i < argv.length; i++) {
+        // pnpm run passes the `--` of `pnpm run site:pages -- --dist <dir>` through.
+        if (argv[i] === '--') continue;
         if (argv[i] === '--dist' && argv[i + 1]) dist = argv[++i];
+        else if (argv[i] === '--record-dates') recordDates = true;
         else {
-            err.write(`[site-pages] Unknown argument ${argv[i]}. Usage: build.ts [--dist <dir>]\n`);
+            err.write(`[site-pages] Unknown argument ${argv[i]}. Usage: build.ts [--dist <dir>] [--record-dates]\n`);
             return 2;
         }
     }
     const outDir = resolveOutDir(dist);
     let result: BuildResult;
     try {
-        result = await buildSite({ outDir, log: line => out.write(`${line}\n`) });
+        result = await buildSite({ outDir, recordDates, log: line => out.write(`${line}\n`) });
     } catch (error) {
         err.write(`[site-pages] ${(error as Error).message}\n`);
         return 1;

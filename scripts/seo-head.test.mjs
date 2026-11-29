@@ -89,10 +89,70 @@ test('each rule fails on its own break', () => {
         [checkHtml(SOURCE.replace(STATIC_BLOCK, '').replace('</body>', `${STATIC_BLOCK}</body>`)), /#pmd-boot-notice comes before #pmd-about/],
         [broken(STATIC_BLOCK, `<div data-nosnippet>${STATIC_BLOCK}</div>`), /#pmd-about is inside a data-nosnippet element/],
         [broken('not affiliated with', 'friends with'), /no "not affiliated" notice/],
+        [checkHtml(SOURCE.replace(/<h2>[^<]*<\/h2>/g, '')), /has 0 non-empty <h2> section\(s\)/],
+        [broken(STATIC_BLOCK, STATIC_BLOCK.replace(/<p>[\s\S]*?<\/p>/g, '<p>Short.</p>')), /#pmd-about carries \d+ characters of text, fewer than/],
     ];
     for (const [problems, expected] of cases) {
         assert.ok(problems.some(problem => expected.test(problem)), `${expected} not in ${JSON.stringify(problems)}`);
     }
+});
+
+/**
+ * The static block's text, element by element (h1, h2 and p, outside the
+ * noscript), as the i18n packs hold it under `site_home` (owner 2026-11-29:
+ * en, es and ja kept in step, so the Spanish and Japanese pages #5139
+ * deferred start from rows that exist).
+ */
+const SITE_HOME_KEYS = [
+    'h1',
+    'intro',
+    'play.heading',
+    'play.party',
+    'play.devices',
+    'kind.heading',
+    'kind.crawler',
+    'kind.inspired',
+    'contents.heading',
+    'contents.dungeons',
+    'contents.town',
+    'free.heading',
+    'free.source',
+    'free.notice',
+];
+const pack = lang => JSON.parse(read(`public/i18n/${lang}.json`));
+const row = (tree, key) => key.split('.').reduce((node, part) => (node && typeof node === 'object' ? node[part] : undefined), tree);
+
+test("the static block, the title and the description are en.json's site_home, word for word, and es and ja have every row", () => {
+    const doc = new JSDOM(SOURCE.replace(/<style\b[\s\S]*?<\/style>/gi, '')).window.document;
+    const block = doc.getElementById('pmd-about');
+    const shown = Array.from(block.querySelectorAll('h1, h2, p'))
+        .filter(node => !node.closest('noscript'))
+        .map(node => node.textContent.replace(/\s+/g, ' ').trim());
+    const en = pack('en').site_home;
+    assert.deepEqual(shown, SITE_HOME_KEYS.map(key => row(en, key)));
+    assert.equal(title, row(en, 'title'));
+    assert.equal(description, row(en, 'description'));
+    const keys = tree => Object.entries(tree).flatMap(([key, value]) => (typeof value === 'string' ? [key] : keys(value).map(rest => `${key}.${rest}`)));
+    for (const lang of ['es', 'ja']) {
+        const rows = pack(lang).site_home;
+        assert.deepEqual(keys(rows).sort(), keys(en).sort(), `${lang}.json's site_home has en's keys`);
+        for (const key of keys(rows)) assert.ok(row(rows, key).trim(), `${lang}: site_home.${key} is empty`);
+    }
+});
+
+test('the static block names the phrases players search for, each in a sentence, and links the guide, the wiki, the about page and the source', () => {
+    const doc = new JSDOM(SOURCE.replace(/<style\b[\s\S]*?<\/style>/gi, '')).window.document;
+    const block = doc.getElementById('pmd-about');
+    const text = block.textContent.replace(/\s+/g, ' ');
+    for (const phrase of ['multiplayer', 'co-op', 'roguelike', 'Rescue Team', 'Explorers of Sky', 'no ads', 'download']) {
+        assert.ok(text.includes(phrase), phrase);
+    }
+    // Each game it is inspired by is named once: a nod, not a keyword list.
+    for (const name of ['Rescue Team', 'Explorers of Sky']) assert.equal(text.split(name).length - 1, 1, name);
+    const links = Array.from(block.querySelectorAll('a[href]')).map(a => a.getAttribute('href'));
+    for (const href of ['/guide/', '/about/', '/wiki/contents/', 'https://github.com/brother-bill/pmd-online']) assert.ok(links.includes(href), href);
+    const wiki = links.filter(href => /^\/wiki\/(?!contents\/)/.test(href));
+    assert.ok(wiki.length >= 6 && wiki.length <= 8, `6-8 wiki entries, found ${wiki.length}: ${wiki.join(' ')}`);
 });
 
 test('the static block sits before app-root and the overlays, out of the flow, under the splash that covers it', () => {
@@ -127,7 +187,7 @@ test('robots.txt allows everything and names the sitemap', () => {
     assert.match(robots, new RegExp(`^Sitemap: ${SITE_URL}sitemap\\.xml$`, 'm'));
 });
 
-test('sitemap.xml lists the one URL that serves its own HTML', () => {
+test('the hand-written sitemap seed lists the root (the build adds every static page, its lastmod and the share image)', () => {
     const sitemap = read('public/sitemap.xml');
     assert.match(sitemap, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
     assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);

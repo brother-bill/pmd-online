@@ -30,6 +30,19 @@ const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, 
 const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
 const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
 const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+/** The hero's own mind (doc 14 §4a, ticket #5209): thought, not said. */
+const heroThinks = (key: string, emotion: 'Thinking' | 'Doubtful' = 'Thinking'): KeeperLine => ({ who: 'hero', key, emotion, thought: true });
+
+/**
+ * The pair, turned to each other after a Keeper has had its say (owner
+ * playtest 2026-11-29: "maybe the hero and the partner have conversations
+ * after these outros … to re-establish some things"). The Keeper turns back
+ * to its own work first, so the talk is theirs.
+ */
+const PAIR_TURN_TO_EACH_OTHER: KeeperBeat[] = [
+    { face: 'partner', to: 'hero' },
+    { face: 'hero', to: 'partner' },
+];
 
 /** The plain gift line on a revisit, as Acts 1 and 2. */
 const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
@@ -90,6 +103,24 @@ export const DIALGA_FIRST: KeeperSceneSpec = {
         { pause: ACT3_STAGING.dialgaStoppedMs },
         narrator('story.keeper.dialga.first.outro.0'),
         k('story.keeper.dialga.first.outro.1'),
+        // The pair after the fight (owner 2026-11-29): the rattling shelf is
+        // the Partner's town's hour, and the Partner will not let themself
+        // hope. Sets up A3-2a, where the town is named.
+        { face: 'keeper', to: 'up' },
+        narrator('story.keeper.dialga.first.talk.0'),
+        { emote: 'hero', glyph: '…' },
+        heroThinks('story.keeper.dialga.first.talk.1'),
+        ...PAIR_TURN_TO_EACH_OTHER,
+        { emote: 'hero', glyph: '?' },
+        hero('story.keeper.dialga.first.talk.2'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.keeper.dialga.first.talk.3', 'Sad'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.keeper.dialga.first.talk.4', 'Sad'),
+        { emote: 'hero', glyph: '!' },
+        hero('story.keeper.dialga.first.talk.5'),
+        { emote: 'partner', glyph: '…' },
+        partner('story.keeper.dialga.first.talk.6', 'Worried'),
     ],
     reward: { money: 1000, key: 'story.keeper.dialga.first.reward' },
 };
@@ -115,7 +146,22 @@ export const PALKIA_FIRST: KeeperSceneSpec = {
         k('story.keeper.palkia.first.intro.6', 'Angry'),
     ],
     challenge: [k('story.keeper.palkia.first.challenge.1', 'Determined')],
-    outro: [k('story.keeper.palkia.first.outro.1')],
+    outro: [
+        k('story.keeper.palkia.first.outro.1'),
+        // The pair after the fight (owner 2026-11-29): "somebody outside is
+        // still standing in it" is the Partner on the beach, and the reason
+        // they go up the tower together is A2-2d's (not holding on alone).
+        { face: 'keeper', to: 'up' },
+        narrator('story.keeper.palkia.first.talk.0'),
+        ...PAIR_TURN_TO_EACH_OTHER,
+        partner('story.keeper.palkia.first.talk.1', 'Worried'),
+        hero('story.keeper.palkia.first.talk.2'),
+        partner('story.keeper.palkia.first.talk.3', 'Sad'),
+        heroThinks('story.keeper.palkia.first.talk.4'),
+        partner('story.keeper.palkia.first.talk.5', 'Worried'),
+        hero('story.keeper.palkia.first.talk.6', 'Determined'),
+        partner('story.keeper.palkia.first.talk.7', 'Happy'),
+    ],
     reward: { money: 1000, key: 'story.keeper.palkia.first.reward' },
 };
 
@@ -670,19 +716,48 @@ function mochiFreedOutro(lines: { snaps: KeeperLine; says: KeeperLine; home: Kee
     ];
 }
 
+/**
+ * Corsola is the first of the mochi-bound, and the first clue to how the
+ * buyer gets what it wants (owner playtest 2026-11-29, point 62: "what was
+ * that scene all about"). The Partner knows it from Saltlight (A2-1a), the
+ * hero asks where the shells are going, and freed it says what happened:
+ * a kind voice, a sweet, and then doing what it says, which A3-3b (Sableye
+ * paid in mochi) and A3-3d (Chime "ate it") pay off.
+ */
 export const CORSOLA_BOUND: KeeperSceneSpec = {
     mood: 'calm',
-    intro: mochiBoundIntro(narrator('story.act3.mochi.corsola.bound.0'), k('story.act3.mochi.corsola.bound.1')),
+    intro: [
+        ...LEADS_FACE_KEEPER,
+        narrator('story.act3.mochi.corsola.bound.0'),
+        { emote: 'keeper', glyph: '…' },
+        k('story.act3.mochi.corsola.bound.1'),
+        { emote: 'partner', glyph: '!' },
+        partner('story.act3.mochi.corsola.bound.2', 'Surprised'),
+        k('story.act3.mochi.corsola.bound.3'),
+        hero('story.act3.mochi.corsola.bound.4', 'Worried'),
+        k('story.act3.mochi.corsola.bound.5'),
+        heroThinks('story.act3.mochi.corsola.bound.6', 'Doubtful'),
+        { shake: 'light' },
+        { emote: 'partner', glyph: '!' },
+    ],
     challenge: [],
-    outro: mochiFreedOutro(
-        {
-            snaps: narrator('story.act3.mochi.corsola.freed.0'),
-            says: k('story.act3.mochi.corsola.freed.1', 'Sad'),
-            home: narrator('story.act3.mochi.corsola.freed.2'),
-        },
+    outro: [
+        ...LEADS_FACE_KEEPER,
+        narrator('story.act3.mochi.corsola.freed.0'),
         { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
-        '?',
-    ),
+        { emote: 'keeper', glyph: '?' },
+        partner('story.act3.mochi.corsola.freed.3', 'Worried'),
+        { face: 'keeper', to: 'partner' },
+        k('story.act3.mochi.corsola.freed.4', 'Sad'),
+        k('story.act3.mochi.corsola.freed.5', 'Sad'),
+        heroThinks('story.act3.mochi.corsola.freed.6'),
+        { face: 'keeper', to: 'hero' },
+        k('story.act3.mochi.corsola.freed.1', 'Sad'),
+        { face: 'partner', to: 'hero' },
+        partner('story.act3.mochi.corsola.freed.7', 'Determined'),
+        narrator('story.act3.mochi.corsola.freed.2'),
+        { walk: 'keeper', to: MOCHI_HOMEWARD },
+    ],
 };
 
 export const WINGULL_BOUND: KeeperSceneSpec = {

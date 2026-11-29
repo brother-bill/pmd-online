@@ -39,6 +39,8 @@ const CASES = [
     { quality: 'full', minute: 0, label: 'Full at night' },
     { quality: 'light', minute: 0, label: 'Light at night' },
 ] as const;
+/** Every zone at every case, one test each. */
+const VISITS = SLUGS.flatMap(slug => CASES.map(visitCase => ({ slug, ...visitCase })));
 
 /** A Phaser object whose every setter chains; only destruction is observable. */
 function fakeObject(): unknown {
@@ -106,7 +108,11 @@ describe('every shipped zone sidecar fits one visit budget', () => {
         expect(SLUGS).toContain('rub-a-dub-river');
     });
 
-    it.each(SLUGS)('%s mounts every authored region with nothing dropped', async slug => {
+    // One visit a test, never a zone's three in one body: a visit mounts the
+    // whole ambience (~300ms alone for the largest sidecars), and three in a
+    // row made one test of ~1.1s that took 5.2s and timed out under a loaded
+    // whole-suite run (2026-11-29).
+    it.each(VISITS)('$slug mounts every authored region with nothing dropped ($label)', async ({ slug, quality, minute, label }) => {
         const sidecar: unknown = JSON.parse(readFileSync(`public/zone-ambience/${slug}.json`, 'utf8'));
         const image = standInPainting(slug);
         const spec: ZoneAmbienceSpec | null = parseZoneAmbienceSpec(sidecar, slug, image);
@@ -115,14 +121,12 @@ describe('every shipped zone sidecar fits one visit budget', () => {
         const surface = selectBiome(ZONE_REGISTRY.find(entry => entry.slug === slug)!, spec!.biome)?.surface && spec!.water.length ? 1 : 0;
         const regions = spec!.water.length + (spec!.lava?.length ?? 0) + surface;
         const claim = waterAtlasClaim(spec!) + lavaAtlasClaim(spec!);
-        for (const { quality, minute, label } of CASES) {
-            const { diagnostics, authoredBytes } = await visit(slug, sidecar, image, quality, minute);
-            expect(diagnostics, `${slug}, ${label}`).toMatchObject({ state: 'ready', regionCount: regions, issues: [] });
-            expect(diagnostics.textureCount, `${slug}, ${label}`).toBeLessThanOrEqual(limits.maxTextures + limits.maxDecorationTextures);
-            expect(diagnostics.retainedBytes, `${slug}, ${label}`).toBeLessThanOrEqual(limits.resourceBudgetBytes);
-            expect(diagnostics.particleCount, `${slug}, ${label}`).toBeLessThanOrEqual(limits.maxParticles);
-            // The claim set aside up front covers what the atlases then take.
-            expect(authoredBytes, `${slug}, ${label}: authored atlases within their claim`).toBeLessThanOrEqual(claim);
-        }
+        const { diagnostics, authoredBytes } = await visit(slug, sidecar, image, quality, minute);
+        expect(diagnostics, `${slug}, ${label}`).toMatchObject({ state: 'ready', regionCount: regions, issues: [] });
+        expect(diagnostics.textureCount, `${slug}, ${label}`).toBeLessThanOrEqual(limits.maxTextures + limits.maxDecorationTextures);
+        expect(diagnostics.retainedBytes, `${slug}, ${label}`).toBeLessThanOrEqual(limits.resourceBudgetBytes);
+        expect(diagnostics.particleCount, `${slug}, ${label}`).toBeLessThanOrEqual(limits.maxParticles);
+        // The claim set aside up front covers what the atlases then take.
+        expect(authoredBytes, `${slug}, ${label}: authored atlases within their claim`).toBeLessThanOrEqual(claim);
     });
 });

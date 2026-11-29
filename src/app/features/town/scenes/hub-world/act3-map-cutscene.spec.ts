@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { backdropTextureKey } from '../../../story/scenes/story-backdrops';
+import { STORY_BACKDROP_STAND_INS, backdropTextureKey } from '../../../story/scenes/story-backdrops';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import { SUMMIT_BLIZZARD } from './summit-blizzard';
 import { GRAYPATCH_WASH_COLOR } from '../../../story/lib/graypatch-wash';
@@ -90,8 +90,10 @@ interface GraySnapshot {
     rows: number;
 }
 
-function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStage } = {}) {
+function context(opts: { still?: boolean; painting?: boolean | 'stand-in'; map?: StoryMapStage } = {}) {
     const { still = false, painting: paintingLoaded = true } = opts;
+    // The painting the CDN answers for: the summit's own, its stand-in (the summit's 404s), or none.
+    const servedKey = paintingLoaded === 'stand-in' ? backdropTextureKey(STORY_BACKDROP_STAND_INS[SUMMIT_BACKDROP]!) : backdropTextureKey(SUMMIT_BACKDROP);
     const cast: Cast[] = [];
     const removed: string[] = [];
     const log: string[] = [];
@@ -114,7 +116,7 @@ function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStag
         cameras: { main: camera },
         assetUrl: (path: string) => `https://cdn.test/${path}`,
         load,
-        textures: { exists: (key: string) => key === backdropTextureKey(SUMMIT_BACKDROP) && paintingLoaded },
+        textures: { exists: (key: string) => key === servedKey && paintingLoaded !== false },
         add: {
             rectangle: vi.fn((_x: number, _y: number, _w: number, _h: number, _color: number) => fakeObject('sheet')),
             image: vi.fn((_x: number, _y: number, key: string) => {
@@ -372,13 +374,13 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
     it('under reduced motion nothing sweeps, flares or walks: the color drains as a slow fade, and they are gone where they stood', async () => {
         const { ctx, scene, cast, marks, grayAt, durations, log } = context({ still: true });
         await playMap(ctx);
-        // The black, the still overcast and the whiteout (sky, two banks, the fire's mound): no gust, no flare.
+        // The black, the still overcast and the whiteout (the sky band and two banks): no gust, no flare.
         const W = SUMMIT_BLIZZARD;
         expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([
             0x000000,
             W.veilColor,
             ...Array<number>(W.sky.bands).fill(W.sky.color),
-            ...Array<number>(3 * W.drifts.bands).fill(W.drifts.color),
+            ...Array<number>(2 * W.drifts.bands).fill(W.drifts.color),
         ]);
         // The whole body at once, shown by its alpha, never a crop that moves.
         expect(durations.some(d => d.what === 'level')).toBe(false);
@@ -396,6 +398,14 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(tyranitar.walks).toEqual([]);
         expect(marks.get(`${LINE}.walk.1`)?.['Tyranitar']).toMatchObject({ at: S.tyranitar, alpha: 0, facing: 'right' });
         expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('while the summit\'s painting is not on the CDN, plays on the Observatory\'s snow, the pair on the same marks', async () => {
+        const { ctx, scene, marks } = context({ painting: 'stand-in' });
+        await playMap(ctx);
+        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey('observatory'));
+        expect(scene.add.image).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey(SUMMIT_BACKDROP));
+        expect(marks.get(`${LINE}.open.1`)).toMatchObject({ Alakazam: { at: S.alakazam }, Tyranitar: { at: S.tyranitar } });
     });
 
     it('on plain black stages nobody, loads nothing and says every line', async () => {

@@ -3562,6 +3562,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         void this.musicService.play(track, { fadeInMs, crossfadeMs });
     }
 
+    /**
+     * The beat's opening track again, after its cue took over: a `track`
+     * row's `track`; any other row, or no beat, plays nothing. A3-2a: the
+     * door shut on the evening song, the scene's own track under the hold.
+     */
+    protected playScoreOpening(): void {
+        const row = this.beatInPlay ? this.storyScoreRow(this.beatInPlay) : undefined;
+        if (row?.kind !== 'track') return;
+        const { fadeInMs, crossfadeMs } = BALANCE.storyScore;
+        void this.musicService.play(row.track, { fadeInMs, crossfadeMs });
+    }
+
     /** `beat`'s row of the story score (`story-score.config.ts`); a spec's probe may stand in its own rows. */
     protected storyScoreRow(beat: string): StoryScore | undefined {
         return storyScore(beat);

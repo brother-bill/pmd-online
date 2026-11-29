@@ -2,7 +2,7 @@ import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine
 import type { BackdropPoint } from '../../story/scenes/story-staging';
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
-import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
+import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
 import type { StoryProp } from '../../story/scenes/story-backdrops';
 
 /**
@@ -169,8 +169,10 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         { prompt: `${C}.show` },
         k(`${C}.shapes`, 'Sad'),
         // The crossing (doc 13 §2's third twist), over black, second person,
+        // on its own track (ticket #5223: the meal's track was still playing),
         // with the remembered shapes standing in it (owner playtest
         // 2026-11-29; `CROSSING_SHAPES`): never a face, never a name.
+        { music: KEEPER_CUE_BGM.crossing },
         { black: true, memory: true },
         { silhouette: CROSSING_SHAPES.you },
         narrator(`${C}.crossing.1`),

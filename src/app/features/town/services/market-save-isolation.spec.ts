@@ -209,11 +209,14 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         // developer map preview keeps it in memory, to put the save back on
         // Return; the developer story browser parks it in this browser's
         // localStorage while its dev save slot is up, to put the real save
-        // back on Restore.
+        // back on Restore; a Team Log scene ledger replay parks it there the
+        // same way while its scene plays on a throwaway save, and imports it
+        // back when the scene ends.
         expect(blobSenders).toEqual([
             'core/services/sync/sync.service.ts',
             'features/dev-tools/services/map-preview.service.ts',
             'features/dev-tools/services/story-dev/story-dev.service.ts',
+            'features/town/services/story-stage/scene-ledger-stage.service.ts',
             'shell/test-api/test-api.service.ts',
         ]);
     });

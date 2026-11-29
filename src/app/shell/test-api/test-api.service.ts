@@ -2,6 +2,7 @@ import { MapPreviewStateService } from '../../core/services/dev-state/map-previe
 import { cameraShade } from '../../features/home/scenes/camera-shade';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
+import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
 import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
@@ -2152,6 +2153,31 @@ export class TestApiService implements TestApiHookSink {
                 if (refused) return refused;
                 const row = dev.points().find(point => point.beatId === beatId);
                 return row ? dev.jumpTo(row.index, { travel: true }) : 'no-point';
+            },
+            /**
+             * A Team Log scene ledger replay as it stands
+             * (`SceneLedgerStageService`): its phase, whether a replay's
+             * throwaway save is parked, and the live scene's key and the
+             * species standing on its cutscene stage (a district's
+             * `sceneStage`, a dungeon's `cutsceneStage`).
+             *   await __pmdTestApi.sceneReplay()
+             */
+            sceneReplay: () => {
+                const status = this.injector.get(SceneLedgerStageService).status();
+                const scene = this.scenes.getCurrentScene() as unknown as
+                    | {
+                          scene: { key: string };
+                          sceneStage?: { actorFrames?: () => readonly { species: string }[] } | null;
+                          cutsceneStage?: { actorFrames?: () => readonly { species: string }[] } | null;
+                      }
+                    | undefined;
+                const stage = scene?.sceneStage ?? scene?.cutsceneStage;
+                return {
+                    phase: status?.phase ?? null,
+                    parked: this.storyDev.replaying(),
+                    scene: scene?.scene.key ?? null,
+                    actors: (stage?.actorFrames?.() ?? []).map(frame => frame.species),
+                };
             },
             /**
              * Put up a story box reading `lines`, opened as incidental flavour

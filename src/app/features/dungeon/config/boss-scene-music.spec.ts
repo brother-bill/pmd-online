@@ -53,7 +53,8 @@ describe('boss scene music', () => {
     });
 
     it('a boss without a row keeps the shared score, through null', () => {
-        expect(bossIntroTrack('mt-faraway')).toBeNull();
+        // A voiced guardian (the template in its own voice) walks in on the room's theme.
+        expect(bossIntroTrack('magma-cavern-pit')).toBeNull();
         expect(bossFightTrack('mt-faraway')).toBeNull();
         expect(bossOutroTrack('mt-faraway')).toBe(BOSS_OUTRO_BGM['mt-faraway'].track);
         expect(bossOutroTrack('no-such-dungeon')).toBeNull();

@@ -20,13 +20,14 @@
  * Developer-only, so English inline (no i18n keys). Pure: no Angular.
  */
 import type { StoryCampaign } from '../../../story/lib/campaign';
-import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
-import { bossFloorDungeon } from './story-timeline';
-import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
+import { bossFloorDungeon } from '../../../town/lib/story-stage/story-timeline';
+import type { StoryStep, TimelineDungeon } from '../../../town/lib/story-stage/story-timeline';
 import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
-import { PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
-import { HOME_ARRIVAL_BEAT } from '../../../story/lib/home-arrival';
+
+/** The beat triggers, sittings and effects moved to the shared stage's catalog; the browser still reads them from here. */
+export { STORY_BEAT_EFFECTS, STORY_BEAT_TRIGGERS, storyBeatEffects, storySittings } from '../../../town/lib/story-stage/story-stage-catalog';
+export type { StoryBeatTrigger } from '../../../town/lib/story-stage/story-stage-catalog';
 
 export interface StoryBeatDevInfo {
     /** Doc 15's / doc 19's numbering, e.g. 'A1-4'. */
@@ -34,18 +35,12 @@ export interface StoryBeatDevInfo {
     title: string;
     /** Where it plays and what drives it, for the row's note. */
     scene: string;
-    effects?: StoryBeatEffects;
 }
 
 /**
  * Every shipped beat, named. Chapter numbers are doc 15's (Act 1) and
- * doc 19's order (the Square). Effects are the writes the beat's own scene
- * makes beside `markBeat`, read from the scenes:
- * `act1.tutorial` — `DungeonScene`'s memory room sets `tutorial-child-found`
- * and the run's settlement grants the tutorial tent, which records
- * `square.plot` (`HomeDeedsService.grantTutorialPlot`);
- * `act1.alakazam-sighting` — `HubWorldScene` sets `team-alakazam-intro`;
- * `square.plot` — `HubWorldScene` grants the plot (`HomeDeedsService.grantPlot`).
+ * doc 19's order (the Square). What a beat's scene writes beside
+ * `markBeat` is `STORY_BEAT_EFFECTS` in the shared stage's catalog.
  */
 export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act1.awakening': {
@@ -57,7 +52,6 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         chapter: 'A1-1b',
         title: 'The lost child: plea, rescue and thanks',
         scene: 'Plea on the beach, the tutorial run, then the family thanks you at home (PlotScene), and the Partner welcomes you to the camp straight after.',
-        effects: { flags: ['tutorial-child-found'], grants: ['tutorial-plot'], beats: [PLOT_GRANT_BEAT] },
     },
     'act1.bidoof': {
         chapter: 'A1-2',
@@ -68,7 +62,6 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         chapter: 'A1-3',
         title: 'Team Alakazam passes through',
         scene: 'Square entry after Tiny Woods falls.',
-        effects: { flags: ['team-alakazam-intro'] },
     },
     'act1.guild-induction': {
         chapter: 'A1-4',
@@ -127,7 +120,6 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         chapter: 'S-3',
         title: 'Persian grants the west-road plot',
         scene: 'Square entry, then a walk to the new plot.',
-        effects: { grants: ['plot'] },
     },
     'square.pond': {
         chapter: 'S-4',
@@ -580,104 +572,6 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     },
 };
 
-/**
- * What sets off a beat whose home is a MAP (`home.kind === 'district'`),
- * which the registry cannot say: the director only knows the map, and a map
- * can play its beat on arrival or at one of its stations (R76, owner: "Not
- * sure why it says Waiting for: entering DistrictSouthScene"; "Nothing plays
- * here"). Read from the scenes that play them:
- *
- * - `LandingScene.raiseArrivalMoment` plays the Act 2 Landing scenes, the
- *   festivals and the pond's unlock on arrival, and Pelipper's introduction
- *   at the Trade Post counter (`openTradePost`).
- * - `GuildGroundsScene.raiseArrivalMoment` plays the café visitor and the
- *   Soul Dew on arrival, and Munchlax's opening at the Play Yard's table
- *   (`openPlayYard`).
- * - The beach cold open and the plot's welcome home play as their maps load.
- *
- * Every district beat has a row (`story-dev-catalog.spec.ts`). Developer
- * text, English inline.
- */
-export interface StoryBeatTrigger {
-    /**
-     * The station on the beat's home map whose walk-up plays the scene. A
-     * jump opens it for real (`StoryDevService.openStationIn`'s path, gates
-     * and all). Absent: the scene plays on arrival.
-     */
-    station?: string;
-    /** What the player does, after "Waiting for:", with map names, never scene keys. */
-    does: string;
-    /**
-     * The town feature whose door the scene stands behind
-     * (`FeatureGateService.isRemembered`): while it is shut, nothing plays.
-     */
-    door?: 'pond';
-}
-
-export const STORY_BEAT_TRIGGERS: Readonly<Record<string, StoryBeatTrigger>> = {
-    'act1.awakening': { does: 'the beach cold open, which plays as the beach loads' },
-    'home.arrival': { does: "arriving at your camp for the first time, straight after the tutorial family's thanks" },
-    'square.pond': { does: 'arriving on the Landing (south road) with the pond open', door: 'pond' },
-    'square.yard': { station: 'yard', does: "walking up to the Play Yard's table on the Guild Grounds (north road)" },
-    'square.post-intro': { station: 'post', does: "walking up to Pelipper's Trade Post counter on the Landing (south road)" },
-    'act2.sea-sound': { does: 'arriving on the Landing (south road)' },
-    'act2.saltlight': { does: 'arriving on the Landing (south road)' },
-    'act2.cafe-visitor': { does: 'arriving on the Guild Grounds (north road)' },
-    'act2.jirachi-day-4': { does: 'arriving on the Landing (south road)' },
-    'act2.epilogue.saltlight': { does: 'arriving on the Landing (south road)' },
-    'act3.soul-dew': { does: 'arriving on the Guild Grounds (north road)' },
-    'act4.festival': { does: 'arriving on the Landing (south road)' },
-};
-
-/** Effects keyed by beat id, for `buildStoryTimeline`. */
-export function storyBeatEffects(): Record<string, StoryBeatEffects> {
-    const out: Record<string, StoryBeatEffects> = {};
-    for (const [id, info] of Object.entries(STORY_BEAT_DEV_INFO)) {
-        if (info.effects) out[id] = info.effects;
-    }
-    return out;
-}
-
-/**
- * Beats the square plays straight on from another beat's scene, in the same
- * sitting: `hub-world.scene.ts`'s `act4.three-seats` case plays the Return
- * right after Three seats when it is due (the credits' mid- and post-credits
- * scenes).
- */
-const SQUARE_SITTINGS: Readonly<Record<string, readonly string[]>> = {
-    'act4.three-seats': ['act4.return'],
-};
-
-/**
- * The camp welcome (`home.arrival`) is the first arrival's second scene
- * (`PlotScene.playHomeStory`): it plays straight on from the family's
- * thanks, which records `act1.tutorial`, and on a save from before the
- * tutorial handoff straight on from Persian's grant, which sends the team
- * to the plot. Either way it plays once, in the sitting of the scene that
- * brought the team home first, and never as a point of its own: the line
- * had it as one (point 10), and its Play said the welcome a second time
- * after the tutorial had already said it (owner playtest 2026-11-29).
- */
-const HOME_SITTINGS: Readonly<Record<string, readonly string[]>> = {
-    'act1.tutorial': [HOME_ARRIVAL_BEAT],
-    [PLOT_GRANT_BEAT]: [HOME_ARRIVAL_BEAT],
-};
-
-/**
- * Every beat whose scene plays other beats in the same sitting, keyed by the
- * host beat, for `buildStoryTimeline`: a story boss's `alsoPlays`
- * (`BOSS_ENCOUNTERS`: Pecharunt's unbinding and farewell), the square's
- * chained scenes and the plot's welcome. Each sitting is one point on the
- * line (R62).
- */
-export function storySittings(): Record<string, readonly string[]> {
-    const out: Record<string, readonly string[]> = { ...SQUARE_SITTINGS, ...HOME_SITTINGS };
-    for (const encounter of Object.values(BOSS_ENCOUNTERS)) {
-        const story = encounter.story;
-        if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
-    }
-    return out;
-}
 
 /** "act1.guild-induction" → "Act1 guild induction": the fallback name for an unnamed beat. */
 export function prettyId(id: string): string {

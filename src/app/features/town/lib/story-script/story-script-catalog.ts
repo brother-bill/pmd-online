@@ -64,7 +64,7 @@ import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../stor
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
-import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
+import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
@@ -1494,14 +1494,20 @@ function guardianVoiceScenes(): ScriptScene[] {
 const JIRACHI_SPEAKERS: Readonly<Record<JirachiLine['who'], ScriptSpeaker>> = {
     jirachi: 'Jirachi',
     kecleon: 'Kecleon',
-    chimecho: 'Chimecho',
+    chimecho: 'Chime',
     whiscash: 'Whiscash',
     partner: 'partner',
     hero: 'hero',
     narrator: 'narrator',
 };
 const week = (lines: readonly JirachiLine[]): ScriptLine[] =>
-    lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key, ...(line.emotion ? { emotion: line.emotion } : {}) }));
+    lines.map(line => ({
+        speaker: JIRACHI_SPEAKERS[line.who],
+        key: line.key,
+        ...(line.emotion ? { emotion: line.emotion } : {}),
+        // Chime speaks under its name, not its species: say which face that is.
+        ...(line.who === 'chimecho' ? { cast: { ...CHIMECHO, name: CHIME_NAME } } : {}),
+    }));
 const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
 
 /** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
@@ -1985,12 +1991,15 @@ const ACT2: ScriptSection = {
             entries: [
                 stage('The Landing fades out; Saltlight at dusk. The pair watch from the beach. Ampharos walks along it from the path, past them, to the water\'s edge across from Lanturn.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.open, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The pair, watching him go by: who he is to Lanturn, and why the lamp.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.why, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('Lanturn turns to him: !'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.meet, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage("A spark off Ampharos's tail, and the lamp comes up on the tower, brighter than before."),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.lit, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('The second bell rings. The light dips, where it always went out, and holds.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.bell, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.watch, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.thanks, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('Ampharos walks home along the beach the way he came; the lamp burns on.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(0, 1), ACT2_SALTLIGHT_EPILOGUE_CAST),
@@ -2096,7 +2105,13 @@ const ACT3: ScriptSection = {
                 ...t3(A3.offer.lane),
                 ...t3(A3.offer.offer),
                 stage('An amber glow comes up in the dark: the door of dusk.'),
-                ...t3(A3.offer.door),
+                ...t3(A3.offer.door.slice(0, 1)),
+                ...t3(A3.offer.visit.slice(0, 1)),
+                stage("The town's dusk painting comes up over the summit: the pair on Evensong's lane, below the tower."),
+                ...t3(A3.offer.visit.slice(1, -1)),
+                stage('The town lifts; the summit again.'),
+                ...t3(A3.offer.visit.slice(-1)),
+                ...t3(A3.offer.door.slice(1)),
                 stage('Four seconds of silence, no box.'),
                 ...t3(A3.offer.threshold),
                 stage("The refusal, in the Partner's voice (the prompt carries the Partner's portrait)."),
@@ -2135,9 +2150,8 @@ const ACT3: ScriptSection = {
             where: 'The square, the morning after (A3-3a, key scene). Zangoose keeps the party post from here (party-post-keeper.ts).',
             beatId: 'act3.empty-post',
             entries: [
-                stage('No Chimecho at the party post.'),
+                stage('No Chimecho at the party post. Zangoose stands at it, and the town is gathered in a half ring in front of it: Pachirisu, Magnemite, Kangaskhan, Chansey, Sentret and Azurill.'),
                 ...t3(A3.emptyPost.open),
-                stage('Zangoose stands at the post.'),
                 ...t3(A3.emptyPost.crowd),
                 stage('Nib drifts down from the roof.'),
                 ...t3(A3.emptyPost.nib),
@@ -2171,6 +2185,8 @@ const ACT3: ScriptSection = {
             entries: [
                 ...table(ACT3_SOUL_DEW_LINES.open, ACT3_SOUL_DEW_CAST),
                 when('if Latias went with the team (latias-home = come)', table(ACT3_SOUL_DEW_LINES.come, ACT3_SOUL_DEW_CAST), table(ACT3_SOUL_DEW_LINES.stay, ACT3_SOUL_DEW_CAST)),
+                stage('The Soul Dew back on the table. Latias turns to the party.'),
+                ...table(ACT3_SOUL_DEW_LINES.why, ACT3_SOUL_DEW_CAST),
                 ...table(ACT3_SOUL_DEW_LINES.form, ACT3_SOUL_DEW_CAST),
             ],
         },
@@ -2423,7 +2439,7 @@ const ACT4: ScriptSection = {
                 ...t4(A4.twoSeats.starly),
                 stage('Starly lifts off and flies away.'),
                 ...t4(A4.twoSeats.map.slice(0, -1)),
-                stage('The map passes from Tyranitar to the Partner, a sparkle on each.'),
+                stage('The hero holds up the map, which they picked up in the snow: a sparkle on it.'),
                 ...t4(A4.twoSeats.map.slice(-1)),
                 ...t4(A4.twoSeats.margin.slice(0, 1)),
                 stage('A "…" over the Partner.'),

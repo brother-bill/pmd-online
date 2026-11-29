@@ -14,7 +14,7 @@ import { storyCampaigns } from '../../../../story/lib/campaign-registry';
 import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
 import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
-import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
+import { beatChain, writtenBeatIds } from '../../../../town/lib/story-stage/story-timeline';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
 import { JIRACHI_WEEK_LENGTH } from '../../../../story/lib/jirachi-week';

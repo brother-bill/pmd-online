@@ -6307,6 +6307,10 @@
                 "retry": "Reintentar",
                 "loadMore": "Cargar notas del parche anteriores",
                 "opensInNewTab": "(se abre en una pestaña nueva)"
+            },
+            "document": {
+                "title": "Wiki de PMD Online: la guía de cada sistema del juego",
+                "description": "La wiki para jugadores de PMD Online, un fangame gratuito de Pokémon Mystery Dungeon: mazmorras, combate, reclutamiento, objetos, cooperativo y el pueblo."
             }
         },
         "restaurant": {
@@ -8805,7 +8809,7 @@
         "ledger": {
             "title": "Registro de escenas",
             "open": "Escenas",
-            "hint": "Cada escena que el equipo ha visto, para volver a leerla. Leerla otra vez no cambia nada.",
+            "hint": "Todas las escenas de la historia, por acto. Una que el equipo ya vio se repite donde ocurrió, y nada de lo que hace se guarda.",
             "empty": "Aún no hay escenas. Cada escena que vea el equipo se guarda aquí.",
             "choice": {
                 "chosen": "Tu respuesta: [item]{{option}}[/item] (también se ofrecía: {{others}})",
@@ -8918,6 +8922,23 @@
                 "epilogue-post": "El correo",
                 "epilogue-evensong": "Canto de vísperas",
                 "epilogue-well": "El pozo"
+            },
+            "act": "Acto {{n}}",
+            "count": "{{seen}} de {{total}} vistas",
+            "jump": "Ir a un acto",
+            "jump-to": "Ir a {{act}}",
+            "locked": "Aún no vista",
+            "chapter-locked": "Un capítulo aún no alcanzado",
+            "replay": {
+                "staging": "Preparando la escena {{title}}…",
+                "playing": "Repitiendo: {{title}}. Nada de esto se guarda.",
+                "returning": "Volviendo a donde estabas…",
+                "leave": "Salir de la repetición",
+                "done": "De vuelta donde estabas. Nada de la repetición se guardó.",
+                "backup": "No se pudo preparar la escena: este navegador no podía guardar tu partida a salvo mientras se repetía (almacenamiento lleno o bloqueado). Nada cambió.",
+                "failed": "No se pudo preparar la escena esta vez. Tu partida está como estaba.",
+                "lines-company": "Con otros jugadores cerca, una escena se repite solo con sus diálogos.",
+                "lines-dungeon": "En un piso de mazmorra, una escena se repite solo con sus diálogos."
             }
         },
         "speaker": {
@@ -9145,11 +9166,11 @@
                         "2": "Esto es lo verdadero. Se llevaron el Estribillo de la montaña, y se está olvidando de sí misma. Quien la sostenga con la memoria probablemente será olvidado con ella. Es pequeño, y afilado, y verdadero.",
                         "1b": "Alakazam quiere sujetar la montaña de hielo el tiempo suficiente para leer en ella el camino hasta el borde del mapa. Charizard dice que le costará caro. ¿Quién de los dos tiene razón?",
                         "1c": "Los dos. Eso es lo malo de las cosas verdaderas. No toman partido.",
-                        "2b": "¿Olvidado… como el nombre de Nib? ¿Como Canto de Vísperas?",
+                        "2b": "¿Olvidado… como el nombre de {{nib}}? ¿Como Canto de Vísperas?",
                         "2c": "De la misma manera. Esta vez no será un nombre. Será todo él.",
                         "3b": "Entonces dile que no lo haga. A ti te escucharía. A Charizard no le hace caso.",
                         "3c": "No le diré nada más que lo verdadero. Y aquí está el resto: ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
-                        "3d": "…Canto de Vísperas. El nombre de Nib. Chime."
+                        "3d": "…Canto de Vísperas. El nombre de {{nib}}. Chime."
                     }
                 }
             },
@@ -9163,7 +9184,7 @@
                         "2b": "¿Aunque le cueste todo?",
                         "2c": "Vrrzzt. ¿Lo ves? Siempre interrumpe alguien. Nunca he terminado ese discurso.",
                         "2d": "Sí. Incluso así. Ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
-                        "2e": "…Canto de Vísperas. El nombre de Nib. Chime."
+                        "2e": "…Canto de Vísperas. El nombre de {{nib}}. Chime."
                     }
                 }
             }
@@ -11361,6 +11382,32 @@
             "title": "Página de música",
             "open": "Página de música: cada pista, dónde suena y su ambiente",
             "openHint": "Reproduce cualquier pista, mira cada escena y punto de la historia que la usa y guarda tus etiquetas y notas de ambiente. Exportar se las da al operador."
+        }
+    },
+    "site_home": {
+        "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",
+        "description": "Juega a Pokémon Mystery Dungeon en línea con amigos: un fangame gratuito y no oficial en tu navegador. Mazmorras cooperativas de hasta ocho jugadores, sin descargas.",
+        "h1": "PMD Online: un fangame gratuito de Pokémon Mystery Dungeon en tu navegador",
+        "intro": "PMD Online es un fangame gratuito y no oficial al estilo de la serie Mystery Dungeon. Responde un test de personalidad para descubrir en qué Pokémon te conviertes, despierta en una playa junto a tu compañero y emprende una aventura que puedes compartir con tus amigos.",
+        "play": {
+            "heading": "Juega a Pokémon Mystery Dungeon en línea con amigos",
+            "party": "PMD Online es un juego multijugador al que también puedes jugar solo. Crea un grupo en el pueblo y comparte su código: hasta ocho jugadores exploran juntos los mismos pisos de una mazmorra en modo cooperativo, cada uno con su propio líder, y un compañero puede reanimarte si caes. Los jugadores con sesión iniciada también pueden reunirse en Zosma, el pueblo público, para charlar e invitarse a un grupo. La página de la wiki sobre jugar en compañía explica cómo.",
+            "devices": "No hay nada que descargar ni instalar. El juego funciona en el navegador de un ordenador, una tableta o un teléfono, y puedes jugar con teclado, con mando o con controles táctiles."
+        },
+        "kind": {
+            "heading": "Qué tipo de juego es",
+            "crawler": "PMD Online es un roguelike de exploración de mazmorras. Los pisos de una mazmorra se generan de nuevo cada vez que entras, y los combates son por turnos sobre una cuadrícula: das un paso o usas un movimiento, y después actúan los Pokémon que te rodean. Encuentra objetos, esquiva trampas, recluta a los Pokémon que derrotes y llega a las escaleras.",
+            "inspired": "Está inspirado en Pokémon Mundo Misterioso: Equipo de Rescate y Exploradores del Cielo, y cuenta una historia propia. Si te encantaron esos juegos, te sentirás como en casa."
+        },
+        "contents": {
+            "heading": "Qué incluye",
+            "dungeons": "Una campaña de historia contada en actos y más de 100 mazmorras en la misión principal, desde Tiny Woods en adelante, cada una con un piso de jefe al final. Más de 900 Pokémon por conocer, de Pikachu a Eevee, con reclutamiento, niveles, habilidades de CI y evolución.",
+            "town": "Entre expediciones, un pueblo se va abriendo a medida que avanzas: monta tu campamento y decora tu casa, fabrica objetos, cultiva flores, pesca en el Estanque de Whiscash, cocina en el Café de Spinda y comercia en la Oficina de trueque de Pelipper. El juego está en inglés, español y japonés."
+        },
+        "free": {
+            "heading": "Gratuito y de código abierto",
+            "source": "PMD Online es gratis, sin anuncios y sin nada que comprar. Es un proyecto de fans sin ánimo de lucro, y su código fuente está en GitHub. ¿Eres nuevo? Cómo jugar explica los controles, las mazmorras, el guardado y el juego con amigos, Acerca de PMD Online responde las preguntas frecuentes y la wiki enumera todas las páginas.",
+            "notice": "PMD Online no está afiliado a Nintendo, Creatures, GAME FREAK, The Pokémon Company ni Spike Chunsoft, ni cuenta con su respaldo o patrocinio. Pokémon y Pokémon Mystery Dungeon pertenecen a sus respectivos propietarios."
         }
     }
 }

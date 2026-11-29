@@ -1,11 +1,13 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
     afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, signal, viewChild,
+    type OnInit,
 } from '@angular/core';
 import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
+import { applyWikiReaderHead } from './wiki-head';
 import { WikiDiscussionComponent } from './wiki-discussion/wiki-discussion.component';
 import { WikiPlantingGuideButtonComponent } from './planting-guide-button/planting-guide-button.component';
 import { PlantingTimelapseComponent } from '../home/ui/planting-timelapse/planting-timelapse.component';
@@ -26,7 +28,7 @@ import { ONLINE_FEATURES } from '../../shared/lib/http/online-features';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { lang: 'en', '(click)': 'followWikiLink($event)', '[class.journal-embedded]': 'embedded()' },
 })
-export class WikiComponent {
+export class WikiComponent implements OnInit {
     readonly embedded = input(false);
     readonly section = input('');
     private readonly translation = inject(TranslationService);
@@ -123,8 +125,16 @@ export class WikiComponent {
         destroyRef.onDestroy(() => observer.disconnect());
     }
 
+    private readonly destroyRef = inject(DestroyRef);
+
+    /** As the page at `/wiki` (not the Journal's), the reader's own title, description and canonical. */
+    ngOnInit(): void {
+        if (this.embedded()) return;
+        this.destroyRef.onDestroy(applyWikiReaderHead(this.document, key => this.translation.instant(key)));
+    }
+
     constructor() {
-        const destroyRef = inject(DestroyRef);
+        const destroyRef = this.destroyRef;
         const view = this.document.defaultView;
         if (view) {
             const onHashChange = () => { if (!this.embedded()) this.scrollTo(view.location.hash.slice(1)); };

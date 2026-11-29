@@ -654,7 +654,9 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
             stage.remove(starly);
         }
 
-        // The map, from Tyranitar to the Partner, on "Good. Read.".
+        // The map, held up by the hero on "Good. Read.": the hero picked it up
+        // out of the snow at A3-7e and says "We've got it." here, so it never
+        // passes from Tyranitar (story consistency report, 2026-11-29).
         const map = say(L.map);
         const handover = map.length - 1;
         await ctx.say(
@@ -664,8 +666,7 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
                     : {
                           ...line,
                           onShow: () => {
-                              if (!tyranitar || !partner) return;
-                              void director.sparkle(tyranitar.sprite, 4, 14, 360).then(() => director.sparkle(partner.sprite, 6, 18, 420));
+                              if (hero) void director.sparkle(hero.sprite, 6, 18, 420);
                           },
                       },
             ),

@@ -1,46 +1,67 @@
 import { TestBed } from '@angular/core/testing';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { SceneLedgerDialogComponent } from './scene-ledger-dialog.component';
+import { SCENE_LEDGER_OPEN_KEY, SceneLedgerDialogComponent, replayResultKey } from './scene-ledger-dialog.component';
+import type { SceneLedgerDialogData } from './scene-ledger-dialog.component';
 import { SceneLedgerService } from '../../../services/scene-ledger.service';
-import type { SceneLedgerGroup } from '../../../lib/scene-ledger';
+import type { LedgerReplayResult } from '../../../services/scene-ledger.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { LEDGER_ACT_KEY } from '../../../lib/scene-ledger';
+import type { SceneLedgerAct } from '../../../lib/scene-ledger';
 import { enText } from '../../../../../../testing/en-pack';
 
 const transStub = {
-    instant: (key: string) => {
+    instant: (key: string, params?: Record<string, string>) => {
+        let text: string;
         try {
-            return enText(key);
+            text = enText(key);
         } catch {
             return key;
         }
+        return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => params?.[name] ?? '');
     },
 };
 
-const GROUPS: SceneLedgerGroup[] = [
+const seen = (beatId: string) => ({ beatId, titleKey: `story.ledger.scene.${beatId.replace(/\./g, '-')}`, seen: true });
+const locked = (beatId: string) => ({ beatId, titleKey: null, seen: false });
+
+const ACTS: SceneLedgerAct[] = [
     {
-        campaignId: 'act1',
-        nameKey: 'story.campaign.act1.name',
-        rows: [
-            { beatId: 'act1.awakening', titleKey: 'story.ledger.scene.act1-awakening' },
-            { beatId: 'act1.bidoof', titleKey: 'story.ledger.scene.act1-bidoof' },
+        id: 'act:1',
+        act: 1,
+        nameKey: LEDGER_ACT_KEY,
+        seen: 3,
+        total: 3,
+        chapters: [
+            { id: 'chapter:act1', campaignId: 'act1', nameKey: 'story.campaign.act1.name', entries: [seen('act1.awakening'), seen('act1.bidoof')], seen: 2, total: 2 },
+            { id: 'chapter:square', campaignId: 'square', nameKey: 'story.campaign.square.name', entries: [seen('square.charter')], seen: 1, total: 1 },
         ],
     },
     {
-        campaignId: 'square',
-        nameKey: 'story.campaign.square.name',
-        rows: [{ beatId: 'square.charter', titleKey: 'story.ledger.scene.square-charter' }],
+        id: 'act:2',
+        act: 2,
+        nameKey: LEDGER_ACT_KEY,
+        seen: 1,
+        total: 3,
+        chapters: [
+            { id: 'chapter:act2', campaignId: 'act2', nameKey: 'story.campaign.act2.name', entries: [seen('act2.sea-sound'), locked('act2.saltlight')], seen: 1, total: 2 },
+            { id: 'chapter:act2-epilogue', campaignId: 'act2-epilogue', nameKey: null, entries: [locked('act2.epilogue.saltlight')], seen: 0, total: 1 },
+        ],
     },
 ];
 
-async function render(groups: SceneLedgerGroup[]) {
-    let finish: (value: boolean) => void = () => undefined;
-    const replay = vi.fn(() => new Promise<boolean>(resolve => (finish = resolve)));
+async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null = null) {
+    let finish: (value: LedgerReplayResult) => void = () => undefined;
+    const replay = vi.fn((_beat: string, _title: string) => new Promise<LedgerReplayResult>(resolve => (finish = resolve)));
+    const open = vi.fn();
     await TestBed.configureTestingModule({
         imports: [SceneLedgerDialogComponent],
         providers: [
             { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: DIALOG_DATA, useValue: data },
             { provide: TranslationService, useValue: transStub },
-            { provide: SceneLedgerService, useValue: { groups: async () => groups, replay } },
+            { provide: SceneLedgerService, useValue: { acts: async () => acts, replay } },
+            { provide: DialogService, useValue: { open } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(SceneLedgerDialogComponent);
@@ -48,44 +69,97 @@ async function render(groups: SceneLedgerGroup[]) {
     // The rows arrive over a few promise hops (read, then, finally).
     await new Promise(resolve => setTimeout(resolve));
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, replay, finish: (value: boolean) => finish(value) };
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = (id: string) => el.querySelector<HTMLButtonElement>(`[data-toggle="${id}"]`)!;
+    return { fixture, el, replay, open, toggle, finish: (value: LedgerReplayResult) => finish(value) };
 }
 
 describe('SceneLedgerDialogComponent', () => {
+    beforeEach(() => localStorage.removeItem(SCENE_LEDGER_OPEN_KEY));
     afterEach(() => TestBed.resetTestingModule());
 
-    it('lists each act under its name, each seen scene as a lib card button with its title', async () => {
-        const { el } = await render(GROUPS);
-        const acts = [...el.querySelectorAll('.ledger-act')].map(h => h.textContent?.trim());
-        expect(acts).toEqual([enText('story.campaign.act1.name'), enText('story.campaign.square.name')]);
-        const rows = [...el.querySelectorAll<HTMLButtonElement>('.ledger-row')];
-        expect(rows.map(row => row.getAttribute('data-beat'))).toEqual(['act1.awakening', 'act1.bidoof', 'square.charter']);
-        for (const row of rows) {
-            expect(row.tagName).toBe('BUTTON');
-            expect(row.getAttribute('type')).toBe('button');
-            expect(row.hasAttribute('libgamebtn')).toBe(true);
-            expect(row.getAttribute('variant')).toBe('card');
-        }
-        expect(rows[0].textContent).toContain(enText('story.ledger.scene.act1-awakening'));
-        // Each act's list is named by its heading.
-        const list = el.querySelector('.ledger-rows')!;
-        expect(el.querySelector(`#${list.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(enText('story.campaign.act1.name'));
+    it('folds the list by act and chapter, each heading a lib button with its count and aria-expanded', async () => {
+        const { el, toggle } = await render(ACTS);
+        const acts = [...el.querySelectorAll('.act-toggle .toggle-name')].map(name => name.textContent?.trim());
+        expect(acts).toEqual(['Act 1', 'Act 2']);
+        const act2 = toggle('act:2');
+        expect(act2.hasAttribute('libgamebtn')).toBe(true);
+        expect(act2.querySelector('.count')?.textContent?.trim()).toBe('1 of 3 seen');
+        expect(el.querySelector(`#${act2.getAttribute('aria-controls')}`)).not.toBeNull();
     });
 
-    it('replays the chosen scene, and ignores another press until it ends', async () => {
-        const { fixture, el, replay, finish } = await render(GROUPS);
-        const rows = el.querySelectorAll<HTMLButtonElement>('.ledger-row');
-        rows[1].click();
-        rows[0].click();
+    it('opens the current act and its latest chapter seen by default, the rest folded', async () => {
+        const { el, toggle } = await render(ACTS);
+        expect(toggle('act:1').getAttribute('aria-expanded')).toBe('false');
+        expect(toggle('act:2').getAttribute('aria-expanded')).toBe('true');
+        expect(toggle('chapter:act2').getAttribute('aria-expanded')).toBe('true');
+        expect(toggle('chapter:act2-epilogue').getAttribute('aria-expanded')).toBe('false');
+        expect([...el.querySelectorAll('.ledger-row')].map(row => row.getAttribute('data-beat'))).toEqual(['act2.sea-sound']);
+    });
+
+    it('shows a locked scene as locked, with no title and no control, and an unreached chapter without its name', async () => {
+        const { el, toggle } = await render(ACTS);
+        const lockedRow = el.querySelector('[data-locked]')!;
+        expect(lockedRow.textContent).toContain(enText('story.ledger.locked'));
+        expect(lockedRow.closest('button')).toBeNull();
+        expect(el.textContent).not.toContain(enText('story.ledger.scene.act2-saltlight'));
+        expect(toggle('chapter:act2-epilogue').textContent).toContain(enText('story.ledger.chapter-locked'));
+        expect(toggle('chapter:act2-epilogue').textContent).not.toContain(enText('story.campaign.act2-epilogue.name'));
+    });
+
+    it('remembers what the player opened and folded', async () => {
+        const first = await render(ACTS);
+        first.toggle('act:1').click();
+        first.toggle('act:2').click();
+        first.fixture.detectChanges();
+        expect(JSON.parse(localStorage.getItem(SCENE_LEDGER_OPEN_KEY)!)).toEqual(['chapter:act2', 'act:1']);
+        TestBed.resetTestingModule();
+        const again = await render(ACTS);
+        expect(again.toggle('act:1').getAttribute('aria-expanded')).toBe('true');
+        expect(again.toggle('act:2').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('jumps to an act: opens it with a chapter, then focuses its heading', async () => {
+        const { fixture, el, toggle } = await render(ACTS);
+        el.querySelector<HTMLButtonElement>('[data-jump="act:1"]')!.click();
+        fixture.detectChanges();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        expect(toggle('act:1').getAttribute('aria-expanded')).toBe('true');
+        expect(toggle('chapter:square').getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement === toggle('act:1') || !el.isConnected).toBe(true);
+    });
+
+    it('replays the chosen scene with its title, ignores another press until it ends, and says why it read the lines only', async () => {
+        const { fixture, el, replay, finish } = await render(ACTS);
+        const row = el.querySelector<HTMLButtonElement>('[data-beat="act2.sea-sound"]')!;
+        row.click();
+        row.click();
         fixture.detectChanges();
         expect(replay).toHaveBeenCalledTimes(1);
-        expect(replay).toHaveBeenCalledWith('act1.bidoof');
-        expect(rows[1].getAttribute('aria-busy')).toBe('true');
-        finish(true);
+        expect(replay).toHaveBeenCalledWith('act2.sea-sound', 'story.ledger.scene.act2-sea-sound');
+        expect(row.getAttribute('aria-busy')).toBe('true');
+        finish({ mode: 'lines', played: true, block: 'company' });
         await new Promise(resolve => setTimeout(resolve));
         fixture.detectChanges();
-        rows[0].click();
-        expect(replay).toHaveBeenLastCalledWith('act1.awakening');
+        expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.replay.lines-company'));
+    });
+
+    it('after a staged replay, reopens the ledger on the row the player chose', async () => {
+        const { open, el, finish } = await render(ACTS);
+        el.querySelector<HTMLButtonElement>('[data-beat="act2.sea-sound"]')!.click();
+        finish({ mode: 'stage', outcome: 'replayed' });
+        await new Promise(resolve => setTimeout(resolve));
+        expect(open).toHaveBeenCalledWith(SceneLedgerDialogComponent, {
+            data: { focusBeat: 'act2.sea-sound', result: { mode: 'stage', outcome: 'replayed' } },
+        });
+    });
+
+    it('reopened, it opens the replayed row\'s sections and says the replay changed nothing', async () => {
+        localStorage.setItem(SCENE_LEDGER_OPEN_KEY, '[]');
+        const { el, toggle } = await render(ACTS, { focusBeat: 'act1.bidoof', result: { mode: 'stage', outcome: 'replayed' } });
+        expect(toggle('act:1').getAttribute('aria-expanded')).toBe('true');
+        expect(toggle('chapter:act1').getAttribute('aria-expanded')).toBe('true');
+        expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.replay.done'));
     });
 
     it('says so when the save has seen no scene yet', async () => {
@@ -94,10 +168,18 @@ describe('SceneLedgerDialogComponent', () => {
         expect(el.querySelector('.ledger-row')).toBeNull();
     });
 
-    it('keeps the scroll on the frame body: a short list of cards, not a chooser', async () => {
-        const { el } = await render(GROUPS);
+    it('keeps the scroll on the frame body: a list of sections, not a chooser', async () => {
+        const { el } = await render(ACTS);
         const frame = el.querySelector('app-pmd-dialog-frame')!;
         expect(frame.classList.contains('scroll-child')).toBe(false);
         expect(frame.classList.contains('scroll-none')).toBe(false);
+    });
+
+    it('words every outcome, and nothing for a plain read', () => {
+        expect(replayResultKey({ mode: 'lines', played: true, block: null })).toBeNull();
+        expect(replayResultKey({ mode: 'lines', played: true, block: 'dungeon' })).toBe('story.ledger.replay.lines-dungeon');
+        expect(replayResultKey({ mode: 'stage', outcome: 'left' })).toBe('story.ledger.replay.done');
+        expect(replayResultKey({ mode: 'stage', outcome: 'backup' })).toBe('story.ledger.replay.backup');
+        expect(replayResultKey({ mode: 'stage', outcome: 'travel' })).toBe('story.ledger.replay.failed');
     });
 });

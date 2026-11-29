@@ -7,6 +7,7 @@ import type { GridPosition } from '../lib/turn-system';
 import { floorEncounterBeat } from '../../story/lib/party-story';
 import type { PartyStoryWord } from '../../story/lib/party-story';
 import { FloorEncounter, floorEncounterBeats } from './floor-encounter';
+import { storyFloorTrack } from '../../../shared/config/music-registry';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperBlock, KeeperLine, KeeperSceneSpec } from './keeper-scene';
@@ -23,6 +24,11 @@ const RIFT = { dungeonId: 'spacial-rift', floor: 12 };
  * stages what, solo and in a party, and the controller's life on a floor.
  * The lines themselves are checked with every Keeper spec's keys.
  */
+
+/** Corsola's lines in the order a save hears them (`CORSOLA_BOUND`, `keeper-scenes.act3.ts`). */
+const CORSOLA_INTRO_KEYS = ['story.act3.mochi.corsola.bound.0', 'story.act3.mochi.corsola.bound.1', 'story.act3.mochi.corsola.bound.2', 'story.act3.mochi.corsola.bound.3', 'story.act3.mochi.corsola.bound.4', 'story.act3.mochi.corsola.bound.5', 'story.act3.mochi.corsola.bound.6'];
+const CORSOLA_OUTRO_KEYS = ['story.act3.mochi.corsola.freed.0', 'story.act3.mochi.corsola.freed.3', 'story.act3.mochi.corsola.freed.4', 'story.act3.mochi.corsola.freed.5', 'story.act3.mochi.corsola.freed.6', 'story.act3.mochi.corsola.freed.1', 'story.act3.mochi.corsola.freed.7', 'story.act3.mochi.corsola.freed.2'];
+
 describe('floorEncounterBeat: which floor stages what', () => {
     const solo = (ownBeat: string | null, at = RIFT, settled?: Set<string>) =>
         floorEncounterBeat({ word: null, party: false, ownBeat, ...at, settled });
@@ -131,7 +137,7 @@ function fakeFloor(
         timeline?: string[];
     } = {},
 ) {
-    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], sleepers: 0, held: [] as boolean[] };
+    const calls = { spawned: [] as string[], said: [] as string[], played: [] as string[], settled: [] as string[], waves: 0, music: [] as boolean[], tracks: [] as (string | null)[], sleepers: 0, held: [] as boolean[] };
     const state = {
         runId: 'run-1',
         floor: opts.floor ?? 12,
@@ -177,7 +183,10 @@ function fakeFloor(
             opts.timeline?.push(`hold:${held}`);
         },
         partnerWave: async () => void calls.waves++,
-        holdMusic: held => void calls.music.push(held),
+        holdMusic: (held, track) => {
+            calls.music.push(held);
+            if (held) calls.tracks.push(track ?? null);
+        },
         wait: () => new Promise<void>(resolve => state.waitResolvers.push(resolve)),
         reportError: error => {
             throw error;
@@ -204,10 +213,11 @@ describe('FloorEncounter on a floor', () => {
         state.leader = { x: 20, y: 3 };
         encounter.poll();
         await settle();
-        expect(calls.said).toEqual(['story.act3.mochi.corsola.bound.0', 'story.act3.mochi.corsola.bound.1']);
+        // Corsola's intro (owner 2026-11-29: the Partner knows it, the hero asks, the hero thinks).
+        expect(calls.said).toEqual(CORSOLA_INTRO_KEYS);
         encounter.poll();
         await settle();
-        expect(calls.said).toHaveLength(2);
+        expect(calls.said).toHaveLength(CORSOLA_INTRO_KEYS.length);
         expect(calls.played).toEqual([]);
 
         // It falls: the beat plays, once.
@@ -216,11 +226,7 @@ describe('FloorEncounter on a floor', () => {
         await settle();
         expect(calls.played).toEqual([CORSOLA]);
         expect(calls.settled).toEqual([CORSOLA]);
-        expect(calls.said.slice(2)).toEqual([
-            'story.act3.mochi.corsola.freed.0',
-            'story.act3.mochi.corsola.freed.1',
-            'story.act3.mochi.corsola.freed.2',
-        ]);
+        expect(calls.said.slice(CORSOLA_INTRO_KEYS.length)).toEqual(CORSOLA_OUTRO_KEYS);
         encounter.poll();
         await settle();
         expect(calls.played).toEqual([CORSOLA]);
@@ -302,6 +308,42 @@ describe('FloorEncounter on a floor', () => {
         starterEncounter.poll();
         await settle();
         expect(starter.calls.played).toEqual([CORSOLA]);
+    });
+
+    it('a floor scene with a track of its own plays it from the first line and gives the floor back after (ticket #5223)', async () => {
+        for (const [beat, floor] of [['act4.mouth', 1], ['act4.lost-and-found', 20]] as const) {
+            const timeline: string[] = [];
+            const chasm = fakeFloor({ dungeonId: 'silent-chasm', floor, timeline });
+            const host = { ...chasm.host, holdMusic: (held: boolean, track?: string) => {
+                chasm.host.holdMusic(held, track);
+                timeline.push(`music:${held}`);
+            } };
+            const scene = new FloorEncounter(host);
+            await scene.arm(beat);
+            chasm.state.leader = { x: 9, y: 9 };
+            scene.poll();
+            await settle();
+            expect(chasm.calls.played, beat).toEqual([beat]);
+            expect(chasm.calls.tracks, beat).toEqual([storyFloorTrack(beat)]);
+            expect(chasm.calls.music, beat).toEqual([true, false]);
+            // Held before the first box, given back after the last.
+            expect(timeline[0], beat).toBe('music:true');
+            expect(timeline.at(-1), beat).toBe('music:false');
+        }
+    });
+
+    it('a mochi-bound rescue keeps the floor\'s own track: nothing is held', async () => {
+        const { host, calls, state } = fakeFloor();
+        const encounter = new FloorEncounter(host);
+        await encounter.arm(CORSOLA);
+        state.leader = { x: 20, y: 3 };
+        encounter.poll();
+        await settle();
+        state.enemyAt = null;
+        encounter.poll();
+        await settle();
+        expect(calls.played).toEqual([CORSOLA]);
+        expect(calls.music).toEqual([]);
     });
 
     it('the dreaming star: the music holds, a wave (or the Partner) settles it, and the music comes back', async () => {
@@ -439,14 +481,14 @@ describe('FloorEncounter staging (the runner\'s directions on a floor)', () => {
             state.leader = { x: 20, y: 3 };
             encounter.poll();
             await settle();
-            expect(timeline).toEqual(['say:story.act3.mochi.corsola.bound.0,story.act3.mochi.corsola.bound.1']);
+            expect(timeline).toEqual([`say:${CORSOLA_INTRO_KEYS.join(',')}`]);
             expect(calls.held).toEqual([]);
             // Freed with no direction on the Keeper: no stand-in.
             state.enemyAt = null;
             encounter.poll();
             await settle();
             expect(calls.sleepers).toBe(0);
-            expect(timeline.at(-1)).toBe('say:story.act3.mochi.corsola.freed.0,story.act3.mochi.corsola.freed.1,story.act3.mochi.corsola.freed.2');
+            expect(timeline.at(-1)).toBe(`say:${CORSOLA_OUTRO_KEYS.join(',')}`);
         });
     });
 

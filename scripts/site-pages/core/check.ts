@@ -16,7 +16,8 @@
  * output, or one of the game's allowed URLs), https links only, no script but
  * ld+json and no `on*=` handler, every `<img>` with alt, width and height,
  * every `<th>` with scope, and the footer notice. Site-wide: every page in the
- * sitemap and every sitemap URL real, no path emitted twice, nothing written
+ * sitemap and every sitemap URL real, no page with the root page's title or
+ * description (the app's own `index.html`, which the sitemap lists first), no path emitted twice, nothing written
  * over the game's own files (index.html, ngsw.json, a script, anything in
  * ngsw.json's hashTable), and no page the service worker would answer with
  * the game (the BUILT ngsw.json's `navigationUrls`). And the way in from
@@ -546,6 +547,7 @@ export function checkSite(input: SiteCheckInput): string[] {
         releaseHtml(doc);
     }
     problems.push(...textProblems(texts));
+    problems.push(...rootTextProblems(outDir, texts));
     problems.push(...sitemapProblems(outDir, origin, paths, resolver));
     for (const file of ENTRY_FILES) {
         const onDisk = join(outDir, file);
@@ -556,6 +558,27 @@ export function checkSite(input: SiteCheckInput): string[] {
         const text = readFileSync(onDisk, 'utf8');
         const links = /\.html?$/.test(file) ? htmlLinks(parseHtml(text)) : textLinks(text);
         problems.push(...entryLinkProblems(file, links, { origin, isStaticPath: input.isStaticPath, pageIds }));
+    }
+    return problems;
+}
+
+/**
+ * No page shares the root page's title or description. The root is the app's
+ * `index.html`, held to its own lengths by `scripts/seo-head.mjs`, so only
+ * the uniqueness is checked here: one search result per text (owner
+ * 2026-11-29, after `/wiki/` was measured carrying the root's title).
+ */
+export function rootTextProblems(outDir: string, texts: readonly { path: string; title: string; description: string }[]): string[] {
+    const file = join(outDir, 'index.html');
+    if (!isFile(file)) return [];
+    const doc = parseHtml(readFileSync(file, 'utf8'));
+    const root = { title: clean(doc.title), description: clean(doc.querySelector('meta[name="description"]')?.getAttribute('content')) };
+    releaseHtml(doc);
+    const problems: string[] = [];
+    for (const entry of texts) {
+        for (const field of ['title', 'description'] as const) {
+            if (root[field] && entry[field] === root[field]) problems.push(`${entry.path}: ${field} is the same as the root page's (/index.html): "${root[field]}"`);
+        }
     }
     return problems;
 }

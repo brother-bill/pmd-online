@@ -268,7 +268,7 @@ describe('A2-5e over the saltlight-dusk painting (owner R17, point 60)', () => {
     it('says every line in order: the close over the painting, the Partner’s line on the Landing', async () => {
         const run = play({ painting: true, still: false });
         await run.run();
-        expect(run.keys).toEqual(keysOf([...L.open], [...L.meet], [...L.lit], [...L.bell], [...L.thanks], [...L.close]));
+        expect(run.keys).toEqual(keysOf([...L.open], [...L.why], [...L.meet], [...L.lit], [...L.bell], [...L.watch], [...L.thanks], [...L.close]));
         expect(run.atLine.get(L.close[0].key)?.backdrop).toBeDefined();
         expect(run.atLine.get(L.close[1].key)?.backdrop).toBeUndefined();
         expect(run.ctx.restoreCamera).toHaveBeenCalled();
@@ -343,7 +343,7 @@ describe('A2-5e over the saltlight-dusk painting (owner R17, point 60)', () => {
         const at = toScreen(SALTLIGHT_EPILOGUE_STAGING.ampharos.at);
         expect(run.atLine.get(L.open[0].key)?.ampharos).toMatchObject({ x: at.x, y: at.y });
         expect(run.driver.playWalk).not.toHaveBeenCalled();
-        expect(run.keys).toEqual(keysOf([...L.open], [...L.meet], [...L.lit], [...L.bell], [...L.thanks], [...L.close]));
+        expect(run.keys).toEqual(keysOf([...L.open], [...L.why], [...L.meet], [...L.lit], [...L.bell], [...L.watch], [...L.thanks], [...L.close]));
     });
 
     it('on plain black (no painting): nobody is staged and the lamp falls back to the screen flare', async () => {
@@ -352,6 +352,6 @@ describe('A2-5e over the saltlight-dusk painting (owner R17, point 60)', () => {
         expect(run.stage.spawn).not.toHaveBeenCalled();
         expect(run.objects.some(obj => obj.key?.startsWith('saltlight-lamp'))).toBe(false);
         expect(run.objects.filter(obj => obj.kind === 'rectangle' && obj.color === SALTLIGHT_LAMP)).toHaveLength(2);
-        expect(run.keys).toEqual(keysOf([...L.open], [...L.meet], [...L.lit], [...L.bell], [...L.thanks], [...L.close]));
+        expect(run.keys).toEqual(keysOf([...L.open], [...L.why], [...L.meet], [...L.lit], [...L.bell], [...L.watch], [...L.thanks], [...L.close]));
     });
 });
