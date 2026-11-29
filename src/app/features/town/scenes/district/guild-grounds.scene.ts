@@ -473,27 +473,29 @@ export class GuildGroundsScene extends DistrictScene {
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
             const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
             const latiasHome = home === 'stay' || home === 'come' ? home : null;
-            const told = await this.runStoryScene(
-                script,
-                [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                async () => {
-                    await playSoulDew(
-                        {
-                            scene: this,
-                            director: this.sceneDirector!,
-                            stage: this.sceneStage!,
-                            script,
-                            speciesName: species => this.storyState.speciesName(species),
-                            say: guard.say,
-                            cafeAt: () => this.stationAt(CAFE_STATION),
-                            setPlayerVisible: visible => this.setPlayerVisible(visible),
-                            restoreCamera: () => this.restoreCameraFollow(),
-                        },
-                        { latiasHome },
-                    );
-                    return true;
-                },
-                soulDewAnimations(script),
+            const told = await this.playingBeat(SOUL_DEW_BEAT, () =>
+                this.runStoryScene(
+                    script,
+                    [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playSoulDew(
+                            {
+                                scene: this,
+                                director: this.sceneDirector!,
+                                stage: this.sceneStage!,
+                                script,
+                                speciesName: species => this.storyState.speciesName(species),
+                                say: guard.say,
+                                cafeAt: () => this.stationAt(CAFE_STATION),
+                                setPlayerVisible: visible => this.setPlayerVisible(visible),
+                                restoreCamera: () => this.restoreCameraFollow(),
+                            },
+                            { latiasHome },
+                        );
+                        return true;
+                    },
+                    soulDewAnimations(script),
+                ),
             );
             if (told !== true) return this.cafeSceneInterrupted(where, 'A3-3c', 'before it started');
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A3-3c', 'before the map was left');
@@ -518,24 +520,26 @@ export class GuildGroundsScene extends DistrictScene {
             const script = await this.buildStoryScript();
             if (!script) return this.cafeSceneInterrupted(where, 'A2-2a', 'with no story cast to tell it');
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A2-2a', 'before it started');
-            const told = await this.runStoryScene(
-                script,
-                [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                async () => {
-                    await playCafeVisitor({
-                        scene: this,
-                        director: this.sceneDirector!,
-                        stage: this.sceneStage!,
-                        script,
-                        speciesName: species => this.storyState.speciesName(species),
-                        say: guard.say,
-                        cafeAt: () => this.stationAt(CAFE_STATION),
-                        setPlayerVisible: visible => this.setPlayerVisible(visible),
-                        restoreCamera: () => this.restoreCameraFollow(),
-                    });
-                    return true;
-                },
-                cafeVisitorAnimations(script),
+            const told = await this.playingBeat(CAFE_VISITOR_BEAT, () =>
+                this.runStoryScene(
+                    script,
+                    [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playCafeVisitor({
+                            scene: this,
+                            director: this.sceneDirector!,
+                            stage: this.sceneStage!,
+                            script,
+                            speciesName: species => this.storyState.speciesName(species),
+                            say: guard.say,
+                            cafeAt: () => this.stationAt(CAFE_STATION),
+                            setPlayerVisible: visible => this.setPlayerVisible(visible),
+                            restoreCamera: () => this.restoreCameraFollow(),
+                        });
+                        return true;
+                    },
+                    cafeVisitorAnimations(script),
+                ),
             );
             if (told !== true) return this.cafeSceneInterrupted(where, 'A2-2a', 'before it started');
             if (!guard.owned()) return this.cafeSceneInterrupted(where, 'A2-2a', 'before the map was left');
@@ -1124,7 +1128,7 @@ export class GuildGroundsScene extends DistrictScene {
                 const script =
                     (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
                 if (script && this.scene.isActive()) {
-                    await this.runStoryScene(
+                    await this.playingBeat(YARD_OPENING_BEAT, () => this.runStoryScene(
                         script,
                         YARD_OPENING_DEX_NOS,
                         () =>
@@ -1142,7 +1146,7 @@ export class GuildGroundsScene extends DistrictScene {
                                 restoreCamera: () => this.restoreCameraFollow(),
                             }),
                         yardOpeningAnimations(),
-                    );
+                    ));
                     // Through the director when this visit's arrival was
                     // handed the yard; the table has always opened it with
                     // no gate but the beat, while the registry waits for the

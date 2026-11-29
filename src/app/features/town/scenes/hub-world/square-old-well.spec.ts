@@ -279,7 +279,7 @@ function wellContext(opts: { reply?: WellReply; still?: boolean; missing?: reado
         say,
         reducedMotion: () => opts.still ?? true,
         setPlayerVisible: vi.fn((visible: boolean) => void log.push(`walker ${visible ? 'shown' : 'hidden'}`)),
-        playNightTheme: vi.fn(),
+        playScoreCue: vi.fn(),
         restoreTheme: vi.fn(),
         restoreCamera: vi.fn(),
     } as unknown as Act2SquareContext;

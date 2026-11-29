@@ -138,7 +138,7 @@ function harness(opts: { still: boolean; failAtSay?: number; answer?: string } =
         playerSprite: { x: 252, y: 12 },
         reducedMotion: () => opts.still,
         restoreCamera: vi.fn(),
-        playNightTheme: vi.fn(),
+        playScoreCue: vi.fn(),
         restoreTheme: vi.fn(),
         fadeOut: vi.fn(async () => undefined),
         setPlayerVisible: vi.fn(),

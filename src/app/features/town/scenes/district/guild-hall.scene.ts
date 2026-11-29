@@ -108,14 +108,16 @@ export class GuildHallScene extends DistrictScene {
             if (!due || !alive()) return false;
             const script = await this.buildStoryScript();
             if (!script || !alive()) return false;
-            const told = await this.runStoryScene(
-                script,
-                [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                async () => {
-                    await playGuildInduction(this.inductionContext(script, staged));
-                    return true;
-                },
-                guildInductionAnimations(script),
+            const told = await this.playingBeat(tour.beat, () =>
+                this.runStoryScene(
+                    script,
+                    [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playGuildInduction(this.inductionContext(script, staged));
+                        return true;
+                    },
+                    guildInductionAnimations(script),
+                ),
             );
             if (told !== true || !alive()) return false;
             await this.storyDirector.played(due, alive);

@@ -158,7 +158,11 @@ export interface Act2SquareContext {
     /** The square's hill: the map's `hill` anchor, else the layout's `hillPoint`. */
     hill(): StagePoint;
     playSting(): void;
-    playNightTheme(): void;
+    /**
+     * The beat's music cue (`story-score.config.ts`): the row's `cue`, or its
+     * opening track when it has no cue (already playing, so nothing changes).
+     */
+    playScoreCue(): void;
     restoreTheme(): void;
     restoreCamera(): void;
 }
@@ -236,7 +240,7 @@ export async function playRascalHeist(ctx: Act2SquareContext): Promise<RascalCha
     const say = linesFor(ctx);
     const L = ACT2_SQUARE_LINES.heist;
     const light = lightScene(ctx.scene, 'night', { rain: true, reducedMotion: ctx.reducedMotion() });
-    ctx.playNightTheme();
+    ctx.playScoreCue();
     const gate = ctx.waypoint('gate', 0, 24);
     const from = { x: ctx.playerSprite.x - 200, y: ctx.playerSprite.y + 30 };
     const actors: (StageActor | null)[] = [];

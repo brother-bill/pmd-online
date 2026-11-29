@@ -243,11 +243,12 @@ describe('AmbienceService', () => {
         expect(played).toHaveLength(2);
     });
 
-    it('today both generated loops are shipped, each under the owner\'s ambience track of its kind as the place\'s music', () => {
-        expect(AMBIENCE_TRACKS.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake']);
+    it('today two generated loops are shipped and the summit\'s wind is wanted, each under the owner\'s ambience track of its kind as the place\'s music', () => {
+        expect(AMBIENCE_TRACKS.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake', 'summit-wind']);
         for (const track of AMBIENCE_TRACKS) {
             expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
-            expect(track.shipped, track.id).toBe(true);
+            // The summit's loop is not generated yet (R20): named, never fetched.
+            expect(track.shipped, track.id).toBe(track.id !== 'summit-wind');
             const music = track.music ? catalogTrack(track.music) : undefined;
             expect(music?.uses, track.id).toContain('ambience');
             expect(ambienceTracks(track.kind).map(t => t.id), track.id).toContain(track.music);

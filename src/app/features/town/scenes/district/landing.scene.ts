@@ -34,7 +34,6 @@ import { stageDirection } from '../../../../shared/lib/cutscene-stage/cutscene-s
 import { chatBubbleAnchor } from '../../../multiplayer/lib/chat/bubble-anchor';
 import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
-import { STORY_BGM } from '../../../../shared/config/music-registry';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../ui/dialog/trade-post-dialog/trade-post-dialog.component';
@@ -307,8 +306,10 @@ export class LandingScene extends DistrictScene {
             // sea's own track (`AMBIENCE_BGM.landingSea`) taking over from
             // the harbor theme with it.
             if (seaSound) this.placeSound.play('landing-sea');
-            await this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
-                play({ ...this.act2LandingContext(script), playNightTheme: undefined, restoreTheme: undefined }),
+            await this.playingBeat(due.beat.id, () =>
+                this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                    play({ ...this.act2LandingContext(script), playScoreCue: undefined, restoreTheme: undefined }),
+                ),
             );
             await this.recordStoryBeat(due, due.beat.id);
         } catch (error) {
@@ -322,11 +323,13 @@ export class LandingScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            await this.runStoryScene(
-                script,
-                [...ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => playSaltlightEpilogue(this.act2LandingContext(script)),
-                SALTLIGHT_EPILOGUE_ANIMATIONS,
+            await this.playingBeat(due.beat.id, () =>
+                this.runStoryScene(
+                    script,
+                    [...ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () => playSaltlightEpilogue(this.act2LandingContext(script)),
+                    SALTLIGHT_EPILOGUE_ANIMATIONS,
+                ),
             );
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
@@ -345,11 +348,13 @@ export class LandingScene extends DistrictScene {
             if (!script || !this.scene.isActive()) return;
             const memory = await this.act4FestivalMemory();
             if (!this.scene.isActive()) return;
-            await this.runStoryScene(
-                script,
-                [...ACT4_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => playAct4Festival(this.act2LandingContext(script), memory),
-                act4FestivalAnimations(script, memory),
+            await this.playingBeat(due.beat.id, () =>
+                this.runStoryScene(
+                    script,
+                    [...ACT4_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () => playAct4Festival(this.act2LandingContext(script), memory),
+                    act4FestivalAnimations(script, memory),
+                ),
             );
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
@@ -432,7 +437,7 @@ export class LandingScene extends DistrictScene {
             playerSprite: this.player.sprite,
             reducedMotion: () => this.effectiveReducedMotion(),
             restoreCamera: () => this.restoreCameraFollow(),
-            playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500, crossfadeMs: 900 }),
+            playScoreCue: () => this.playScoreCue(),
             // Back to the place's sound: the sea's track once it is heard, not the harbor theme under it.
             restoreTheme: () => this.musicService.crossfadeTo(this.placeSound.placeMusic() ?? this.descriptor.bgm, 1200),
             fadeOut: ms => this.fadeOut(ms),
@@ -480,11 +485,13 @@ export class LandingScene extends DistrictScene {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
             const celebiMet = await this.storyState.hasBeat('act2.celebi');
-            const answer = await this.runStoryScene(
-                script,
-                [...ACT2_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => playLanternFestival(this.act2LandingContext(script), { celebiMet }),
-                act2FestivalAnimations(script, { celebiMet }),
+            const answer = await this.playingBeat(due.beat.id, () =>
+                this.runStoryScene(
+                    script,
+                    [...ACT2_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () => playLanternFestival(this.act2LandingContext(script), { celebiMet }),
+                    act2FestivalAnimations(script, { celebiMet }),
+                ),
             );
             if (!this.scene.isActive()) return;
             if (answer) await this.storyState.setChoice(BLANK_LANTERN_CHOICE.id, answer);
@@ -713,7 +720,7 @@ export class LandingScene extends DistrictScene {
                 (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
             if (!script || !this.scene.isActive()) return;
 
-            await this.runStoryScene(
+            await this.playingBeat('square.pond', () => this.runStoryScene(
                 script,
                 POND_CUTSCENE_DEX_NOS,
                 () =>
@@ -731,7 +738,7 @@ export class LandingScene extends DistrictScene {
                         healPond: ms => this.healPond(ms),
                     }),
                 pondCutsceneAnimations(),
-            );
+            ));
             await this.recordStoryBeat(due, 'square.pond');
             this.pondUnlocked = true;
             this.refreshStationTints();
@@ -815,7 +822,7 @@ export class LandingScene extends DistrictScene {
             const script =
                 (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
             if (!script || !this.scene.isActive()) return false;
-            const played = await this.runStoryScene(script, [...POST_INTRO_DEX_NOS], () =>
+            const played = await this.playingBeat('square.post-intro', () => this.runStoryScene(script, [...POST_INTRO_DEX_NOS], () =>
                 playPostIntro({
                     director: this.sceneDirector!,
                     script,
@@ -828,7 +835,7 @@ export class LandingScene extends DistrictScene {
                     playSfx: key => void this.battleSfx.play(key),
                     restoreCamera: () => this.restoreCameraFollow(),
                 }),
-            );
+            ));
             return played === true;
         } catch (error) {
             this.crashReports.reportRejection('landing/post-intro')(error);

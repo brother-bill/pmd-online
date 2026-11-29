@@ -48,6 +48,12 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *   fresh water by a wooden pier, small ripples against the posts, a reed
  *   rustle, very quiet and close.
  *
+ * WANTED (not generated yet, so its row says `shipped: false`):
+ *
+ * - **The wind on the summit** (`sound/ambience/summit-wind.mp3`): a gray
+ *   blizzard high on a mountain, a steady roar with gusts rising and
+ *   falling, snow hissing past, no voices, no music.
+ *
  * A new loop: upload it, add its row with `shipped: true`, and run
  * `pnpm run audit:asset-refs -- --base https://assets.tahatime.com --write`,
  * which records each key once it answers 200.
@@ -66,7 +72,7 @@ export interface AmbienceTrack {
     readonly music?: string;
 }
 
-export type AmbienceId = 'landing-sea' | 'pond-lake';
+export type AmbienceId = 'landing-sea' | 'pond-lake' | 'summit-wind';
 
 export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
     {
@@ -84,6 +90,19 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         shipped: true,
         level: 0.2,
         music: AMBIENCE_BGM.pondLake,
+    },
+    {
+        // A3-7e, the Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no
+        // music; wind only, ducked under the dialogue"). Claimed for the
+        // scene by the story score (`story-score.config.ts`), not by a map.
+        // No loop is generated yet, so the owner's windy ambience track is
+        // the whole bed until one is uploaded and this row says shipped.
+        id: 'summit-wind',
+        kind: 'wind',
+        file: 'sound/ambience/summit-wind.mp3',
+        shipped: false,
+        level: 0.3,
+        music: AMBIENCE_BGM.summitWind,
     },
 ];
 

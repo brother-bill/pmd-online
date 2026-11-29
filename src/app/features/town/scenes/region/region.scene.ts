@@ -129,10 +129,13 @@ export abstract class RegionScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !alive()) return false;
-            told = (await this.runStoryScene(
-                script,
-                [...telling.dexNos, script.cast.hero.dexNo, script.cast.partner.dexNo],
-                () => telling.play(this.regionStoryContext(script)),
+            // Scored as its beat (`story-score.config.ts`).
+            told = (await this.playingBeat(handOff.story.beat, () =>
+                this.runStoryScene(
+                    script,
+                    [...telling.dexNos, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    () => telling.play(this.regionStoryContext(script)),
+                ),
             )) === true;
             if (!told || !alive()) return false;
             await this.storyDirector.playedBeat(handOff.story.beat, alive);

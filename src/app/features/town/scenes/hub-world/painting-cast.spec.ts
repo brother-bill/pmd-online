@@ -179,7 +179,7 @@ function harness(backdrop: StoryBackdrop, opts: { still?: boolean; painting?: bo
         playerSprite: { x: 500, y: 500 },
         reducedMotion: () => still,
         setPlayerVisible: vi.fn(),
-        playNightTheme: vi.fn(),
+        playScoreCue: vi.fn(),
         playMusic: vi.fn(),
         playSfx: vi.fn(),
         restoreTheme: vi.fn(),

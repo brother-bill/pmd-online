@@ -85,31 +85,6 @@ const FIXED_CHOICE_ALLOWLIST: Readonly<Record<string, { readonly scenes: number;
 };
 
 /**
- * Favorites no scene plays yet, as of 2026-11-28 (the jukebox carries them
- * all, which is not a scene). The story-score ticket (#5120) consumes this
- * list; it ONLY SHRINKS, and a favorite that gets a scene must leave it.
- */
-const FAVORITES_WITHOUT_A_SCENE: readonly string[] = [
-    'rescue_team_dx/1-24-friend-area-swamp',
-    'rescue_team_dx/1-30-danger-there-s-trouble',
-    'rescue_team_dx/1-34-great-canyon',
-    'rescue_team_dx/1-37-run-away-fugitives',
-    'rescue_team_dx/1-41-mt-blaze',
-    'rescue_team_dx/1-47-mt-freeze',
-    'rescue_team_dx/1-51-world-calamity',
-    'rescue_team_dx/1-53-sky-tower',
-    'rescue_team_dx/1-71-stormy-sea',
-    'rescue_team_dx/1-72-buried-relic',
-    'explorers_of_sky/1-20-time-gear-remix',
-    'explorers_of_sky/1-62-through-the-sea-of-time',
-    'explorers_of_sky/1-87-blizzard-island-rescue-team-medley',
-    'explorers_of_sky/1-95-palkia-s-onslaught',
-    'explorers_of_sky/1-116-spring-cave',
-    'blue_rescue_team/1-28-mt-thunder',
-    'blue_rescue_team/1-30-great-canyon',
-];
-
-/**
  * Tracks the game plays that the owner did not describe and that have no
  * described twin to borrow uses from. They keep playing where they play
  * (the café's radio); the picker never offers them until the owner tags
@@ -126,6 +101,16 @@ const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM_OVERRIDES']);
 /** Story-score tables one slot of which many scenes share, counted once per scene file that names the slot. */
 const SHARED_SCORE_TABLES: Readonly<Record<string, string>> = {
     BOSS_CUTSCENE_BGM: 'src/app/features/dungeon/scenes',
+};
+
+/**
+ * Tables whose slots are named row by row in one score file, counted once
+ * per row that names the slot: the story score (R20), where one row is one
+ * story point (`story-score.config.ts`, read as text: a shared spec may not
+ * import a feature).
+ */
+const SCORE_ROW_TABLES: Readonly<Record<string, string>> = {
+    STORY_SCORE_BGM: 'src/app/features/story/config/story-score.config.ts',
 };
 
 function sourceFiles(dir: string): string[] {
@@ -152,6 +137,13 @@ function fixedChoices(): Map<string, string[]> {
             add(value, name);
         } else if (Array.isArray(value)) {
             expect(name, 'an array export is a jukebox list; a scene table is an object').toMatch(/^RESTAURANT_/);
+        } else if (name in SCORE_ROW_TABLES) {
+            const text = readFileSync(join(process.cwd(), SCORE_ROW_TABLES[name]), 'utf-8');
+            for (const [key, track] of Object.entries(value as Record<string, string>)) {
+                const rows = text.match(new RegExp(`\\b${name}\\.${key}\\b`, 'g'))?.length ?? 0;
+                expect(rows, `${name}.${key} is in no story-score row: drop it`).toBeGreaterThan(0);
+                for (let row = 1; row <= rows; row++) add(track, `${name}.${key} row ${row}`);
+            }
         } else {
             const dir = SHARED_SCORE_TABLES[name];
             const files = dir ? sourceFiles(join(process.cwd(), dir)).map(path => [path, readFileSync(path, 'utf-8')]) : [];
@@ -306,11 +298,11 @@ describe('enforced variety (owner 2026-11-28)', () => {
         }
     });
 
-    it('every favorite has a scene, but the ones #5120 is to place, a list that only shrinks', () => {
+    it('every favorite has a scene (the story score placed the last seventeen, R20)', () => {
         const unplaced = favoriteTracks()
             .map(track => track.id)
             .filter(id => !scenes.has(id));
-        expect(unplaced.sort()).toEqual([...FAVORITES_WITHOUT_A_SCENE].sort());
+        expect(unplaced).toEqual([]);
     });
 
     it('every library track a scene plays is in the catalog, and none is retired', () => {
