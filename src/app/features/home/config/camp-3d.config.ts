@@ -1049,7 +1049,9 @@ export const CAMP_3D = {
      * sparkle player, `particle-sheet-player.ts` with the flipbook under
      * it, becoming `Camp3dGardenMarks`' dynamic import on the first wet
      * bed, `particleSheetPath` moving to `particle-sheet-path.ts` so the
-     * camp carries no flipbook at all);
+     * camp carries no flipbook at all; 177,935 B after merging `main`'s
+     * rain and Keeper-floor companions, #2042 and #2043, the same day,
+     * 1,265 B to spare);
      * 176,037 B (2026-11-25, the headroom ticket: 2,945 B under
      * `main`'s 178,982 B by the spec's own measure, 3,163 B under this
      * ceiling. The hover outline's hull and ring, `ObjectOutline`, about
