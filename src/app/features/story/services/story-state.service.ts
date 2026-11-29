@@ -395,6 +395,28 @@ export class StoryStateService {
         };
     }
 
+    /**
+     * The same cast `cast()` resolves, read only: an anchor this save has not
+     * stamped yet is chosen the way `cast()` would choose it, and NOT
+     * written. For a reader that must never touch the save (the scene
+     * ledger's replay, R86). Null when `cast()` would be.
+     */
+    async peekCast(): Promise<StoryCast | null> {
+        const [profile, roster] = await Promise.all([this.save.getProfile(), this.save.getRoster()]);
+        if (roster.length === 0) return null;
+        const byAge = [...roster].sort((a, b) => (a.recruitedAt ?? '').localeCompare(b.recruitedAt ?? ''));
+        const hero = roster.find(r => r.id === profile.heroRosterId) ?? byAge[0];
+        const partner =
+            roster.find(r => r.id === profile.partnerRosterId) ??
+            byAge.find(r => r.id !== hero.id && PARTNER_CANDIDATES.includes(r.species)) ??
+            byAge.find(r => r.id !== hero.id);
+        if (!partner) return null;
+        return {
+            original: { hero: this.member(hero), partner: this.member(partner) },
+            current: this.currentPair(roster, hero, partner),
+        };
+    }
+
     /** Species display name through i18n (doc 13 §14 rule 5), species fallback. */
     speciesName(species: string): string {
         const key = `species.${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
