@@ -2,12 +2,19 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import {
     checkSite,
     duplicateProblems,
+    entryLinkProblems,
+    htmlLinks,
     isSpaNavigation,
     jsonLdProblems,
+    parseHtml,
     pathProblem,
+    textLinks,
+    releaseHtml,
     textProblems,
     writtenProblems,
     type LinkResolver,
@@ -16,7 +23,7 @@ import {
 import { raw } from './html.ts';
 import { createSiteContext, renderPage } from './layout.ts';
 import type { SitePage } from './page.ts';
-import { FOOTER_NOTICE } from './site.ts';
+import { FOOTER_NOTICE, isStaticSitePath } from './site.ts';
 import { renderSitemap, sitemapUrls } from './sitemap.ts';
 import { FIXTURE_NAVIGATION_URLS, FIXTURE_SPA, fixtureBuild, fixturePage } from './spec-fixtures.ts';
 
@@ -30,12 +37,15 @@ interface SiteOptions {
     ngsw?: boolean;
     sources?: SiteCheckInput['pages'];
     written?: string[];
+    /** The app's own files to put in the build, by output path (`/index.html`, `/llms.txt`). */
+    entry?: Record<string, string>;
 }
 
 /** Writes pages into a fixture build the way build.ts does, and checks it. */
 function check(pages: SitePage[], options: SiteOptions = {}): { problems: string[]; logs: string[] } {
     const outDir = fixtureBuild({ ngsw: options.ngsw ?? true });
     dirs.push(outDir);
+    for (const [file, text] of Object.entries(options.entry ?? {})) writeFileSync(join(outDir, file), text);
     const site = createSiteContext(pages, FIXTURE_SPA);
     const stylesheet = '/static/site.abc.css';
     mkdirSync(join(outDir, 'static'));
@@ -57,6 +67,7 @@ function check(pages: SitePage[], options: SiteOptions = {}): { problems: string
         written: options.written ?? written,
         spaTargets: FIXTURE_SPA,
         footerNotice: FOOTER_NOTICE,
+        isStaticPath: isStaticSitePath,
         log: line => logs.push(line),
     });
     return { problems, logs };
@@ -244,9 +255,113 @@ test('the check reads the files, not the renderer: a page with no file fails', (
     has(problems, /\/wiki\/unwritten\/: no file at \/wiki\/unwritten\/index.html/);
 });
 
+test("the static prefixes are the app's: the sections and their pages, and every page under /wiki/ but the reader", () => {
+    for (const path of ['/about', '/about/', '/guide/x/', '/es/', '/ja/wiki/', '/wiki/contents/', '/wiki/x']) {
+        assert.equal(isStaticSitePath(path), true, path);
+    }
+    for (const path of ['/', '/wiki', '/wiki/', '/status.html', '/favicon.ico', '/aboutx/', '/play/']) {
+        assert.equal(isStaticSitePath(path), false, path);
+    }
+});
+
+test('textLinks finds Markdown link targets and bare URLs, without the punctuation after them', () => {
+    const text = [
+        '# Site',
+        '',
+        '> Play at https://pmd-online.com/. Or https://pmd-online.com/guide/, then (https://pmd-online.com/about/).',
+        '',
+        '- [Contents](https://pmd-online.com/wiki/contents/): every page.',
+        '- [Relative](/wiki/items/#food "Food")',
+        '- [Angled](<https://pmd-online.com/wiki/pokemon/>)',
+    ].join('\n');
+    assert.deepEqual(textLinks(text), [
+        'https://pmd-online.com/wiki/contents/',
+        '/wiki/items/#food',
+        'https://pmd-online.com/wiki/pokemon/',
+        'https://pmd-online.com/',
+        'https://pmd-online.com/guide/',
+        'https://pmd-online.com/about/',
+    ]);
+});
+
+test('htmlLinks reads every a, area and link href as written', () => {
+    const doc = parseHtml('<head><link rel="icon" href="favicon.ico"></head><body><a href="/about/">a</a><a>none</a><map><area href="/guide/"></map></body>');
+    assert.deepEqual(htmlLinks(doc), ['favicon.ico', '/about/', '/guide/']);
+});
+
+test('entryLinkProblems: a link under a static prefix is a generated page, exactly, with its fragment', () => {
+    const pageIds = new Map([['/about/', new Set(['faq'])], ['/wiki/contents/', new Set<string>()]]);
+    const options = { origin: ORIGIN, isStaticPath: isStaticSitePath, pageIds };
+    const fine = ['/about/', 'about/#faq', `${ORIGIN}/wiki/contents/`, '/', '/wiki', '/wiki/#items', '/status.html', 'favicon.ico', 'https://example.org/about/x/', 'mailto:a@b.c'];
+    assert.deepEqual(entryLinkProblems('/index.html', fine, options), []);
+    assert.deepEqual(entryLinkProblems('/llms.txt', ['/about', '/guide/', `${ORIGIN}/wiki/gone/`, '/about/#nope'], options), [
+        '/llms.txt: link "/about" points under a static prefix, but /about is not a generated page',
+        '/llms.txt: link "/guide/" points under a static prefix, but /guide/ is not a generated page',
+        `/llms.txt: link "${ORIGIN}/wiki/gone/" points under a static prefix, but /wiki/gone/ is not a generated page`,
+        '/llms.txt: link "/about/#nope": no id "nope" on /about/',
+    ]);
+});
+
+test("the built index.html's and llms.txt's links into the static prefixes must resolve; a missing one is skipped and says so", () => {
+    const about = fixturePage({ path: '/about/', body: raw('<p id="faq">Questions.</p>') });
+    const index = (links: string) =>
+        `<!DOCTYPE html><html lang="en"><head><base href="/"><link rel="icon" href="favicon.ico"></head><body><app-root><main>${links}</main></app-root></body></html>`;
+    const passing = check([about], {
+        entry: {
+            '/index.html': index('<a href="/about/">about</a> <a href="/about/#faq">faq</a> <a href="/wiki#items">reader</a> <a href="/status.html">status</a>'),
+            '/llms.txt': `# Site\n\n- [About](${ORIGIN}/about/): about.\n- Play: ${ORIGIN}/\n`,
+        },
+    });
+    assert.deepEqual(passing.problems, []);
+
+    const failing = check([about], {
+        entry: {
+            '/index.html': index('<a href="/guide/">guide</a> <a href="/about">about</a>'),
+            '/llms.txt': `# Site\n\n- [Contents](${ORIGIN}/wiki/contents/): every page.\n- See ${ORIGIN}/about/#gone.\n`,
+        },
+    }).problems;
+    assert.deepEqual(failing, [
+        '/index.html: link "/guide/" points under a static prefix, but /guide/ is not a generated page',
+        '/index.html: link "/about" points under a static prefix, but /about is not a generated page',
+        `/llms.txt: link "${ORIGIN}/wiki/contents/" points under a static prefix, but /wiki/contents/ is not a generated page`,
+        `/llms.txt: link "${ORIGIN}/about/#gone": no id "gone" on /about/`,
+    ]);
+
+    const skipped = check([about], { entry: { '/index.html': index('<a href="/guide/">guide</a>') } });
+    has(skipped.problems, /\/index.html: link "\/guide\/"/);
+    assert.ok(skipped.logs.some(line => /no \/llms.txt in .*: skipped its links into the static pages/.test(line)), skipped.logs.join('\n'));
+});
+
 test('check.ts imports nothing from the game (it is meant to move to libs/kit)', () => {
     const source = readFileSync(join(import.meta.dirname, 'check.ts'), 'utf8');
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map(match => match[1]);
     assert.deepEqual(imports.filter(spec => !spec.startsWith('node:')), []);
     assert.ok(!/require\('(?!jsdom)/.test(source));
+});
+
+test('a page parsed and released is not kept by the shared jsdom window', () => {
+    // jsdom 27.4 kept every page reachable from the parser's window: its
+    // selector engine's listeners held each page's query results, and the
+    // `window.<id>` table held every element with an id. ~1 MB a page ran the
+    // generator out of Node's default heap at ~1,100 pages. 300 such pages
+    // would grow the heap by ~300 MB; released, they grow it by a few.
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    const rows = Array.from({ length: 400 }, (_, i) => `<tr id="r${i}"><th scope="row">${i}</th><td><a href="/x/#r${i}">x</a></td></tr>`).join('');
+    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table></main></body></html>`;
+    const read = () => {
+        const doc = parseHtml(page);
+        doc.querySelectorAll('*');
+        doc.querySelector('meta[name="description"]')?.getAttribute('content');
+        assert.ok(doc.querySelector('main')?.textContent);
+        releaseHtml(doc);
+        assert.equal(doc.documentElement, null, 'the document is empty after');
+    };
+    read();
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 300; i++) read();
+    gc();
+    const grown = (process.memoryUsage().heapUsed - before) / 2 ** 20;
+    assert.ok(grown < 40, `the heap grew ${grown.toFixed(1)} MiB over 300 pages`);
 });

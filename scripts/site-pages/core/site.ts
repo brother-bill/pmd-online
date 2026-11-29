@@ -4,6 +4,8 @@
  */
 import { fileURLToPath, URL } from 'node:url';
 
+import { isStaticPagePath } from '../../../src/app/shell/static-page-handoff/static-page-paths.ts';
+
 /** The site's origin: canonical URLs, `og:url`, the sitemap. No trailing slash. */
 export const SITE_ORIGIN = 'https://pmd-online.com';
 
@@ -49,4 +51,15 @@ export const SITEMAP_SEED = fileURLToPath(new URL('../../../public/sitemap.xml',
 export async function spaLinkTargets(): Promise<Record<string, readonly string[]>> {
     const { WIKI_SECTIONS } = await import('../../../src/app/features/wiki/wiki.content.ts');
     return { '/': [], '/wiki': WIKI_SECTIONS.map(section => section.id) };
+}
+
+/**
+ * True for a pathname the static pages own: one of the static sections
+ * (`/about`, `/guide`, `/es`, `/ja` and below) or a page under `/wiki/`, but
+ * not `/wiki` itself, the game's reader. The app's own rule
+ * (`static-page-paths.ts`), the one the service worker and the router follow,
+ * so the check asks about exactly the paths the game hands to these pages.
+ */
+export function isStaticSitePath(pathname: string): boolean {
+    return isStaticPagePath(pathname.split('/'));
 }

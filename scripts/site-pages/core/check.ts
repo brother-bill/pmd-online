@@ -19,7 +19,10 @@
  * sitemap and every sitemap URL real, no path emitted twice, nothing written
  * over the game's own files (index.html, ngsw.json, a script, anything in
  * ngsw.json's hashTable), and no page the service worker would answer with
- * the game (the BUILT ngsw.json's `navigationUrls`).
+ * the game (the BUILT ngsw.json's `navigationUrls`). And the way in from
+ * the app's own files: every link in the built `index.html` and `llms.txt`
+ * whose path the static pages own (the caller's `isStaticPath`) is a
+ * generated page, with the id its fragment names.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -67,24 +70,56 @@ export interface SiteCheckInput {
     spaTargets: Readonly<Record<string, readonly string[]>>;
     /** The text every page's `<footer>` must carry. */
     footerNotice: string;
+    /**
+     * True for a pathname under one of the site's static prefixes (`/about/x/`,
+     * `/wiki/x/`). A link from an {@link ENTRY_FILES} file to such a path must
+     * be a generated page.
+     */
+    isStaticPath: (pathname: string) => boolean;
     /** Where an informational line goes (the skipped service-worker rule). */
     log?: (line: string) => void;
 }
 
 /** The slice of jsdom this file uses (jsdom ships no types; `@types/jsdom` is not installed). */
 interface JsdomModule {
-    JSDOM: new (html?: string) => { window: { DOMParser: typeof DOMParser } };
+    JSDOM: new (html?: string) => { window: { DOMParser: typeof DOMParser; addEventListener: unknown } };
 }
 
 let parser: DOMParser | null = null;
 
-/** Parses HTML the way a browser does, scripts off. One jsdom window serves every page. */
+/**
+ * Parses HTML the way a browser does, scripts off. One jsdom window serves
+ * every page, so a page must not stay reachable from it once read: see
+ * `releaseHtml`.
+ *
+ * jsdom (27.4) gives every document a selector engine
+ * (`@asamuzakjp/dom-selector`) whose `Finder` adds focus, key and mouse
+ * listeners to the window and never removes them, and the engine keeps the
+ * results of its queries (`querySelectorAll('*')` is every element). So
+ * every page the window ever parsed stayed in memory, about a megabyte each,
+ * and the check ran out of Node's default heap at ~1,100 pages. This window
+ * only parses and never dispatches an event, so its `addEventListener` is a
+ * no-op and no listener ever holds a page.
+ */
 export function parseHtml(text: string): Document {
     if (!parser) {
         const { JSDOM } = createRequire(import.meta.url)('jsdom') as JsdomModule;
-        parser = new new JSDOM('').window.DOMParser();
+        const { window } = new JSDOM('');
+        window.addEventListener = () => undefined;
+        parser = new window.DOMParser();
     }
     return parser.parseFromString(text, 'text/html');
+}
+
+/**
+ * Lets a parsed page go once it is read; the document is empty after. jsdom
+ * files every element with an `id` or `name` under the parser's window
+ * (`window-properties.js`, the `window.<id>` lookup) for as long as the
+ * element is in its document, so a page merely dropped stays reachable.
+ * Detaching the root unfiles them.
+ */
+export function releaseHtml(doc: Document): void {
+    doc.documentElement?.remove();
 }
 
 const clean = (text: string | null | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -140,6 +175,62 @@ export function textProblems(entries: readonly { path: string; title: string; de
             if (first !== undefined) problems.push(`${entry.path}: ${field} is the same as ${first}'s: "${value}"`);
             else seen[field].set(value, entry.path);
         }
+    }
+    return problems;
+}
+
+/** The app's own files, in the output, that link into the static pages: the root page and the file for AI assistants. */
+export const ENTRY_FILES = Object.freeze(['/index.html', '/llms.txt']);
+
+/** The `href`s of a parsed page's links (`<a>`, `<area>`, `<link>`), as written. */
+export function htmlLinks(doc: Document): string[] {
+    return [...doc.querySelectorAll('a[href], area[href], link[href]')].map(element => element.getAttribute('href')!);
+}
+
+/**
+ * The URLs in a Markdown text such as `llms.txt`, as written: every link
+ * target (`[label](url)`, relative ones included), then every bare absolute
+ * URL outside them, less the punctuation that ends a sentence after it.
+ */
+export function textLinks(text: string): string[] {
+    const links: string[] = [];
+    const rest = text.replace(/\]\(\s*<?([^()\s<>]+)>?(?:\s+"[^"]*")?\s*\)/g, (_match, target: string) => {
+        links.push(target);
+        return '] ';
+    });
+    for (const match of rest.matchAll(/\bhttps?:\/\/[^\s<>()[\]"'`]+/g)) links.push(match[0].replace(/[.,;:!?*_]+$/, ''));
+    return links;
+}
+
+/**
+ * Problems with one entry file's links: each that points under a static
+ * prefix on `origin` must be a page in `pageIds` (exactly: `/about` is not
+ * `/about/`), and its fragment one of that page's ids. Relative links resolve
+ * against the root, where both entry files are served.
+ */
+export function entryLinkProblems(
+    file: string,
+    links: readonly string[],
+    options: { origin: string; isStaticPath: (pathname: string) => boolean; pageIds: ReadonlyMap<string, ReadonlySet<string>> },
+): string[] {
+    const problems: string[] = [];
+    for (const raw of links) {
+        let url: URL;
+        try {
+            url = new URL(raw, `${options.origin}/`);
+        } catch {
+            continue;
+        }
+        if (url.origin !== options.origin) continue;
+        const pathname = decodeURIComponent(url.pathname);
+        if (!options.isStaticPath(pathname)) continue;
+        const ids = options.pageIds.get(pathname);
+        if (!ids) {
+            problems.push(`${file}: link "${raw}" points under a static prefix, but ${pathname} is not a generated page`);
+            continue;
+        }
+        const fragment = url.hash ? decodeURIComponent(url.hash.slice(1)) : null;
+        if (fragment !== null && !ids.has(fragment)) problems.push(`${file}: link "${raw}": no id "${fragment}" on ${pathname}`);
     }
     return problems;
 }
@@ -366,7 +457,10 @@ function isFile(file: string): boolean {
 
 /** The ids of an HTML file, for a fragment that points into it. */
 function idsOf(text: string): Set<string> {
-    return new Set([...parseHtml(text).querySelectorAll('[id]')].map(element => element.getAttribute('id')!));
+    const doc = parseHtml(text);
+    const ids = new Set([...doc.querySelectorAll('[id]')].map(element => element.getAttribute('id')!));
+    releaseHtml(doc);
+    return ids;
 }
 
 /** The whole check. Returns one message per broken rule; an empty list is a pass. */
@@ -399,8 +493,12 @@ export function checkSite(input: SiteCheckInput): string[] {
         }
     }
 
-    // Read every page once; a fragment into another page asks for its ids.
-    const docs = new Map<string, Document>();
+    // Two passes, one parsed page alive at a time (`releaseHtml`): first every
+    // page's ids (a fragment into another page asks for them), then each
+    // page's rules. Holding all ~1,100 Documents at once ran the generator out
+    // of Node's default heap once the species pages carried their learnsets,
+    // and `pnpm run build` gives its 4 GiB only to ng build.
+    const pageFiles = new Map<string, string>();
     const pageIds = new Map<string, Set<string>>();
     for (const path of paths) {
         const file = join(outDir, path, 'index.html');
@@ -408,9 +506,8 @@ export function checkSite(input: SiteCheckInput): string[] {
             problems.push(`${path}: no file at ${path}index.html`);
             continue;
         }
-        const doc = parseHtml(readFileSync(file, 'utf8'));
-        docs.set(path, doc);
-        pageIds.set(path, new Set([...doc.querySelectorAll('[id]')].map(element => element.getAttribute('id')!)));
+        pageFiles.set(path, file);
+        pageIds.set(path, idsOf(readFileSync(file, 'utf8')));
     }
     const fileIds = new Map<string, Set<string>>();
     const resolver: LinkResolver = {
@@ -437,7 +534,8 @@ export function checkSite(input: SiteCheckInput): string[] {
     };
 
     const texts: { path: string; title: string; description: string }[] = [];
-    for (const [path, doc] of docs) {
+    for (const [path, file] of pageFiles) {
+        const doc = parseHtml(readFileSync(file, 'utf8'));
         const pageUrl = origin + path;
         texts.push({
             path,
@@ -445,9 +543,20 @@ export function checkSite(input: SiteCheckInput): string[] {
             description: clean(doc.querySelector('meta[name="description"]')?.getAttribute('content')),
         });
         problems.push(...pageProblems(doc, { pageUrl, origin, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
+        releaseHtml(doc);
     }
     problems.push(...textProblems(texts));
     problems.push(...sitemapProblems(outDir, origin, paths, resolver));
+    for (const file of ENTRY_FILES) {
+        const onDisk = join(outDir, file);
+        if (!isFile(onDisk)) {
+            log(`[site-pages] no ${file} in ${outDir}: skipped its links into the static pages`);
+            continue;
+        }
+        const text = readFileSync(onDisk, 'utf8');
+        const links = /\.html?$/.test(file) ? htmlLinks(parseHtml(text)) : textLinks(text);
+        problems.push(...entryLinkProblems(file, links, { origin, isStaticPath: input.isStaticPath, pageIds }));
+    }
     return problems;
 }
 

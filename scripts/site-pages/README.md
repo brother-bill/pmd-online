@@ -88,8 +88,12 @@ ld+json, or an `on*=` handler; an `<img>` without alt, width and height; a
 `<th>` without scope; a repeated id; a missing footer notice; a page missing
 from the sitemap or a sitemap URL that does not exist; two modules emitting
 one path; the generator writing `index.html`, `ngsw.json`, a script or a
-file in `ngsw.json`'s hashTable; and a page path the built service worker
-would answer with the game.
+file in `ngsw.json`'s hashTable; a page path the built service worker
+would answer with the game; and a link in the built `index.html` or
+`llms.txt` (the app's own files, #5122) whose path is under a static prefix
+(`static-page-paths.ts`: `/about`, `/guide`, `/es`, `/ja`, and `/wiki/<page>/`
+but not the reader at `/wiki`) that is not a generated page, exactly, or names
+a fragment the page lacks. `/about` is not `/about/`: link the page itself.
 
 ## The look
 
