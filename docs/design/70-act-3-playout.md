@@ -1316,9 +1316,11 @@ Still owed (everything below is staged on the square or over a painting):
 - **The summit** (A3-7d, A3-7e): both scenes draw `SUMMIT_BACKDROP`
   (`summit-staging.ts`) with Alakazam and Tyranitar on its snow. Until
   2026-11-29 that was the `sky-of-wells` painting, wells hanging in gray
-  cloud with no ground, which the owner read as "floating buildings"; the
-  Observatory's snowfield stands in now, until the summit painting its
-  `SUMMIT_ART_BRIEF` describes is made. A3-7e plays on the next square entry
+  cloud with no ground, which the owner read as "floating buildings". The
+  summit has its own painting since then, `vast-ice-summit` (the owner's
+  pick: a snow ledge over a sea of cloud, rocks at both sides), and until
+  the owner uploads it to the CDN the Observatory's snowfield stands in
+  under the same marks (`STORY_BACKDROP_STAND_INS`). A3-7e plays on the next square entry
   in a drawn blizzard (`summit-blizzard.ts`). "Silenced mid-sentence" (item
   14) is approximated: Alakazam's unfinished line ("…how I feel about") is
   shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
