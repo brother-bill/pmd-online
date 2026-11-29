@@ -2238,6 +2238,11 @@
                         },
                         "hall": "And THERE is the guild! The tree-hut. It is bigger inside than it looks. Most things are, with enough lamps.",
                         "partner": "That's it? That's the guild? …That's the GUILD!"
+                    },
+                    "news": {
+                        "1": "Ampharos! Team Alakazam was just here, in the square! They said Tiny Woods had gone silent before we cleared it, and that silence like that spreads.",
+                        "2": "Team Alakazam?! In OUR square?! …Apologies. If Alakazam came this far out to listen to a forest, that forest was worth listening to.",
+                        "3": "A forest gone quiet, and you two brought its song back. That is lamp work, whatever the forms say. The guild's books are open to you."
                     }
                 }
             },
@@ -11868,6 +11873,11 @@
                     },
                     "outro": {
                         "1": "Better. Keep looking."
+                    },
+                    "called": {
+                        "1": "So. You found who called you. I can tell. You no longer look like a question.",
+                        "2": "It was {{partner}}. A wish, at the old well in our square.",
+                        "3": "The small one. I thought it might be. I said I would like to hear it. …I did."
                     }
                 }
             },
@@ -11938,6 +11948,9 @@
                     "after": {
                         "1": "Far below, over the sea, silver wings answer. Lugia. Two Keepers who have not spoken in a lifetime, and neither says anything.",
                         "2": "{{partner}} is quiet the whole walk down."
+                    },
+                    "suicune": {
+                        "1": "Suicune asked us to find you. It said to tell you all three of them kept their places. They never stopped."
                     }
                 },
                 "revisit": {
@@ -13047,6 +13060,9 @@
                     },
                     "outro": {
                         "1": "Still the right way up. Good. The door's still here. So am I."
+                    },
+                    "door-home": {
+                        "1": "Still the right way up. Good. The door's gone, by the way. Out the proper way: everybody remembered it at once. I'm still here. Somebody has to be."
                     }
                 },
                 "wild": {
@@ -13798,7 +13814,8 @@
                 },
                 "3b": "Lugia's? The sea's.\nYou heard it. You were standing\nright there when it sang.",
                 "6b": "And in Halfturn, the\nferry arrives before it\nhas even left. Hm.",
-                "9b": "I have not been there.\nNot once. I will need to go.\nEventually."
+                "9b": "I have not been there.\nNot once. I will need to go.\nEventually.",
+                "report": "Your report reached me.\nIn full sentences, as asked.\nWings, and weather. Good."
             },
             "corsola": {
                 "notice": "CORSOLA HAS STOPPED SELLING SHELLS. Corsola is GIVING them away. To SOMEONE. We asked who. Corsola smiled. It was a weird smile. Report back, guild. Signed, the twins (one of us)."
@@ -14168,7 +14185,8 @@
                     "1": "The Dungeon Gate has two new doors: Wyvern Hill and Far Amp Plains. Whichever the team takes first is the dragon they ask."
                 },
                 "1b": "That mountain is now\nforgetting itself. Its song,\nits Refrain: taken.",
-                "9b": "One says truth matters.\nOne says what you believe in\nmatters even more."
+                "9b": "One says truth matters.\nOne says what you believe in\nmatters even more.",
+                "report": "Your report from the\neast filled half the blank corner.\nA town, held. Hm. Good."
             },
             "charizard-goes": {
                 "1": "I'm not staying to watch.",
@@ -14477,7 +14495,7 @@
                         "8": "(no longer joking; every leaf on it still) …You did. Where did you learn it?",
                         "9": "I… don't know.",
                         "10": "We do. A harvest king sees what a meal remembers. It is the one gift that did not leave us with our name.",
-                        "11": "You came up out of a well with no memories. The lake ones told you why: crossing between worlds costs the memories that tie you to the old one. But a meal remembers what a head forgets. Your feet kept one thing."
+                        "11": "You came through a well, and woke on a beach with no memories. The lake ones told you why: crossing between worlds costs the memories that tie you to the old one. But a meal remembers what a head forgets. Your feet kept one thing."
                     },
                     "show": "Would you like to see where it came from? You may say no. It will hurt either way. Later, or now.",
                     "show-opt": {
@@ -15262,14 +15280,17 @@
                         "3": "A music box. A mountain's song. A spoon-shaped light. A little one's name. A front door with a blue step. Three friends, falling gently out of their chains and landing in a heap.",
                         "4": "…There you two are.",
                         "5": "A Chimecho, dropping to the floor, free. A town.",
-                        "6": "Everything the buyer ever took is going home. Evensong, and its tower. Nib's name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes."
+                        "6": "Everything the buyer ever took is going home. Evensong, and its tower. Nib's name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes.",
+                        "4b": "Ki-ki. Big one. I still know the bush by the river. You get told first. Always first.",
+                        "4c": "And I'm sorry about the sweets. I was the one who held them out. There. I said it myself. …You can look at me now."
                     },
                     "trio": {
                         "0": "At the edge of the light, three small shapes: the lake trio.",
                         "1": "Mm. Shelf four. Everything on it. One: it's yours. Two: it was always yours.",
                         "2": "Three. (a pause) …I remembered three. Three is: I'm sorry it hurts.",
                         "3": "Tee-hee… (not laughing; nervous for you) Go on. Hold the other end.",
-                        "4": "Hah. (says nothing else, and waits)"
+                        "4": "Hah. (says nothing else, and waits)",
+                        "2b": "And the other half of the poem, since you've earned it. The second spring is the one you drink from to remember. (tapping its tail) Mm. Drink slowly."
                     },
                     "remember": {
                         "1": "You remember. All of it. The kitchen. The cup. The little dance. Their name, which is yours to know.",
@@ -15394,7 +15415,8 @@
                 "close": {
                     "1": "The third place stays empty. Nobody moves into it.",
                     "2": "It is Charizard's. He left the team before the mountain, and it stays his."
-                }
+                },
+                "finish": "…Full sentences. Yes.\nThat is how I feel about\nthem. There. I finished."
             },
             "return": {
                 "open": {
@@ -15560,6 +15582,9 @@
                 "close": {
                     "1": "The bell never rings."
                 }
+            },
+            "road-home": {
+                "notice": "ESCORT NO LONGER WANTED: The old road past the Relic is back. I walked it home this morning, every step where I remembered it. Thank you, whoever brought it back. Signed, D."
             }
         },
         "region": {

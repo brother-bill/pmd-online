@@ -20,6 +20,8 @@ import {
     GUILD_TOUR_PAN_MS,
     SQUARE_TOUR_STOPS,
     askGuildTour,
+    playDeskNews,
+    GUILD_DESK_NEWS,
     groundsStopLine,
     playGroundsTour,
     playSquareTour,
@@ -129,6 +131,16 @@ describe('the tour lines', () => {
         ]);
         expect(await askGuildTour(tourContext({ answer: 'tour' }).ctx)).toBe('tour');
         expect(await askGuildTour(tourContext({ answer: 'whatever' }).ctx)).toBe('tour');
+    });
+
+    it("tells Ampharos the Team Alakazam news at the desk, the Partner first (R34: A1-3's \"Ampharos should hear about this\")", async () => {
+        const { ctx, said } = tourContext();
+        await playDeskNews(ctx);
+        expect(said).toEqual([GUILD_DESK_NEWS.partner, ...GUILD_DESK_NEWS.master]);
+        const lines = vi.mocked(ctx.say).mock.calls[0][0] as StoryLine[];
+        expect(lines[0].speaker?.dexNo).not.toBe(181);
+        expect(lines.slice(1).map(line => line.speaker?.dexNo)).toEqual([181, 181]);
+        expect(lines.some(line => line.choice)).toBe(false);
     });
 
     it('the skip says its word and goes nowhere by itself', async () => {

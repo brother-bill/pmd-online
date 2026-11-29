@@ -66,6 +66,7 @@ import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
 import {
     GROUNDS_TOUR_STOPS,
+    GUILD_DESK_NEWS,
     GUILD_TOUR_CHOICE,
     SQUARE_TOUR_STOPS,
     groundsStopLine,
@@ -371,6 +372,12 @@ const CHOICE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
 /** A Keeper condition, as one line a person reads. */
 export function describeKeeperCondition(condition: KeeperCondition): string {
     if ('all' in condition) return condition.all.map(describeKeeperCondition).join(', and ');
+    if ('not' in condition) {
+        const inner = condition.not;
+        const parts = 'all' in inner ? inner.all : [inner];
+        const said = parts.map(part => describeKeeperCondition(part).replace(/^if /, ''));
+        return said.length > 1 ? `unless all of these: ${said.join('; ')}` : `unless ${said[0]}`;
+    }
     if ('choice' in condition) {
         return CHOICE_WORDS[condition.choice]?.[condition.is] ?? `if you answered "${condition.is}" to ${condition.choice}`;
     }
@@ -872,7 +879,10 @@ const ACT1_OPENING: ScriptSection = {
             where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
             beatId: 'act1.guild-induction',
             entries: [
-                stage('At his desk in the square, Ampharos offers to show the team around on the way to the guild.'),
+                stage('At his desk in the square, the Partner tells Ampharos about Team Alakazam first.'),
+                partner(GUILD_DESK_NEWS.partner),
+                ...GUILD_DESK_NEWS.master.map(key => as('Ampharos')(key)),
+                stage('Then Ampharos offers to show the team around on the way to the guild.'),
                 choice(GUILD_TOUR_CHOICE.id, GUILD_TOUR_CHOICE.prompt, {
                     tour: [
                         as('Ampharos')('story.act1.guild.tour.square.intro'),
@@ -2598,6 +2608,12 @@ const ACT4: ScriptSection = {
                 stage('The bell sparkles. Ho-Oh flies off over the top of the frame.'),
                 ...t4(A4.well.close),
             ],
+        },
+        {
+            id: 'act4-road-home',
+            title: "D's road comes home",
+            where: 'The job board, once, after the Return, for a save that read the canceled escort (A1-8; board-notices.ts).',
+            entries: [stage('The board, once.'), narrator('story.act4.road-home.notice')],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
         { id: 'revisit-enamorus', title: 'Enamorus, again', where: "Tiny Meadow boss floor, every visit after Act 4's scene.", dungeonId: 'tiny-meadow', entries: keeperSceneEntries(ENAMORUS_REVISIT, 'Enamorus') },

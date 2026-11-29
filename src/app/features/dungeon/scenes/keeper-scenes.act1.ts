@@ -310,7 +310,18 @@ export const MEWTWO_REVISIT: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
         k('story.keeper.mewtwo.revisit.intro.1'),
-        k('story.keeper.mewtwo.revisit.intro.2'),
+        // R34: Mewtwo asked to hear who called the hero (`story.act1.mewtwo.outro.4`).
+        // Once the well (A2-5d) has said it, he hears it, instead of still
+        // finding a question.
+        {
+            when: { beat: 'act2.old-well' },
+            lines: [
+                k('story.keeper.mewtwo.revisit.called.1'),
+                hero('story.keeper.mewtwo.revisit.called.2'),
+                k('story.keeper.mewtwo.revisit.called.3'),
+            ],
+            otherwise: [k('story.keeper.mewtwo.revisit.intro.2')],
+        },
     ],
     challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
     outro: [k('story.keeper.mewtwo.revisit.outro.1')],

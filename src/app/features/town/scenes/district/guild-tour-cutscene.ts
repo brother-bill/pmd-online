@@ -113,6 +113,28 @@ async function lookAt(ctx: GuildTourContext, point: StagePoint): Promise<void> {
     await ctx.director.panTo(point, GUILD_TOUR_PAN_MS);
 }
 
+/**
+ * R34: A1-3 ends on the Partner's "Ampharos should hear about this"
+ * (`story.act1.alakazam.after.2`), and the desk is the next time the team
+ * meets him. So he hears it first: the Partner tells him about Team Alakazam
+ * and the silent forest, and he takes it as the town having seen what the
+ * team can do (his closed-desk line, `story.act1.guild.closed.1`).
+ */
+export const GUILD_DESK_NEWS = {
+    partner: 'story.act1.guild.tour.news.1',
+    master: ['story.act1.guild.tour.news.2', 'story.act1.guild.tour.news.3'],
+} as const;
+
+/** At the desk, before the question: the Team Alakazam news, told to Ampharos. */
+export async function playDeskNews(ctx: GuildTourContext): Promise<void> {
+    const master = guide(ctx);
+    await ctx.say([
+        ctx.script.partner(GUILD_DESK_NEWS.partner, 'Determined'),
+        master(GUILD_DESK_NEWS.master[0], 'Surprised'),
+        master(GUILD_DESK_NEWS.master[1], 'Happy'),
+    ]);
+}
+
 /** At the desk: the tour, or straight to the hall. Anything but Skip is the tour. */
 export async function askGuildTour(ctx: GuildTourContext): Promise<GuildTourAnswer> {
     const { script } = ctx;

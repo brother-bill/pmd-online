@@ -949,6 +949,11 @@
                         },
                         "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
                         "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                    },
+                    "news": {
+                        "1": "¡Ampharos! ¡El Equipo Alakazam acaba de estar aquí, en la plaza! Dijeron que el Bosque Diminuto se había quedado en silencio antes de que lo despejáramos, y que un silencio así se extiende.",
+                        "2": "¡¿El Equipo Alakazam?! ¡¿En NUESTRA plaza?! …Disculpad. Si Alakazam vino hasta aquí para escuchar un bosque, ese bosque merecía ser escuchado.",
+                        "3": "Un bosque en silencio, y vosotros dos le devolvisteis su canción. Eso es trabajo de farero, digan lo que digan los formularios. Los libros del gremio están abiertos para vosotros."
                     }
                 }
             },

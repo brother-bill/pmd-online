@@ -106,6 +106,8 @@ describe('scene ledger conditions', () => {
         expect(evaluateLedgerCondition({ cleared: 'tiny-woods' }, m)).toBe(true);
         expect(evaluateLedgerCondition({ all: [{ beat: 'act1.lugia' }, { cleared: 'tiny-woods' }] }, m)).toBe(true);
         expect(evaluateLedgerCondition({ all: [{ beat: 'act1.lugia' }, { cleared: 'mt-blaze' }] }, m)).toBe(false);
+        expect(evaluateLedgerCondition({ not: { cleared: 'mt-blaze' } }, m)).toBe(true);
+        expect(evaluateLedgerCondition({ not: { all: [{ beat: 'act1.lugia' }, { cleared: 'tiny-woods' }] } }, m)).toBe(false);
     });
 });
 

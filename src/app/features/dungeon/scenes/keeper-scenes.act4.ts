@@ -549,6 +549,10 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         narrator(`${P}.unbind.2`),
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
+        // R34: the messages each of them gave the team on its Path (Munkidori's
+        // bush for "the big one", Fezandipiti's sorry), said to the others now.
+        munkidori(`${P}.unbind.4b`, 'Happy'),
+        fezandipiti(`${P}.unbind.4c`, 'Sad'),
         narrator(`${P}.unbind.5`),
         // R60: what going home means, by name, and Alakazam waking.
         narrator(`${P}.unbind.6`),
@@ -559,6 +563,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { enter: 'azelf' },
         uxie(`${P}.trio.1`),
         uxie(`${P}.trio.2`, 'Sad'),
+        // R34: the other half of Uxie's poem of two springs (Foggy Forest), now earned.
+        uxie(`${P}.trio.2b`),
         mesprit(`${P}.trio.3`, 'Worried'),
         azelf(`${P}.trio.4`),
         // The hero remembers (the cold open's format; nothing named, nothing shown).

@@ -115,8 +115,8 @@ export function guildInteriorZoom(view: { width: number; height: number }): numb
 /**
  * Doc 15 A1-4 `guild-induction` — the Lampkeepers' Guild stops being a name.
  * Sentret's forms (bureaucratic sincerity), the Guildmaster's too-dramatic
- * entrance, the lamp oath in call-and-echo (its words return in Act 8), the
- * badge, and a pointer at the board.
+ * entrance, the lamp oath in call-and-echo (its words return in Act 3's worst
+ * oath and at Act 4's second festival), the badge, and a pointer at the board.
  *
  * It plays in the guild hall (R84: the tour from the desk ends there, or the
  * desk's Skip goes straight there), framed by `frameGuildHall` so the whole
