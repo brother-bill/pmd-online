@@ -801,6 +801,8 @@ export class DungeonScene extends BaseScene {
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
 
+    /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
+    private hudBarOpenCover = 0;
     private bossArena?: BossArena;
     private bossBackdrop?: BossArenaBackdrop;
 
@@ -4748,7 +4750,7 @@ export class DungeonScene extends BaseScene {
         const sprite = this.player?.sprite;
         const camera = this.cameras.main;
         if (!sprite?.active || !camera) return null;
-        const offsetY = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, zoom ?? camera.zoom);
+        const offsetY = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, zoom ?? camera.zoom);
         return followRestCenter(
             {
                 scrollX: camera.scrollX, scrollY: camera.scrollY,
@@ -4771,8 +4773,25 @@ export class DungeonScene extends BaseScene {
     private frameHudBar(): void {
         const camera = this.cameras.main;
         if (!camera?.followOffset) return;
-        const y = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, camera.zoom);
+        const y = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, camera.zoom);
         if (camera.followOffset.y !== y) camera.followOffset.y = y;
+    }
+
+    /**
+     * The HUD bar's cover the follow frames the leader around: the live one,
+     * or, while a scene folds the bar under its story box (a cover of 0), the
+     * cover it had open, which is what it opens back to when the scene ends.
+     * Both the follow's offset (`frameHudBar`) and the point a hand-back
+     * lands on (`leaderFollowCenter`) read this, so a scene's release, the
+     * re-armed follow and the reopened bar all agree: read live, the release
+     * landed on the leader's own center and the follow slid half the bar's
+     * height once the bar came back, a second move after the one into Mew's
+     * fight (owner playtest 2026-11-29).
+     */
+    private hudBarFramingCover(): number {
+        const store = this.dungeonTurnStore;
+        if (!store.cutsceneActive()) this.hudBarOpenCover = store.hudBarCover();
+        return this.hudBarOpenCover;
     }
 
     /**

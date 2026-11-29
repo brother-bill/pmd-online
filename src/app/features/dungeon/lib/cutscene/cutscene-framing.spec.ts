@@ -1,11 +1,14 @@
 import type { CameraFraming, Cover, FramingTuning, FramingView, Rect } from './cutscene-framing';
 import {
+    clampToFloor,
     clearSpan,
     cssToViewRect,
     easeInOut,
+    floorFillZoom,
     frameCast,
     frameSettled,
     frameSpeaker,
+    keepOnFloor,
     legibleMinZoom,
     nudgeIntoStage,
     projectRect,
@@ -325,5 +328,55 @@ describe('standsInWorld', () => {
         expect(standsInWorld({ scrollFactorX: 1, scrollFactorY: 1 })).toBe(true);
         expect(standsInWorld({ scrollFactorX: 0.5, scrollFactorY: 0.5 })).toBe(true);
         expect(standsInWorld({ scrollFactorX: 0, scrollFactorY: 0 })).toBe(false);
+    });
+});
+
+describe('keeping a boss scene on the map (owner playtest 2026-11-29)', () => {
+    // The arena's tiles, 21 x 17: what an unpainted boss floor draws.
+    const ARENA: Rect = { x: 0, y: 0, width: 504, height: 408 };
+    const OPEN: FramingView = { width: 1920, height: 1080, covers: [] };
+
+    it('floorFillZoom: the zoom at which the view fits inside the floor, stepped up, never above the base', () => {
+        // 1920 / 504 = 3.81 -> 4; 1080 / 408 = 2.65 is the looser axis.
+        expect(floorFillZoom(ARENA, OPEN, 5, 0.5)).toBe(4);
+        // A phone's 2338-wide game needs 4.64 -> 5, the base.
+        expect(floorFillZoom(ARENA, { width: 2338, height: 1080 }, 5, 0.5)).toBe(5);
+        // A player pulled back with the Specs keeps their zoom.
+        expect(floorFillZoom(ARENA, OPEN, 3, 0.5)).toBe(3);
+        expect(floorFillZoom({ ...ARENA, width: 0 }, OPEN, 5, 0.5)).toBe(5);
+    });
+
+    it('clampToFloor: inside the floor where the view fits, the floor centred where it cannot', () => {
+        // Zoom 5: 384 x 216 of view. Aimed past the west wall, it stops at the wall.
+        const west = clampToFloor({ centerX: -100, centerY: 204, zoom: 5, fits: true }, ARENA, OPEN);
+        expect(west.centerX).toBeCloseTo(192, 5);
+        expect(west.centerY).toBe(204);
+        // Zoom 2: 960 x 540, wider and taller than the arena: centred on it both ways.
+        const wide = clampToFloor({ centerX: 40, centerY: 100, zoom: 2, fits: false }, ARENA, OPEN);
+        expect(wide.centerX).toBeCloseTo(252, 0);
+        expect(wide.centerY).toBeCloseTo(204, 0);
+    });
+
+    it('frameCast with a floor takes a zoom only if the clamped framing still holds the whole cast', () => {
+        const cast = [at(10, 4, 64, 80), at(10, 8), at(9, 9), at(11, 9)];
+        const framed = frameCast(cast, DESKTOP, TUNING, ARENA)!;
+        expect(framed.fits).toBe(true);
+        for (const who of cast) expect(rectInClearView(who, framed, DESKTOP)).toBe(true);
+        expect(clampToFloor(framed, ARENA, DESKTOP)).toEqual(framed);
+    });
+
+    it('keepOnFloor: clamps when that hides nobody, slides only as far as it may otherwise', () => {
+        const hero = at(10, 8);
+        const framing: CameraFraming = { centerX: 400, centerY: 204, zoom: 5, fits: false };
+        const held = keepOnFloor(framing, [hero], ARENA, OPEN);
+        expect(held.centerX + 192).toBeCloseTo(504, 0);
+        // A box over everything but a strip the clamp would take the hero out of.
+        const strip: FramingView = { ...OPEN, covers: [{ x: 0, y: 0, width: 600, height: 1080, edge: 'top' }] };
+        const atWall: CameraFraming = { centerX: 252 + (960 - 700) / 5, centerY: 204, zoom: 5, fits: false };
+        expect(rectInClearView(hero, atWall, strip)).toBe(true);
+        const kept = keepOnFloor(atWall, [hero], ARENA, strip);
+        expect(rectInClearView(hero, kept, strip)).toBe(true);
+        expect(kept.centerX).toBeGreaterThanOrEqual(ARENA.x);
+        expect(kept.centerX).toBeLessThanOrEqual(ARENA.x + ARENA.width);
     });
 });

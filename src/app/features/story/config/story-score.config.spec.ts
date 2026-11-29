@@ -3,6 +3,7 @@ import { catalogTrack, favoriteTracks } from '../../../shared/config/music-catal
 import {
     AMBIENCE_BGM,
     BOSS_CUTSCENE_BGM,
+    BOSS_ENDING_BGM,
     HUB_BGM,
     NORTH_BGM,
     SOUTH_BGM,
@@ -98,8 +99,9 @@ describe('the story score (owner R20)', () => {
         expect(opening('act4.festival')).toBe(STORY_BGM.fartherAway);
         // The lighthouse lit for good (A2-5e).
         expect(opening('act2.epilogue.saltlight')).toBe(STORY_SCORE_BGM.memoriesReturned);
-        // Alakazam's loss (A3-7e): the wind, then the farewell.
-        expect(storyScore('act3.map')).toMatchObject({ kind: 'silence', ambience: 'summit-wind' });
+        // Alakazam's loss (A3-7e): music from the first line (owner 2026-11-29:
+        // "just before that part is not good"), then the farewell they liked.
+        expect(storyScore('act3.map')).toMatchObject({ kind: 'track', track: STORY_SCORE_BGM.worldCalamity });
         expect(storyScoreCue('act3.map')).toBe(STORY_SCORE_BGM.seaOfTime);
         // None of them keeps the evening theme they had.
         for (const beat of ['act2.clash', 'act4.festival', 'act2.rascal-heist', 'act4.hold-it', 'act2.old-well', 'act2.jirachi-day-4']) {
@@ -121,7 +123,13 @@ describe('the story score (owner R20)', () => {
         expect(storyScoreCue('act3.offer')).toBe(storyScore('act3.offer')?.cue);
         expect(storyScoreCue('act2.rascal-heist')).toBe(STORY_SCORE_BGM.teamSkull);
         expect(storyScoreCue('square.charter')).toBeNull();
-        expect(storyScoreCue('act4.return')).toBeNull();
+        expect(storyScoreCue('act4.farewell')).toBeNull();
+        // The Return (A4-6c): the well's voices from the first line, A Wish for Peace at the bell.
+        expect(storyScore('act4.return')).toMatchObject({ kind: 'track', track: STORY_SCORE_BGM.timeGearRemix });
+        expect(storyScoreCue('act4.return')).toBe(BOSS_ENDING_BGM.wishForPeace);
+        // Evensong (A4-7c): the evening theme from the first line, Goodnight from the tower.
+        expect(storyScore('epilogue.evensong')).toMatchObject({ kind: 'track', track: STORY_BGM.endOfDay });
+        expect(storyScoreCue('epilogue.evensong')).toBe(BOSS_ENDING_BGM.goodnight);
         expect(storyScoreCue('act1.vignette-bell')).toBe(STORY_BGM.endOfDay);
         expect(storyScoreCue(null)).toBe(STORY_BGM.endOfDay);
         expect(storyScoreCue('act3.dialga')).toBe(STORY_BGM.endOfDay);
@@ -141,7 +149,7 @@ describe('the story score (owner R20)', () => {
 
     it('the Music page can read where each track is used, in story order', () => {
         expect(STORY_SCORE_USES.get(STORY_BGM.fartherAway)).toEqual(['act3.grief-talk', 'act4.festival']);
-        expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.timeGearRemix)).toEqual(['act2.jirachi-day-6', 'act4.two-seats']);
+        expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.timeGearRemix)).toEqual(['act2.jirachi-day-6', 'act4.two-seats', 'act4.return']);
         // The owner's original takes the first Lantern Festival (2026-11-29).
         expect(STORY_SCORE_USES.get(STORY_SCORE_BGM.sacredShrine)).toEqual(['act2.jirachi-day-4']);
         for (const [track, beats] of STORY_SCORE_USES) {

@@ -222,6 +222,8 @@ export interface ScriptLine {
     params?: Readonly<Record<string, string>>;
     /** Said over the speaker's head on the map, never in the dialog box (A2-4b's crowd). */
     bubble?: true;
+    /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
+    thought?: true;
 }
 
 /** One answer of a choice: its recorded value, its label key, and what it gets back. */
@@ -415,6 +417,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
             speaker: keeperSpeakerName(spec, entry.who, keeper),
             key: entry.key,
             ...(entry.emotion ? { emotion: entry.emotion } : {}),
+            ...(entry.thought ? { thought: true as const } : {}),
             ...(member ? { cast: { species: member.species, dexNo: member.dexNo, ...(member.name ? { name: member.name } : {}) } } : {}),
         };
     }
@@ -1509,6 +1512,7 @@ function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneC
             speaker: member ? (member.name ?? member.species) : line.who,
             key: line.key,
             ...(line.emotion ? { emotion: line.emotion } : {}),
+            ...(line.thought ? { thought: true as const } : {}),
             ...(member
                 ? {
                       cast: {
@@ -1928,6 +1932,10 @@ const ACT2: ScriptSection = {
                 ...table(L_WELL.town, {}),
                 stage('The Partner turns back to the hero.'),
                 ...table(L_WELL.wish, {}),
+                stage('The Partner looks down at the water; a "…" over them, and a held silence.'),
+                ...table(L_WELL.shock, {}),
+                stage('The Partner turns back to the hero.'),
+                ...table(L_WELL.unwishAsk, {}),
                 choice(
                     WELL_REPLY_CHOICE.id,
                     WELL_REPLY_CHOICE.promptKey,
@@ -2767,7 +2775,7 @@ export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT
 
 /** One rendered row of a scene: entries flattened, each with its indent. */
 export type ScriptRow =
-    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true }
+    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true; thought?: true }
     | { kind: 'prompt'; depth: number; speaker: ScriptSpeaker; key: string; choiceId: string }
     | { kind: 'option'; depth: number; key: string; id: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -2798,6 +2806,7 @@ export function scriptRows(entries: readonly ScriptEntry[], depth = 0): ScriptRo
                 key: entry.key,
                 ...(entry.params ? { params: entry.params } : {}),
                 ...(entry.bubble ? { bubble: true as const } : {}),
+                ...(entry.thought ? { thought: true as const } : {}),
             });
         } else {
             rows.push({ kind: 'direction', depth, text: entry.direction });

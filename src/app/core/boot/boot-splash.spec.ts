@@ -14,6 +14,8 @@ import {
     BOOT_SPLASH_WORDMARK_ID,
     bootSplashWordmark,
     retireBootSplash,
+    STATIC_BLOCK_ID,
+    STATIC_BLOCK_TUCKED_CLASS,
 } from './boot-splash';
 
 function mountSplash(): HTMLElement {
@@ -24,8 +26,17 @@ function mountSplash(): HTMLElement {
     return document.getElementById(BOOT_SPLASH_ID)!;
 }
 
+function mountStaticBlock(): HTMLElement {
+    document.body.insertAdjacentHTML(
+        'afterbegin',
+        `<main id="${STATIC_BLOCK_ID}"><h1>PMD Online</h1><p><a href="/about/">about PMD Online</a></p></main>`,
+    );
+    return document.getElementById(STATIC_BLOCK_ID)!;
+}
+
 afterEach(() => {
     document.getElementById(BOOT_SPLASH_ID)?.remove();
+    document.getElementById(STATIC_BLOCK_ID)?.remove();
     vi.useRealTimers();
 });
 
@@ -62,6 +73,26 @@ describe('retireBootSplash', () => {
         splash.remove();
         expect(() => retireBootSplash(document, { reducedMotion: false })).not.toThrow();
     });
+
+    it('tucks the static text away before the fade, and keeps it in the page for crawlers', () => {
+        const block = mountStaticBlock();
+        const splash = mountSplash();
+        retireBootSplash(document, { reducedMotion: false });
+        // Tucked while the splash is still fading, so the fade uncovers the game.
+        expect(splash.classList.contains('retiring')).toBe(true);
+        expect(block.classList.contains(STATIC_BLOCK_TUCKED_CLASS)).toBe(true);
+        expect(block.hasAttribute('inert')).toBe(true);
+        splash.dispatchEvent(new Event('transitionend'));
+        expect(block.isConnected).toBe(true);
+        expect(block.textContent).toContain('PMD Online');
+    });
+
+    it('tucks the static text even with no splash to retire', () => {
+        const block = mountStaticBlock();
+        retireBootSplash(document, { reducedMotion: true });
+        expect(block.classList.contains(STATIC_BLOCK_TUCKED_CLASS)).toBe(true);
+        expect(block.hasAttribute('inert')).toBe(true);
+    });
 });
 
 describe('bootSplashWordmark', () => {
@@ -95,11 +126,18 @@ describe('index.html pre-boot splash', () => {
         new RegExp(`${selector.replace(/[.#]/g, m => `\\${m}`)}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
     it('sits beside app-root, not in it, so bootstrap does not wipe it', () => {
-        // app-root holds the static text for crawlers (#pmd-about), which
-        // bootstrap is meant to wipe; the splash comes after it closes.
+        // The static text for crawlers (#pmd-about) sits before app-root for
+        // the same reason (scripts/seo-head.mjs); the splash comes after it.
         expect(html).toMatch(/<\/app-root>\s*(?:<!--[\s\S]*?-->\s*)?<div id="pmd-boot-splash"/);
         const root = /<app-root>([\s\S]*?)<\/app-root>/.exec(html)?.[1] ?? '';
         expect(root).not.toContain('pmd-boot-splash');
+    });
+
+    it('clips the static text with the class retiring adds', () => {
+        // Its own style block, after the splash's.
+        const tucked = new RegExp(`#${STATIC_BLOCK_ID}\\.${STATIC_BLOCK_TUCKED_CLASS}\\s*\\{([^}]*)\\}`).exec(html)?.[1] ?? '';
+        expect(tucked).toContain('clip-path: inset(50%);');
+        expect(tucked).toContain('width: 1px;');
     });
 
     it('carries its wordmark inline, as WebP, in under 20 KB', () => {

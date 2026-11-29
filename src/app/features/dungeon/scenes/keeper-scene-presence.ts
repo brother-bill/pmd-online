@@ -138,10 +138,12 @@ type Stage = Set<string>;
 
 /**
  * Who a line is said to, read off its English: the `(to …)` note and a name
- * set off by a comma. Ids the scene can stage ('hero', 'partner', 'keeper',
+ * set off by a comma. Nobody, for a thought (`KeeperLine.thought`). Ids the scene can stage ('hero', 'partner', 'keeper',
  * a cast id), or `?Name` for a Pokémon this scene has no body for at all.
  */
 export function keeperAddressees(input: KeeperPresenceInput, line: KeeperLine): string[] {
+    // A thought is said to nobody: a name in it is a name thought about.
+    if (line.thought) return [];
     const text = input.english(line.key);
     if (!text) return [];
     const found = new Set<string>();

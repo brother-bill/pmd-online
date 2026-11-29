@@ -101,11 +101,13 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         music: AMBIENCE_BGM.pondLake,
     },
     {
-        // A3-7e, the Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no
-        // music; wind only, ducked under the dialogue"). Claimed for the
-        // scene by the story score (`story-score.config.ts`), not by a map.
-        // No loop is generated yet, so the owner's windy ambience track is
-        // the whole bed until one is uploaded and this row says shipped.
+        // The Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no music;
+        // wind only, ducked under the dialogue"). Nothing claims it since
+        // 2026-11-29: the owner wanted music under A3-7e from its first line
+        // ("just before that part is not good"), so the story score plays a
+        // track there and the wind is drawn (`summit-blizzard.ts`). Claiming
+        // a bed plays its `music`, the owner's windy ambience track, so the
+        // pure loop, once it ships, is what could go under that track.
         id: 'summit-wind',
         kind: 'wind',
         file: 'sound/ambience/summit-wind.mp3',

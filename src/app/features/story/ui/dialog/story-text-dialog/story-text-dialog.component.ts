@@ -119,6 +119,18 @@ export interface StoryLine {
      * tier in words, so the badge would otherwise be announced twice.
      */
     badge?: RankBadgeView | null;
+    /**
+     * The speaker THINKS this line rather than saying it (Act 2 review,
+     * 2026-11-29: the hero has a mind of their own before they answer).
+     * The box draws it apart from speech by more than color: the words
+     * slanted (upright in Japanese, where a slant reads badly) behind a
+     * dotted rule, and the name tag and the screen reader's speaker label
+     * both say "thinking" (`story.box.thinking`). The words carry their own
+     * brackets in the pack, and run through the same inline markup as any
+     * line (`story-markup.ts`). Built with `KeeperLine.thought` /
+     * `SceneLine.thought`; doc 14 §4a.
+     */
+    thought?: boolean;
     /** Attach a choice: the line is the prompt, options render below it. */
     choice?: StoryChoice;
     /**
@@ -306,7 +318,7 @@ export type StoryTextResult = Record<string, string>;
                  class on this element, written by layoutPortrait() before
                  the frame is painted. -->
             <div #storyBody class="story-body">
-                @if (speaker(); as who) {
+                @if (speaker()) {
                     <!-- Painted for as long as someone is speaking, image or no
                          image: this box holding its place IS the fix for the
                          jarring swap. A speaker with no face (a crowd, an unseen
@@ -322,13 +334,13 @@ export type StoryTextResult = Record<string, string>;
                                 <span class="portrait-unknown-glyph">?</span>
                             }
                         </div>
-                        @if (who.name; as name) {
+                        @if (speakerLabel(); as name) {
                             <span #speakerName class="speaker-name">{{ name }}</span>
                         }
                     </div>
                 }
                 <div class="story-text">
-                    @if (speaker()?.name; as name) {
+                    @if (speakerLabel(); as name) {
                         <!-- Who says the line, for a screen reader: the face and
                              its name tag above are aria-hidden. Outside the line
                              itself, so the typed text stays only the line. -->
@@ -342,7 +354,10 @@ export type StoryTextResult = Record<string, string>;
                             <app-rank-badge [rank]="rank" [decorative]="true" />
                         </p>
                     }
-                    <div class="line-slot">
+                    <!-- A thought (StoryLine.thought) is drawn apart from
+                         speech on the slot, so the typed line and its sizer
+                         share the slant and the rule. -->
+                    <div class="line-slot" [class.thought]="thought()">
                         <p class="story-line">
                             @for (part of parts(); track $index) {
                                 @if (part.mark === 'item') {
@@ -692,6 +707,23 @@ export type StoryTextResult = Record<string, string>;
                 content: attr(data-text);
             }
 
+            /* A thought (StoryLine.thought): slanted behind a dotted rule,
+               never color alone (1.4.1); the name tag says "thinking" too.
+               Upright in Japanese, where a synthesized slant reads badly:
+               the rule, the brackets the words carry and the tag remain. */
+            .line-slot.thought {
+                border-left: 0.2em dotted currentColor;
+                padding-left: 0.5em;
+            }
+
+            .line-slot.thought > .story-line {
+                font-style: italic;
+            }
+
+            .line-slot.thought:lang(ja) > .story-line {
+                font-style: normal;
+            }
+
             /* Twice the line's size: this is the ceremony, not a bullet. */
             .line-badge {
                 margin: 0 0 0.2em;
@@ -936,6 +968,19 @@ export class StoryTextDialogComponent {
      * whole cast cannot be framed (boss-scene-camera.ts).
      */
     readonly speaker = computed(() => this.currentLine().speaker ?? null);
+
+    /** The line is thought, not said (`StoryLine.thought`). */
+    protected readonly thought = computed(() => this.currentLine().thought === true);
+
+    /**
+     * The speaker's name as the tag and the screen reader give it: the name,
+     * or "<name>, thinking" on a thought. Null for a line nobody says.
+     */
+    protected readonly speakerLabel = computed(() => {
+        const name = this.speaker()?.name;
+        if (!name) return null;
+        return this.thought() ? this.t('story.box.thinking', { name }) : name;
+    });
 
     /** This line's rank badge, when it is a rank-up line (doc 04 §Badges). */
     protected readonly badge = computed(() => this.currentLine().badge ?? null);

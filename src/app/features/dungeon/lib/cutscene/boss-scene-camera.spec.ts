@@ -298,4 +298,66 @@ describe('BossSceneCamera', () => {
             expect(camera.centre.x).toBeCloseTo(low.x, 5);
         });
     });
+
+    describe("Mew's quiz (owner playtest 2026-11-29)", () => {
+        /** The arena's tiles: 21 x 17, the map an unpainted boss floor keeps to. */
+        const ARENA = { x: 0, y: 0, width: 21 * TILE, height: 17 * TILE };
+        /** A question's box: its three replies stand it up to half the view. */
+        const QUESTION: Cover = { x: 32, y: 472, width: 1856, height: 556, edge: 'bottom' };
+
+        /**
+         * What the camera shows past the arena, world px: on an axis the view
+         * fits inside, the most on either side; on an axis it cannot, how far
+         * from centred the arena sits.
+         */
+        function pastArena(camera: FakeCamera) {
+            const axis = (centre: number, half: number, start: number, size: number) => {
+                const before = start - (centre - half);
+                const after = centre + half - (start + size);
+                return half * 2 <= size ? Math.max(before, after) : Math.abs(before - after) / 2;
+            };
+            return Math.max(
+                axis(camera.centre.x, camera.width / camera.zoom / 2, ARENA.x, ARENA.width),
+                axis(camera.centre.y, camera.height / camera.zoom / 2, ARENA.y, ARENA.height),
+            );
+        }
+
+        it('pans to the speaker on the map, not out to the ladder floor, when a tall box leaves the cast no room', () => {
+            const { camera, rig, state } = stage({ floor: () => ARENA });
+            state.cast = [at(10, 4, 64, 80), at(10, 8), at(9, 9), at(11, 9)];
+            rig.frame();
+            run(rig, 800);
+            expect(rig.current!.fits).toBe(true);
+            expect(pastArena(camera)).toBeLessThanOrEqual(0.5);
+
+            // The question's box, and Mew asking it: before 2026-11-29 the
+            // camera pulled out to zoom 2 (a 960 px wide view of the 504 px
+            // arena) and showed the void either side.
+            state.covers = [QUESTION];
+            state.speaker = state.cast[0];
+            rig.refresh();
+            for (let t = 0; t < 600; t += 1000 / 60) {
+                rig.step(1000 / 60);
+                expect(pastArena(camera)).toBeLessThanOrEqual(0.5);
+            }
+            expect(rig.current!.fits).toBe(false);
+            // 1920 / 504 = 3.81, up to the ladder's next half: the arena fills the view.
+            expect(camera.zoom).toBe(4);
+            expect(rectInClearView(state.cast[0], rig.current!, { width: 1920, height: 1080, covers: [QUESTION] })).toBe(true);
+        });
+
+        it('aims a script pan at a point the arena holds the view on', () => {
+            // At the dungeon's zoom, 5: a 384 px wide view inside the 504 px arena.
+            const { camera, rig } = stage({ floor: () => ARENA });
+            // Someone by the west wall: the pan stops where the view meets the arena's edge.
+            const to = rig.clampTarget({ x: 0.5 * TILE, y: 8.5 * TILE });
+            expect(to.x - camera.width / camera.zoom / 2).toBeCloseTo(0, 0);
+            expect(to.y).toBeCloseTo(8.5 * TILE, 5);
+        });
+
+        it('aims at the point itself with no floor', () => {
+            const { rig } = stage();
+            expect(rig.clampTarget({ x: -40, y: 12 })).toEqual({ x: -40, y: 12 });
+        });
+    });
 });

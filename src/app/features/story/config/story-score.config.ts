@@ -262,10 +262,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Charizard leaves at dawn, "I\'m not staying to watch" (owner: hopeful, dramatic, calm, bittersweet; heartfelt; "nice song +1").',
     },
     'act3.map': {
-        kind: 'silence',
-        ambience: 'summit-wind',
+        kind: 'track',
+        track: STORY_SCORE_BGM.worldCalamity,
         cue: STORY_SCORE_BGM.seaOfTime,
-        why: 'Alakazam\'s loss on the summit: "no music: only the wind" (the owner\'s windy ambience track, "windy ambient music"), until he hands over the map: "a tragedy in the works, a dramatic sacrifice or farewell". It was the square\'s theme.',
+        why: 'Alakazam\'s loss on the summit. From the first line the theme he named the Refrain over in A3-0b, "nice song +1 for dialogue" (owner: tense, dramatic, sad, bittersweet), until he hands over the map: "a tragedy in the works, a dramatic sacrifice or farewell". Owner 2026-11-29: the farewell "is good though, just before that part is not good" (it was the windy ambience bed, and before that the square\'s theme).',
     },
     'act3.epilogue.charizard-letter': {
         kind: 'track',
@@ -330,9 +330,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Mid-credits on the hill: the credits\' own second half carries on (owner: calm, cozy, bittersweet, hopeful, triumphant).',
     },
     'act4.return': {
-        kind: 'scene',
-        plays: [BOSS_ENDING_BGM.wishForPeace],
-        why: 'The Return times its own cue: "A remix of 161, Farther Away…", grief\'s leitmotif turned hopeful.',
+        kind: 'track',
+        track: STORY_SCORE_BGM.timeGearRemix,
+        cue: BOSS_ENDING_BGM.wishForPeace,
+        why: 'The Return, Act 4\'s last scene. From the first line, the voices out of the well at dusk: "great song to play when revealing plot/storytelling" (owner: bittersweet, lonely, calm, mysterious; favorite). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the bell from the hill path the cue: "A remix of 161, Farther Away…", grief\'s leitmotif turned hopeful.',
     },
     'epilogue.names': {
         kind: 'track',
@@ -345,9 +346,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Chime asks for the party post back (owner: calm, bittersweet, hopeful, triumphant).',
     },
     'epilogue.evensong': {
-        kind: 'scene',
-        plays: [BOSS_ENDING_BGM.goodnight],
-        why: 'The evening song from its own tower, "Goodnight", the cue A3-2a first played (doc 71 A4-7c).',
+        kind: 'track',
+        track: STORY_BGM.endOfDay,
+        cue: BOSS_ENDING_BGM.goodnight,
+        why: 'The Partner\'s town at dusk, the lamps lit door by door: from the first line the evening theme, the end of a day (owner: cheerful, calm, hopeful). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the step onto the lane the cue: the evening song from its own tower, "Goodnight", the cue A3-2a first played (doc 71 A4-7c).',
     },
     'epilogue.well': {
         kind: 'track',
@@ -366,9 +368,10 @@ export function storyScore(beat: string): StoryScore | undefined {
  * else a `track` row's opening (already playing, so the cue changes
  * nothing), else null (the cue does nothing). With no beat, or a beat with
  * no row, the evening theme every cue played before the score existed.
+ * `rowOf` is the table's lookup (a district runner's, `storyScoreRow`).
  */
-export function storyScoreCue(beat: string | null): string | null {
-    const row = beat === null ? undefined : storyScore(beat);
+export function storyScoreCue(beat: string | null, rowOf: (beat: string) => StoryScore | undefined = storyScore): string | null {
+    const row = beat === null ? undefined : rowOf(beat);
     if (!row) return STORY_BGM.endOfDay;
     return row.cue ?? (row.kind === 'track' ? row.track : null);
 }
@@ -413,5 +416,6 @@ export const STORY_SCORE_OWNER_FLAGGED: Readonly<Record<string, string>> = {
     'act3.nib': '"It would be nice if music, dialogue, and reactions from pokemon portraits helped add more detail"',
     'act4.festival': '"Lantern Festival #2, music needs to be more emotional"',
     'act2.epilogue.saltlight': "The lighthouse being lit forever (A2-5e), from the owner's playthrough.",
-    'act3.map': "Alakazam's disappearance (A3-7e), from the owner's playthrough.",
+    'act3.map':
+        '"Alakazam going grey, needs to be more dramatic, play better music (the song that plays dramatic and sad when alakazam disappears is good though, just before that part is not good)."',
 };

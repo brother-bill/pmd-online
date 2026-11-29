@@ -1918,7 +1918,8 @@
             "party-waiting": "Waiting for the party’s choice…",
             "party-start": "Your party is choosing a reply.",
             "party-result": "The party chose: {{option}}",
-            "speaker": "{{name}}:"
+            "speaker": "{{name}}:",
+            "thinking": "{{name}}, thinking"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -2912,12 +2913,17 @@
                     "1": "What did you wish for?",
                     "2": "I was so tired of remembering by myself. I leaned over the water, and I rang the bell, and I said it: \"Please. Somebody. Remember with me.\"",
                     "3": "The water moved. And the next morning, there was someone on the beach with no memories at all. You. That was day one.",
-                    "4": "And crossing costs. Rayquaza said so. Uxie said so.",
-                    "5": "It cost everything that tied you to your world. Your home. Everyone who knew you. I asked for someone to remember with, and it took everything you had to remember.",
+                    "4": "And crossing costs. Rayquaza said so. Uxie said it costs everything that ties you to your old world.",
+                    "5": "…It took everything you had to remember. So I'd have someone to remember with. That's what I did.",
                     "6": "Is that why you count the days?",
-                    "7": "Every day since the beach is a day you'd have had at home. I count them so I never pretend it was nothing."
+                    "7": "(wiping their eyes) I've counted every day since the beach. I think part of me knew. I counted so I'd never pretend it was nothing.",
+                    "4b": "Everything? No. Uxie meant your memories. Just memories. Memories can come back, Jirachi said there are doors, we just have to…",
+                    "4c": "My home. Everyone who knew me. Every one of them is a memory I don't have.",
+                    "4d": "…",
+                    "4e": "I didn't ask for that. I only asked for someone to remember WITH. I never asked for it to take your whole…",
+                    "4f": "({{partner}}'s paws are shaking on the stone. I should tell them it's all right. I don't know if it is.)"
                 },
-                "ask": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
+                "ask": "…Would you want me to? Tell me the truth.",
                 "ask-opt": {
                     "unwish": "Don't you dare un-wish me.",
                     "met": "Then I'd never have met you.",
@@ -2937,9 +2943,13 @@
                 },
                 "close": {
                     "2": "I don't want to go back. I want to keep all of it. Even this part. Is that awful?",
-                    "3": "…Day fifty-one, by the way. I'm still counting. I think I'm counting something different now.",
+                    "3": "(a wet laugh) …A little. Okay. I can carry a little. …Day fifty-one, by the way. I'm still counting. I think I'm counting something different now.",
                     "4": "The bell, in {{partner}}'s paw, does not ring. You look at it anyway.",
-                    "2b": "No. It's not awful."
+                    "2b": "…A little. Part of me is still angry about the beach. But I want to keep it too."
+                },
+                "unwish": {
+                    "1": "If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.",
+                    "2": "(Un-wish me. Part of me wants to let them. I'd know my own name. I'd be home. …And I'd never have known {{partner}} at all.)"
                 }
             },
             "festival": {
@@ -12171,7 +12181,10 @@
                     },
                     "outro": {
                         "1": "…You're strong. You'd make it back down. I can tell.",
-                        "2": "He told me to stay home. He said it was because he loves me."
+                        "2": "He told me to stay home. He said it was because he loves me.",
+                        "3": "(She's asking us. Not her brother, not herself. Whatever we say, she'll do it.)",
+                        "1b": "Then why do you look so worried? At the café you said you were going up there, whatever he said.",
+                        "1c": "I did say that. Then I watched you fight, and I thought about what's up there. It was strong enough to keep HIM."
                     },
                     "ask": "Should I stay?",
                     "ask-opt": {
@@ -12181,12 +12194,14 @@
                     "reply": {
                         "stay": {
                             "1": "…Okay. Okay. I'll stay.",
-                            "2": "I'll wait at Spinda's café and keep a cup of tea poured for him. Bring him back to drink it."
+                            "2": "I'll wait at Spinda's café and keep a cup of tea poured for him. Bring him back to drink it.",
+                            "1b": "Are you sure? At the café you were ready to fly up there alone.",
+                            "1c": "I'm sure he asked me to stay. That's the one thing about that mountain I'm sure of."
                         },
                         "come": {
                             "1": "Really? Yes. YES.",
                             "2": "He doesn't get to decide that on his own.",
-                            "3": "I'll be right behind you, all the way to the top."
+                            "3": "But I can't walk the mountain's paths with you. On the wing I'd fly straight into the gray. So I'll wait at its edge, at the very top, and we go in together. Don't be long!"
                         }
                     },
                     "reward": "Latias leaves you a little purse for the climb… (1,000 Poké)"
@@ -12236,20 +12251,26 @@
             "latios": {
                 "first": {
                     "intro": {
-                        "1": "The summit of the Northern Range is gray. Not snow gray. Forgetting gray. In the middle of it, Latios, holding it back.",
+                        "1": "The summit of the Northern Range is gray. Not snow gray: forgetting gray. In the middle of it is Latios, holding it back.",
                         "2": "Don't come in. If I stop thinking about this mountain, it's gone.",
                         "3": "Every rock. Every path. I'm remembering all of it at once, so it stays.",
                         "4": "And if you don't stop, you're gone.",
-                        "5": "If you want me to let go, you'll have to make me."
+                        "5": "If you want me to let go, you'll have to make me.",
+                        "6": "(Make him? Latias sent us to bring him home, not to fight him.)",
+                        "7": "Why are you fighting us? Latias sent us. We came to help you!",
+                        "8": "Because I can't stop on my own. I've held this mountain so long, my mind won't open its grip. Knock me loose.",
+                        "9": "And if you're strong enough to do that… then maybe I'm not the only one who can hold it.",
+                        "1b": "It's like the gray patches in town. When everyone forgets a place, it fades… and then one day it's just not there."
                     },
                     "come": {
+                        "0": "Latias sweeps in from the edge of the gray, where she said she'd wait for you.",
                         "1": "You don't get to keep me safe by keeping me away from you.",
                         "2": "Latias?! I told you to stay home!",
                         "3": "You did. I didn't. Let go of the mountain. We've got it."
                     },
                     "stay": {
                         "1": "Is she home? Tell me she's home.",
-                        "2": "She's home. She's keeping a cup poured for you.",
+                        "2": "She's home. She wanted to come, but you asked her to stay, so she stayed. She's keeping a cup poured for you.",
                         "3": "Good. She's home. …Then I can hold on a little longer."
                     },
                     "challenge": {
@@ -12259,6 +12280,11 @@
                     "outro": {
                         "1": "The hold breaks. The gray lifts off the summit like mist, and the mountain is there underneath it, every rock.",
                         "2": "…It's still here. I let go, and it's still here.",
+                        "3": "Why is it still here? You said if you stopped thinking about it, it'd be gone.",
+                        "4": "I thought I was the only one holding it. I wasn't, any more. You walked every path of it to get up here. It's in your heads now too.",
+                        "5": "The gray takes a place nobody holds on to. Held by one, it hangs by a thread. Held by more than one, it stays.",
+                        "6": "({{partner}} has gone very still. Like that meant a lot more to them than it did to me.)",
+                        "7": "(quietly) …More than one. So you don't beat the gray by holding on harder. You beat it by not holding on alone.",
                         "come": {
                             "1": "You let go! You finally let go!",
                             "2": "You came anyway. After I told you not to.",
@@ -12341,7 +12367,9 @@
                         "2": "…The same? Hrooom. It used to finish my sentences. A long… long time ago."
                     },
                     "challenge": {
-                        "1": "If you want my half of the shore, take it from me. Slowly. Everything here is slow."
+                        "1": "If you want my half of the shore, take it from me. Slowly. Everything here is slow.",
+                        "2": "Wait, we don't want your half of anything! Why fight us?",
+                        "3": "Hroom. Everyone who comes to the shore leans one way. A fight shows me which. …I'll ask you after."
                     },
                     "outro": {
                         "1": "Kyogre sinks to its eyes. The rain on the rocks eases to a drizzle.",
@@ -12436,7 +12464,9 @@
                         "5": "GRAH. Doesn't matter. Doesn't MATTER."
                     },
                     "challenge": {
-                        "1": "You want to talk about the shore? Talk to these. GRAH!"
+                        "1": "You want to talk about the shore? Talk to these. GRAH!",
+                        "2": "Why does everything on this coast want to fight?",
+                        "3": "Because the water fights me every day. GRAH. I forgot how to do anything else."
                     },
                     "outro": {
                         "1": "Groudon sits down hard. The lava in the cavern cools a shade darker.",
@@ -12532,7 +12562,9 @@
                     },
                     "challenge": {
                         "1": "Ground-walkers on my tower. Fine! Show me you're worth the stairs!",
-                        "2": "I'll… I'll just wait on the stairs. All of them."
+                        "2": "I'll… I'll just wait on the stairs. All of them.",
+                        "1b": "Why do we have to fight you? We only came to ask about the silence!",
+                        "1c": "Hrah! Because whatever's eating the sky won't ask nicely either. Can't stand up to me, can't stand up to that."
                     },
                     "outro": {
                         "1": "Rayquaza coils back on itself and laughs, a sound like weather.",
@@ -12693,7 +12725,9 @@
                         "6": "If you go home, they go home with you. That is the rule. The ties and the place come back together, or not at all.",
                         "7": "(very quietly) …Home.",
                         "8": "There's an old poem about two springs. One you drink from to forget. And the other one…",
-                        "9": "Mm. No. You don't get the other half yet. (tapping its tail) One, two… Mm. Still no three. I'll have to write that down."
+                        "9": "Mm. No. You don't get the other half yet. (tapping its tail) One, two… Mm. Still no three. I'll have to write that down.",
+                        "4b": "You forgot something? I didn't think Keepers could forget.",
+                        "4c": "Mm. Neither did I. One: I don't like it. Two: I'll be watching the shelves more closely."
                     },
                     "mewtwo": "Mm. So the proud one told you that much. \"Missing is not the same as destroyed.\" It's right. It hates being right about small things.",
                     "challenge": {
@@ -12765,9 +12799,12 @@
                     "outro": {
                         "1": "Tee-hee… ow. Now. Did somebody have something to say?",
                         "2": "…I wished.",
-                        "3": "At the old well. I asked for somebody, anybody, to remember my town with me. And the water moved. And then there was someone on the beach.",
-                        "4": "It cost you everything you were. Because of me.",
-                        "5": "(softly) There. Down it goes. Doesn't the other end feel lighter already?"
+                        "3": "At the old well. I asked for somebody, anybody, to remember my town with me. And the water moved. And the next morning, there was someone on the beach. You.",
+                        "4": "You weren't a Pokémon before, {{player}}. You were human, from a whole other world. And crossing over cost you everything you were. Because of me.",
+                        "5": "(softly) There. Down it goes. Doesn't the other end feel lighter already?",
+                        "6": "(Human. A whole world, and I can't remember one thing about it. I should be angry. …Why can't I find it?)",
+                        "1b": "(turning to you) {{player}}. Not Mesprit. You. This part is for you.",
+                        "1c": "({{partner}} won't look up from the water. Whatever this is, they've been carrying it since the beach.)"
                     },
                     "reply": {
                         "ask": "…Say something. Please.",
@@ -12865,7 +12902,9 @@
                     },
                     "outro": {
                         "1": "Hah. You mean it. Whatever it was.",
-                        "2": "Go home. Your town, I mean. The other two will tell the lakes you passed. They talk too much."
+                        "2": "Go home. Your town, I mean. The other two will tell the lakes you passed. They talk too much.",
+                        "1b": "Why ask me that at all? I'm already here. I can't un-cross.",
+                        "1c": "Hah. Not for now. For later. One day you'll have to answer it again, with your eyes open. Now you've heard it once."
                     },
                     "reward": "Azelf flicks a few coins onto the shore and is gone before they stop rolling… (1,000 Poké)",
                     "after": {
@@ -14317,7 +14356,9 @@
                 "9": "…",
                 "10": "Boss.",
                 "open": {
-                    "1": "The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up his arms. The mountain is forgetting itself, and it is forgetting him with it."
+                    "1": "The summit. A gray blizzard, the wind driving the snow sideways. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up him from the snow. The mountain is forgetting itself, and it is forgetting him with it.",
+                    "2": "You know that gray. You watched it take Evensong. You watched it take {{nib}}'s real name off the top shelf. You have never watched it take someone who is still talking to you.",
+                    "3": "Alakazam? That's… that's the gray. On YOU? It takes places. It takes names. It doesn't take PEOPLE. …Does it?"
                 },
                 "grey": {
                     "1": "The words stop on \"about\". The gray reaches his face, and he is Silenced the way the places were: all at once. He is gone. The map drops into the snow. The spoon drops beside it."
@@ -14339,7 +14380,9 @@
                 "5c": "You cannot. Not yet.\nYou do not know it by heart.\nI have drawn it twice.",
                 "5d": "Tell Charizard he\nwas right. He will be so loud.\nTell him anyway.",
                 "7b": "(to Tyranitar)\nThank you for staying.\nYou always stayed. Now go home.\nFeed the birds for me.",
-                "7c": "Boss. Stay."
+                "7c": "Boss. Stay.",
+                "4b": "{{partner}} takes a step toward him, and stops. Everything that gray has touched is gone. {{partner}} takes the next step anyway.",
+                "5a": "Charizard's words come back to you: don't let him do the brave thing. You want to grab the map and run. You want to grab HIM and run. Neither of those would hold a mountain."
             },
             "letter": {
                 "1": "\"To whoever reads the board. I heard. I'm not coming back to the team. It was always his team. I'd only stand where he isn't.\"",

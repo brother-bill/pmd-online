@@ -18,6 +18,8 @@
  * (`boss-scene-framing.spec.ts`) runs the same functions the camera does.
  */
 
+import { clampCenterToRoom } from '../../../../shared/lib/rendering/room-camera-bounds';
+
 /** A rectangle, top-left plus size. */
 export interface Rect {
     x: number;
@@ -253,11 +255,16 @@ function centreFor(
  * When nothing on the ladder fits, the answer is the floor rung with
  * `fits: false`, on the cast's centre — the caller pans to each speaker from
  * there (`frameSpeaker`).
+ *
+ * Given the `floor` the scene stands on (WORLD px), a rung fits only if its
+ * framing, clamped onto the floor (`clampToFloor`), still holds every one of
+ * `cast` in the clear view, and that clamped framing is the answer.
  */
 export function frameCast(
     cast: readonly Rect[],
     view: FramingView,
     tuning: FramingTuning,
+    floor?: Rect | null,
 ): CameraFraming | null {
     const tight = unionRect(cast);
     if (!tight) return null;
@@ -270,7 +277,12 @@ export function frameCast(
         if (w > view.width) continue;
         const place = placeColumn(view, w, box.height * zoom);
         if (!place.fits) continue;
-        return { ...centreFor(cx, cy, w, place, view, zoom), zoom, fits: true };
+        const framed: CameraFraming = { ...centreFor(cx, cy, w, place, view, zoom), zoom, fits: true };
+        if (!floor) return framed;
+        // On the map, or not at all: a rung whose framing the floor cannot
+        // hold without hiding someone is not a fit (owner playtest 2026-11-29).
+        const onFloor = clampToFloor(framed, floor, view);
+        if (cast.every(rect => rectInClearView(rect, onFloor, view))) return onFloor;
     }
     const zoom = ladder[ladder.length - 1];
     return { centerX: cx, centerY: cy, zoom, fits: false };
@@ -333,11 +345,12 @@ export function frameSettled(
     hero: Rect,
     view: FramingView,
     tuning: FramingTuning,
+    floor?: Rect | null,
 ): (CameraFraming & { shot: SettledShot }) | null {
-    const whole = frameCast([...cast, boss, hero], view, tuning);
+    const whole = frameCast([...cast, boss, hero], view, tuning, floor);
     if (!whole) return null;
     if (whole.fits) return { ...whole, shot: 'cast' };
-    const pair = frameCast([boss, hero], view, tuning);
+    const pair = frameCast([boss, hero], view, tuning, floor);
     if (pair?.fits) return { ...pair, shot: 'pair' };
     return { ...frameSpeaker(hero, view, whole.zoom, tuning.marginPx), shot: 'hero' };
 }
@@ -455,4 +468,64 @@ export function nudgeIntoStage(
         return at(lo);
     };
     return slide(slide(framing, 'centerX', goal.x), 'centerY', goal.y);
+}
+
+/**
+ * The lowest zoom at which a `view` (VIEW px) shows nothing past `floor`
+ * (WORLD px) on either axis, stepped UP to the next `step` and never above
+ * `base` (the zoom the scene started from; a camera the player pulled back
+ * with the Specs keeps their zoom).
+ *
+ * The boss scene's speaker-pan fallback zooms to this (owner playtest
+ * 2026-11-29, Mew's quiz): when the cast cannot be held anyway, pulling the
+ * camera out to the ladder's floor only showed the void round a 21-tile
+ * arena while it panned from one speaker to the next.
+ */
+export function floorFillZoom(floor: Rect, view: { width: number; height: number }, base: number, step: number): number {
+    if (!(floor.width > 0) || !(floor.height > 0) || !(view.width > 0) || !(view.height > 0)) return base;
+    const need = Math.max(view.width / floor.width, view.height / floor.height);
+    const stepped = step > 0 ? Math.ceil(need / step - 1e-9) * step : need;
+    return Math.min(base, stepped);
+}
+
+/**
+ * Hold a framing on the map (owner playtest 2026-11-29: "the camera in
+ * Mew's cutscene pans offcenter off the map to the left"): its centre
+ * clamped the way the dungeon's own room bounds clamp a camera
+ * (`clampCenterToRoom`), so the view shows nothing past `floor` on an axis
+ * it fits inside, and on an axis it is wider than, the floor sits in its
+ * middle with the same margin either side.
+ *
+ * Unless that would hide someone in `keep` who was in the clear view (a
+ * speaker by the wall on a screen whose box leaves a short strip): then it
+ * slides toward that answer only as far as it hides nobody
+ * (`nudgeIntoStage`), its centre still a point on the floor. The camera
+ * avoids that case where it can, since `frameCast` given a floor only takes
+ * a zoom whose clamped framing still holds the whole cast.
+ */
+export function keepOnFloor(
+    framing: CameraFraming,
+    keep: readonly Rect[],
+    floor: Rect,
+    view: FramingView,
+): CameraFraming {
+    const clamped = clampToFloor(framing, floor, view);
+    const held = keep.filter(rect => rectInClearView(rect, framing, view));
+    if (held.every(rect => rectInClearView(rect, clamped, view))) return clamped;
+    const nudged = nudgeIntoStage(framing, keep, floor, view);
+    return {
+        ...nudged,
+        centerX: Math.min(Math.max(nudged.centerX, floor.x), floor.x + floor.width),
+        centerY: Math.min(Math.max(nudged.centerY, floor.y), floor.y + floor.height),
+    };
+}
+
+/** `framing` with its centre where `floor`, as room bounds, holds the camera (`clampCenterToRoom`). */
+export function clampToFloor(framing: CameraFraming, floor: Rect, view: FramingView): CameraFraming {
+    const at = clampCenterToRoom(
+        { x: framing.centerX, y: framing.centerY },
+        floor,
+        { width: view.width, height: view.height, zoom: framing.zoom },
+    );
+    return { ...framing, centerX: at.x, centerY: at.y };
 }

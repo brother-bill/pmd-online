@@ -1,6 +1,6 @@
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
-import { chebyshev, dirToDelta } from '../../../../shared/lib/grid/grid-util';
+import { chebyshev, deltaToDir, dirToDelta } from '../../../../shared/lib/grid/grid-util';
 import { columnSource } from '../sheets/column-vfx';
 import { BEAM_HOLD_MS, BEAM_WHIFF_TILES } from '../../config/beam-vfx.config';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
@@ -21,6 +21,25 @@ function alongFrom(
 ): { x: number; y: number } {
     const delta = dirToDelta(dir);
     return { x: from.x + delta.x * tiles, y: from.y + delta.y * tiles };
+}
+
+/**
+ * The way a hit's particle faces (`particle-orientation.ts`): along the line
+ * from the attacker to its target when it has both, else the attacker's
+ * facing, else none (the sheet plays as drawn). A `.Dir8` bite on the foe
+ * to the left plays its left row, and a `.Dir1` jet is turned onto the
+ * line (owner playtest 2026-11-29: Hydro Pump did not come "from the
+ * pokemon its coming from"). Spread into a PLAY_PARTICLE payload.
+ */
+export function hitFacing(
+    hit: Pick<MoveVfxHit, 'attacker' | 'target'>,
+    attackerDir?: Direction8,
+): { direction?: Direction8 } {
+    const { attacker, target } = hit;
+    if (attacker && target && (attacker.x !== target.x || attacker.y !== target.y)) {
+        return { direction: deltaToDir(target.x - attacker.x, target.y - attacker.y) };
+    }
+    return attackerDir ? { direction: attackerDir } : {};
 }
 
 /**
@@ -236,6 +255,7 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
             key: hit.particleKey,
             fallbackKey: hit.fallbackKey,
             beamFallback: beamFallbackFor(hit, attackerDir),
+            ...hitFacing(hit, attackerDir),
             mode: 'once' as const,
             worldX: tileToWorld(pos.x),
             worldY: tileToWorld(pos.y),
@@ -270,6 +290,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
         const atkPos = hit.attacker;
         const tgtPos = hit.target;
         const beamFallback = beamFallbackFor(hit, attackerDir);
+        const facing = hitFacing(hit, attackerDir);
 
         if (hit.anchor === 'user' && atkPos) {
             // A user-anchored move (Growl, Leer, Sweet Scent, a weather):
@@ -283,6 +304,8 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                 key: hit.particleKey,
                 fallbackKey: hit.fallbackKey,
                 beamFallback,
+                // Out of the user the way it faces (a `.Dir8` Growl).
+                ...(attackerDir ? { direction: attackerDir } : {}),
                 mode: 'once' as const,
                 worldX: tileToWorld(atkPos.x),
                 worldY: tileToWorld(atkPos.y),
@@ -303,6 +326,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
+                    ...facing,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -329,11 +353,12 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     });
                     break;
                 }
-                // Travel from attacker to target
+                // Travel from attacker to target, facing the line it flies
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
+                    ...facing,
                     mode: 'to' as const,
                     worldX: tileToWorld(atkPos.x),
                     worldY: tileToWorld(atkPos.y),
@@ -356,6 +381,8 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                         key: hit.particleKey,
                         fallbackKey: hit.fallbackKey,
                         beamFallback,
+                        // The cast faces the way its user does (Cut's `.Dir8` arc).
+                        ...(attackerDir ? { direction: attackerDir } : {}),
                         mode: 'once' as const,
                         worldX: tileToWorld(atkPos.x),
                         worldY: tileToWorld(atkPos.y),
@@ -370,6 +397,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
+                    ...facing,
                     mode: 'once' as const,
                     worldX: tileToWorld(tgtPos.x),
                     worldY: tileToWorld(tgtPos.y),
@@ -385,6 +413,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
+                    ...facing,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),
@@ -402,6 +431,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
+                    ...facing,
                     mode: 'once' as const,
                     worldX: tileToWorld(pos.x),
                     worldY: tileToWorld(pos.y),

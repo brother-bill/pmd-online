@@ -300,11 +300,12 @@ export function followWithFixedZoom(
     scene: Phaser.Scene,
     sprite: Phaser.GameObjects.Sprite | undefined,
     zoom: number,
-    bounds: { width: number; height: number },
+    /** The rect the camera keeps to: the map, or its view rect (`paintingViewRect`). */
+    bounds: { x?: number; y?: number; width: number; height: number },
     options: { centreShortAxes?: boolean } = {},
 ): void {
     const camera = scene.cameras.main;
-    camera.setBounds(0, 0, bounds.width, bounds.height);
+    camera.setBounds(bounds.x ?? 0, bounds.y ?? 0, bounds.width, bounds.height);
     // A map narrower (or shorter) than the view sits in its middle rather
     // than against its left (or top) edge — `district-letterbox.ts`.
     if (options.centreShortAxes) centreShortBounds(camera);

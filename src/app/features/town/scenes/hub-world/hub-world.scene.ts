@@ -200,6 +200,7 @@ import { ParticleLoaderService } from '../../../dungeon/lib/particle/particle-lo
 import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-event';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
+import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
 import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
@@ -3691,6 +3692,7 @@ export class HubWorldScene extends DistrictScene {
                     restoreCamera: () => this.restoreCameraFollow(),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
                     restagePost,
+                    weatherSky: spec => weatherSkyTexture(this, this.sheetLoader, spec),
                     map: this.storyMap,
                 }),
             animations ?? (cast ? act2SquareAnimations(cast) : []),

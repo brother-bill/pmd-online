@@ -102,7 +102,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Bubble', 'projectile', 'Bubbles_Blue'],
     ['Water Gun', 'projectile', 'Bubbles_Blue'],
     ['Bubble Beam', 'projectile', 'Bubbles_Blue'],
-    ['Hydro Pump', 'projectile', 'Water_Spout_Up'],
+    ['Hydro Pump', 'projectile', 'Hydro_Pump_RSE.Dir1'],
     ['Flamethrower', 'projectile', 'Flamethrower'],
     ['Fire Blast', 'projectile', 'Fire_Blast'],
     ['Thunderbolt', 'special', 'Spark', { beamFallback: 'Lightning' }],

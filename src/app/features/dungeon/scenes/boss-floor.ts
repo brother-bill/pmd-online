@@ -27,7 +27,7 @@ import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialo
 import type { StoryTextData } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
-import { arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
+import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny } from '../lib/boss/boss-variant';
 import {
@@ -1482,6 +1482,7 @@ export class BossFloor {
                 return ally ? this.allyCutsceneBody(ally) : null;
             },
             reframe: () => this.bossScene?.camera.refresh(),
+            cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
@@ -1651,6 +1652,7 @@ export class BossFloor {
             leader: zoom => this.host.leaderFollowCenter(zoom, false),
             refollow: () => this.host.followLeader(),
             stage: () => this.host.bossBackdrop?.paintedRect() ?? null,
+            floor: () => this.bossSceneFloor(),
         });
         const talk = new TalkStaging({
             bodies: () => this.bossTalkBodies(ctx),
@@ -1781,6 +1783,17 @@ export class BossFloor {
         return bodies;
     }
 
+    /**
+     * The map a boss scene stands on, WORLD px (`BossSceneCameraHost.floor`):
+     * the arena's painting where it has one, otherwise the arena's tiles.
+     * The camera keeps every framing on it (owner playtest 2026-11-29).
+     */
+    private bossSceneFloor(): Rect | null {
+        const painted = this.host.bossBackdrop?.paintedRect() ?? null;
+        if (painted) return painted;
+        return arenaFloorRect(this.host.bossArena);
+    }
+
     /** The lone boss is on screen (or failed to load): frame the real cast. */
     private bossSceneStaged(lone: CutsceneActor | null): void {
         const scene = this.bossScene;
@@ -1897,16 +1910,31 @@ export class BossFloor {
      * the framing can widen once for a long line and never breathes back.
      */
     private measureBossSceneBoxSoon(): void {
+        this.measureBossSceneBoxWhile(() => false);
+    }
+
+    /**
+     * Measure the box once it has settled, and again every
+     * `dialogSettleMs` while `open()` holds: a party vote's box grows as its
+     * replies appear, after the prompt has typed, and keeps that height for
+     * the lines after it. Measured only after the next `say`, it re-framed
+     * the scene on the line after the reply: on Mew's "Wrong!", the camera
+     * moved away from a box that had not changed (owner playtest 2026-11-29).
+     * Measured while the vote is open, the framing widens as the question's
+     * box does, and the reply moves nothing.
+     */
+    private measureBossSceneBoxWhile(open: () => boolean): void {
         if (!this.bossScene) return;
+        const scene = this.bossScene;
         this.host.stage.time.delayedCall(BALANCE.bossSceneCamera.dialogSettleMs, () => {
-            const scene = this.bossScene;
-            if (!scene || typeof document === 'undefined') return;
+            if (this.bossScene !== scene || typeof document === 'undefined') return;
             const measured = measureStoryBoxCovers();
-            if (measured.length === 0) return;
             const known = this.bossSceneBoxCovers;
-            if (known && topmost(measured) >= topmost(known) - 1) return;
-            this.bossSceneBoxCovers = measured;
-            scene.camera.refresh();
+            if (measured.length > 0 && !(known && topmost(measured) >= topmost(known) - 1)) {
+                this.bossSceneBoxCovers = measured;
+                scene.camera.refresh();
+            }
+            if (open()) this.measureBossSceneBoxWhile(open);
         });
     }
 
@@ -2101,6 +2129,8 @@ export class BossFloor {
             if (line.choice) line.choice.party = {
                 progress: () => this.host.partyVote.progress(), result, choose,
             };
+            let voting = true;
+            this.measureBossSceneBoxWhile(() => voting);
             try {
                 const [, option] = await Promise.all([
                     this.host.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
@@ -2114,6 +2144,7 @@ export class BossFloor {
                 // A departed player decides locally; cancellation never invents a verdict.
                 localRetry = true;
             } finally {
+                voting = false;
                 choose(null);
                 if (this.bossChoiceAbort === controller) this.bossChoiceAbort = undefined;
                 if (this.bossEncounterState) this.bossEncounterState.openChoice = false;

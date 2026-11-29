@@ -38,6 +38,27 @@ export function regionZoneId(regionId: string): string {
 
 const homeExit = { square: { to: Scenes.HubWorld, spawnOnArrival: 'region' } } as const;
 
+/**
+ * Every region map fills the view at every supported aspect, 16:9 through
+ * a phone's 22:9 (owner playtest 2026-11-29: "the riven hours map isn't
+ * cut correctly, there are two white bars going vertically on both sides
+ * of the map"). They take the Friend Area camera (`devicePixelFitZoom`):
+ * the zoom rises from the authored 3 until the painting covers the camera,
+ * up to `BALANCE.zoneZoomCeiling`. The 688×384 paintings cover a desktop
+ * at 3 and a phone at 4; Halfturn's 505×288 (below) a desktop at 4 and a
+ * phone at 5. `painted-maps-cover.spec.ts` sweeps them.
+ */
+const REGION_FILLS_VIEW = true;
+
+/**
+ * Halfturn's painting (512×288) carries a near-white generator border:
+ * columns 0–3 on the left and 509–511 on the right, every row. The camera
+ * never shows them (`paintingViewRect`). Re-cut, the art would be 505×288
+ * with no border, or a 512×288 with those columns painted; either lets this
+ * go.
+ */
+export const HALFTURN_PAINTING_INSET = { left: 4, right: 3 } as const;
+
 /** The lighthouse's lamp, world px on Saltlight: where the glow is drawn. */
 export const SALTLIGHT_LAMP_POINT = { x: 590, y: 68 } as const;
 
@@ -57,6 +78,7 @@ export const SALTLIGHT_MAP: RegionMapDef = {
         mapJson: 'maps/region-saltlight.json',
         image: REGION_PAINTINGS[Scenes.RegionSaltlight],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
         bgm: SPRING_BGM,
         presence: 'zone',
         placeKey: 'the-sealed-coast',
@@ -150,6 +172,7 @@ export const SKYREACH_MAP: RegionMapDef = {
         mapJson: 'maps/region-skyreach.json',
         image: REGION_PAINTINGS[Scenes.RegionSkyreach],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
         bgm: CLIFF_BGM,
         presence: 'zone',
         placeKey: 'the-spine-of-the-sky',
@@ -223,6 +246,8 @@ export const HALFTURN_MAP: RegionMapDef = {
         mapJson: 'maps/region-halfturn.json',
         image: REGION_PAINTINGS[Scenes.RegionHalfturn],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
+        paintingInset: HALFTURN_PAINTING_INSET,
         bgm: GARDEN_BGM,
         presence: 'zone',
         placeKey: 'the-riven-hours',
@@ -303,6 +328,7 @@ export const OBSERVATORY_MAP: RegionMapDef = {
         mapJson: 'maps/region-observatory.json',
         image: REGION_PAINTINGS[Scenes.RegionObservatory],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
         bgm: SNOW_BGM,
         presence: 'zone',
         placeKey: 'the-northern-reach',
@@ -353,6 +379,7 @@ export const HARROWFIELD_MAP: RegionMapDef = {
         mapJson: 'maps/region-harrowfield.json',
         image: REGION_PAINTINGS[Scenes.RegionHarrowfield],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
         bgm: FOREST_BGM,
         presence: 'zone',
         placeKey: 'the-hollow-crown',
@@ -415,6 +442,7 @@ export const LASTLIGHT_MAP: RegionMapDef = {
         mapJson: 'maps/region-lastlight.json',
         image: REGION_PAINTINGS[Scenes.RegionLastlight],
         zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
         bgm: CANYON_BGM,
         presence: 'zone',
         placeKey: 'the-worlds-edge',

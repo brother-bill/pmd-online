@@ -46,6 +46,8 @@ export interface SceneLine {
     who: SceneSpeaker;
     key: string;
     emotion?: string;
+    /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
+    thought?: true;
 }
 
 /** A speaker of the scene's own (`who` other than hero/partner/narrator). */
@@ -67,6 +69,15 @@ export const sceneLine =
     (key: string, emotion?: string): SceneLine => ({ who, key, ...(emotion ? { emotion } : {}) });
 
 /**
+ * Build a thought for one speaker (`StoryLine.thought`, doc 14 §4a): the
+ * hero's mind before they answer. `Thinking` by default, a face PMDCollab
+ * files as Sigh (`PORTRAIT_EMOTION_ALIASES`).
+ */
+export const sceneThought =
+    (who: SceneSpeaker) =>
+    (key: string, emotion = 'Thinking'): SceneLine => ({ who, key, emotion, thought: true });
+
+/**
  * Resolve a line table through the keyed pipeline: the hero and the Partner
  * from the live cast, the narrator unattributed, everyone else from `cast`
  * (an id the table names but `cast` lacks speaks as the narrator, so a gap
@@ -77,30 +88,30 @@ export function castLines(
     cast: Readonly<Record<string, SceneCastMember>>,
     speciesName: (species: string) => string,
 ): (table: readonly SceneLine[]) => StoryLine[] {
-    return table =>
-        table.map(line => {
-            switch (line.who) {
-                case 'hero':
-                    return script.hero(line.key, line.emotion);
-                case 'partner':
-                    return script.partner(line.key, line.emotion);
-                case 'narrator':
-                    return script.narrator(line.key);
-                default: {
-                    const member = cast[line.who];
-                    if (!member) return script.narrator(line.key);
-                    const said = script.as({
-                        species: member.species,
-                        dexNo: member.dexNo,
-                        name: member.name ?? speciesName(member.species),
-                        ...(member.variant ? { variant: member.variant } : {}),
-                    })(line.key, line.emotion);
-                    // The cast id travels with the line, so talk staging
-                    // turns THIS one of two same-species speakers.
-                    return said.speaker ? { ...said, speaker: { ...said.speaker, who: line.who } } : said;
-                }
+    const said = (line: SceneLine): StoryLine => {
+        switch (line.who) {
+            case 'hero':
+                return script.hero(line.key, line.emotion);
+            case 'partner':
+                return script.partner(line.key, line.emotion);
+            case 'narrator':
+                return script.narrator(line.key);
+            default: {
+                const member = cast[line.who];
+                if (!member) return script.narrator(line.key);
+                const spoken = script.as({
+                    species: member.species,
+                    dexNo: member.dexNo,
+                    name: member.name ?? speciesName(member.species),
+                    ...(member.variant ? { variant: member.variant } : {}),
+                })(line.key, line.emotion);
+                // The cast id travels with the line, so talk staging
+                // turns THIS one of two same-species speakers.
+                return spoken.speaker ? { ...spoken, speaker: { ...spoken.speaker, who: line.who } } : spoken;
             }
-        });
+        }
+    };
+    return table => table.map(line => (line.thought ? { ...said(line), thought: true } : said(line)));
 }
 
 // ─── light ───
