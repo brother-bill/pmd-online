@@ -13,6 +13,7 @@ import {
     type MinecraftLinkNotice,
 } from '../../../../../core/services/minecraft-link/minecraft-link.store';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { MinecraftPagesRowComponent } from './minecraft-pages-row.component';
 import { MinecraftServerAddressComponent } from './minecraft-server-address.component';
 
 /** Each notice's sentence, spelled out so the key spec can see every one. */
@@ -29,7 +30,8 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
 
 /**
  * Options → Minecraft, the row under Twitch: the server's address to join
- * (`MinecraftServerAddressComponent`), then linking this account to a
+ * (`MinecraftServerAddressComponent`), tahatime.com's modpack and wiki pages
+ * (`MinecraftPagesRowComponent`), then linking this account to a
  * Minecraft player with a one-time code typed in-game. The flow and its
  * rules are `MinecraftLinkStore`'s; this is what the player sees of it.
  *
@@ -48,7 +50,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
  * account-row idiom, which encapsulation keeps from reaching in here.
  */
 @Component({
-    imports: [LibGameButtonDirective, MinecraftServerAddressComponent],
+    imports: [LibGameButtonDirective, MinecraftPagesRowComponent, MinecraftServerAddressComponent],
     selector: 'app-minecraft-link-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +59,8 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
         <h2 id="minecraft-link-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('minecraftLink.title') }}</h2>
         <!-- The server to join first: it needs no account (owner, 2026-11-28). -->
         <app-minecraft-server-address />
+        <!-- Then where to get the modpack the address needs, and the wiki (owner, 2026-11-29). -->
+        <app-minecraft-pages-row />
         <div class="account-row">
             <span id="minecraft-link-status" class="account-status">{{ statusText() }}</span>
             @switch (store.phase()) {

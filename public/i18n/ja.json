@@ -11120,6 +11120,12 @@
             "copied": "アドレスを コピーしました。",
             "copyFailed": "コピーできませんでした。アドレスを えらんだので じぶんで コピーしてね。",
             "edition": "Minecraft: Java Edition {{version}} と サーバーの MODパックで 入ってね。Bedrock Edition では 入れません。"
+        },
+        "pages": {
+            "modpack": "MODパックを 手に入れる",
+            "wiki": "サーバーの Wiki",
+            "newTab": "（{{site}} を 新しいタブで開きます）",
+            "hint": "MODパックの ページには ランチャーごとの ダウンロードと 入れかたが あります。Wikiには サーバーの ガイドが あります。"
         }
     },
     "discordLink": {
