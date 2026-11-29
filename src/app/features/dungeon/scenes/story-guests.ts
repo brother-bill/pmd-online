@@ -12,7 +12,11 @@ import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes
  * A guest is the escort path (doc 05 §1) without the mission: it joins on
  * the first floor, fights with the team's ally brain, carries between
  * floors through the solo ally carry, and a guest that faints sits out the
- * rest of the run (PMD rule). Solo only: a party run fields no local
+ * rest of the run (PMD rule). The carry reaches the boss floor too: the
+ * guest walks into the Keeper's room with the team, stands in the talk
+ * staging, and fights beside it (owner playtest 2026-11-29: Chime spoke at
+ * Latios and Rayquaza with no body on the summit), and the Keeper scene's
+ * `guest` cast member is that live ally. Solo only: a party run fields no local
  * allies at all (doc 10 §1), and a guest would be one more local entity
  * every other client cannot see.
  *
@@ -164,6 +168,11 @@ export const JIRACHI_GUEST: StoryGuestDef = {
 };
 
 export const STORY_GUESTS: readonly StoryGuestDef[] = [CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST];
+
+/** Is this entity id a story guest's (never the Partner a scene names, even when it is the first ally left)? */
+export function isStoryGuestId(entityId: string): boolean {
+    return STORY_GUESTS.some(guest => guest.id === entityId);
+}
 
 /**
  * Which guest, if any, walks with the team on this floor build.

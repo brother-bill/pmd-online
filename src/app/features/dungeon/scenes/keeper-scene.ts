@@ -65,6 +65,13 @@ export interface KeeperLine {
     who: KeeperSpeaker;
     key: string;
     emotion?: string;
+    /**
+     * Said, or heard, by someone with no body on the floor at that moment,
+     * and why (a voice from below, a call after a Keeper who has gone). The
+     * presence rule (`keeper-scene-presence.ts`) holds every other line's
+     * speaker, and every Pokémon it is said to, to a body on stage.
+     */
+    offstage?: string;
 }
 
 /**
@@ -85,6 +92,16 @@ export interface KeeperCastMember {
     offset: { x: number; y: number };
     /** On stage with the Keeper from its arrival (and again for the outro). */
     present?: boolean;
+    /**
+     * This member is a story guest (`story-guests.ts`) walking with the
+     * team: the join flag that guest sets. Its body is the live ally on the
+     * floor, which walks in with the party and fights beside it, so the
+     * stage never spawns it (`present` and `{ enter }` do not apply), and
+     * it is on stage exactly while `{ guest: flag }` holds.
+     */
+    guest?: string;
+    /** A voice with no body on this floor at all, and why (never staged). */
+    offstage?: string;
 }
 
 /**
@@ -195,7 +212,14 @@ export type KeeperCondition =
     /** Every one of these (Ho-Oh: the team met all three beasts). */
     | { all: readonly KeeperCondition[] }
     /** This one does not hold (Ho-Oh: Suicune's message, when not all three beasts were met). */
-    | { not: KeeperCondition };
+    | { not: KeeperCondition }
+    /**
+     * The story guest that set this join flag walks with the team on this
+     * floor, on its feet (Chime at Latios and at Rayquaza): not merely that
+     * it joined once, since a guest that fainted on the way sits the rest
+     * of the run out.
+     */
+    | { guest: string };
 
 /** What a block holds besides variants: a line, or a stage direction. */
 export type KeeperBeat = KeeperLine | KeeperDirection;
@@ -323,6 +347,8 @@ export interface KeeperMemory {
     setChoice?(choiceId: string, option: string): Promise<void>;
     hasBeat?(beat: string): Promise<boolean>;
     getStoryFlag?(flag: string): Promise<boolean>;
+    /** Is the story guest with this join flag on the floor with the team, on its feet (`{ guest }`)? */
+    guestWithTeam?(flag: string): boolean | Promise<boolean>;
 }
 
 /** Resolve every condition the spec mentions, once, up front. */
@@ -358,6 +384,8 @@ export async function readKeeperConditions(
             value = (await memory.getStoryFlag?.(condition.flag)) === true;
         } else if ('beat' in condition) {
             value = (await memory.hasBeat?.(condition.beat)) === true;
+        } else if ('guest' in condition) {
+            value = (await memory.guestWithTeam?.(condition.guest)) === true;
         } else {
             value = isCleared(condition.cleared);
         }
@@ -421,6 +449,16 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     return keys;
 }
 
+/**
+ * A story guest member's live body (`KeeperCastMember.guest`), null while it
+ * is not with the team; undefined when `id` is not a guest member at all.
+ */
+function keeperGuestBody(ctx: BossEncounterContext, spec: KeeperSceneSpec, id: string): CutsceneBody | null | undefined {
+    const member = spec.cast?.find(candidate => candidate.id === id);
+    if (!member?.guest) return undefined;
+    return ctx.guestBody?.(member.guest) ?? null;
+}
+
 /** The cast member a `cast:<id>` speaker names, if the spec has it. */
 export function keeperCastMember(spec: KeeperSceneSpec, who: KeeperSpeaker): KeeperCastMember | undefined {
     if (!who.startsWith('cast:')) return undefined;
@@ -480,7 +518,7 @@ export class KeeperStage {
      */
     async stagePresent(): Promise<void> {
         await Promise.all((this.spec.cast ?? [])
-            .filter(member => member.present)
+            .filter(member => member.present && !member.guest && !member.offstage)
             .map(member => this.enter(member.id, false)));
     }
 
@@ -488,7 +526,8 @@ export class KeeperStage {
     async enter(id: string, dash = true): Promise<void> {
         if (this.actors.has(id)) return;
         const member = this.spec.cast?.find(candidate => candidate.id === id);
-        if (!member) return;
+        // A story guest is already on the floor as a live ally: never a second body.
+        if (!member || member.guest || member.offstage) return;
         const tile = { x: this.ctx.bossTile.x + member.offset.x, y: this.ctx.bossTile.y + member.offset.y };
         const actor = await bounded(this.ctx.spawn(member.species, tile).catch(() => null));
         if (!actor) return;
@@ -532,6 +571,8 @@ export class KeeperStage {
      * move, or null when it is not on stage.
      */
     actorBody(id: string): CutsceneBody | null {
+        const guest = keeperGuestBody(this.ctx, this.spec, id);
+        if (guest !== undefined) return guest;
         const actor = this.actors.get(id);
         if (!actor?.sprite.active) return null;
         return cutsceneActorBody(this.ctx.scene, ms => this.ctx.director.wait(ms), actor, {
@@ -612,12 +653,13 @@ function motionReduced(ctx: BossEncounterContext): boolean {
  * the cast are the stage's actors, and a walk's offset is from the Keeper's
  * tile. Every body walks (the boss floor resyncs the grid after the scene).
  */
-function keeperStagingHost(ctx: BossEncounterContext, stage: KeeperStage | null): StagingHost {
+function keeperStagingHost(ctx: BossEncounterContext, spec: KeeperSceneSpec, stage: KeeperStage | null): StagingHost {
     return {
         bodies: {
             hero: () => heroBody(ctx.player),
             partner: () => ctx.partnerBody?.() ?? null,
-            actor: id => stage?.actorBody(id) ?? null,
+            // A story guest is the floor's, not the stage's: there after the Keeper has gone too.
+            actor: id => stage?.actorBody(id) ?? keeperGuestBody(ctx, spec, id) ?? null,
         },
         origin: ctx.bossTile,
         director: ctx.director,
@@ -654,7 +696,7 @@ async function sayBeats(
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
     const staging = newStagingState();
-    const host = keeperStagingHost(ctx, stage);
+    const host = keeperStagingHost(ctx, spec, stage);
     const flush = async () => {
         if (batch.length === 0) return;
         const lines = batch;

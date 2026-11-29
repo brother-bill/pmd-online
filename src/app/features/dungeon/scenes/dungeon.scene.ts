@@ -3431,6 +3431,14 @@ export class DungeonScene extends BaseScene {
             /* fresh profile */
         }
 
+        // A story guest the team brought down the stairs walks into the
+        // Keeper's room with it (`story-guests.ts`): the carry only, since
+        // a boss floor is never a guest's first. The missions below are no
+        // boss floor's, so it is spawned here rather than with them.
+        if (runActive && bossFloor && !this.run.isPit() && !this.run.isRaid()) {
+            await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber());
+        }
+
         // Mission objectives on this floor (doc 05 §1) — the pit has none
         // (missions reference registry dungeons); weather still rolls.
         // Raids are excluded for the opposite reason: they DO carry a
