@@ -132,6 +132,10 @@ test('Decorate is reachable after every way through the base: yard, door, J, F, 
     await expect.poll(async () => (await editorState(page)).open).toBe(true);
     const docked = page.getByRole('dialog', { name: 'Your home in 3D' });
     await expect(docked, 'J stored 3D, so the editor opens in 3D').toBeVisible({ timeout: 30_000 });
+    // Walk mode's picture is held over the editor's view until that view has
+    // drawn, and keys are ignored while it holds (owner playtest 2026-11-29):
+    // Escape waits for the hold to go, on state, never a timer.
+    await page.waitForFunction(() => (window as any).__pmdTestApi.view3dLayers().hold !== 'holding', undefined, { timeout: 60_000 });
     // The Bag is open on an empty-handed open, so one Escape is the way
     // down to the 2D editor (`back`), which stays open.
     await page.keyboard.press('Escape');
