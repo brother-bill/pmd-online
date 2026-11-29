@@ -71,6 +71,7 @@ import {
     type GateRowContext,
 } from '../dungeon-select-dialog/gate-rows';
 import { STORY_DESCENTS, storyDescentFor } from '../../../../story/config/story-descents.config';
+import type { StoryDescentDef } from '../../../../story/config/story-descents.config';
 import { revealedStoryDepth } from '../../../lib/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
 import { openWorldRoster } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
@@ -995,7 +996,7 @@ export class SetOutDialogComponent {
      */
     protected readonly inParty = computed(() => this.session.isActive() && this.session.hasCompany());
     /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
-    private readonly storyDescents = signal<ReadonlyMap<string, number>>(new Map());
+    private readonly storyDescents = signal<ReadonlyMap<string, StoryDescentDef>>(new Map());
     protected readonly bagSummary = signal('');
     protected readonly acceptingStoryQuests = signal(false);
     protected readonly storyNotice = signal('');
@@ -1039,6 +1040,7 @@ export class SetOutDialogComponent {
             whyThreadLocked: id => this.progression.whyThreadLocked(id),
             missionCount: id => counts[id] ?? 0,
             isExpanded: (groupId, open) => overrides[groupId] ?? open,
+            storyDescent: id => this.storyDescents().get(id) ?? null,
         };
     });
 
@@ -1325,7 +1327,7 @@ export class SetOutDialogComponent {
 
     /** The Story row's "Story: N of M floors" while a descent applies (doc 69 D16); M waits for the first clear. */
     private storyFloorsLine(row: DungeonRow): string | null {
-        const story = this.storyDescents().get(row.def.id);
+        const story = this.storyDescents().get(row.def.id)?.floors;
         if (story === undefined) return null;
         const depth = revealedStoryDepth(story, row.def.floors + 1, row.cleared);
         return depth.total === null
@@ -1394,7 +1396,7 @@ export class SetOutDialogComponent {
         raidBoss: this.raidWeek().raid.boss,
         raidName: this.raidName(),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
-        storyDescentFloors: id => this.storyDescents().get(id) ?? null,
+        storyDescentFloors: id => this.storyDescents().get(id)?.floors ?? null,
     }));
 
     private readonly target = computed<EntryTarget | null>(() => {
@@ -2104,14 +2106,15 @@ export class SetOutDialogComponent {
     /**
      * Which Act 4 dungeons would run as a story descent right now (doc 69
      * D16): the director's due boss beat there, through the same
-     * `storyDescentFor` the run applies, so the gate and the run agree.
+     * `storyDescentFor` the run applies, so the gate and the run agree. The
+     * row's floors line AND its levels read it (R59).
      */
     private async loadStoryDescents(): Promise<void> {
         try {
-            const out = new Map<string, number>();
+            const out = new Map<string, StoryDescentDef>();
             for (const def of STORY_DESCENTS) {
                 const descent = storyDescentFor(def.dungeonId, await this.director.bossBeatAt(def.dungeonId));
-                if (descent) out.set(descent.dungeonId, descent.floors);
+                if (descent) out.set(descent.dungeonId, descent);
             }
             this.storyDescents.set(out);
         } catch {

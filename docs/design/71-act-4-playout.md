@@ -93,19 +93,38 @@ Silent Chasm are in **the World's Edge** (97 to 104). Doc 68 §1 said "the
 World's Edge, by a road the Act 3 map opens"; it now says both regions. Both
 are closed to an Act 3 player by their travel gates today (Sunless Span or
 rank 7; Hollow Crown or rank 8). **The map opens a road**: a new story road,
-`the-map-road` (`STORY_ROADS` in `regions.config.ts`, §19), gated on
+`the-map-road` (`STORY_ROADS` in `regions.config.ts`, §19), drawn at
 `act3.map`, which unlocks exactly this act's eight dungeons and nothing else
 in those two regions (§17 Q3). On the Dungeon
 Gate, the road is drawn in Alakazam's handwriting from the Northern Reach to
 the edge of the world.
 
+**The doors open with their movements** (owner R59, 2026-11-28). Each door
+on the road opens when its Keeper's beat comes due, never all eight at the
+map: Apple Woods and Tiny Meadow with Two seats (A4-0a), the three Paths
+with "Hold it for me" (A4-1c), Uproar Forest and Crystal Cave Depths once
+the three chains have snapped (Uproar Forest also keeps its three Paths
+cleared), and the Silent Chasm with the walk (A4-4b). A story descent is
+decided by the Keeper's beat being due at the run's start, so a door open
+before that was a door into the dungeon's full depth at its own level (Side
+Path: 76 floors and a Keeper on B77F, Lv. 97), which is how a player met
+Munkidori 77 floors down. A door the story opened stays open after its
+Keeper falls: that is the full depth, for the post-game. A save from before
+keeps every door it had (`UnlockSeed`, doc 21 §3.5).
+
+**The long dungeons are the post-game's.** The story asks for the 31
+required dungeons and the optional ones its beats read (doc 21 §2.6), and
+never for a dungeon past Act 3 at full depth. Every dungeon numbered 47 to
+90 and 93 to 98, and the depth below each Keeper here, is left to free play
+and to later stories.
+
 **Floors: every dungeon in this act is a story descent.** The registry's
 lengths here are 56 to 99 floors (Apple Woods 59F, Tiny Meadow 56F, Rock
 Path 75F, Side Path 77F, Forest Path 81F, Uproar Forest 85F, Crystal Cave
 Depths 91F, Silent Chasm 99F), so each runs as doc 68 §3.9's capped descent
-at Act 4's level band (proposed: tier 6 to 7, a step above the Northern
-Reach), with the stairs below the Keeper roped off and the full depth left
-to free play. Proposed descent lengths (§17 Q4):
+at Act 4's level band (DL 48 to 53, Act 3's ramp carried on: lowered by
+the owner in R59 from §17 Q4's DL 51 to 59), with the stairs below the
+Keeper roped off and the full depth left to free play. Proposed descent lengths (§17 Q4):
 
 | Dungeon | Story descent | Full | Halfway floor (free play, registry `halfway`) |
 |---|---|---|---|
@@ -120,7 +139,40 @@ to free play. Proposed descent lengths (§17 Q4):
 
 The game says there is more, every time (doc 68 §3.9): the Keeper's last
 line in each scene leaves room for it, and the Dungeon Gate reads "Story:
-20 of 59 floors".
+20 of 59 floors". While a descent applies, the Gate's row states the
+descent's levels too (Apple Woods "Lv. 48–52 · Boss Lv. 53", not the full
+depth's 89 to 94; R59).
+
+**The step out of Act 3** (R59, measured 2026-11-28 with the
+`progression.spec.ts` model: four kills a floor, every floor walked, no
+missions). Act 3 ends at Vast Ice Mountain, DL 46 (floors Lv. 46 to 50,
+boss 51). §17 Q4's band (level index 52 to 60) was DL 51 to 59. A player
+who clears the story's own dungeons and the story bosses with scenes of
+their own (not R55's nine voiced guardians) enters Vast Ice Mountain at about Lv. 43 (3 under, the ±3 doc 02
+§3 aims for), but met Apple Woods at about Lv. 45 against DL 51 (6 under)
+and the Silent Chasm at about Lv. 50 against DL 59 (9 under): the descents
+are short, so they pay less than Act 3's 24- to 28-floor dungeons while the
+band climbed 2 a movement.
+
+**Decided (owner, R59, 2026-11-28): the band is DL 48 to 53**, level index
+48, 48, 50, 50, 50, 51, 53, 54 in §1's order (Apple Woods and Tiny Meadow
+48, the Paths 50, Uproar Forest 51, Crystal Cave Depths 52, the Chasm 53).
+The same model enters Apple Woods at about Lv. 45 against DL 48 and the
+Chasm at about Lv. 49 against DL 53: 3 to 4 under, as Act 3. A player who
+also beats the nine voiced guardians of Acts 2 and 3 (doc 21 §2.6; all
+optional, all on the story browser's line since R55) enters Apple Woods at
+about Lv. 49 and the Chasm at about Lv. 53: level with the band. The
+lengths are unchanged.
+
+**Grind or press on** (the owner, same answer: "unlock several dungeons at
+once so players can choose to grind or skip ahead"). Beside each movement's
+door, the player already has several optional dungeons open at once at the
+band, none of which the story requires: the Northern Reach's last four
+(Northern Desert, Craggy Coast, Mystifying Forest, Darknight Relic, DL 45 to
+49), all open since the road north, and the Lantern Marches, twelve
+dungeons at DL 50 to 60 that open together on Darknight Relic's clear.
+`act4.campaign.spec.ts` holds both, so a gate change cannot take the choice
+away. A player who wants the story walks straight to the next door.
 
 **Order of play, as most players will meet it:** Tyranitar on the stone
 with the map; Harrowfield and its carrot; Calyrex, the meal, the little
@@ -1221,7 +1273,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
    not doc 21's `ThreadDef`, §19) gated on the beat `act3.map`, listing this
    act's eight dungeons, drawn on the Dungeon Gate as a dotted line in
    Alakazam's hand (§17 Q3). **Built** (part 1), except the dotted line on
-   the Gate (UI-owned; item 20).
+   the Gate (UI-owned; item 20). Each door opens with its movement (R59,
+   §1).
 4. **Story descents** (doc 68 §3.9) for all eight dungeons at Act 4's band,
    with the "keeps going" bottom and "Story: N of M floors" on the gate,
    plus the registry `halfway` field filled for these eight (§1's table).
@@ -1473,7 +1526,8 @@ in the first campaign.
 4. **Story descent lengths and level band** (§1's table: 15 to 20 floors for
    most, 40 for the Chasm, at tier 6 to 7). **Recommendation: approve the
    table as written**; tune after Act 3's playtest. The full depths stay for
-   free play with their halfway floors.
+   free play with their halfway floors. (R59, 2026-11-28: the lengths stand;
+   the band is lowered to DL 48 to 53, §1.)
 5. **Pecharunt and the Loyal Three after the unbinding.** This playout
    keeps Pecharunt in the world, small and sulky, visiting the square
    (A4-7e), and the Loyal Three working at Lastlight. **Recommendation:
@@ -1555,14 +1609,18 @@ the text above was corrected:
    is a questline inside one region; this road crosses two regions and
    opens doors. It is `STORY_ROADS` in `regions.config.ts`: a road names
    its gate (the beat `act3.map`) and its dungeons, and each of those
-   dungeons' placement gate becomes "its own gate, **or** the road's". Two
-   doors on it keep a rule of their own (`alsoNeeds`): Uproar Forest still
-   waits for the three Paths, and the Silent Chasm waits for `act4.walk`.
-   No other Hollow Crown or World's Edge dungeon opens with it.
-2. **The road opens at `act3.map`**, as the map is handed over, not at
-   A4-0a. A4-0a waits for Charizard's letter
+   dungeons' placement gate becomes "its own gate, **or** the road's". Every
+   door on it has a rule of its own (`alsoNeeds`), its movement's (R59,
+   §1): Apple Woods and Tiny Meadow wait for `act4.two-seats`, the Paths
+   for `act4.hold-it`, Uproar Forest and Crystal Cave Depths for the three
+   chains (Uproar Forest for the three Paths cleared as well), and the
+   Silent Chasm for `act4.walk`. No other Hollow Crown or World's Edge
+   dungeon opens with it.
+2. **The road is drawn at `act3.map`**, as the map is handed over, and its
+   first doors open at A4-0a. A4-0a waits for Charizard's letter
    (`act3.epilogue.charizard-letter`) and plays after the charter (priority 30), so Act 3's epilogue finishes
-   first.
+   first. Until R59 all six plain doors opened at the map, before any of
+   their Keepers was due, so a run there was the full depth.
 3. **`loyal-mercy` is three choice ids**, `loyal-mercy-okidogi`,
    `loyal-mercy-munkidori` and `loyal-mercy-fezandipiti`, one per friend,
    each `kind` / `silent`. "All three kind" (A4-3a, A4-5c) is an `all` of

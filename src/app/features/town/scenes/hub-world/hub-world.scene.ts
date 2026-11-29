@@ -67,7 +67,6 @@ import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-r
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
-import { longWalkHandOffData, type LongWalkHandOff } from '../region/long-walk-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
@@ -124,6 +123,7 @@ import {
 } from './act3-north-cutscenes';
 import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../story/lib/campaigns/act3-epilogue.campaign';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     ACT4_COMPLETE_CARD,
     ACT4_SQUARE_DEX_NOS,
@@ -3318,7 +3318,7 @@ export class HubWorldScene extends DistrictScene {
                     const ember = await this.storyState.getChoice('faraway-ember');
                     if (!alive()) return null;
                     const night = isNightAt(this.storyClock.now());
-                    await this.handOffLongWalk({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
+                    await this.handOffRegionStory({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
                     return beat;
                 }
                 case 'act3.empty-post': {
@@ -3422,7 +3422,13 @@ export class HubWorldScene extends DistrictScene {
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 case 'act4.harrowfield':
-                    // A4-1a, over the Harrowfield painting: the shrine carrot (Calyrex reads the beat).
+                    // A4-1a, the shrine carrot (Calyrex reads the beat). Told
+                    // on Harrowfield's own map: the square hands it off, and
+                    // the village plays it, records the beat and sends the
+                    // player back here (`HarrowfieldScene`). Over the
+                    // Harrowfield painting, here, only when the village's own
+                    // painting will not load.
+                    if (await this.handOffRegionStory({ beat: ACT4_BEATS.harrowfield }, alive)) return beat;
                     await this.playAct2Square(null, ctx => playHarrowfield(ctx), script, ACT4_SQUARE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
@@ -3727,19 +3733,6 @@ export class HubWorldScene extends DistrictScene {
             });
         }
         await this.changeScene();
-    }
-
-    /**
-     * A3-2b's hand-off (`act3.long-walk`): the walker held, the square faded
-     * out, and the Skyreach waystation loaded behind the curtain with the
-     * scene in its data (`longWalkHandOffData`). The waystation plays it on
-     * arrival and records the beat; this records nothing.
-     */
-    private async handOffLongWalk(story: LongWalkHandOff, alive: () => boolean): Promise<void> {
-        if (this.player) this.player.inputLocked = true;
-        await this.fadeOut(500);
-        if (!alive()) return;
-        void this.transitionToLazy(Scenes.RegionSkyreach, longWalkHandOffData(story));
     }
 
     /** Where coming up the south road lands, on the live layout: the Week's day 5 starts Whiscash there. */
