@@ -48,10 +48,17 @@ const sink = () => {
 
 test('the real pages build into a fixture build and pass the check, leaving the app untouched', async () => {
     const outDir = build();
+    // The app's real index.html and llms.txt, so the check also proves every
+    // link they make into the static pages resolves (one real build: a second
+    // in this file outgrows Node's default heap).
+    const index = readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8');
+    const llms = readFileSync(join(APP_ROOT, 'public/llms.txt'), 'utf8');
+    writeFileSync(join(outDir, 'index.html'), index);
+    writeFileSync(join(outDir, 'llms.txt'), llms);
     const ngswBefore = readFileSync(join(outDir, 'ngsw.json'), 'utf8');
     const result = await buildSite({ outDir, sitemapSeed: null });
     assert.deepEqual(result.problems, []);
-    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), FIXTURE_INDEX, 'index.html is byte for byte what ng build wrote');
+    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), index, 'index.html is byte for byte what ng build wrote');
     assert.equal(readFileSync(join(outDir, 'ngsw.json'), 'utf8'), ngswBefore);
     assert.ok(result.written.includes('/wiki/contents/index.html'));
     assert.ok(result.written.includes('/sitemap.xml'));
@@ -60,23 +67,15 @@ test('the real pages build into a fixture build and pass the check, leaving the 
     assert.ok(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8').includes(`href="${result.stylesheet}"`));
 });
 
-test("the app's index.html and llms.txt link the key pages, and every link they make into the static pages resolves", async () => {
-    const outDir = build();
-    const index = readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8');
-    const llms = readFileSync(join(APP_ROOT, 'public/llms.txt'), 'utf8');
-    writeFileSync(join(outDir, 'index.html'), index);
-    writeFileSync(join(outDir, 'llms.txt'), llms);
-    const result = await buildSite({ outDir, sitemapSeed: null });
-    assert.deepEqual(result.problems, []);
-    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), index);
-
-    const block = parseHtml(index).querySelector('app-root #pmd-about');
+test("the app's index.html and llms.txt link the key pages (the check above holds those links to real pages)", () => {
+    const index = parseHtml(readFileSync(join(APP_ROOT, 'src/index.html'), 'utf8'));
+    const block = index.querySelector('app-root #pmd-about');
     assert.ok(block, 'the static block is inside app-root');
     const blockLinks = [...block.querySelectorAll('a[href]')].map(a => a.getAttribute('href'));
     for (const path of ['/about/', '/guide/', '/wiki/contents/']) assert.ok(blockLinks.includes(path), `the static block links ${path}`);
-    assert.ok(htmlLinks(parseHtml(index)).length > blockLinks.length);
+    assert.ok(htmlLinks(index).length > blockLinks.length, 'htmlLinks reads the head too');
 
-    const llmsLinks = textLinks(llms);
+    const llmsLinks = textLinks(readFileSync(join(APP_ROOT, 'public/llms.txt'), 'utf8'));
     for (const path of ['/about/', '/guide/', '/wiki/contents/', '/wiki/dungeons/', '/wiki/pokemon/']) {
         assert.ok(llmsLinks.includes(`${SITE_ORIGIN}${path}`), `llms.txt links ${path}`);
     }
