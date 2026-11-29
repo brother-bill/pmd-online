@@ -27,6 +27,15 @@ import { AUDIT_SCREENS, auditBossScenes, pansIn } from '../../../../../testing/b
  * the boss is visible while it speaks on every floor and screen (12 misses
  * before, all on the smallest phones), and the cells that pan fell from 739
  * to 296. `settled` is new.
+ *
+ * Regenerated 2026-11-29 (owner playtest, Mew's quiz showed the void past
+ * the arena): every framing is held on the arena's tiles, the arena centred
+ * on an axis the view is wider than (`frameCast`'s floor, `keepOnFloor`),
+ * and a shot that cannot hold the cast zooms out only as far as the floor
+ * fills the view (`floorFillZoom`). A party of eight now frames at 2 on the
+ * 1920x1080 desktop (2.5 before) and pans in the 960x540 window; the
+ * smallest turned phone's `hero` cells read 4 where they read 3.5. Every
+ * other cell is as it was.
  */
 
 const nodeProcess = (globalThis as { process?: { env: Record<string, string | undefined> } }).process;
@@ -63,9 +72,15 @@ describe('boss scenes frame the boss on every boss floor', () => {
         }
     });
 
-    it('frames the whole cast on a desktop at any party size', () => {
+    it('frames the whole cast on a desktop at any party size, but a full party in a small window', () => {
+        // Since 2026-11-29 a framing is held on the arena's tiles: a desktop
+        // holding a whole party sees more than the 504 x 408 px arena, and
+        // the arena then sits in the middle of the view. In the 960x540
+        // window a party of eight only fits at 2.5, where the view is taller
+        // than the arena and centring it puts the back row under the box;
+        // there the camera goes to each speaker instead, on the map.
         const desktop = pansIn(report).filter(where => / @ (960x540|1920x1080) /.test(where));
-        expect(desktop).toEqual([]);
+        expect(desktop.filter(where => !/ @ 960x540 desktop window x 8$/.test(where))).toEqual([]);
     });
 
     it('frames a landscape phone party of up to five without panning', () => {
