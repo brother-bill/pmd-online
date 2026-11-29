@@ -3688,6 +3688,8 @@ export class HubWorldScene extends DistrictScene {
                     hill: () => ({ ...this.hillPoint }),
                     playSting: () => this.musicService.play(STORY_BGM.teamCharm, { fadeInMs: 600, crossfadeMs: 400 }),
                     playScoreCue: () => this.playScoreCue(),
+                    playScoreOpening: () => this.playScoreOpening(),
+                    stopMusic: fadeMs => void this.musicService.stop(fadeMs),
                     restoreTheme: () => this.musicService.crossfadeTo(this.mapMusic(), 900),
                     restoreCamera: () => this.restoreCameraFollow(),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),

@@ -42,6 +42,7 @@ class Probe extends DistrictScene {
         return beat === null ? run() : this.playingBeat(beat, run);
     }
     cue(): void { this.playScoreCue(); }
+    opening(): void { this.playScoreOpening(); }
     nested(inner: () => Promise<void>, outer: () => void): Promise<void> {
         return this.playingBeat('act3.offer', async () => {
             await this.playingBeat('act2.rascal-heist', inner);
@@ -112,6 +113,29 @@ describe('the story score in the district runner (R20)', () => {
         // No bed is claimed: claiming one plays its music, the windy track the owner heard as wrong.
         expect(h.placeSound.play).not.toHaveBeenCalled();
         expect(h.now()).toBe(HUB_BGM);
+    });
+
+    it('A3-2a opens on its own track (ticket #5223), the door cues the evening song, and the hold brings the opening back', async () => {
+        const h = harness();
+        const steps: (string | null)[] = [];
+        await h.scene.playBeat('act3.offer', async () => {
+            steps.push(h.now());
+            h.scene.cue();
+            steps.push(h.now());
+            h.scene.opening();
+            steps.push(h.now());
+            return 'told';
+        });
+        expect(steps).toEqual([STORY_SCORE_BGM.atTheEndOfTheRoad, BOSS_ENDING_BGM.goodnight, STORY_SCORE_BGM.atTheEndOfTheRoad]);
+        expect(h.now()).toBe(HUB_BGM);
+    });
+
+    it('the opening comes back only for a `track` row; a `map` row, or no beat, plays nothing', async () => {
+        for (const beat of ['square.charter', null]) {
+            const h = harness();
+            await h.scene.playBeat(beat, async () => { h.scene.opening(); return 'told'; });
+            expect(h.music.play, String(beat)).not.toHaveBeenCalled();
+        }
     });
 
     it('the map comes back as the place sounds now: the ambient bed\'s music while one is claimed', async () => {

@@ -973,13 +973,17 @@ export class DungeonScene extends BaseScene {
                     900,
                 );
             },
-            holdMusic: held => {
+            holdMusic: (held, track) => {
+                if (held && track) {
+                    void scene.musicService.play(track, { fadeInMs: 700, crossfadeMs: 700 });
+                    return;
+                }
                 if (held) {
                     void scene.musicService.stop(600);
                     return;
                 }
                 const def = scene.run.dungeon();
-                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900 });
+                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900, crossfadeMs: 900 });
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),

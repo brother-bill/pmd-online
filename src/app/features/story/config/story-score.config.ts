@@ -202,9 +202,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'The ferry arrives before it leaves and Slowpoke is early: a new region, told as comedy (owner: cheerful, playful, adventurous, dramatic; "nice song +1").',
     },
     'act3.offer': {
-        kind: 'silence',
+        kind: 'track',
+        track: STORY_SCORE_BGM.atTheEndOfTheRoad,
         cue: BOSS_ENDING_BGM.goodnight,
-        why: 'The Hour Before: doc 70 says "Music: none while they argue", then the tower plays the evening song ("Goodnight") as the door of dusk opens. It was the square\'s theme.',
+        why: 'The Hour Before, from the first line: two Keepers quarrel over one town\'s hour and room, and the lane turns out to be Evensong. "Dialogue music/plot line reveal" (eerie, mysterious, dramatic; legendary), the theme Palkia folds the rooms to (A3-1c) and Mesprit hears "I wished" to (A2-5b). Owner, 2026-11-29: "no appropriate music is being played in this scene for a lot of the early dialogue" (it was silence, doc 70\'s "Music: none while they argue", and the square\'s theme before that). The tower plays the evening song ("Goodnight") as the door of dusk opens; it stops mid-phrase when the door shuts, and the opening comes back under the hold.',
     },
     'act3.long-walk': {
         kind: 'track',

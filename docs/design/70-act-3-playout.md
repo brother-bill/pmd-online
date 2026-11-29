@@ -295,7 +295,10 @@ uses at 18:00). Dialga is there. Palkia arrives by folding the air (the
 title screen's Palkia animation, if it exists in the title set; otherwise a
 white flash and a wipe, §14). Each holds a glow: Dialga a stopped clock-face
 of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the
-air. Music: none while they argue.
+air. Music: "At the End of the Road" (DX) from the first line, under the
+quarrel, the lane and the offer (ticket #5223, owner playtest 2026-11-29:
+"no appropriate music is being played in this scene for a lot of the early
+dialogue"; this said "none while they argue").
 
 > **Dialga:** _GRRAAAHN._ There. You see. He's here. In MY tower.
 > **Palkia:** Your tower is in my rift. Technically.
@@ -355,7 +358,8 @@ the Partner's words; owner §0.1, "the player chooses how they say it"; see
 - "(Close the door.)" (the Partner says nothing at all)
 
 The Partner reaches up and **pushes the door shut** themselves. The song
-stops mid-phrase. The glow goes back to being two halves.
+stops mid-phrase. The glow goes back to being two halves, and the scene's
+own track comes back under the hold.
 
 > **Dialga:** …
 > **Palkia:** _(after a while)_ So. What do we do with it now?
@@ -1055,7 +1059,7 @@ verified R2 manifest (doc 14 §6), confirmed per scene at build time.
 | Halfturn | day | a river running both ways (two water loops panned against each other), a ferry bell | existing calm theme |
 | Temporal Tower | dusk-locked | many clocks, none in time; one gear catching | EoS "Temporal Tower"; fight "Dialga's Fight to the Finish!" |
 | Spacial Rift | none | a hollow, stretching room tone; distant fabric tearing | EoS "Spacial Rift" |
-| The Hour Before | dusk | the town's evening heard through a door: swifts, a bakery shutter, distant voices | silence, then **"Goodnight"** (the evening song; the cue returns in Act 4), cut dead when the door shuts |
+| The Hour Before | dusk | the town's evening heard through a door: swifts, a bakery shutter, distant voices | "At the End of the Road" (DX) from the first line, then **"Goodnight"** (the evening song; the cue returns in Act 4), cut dead when the door shuts; the opening again under the hold |
 | The Long Walk | dusk | high-altitude wind (Act 2), the waystation bell at evening | none |
 | The empty post | morning | the square's crowd, unusually quiet | none, then the square's |
 | The stash | day | rain dripping off the mill wheel; creaking shelves | "Team Skull" under Sableye, out before the confession |
@@ -1069,6 +1073,13 @@ verified R2 manifest (doc 14 §6), confirmed per scene at build time.
 | The Observatory | dawn | snow on canvas, a kettle | none |
 | Vast Ice Mountain | day, gray | blizzard, ducked; then graypatch tone | cut dead on floor 3 |
 | The Map | gray | wind only, then **nothing** for one second | none. The act card plays over wind |
+
+Every Keeper's talk has its own arrival track from its first line since
+ticket #5223 (2026-11-29): `BOSS_INTRO_BGM` in `music-registry.ts`, each row
+with its reason, in place of the plans above for Temporal Tower, Spacial
+Rift, Under the waystation bell, World Abyss, The Nightmare, Dark Crater and
+Hidden Land. A solemn Keeper's music still dies as it arrives; the track
+comes in as it speaks.
 
 The **bell** stays silent all act. The only bells that ring are Bronzong's
 (at dusk and once in the wind), and Chime's Heal Bell in the fight, which

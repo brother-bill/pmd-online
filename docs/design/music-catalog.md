@@ -134,8 +134,8 @@ below, the owner's words as they are.
   and one per story point for the story score's own tracks
   (`STORY_SCORE_BGM`, counted row by row in `story-score.config.ts`). The
   café's playlists are a jukebox, not a scene. A boss scene table
-  (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`) counts one scene
-  per row. `FIXED_CHOICE_ALLOWLIST` held today's offenders with their counts
+  (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`) and the floor
+  scenes' table (`STORY_FLOOR_BGM`) count one scene per row. `FIXED_CHOICE_ALLOWLIST` held today's offenders with their counts
   and reasons, and is empty since 2026-11-29: the thirteen theme-tag
   dungeon tracks (the forest's Apple Woods played in 11 dungeons) left when
   every dungeon got its own track (below), and the three guardian cutscene
@@ -241,6 +241,43 @@ the three beasts, written as siblings, fight to the three arrangements of
 one theme, each lower and slower than the last. `boss-scene-music.spec.ts`
 holds every fought boss but Bidoof to a row, every row to a real encounter,
 and Act 1 to at most two moments per track.
+
+## Music from the first line (Acts 2-4)
+
+Owner playtest 2026-11-29: "no appropriate music is being played in this
+scene for a lot of the early dialogue" (The Hour Before), "should play
+better appropriate music for when the cutscene begins instead of waiting to
+play something halfway through" (Evensong), and on Calyrex "would be nice
+to have better music". Every story scene of Acts 2 to 4 now has its own
+track under its first line (ticket #5223):
+
+- **Town scenes** are the story score's rows (above). The Hour Before was
+  the one `silence` row; it opens on "At the End of the Road" now, the tower
+  plays "Goodnight" at the door, the song stops mid-phrase when the door
+  shuts, and the opening comes back under the hold (`playScoreOpening`).
+- **Keeper scenes** each have an arrival row in `BOSS_INTRO_BGM`. A calm,
+  swift or playful Keeper plays it from the walk-in. Where the arrival
+  changes the music (a loud Keeper's thunderclap, a solemn one's music
+  dying, an unseen one leaving the floor's track on), the row's `firstLine`
+  brings the track in as the Keeper speaks (`keeperSceneMusic` in
+  `keeper-scene.ts`). Act 1's rows keep their cuts. A scene that turns
+  mid-way takes a second cue at the turn: `{ music }` in its blocks
+  (Calyrex's crossing, `KEEPER_CUE_BGM.crossing`; Pecharunt's unbinding).
+- **Floor scenes** with a track of their own are `STORY_FLOOR_BGM` (Darkrai
+  at the Chasm's mouth, the Lost and Found): the floor's track crossfades to
+  it and comes back after.
+
+`story-scene-music.spec.ts` (in `features/dungeon/config/`) reads what
+sounds at each scene's first line from those tables and fails a scene with
+dialogue that opens on silence, the map's track or the floor's, unless
+`FIRST_LINE_ALLOWLIST` gives the reason the silence is written: the
+dreaming star ("The music has gone quiet"), the three mochi-bound rescues
+(one line over a mini-boss on the live floor) and the farewell (no music
+under the goodbye). Its variety rules: no two Keepers share an arrival
+track, none is its own floor's or after-battle track, and no track is fixed
+to more than three story moments of the three acts (fights and the shared
+template left out). Acts 2-4 used 98 distinct library tracks before the
+ticket and 134 after.
 
 ## The café jukebox
 

@@ -78,8 +78,12 @@ const UNDESCRIBED_IN_GAME_WITHOUT_USES: readonly string[] = [
 /** `music-registry.ts` exports whose values are per-dungeon tables, counted once per dungeon that plays them. */
 const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM']);
 
-/** `music-registry.ts` exports whose rows are one boss's scene each (`BossSceneBgm`), counted once per row. */
-const PER_BOSS_TABLES = new Set(['BOSS_INTRO_BGM', 'BOSS_FIGHT_BGM', 'BOSS_OUTRO_BGM']);
+/**
+ * `music-registry.ts` exports whose rows are one scene each (`BossSceneBgm`),
+ * counted once per row: a boss's arrival, fight or after-battle scene, and a
+ * story scene said on a dungeon floor (`STORY_FLOOR_BGM`).
+ */
+const PER_BOSS_TABLES = new Set(['BOSS_INTRO_BGM', 'BOSS_FIGHT_BGM', 'BOSS_OUTRO_BGM', 'STORY_FLOOR_BGM']);
 
 /**
  * Bosses whose after-battle scenes share a track on purpose, each pair with

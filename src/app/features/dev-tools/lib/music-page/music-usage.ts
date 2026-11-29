@@ -22,6 +22,7 @@ import {
     RESTAURANT_RESULTS_STING,
     RESTAURANT_RETIRED_RADIO_TRACKS,
     STORY_BGM,
+    STORY_FLOOR_BGM,
     THEME_BGM,
     TITLE_BGM,
     bgmForDungeon,
@@ -244,8 +245,15 @@ function buildIndex(): UsageIndex {
     ] as const;
     for (const [table, what, how] of bossTables) {
         for (const row of Object.values(table)) {
-            index.add(row.track, { kind: 'keeper', where: `Boss ${what}: ${row.boss}`, detail: `${how}: ${row.why}` });
+            // An arrival row with `firstLine` comes in as the Keeper speaks (ticket #5223).
+            const when = row.firstLine ? 'from the first line to the fight' : how;
+            index.add(row.track, { kind: 'keeper', where: `Boss ${what}: ${row.boss}`, detail: `${when}: ${row.why}` });
         }
+    }
+
+    // Story scenes said on a dungeon floor with a track of their own (ticket #5223).
+    for (const [beat, row] of Object.entries(STORY_FLOOR_BGM)) {
+        index.add(row.track, { kind: 'story', where: beatLabel(beat), detail: `on the floor, from the first line: ${row.why}`, beat });
     }
 
     // Keeper scenes: their `{ music }` cues.
