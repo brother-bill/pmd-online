@@ -397,7 +397,8 @@ export async function stageInPainting(
     member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant; scale?: number; silhouette?: boolean },
     inMs: number,
 ): Promise<StageActor | null> {
-    if (!held.hasBackdrop) return null;
+    // A painting, or a blank stage held on purpose (`overBlack`'s `blankStage`).
+    if (!(held.canStage ?? held.hasBackdrop)) return null;
     let late = false;
     // On the painting, not the map: neither its ground nor its y-sort (`StageFooting`).
     const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing, footing: 'air', variant: member.variant }).then(actor => {

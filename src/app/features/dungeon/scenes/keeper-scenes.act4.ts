@@ -1,4 +1,5 @@
-import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
+import type { BackdropPoint } from '../../story/scenes/story-staging';
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
 import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
@@ -33,6 +34,8 @@ const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, 
 const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
 const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
 const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+/** The hero's own mind, not said (doc 14 §4a): the turns where they waver. */
+const heroThinks = (key: string, emotion: 'Thinking' | 'Doubtful' = 'Thinking'): KeeperLine => ({ who: 'hero', key, emotion, thought: true });
 const glastrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:glastrier', key, emotion });
 const spectrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:spectrier', key, emotion });
 
@@ -52,6 +55,21 @@ export const CROSSING_REPLY_OPTIONS = ['asked', 'again', 'dance'] as const;
 
 const C = firstScene('calyrex');
 
+/**
+ * The crossing's remembered shapes (`keeper-memory.ts`), on the 320 by 180
+ * blank stage, all above the story box: you, at a lamp-lit table; across
+ * it, someone larger in your own shape (a grown-up, the one who danced in
+ * their chair), who goes; and, far off and small in a cool light, a figure
+ * on the edge of a well (the Partner, the voice that "sounds like them").
+ * On "You let go of the cup to answer" you walk toward it.
+ */
+export const CROSSING_SHAPES = {
+    you: { id: 'you', shape: 'hero', at: { x: 178, y: 112 }, facing: 'left', light: 'lamp' },
+    them: { id: 'them', shape: 'hero', at: { x: 134, y: 110 }, scale: 1.35, facing: 'right', light: 'lamp' },
+    well: { id: 'well', shape: 'partner', at: { x: 270, y: 62 }, scale: 0.6, facing: 'down-left', light: 'moon' },
+    toward: { x: 232, y: 88 },
+} as const satisfies Record<'you' | 'them' | 'well', KeeperSilhouette> & { toward: BackdropPoint };
+
 /** Calyrex, thinking out loud: Uxie's rule, made personal. Said after every reply. */
 const REVELATION: KeeperBeat[] = [
     k(`${C}.rev.1`),
@@ -63,6 +81,8 @@ const REVELATION: KeeperBeat[] = [
     k(`${C}.rev.3`),
     partner(`${C}.rev.4`, 'Determined'),
     partner(`${C}.rev.5`, 'Sad'),
+    // The sum, done twice (doc 71 §23): the Partner's thoughts, narrated.
+    narrator(`${C}.rev.5e`),
     // R60: what the rule means for the two of them, said plainly; R30: then nothing, from either.
     partner(`${C}.rev.5b`, 'Crying'),
     hero(`${C}.rev.5c`, 'Teary-Eyed'),
@@ -106,6 +126,11 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         spectrier(`${C}.intro.6`, 'Angry'),
         k(`${C}.intro.7`),
         k(`${C}.intro.8`, 'Happy'),
+        // Owner playtest 2026-11-29 (doc 71 §23): a king, met for the first
+        // time, and the question the scene answers.
+        { emote: 'partner', glyph: '!' },
+        partner(`${C}.intro.8b`, 'Surprised'),
+        hero(`${C}.intro.8c`, 'Worried'),
         k(`${C}.intro.9`, 'Worried'),
         {
             // The shrine carrot (A4-1a), if Harrowfield played.
@@ -118,6 +143,10 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
             ],
             otherwise: [partner(`${C}.no-carrot.1`), k(`${C}.no-carrot.2`, 'Happy')],
         },
+        // Persian's clue from the charter (A3 epilogue), and a king who will
+        // not answer it before dinner, and says why.
+        partner(`${C}.mochi.1`, 'Worried'),
+        k(`${C}.mochi.2`, 'Worried'),
     ],
     challenge: [k(`${C}.challenge.1`)],
     outro: [
@@ -126,11 +155,13 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         narrator(`${C}.meal.0`),
         k(`${C}.meal.1`, 'Happy'),
         narrator(`${C}.meal.2`),
-        partner(`${C}.meal.3`, 'Surprised'),
+        // The dance has been seen before (the café, the grief talk: doc 71 §23);
+        // the Partner's guess is said, and Calyrex confirms it.
+        partner(`${C}.meal.3`, 'Joyous'),
         hero(`${C}.meal.4`),
-        partner(`${C}.meal.5`, 'Surprised'),
-        hero(`${C}.meal.6`),
-        partner(`${C}.meal.7`, 'Joyous'),
+        partner(`${C}.meal.5`),
+        hero(`${C}.meal.6`, 'Worried'),
+        partner(`${C}.meal.7`, 'Determined'),
         k(`${C}.meal.8`),
         hero(`${C}.meal.9`, 'Worried'),
         k(`${C}.meal.10`),
@@ -138,21 +169,33 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         k(`${C}.meal.11`),
         // "Show me.": the hero's choice to look, not a branch.
         { prompt: `${C}.show` },
+        k(`${C}.shapes`, 'Sad'),
         // The crossing (doc 13 §2's third twist), over black, second person,
-        // on its own track (ticket #5223: the meal's track was still playing).
+        // on its own track (ticket #5223: the meal's track was still playing),
+        // with the remembered shapes standing in it (owner playtest
+        // 2026-11-29; `CROSSING_SHAPES`): never a face, never a name.
         { music: KEEPER_CUE_BGM.crossing },
-        { black: true },
+        { black: true, memory: true },
+        { silhouette: CROSSING_SHAPES.you },
         narrator(`${C}.crossing.1`),
+        { silhouette: CROSSING_SHAPES.them },
         narrator(`${C}.crossing.2`),
+        // The little dance, in their chair: the same two-step the hero's feet keep.
+        { shade: 'them', hop: 2 },
         narrator(`${C}.crossing.3`),
+        { shade: 'them', out: true },
         narrator(`${C}.crossing.4`),
         narrator(`${C}.crossing.5`),
         narrator(`${C}.crossing.6`),
         { when: vow2('answered'), lines: [narrator(`${C}.crossing.7.answered`)] },
         { when: vow2('both'), lines: [narrator(`${C}.crossing.7.both`)] },
         { when: vow2('look'), lines: [narrator(`${C}.crossing.7.look`)] },
+        // The voice from very far away: small, at the edge of a well.
+        { silhouette: CROSSING_SHAPES.well },
         narrator(`${C}.crossing.8`),
         narrator(`${C}.crossing.9`),
+        // "You let go of the cup to answer.": the hero walks toward the voice.
+        { shade: 'you', to: CROSSING_SHAPES.toward, ms: 2600 },
         narrator(`${C}.crossing.10`),
         { when: yveltal('admit'), lines: [narrator(`${C}.crossing.11.admit`)] },
         { when: yveltal('deny'), lines: [narrator(`${C}.crossing.11.deny`)] },
@@ -187,6 +230,8 @@ export const ENAMORUS_FIRST: KeeperSceneSpec = {
     mood: 'playful',
     intro: [
         k(`${EN}.intro.1`, 'Joyous'),
+        // First sight (doc 71 §23).
+        partner(`${EN}.intro.1b`, 'Surprised'),
         partner(`${EN}.intro.2`, 'Surprised'),
         k(`${EN}.intro.3`, 'Happy'),
         k(`${EN}.intro.4`),
@@ -278,6 +323,8 @@ export const OKIDOGI_FIRST: KeeperSceneSpec = loyalOne(
     'loud',
     [
         k(`${OK}.intro.1`, 'Angry'),
+        // First sight (doc 71 §23): Kirlia's warning, and the chain.
+        partner(`${OK}.intro.1b`, 'Worried'),
         hero(`${OK}.intro.2`),
         k(`${OK}.intro.3`),
         k(`${OK}.intro.4`, 'Determined'),
@@ -303,6 +350,8 @@ export const MUNKIDORI_FIRST: KeeperSceneSpec = loyalOne(
         partner(`${MU}.intro.2`),
         k(`${MU}.intro.3`, 'Joyous'),
         k(`${MU}.intro.4`),
+        // The kitchen it can see (doc 71 §23): the Partner, afraid, in front of the hero.
+        partner(`${MU}.intro.4b`, 'Angry'),
     ],
     [
         narrator(`${MU}.snap.0`),
@@ -318,7 +367,8 @@ const FE = firstScene('fezandipiti');
 export const FEZANDIPITI_FIRST: KeeperSceneSpec = loyalOne(
     'fezandipiti',
     'playful',
-    [k(`${FE}.intro.1`, 'Happy'), hero(`${FE}.intro.2`), k(`${FE}.intro.3`, 'Joyous')],
+    // The chain recognized (doc 71 §23): Corsola's light, and Chime's.
+    [k(`${FE}.intro.1`, 'Happy'), hero(`${FE}.intro.2`), k(`${FE}.intro.3`, 'Joyous'), partner(`${FE}.intro.3b`, 'Worried')],
     [
         narrator(`${FE}.snap.0`),
         k(`${FE}.snap.1`, 'Sad'),
@@ -352,7 +402,8 @@ const OG = firstScene('ogerpon');
 export const OGERPON_FIRST: KeeperSceneSpec = {
     mood: 'unseen',
     // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
-    intro: [{ prop: 'maskBush' }, narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry')],
+    // First sight (doc 71 §23): the Partner, caught with the masks.
+    intro: [{ prop: 'maskBush' }, narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
     challenge: [k(`${OG}.challenge.1`, 'Worried')],
     outro: [
         hero(`${OG}.outro.1`),
@@ -388,7 +439,8 @@ const TE = firstScene('terapagos');
 /** A test, not a fight in spirit: the team breaks the shell. The Stellar Lamp is the beat. */
 export const TERAPAGOS_FIRST: KeeperSceneSpec = {
     mood: 'calm',
-    intro: [k(`${TE}.intro.1`), k(`${TE}.intro.2`), k(`${TE}.intro.3`)],
+    // First sight (doc 71 §23).
+    intro: [k(`${TE}.intro.1`), partner(`${TE}.intro.1b`, 'Surprised'), k(`${TE}.intro.2`), k(`${TE}.intro.3`)],
     challenge: [k(`${TE}.challenge.1`)],
     // The Stellar Lamp over the hero's head as it is given (art pass 2).
     outro: [
@@ -490,6 +542,11 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
     intro: [
         narrator(`${P}.intro.0`),
         k(`${P}.intro.1`, 'Joyous'),
+        // First sight (doc 71 §23): the buyer is small, and the giggle is one
+        // the hero has heard twice before (A4-1c on the hill, A4-5b on the stairs).
+        { emote: 'partner', glyph: '!' },
+        partner(`${P}.intro.1b`, 'Surprised'),
+        heroThinks(`${P}.intro.1c`, 'Doubtful'),
         k(`${P}.intro.2`, 'Inspired'),
         partner(`${P}.intro.3`, 'Determined'),
         k(`${P}.intro.4`, 'Happy'),
@@ -527,8 +584,30 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         munkidori(`${P}.waves.munkidori`, 'Sad'),
         fezandipiti(`${P}.waves.fezandipiti`, 'Sad'),
         // ── Phase 2: scripted, no fight ──
+        // Owner playtest 2026-11-29 (doc 71 §23): no instant change of heart.
+        // Pecharunt offers the Partner what the Partner wants, the Partner
+        // and the hero both want it (the Partner's thoughts narrated, the hero's
+        // a thought line, doc 14 §4a), the Partner
+        // says so, and refuses anyway; Pecharunt fights it, nearly opens,
+        // shuts again, tells why, and agrees only on a threat.
         { music: null },
         narrator(`${P}.phase2.0`),
+        // The Partner walks into the chains, toward Pecharunt (the art brief
+        // for a chained walk is in doc 71 §23; staged today with the walk and
+        // a Hurt as they bite).
+        { walk: 'partner', to: { x: 0, y: 1 } },
+        { face: 'partner', to: 'keeper' },
+        k(`${P}.phase2.offer`, 'Joyous'),
+        narrator(`${P}.phase2.waver.0`),
+        { face: 'partner', to: 'hero' },
+        narrator(`${P}.phase2.waver.1`),
+        heroThinks(`${P}.phase2.waver.2`, 'Doubtful'),
+        partner(`${P}.phase2.waver.3`, 'Teary-Eyed'),
+        { pause: 1500 },
+        partner(`${P}.phase2.waver.4`, 'Crying'),
+        k(`${P}.phase2.same`, 'Happy'),
+        { face: 'partner', to: 'keeper' },
+        partner(`${P}.phase2.scared`, 'Sad'),
         narrator(`${P}.phase2.1`),
         // Azelf's question, verbatim (Vow 1, doc 68 §2.7).
         k(`${P}.phase2.ask`),
@@ -537,6 +616,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { when: vow1('silent'), lines: [narrator(`${P}.vow1.silent.0`), partner(`${P}.vow1.silent.1`, 'Determined')] },
         k(`${P}.phase2.2`, 'Sad'),
         narrator(`${P}.phase2.3`),
+        { anim: 'partner', name: 'Hurt', fallback: 'Idle' },
+        k(`${P}.phase2.squeeze`, 'Angry'),
         partner(`${P}.phase2.4`, 'Determined'),
         partner(`${P}.phase2.5`),
         k(`${P}.phase2.6`, 'Sad'),
@@ -545,10 +626,18 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { when: confession('didnt-know'), lines: [partner(`${P}.confession.didnt-know`, 'Sad')] },
         { when: confession('glad'), lines: [partner(`${P}.confession.glad`, 'Teary-Eyed')] },
         { when: confession('paw'), lines: [partner(`${P}.confession.paw.1`, 'Sad'), partner(`${P}.confession.paw.2`, 'Teary-Eyed')] },
+        // It nearly opens, and shuts again, and says why.
+        narrator(`${P}.phase2.shake.0`),
+        { emote: 'keeper', glyph: '…' },
+        k(`${P}.phase2.shake.1`, 'Sad'),
+        narrator(`${P}.phase2.shake.2`),
+        hero(`${P}.phase2.hero`, 'Determined'),
         k(`${P}.phase2.8`, 'Worried'),
+        k(`${P}.phase2.shake.3`, 'Angry'),
         partner(`${P}.phase2.9`, 'Determined'),
         // ── The unbinding ──
         { music: BOSS_ENDING_BGM.dontEverForget },
+        narrator(`${P}.unbind.0`),
         narrator(`${P}.unbind.1`),
         narrator(`${P}.unbind.2`),
         narrator(`${P}.unbind.3`),
@@ -579,6 +668,9 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         hero(`${P}.remember.2`, 'Crying'),
         { pause: 1500 },
         narrator(`${P}.mochi.0`),
+        // What the mochi would do, in plain words, and the hero, tempted (doc 71 §23).
+        narrator(`${P}.mochi.0b`),
+        heroThinks(`${P}.mochi.0c`),
         // "Keep it.": the one option, written by the pen.
         { prompt: `${P}.keep-ask` },
         hero(`${P}.keep.1`, 'Determined'),
@@ -604,10 +696,16 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         partner(`${P}.farewell.5b`, 'Crying'),
         hero(`${P}.farewell.5c`, 'Crying'),
     ],
-    // Vow 3, then the room goes white (the engine's fade): the hero, going.
+    // Vow 3, then the hero goes, with everyone still there: up through the
+    // open Chasm as a small light (owner playtest 2026-11-29: "fly into the
+    // sky as a light orb with twinkles and fade away"; a fade under Reduce
+    // motion), the bell rings as the light leaves, and a quiet beat with the
+    // Partner alone. Only then the white, the credits and the results, which
+    // do not say "Dungeon cleared!".
     outroChoice: THIRD_VOW,
-    after: [
-        { white: true },
+    results: { headingKey: `${P}.results.heading`, subheadingKey: `${P}.results.subheading` },
+    parting: [
+        { ascend: 'hero' },
         // The bell rings. For the first time.
         { sfx: BELL_RING_SFX },
         { pause: 1500 },
@@ -618,6 +716,10 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { pause: 1500 },
         partner(`${P}.bell.2`, 'Teary-Eyed'),
         partner(`${P}.bell.3`, 'Sad'),
+        // The quiet beat before anything else is said.
+        { pause: 2500 },
+    ],
+    after: [
         // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
         // The new recruits on the rug, listening (`CREDITS_RECRUITS`).
         { black: true, backdrop: 'guild-hall' },
@@ -667,6 +769,18 @@ const MOUTH_TURNS: KeeperBeat[] = [
 ];
 
 /**
+ * Darkrai, met again where nobody expects it (owner playtest 2026-11-29:
+ * "is this the first time we see darkrai? its odd the party is so
+ * nonchalant"): a "!" from the Partner, and the hero's guess, which
+ * Darkrai's next line corrects. It was met at Dark Crater (A3-5b).
+ */
+const MOUTH_SEEN: KeeperBeat[] = [
+    { emote: 'partner', glyph: '!' },
+    partner('story.act4.mouth.seen', 'Surprised'),
+    hero('story.act4.mouth.guess', 'Worried'),
+];
+
+/**
  * A4-5a, Darkrai at the mouth, B1F, the `darkrai-verdict` read as a variant.
  * Both sides: the hero and the Partner face Darkrai, and it turns to the
  * hero. On `concede` (the mouth kept dark, told) it parts the dark with a
@@ -682,6 +796,7 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
             lines: [
                 narrator('story.act4.mouth.concede.0'),
                 ...MOUTH_TURNS,
+                ...MOUTH_SEEN,
                 k('story.act4.mouth.concede.1'),
                 // #5072 R56: the town Darkrai named at Dark Crater is down there.
                 k('story.act4.mouth.concede.evensong'),
@@ -689,16 +804,19 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
                 narrator('story.act4.mouth.concede.2'),
                 { emote: 'keeper', glyph: '…' },
                 k('story.act4.mouth.concede.3', 'Worried'),
+                partner('story.act4.mouth.fear', 'Worried'),
                 // R60: how far down, and who is there.
                 partner('story.act4.mouth.down', 'Determined'),
             ],
             otherwise: [
                 narrator('story.act4.mouth.condemn.0'),
                 ...MOUTH_TURNS,
+                ...MOUTH_SEEN,
                 { shake: 'light' },
                 k('story.act4.mouth.condemn.1', 'Worried'),
                 k('story.act4.mouth.condemn.evensong'),
                 { emote: 'partner', glyph: '…' },
+                partner('story.act4.mouth.fear', 'Worried'),
                 partner('story.act4.mouth.down', 'Determined'),
             ],
         },
@@ -740,6 +858,11 @@ export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
         // R31: what is on the shelves, by name, and where the rest is.
         partner('story.act4.lost-and-found.8', 'Teary-Eyed'),
         k('story.act4.lost-and-found.9', 'Sad'),
+        // Pecharunt, heard from below (doc 71 §23): the giggle from the hill.
+        { emote: 'keeper', glyph: '!' },
+        narrator('story.act4.lost-and-found.voice.0'),
+        { emote: 'partner', glyph: '!' },
+        partner('story.act4.lost-and-found.voice.1', 'Worried'),
     ],
     challenge: [],
     outro: [],

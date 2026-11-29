@@ -42,7 +42,7 @@ import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stag
 import { TalkStaging, spriteTalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { TalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
-import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
+import { cssToViewRect, rectAround, spriteBounds, standsInWorld } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
 import {
     estimateStoryBoxCovers,
@@ -138,6 +138,7 @@ import type {
     BossPassOptions,
     CutsceneActor,
     CutsceneBody,
+    ResultsHeading,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -366,6 +367,8 @@ export class BossFloor {
     private bossChoiceAbort?: AbortController;
     /** The first encounter was passed without a fight: no boss drop, no recruit. */
     bossPassedWithoutFight = false;
+    /** The results' heading a story scene asked for on this run (`BossEncounterContext.setResultsHeading`), or null. */
+    resultsHeading: ResultsHeading | null = null;
     private bossEncounterState: BossEncounterState | null = null;
     /**
      * Where OUR presentation of the party's scene is (`scene-sync.ts`):
@@ -585,6 +588,7 @@ export class BossFloor {
         this.bossVisit = this.decideBossVisit();
         this.bossPassedWithoutFight = false;
         this.bossEncounterState = null;
+        this.resultsHeading = null;
     }
 
     /** Read-only debug snapshot; callers cannot mutate the live encounter. */
@@ -1410,6 +1414,9 @@ export class BossFloor {
             setEncounterStep: step => {
                 if (isActive() && this.bossEncounterState?.dungeonId === def.id) this.bossEncounterState.step = step;
             },
+            setResultsHeading: results => {
+                if (isActive()) this.resultsHeading = { ...results };
+            },
             firstVisit: (await this.bossVisit) === 'first',
             partyChoice: choice => {
                 if (!isActive()) return Promise.reject(new PartyVoteCancelledError());
@@ -1823,7 +1830,8 @@ export class BossFloor {
         if (heroAt) cast.push(heroAt);
         for (const ally of this.host.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
         for (const actor of [...this.bossStandIns, ...this.bossCameos]) {
-            if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
+            // A cameo pinned to a painting or a blank stage is not on the floor.
+            if (actor.sprite.scene && standsInWorld(actor.sprite)) cast.push(spriteBounds(actor.sprite));
         }
         for (const ghost of this.host.ghostSprites.values()) {
             if (ghost.sprite.visible) cast.push(spriteBounds(ghost.sprite));

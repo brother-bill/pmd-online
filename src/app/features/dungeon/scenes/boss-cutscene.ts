@@ -84,6 +84,12 @@ export interface BossCutsceneContext {
  * template's context plus the stage a bespoke scene may reach for — the raw
  * scene and the arena tint (Lugia's gray sea, doc 15 A1-9).
  */
+/** The results' own heading for a story clear (i18n keys). */
+export interface ResultsHeading {
+    headingKey: string;
+    subheadingKey?: string;
+}
+
 export interface BossEncounterContext extends BossCutsceneContext {
     scene: Phaser.Scene;
     /** Terrain/questions share the starter's seed; votes share the separate run identity. */
@@ -91,6 +97,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
     runId?: string;
     progress?: Pick<ProgressService, 'whenLoaded' | 'isCleared'>;
     setEncounterStep?: (step: string) => void;
+    /**
+     * What the run's results say over this clear instead of "Dungeon
+     * cleared!" (`KeeperSceneSpec.results`: the farewell's). Read by the
+     * dungeon scene when it opens the results; forgotten at the next run.
+     */
+    setResultsHeading?: (results: ResultsHeading) => void;
     /** False after shutdown or a different visit reuses the scene instance. */
     isActive?: () => boolean;
     /** Hold/release the gray-sea treatment across intro → fight → outro. */

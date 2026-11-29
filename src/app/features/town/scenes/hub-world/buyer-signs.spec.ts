@@ -17,13 +17,19 @@ import { ACT4_SQUARE_LINES } from './act4-square-cutscenes';
  * | Sign | Scene |
  * |---|---|
  * | a sweet smell, like peaches, that goes off with Chime | A2-4 Jirachi's Week, day 3 |
- * | a pink sweet's wrapper under the slip box | A3-3a The empty post |
+ * | a sweet's purple wrapper under the slip box | A3-3a The empty post |
  * | the giggle down a snapped chain (the first) | A3 Corsola, Spacial Rift 12F |
  * | a peach-shaped shadow at the chain's end, and the giggle | A3-3d Under the waystation bell |
  * | the same shadow between the stash's shelves, and the giggle | A3-4a Nib |
  * | the giggle again | A3 Wingull, The Nightmare 9F |
  * | the giggle again | A3 Pachirisu, Dark Crater 14F |
  * | one purple chain link, joined to nothing | A4-1a Harrowfield |
+ *
+ * The Act 4 pass (#2065) added its own, which this table does not test:
+ * Persian's purple-wrapped mochi at the bank (`story.act3.charter.mochi`), a
+ * round shape and the giggle on the hill the night of the bell
+ * (`story.act4.hold-it.shadow`), and the giggle up the Lost and Found's stairs
+ * (`story.act4.lost-and-found.voice`).
  *
  * And the two who name it say how they know (report §6 change 5): Calyrex
  * (A4-1b) and Kirlia (A4-2a).
@@ -51,7 +57,7 @@ describe('the buyer, felt before it is seen (owner 2026-11-29)', () => {
         expect(english(last.key)).toMatch(/Chime/);
     });
 
-    it('A3-3a: a pink wrapper under the slip box, and the hero adds it to Corsola\'s sweet', () => {
+    it('A3-3a: a purple wrapper under the slip box, and the hero adds it to Corsola\'s sweet', () => {
         const [seen, thought] = ACT3_SQUARE_LINES.emptyPost.wrapper;
         expect(seen).toMatchObject({ who: 'narrator' });
         expect(english(seen.key)).toMatch(/wrapper/);

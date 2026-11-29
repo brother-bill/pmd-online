@@ -40,6 +40,9 @@ export const ACT2_DINNER_LINES = {
         narrator('story.act2.epilogue.dinner.meal.1'),
         tmshop('story.act2.epilogue.dinner.tmshop.2'),
         kecleon('story.act2.epilogue.dinner.kecleon.3', 'Happy'),
+        // The little dance again (doc 71 §23), and the Partner starts counting.
+        narrator('story.act2.epilogue.dinner.meal.2'),
+        partner('story.act2.epilogue.dinner.meal.3', 'Happy'),
     ],
     morning: [
         narrator('story.act2.epilogue.dinner.morning.1'),
