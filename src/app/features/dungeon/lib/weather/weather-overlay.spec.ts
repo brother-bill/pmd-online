@@ -22,13 +22,14 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import {
     ensureWeatherTexture,
     screenDrift,
+    scrollDrift,
     sheetPixelScale,
     WeatherOverlayLayer,
     WEATHER_OVERLAY_DEPTH,
     WEATHER_PIXEL_SCALE,
     type WeatherOverlayDeps,
 } from './weather-overlay';
-import { RainField } from './rain-field';
+import { RainField, wrapInto } from '../../../../shared/lib/weather/rain-field';
 
 /**
  * The weather layer (doc 17) — the half that can be tested without a GPU:
@@ -126,13 +127,15 @@ interface FakeScene {
     /** Run every queued tween to its end value. */
     settleTweens(): void;
     setZoom(zoom: number): void;
+    /** Move the camera, as following the leader does. */
+    scrollBy(x: number, y: number): void;
 }
 
 function fakeScene(): FakeScene {
     const objects: FakeTileSprite[] = [];
     const graphics: FakeGraphics[] = [];
     const tweens: PendingTween[] = [];
-    const camera = { width: 800, height: 450, zoom: 5 };
+    const camera = { width: 800, height: 450, zoom: 5, scrollX: 0, scrollY: 0 };
 
     let uuid = 0;
     const makeObject = (
@@ -242,6 +245,10 @@ function fakeScene(): FakeScene {
         },
         setZoom(zoom: number) {
             camera.zoom = zoom;
+        },
+        scrollBy(x: number, y: number) {
+            camera.scrollX += x;
+            camera.scrollY += y;
         },
     };
 }
@@ -582,6 +589,75 @@ describe('direction: a sky moves the way its velocity says, on screen', () => {
         expect(Math.hypot(x, y)).toBeLessThan(
             2 * sheetPixelScale(sheetSpec('snow')) * sheetSpec('snow').fps,
         );
+    });
+});
+
+/**
+ * The weather belongs to the floor, not the camera (owner playtest
+ * 2026-11-29: "the rain moves with the camera"). The layer is pinned to the
+ * camera to cover the view, and what it shows keeps to the floor as the
+ * camera follows the leader: every sky, rain included, under reduced motion
+ * too (that motion is the camera's, not the weather's).
+ */
+describe('every sky keeps to the floor while the camera moves', () => {
+    it('scrollDrift is the scroll times the zoom, in art px', () => {
+        expect(scrollDrift({ x: 10, y: -4 }, 5)).toEqual({ x: 25, y: -10 });
+        expect(scrollDrift({ x: 10, y: 0 }, 5, 4)).toEqual({ x: 12.5, y: 0 });
+    });
+
+    it.each(SHEET_WEATHERS)('%s: the fill moves with the floor, on top of its own drift', async weather => {
+        const { fake, layer } = makeLayer();
+        await layer.apply(weather);
+        const sprite = tiled(fake);
+        layer.update(0);
+        const x0 = sprite.tilePositionX;
+        const y0 = sprite.tilePositionY;
+        fake.scrollBy(6, -2);
+        layer.update(0);
+        const scale = sheetPixelScale(sheetSpec(weather));
+        expect(sprite.tilePositionX - x0).toBeCloseTo((6 * 5) / scale, 9);
+        expect(sprite.tilePositionY - y0).toBeCloseTo((-2 * 5) / scale, 9);
+        // A frame with no camera move adds only the sky's own drift.
+        const x1 = sprite.tilePositionX;
+        layer.update(100);
+        expect(sprite.tilePositionX - x1).toBeCloseTo(screenDrift(sheetSpec(weather).velocity, 0.1, scale).x, 9);
+    });
+
+    it('under reduced motion the sky stops drifting but still keeps to the floor', async () => {
+        const { fake, layer } = makeLayer({ reducedMotion: true });
+        await layer.apply('fog');
+        const sprite = tiled(fake);
+        layer.update(500);
+        expect(sprite.tilePositionX).toBe(0);
+        fake.scrollBy(4, 0);
+        layer.update(16);
+        expect(sprite.tilePositionX).toBeCloseTo((4 * 5) / WEATHER_PIXEL_SCALE, 9);
+    });
+
+    it('rain: every drop keeps its point on the floor as the camera follows the leader', async () => {
+        const { fake, layer } = makeLayer();
+        await layer.apply('rain');
+        layer.update(0);
+        const rain = layer.activeRain()!;
+        const before = rain.drops.map(d => ({ x: d.x, y: d.y, parallax: d.parallax }));
+        fake.scrollBy(3, 1);
+        layer.update(0);
+        const { x, y, w, h } = rain.bounds();
+        rain.drops.forEach((drop, i) => {
+            const k = before[i].parallax;
+            expect(drop.x).toBeCloseTo(wrapInto(before[i].x - 3 * 5 * k, x, w), 6);
+            expect(drop.y).toBeCloseTo(wrapInto(before[i].y - 1 * 5 * k, y, h), 6);
+        });
+        // The field moved; the graphics it is drawn on stayed pinned to the camera.
+        expect(fake.graphics[0].scrollFactor).toBe(0);
+    });
+
+    it('rain is mounted already falling, rings and all, so the floor never shows an empty first second', async () => {
+        const { layer } = makeLayer();
+        await layer.apply('rain');
+        const rain = layer.activeRain()!;
+        expect(rain.splashes.length).toBeGreaterThan(0);
+        expect(Math.max(...rain.drops.map(d => d.age / d.life))).toBeGreaterThan(0.75);
     });
 });
 

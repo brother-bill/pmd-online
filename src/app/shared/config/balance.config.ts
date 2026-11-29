@@ -1837,6 +1837,16 @@ export const BALANCE = {
     fogVignetteAlpha: 0.55,
     weatherCrossfadeMs: 800,
     /**
+     * The square holds its fade-in until Movement 3's weather (rain or sun)
+     * is up, so it never flashes over the map once the square shows (owner
+     * playtest 2026-11-29). The weather is drawn, not fetched, and only waits
+     * on the story's read of the save, which is normally a few ms; this is
+     * the bound on a read that stalls. Past it the square fades in without
+     * its weather, says so to the crash reporter, and crossfades the weather
+     * in when the read lands.
+     */
+    squareWeatherReadyCapMs: 2000,
+    /**
      * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
      * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
      * middle setting, picked so a gloomy floor still shows the tile you are

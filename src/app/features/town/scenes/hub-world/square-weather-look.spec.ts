@@ -12,6 +12,8 @@ import {
     rainPixelScale,
     wrapInto,
 } from './square-weather-look';
+import { canvasToWorld, worldToCanvas } from '../../../../shared/lib/weather/rain-field';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { SQUARE_WEATHER_LOOK } from '../../config/square-weather.config';
 import { STORY_LIGHT_TINTS } from '../../../story/scenes/story-staging';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
@@ -63,6 +65,8 @@ function fakeScene(opts: { width?: number; height?: number; zoom?: number; canva
             strokeEllipse: () => (rec.rings++, obj),
             destroy: () => void (rec.destroyed = true),
         };
+        // Read back as Phaser's own `alpha` (a late weather fades each part up to it).
+        Object.defineProperty(obj, 'alpha', { get: () => rec.alpha });
         return obj;
     };
     const scene = {
@@ -78,7 +82,7 @@ function fakeScene(opts: { width?: number; height?: number; zoom?: number; canva
                 exists: (key: string) => textures.has(key),
                 addCanvas: (key: string) => (textures.add(key), { setFilter: vi.fn() }),
             },
-        tweens: { killTweensOf: vi.fn() },
+        tweens: { killTweensOf: vi.fn(), add: vi.fn() },
     } as unknown as Phaser.Scene;
     return { scene, objects, camera, textures };
 }
@@ -165,11 +169,69 @@ describe('square weather look — rain', () => {
         for (let frame = 0; frame < 60; frame++) look.update(16);
         expect(look.rain!.drops.map(d => [d.x, d.y])).toEqual(sheet);
         expect(look.rain!.splashes).toEqual([]);
-        // A zoom change redraws the same sheet at the new zoom.
+        // A zoom change redraws the sheet at the new zoom, each streak on the same cobble.
+        const field = look.rain!;
+        const before = { width: 1920, height: 1080, zoom: 3, scrollX: 0, scrollY: 0 };
+        const grounds = field.drops.map(d => canvasToWorld(before, d, d.parallax));
         camera.zoom = 5;
         look.update(16);
         expect(objects.find(o => o.name === 'square-weather:rain')!.scale).toBeCloseTo(1 / 5);
-        expect(look.rain!.drops.map(d => [d.x, d.y])).toEqual(sheet);
+        const after = { ...before, zoom: 5 };
+        const { x, y, w, h } = field.bounds();
+        field.drops.forEach((drop, i) => {
+            const at = worldToCanvas(after, grounds[i], drop.parallax);
+            expect(drop.x).toBeCloseTo(wrapInto(at.x, x, w), 6);
+            expect(drop.y).toBeCloseTo(wrapInto(at.y, y, h), 6);
+        });
+        // …and a camera that moves keeps the still sheet on the ground too.
+        const scrolled = field.drops.map(d => ({ x: d.x, y: d.y, parallax: d.parallax }));
+        camera.scrollX = 4;
+        look.update(16);
+        field.drops.forEach((drop, i) => {
+            expect(drop.x).toBeCloseTo(wrapInto(scrolled[i].x - 4 * 5 * scrolled[i].parallax, x, w), 6);
+        });
+        expect(look.rain!.splashes).toEqual([]);
+    });
+
+    it('keeps to the cobbles while the camera follows the leader (owner playtest 2026-11-29)', () => {
+        const { scene, camera } = fakeScene();
+        const look = mountSquareWeather(scene, 'rain', { reducedMotion: false, random: stream() });
+        const field = look.rain!;
+        const ground = field.drops.filter(d => d.parallax === 1).map(d => ({ drop: d, x: d.x, y: d.y }));
+        expect(ground.length).toBeGreaterThan(field.drops.length / 2);
+        // The camera follows the leader 6 world px right and 2 down in a frame that takes no time.
+        camera.scrollX = 6;
+        camera.scrollY = 2;
+        look.update(0);
+        const { x, y, w, h } = field.bounds();
+        for (const { drop, x: x0, y: y0 } of ground) {
+            expect(drop.x).toBeCloseTo(wrapInto(x0 - 6 * 3, x, w), 6);
+            expect(drop.y).toBeCloseTo(wrapInto(y0 - 2 * 3, y, h), 6);
+        }
+    });
+
+    it('is falling, rings and all, the moment it is mounted, so the square can fade in on it', () => {
+        const { scene } = fakeScene();
+        const look = mountSquareWeather(scene, 'rain', { reducedMotion: false, random: stream() });
+        expect(look.rain!.splashes.length).toBeGreaterThan(0);
+        const ages = look.rain!.drops.map(d => d.age / d.life);
+        expect(Math.min(...ages)).toBeLessThan(0.25);
+        expect(Math.max(...ages)).toBeGreaterThan(0.75);
+    });
+
+    it('fades in over the square when asked, and is up at once otherwise', () => {
+        const { scene, objects } = fakeScene();
+        const tweens = (scene as unknown as { tweens: { add: ReturnType<typeof vi.fn> } }).tweens;
+        mountSquareWeather(scene, 'rain', { reducedMotion: false, random: stream() });
+        expect(tweens.add).not.toHaveBeenCalled();
+        expect(objects.find(o => o.name === 'square-weather:rain')!.alpha).toBe(SQUARE_WEATHER_LOOK.rain.alpha);
+        objects.length = 0;
+        mountSquareWeather(scene, 'rain', { reducedMotion: false, random: stream(), fadeInMs: 800 });
+        expect(objects.every(o => o.alpha === 0)).toBe(true);
+        const rainTween = tweens.add.mock.calls.map(([config]) => config as { alpha: number; duration: number })
+            .find(config => config.alpha === SQUARE_WEATHER_LOOK.rain.alpha);
+        expect(rainTween?.duration).toBe(800);
+        expect(tweens.add).toHaveBeenCalledTimes(objects.length);
     });
 
     it('takes every layer down', () => {
@@ -348,5 +410,72 @@ describe('the square mounts the weather the lines describe', () => {
         storyDirector.pinSquareWeather(undefined);
         await tick();
         expect(weather()).toBe('rain');
+    });
+});
+
+/**
+ * The square fades in on its weather (owner playtest 2026-11-29: the rain
+ * "flashes over the scene once it loads in"): the reveal's wait
+ * (`outdoorLightingReady`) holds on this visit's weather read and mount, up
+ * to `BALANCE.squareWeatherReadyCapMs`, on a fake clock.
+ */
+describe('the square fades in only when its weather is up', () => {
+    afterEach(() => vi.useRealTimers());
+
+    type Report = { weather: SquareWeather | null; gate: string; readyAt: number; rain: { drops: number; splashes: number } | null } | null;
+    const staged = (hub: HubWorldScene) => hub as unknown as { squareWeatherStaging?: Promise<void>; squareWeatherEntryReport(): Report };
+
+    it('waits for the rain to be falling before the reveal goes ahead', async () => {
+        vi.useFakeTimers();
+        const { hub, call, storyDirector, weather } = hubStandIn({ storyWeather: 'rain' });
+        let answer!: (weather: SquareWeather) => void;
+        storyDirector.squareWeather.mockImplementationOnce(() => new Promise<SquareWeather>(resolve => (answer = resolve)));
+        staged(hub).squareWeatherStaging = call('refreshSquareWeather') as Promise<void>;
+        let revealed = false;
+        void call('outdoorLightingReady').then(() => (revealed = true));
+        await vi.advanceTimersByTimeAsync(BALANCE.squareWeatherReadyCapMs - 100);
+        expect(revealed).toBe(false);
+        answer('rain');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(revealed).toBe(true);
+        expect(weather()).toBe('rain');
+        const report = staged(hub).squareWeatherEntryReport();
+        expect(report).toMatchObject({ weather: 'rain', gate: 'ready' });
+        expect(report!.rain!.drops).toBeGreaterThan(0);
+        expect(report!.rain!.splashes).toBeGreaterThan(0);
+    });
+
+    it('fades in without it past the cap, reports, and crossfades the rain in when the read lands', async () => {
+        vi.useFakeTimers();
+        const { hub, call, storyDirector, weather, objects } = hubStandIn({ storyWeather: 'rain' });
+        const crashReports = (hub as unknown as { crashReports: { reportRejection: ReturnType<typeof vi.fn> } }).crashReports;
+        const reported = vi.spyOn(crashReports, 'reportRejection');
+        let answer!: (weather: SquareWeather) => void;
+        storyDirector.squareWeather.mockImplementationOnce(() => new Promise<SquareWeather>(resolve => (answer = resolve)));
+        staged(hub).squareWeatherStaging = call('refreshSquareWeather') as Promise<void>;
+        let revealed = false;
+        void call('outdoorLightingReady').then(() => (revealed = true));
+        await vi.advanceTimersByTimeAsync(BALANCE.squareWeatherReadyCapMs);
+        expect(revealed).toBe(true);
+        expect(weather()).toBeNull();
+        expect(staged(hub).squareWeatherEntryReport()).toMatchObject({ weather: null, gate: 'timed-out', rain: null });
+        expect(reported).toHaveBeenCalledWith('hub/square-weather-ready');
+
+        answer('rain');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(weather()).toBe('rain');
+        // Late, so faded in over the square rather than popped.
+        expect(objects.find(o => o.name === 'square-weather:rain' && !o.destroyed)!.alpha).toBe(0);
+    });
+
+    it('a day with no weather opens the gate at once', async () => {
+        vi.useFakeTimers();
+        const { hub, call } = hubStandIn({ storyWeather: null });
+        staged(hub).squareWeatherStaging = call('refreshSquareWeather') as Promise<void>;
+        let revealed = false;
+        void call('outdoorLightingReady').then(() => (revealed = true));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(revealed).toBe(true);
+        expect(staged(hub).squareWeatherEntryReport()).toMatchObject({ weather: null, gate: 'ready' });
     });
 });
