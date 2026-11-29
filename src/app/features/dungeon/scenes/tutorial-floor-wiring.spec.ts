@@ -81,7 +81,7 @@ function fixture() {
             turnNumber: () => turn, phase: () => phase,
             groundMenuOpen: () => false, moveWheelOpen: () => false, hudFocusActive: () => false,
             belly: () => 100, maxBelly: () => 100, floorNumber: () => 1,
-            endDungeon: vi.fn(), setCutsceneActive: vi.fn(), hudBarCover: () => 0,
+            endDungeon: vi.fn(), setCutsceneActive: vi.fn(), cutsceneActive: () => false, hudBarCover: () => 0,
         },
         playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
         pickupSfx: { pickedUp: vi.fn() },

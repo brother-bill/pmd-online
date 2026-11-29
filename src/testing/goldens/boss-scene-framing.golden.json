@@ -8,7 +8,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 4 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -28,12 +28,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -48,12 +48,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -68,12 +68,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -88,7 +88,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -108,7 +108,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -128,7 +128,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -148,7 +148,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -168,7 +168,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -188,12 +188,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -208,12 +208,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -228,7 +228,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -248,7 +248,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -268,7 +268,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -288,7 +288,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -308,7 +308,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -328,12 +328,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -348,12 +348,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -368,12 +368,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -388,12 +388,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
-        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 hero 3.5 · x5 hero 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 hero 4 · x5 hero 4 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 2.5",
@@ -408,7 +408,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -428,7 +428,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -448,7 +448,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -468,7 +468,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -488,7 +488,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -508,12 +508,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -528,12 +528,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -548,7 +548,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -568,12 +568,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -588,12 +588,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -608,7 +608,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -628,7 +628,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -648,7 +648,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -668,12 +668,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -688,7 +688,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4.5 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 4 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -708,12 +708,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -728,7 +728,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -748,7 +748,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -768,7 +768,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -788,7 +788,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -808,7 +808,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -828,7 +828,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -848,12 +848,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -868,12 +868,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -888,7 +888,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -908,12 +908,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -928,7 +928,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -948,7 +948,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -968,7 +968,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -988,12 +988,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
-        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 hero 3.5 · x5 hero 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 hero 4 · x5 hero 4 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 2.5",
@@ -1008,12 +1008,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1028,12 +1028,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1048,7 +1048,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1068,7 +1068,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1088,7 +1088,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1108,12 +1108,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1128,7 +1128,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1148,12 +1148,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1168,7 +1168,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1188,7 +1188,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1208,7 +1208,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1228,12 +1228,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1248,12 +1248,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1268,7 +1268,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1288,12 +1288,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1308,12 +1308,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1328,7 +1328,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1348,12 +1348,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -1368,7 +1368,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1388,12 +1388,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1408,12 +1408,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1428,7 +1428,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1448,7 +1448,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1468,7 +1468,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1488,12 +1488,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1508,7 +1508,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1528,7 +1528,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1548,7 +1548,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1568,7 +1568,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 4 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1588,7 +1588,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1608,7 +1608,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1628,7 +1628,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1648,12 +1648,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 pans · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 2.5",
-        "960x540 desktop window": "x1 3 · x5 2.5 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 2.5 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 2.5 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 2.5 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 hero 3.5 · x5 hero 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 hero 4 · x5 hero 4 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 2.5",
@@ -1668,7 +1668,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1688,7 +1688,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1708,7 +1708,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1728,12 +1728,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1748,7 +1748,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1768,7 +1768,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1788,12 +1788,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 4 · x5 cast 4 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1808,12 +1808,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 pans · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3 · x8 3",
-        "960x540 desktop window": "x1 3 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 hero 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 hero 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
         "960x540 desktop window": "x1 cast 3 · x5 cast 3 · x8 cast 3",
@@ -1828,7 +1828,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1848,12 +1848,12 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 3.5 · x5 pans · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 3.5 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 2.5",
-        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2.5"
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
+        "1920x1080 desktop": "x1 3.5 · x5 3 · x8 2"
       },
       "settled": {
         "320x480 phone portrait (smallest supported)": "x1 cast 5 · x5 cast 5 · x8 cast 5",
-        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 3.5",
+        "480x320 phone landscape (smallest supported, turned)": "x1 cast 3.5 · x5 cast 3.5 · x8 hero 4",
         "390x844 phone portrait": "x1 cast 5 · x5 cast 5 · x8 cast 5",
         "844x390 phone landscape": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3.5",
         "960x540 desktop window": "x1 cast 3.5 · x5 cast 3.5 · x8 cast 3",
@@ -1868,7 +1868,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1888,7 +1888,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1908,7 +1908,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 3.5 · x5 3 · x8 3"
       },
       "settled": {
@@ -1928,7 +1928,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 pans",
         "844x390 phone landscape": "x1 4 · x5 3.5 · x8 3",
-        "960x540 desktop window": "x1 3.5 · x5 3 · x8 3",
+        "960x540 desktop window": "x1 3.5 · x5 3 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1948,7 +1948,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 4 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {
@@ -1968,7 +1968,7 @@
         "480x320 phone landscape (smallest supported, turned)": "x1 4 · x5 3.5 · x8 pans",
         "390x844 phone portrait": "x1 5 · x5 5 · x8 5",
         "844x390 phone landscape": "x1 4.5 · x5 3.5 · x8 3.5",
-        "960x540 desktop window": "x1 4 · x5 3.5 · x8 3",
+        "960x540 desktop window": "x1 4 · x5 3.5 · x8 pans",
         "1920x1080 desktop": "x1 4 · x5 3.5 · x8 3"
       },
       "settled": {

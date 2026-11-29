@@ -176,6 +176,12 @@ export interface StagingHost {
      */
     followCenter?(): { x: number; y: number } | null;
     /**
+     * Where a `{ pan }` onto a body at `at` (world px) aims: the point held on
+     * the map the camera is kept on (the boss floor's `cameraTarget`), so the
+     * view never travels past the floor. Absent: `at` itself.
+     */
+    panTarget?(at: { readonly x: number; readonly y: number }): { x: number; y: number };
+    /**
      * Play a `{ rings }` look centered on `at` (a body's feet, world px),
      * resolving when it is over. Absent: the host cannot draw one, and the
      * direction is skipped.
@@ -253,15 +259,16 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
         return;
     }
     if ('pan' in entry) {
-        const at = keeperBody(host.bodies, entry.pan)?.target();
-        if (!at) return;
+        const body = keeperBody(host.bodies, entry.pan)?.target();
+        if (!body) return;
+        const at = host.panTarget?.(body) ?? { x: body.x, y: body.y };
         state.panned = true;
         if (host.reducedMotion()) {
             const camera = host.camera();
             camera.stopFollow();
             camera.centerOn(at.x, at.y);
         } else {
-            await bounded(host.director.panTo({ x: at.x, y: at.y }, tuning.panMs));
+            await bounded(host.director.panTo(at, tuning.panMs));
         }
         return;
     }
