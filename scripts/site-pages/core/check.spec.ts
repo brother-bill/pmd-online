@@ -2,12 +2,16 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import {
     checkSite,
     duplicateProblems,
     isSpaNavigation,
     jsonLdProblems,
+    parseHtml,
     pathProblem,
+    releaseHtml,
     textProblems,
     writtenProblems,
     type LinkResolver,
@@ -249,4 +253,31 @@ test('check.ts imports nothing from the game (it is meant to move to libs/kit)',
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map(match => match[1]);
     assert.deepEqual(imports.filter(spec => !spec.startsWith('node:')), []);
     assert.ok(!/require\('(?!jsdom)/.test(source));
+});
+
+test('a page parsed and released is not kept by the shared jsdom window', () => {
+    // jsdom 27.4 kept every page reachable from the parser's window: its
+    // selector engine's listeners held each page's query results, and the
+    // `window.<id>` table held every element with an id. ~1 MB a page ran the
+    // generator out of Node's default heap at ~1,100 pages. 300 such pages
+    // would grow the heap by ~300 MB; released, they grow it by a few.
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void;
+    const rows = Array.from({ length: 400 }, (_, i) => `<tr id="r${i}"><th scope="row">${i}</th><td><a href="/x/#r${i}">x</a></td></tr>`).join('');
+    const page = `<!DOCTYPE html><html lang="en"><head><title>t</title><meta name="description" content="d"></head><body><main id="main"><table>${rows}</table></main></body></html>`;
+    const read = () => {
+        const doc = parseHtml(page);
+        doc.querySelectorAll('*');
+        doc.querySelector('meta[name="description"]')?.getAttribute('content');
+        assert.ok(doc.querySelector('main')?.textContent);
+        releaseHtml(doc);
+        assert.equal(doc.documentElement, null, 'the document is empty after');
+    };
+    read();
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 300; i++) read();
+    gc();
+    const grown = (process.memoryUsage().heapUsed - before) / 2 ** 20;
+    assert.ok(grown < 40, `the heap grew ${grown.toFixed(1)} MiB over 300 pages`);
 });
