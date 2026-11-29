@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BOSS_ENDING_BGM } from '../../../../shared/config/music-registry';
-import { castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { BACKDROP_UNDER_CAST_DEPTH, castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -1469,7 +1469,7 @@ async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void>
     };
     try {
         if (ctx.scene.add) {
-            lamp = silhouetteGlow(ctx.scene, kitchen, K.lamp, 'lamp', K.scale);
+            lamp = silhouetteGlow(ctx.scene, kitchen, K.lamp, 'lamp', BACKDROP_UNDER_CAST_DEPTH, K.scale);
             fade(lamp, 1, 800);
         }
         const hero = { species: ctx.script.cast.hero.species, ...K.hero, scale: K.scale };

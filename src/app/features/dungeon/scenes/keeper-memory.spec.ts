@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StoryScript } from '../../story/lib/story-script';
-import type { BackdropPoint, HeldBlack } from '../../story/scenes/story-staging';
-import type { BossEncounterContext } from './boss-cutscene';
-import { MemoryShades, SILHOUETTE_LOOK } from './keeper-memory';
+import { placeStoryActor } from '../../story/scenes/story-backdrops';
+import { BACKDROP_UNDER_CAST_DEPTH, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
+import { MemoryShades, SILHOUETTE_LOOK, type MemoryShadesHost } from './keeper-memory';
 import { CROSSING_SHAPES } from './keeper-scenes.act4';
 
 /**
@@ -85,14 +85,16 @@ function harness() {
                 killTweensOf: vi.fn(),
             },
         },
-    } as unknown as BossEncounterContext;
+    } as unknown as MemoryShadesHost;
     return { ctx, spawned, lights };
 }
+
+const STAGING = { place: placeStoryActor, lightDepth: BACKDROP_UNDER_CAST_DEPTH };
 
 describe('MemoryShades', () => {
     it("stands the crossing's figures in the hero's and the Partner's own shapes, inked, each lit from behind", async () => {
         const h = harness();
-        const shades = new MemoryShades(h.ctx, false);
+        const shades = new MemoryShades<HeldBlack>(h.ctx, false, STAGING);
         const stage = held(true);
         await shades.stand(stage, CROSSING_SHAPES.you);
         await shades.stand(stage, CROSSING_SHAPES.them);
@@ -106,7 +108,7 @@ describe('MemoryShades', () => {
 
     it('does the little dance in place, walks to the far voice, and fades one figure out alone', async () => {
         const h = harness();
-        const shades = new MemoryShades(h.ctx, false);
+        const shades = new MemoryShades<HeldBlack>(h.ctx, false, STAGING);
         const stage = held(true);
         await shades.stand(stage, CROSSING_SHAPES.you);
         await shades.stand(stage, CROSSING_SHAPES.them);
@@ -128,7 +130,7 @@ describe('MemoryShades', () => {
 
     it('under Reduce motion nobody hops or walks: the figure is cut to its point', async () => {
         const h = harness();
-        const shades = new MemoryShades(h.ctx, true);
+        const shades = new MemoryShades<HeldBlack>(h.ctx, true, STAGING);
         const stage = held(true);
         await shades.stand(stage, CROSSING_SHAPES.you);
         await shades.act(stage, { shade: 'you', hop: 2 });
@@ -140,7 +142,7 @@ describe('MemoryShades', () => {
 
     it('stands nobody on a black that cannot stage, and acts on nobody who is not there', async () => {
         const h = harness();
-        const shades = new MemoryShades(h.ctx, false);
+        const shades = new MemoryShades<HeldBlack>(h.ctx, false, STAGING);
         await shades.stand(held(false), CROSSING_SHAPES.you);
         await shades.stand(null, CROSSING_SHAPES.you);
         expect(h.ctx.spawn).not.toHaveBeenCalled();

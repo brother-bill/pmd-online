@@ -1,9 +1,31 @@
 import Phaser from 'phaser';
-import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
-import { placeStoryActor } from '../../story/scenes/story-backdrops';
-import { BACKDROP_UNDER_CAST_DEPTH, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
+import type { CutsceneActor } from './floor-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
-import type { Direction8 } from '../../../shared/types/grid';
+import type { Direction8, GridPosition } from '../../../shared/types/grid';
+
+/** A point on the held black's 320 by 180 stage (`BackdropPoint`). */
+export interface BackdropPoint {
+    x: number;
+    y: number;
+}
+
+/**
+ * The part of a held black (`HeldBlack`, story-staging) the shades use,
+ * structurally, so this file imports nothing from the story scenes (they sit
+ * in an import cycle with the Keeper scene, and a leaf keeps out of it).
+ */
+export interface ShadeStage {
+    readonly hasBackdrop: boolean;
+    readonly canStage?: boolean;
+    screenPoint(at: BackdropPoint): { x: number; y: number } | null;
+    moveTo(obj: Phaser.GameObjects.Sprite, at: BackdropPoint, ms: number): Promise<void>;
+}
+
+/** How a figure is pinned to the stage and how deep its light sits: the Keeper scene's `placeStoryActor` and `BACKDROP_UNDER_CAST_DEPTH`. */
+export interface ShadeStaging<H extends ShadeStage> {
+    place(held: H, actor: CutsceneActor, at: BackdropPoint, opts: { scale?: number; inMs?: number }): Promise<boolean>;
+    lightDepth: number;
+}
 
 /**
  * Remembered shapes on a black (owner playtest 2026-11-29, Calyrex's
@@ -85,9 +107,10 @@ interface StagedShade {
  */
 export function silhouetteGlow(
     scene: Phaser.Scene,
-    held: HeldBlack,
+    held: ShadeStage,
     at: BackdropPoint,
     kind: 'lamp' | 'moon',
+    depth: number,
     scale = 1,
 ): Phaser.GameObjects.Graphics | null {
     const point = held.screenPoint(at);
@@ -99,7 +122,7 @@ export function silhouetteGlow(
     glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * px);
     glow.fillStyle(color, SILHOUETTE_LOOK.coreAlpha);
     glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * 0.55 * px);
-    return glow.setScrollFactor(0).setDepth(BACKDROP_UNDER_CAST_DEPTH).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    return glow.setScrollFactor(0).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
 }
 
 /** A tween as a promise; a zero length (Reduce motion) still runs one frame, so it always ends where it was asked to. */
@@ -110,23 +133,38 @@ function tween(scene: Phaser.Scene, config: Phaser.Types.Tweens.TweenBuilderConf
 }
 
 /** One stage pixel, in screen px (the held black's own scale), from two of its points. */
-function stagePixel(held: HeldBlack): number {
+function stagePixel(held: ShadeStage): number {
     const a = held.screenPoint({ x: 0, y: 0 });
     const b = held.screenPoint({ x: 1, y: 0 });
     return a && b ? b.x - a.x : 1;
 }
 
+/**
+ * What the shades need of a Keeper scene's context (`BossEncounterContext`
+ * satisfies it): the save's pair, a spawn, a tile to spawn on before the
+ * pin, and the scene to draw lights in. Narrow on purpose, so this file
+ * never imports the encounter's context back.
+ */
+export interface MemoryShadesHost {
+    scene: Phaser.Scene;
+    script: { cast: { hero: { species: string }; partner: { species: string } } };
+    bossTile: GridPosition;
+    spawn(species: string, pos: GridPosition): Promise<CutsceneActor | null>;
+    isActive?: () => boolean;
+}
+
 /** The figures a block has standing on its black, by id. */
-export class MemoryShades {
+export class MemoryShades<H extends ShadeStage> {
     private readonly shades = new Map<string, StagedShade>();
 
     constructor(
-        private readonly ctx: BossEncounterContext,
+        private readonly ctx: MemoryShadesHost,
         private readonly still: boolean,
+        private readonly staging: ShadeStaging<H>,
     ) {}
 
     /** Stand a figure (`{ silhouette }`). A second one under the same id replaces the first. */
-    async stand(held: HeldBlack | null, figure: KeeperSilhouette): Promise<void> {
+    async stand(held: H | null, figure: KeeperSilhouette): Promise<void> {
         if (!held || !(held.canStage ?? held.hasBackdrop)) return;
         const { ctx } = this;
         const cast = ctx.script.cast;
@@ -143,7 +181,7 @@ export class MemoryShades {
         const glow = figure.light ? this.light(held, figure.at, figure.light, scale) : null;
         const inMs = this.still ? 0 : SILHOUETTE_LOOK.fadeInMs;
         const glowIn = glow ? tween(ctx.scene, { targets: glow, alpha: 1, duration: inMs }) : Promise.resolve();
-        const placed = await placeStoryActor(held, actor, figure.at, { scale, inMs });
+        const placed = await this.staging.place(held, actor, figure.at, { scale, inMs });
         await glowIn;
         if (!placed) {
             actor.destroy();
@@ -155,7 +193,7 @@ export class MemoryShades {
     }
 
     /** Act on a figure already standing (`{ shade }`). Nothing when it is not there. */
-    async act(held: HeldBlack | null, direction: KeeperShadeDirection): Promise<void> {
+    async act(held: H | null, direction: KeeperShadeDirection): Promise<void> {
         const shade = this.shades.get(direction.shade);
         if (!shade || !held) return;
         const { scene } = this.ctx;
@@ -214,7 +252,7 @@ export class MemoryShades {
     }
 
     /** The light behind a figure (`silhouetteGlow`), in the scene this block plays in. */
-    private light(held: HeldBlack, at: BackdropPoint, kind: 'lamp' | 'moon', scale: number): Phaser.GameObjects.Graphics | null {
-        return silhouetteGlow(this.ctx.scene, held, at, kind, scale);
+    private light(held: H, at: BackdropPoint, kind: 'lamp' | 'moon', scale: number): Phaser.GameObjects.Graphics | null {
+        return silhouetteGlow(this.ctx.scene, held, at, kind, this.staging.lightDepth, scale);
     }
 }

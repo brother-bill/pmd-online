@@ -10,7 +10,7 @@ import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
-import { overBlack, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
+import { BACKDROP_UNDER_CAST_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
@@ -738,7 +738,7 @@ async function sayBeats(
     let held: HeldBlack | null = null;
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
-    const shades = new MemoryShades(ctx, motionReduced(ctx));
+    const shades = new MemoryShades<HeldBlack>(ctx, motionReduced(ctx), { place: placeStoryActor, lightDepth: BACKDROP_UNDER_CAST_DEPTH });
     const staging = newStagingState();
     const host = keeperStagingHost(ctx, spec, stage);
     const flush = async () => {
