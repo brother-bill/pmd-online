@@ -10,7 +10,9 @@
  * - every boss's sprite frame — its Idle frame from the CDN, frozen in
  *   `fixtures/sprite-frame-sizes.json` (`pnpm run emit:sprite-frames`);
  * - the camera's answer — `frameCast` / `frameSpeaker` with the shipped
- *   `BALANCE.bossSceneCamera` and `dungeonZoom.base`;
+ *   `BALANCE.bossSceneCamera` and `dungeonZoom.base`, held on the arena's
+ *   tiles as the scene holds it (`frameCast`'s floor, `keepOnFloor`, and the
+ *   speaker pan's `floorFillZoom`);
  * - the story box's place on the page — `estimateStoryBoxCovers`, from the
  *   dialog's own authored numbers and `computeUiScaleVars`; on a phone
  *   (`isPhoneLayout`, the arithmetic twin of `UI_PHONE_LAYOUT_QUERY`) the
@@ -37,7 +39,7 @@ import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
 import { tileToWorld } from '../app/shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../app/shared/lib/floor-generator/tile-config';
 import { computeUiScaleVars, isPhoneLayout } from '../app/shared/config/ui-scale.config';
-import { arenaSlotsAround, buildBossArena } from '../app/features/dungeon/lib/boss/boss-arena-builder';
+import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../app/features/dungeon/lib/boss/boss-arena-builder';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -54,9 +56,11 @@ import type {
 } from '../app/features/dungeon/lib/cutscene/cutscene-framing';
 import {
     cssToViewRect,
+    floorFillZoom,
     frameCast,
     frameSettled,
     frameSpeaker,
+    keepOnFloor,
     legibleMinZoom,
     rectAround,
     rectInClearView,
@@ -210,10 +214,19 @@ export function frameFloor(
         zoomStep: tuning.zoomStep,
         marginPx: tuning.marginPx,
     };
-    const whole = frameCast(cast, view, framing);
+    // The map the camera keeps every framing on (`BossSceneCameraHost.floor`):
+    // the arena's tiles. A painted arena's painting is the live scene's.
+    const floor = arenaFloorRect(arena)!;
+    const fallbackZoom = (ladderFloor: number) =>
+        Math.max(ladderFloor, floorFillZoom(floor, view, framing.baseZoom, framing.zoomStep));
+    const onFloor = (f: CameraFraming, keep: Rect[]) => keepOnFloor(f, keep, floor, view);
+    const whole = frameCast(cast, view, framing, floor);
     if (!whole) throw new Error('an empty cast');
     // The pan fallback: what the screen shows while the BOSS speaks.
-    const shown: CameraFraming = whole.fits ? whole : frameSpeaker(boss, view, whole.zoom, tuning.marginPx);
+    const shown: CameraFraming = onFloor(
+        whole.fits ? whole : frameSpeaker(boss, view, fallbackZoom(whole.zoom), tuning.marginPx),
+        [...cast, boss],
+    );
 
     // The settle: everyone on a combat slot, and the hero on each in turn
     // (which slot is ours depends on the party's sorted ids).
@@ -223,7 +236,14 @@ export function frameFloor(
     let worst: { shot: SettledShot; zoom: number } | null = null;
     const heroHiddenSlots: number[] = [];
     for (const [rank, hero] of formation.entries()) {
-        const settled = frameSettled(formation, boss, hero, view, framing);
+        const framed = frameSettled(formation, boss, hero, view, framing, floor);
+        const settled = framed && {
+            ...onFloor(
+                framed.shot === 'hero' ? frameSpeaker(hero, view, fallbackZoom(framed.zoom), tuning.marginPx) : framed,
+                [...formation, boss, hero],
+            ),
+            shot: framed.shot,
+        };
         if (!settled || !rectInClearView(hero, settled, view)) heroHiddenSlots.push(rank);
         if (!settled) continue;
         const worse =

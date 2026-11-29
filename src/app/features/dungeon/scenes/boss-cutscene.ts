@@ -114,6 +114,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
     /** Hand the camera back to the scene's framing after a script's own pan (`{ pan }`). */
     reframe?: () => void;
     /**
+     * Where the camera should aim to look at a world point: the point held
+     * on the arena's map at the camera's zoom (`BossSceneCamera.clampTarget`),
+     * so a script's `{ pan }` never shows past the floor. Absent: the point.
+     */
+    cameraTarget?: (point: { x: number; y: number }) => { x: number; y: number };
+    /**
      * Declare a Keeper scene's animations before its first spawn
      * (`keeperSceneAnimations`): the staged bodies' sets on the cutscene
      * stage, the hero's and the Partner's one-shots on their own sprites.
