@@ -295,17 +295,28 @@ describe('the roadside keeps clear of the stone and the well', () => {
         expect(first.stand).toEqual({ x: 100, y: 130 });
     });
 
+    it('judges the spot the ground gives, and slides the stop along the road when neither side settles clear', () => {
+        const road = [{ x: 0, y: 100 }, { x: 800, y: 100 }];
+        const clearing = { at: { x: 100, y: 60 }, radius: 20 };
+        // A wall below the road: the ground puts anything asked for below y 75 back on y 75.
+        const settle = (point: { x: number; y: number }) => ({ x: point.x, y: Math.min(point.y, 75) });
+        const [asked] = act4WalkRoadside(road, [clearing]);
+        expect(asked.stand).toEqual({ x: 100, y: 130 });
+        const [first] = act4WalkRoadside(road, [clearing], settle);
+        expect(first.stand.y).toBeLessThanOrEqual(75);
+        expect(Math.hypot(first.stand.x - clearing.at.x, first.stand.y - clearing.at.y)).toBeGreaterThanOrEqual(clearing.radius);
+        // Slid, but less than halfway to the next stop (200).
+        expect(first.stop.x).not.toBe(100);
+        expect(Math.abs(first.stop.x - 100)).toBeLessThan(50);
+    });
+
     for (const square of SQUARE_CASES) {
-        // KNOWN GAP, the fallback square only: its east road is one walker
-        // deep and runs over the stone, so both of Magnemite's sides are
-        // walls and the stage's nearest ground puts it 14.5 px from the stone
-        // (`act4WalkRoadside` judges the clearing on the spot it asked for,
-        // not the spot the ground gave). It was hidden while the stand-in
-        // square staged "the gate" at (300,150) instead of the gate station
-        // the scene really walks to (owner R8, point 163). `it.fails` goes
-        // red the day the scene's roadside is fixed: make it `it` then.
-        const known = square.layout.id === 'shipped';
-        (known ? it.fails : it)(`puts nobody on Jirachi's stone or in the well: ${square.name}`, async () => {
+        // The fallback square's east road is one walker deep and runs over
+        // the stone, so both of Magnemite's sides are walls; the roadside
+        // judges the spot the ground gives and slides the stop along the
+        // road until it is clear (owner R8, point 163; it was an `it.fails`
+        // until the scene judged the settled spot).
+        it(`puts nobody on Jirachi's stone or in the well: ${square.name}`, async () => {
             for (const arrival of square.arrivals) {
                 const { cast } = await playOnSquare(square, arrival, ctx => playWalk(ctx as unknown as Act3SquareContext, { tookEmber: true }));
                 const stone = square.layout.jirachiStone;

@@ -154,7 +154,8 @@ const everyone = sceneLine('everyone');
 export const ACT4_SQUARE_LINES = {
     // A4-0a
     twoSeats: {
-        open: [narrator('story.act4.two-seats.open.1')],
+        // R60: what happened to Alakazam, said before anyone speaks.
+        open: [narrator('story.act4.two-seats.open.1'), narrator('story.act4.two-seats.open.2')],
         starly: [starly('story.act4.two-seats.1', 'Happy'), tyranitar('story.act4.two-seats.2'), narrator('story.act4.two-seats.3')],
         map: [
             partner('story.act4.two-seats.4'),
@@ -164,7 +165,17 @@ export const ACT4_SQUARE_LINES = {
             tyranitar('story.act4.two-seats.8'),
         ],
         margin: [narrator('story.act4.two-seats.9'), partner('story.act4.two-seats.10', 'Sad'), tyranitar('story.act4.two-seats.11')],
-        road: [narrator('story.act4.two-seats.road.1')],
+        // R30, R60: a wordless beat, then the act's job said out loud: where everything went, and that they go to fetch it.
+        plain: [
+            narrator('story.act4.two-seats.plain.0'),
+            tyranitar('story.act4.two-seats.plain.1', 'Teary-Eyed'),
+            partner('story.act4.two-seats.plain.2', 'Sad'),
+            partner('story.act4.two-seats.plain.3', 'Teary-Eyed'),
+            partner('story.act4.two-seats.plain.4', 'Determined'),
+            tyranitar('story.act4.two-seats.plain.5', 'Teary-Eyed'),
+            hero('story.act4.two-seats.plain.6', 'Determined'),
+        ],
+        road: [narrator('story.act4.two-seats.road.1'), narrator('story.act4.two-seats.road.2')],
     },
     // A4-1a
     harrowfield: {
@@ -172,6 +183,8 @@ export const ACT4_SQUARE_LINES = {
         carrot: [
             miltank('story.act4.harrowfield.1'),
             miltank('story.act4.harrowfield.2', 'Happy'),
+            // R60: why a carrot matters, before it goes in the bag.
+            partner('story.act4.harrowfield.2b'),
             narrator('story.act4.harrowfield.3'),
         ],
         village: [
@@ -185,7 +198,16 @@ export const ACT4_SQUARE_LINES = {
     },
     // A4-1c
     holdIt: {
-        open: [narrator('story.act4.hold-it.open.1')],
+        open: [narrator('story.act4.hold-it.open.1'), narrator('story.act4.hold-it.open.2')],
+        // R31: what Calyrex said, said again, before the bell is offered.
+        remind: [
+            partner('story.act4.hold-it.remind.1', 'Sad'),
+            partner('story.act4.hold-it.remind.2'),
+            partner('story.act4.hold-it.remind.3', 'Sad'),
+            hero('story.act4.hold-it.remind.4', 'Teary-Eyed'),
+            partner('story.act4.hold-it.remind.5', 'Teary-Eyed'),
+            narrator('story.act4.hold-it.remind.6'),
+        ],
         talk: [
             partner('story.act4.hold-it.1'),
             hero('story.act4.hold-it.2'),
@@ -210,16 +232,30 @@ export const ACT4_SQUARE_LINES = {
             kirlia('story.act4.lastlight.5'),
             kirlia('story.act4.lastlight.6', 'Worried'),
             kirlia('story.act4.lastlight.7', 'Sad'),
+            // R60: who the three answer to, and what the player does next.
+            kirlia('story.act4.lastlight.8', 'Worried'),
+            kirlia('story.act4.lastlight.9'),
+            partner('story.act4.lastlight.10', 'Sad'),
+            kirlia('story.act4.lastlight.11'),
+            kirlia('story.act4.lastlight.12'),
         ],
     },
     // After the third Path (doc 71 §5): Kirlia and the masks.
     masks: {
         open: [narrator('story.act4.masks.open.1')],
-        talk: [kirlia('story.act4.masks.1', 'Sad'), kirlia('story.act4.masks.2')],
+        talk: [kirlia('story.act4.masks.1', 'Sad'), kirlia('story.act4.masks.2'), partner('story.act4.masks.3', 'Determined')],
     },
     // A4-4b
     walk: {
-        open: [narrator('story.act4.walk.open.1'), narrator('story.act4.walk.open.2')],
+        open: [
+            narrator('story.act4.walk.open.1'),
+            narrator('story.act4.walk.open.2'),
+            // R60: where they are going today, and what it costs.
+            partner('story.act4.walk.open.3', 'Sad'),
+            partner('story.act4.walk.open.4', 'Teary-Eyed'),
+            hero('story.act4.walk.open.5'),
+            partner('story.act4.walk.open.6', 'Sad'),
+        ],
         well: [whiscash('story.act4.walk.whiscash.1', 'Happy'), narrator('story.act4.walk.well.1')],
         ember: [narrator('story.act4.walk.ember.0'), partner('story.act4.walk.ember.1', 'Sad')],
         town: [
@@ -240,7 +276,14 @@ export const ACT4_SQUARE_LINES = {
     },
     // A4-6b
     threeSeats: {
-        open: [narrator('story.act4.three-seats.open.1'), narrator('story.act4.three-seats.open.2')],
+        // R60: why Alakazam is here at all; R30: Tyranitar, with nothing to say.
+        open: [
+            narrator('story.act4.three-seats.open.1'),
+            narrator('story.act4.three-seats.open.2'),
+            narrator('story.act4.three-seats.open.3'),
+            narrator('story.act4.three-seats.open.4'),
+            tyranitar('story.act4.three-seats.open.5', 'Teary-Eyed'),
+        ],
         talk: [
             alakazam('story.act4.three-seats.1'),
             tyranitar('story.act4.three-seats.2'),
@@ -249,11 +292,13 @@ export const ACT4_SQUARE_LINES = {
             alakazam('story.act4.three-seats.5'),
         ],
         pay: [alakazam('story.act4.three-seats.pay.1'), tyranitar('story.act4.three-seats.pay.2')],
-        close: [narrator('story.act4.three-seats.close.1')],
+        // R60: whose the empty place is.
+        close: [narrator('story.act4.three-seats.close.1'), narrator('story.act4.three-seats.close.2')],
     },
     // A4-6c
     return: {
-        open: [narrator('story.act4.return.open.1'), narrator('story.act4.return.open.2')],
+        // R60: how long the hero has been gone.
+        open: [narrator('story.act4.return.open.1'), narrator('story.act4.return.open.2'), narrator('story.act4.return.open.3')],
         voices: [
             narrator('story.act4.return.voice.1'),
             narrator('story.act4.return.voice.2'),
@@ -278,25 +323,31 @@ export const ACT4_SQUARE_LINES = {
             narrator('story.act4.return.narration.1'),
             narrator('story.act4.return.narration.2'),
             narrator('story.act4.return.narration.3'),
+            narrator('story.act4.return.narration.4'),
         ],
         bell: [narrator('story.act4.return.bell.1')],
         hill: [narrator('story.act4.return.hill.1'), narrator('story.act4.return.hill.2')],
+        // R30: the two of them, with nothing to say yet.
+        seen: [partner('story.act4.return.seen.1', 'Crying'), hero('story.act4.return.seen.2', 'Teary-Eyed')],
         remember: [partner('story.act4.return.vow.remember', 'Happy')],
         thanks: [partner('story.act4.return.vow.thanks', 'Happy')],
         count: [partner('story.act4.return.vow.count', 'Joyous')],
-        dance: [partner('story.act4.return.dance.1', 'Happy'), narrator('story.act4.return.dance.2')],
+        // R61: the dance the Partner kept, from the festival (A4-4a) and the farewell.
+        dance: [partner('story.act4.return.dance.1', 'Happy'), narrator('story.act4.return.dance.2'), partner('story.act4.return.dance.3', 'Joyous')],
     },
     // A4-7a
     names: {
-        open: [narrator('story.act4.names.open.1')],
+        // R60: whose name it is, and where it went.
+        open: [narrator('story.act4.names.open.1'), narrator('story.act4.names.open.2')],
         call: [ampharos('story.act4.names.1'), everyone('story.act4.names.2'), narrator('story.act4.names.3')],
-        nib: [nib('story.act4.names.4', 'Surprised')],
+        nib: [nib('story.act4.names.4', 'Surprised'), sableye('story.act4.names.4b', 'Teary-Eyed')],
         nickname: [nib('story.act4.names.5', 'Happy')],
         gang: [sableye('story.act4.names.6', 'Happy'), zangoose('story.act4.names.7')],
     },
     // A4-7b
     post: {
-        open: [narrator('story.act4.post.open.1')],
+        // R60: why Chime is free to come back.
+        open: [narrator('story.act4.post.open.1'), narrator('story.act4.post.open.2')],
         // #5072 R63: the apology Chime could not make by name at A3-3d, made first.
         bell: [chime('story.act4.post.1', 'Surprised'), chime('story.act4.post.1b', 'Sad'), chime('story.act4.post.2', 'Happy')],
         forgive: [partner('story.act4.post.forgive.1', 'Sad'), narrator('story.act4.post.forgive.2')],
@@ -308,8 +359,16 @@ export const ACT4_SQUARE_LINES = {
     },
     // A4-7c
     evensong: {
-        open: [narrator('story.act4.evensong.open.1')],
-        lane: [narrator('story.act4.evensong.lane.1'), slurpuff('story.act4.evensong.slurpuff.1', 'Happy'), narrator('story.act4.evensong.lane.2')],
+        // R60: the town came back, and its years did not.
+        open: [narrator('story.act4.evensong.open.1'), narrator('story.act4.evensong.open.2')],
+        // R61: the dance, in the Partner's own town now.
+        lane: [
+            narrator('story.act4.evensong.lane.1'),
+            slurpuff('story.act4.evensong.slurpuff.1', 'Happy'),
+            narrator('story.act4.evensong.lane.1b'),
+            partner('story.act4.evensong.lane.1c', 'Happy'),
+            narrator('story.act4.evensong.lane.2'),
+        ],
         // #5072 R56: Darkrai said nobody knew Evensong was there (A3-5b).
         lamps: [
             persian('story.act4.evensong.persian.1'),
@@ -326,6 +385,7 @@ export const ACT4_SQUARE_LINES = {
             togekiss('story.act4.evensong.step.6', 'Surprised'),
             partner('story.act4.evensong.step.7', 'Teary-Eyed'),
             togekiss('story.act4.evensong.step.8', 'Happy'),
+            partner('story.act4.evensong.step.9', 'Crying'),
         ],
         tower: [narrator('story.act4.evensong.tower.1')],
         name: [partner('story.act4.evensong.lantern.name', 'Happy')],
@@ -339,7 +399,8 @@ export const ACT4_SQUARE_LINES = {
     },
     // A4-7d
     well: {
-        open: [narrator('story.act4.well.open.1')],
+        // R31: where the cracked bell came from.
+        open: [narrator('story.act4.well.open.1'), narrator('story.act4.well.open.2')],
         hooh: [hooh('story.act4.well.1')],
         close: [narrator('story.act4.well.close.1')],
     },
@@ -572,6 +633,9 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
             always,
         ]);
 
+        // R30, R60: Tyranitar with the spoon (a '…' over him), then the act's job, said out loud.
+        await ctx.say(cueLines(say(L.plain), { 1: () => void (tyranitar && director.emote(tyranitar.sprite, '…', 900)) }));
+
         // The road, on the Dungeon Gate.
         await lookAt(ctx, ctx.waypoint('gate'), 900);
         await ctx.say(say(L.road));
@@ -697,6 +761,8 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
         camera.fadeIn(900, 0, 0, 0);
 
         await ctx.say(say(L.open));
+        // R31: Calyrex's revelation, said again; the hero's '…' is a beat with no words.
+        await ctx.say(say(L.remind));
         // The ask is the hero's "Hold it for me": the Partner turns to them for it.
         const talk = say(L.talk);
         const ask = L.talk.findIndex(line => line.key === 'story.act4.hold-it.4');
@@ -926,6 +992,10 @@ export interface WalkClearing {
 /** How far the townsfolk keep from the stone and from the well's middle, px. */
 export const ACT4_WALK_CLEARINGS = { stone: 26, well: 34 } as const;
 
+/** How many steps either way along the road a stop may slide to clear its speaker, and each step's share of the gap between stops. */
+const ROADSIDE_SLIDE_STEPS = 4;
+const ROADSIDE_SLIDE_SHARE = 1 / 8;
+
 /**
  * Where the pair stops for each roadside line and where its speaker
  * stands: evenly along the road from the well to the gate (the ground's own
@@ -933,22 +1003,50 @@ export const ACT4_WALK_CLEARINGS = { stone: 26, well: 34 } as const;
  * either side of it in turn. A speaker whose side would put them in a
  * clearing stands on the other side, or on whichever side is farther from
  * it when both are in one.
+ *
+ * A clearing is judged on the spot the speaker will really stand on:
+ * `settle` is the stage's ground (`StageGround.nearest`), which moves a
+ * spot off a wall, so a side that looked clear can land in the clearing
+ * (the fallback square's east road is one walker deep and runs over
+ * Jirachi's stone: both of Magnemite's sides were walls, and the ground put
+ * it 14.5 px from the stone, owner R8). When neither side settles clear,
+ * the stop slides along the road, a little at a time and never as far as
+ * the next stop, to the nearest place where one does; the stand returned is
+ * the settled spot.
  */
-export function act4WalkRoadside(road: readonly StagePoint[], clearings: readonly WalkClearing[] = []): { stop: StagePoint; stand: StagePoint }[] {
+export function act4WalkRoadside(
+    road: readonly StagePoint[],
+    clearings: readonly WalkClearing[] = [],
+    settle: (point: StagePoint) => StagePoint = point => point,
+): { stop: StagePoint; stand: StagePoint }[] {
     const count = ACT4_WALK_ROADSIDE.length;
     /** How far into a clearing a spot is, px (0: clear of all of them). */
     const intrusion = (point: StagePoint): number =>
         Math.max(0, ...clearings.map(zone => zone.radius - Math.hypot(point.x - zone.at.x, point.y - zone.at.y)));
-    return ACT4_WALK_ROADSIDE.map((_, i) => {
-        const { at, normal } = alongRoad(road, (i + 1) / (count + 1));
-        const side = (sign: number): StagePoint => ({
-            x: Math.round(at.x + normal.x * sign * ACT4_WALK_ROADSIDE_OFFSET),
-            y: Math.round(at.y + normal.y * sign * ACT4_WALK_ROADSIDE_OFFSET),
-        });
+    const placed = (i: number, t: number): { stop: StagePoint; stand: StagePoint; into: number } => {
+        const { at, normal } = alongRoad(road, Math.min(1, Math.max(0, t)));
+        const side = (sign: number): StagePoint =>
+            settle({
+                x: Math.round(at.x + normal.x * sign * ACT4_WALK_ROADSIDE_OFFSET),
+                y: Math.round(at.y + normal.y * sign * ACT4_WALK_ROADSIDE_OFFSET),
+            });
         const preferred = side(i % 2 === 0 ? -1 : 1);
         const other = side(i % 2 === 0 ? 1 : -1);
         const stand = intrusion(preferred) > 0 && intrusion(other) < intrusion(preferred) ? other : preferred;
-        return { stop: { x: Math.round(at.x), y: Math.round(at.y) }, stand };
+        return { stop: { x: Math.round(at.x), y: Math.round(at.y) }, stand, into: intrusion(stand) };
+    };
+    return ACT4_WALK_ROADSIDE.map((_, i) => {
+        const t = (i + 1) / (count + 1);
+        let best = placed(i, t);
+        const step = ROADSIDE_SLIDE_SHARE / (count + 1);
+        for (let k = 1; k <= ROADSIDE_SLIDE_STEPS && best.into > 0; k++) {
+            for (const dir of [1, -1]) {
+                const tried = placed(i, t + dir * k * step);
+                if (tried.into < best.into) best = tried;
+                if (best.into === 0) break;
+            }
+        }
+        return { stop: best.stop, stand: best.stand };
     });
 }
 
@@ -1059,10 +1157,16 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
         follow(hero);
         const from = hero?.position ?? wellMark('hero');
         const road = [from, ...(stage.ground ? stage.ground.route(from, gate) : [gate])];
-        const roadside = act4WalkRoadside(road, [
-            { at: ctx.stone(), radius: ACT4_WALK_CLEARINGS.stone },
-            { at: OLD_WELL_POINT, radius: ACT4_WALK_CLEARINGS.well },
-        ]);
+        const ground = stage.ground;
+        const roadside = act4WalkRoadside(
+            road,
+            [
+                { at: ctx.stone(), radius: ACT4_WALK_CLEARINGS.stone },
+                { at: OLD_WELL_POINT, radius: ACT4_WALK_CLEARINGS.well },
+            ],
+            // Judge the spot the ground gives, not the one asked for.
+            point => (ground ? ground.nearest(point) : point),
+        );
         const folk = new Map<WalkRoadsideId, StageActor>();
         for (const [i, id] of ACT4_WALK_ROADSIDE.entries()) {
             const actor = await stage.spawn(ACT4_SQUARE_CAST[id].species, roadside[i].stand, { facing: 'down' });
@@ -1221,6 +1325,8 @@ export async function playReturn(
         await ctx.say(say(L.hill));
         // Charizard's tail flame, far off on the ridge: once, and gone.
         if (!still) await black.flare(0xff8a3d, { peak: 0.35, inMs: 600, holdMs: 500, outMs: 1100 });
+        // R30: the first thing on the hill is nothing at all; the Partner turns to the hero for it.
+        await ctx.say(cueLines(say(L.seen), { 0: () => c.face('partner', 'left') }));
         if (opts.vow) await ctx.say(cueLines(say(L[opts.vow]), { 0: () => c.face('partner', 'left') }));
         await ctx.say(
             cueLines(say(L.dance), {
