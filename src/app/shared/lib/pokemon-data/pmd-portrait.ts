@@ -112,6 +112,19 @@ export function portraitVariantsFor(
     return { dexId: String(species.num).padStart(4, '0'), variants };
 }
 
+/**
+ * The SpriteCollab form number ('0002') a species NAME's own forme is drawn
+ * with, under portraits/ and sprites/ alike (`PORTRAIT_FORMS`): a phases
+ * boss's Deoxys-Defense is form 0002. Null for a base forme, a forme
+ * SpriteCollab has no entry for, and a name the dex does not know.
+ */
+export function formeFormVariant(speciesName: string, genNum = 9): string | null {
+    const species = gens.get(genNum).species.get(speciesName);
+    if (!species || species.num <= 0 || !species.forme) return null;
+    const form = PORTRAIT_FORMS[species.num]?.[species.forme];
+    return form && !form.includes('/') ? form : null;
+}
+
 /** '0001' → '0001/0001'; a female '0000/0000/0002' → '0000/0001/0002'. */
 export function portraitShinyOf(variant: string): string {
     const [form, , ...rest] = variant.split('/');

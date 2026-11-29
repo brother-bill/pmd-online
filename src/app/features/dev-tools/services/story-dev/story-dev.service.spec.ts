@@ -23,6 +23,8 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { StoryDevService, storyBossDungeons } from './story-dev.service';
+import { bossFloorDungeon } from '../../lib/story-dev/story-timeline';
+import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
 import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
@@ -75,6 +77,8 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     let liveFloor: number | null = null;
     let storeFloor = 1;
     let dialogsOpen = false;
+    /** What the floor's Dev tools buttons answer, in order; null (it acted) once empty. */
+    const devRefusals: (DungeonDevRefusal | null)[] = [];
     let runDungeon: { id: string; floors: number } | null = null;
     const storyDevState = { applying: null as boolean | null };
 
@@ -126,6 +130,12 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             return true;
         }),
         floorLiveForDebug: vi.fn((floor?: number) => liveFloor !== null && (floor === undefined || liveFloor === floor)),
+        // `DungeonScene.devAction`, as `runDungeonDevAction` presses it.
+        devAction: vi.fn((action: string): DungeonDevRefusal | null => {
+            const refusal = devRefusals.length ? devRefusals.shift()! : null;
+            calls.push(`dev ${action}${refusal ? ` refused ${refusal}` : ''}`);
+            return refusal;
+        }),
         // `DungeonScene.leaveDebugRun`: back to the square, the run dropped.
         leaveDebugRun: vi.fn(() => {
             calls.push('leave run');
@@ -329,6 +339,7 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
         crashReports,
         storyDevState,
         pointIndex,
+        devRefusals,
         setBossFloor: (on: boolean) => (onBossFloor = on),
         dispose: () => EventBus.off(AppEvents.FLOOR_ADVANCED, onAdvance),
     };
@@ -634,6 +645,136 @@ describe('StoryDevService — the strip, Cancel and Retry', () => {
         expect(await settle(service.jumpTo(pointIndex('act1.vignette-bell'), { travel: true }))).toBeNull();
         expect(service.arrival()).toMatchObject({ canFire: false });
         expect(service.arrival()?.text).toContain('already marked played');
+    });
+});
+
+describe('StoryDevService — Play the outro on a boss point (R78)', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    /** The boss floor as the scene enters it: the intro holds the screen for `introMs`, then the leader's prompt opens. */
+    function bossFloorWithIntro(fixture: ReturnType<typeof make>, introMs: number) {
+        const { scene, calls, setBossFloor } = fixture;
+        const onAdvance = () => {
+            setBossFloor(true);
+            scene.cutsceneActive = true;
+            calls.push('intro');
+            setTimeout(() => {
+                scene.cutsceneActive = false;
+                calls.push('intro read');
+            }, introMs);
+        };
+        EventBus.on(AppEvents.FLOOR_ADVANCED, onAdvance);
+        const disposeFixture = fixture.dispose;
+        dispose = () => {
+            EventBus.off(AppEvents.FLOOR_ADVANCED, onAdvance);
+            disposeFixture();
+        };
+    }
+
+    it('the Act 1 finale: Play\'s write and travel, the intro read, then the win pressed on the first open prompt', async () => {
+        const fixture = make();
+        bossFloorWithIntro(fixture, 90_000);
+        const { service, calls, pointIndex, devRefusals } = fixture;
+        const index = pointIndex('act1.lugia');
+        expect(service.points()[index].bossOutro).toBe(true);
+        // The first press lands while the boss's turn is still running.
+        devRefusals.push('not-your-turn');
+
+        const result = await settle(service.playBossOutro(index), 120_000);
+
+        expect(result).toBeNull();
+        // As Play: the save just before the finale, then the run and the boss floor.
+        expect(calls).toContain('beat act1.mewtwo');
+        expect(calls).not.toContain('beat act1.lugia');
+        expect(calls).toContain('run surrounded-sea');
+        // Nothing is pressed while the intro is read (a minute and a half
+        // here, past the scene bound), and the win is pressed once it acts.
+        const travel = calls.slice(calls.indexOf('intro'));
+        expect(travel.filter(call => call.startsWith('dev '))).toEqual(['dev defeatAll refused not-your-turn', 'dev defeatAll']);
+        expect(travel.indexOf('intro read')).toBeLessThan(travel.indexOf('dev defeatAll refused not-your-turn'));
+        expect(service.point()).toBe(index);
+        expect(service.lastChange()?.label).toBe(`${service.pointLabel(index)}, for its outro`);
+        expect(service.arrival()).toEqual({
+            canFire: true,
+            text: expect.stringMatching(/^On the boss floor of Surrounded Sea: every enemy was felled through the real defeat path, so the outro plays now/),
+        });
+        expect(service.outcome()).toBeNull();
+    });
+
+    it('pressed again, it writes the same save and wins the same fight again; Retry is the same press', async () => {
+        const fixture = make();
+        bossFloorWithIntro(fixture, 5 * POLL_MS);
+        const { service, scene, calls, pointIndex } = fixture;
+        const index = pointIndex('act1.lugia');
+        const wiped = () => calls.filter(call => call === 'wipe').length;
+
+        expect(await settle(service.playBossOutro(index))).toBeNull();
+        const firstWrite = calls.slice(calls.indexOf('wipe'), calls.indexOf('run surrounded-sea'));
+        calls.length = 0;
+        expect(await settle(service.playBossOutro(index))).toBeNull();
+        expect(calls.slice(calls.indexOf('wipe'), calls.indexOf('run surrounded-sea'))).toEqual(firstWrite);
+        expect(await settle(service.retry())).toBeNull();
+        expect(wiped()).toBe(2);
+        expect(scene.devAction).toHaveBeenCalledTimes(3);
+        expect(scene.devAction).toHaveBeenCalledWith('defeatAll');
+    });
+
+    it('every point fought on a boss floor has it and no other does; any other point is the no-point refusal', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, pointIndex } = fixture;
+        const rows = service.points();
+        // The shipped line's boss-floor points, by the rule (a story boss, a
+        // boss beat, and a guardian clear wherever the line still has one:
+        // since R59 it holds only the clears the story names, and the clear
+        // kind's row is pinned with fixture steps in story-dev-catalog.spec).
+        const onBossFloor = service.timeline().steps.filter(step => bossFloorDungeon(step) !== null).map(step => step.index);
+        expect(rows.filter(row => row.bossOutro).map(row => row.index)).toEqual(onBossFloor);
+        expect(rows.filter(row => row.bossOutro).map(row => row.id)).toEqual(expect.arrayContaining(['beat:act1.lugia', 'beat:act1.mewtwo']));
+        expect(rows.some(row => row.bossOutro && row.kind === 'boss')).toBe(true);
+        expect(rows.find(row => row.beatId === 'act1.first-graypatch')?.bossOutro).toBeUndefined();
+
+        expect(await service.playBossOutro(pointIndex('act1.vignette-bell'))).toBe('no-point');
+        expect(await service.playBossOutro(rows.length + 5)).toBe('no-point');
+        expect(scene.openDebugRun).not.toHaveBeenCalled();
+    });
+
+    it('a floor that refuses the win (a party guest\'s) is the no-win outcome on the strip, with Retry behind it', async () => {
+        const fixture = make();
+        bossFloorWithIntro(fixture, 5 * POLL_MS);
+        const { service, calls, pointIndex, devRefusals } = fixture;
+        devRefusals.push('party-guest');
+
+        expect(await settle(service.playBossOutro(pointIndex('act1.lugia')))).toBe('no-win');
+        expect(calls.filter(call => call.startsWith('dev '))).toEqual(['dev defeatAll refused party-guest']);
+        expect(service.outcome()).toEqual({ label: 'Traveling to Surrounded Sea boss floor for the outro', refusal: 'no-win' });
+        expect(service.arrival()).toBeNull();
+        expect(service.busy()).toBe(false);
+    });
+
+    it('Cancel while the intro is read ends it as the cancelled outcome, and nothing is pressed', async () => {
+        const fixture = make();
+        bossFloorWithIntro(fixture, 60 * 60_000);
+        const { service, scene, calls, pointIndex } = fixture;
+
+        const outro = service.playBossOutro(pointIndex('act1.lugia'));
+        await tick(3_000);
+        expect(calls).toContain('intro');
+        expect(service.progress()?.label).toBe('Reading the intro on Surrounded Sea boss floor; the fight is won for you on the first turn');
+        service.cancel();
+        expect(await settle(outro)).toBe('cancelled');
+        expect(scene.devAction).not.toHaveBeenCalled();
     });
 });
 

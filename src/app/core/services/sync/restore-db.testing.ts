@@ -1,0 +1,143 @@
+import { signal } from '@angular/core';
+import { Subject, concat, defer, map, of } from 'rxjs';
+import { DatabaseService } from '../database/database.service';
+import type { PmdProgress } from '../database/database.service';
+
+/**
+ * TEST-ONLY (imported by specs, never by app code): an in-memory database
+ * the REAL `SaveService` can build a save blob from and restore one into,
+ * with the real save barrier (`replaceSave`, `withSaveMutation`) borrowed
+ * from `DatabaseService`. The cloud-save specs that need the real import
+ * and the real blob (`save-round-trip.spec.ts`, `sync.playtime.spec.ts`)
+ * share it.
+ *
+ * The opaque extras (`pmdHome`, `pmdTownRecords`) are absent until a spec
+ * registers them in `extras`, as in a build without those collections.
+ */
+
+type Row = Record<string, unknown>;
+
+/** Enough of RxCollection for SaveService: find/findOne/insert/upsert + doc ops. */
+export class FakeCollection {
+    private readonly rows = new Map<string, Row>();
+    /** Every write, synchronously — what RxDB's live queries (`$`) hear. */
+    private readonly written = new Subject<void>();
+
+    constructor(private readonly primaryKey: string) {}
+
+    private wrap(row: Row) {
+        return {
+            ...row,
+            toJSON: () => ({ ...row }),
+            remove: () => {
+                this.rows.delete(String(row[this.primaryKey]));
+                this.written.next();
+                return Promise.resolve();
+            },
+            incrementalPatch: (patch: Row) => {
+                Object.assign(row, patch);
+                this.written.next();
+                return Promise.resolve();
+            },
+        };
+    }
+
+    find() {
+        return { exec: () => Promise.resolve([...this.rows.values()].map(r => this.wrap(r))) };
+    }
+
+    findOne(id: string) {
+        const read = () => {
+            const row = this.rows.get(id);
+            return row ? this.wrap(row) : null;
+        };
+        return {
+            exec: () => Promise.resolve(read()),
+            $: defer(() => concat(of(read()), this.written.pipe(map(read)))),
+        };
+    }
+
+    insert(doc: Row) {
+        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.written.next();
+        return Promise.resolve(this.wrap(doc));
+    }
+
+    upsert(doc: Row) {
+        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.written.next();
+        return Promise.resolve(this.wrap(doc));
+    }
+
+    get size() {
+        return this.rows.size;
+    }
+}
+
+export class FakeDatabaseService {
+    // Use the real ownership primitive, initialized exactly like the service.
+    private readonly saveEpoch = signal(0);
+    private saveOperations: Promise<unknown> = Promise.resolve();
+    get saveGeneration(): number { return this.saveEpoch(); }
+    readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
+    readonly replaceSave = DatabaseService.prototype.replaceSave;
+    readonly saveSettled = DatabaseService.prototype.saveSettled;
+    readonly clearRunState = DatabaseService.prototype.clearRunState;
+    readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
+    readonly ready = Promise.resolve();
+    /** What `SyncService` asks before deciding: this database was never thrown away by the recovery screen. */
+    recreated(): boolean {
+        return false;
+    }
+
+    readonly store: Record<string, FakeCollection> = {
+        pmdProfile: new FakeCollection('id'),
+        pmdRunState: new FakeCollection('id'),
+        pmdPendingGrants: new FakeCollection('id'),
+        pmdRoster: new FakeCollection('id'),
+        pmdBag: new FakeCollection('itemId'),
+        pmdStorage: new FakeCollection('itemId'),
+        pmdMissions: new FakeCollection('id'),
+        pmdProgress: new FakeCollection('id'),
+        // A restore drops the in-flight transfer ledger: its rows describe
+        // the save being replaced (doc 22 §5.4).
+        pmdFurnitureTransfers: new FakeCollection('id'),
+        // The trade ledger (doc 54 §4.1) is local-only and a restore keeps
+        // it: its rows are promises to another player, not facts about the
+        // save being replaced.
+        pmdTrades: new FakeCollection('id'),
+    };
+
+    /**
+     * Read by every restore, registered or not: the home tier sets home
+     * storage's limit, which `importBlob`'s closing rebalance is held to
+     * (doc 57). Only `collections()` sees it, so `optionalCollection` still
+     * answers null until a test registers the extra.
+     */
+    private readonly homeFallback = new FakeCollection('id');
+
+    /** Collections a later ticket registers (doc 22 home, doc 19 §8 records). */
+    readonly extras: Record<string, FakeCollection> = {};
+
+    /** An extra a test registered stands in for the store's copy, as in `optionalCollection`. */
+    collections() {
+        return Promise.resolve({ pmdHome: this.homeFallback, ...this.store, ...this.extras });
+    }
+
+    optionalCollection(name: string) {
+        return Promise.resolve(this.extras[name] ?? this.store[name] ?? null);
+    }
+
+    async getProgress(): Promise<PmdProgress> {
+        const existing = await this.store['pmdProgress'].findOne('main').exec();
+        if (existing) return existing.toJSON() as unknown as PmdProgress;
+        const fresh: PmdProgress = {
+            id: 'main',
+            highestUnlockedIndex: 1,
+            clearedIds: [],
+            updatedAt: '2026-09-10T00:00:00.000Z',
+        };
+        await this.store['pmdProgress'].insert(fresh as unknown as Row);
+        return fresh;
+    }
+}

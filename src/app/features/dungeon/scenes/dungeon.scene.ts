@@ -82,6 +82,7 @@ import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-frami
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
+import { isLaterBossFormeId } from '../lib/boss/boss-phases';
 import { BeamRenderer } from '../lib/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -1084,6 +1085,7 @@ export class DungeonScene extends BaseScene {
             setGraypatch: on => scene.setGraypatch(on),
             healGraypatch: ms => scene.healGraypatch(ms),
             leaveSceneToTown: () => scene.leaveSceneToTown(),
+            floorStage: () => scene.floorEncounterStage(),
         };
     }
 
@@ -3187,7 +3189,9 @@ export class DungeonScene extends BaseScene {
             // In a party only the floor host's stream ends the fight: a
             // guest's board that empties early is held until the host has
             // ordered the outro (owner report 2026-11-28, scene-sync.ts).
-            this.turnEngine.setAnnihilationGate(() => this.bossFloor.mayEndFight());
+            // A `phases` boss (owner R82): a forme's fall with another to
+            // come stands the next one up instead of ending the fight.
+            this.turnEngine.setAnnihilationGate(() => !this.bossFloor.holdForNextForme() && this.bossFloor.mayEndFight());
             if (this.run.isPit()) {
                 // Pit arenas award the shiny and descend — never a clear
                 this.turnEngine.onAnnihilationVictory = () => this.bossFloor.handlePitBossVictory();
@@ -9777,6 +9781,10 @@ export class DungeonScene extends BaseScene {
                 const enemy = engine.getAllEnemies().find(e => e.id === enemyId);
                 // Re-read: a reinforcement may have named it while we awaited.
                 if (!enemy || this.floorSync.sharedEnemyRoster()?.enemies[enemyId]) continue;
+                // A boss's later forme stood here from the same defeat the
+                // host's stands up from; a roster that does not name it yet
+                // is behind, and removing it would stand the forme after it.
+                if (isLaterBossFormeId(enemyId)) continue;
                 this.enemyDriftStrikes.delete(enemyId);
                 enemy.stats.hp = 0;
                 engine.removeEntity(enemy);
