@@ -88,7 +88,9 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         // The pointer to the guild still ends it: a pan needs no sprite.
         expect(said).toEqual([
             'story.act1.alakazam.meet.2',
+            'story.act1.alakazam.meet.2b',
             'story.act1.alakazam.meet.3',
+            'story.act1.alakazam.meet.3b',
             'story.act1.alakazam.after.2:story.act1.alakazam.way.southeast',
         ]);
         expect(ctx.director.panTo).toHaveBeenCalledTimes(1);

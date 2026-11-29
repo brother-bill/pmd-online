@@ -149,6 +149,7 @@ export const ACT3_NORTH_LINES = {
         open: [narrator('story.act3.observatory.open.1'), narrator('story.act3.observatory.open.2')],
         talk: [
             alakazam('story.act3.observatory.1'),
+            alakazam('story.act3.observatory.1b'),
             alakazam('story.act3.observatory.2'),
             charizard('story.act3.observatory.3', 'Angry'),
             alakazam('story.act3.observatory.4'),
@@ -157,6 +158,7 @@ export const ACT3_NORTH_LINES = {
             charizard('story.act3.observatory.7', 'Angry'),
             tyranitar('story.act3.observatory.8', 'Worried'),
             alakazam('story.act3.observatory.9'),
+            alakazam('story.act3.observatory.9b'),
             alakazam('story.act3.observatory.10'),
             charizard('story.act3.observatory.11', 'Angry'),
             cubchoo('story.act3.observatory.12'),
@@ -190,7 +192,9 @@ export const ACT3_NORTH_LINES = {
         hold: [
             alakazam('story.act3.map.1'),
             alakazam('story.act3.map.2'),
+            alakazam('story.act3.map.2b'),
             alakazam('story.act3.map.3'),
+            alakazam('story.act3.map.3b'),
             // Owner R18: the faces carry it. The Partner pleads in tears,
             // Tyranitar hears the spoons for what they are, and after the
             // gray takes him, Tyranitar's "…" is tears and his "Boss." a sob.
@@ -735,13 +739,17 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         const creep = drain ? (still ? drain.fade(D.creep, D.creepMs) : drain.rise(D.creep, D.creepMs)) : Promise.resolve();
         await ctx.say(say(L.open));
         await creep;
-        await ctx.say(say(L.hold.slice(0, 5)));
+        // The turns are found by key, not by position: a speech split into one
+        // box per haiku (#5072 R33) adds lines before them.
+        const spoons = L.hold.findIndex(line => line.key === 'story.act3.map.6');
+        const handOver = L.hold.findIndex(line => line.key === 'story.act3.map.8');
+        await ctx.say(say(L.hold.slice(0, spoons)));
         // "(opening his eyes; to Tyranitar) The spoons…": to Tyranitar, and Tyranitar's "Boss."
         alakazam?.face('right');
-        await ctx.say(say(L.hold.slice(5, 7)));
+        await ctx.say(say(L.hold.slice(spoons, handOver)));
         // "(rolling the map; holding it out to the hero)": toward the camera, where the team stands.
         alakazam?.face('down');
-        await ctx.say(say(L.hold.slice(7)));
+        await ctx.say(say(L.hold.slice(handOver)));
         await ctx.say(say(L.silenced));
         // Silenced: he stops where he is, and the gray takes the rest of him with no box up.
         if (drain && alakazam) {

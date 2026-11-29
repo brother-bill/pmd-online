@@ -225,6 +225,11 @@ interface CastNames {
         .opt {
             font-weight: 700;
         }
+        /* A newline in the pack is a line break, as in the story box
+           (Alakazam's haiku, #5072 R33). */
+        .line {
+            white-space: pre-line;
+        }
         .missing .line,
         .missing .opt {
             font-family: monospace;

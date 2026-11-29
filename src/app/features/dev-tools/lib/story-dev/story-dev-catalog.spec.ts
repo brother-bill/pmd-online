@@ -76,6 +76,13 @@ describe('buildDialogCatalog', () => {
         expect(quest.dialogs[0].key).toBe('root.quest.q1.intro');
     });
 
+    it("lists a lettered line right after its number (Alakazam's haiku, one box each, #5072 R33)", () => {
+        const [act3] = buildDialogCatalog({ act3: { map: { 3: 'c', '2b': 'b2', 1: 'a', '3b': 'c2', 2: 'b', open: { 1: 'o' } } } }, [
+            { id: 'act3', label: 'Act 3' },
+        ], 'root');
+        expect(act3.dialogs[0].lines.map(key => key.split('.').at(-1))).toEqual(['1', '2', '2b', '3', '3b']);
+    });
+
     it('reads the real pack into non-empty namespaces', () => {
         const story = (EN as Record<string, unknown>)['story'];
         const groups = buildDialogCatalog(story);
