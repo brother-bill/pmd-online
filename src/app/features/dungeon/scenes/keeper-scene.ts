@@ -6,7 +6,7 @@ import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './
 export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
@@ -1003,7 +1003,8 @@ export async function playKeeperIntro(
     // The grey is there before anyone walks in (Latios holds it back).
     if (spec.wash === 'graypatch') ctx.setGraypatch(true);
     if (spec.mood !== 'solemn' && spec.mood !== 'unseen') {
-        music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+        // The boss's own arrival track where it has one (Act 1's guardians).
+        music.play(bossIntroTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
     }
     await bounded(Promise.all([
         ctx.walkAlliesTo(ctx.walkInTarget),
@@ -1033,7 +1034,7 @@ export async function playKeeperIntro(
             return;
         }
 
-        music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+        music.play(bossFightTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
         ctx.setEncounterStep?.('keeper.challenge');
         await sayBeats(ctx, spec, resolveKeeperBlock(spec.challenge, holds), stage);
         if (!active()) return;
@@ -1104,7 +1105,10 @@ export async function playKeeperOutro(
     await bounded(director.wait(600));
     await bounded(director.fadeToWhite(700));
     if (!active()) return {};
-    music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 400, crossfadeMs: 400 });
+    // Each boss's own after-battle track (`BOSS_OUTRO_BGM`, owner playtest
+    // 2026-11-29: every outro played Bidoof's); the template's for a boss
+    // without a row.
+    music.play(bossOutroTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 400, crossfadeMs: 400 });
     const stage = new KeeperStage(ctx, spec);
     stage.adopt('keeper', await stageKeeper(ctx));
     try {

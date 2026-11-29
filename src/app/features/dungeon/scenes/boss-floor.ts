@@ -16,7 +16,7 @@ import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config'
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
-import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
 import { pickRaidRecruit } from '../../../shared/config/raid-config';
@@ -663,10 +663,11 @@ export class BossFloor {
         // Warm every cutscene stinger now — the arena build + walk-in give
         // the downloads a head start, so the guardian's "snap" cue lands on
         // the beat for first-time (cache-cold) players.
+        // A boss with its own arrival, fight or after-battle track warms those.
         this.host.musicService.preload([
-            BOSS_CUTSCENE_BGM.depths,
-            BOSS_CUTSCENE_BGM.fight,
-            BOSS_CUTSCENE_BGM.heartwarming,
+            bossIntroTrack(def.id) ?? BOSS_CUTSCENE_BGM.depths,
+            bossFightTrack(def.id) ?? BOSS_CUTSCENE_BGM.fight,
+            bossOutroTrack(def.id) ?? BOSS_CUTSCENE_BGM.heartwarming,
             BOSS_BATTLE_BGM,
         ]);
 
