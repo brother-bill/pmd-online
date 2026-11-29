@@ -510,6 +510,9 @@ in by the gate, not in a flash. Alakazam has come to see the hero.
 > **Charizard:** ONE time!
 > **Alakazam:** Go and see. Report back. Use full sentences.
 
+As built since R46 (§2.7b), Alakazam says the first line to the hero's team
+and tells them why Team Alakazam came; the lines above are the first draft.
+
 The Dungeon Gate's Sealed Coast and Spine of the Sky nodes light their
 story beacons (doc 13 §4: the lamp icon). The Charter gains a new row: **The
 Old Well: Forgotten** ("Nobody draws water there. Nobody remembers why.").
@@ -1012,7 +1015,7 @@ gets woven in.
 | 3 | **Chime and the star.** Chime leaves the party post for a minute to see the famous star. Jirachi wakes, looks at Chime, pulls a face, and goes back to sleep without a word. Chime laughs it off. | The first clue that a child can see what grown-ups can't (§1.1). |
 | 4 | **The Lantern Festival** (A2-4b, below), the evening of day 4. | The blank lantern. |
 | 5 | **Whiscash's wish.** Whiscash wishes to remember the name of a friend from his youth. Jirachi gives him the first letter only. "The rest is yours. You'll get there." Whiscash spends the day muttering names that start with M. | Memory can come back, a piece at a time. |
-| 6 | **The Partner almost wishes.** At dusk, alone with Jirachi on the crossroads stone, the Partner starts: "Could you make them remember? Just… make them remember who they were…" Jirachi puts a paw over the Partner's mouth. "_Shh._ That's a door. A big one. I know what's on the other side of big doors." Then, thinking out loud, half asleep: "…Somebody here opened one before. Not long ago. Hm. Who was it… I'll remember tomorrow. I always remember tomorrow." | The confession, set up. Foreshadowing by pondering, not revelation. |
+| 6 | **The Partner almost wishes.** At dusk, alone with Jirachi on the crossroads stone, the Partner starts: "Could you make them remember? Just… make them remember who they were…" Jirachi puts a paw over the Partner's mouth. "_Shh._ That's a door. A big one. I know what's on the other side of big doors." Then, thinking out loud, half asleep: "…Somebody here opened one before. Not long ago. Hm. Who was it… I'll remember tomorrow. I always remember tomorrow." | The confession, set up. Foreshadowing by pondering, not revelation. Since R51 (§2.7b) the Partner asks for the hero's memories, says it is their fault, and tells the dozing star they know who it was. |
 | 7 | **The walk to Wish Cave** (needs Sky Tower done; if not, day 7 waits, and Jirachi stays awake, grumbling, until it is: nothing is missed). Jirachi has to go home to sleep for a thousand years, and asks the team to walk it there. A2-4c. | The letting-go. |
 
 **A2-4b, the Lantern Festival** (E, the Landing pond, evening of day 4).
@@ -1166,7 +1169,8 @@ carries the rim seat as its post (`CutsceneStage.spawn`'s `post`), so the
 ground audit judges the spot it starts on and allows the one step onto the
 stone. At the close the Partner turns to the hero, then both look up for
 the last line while the camera holds. Reduced motion: the camera cuts, no walk, the
-hero set down on the rim at once. No text changed;
+hero set down on the rim at once. No text changed then (R51 and R52 later
+lengthened the scene, §2.7b);
 `square-old-well.spec.ts` holds the pair to both squares' ground.
 
 **A2-5e, epilogue beats** (A, after the card, in the following days):
@@ -1308,10 +1312,15 @@ lines, by key (under `story.`), for review.
 - `keeper.rayquaza.first.blaze.zapdos`: And you sided with the bird that shouts loudest, on that mountain. Hrah. I'd have done the same. Don't tell the fire one.
 - `keeper.rayquaza.first.challenge.1`: Ground-walkers on my tower. Fine! Show me you're worth the stairs!
 - `keeper.rayquaza.first.challenge.2`: I'll… I'll just wait on the stairs. All of them.
+- `keeper.rayquaza.first.pilgrim.1`: The top of Sky Tower, above the clouds. Behind you, a little cotton-winged bird comes puffing up the last stair: Swablu, the pilgrim from Skyreach Steps.
 - `keeper.rayquaza.first.intro.1`: I made it! …Wait, this is where the scary one lives.
+- `keeper.rayquaza.first.pilgrim.2`: Swablu? The pilgrim who's been "almost at the top" for a whole year? How did you get up here?
+- `keeper.rayquaza.first.pilgrim.3`: I followed you! You cleared every floor, so I just walked up behind you. A year of almost, and you were my all the way!
 - `keeper.rayquaza.first.intro.2`: Hrrrah. Ground-walkers. On my tower. Again. Do you know how many stairs that is? I don't. I've never used them.
 - `keeper.rayquaza.first.intro.3`: Four thousand and twelve!
 - `keeper.rayquaza.first.intro.4`: Nobody asked you.
+- `keeper.rayquaza.first.chime.1`: At your side, Chime rings softly, out of breath. It left the party post to climb with you from the very first stair. _(only when Chime climbed with the team)_
+- `keeper.rayquaza.first.chime.2`: (a soft chime) …I counted four thousand and eleven. I'll put both numbers on the slip.
 - `keeper.rayquaza.first.intro.5`: We're… we're from the lamp guild. We've been chasing the silence…
 - `keeper.rayquaza.first.intro.6`: Hrah-hah-hah! Chasing it! It's not running, little lamp. It's not going anywhere. It's just… what the world does to a thing when nobody's holding on to it any more.
 - `keeper.rayquaza.first.intro.7`: It's always been here. Older than your guild. Older than me, probably, and I'm very old.
@@ -1390,21 +1399,27 @@ signature drops its dash ("Signed, Smeargle."), by the house rule.
 
 **A2-4c, Jirachi's bed (no fight), and the dream that fights after**
 
-- `keeper.jirachi.first.after.1`: {{partner}} is gone before the light fades. You find them outside, at the mouth of the cave. It is night.
-- `keeper.jirachi.first.after.2`: Not here. Please. I'll tell you. Just not here.
-- `keeper.jirachi.first.after.3`: That night, in the Team Log, the Old Well's row turns to Remembered. Nobody has visited it.
 - `keeper.jirachi.first.intro.1`: At the bottom of Wish Cave is a crystal the size of a house, with a dent in it exactly the shape of someone small.
 - `keeper.jirachi.first.intro.2`: Fwaaah… there it is. My bed. It waited. Beds are very patient.
 - `keeper.jirachi.first.intro.3`: (settling in, eyes half shut) Oh. I remembered. Told you I would.
 - `keeper.jirachi.first.intro.4`: Every wish is a door. I only open the small ones. But somebody opened a big one, not long ago, without me. From your town. From… a well? A well. Yes.
+- `keeper.jirachi.first.intro.4b`: A well? The Old Well, in our square? It's on the Charter. Nobody remembers why it's there.
+- `keeper.jirachi.first.intro.4c`: Mm. Somebody does.
 - `keeper.jirachi.first.intro.5`: And something walked through it. (looking at you, then, very slowly, at {{partner}}) …Huh.
-- `keeper.jirachi.first.intro.6`: Well. That's yours to say, not mine. (a yawn) I'm too sleepy to be the one who says it.
+- `keeper.jirachi.first.intro.5b`: Walked through… Do you mean me? I woke up on the beach with no memories at all.
+- `keeper.jirachi.first.intro.6`: (to {{partner}}, gently) That's yours to say, not mine. (a yawn) I'm too sleepy to be the one who says it.
+- `keeper.jirachi.first.intro.6b`: {{partner}}? What does it mean?
+- `keeper.jirachi.first.intro.6c`: (not looking at you) …Jirachi's going to sleep. For a thousand years. Can it just be about Jirachi, for a minute? Please?
 - `keeper.jirachi.first.intro.7`: Can I tell you a secret? I don't like this part. The going to sleep part. Everybody's gone when I wake up. Every time.
 - `keeper.jirachi.first.intro.8`: …Then why do you go?
 - `keeper.jirachi.first.intro.9`: Because if I stay awake, I start making big wishes. For me. To keep everyone. (eyes closing) And that's how the bad doors open.
 - `keeper.jirachi.first.intro.10`: Wave at me. That's the rule. You have to wave, so I know.
 - `keeper.jirachi.first.outro.1`: You wave. {{partner}} waves. Jirachi waves back, already mostly asleep.
 - `keeper.jirachi.first.outro.2`: The crystal closes over it like water over a stone. Jirachi's week is over. It will sleep for a thousand years.
+- `keeper.jirachi.first.after.1`: {{partner}} is gone before the light fades. You find them outside, at the mouth of the cave. It is night.
+- `keeper.jirachi.first.after.1b`: Is this about Jirachi? Or the well?
+- `keeper.jirachi.first.after.2`: Both. Not here. Please. I'll tell you. Just not here.
+- `keeper.jirachi.first.after.3`: That night, in the Team Log, the Old Well's row turns to Remembered. Nobody has visited it.
 - `keeper.jirachi.revisit.challenge.1`: Five more minutes of fighting! Then bed!
 - `keeper.jirachi.revisit.intro.1`: The crystal at the bottom of Wish Cave is closed. Inside, something small is asleep. But the cave dreams Jirachi's dreams, and one of them is wide awake.
 - `keeper.jirachi.revisit.intro.2`: …Hi, Jirachi. We're not here to wake you.
@@ -1485,20 +1500,38 @@ signature drops its dash ("Signed, Smeargle."), by the house rule.
 
 **A2-5d, the old well (`act2-well-cutscene.ts`)**
 
+- `act2.well.open.1`: Night. Crickets. Somewhere far below, a single drop of water.
+- `act2.well.open.2`: Past the crossroads stone, in the corner of the square where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.
+- `act2.well.open.3`: {{partner}} is sitting on the rim.
+- `act2.well.lead.1`: {{partner}}? It's the middle of the night.
+- `act2.well.lead.2`: At Mesprit's lake, I told you I wished. I said it all in one breath, so I couldn't stop halfway.
+- `act2.well.lead.3`: You should hear it properly. From the beginning. Here, where it happened.
+- `act2.well.bell.1`: I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight. _(bell-response = ask)_
+- `act2.well.bell.quiet.1`: On the hill, I showed you this bell, and you never asked whose it was. I think you knew I couldn't say yet. I can now. _(wait, sit-closer, or no answer)_
+- `act2.well.town.1`: I'm not from here. My town had a tower full of Chimecho, and every evening at dusk, they sang.
+- `act2.well.town.2`: When I was small, I went away for one day. When I came home, there was only a meadow. Everyone said there had never been a town there at all.
+- `act2.well.town.3`: Everyone forgot it? The whole town?
+- `act2.well.town.4`: Everyone but me. Every name. Every door. The song at dusk. I'm the only one left who remembers any of it.
+- `act2.well.bell.2`: This is from that tower. It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since.
+- `act2.well.wish.1`: What did you wish for?
+- `act2.well.wish.2`: I was so tired of remembering by myself. I leaned over the water, and I rang the bell, and I said it: "Please. Somebody. Remember with me."
+- `act2.well.wish.3`: The water moved. And the next morning, there was someone on the beach with no memories at all. You. That was day one.
+- `act2.well.wish.4`: And crossing costs. Rayquaza said so. Uxie said so.
+- `act2.well.wish.5`: It cost everything that tied you to your world. Your home. Everyone who knew you. I asked for someone to remember with, and it took everything you had to remember.
+- `act2.well.wish.6`: Is that why you count the days?
+- `act2.well.wish.7`: Every day since the beach is a day you'd have had at home. I count them so I never pretend it was nothing.
 - `act2.well.ask`: If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.
+- `act2.well.ask-opt.unwish`: Don't you dare un-wish me.
 - `act2.well.ask-opt.met`: Then I'd never have met you.
 - `act2.well.ask-opt.sit`: (Sit down next to them.)
-- `act2.well.ask-opt.unwish`: Don't you dare un-wish me.
-- `act2.well.bell.1`: I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.
-- `act2.well.bell.2`: It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since.
-- `act2.well.close.1`: …Yeah.
-- `act2.well.close.2`: I don't want to go back. I want to keep all of it. Even this part. Is that awful?
-- `act2.well.close.3`: …Day fifty-one, by the way. I still keep count.
-- `act2.well.close.4`: The bell, in {{partner}}'s paw, does not ring. You look at it anyway.
-- `act2.well.open.1`: Night. Crickets. Somewhere far below, a single drop of water.
-- `act2.well.open.2`: Behind the crossroads stone, where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.
-- `act2.well.open.3`: {{partner}} is sitting on the rim.
+- `act2.well.reply.unwish.1`: (a laugh that comes out wet) …Okay. Okay. I won't.
+- `act2.well.reply.met.1`: …I know. Every way I think about it, that's where it breaks. You're in all of it.
 - `act2.well.reply.sit.1`: You sit down next to {{partner}} on the cold stone. The well breathes up at you both.
+- `act2.well.reply.sit.2`: …Yeah.
+- `act2.well.close.2`: I don't want to go back. I want to keep all of it. Even this part. Is that awful?
+- `act2.well.close.2b`: No. It's not awful.
+- `act2.well.close.3`: …Day fifty-one, by the way. I'm still counting. I think I'm counting something different now.
+- `act2.well.close.4`: The bell, in {{partner}}'s paw, does not ring. You look at it anyway.
 
 **The act card (§3.6) and the Story page**
 
@@ -1553,6 +1586,104 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 - `campaign.act2-epilogue.name`: The Toll: Epilogue
 - `campaign.act2-epilogue.blurb`: After the well, the town gets on with things. Two shops, one table, one lighthouse.
 - `campaign.nudge.saltlight-epilogue`: Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.
+
+### §2.7b The owner's Act 2 dialogue notes (#5072 R46 to R52, 2026-11-29)
+
+The owner played Act 2 through the story browser and asked for the same
+things in seven scenes: keep the voices, take time over the emotional
+beats, remind the player what they need, and say more, not less, as the
+plot nears its turn. What changed, scene by scene (the lines are in the
+lists above where a scene has one, and here where it does not):
+
+- **R46, A2-0b Team Alakazam** (`act2-square-cutscenes.ts`). The banter
+  stays (Charizard carrying Tyranitar, the spoon, "ONE time!"). Alakazam
+  now speaks to the hero's team from his first haiku, the Partner asks if
+  they really flew all night to see them, and he says why: to see who made
+  the sea sing, and to give the two of them a task. The hero says the two
+  places back, and the Charter's new row is said plainly after they leave.
+  Alakazam's three new boxes are haiku in all three packs (doc 13, cast
+  voice notes); the scene's other new lines are English, as the rest of
+  its non-Alakazam lines are.
+- `act2.alakazam.1`: (to you and {{partner}}, not to his team) / Hm. You two. The guild's. / The sea answered you last night. / It had not, till you.
+- `act2.alakazam.2`: We felt it from two regions away. Boss made us fly all night, just to get a look at you.
+- `act2.alakazam.3`: I don't fly.
+- `act2.alakazam.4`: He made ME fly through the night. With HIM on my back.
+- `act2.alakazam.4b`: Wait. You flew all night… to see US?
+- `act2.alakazam.4c`: To see who did it. / The sea does not sing for just / anyone. It sang.
+- `act2.alakazam.5`: (turning a spoon over, not looking up) / Hm. I keep a map / of where the quiet spreads to. / Eleven years now.
+- `act2.alakazam.6`: Then, last night, a piece / went the other way. The first / time it ever has.
+- `act2.alakazam.6b`: …I had to redraw / a coastline. I do not like / redrawing coastlines.
+- `act2.alakazam.7`: He's thrilled. This is him thrilled.
+- `act2.alakazam.7b`: (turning back to you) / So. You two, a task. / The map is moving at last. / I need eyes on it.
+- `act2.alakazam.8`: On Mt. Faraway, / there are wings no one has seen / in a whole lifetime.
+- `act2.alakazam.8b`: The Spine of the Sky: / its weather has not agreed / with itself all month.
+- `act2.alakazam.9`: I would go myself. / But someone must watch the sea. / Charizard? Seasick.
+- `act2.alakazam.10`: ONE time!
+- `act2.alakazam.11`: Go, then. See for me. / Report back when you are done. / Use full sentences.
+- `act2.alakazam.11b`: Mt. Faraway, then the Spine of the Sky. We'll report back. In full sentences.
+- `act2.alakazam.after.1`: When they have gone, there is something new on the town's Charter: The Old Well: Forgotten. "Nobody draws water there. Nobody remembers why."
+- `act2.alakazam.after.2`: {{partner}} reads every row on the Charter but that one.
+- **R47, Regice** (Aegis Caves, `REGICE_FIRST`). The team no longer asks
+  about "a book" as if a legend were nothing: the narrator sets the
+  chamber, the Partner whispers that the old stories were true, and the
+  hero asks what Regice can be reading on a bare wall, which is how the
+  dots become words.
+- `keeper.regice.first.intro.1`: The last chamber of the ice cave is very cold and very quiet. Rows of little bumps cover the walls. In front of them stands a Pokémon made of ice, seven dots glowing on its face.
+- `keeper.regice.first.intro.2`: (in a whisper) That's Regice. From the old stories. The ones nobody believes… It's real. It's RIGHT THERE.
+- `keeper.regice.first.intro.3`: Shh.
+- `keeper.regice.first.intro.4`: Tink… tink. I am reading. The ice is reading too. You are breathing on the wall.
+- `keeper.regice.first.intro.5`: (quietly) Reading? There's no book. There's just… bumps in the ice.
+- `keeper.regice.first.intro.6`: They are not bumps. They are WORDS. Dots, to be read by touch, in the dark. Somebody wrote this wall long before the ice came. Shh.
+- `keeper.regice.first.intro.7`: Somebody wrote a whole wall… and a legend has been guarding it all this time? What does it say?
+- `keeper.regice.first.cipher.1`: An old Claydol came through and read my line out loud. STAND APART. Out LOUD. In a reading room.
+- `keeper.regice.first.intro.8`: (My line says to stand apart. So I stand apart. I have been standing apart for so long I forgot to ask from what.)
+- **R48, A2-3e Rayquaza.** Swablu and Chime are explained in the scene.
+  Swablu (the Skyreach Steps pilgrim) is named by the narrator and says it
+  followed the team up. Chime is the guest who joined on floor 1
+  (`CHIME_SKY_TOWER_GUEST`); when it did, the narrator names it at the
+  team's side and it speaks. A story-browser jump straight to the boss
+  floor skips the floor-1 join, so Chime's lines play only when the join
+  really happened.
+- **R49, A2-4c Jirachi's bed.** The hero asks: about the Old Well (the
+  Charter's row), and whether "something walked through" means them. Jirachi
+  hands the answer to the Partner, who asks for the moment to be about
+  Jirachi, and outside the cave the hero asks whether it is about Jirachi or
+  the well ("Both.").
+- **R50, Deoxys** (Meteor Cave, optional). The hole and the changing sky
+  now mean something: its home star has gone quiet, and others with it,
+  which the Partner names as the Silence reaching the sky, and Deoxys sends
+  the team up the tower to Rayquaza (Meteor Cave is one of Sky Tower's
+  three routes). All three packs. The phased fight's lines are stream C's
+  (R82) and did not change.
+- `keeper.deoxys.first.intro.5`: (a hum that changes pitch) I fell through that hole in the ceiling, on my way home. Home is a green star, low in the sky. Every night I look up through the hole for it. It isn't there.
+- `keeper.deoxys.first.intro.6`: A star can't just stop being there.
+- `keeper.deoxys.first.intro.7`: That is what I said! And yet, every night, a few more lights are missing. Not fallen. Not burned out. Just quiet, as if nobody were holding on to them any more.
+- `keeper.deoxys.first.intro.8`: Going quiet, like nobody remembers them… That's the silence. It's reached the sky?
+- `keeper.deoxys.first.intro.9`: You have a word for it. I only had a number, and it keeps going up. The great green one on the tower above these mountains watches the sky. It would know more than I do.
+- `keeper.deoxys.first.outro.2`: If you see my green star some night, low in the sky, tell me which way you were facing. And if you learn what is eating the lights, tell me that first.
+- `keeper.deoxys.first.after.2`: …Stars going quiet, too. Whatever the silence is, it's a lot bigger than our town.
+- **R51, the lead-up to the well.** It existed only in pieces: the hill
+  (A1-6, whose bell lines at the well played only for `ask`), Jirachi's day
+  6 and Mesprit's confession, and a story-browser jump to the well skips all
+  of them. Day 6 now says plainly what the Partner wants and why (the
+  hero's memories, "because of me"), and the Partner tells the dozing star
+  they know who opened the door. The well itself now begins from Mesprit's
+  lake for every player, with the hill's bell asked (`bell.1`) or not
+  (`bell.quiet.1`). No beat was added.
+- `act2.jirachi.day6.1`: Jirachi? Are you awake?
+- `act2.jirachi.day6.2`: Mm. A little. Fwaah. Your bell's quiet tonight.
+- `act2.jirachi.day6.3`: Could you give my friend back their memories? Everything from before the beach? They lost all of it, and it's… it's because of me.
+- `act2.jirachi.day6.4`: Shh. That's a door. A big one. I know what's on the other side of big doors.
+- `act2.jirachi.day6.5`: …Somebody here opened one before. Not long ago. Hm. Who was it…
+- `act2.jirachi.day6.6`: I'll remember tomorrow. I always remember tomorrow.
+- `act2.jirachi.day6.7`: …Okay.
+- `act2.jirachi.day6.8`: (very quietly, as Jirachi nods off) …I know who it was. I'll tell them. I will. Just not yet.
+- **R52, A2-5d the well.** More back and forth: the town that went quiet
+  (doc 13 §2), the night of the wish and its cost, each told to a
+  question from the hero, before the Partner's question. Each of the three
+  replies has its own answer now, and the close ends on the day count
+  meaning something different. `close.1` ("…Yeah.") became the sit
+  reply's `reply.sit.2`.
 
 ### §2.8 Act 2's sound and light
 

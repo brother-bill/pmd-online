@@ -69,11 +69,15 @@ export type RascalChaseAnswer = (typeof RASCAL_CHASE_CHOICE.options)[number];
 
 export const ACT2_SQUARE_LINES = {
     teamAlakazam: {
+        // R46: Alakazam speaks to the hero's team from his first line, and
+        // says why Team Alakazam came: to see who made the sea answer.
         arrive: [
             alakazam('story.act2.alakazam.1'),
             charizard('story.act2.alakazam.2', 'Angry'),
             tyranitar('story.act2.alakazam.3'),
             charizard('story.act2.alakazam.4', 'Angry'),
+            partner('story.act2.alakazam.4b', 'Surprised'),
+            alakazam('story.act2.alakazam.4c'),
         ],
         map: [
             alakazam('story.act2.alakazam.5'),
@@ -82,11 +86,14 @@ export const ACT2_SQUARE_LINES = {
             charizard('story.act2.alakazam.7', 'Happy'),
         ],
         orders: [
+            alakazam('story.act2.alakazam.7b'),
             alakazam('story.act2.alakazam.8'),
             alakazam('story.act2.alakazam.8b'),
             alakazam('story.act2.alakazam.9'),
             charizard('story.act2.alakazam.10', 'Angry'),
             alakazam('story.act2.alakazam.11'),
+            // The two places said back, so the player leaves knowing where to go.
+            hero('story.act2.alakazam.11b'),
         ],
         /** After they leave: the Charter's new row, and the Partner not looking at it. */
         after: [narrator('story.act2.alakazam.after.1'), narrator('story.act2.alakazam.after.2')],
@@ -181,7 +188,10 @@ function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => Stor
 /**
  * A2-0b: Team Alakazam walk in by the gate (not in a flash: they flew
  * through the night), say their piece to the hero and leave the same way.
- * The scene that sends the team to Mt. Faraway and the Spine of the Sky.
+ * Alakazam talks to the hero's team, not to his own (owner R46): they came
+ * to see who made the sea answer, and he has a task for them. The scene
+ * that sends the team to Mt. Faraway and the Spine of the Sky, and lists
+ * the Old Well on the Charter.
  */
 export async function playTeamAlakazamAgain(ctx: Act2SquareContext): Promise<void> {
     const { stage, director } = ctx;

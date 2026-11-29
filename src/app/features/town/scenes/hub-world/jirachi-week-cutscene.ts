@@ -224,6 +224,9 @@ export const JIRACHI_WEEK_LINES = {
             j('story.act2.jirachi.day6.5'),
             j('story.act2.jirachi.day6.6'),
             p('story.act2.jirachi.day6.7', 'Sad'),
+            // R51: the Partner, alone with the dozing star, knows who opened
+            // the door, so the well's confession has a lead-up the player sees.
+            p('story.act2.jirachi.day6.8', 'Sad'),
         ],
     },
 } as const;
@@ -579,7 +582,9 @@ async function playDay5(ctx: JirachiWeekContext): Promise<void> {
 
 /**
  * Dusk, the Partner alone with Jirachi on the crossroads stone. The
- * confession, set up: foreshadowing by pondering, not revelation.
+ * confession, set up: Jirachi only ponders who opened a big door, but the
+ * Partner asks for the hero's memories back, says losing them is their fault,
+ * and tells the dozing star they know who it was (R51).
  */
 async function playDay6(ctx: JirachiWeekContext): Promise<void> {
     const staged = await stageAtStone(ctx, { light: 'dusk', withHero: false, jirachi: true });

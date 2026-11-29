@@ -14,11 +14,17 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
  * thesis said for the first time, and the bell that does not ring. Then
  * the act card (the square opens it, `ActCompleteDialogComponent`).
  *
+ * Every player hears the whole story here (owner R51, R52): the Partner
+ * picks up from Mesprit's lake, tells the hill's bell (asked or not), the
+ * town that went quiet and the night of the wish, to the hero's questions,
+ * before asking the question the scene is built on.
+ *
  * The camera pans to the well itself (`opts.well`: the scene passes
  * `OLD_WELL_POINT`, the plaza's bottom-right corner since owner 2026-11-04)
  * and holds there. The pair are staged on it (`OLD_WELL_MARKS`): the Partner
  * sitting on the rim, the hero standing in for the hidden walker on the
- * ground beside it. The bell lines turn the Partner up toward the bell; the
+ * ground beside it. The Partner turns to the hero to begin, up toward the
+ * bell for the bell lines, and back to the hero for the wish; the
  * `sit` reply walks the hero onto the rim beside them; at the close the
  * Partner turns to the hero, then both look up while the camera holds.
  * Under reduced motion nobody walks: the hero is set down on the rim.
@@ -66,16 +72,46 @@ export const WELL_REPLY_CHOICE = {
 export type WellReply = (typeof WELL_REPLY_CHOICE.options)[number];
 
 const partner = sceneLine('partner');
+const hero = sceneLine('hero');
 const narrator = sceneLine('narrator');
 
+/**
+ * The lines, in the order they play (owner R51, R52: the scene is its own
+ * lead-up, whatever the player answered on the hill or skipped, with more
+ * back and forth). `lead` picks up Mesprit's confession; `bell` or
+ * `bellQuiet` is the hill (A1-6) by its `bell-response`; `town` and `wish`
+ * are the night the Partner wished, told to the hero's questions; then the
+ * ask, the reply's own line, and the close.
+ */
 export const ACT2_WELL_LINES = {
     open: [narrator('story.act2.well.open.1'), narrator('story.act2.well.open.2'), narrator('story.act2.well.open.3')],
+    lead: [hero('story.act2.well.lead.1'), partner('story.act2.well.lead.2', 'Sad'), partner('story.act2.well.lead.3')],
     /** Act 1's promise kept (`bell-response` = ask): whose bell it is. */
-    bell: [partner('story.act2.well.bell.1', 'Sad'), partner('story.act2.well.bell.2')],
-    sit: [narrator('story.act2.well.reply.sit.1')],
+    bell: [partner('story.act2.well.bell.1', 'Sad')],
+    /** The hill's other answers (`wait`, `sit-closer`), or none: the bell, unasked. */
+    bellQuiet: [partner('story.act2.well.bell.quiet.1', 'Sad')],
+    town: [
+        partner('story.act2.well.town.1'),
+        partner('story.act2.well.town.2', 'Sad'),
+        hero('story.act2.well.town.3'),
+        partner('story.act2.well.town.4', 'Sad'),
+        partner('story.act2.well.bell.2'),
+    ],
+    wish: [
+        hero('story.act2.well.wish.1'),
+        partner('story.act2.well.wish.2', 'Sad'),
+        partner('story.act2.well.wish.3'),
+        hero('story.act2.well.wish.4'),
+        partner('story.act2.well.wish.5', 'Sad'),
+        hero('story.act2.well.wish.6'),
+        partner('story.act2.well.wish.7'),
+    ],
+    unwish: [partner('story.act2.well.reply.unwish.1', 'Happy')],
+    met: [partner('story.act2.well.reply.met.1', 'Sad')],
+    sit: [narrator('story.act2.well.reply.sit.1'), partner('story.act2.well.reply.sit.2')],
     close: [
-        partner('story.act2.well.close.1'),
         partner('story.act2.well.close.2', 'Sad'),
+        hero('story.act2.well.close.2b'),
         partner('story.act2.well.close.3', 'Happy'),
         narrator('story.act2.well.close.4'),
     ],
@@ -117,11 +153,16 @@ export async function playOldWell(
         if (partner) hero?.faceToward(partner.position);
         await ctx.director.panTo(opts.well, still ? 0 : 700);
         await ctx.say(say(L.open));
-        if (opts.keptBellPromise) {
-            // Whose bell it is: the Partner looks up at it.
-            partner?.face('up');
-            await ctx.say(say(L.bell));
-        }
+        // The Partner turns to the hero to begin.
+        if (hero) partner?.faceToward(hero.position);
+        await ctx.say(say(L.lead));
+        // Whose bell it is: the Partner looks up at it.
+        partner?.face('up');
+        await ctx.say(say(opts.keptBellPromise ? L.bell : L.bellQuiet));
+        await ctx.say(say(L.town));
+        // The night of the wish, told to the hero's face.
+        if (hero) partner?.faceToward(hero.position);
+        await ctx.say(say(L.wish));
         const result = await ctx.say([
             ctx.script.choice(
                 WELL_REPLY_CHOICE.id,
@@ -134,7 +175,7 @@ export async function playOldWell(
         const picked = result[WELL_REPLY_CHOICE.id];
         const reply = (WELL_REPLY_CHOICE.options as readonly string[]).includes(picked ?? '') ? (picked as WellReply) : null;
         if (reply === 'sit' && hero) await sitDown(hero, heroSeat, still);
-        if (reply === 'sit') await ctx.say(say(L.sit));
+        if (reply) await ctx.say(say(L[reply]));
         if (hero) partner?.faceToward(hero.position);
         await ctx.say(say(L.close.slice(0, -1)));
         // The bell, which does not ring: both of them look up at it.
