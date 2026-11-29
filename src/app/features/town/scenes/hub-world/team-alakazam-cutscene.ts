@@ -163,7 +163,9 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
         // Sprite load failed — skip the staging, keep the story beat
         await ctx.say([
             alakazam('story.act1.alakazam.meet.2'),
+            alakazam('story.act1.alakazam.meet.2b'),
             alakazam('story.act1.alakazam.meet.3'),
+            alakazam('story.act1.alakazam.meet.3b'),
         ]);
         stage.destroyAll();
         await pointToGuild(ctx);
@@ -204,7 +206,9 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     await ctx.say([
         alakazam('story.act1.alakazam.meet.1'),
         alakazam('story.act1.alakazam.meet.2'),
+        alakazam('story.act1.alakazam.meet.2b'),
         alakazam('story.act1.alakazam.meet.3'),
+        alakazam('story.act1.alakazam.meet.3b'),
         charizard('story.act1.alakazam.meet.4', 'Surprised'),
         // Its own box, so the player presses through the "…" into it
         charizard('story.act1.alakazam.meet.5', 'Angry'),

@@ -660,6 +660,51 @@ All humor calibrates against the shipped guardian cutscene
 7. **Never joke during a vow, a farewell, or a graypatch.** The Silence gets
    no jokes. That's how the player learns to fear the quiet.
 
+### Cast voice notes
+
+**Alakazam speaks in haiku** (owner, #5072 R33, 2026-11-29: "It would be fun
+if Alakazam from Team Alakazam spoke in Haikus"). Every box he speaks, in
+every scene and in all three languages, is one haiku. The rules for anyone
+writing him a line, in the Act 2, 3 and 4 rewrites and after:
+
+1. **One haiku per box, three lines.** The lines are split with the story
+   box's line break (a newline, `\n` in the JSON, §14 rule 7). A stage
+   direction stays in parentheses on its own line ABOVE the haiku and is not
+   counted: `"(the spoon stops turning)\nTwo dragons live near.\n…"`.
+2. **5-7-5.** English counts syllables (an interjection like "Hm." is one, a
+   name as it is said: Char-i-zard, Ty-ran-i-tar, Lu-gi-a). Spanish counts
+   metric syllables the way Spanish verse does: a vowel ending one word
+   joins a vowel (or h + vowel) starting the next (sinalefa), and the
+   line's last stress does not change the count. Japanese counts morae
+   (on): っ, ー and ん are one each, a small ゃ, ゅ or ょ adds none, so
+   じゅういちねん is six.
+3. **A long speech is several haiku, one box each.** The extra boxes take
+   the base key with a letter (`story.act3.map.2`, then `story.act3.map.2b`)
+   and are listed right after it in the scene's line table; the dev
+   Dialogs tab sorts them there too. A translation may move a clause from one
+   of a speech's boxes to the next (the Japanese of `story.act1.alakazam.meet.3`
+   and `.3b`), as long as the speech as a whole says what the English says.
+4. **The voice stays his:** terse, dry, the spoons, "Hm.", "full sentences",
+   and, where a scene ends on it, the exit line "Time to go." (行くぞ in
+   Japanese) as his last haiku's last words. The form is a joke the production plays straight
+   (rule 1): nobody in the cast remarks on it. "Four sentences. Possibly
+   five." stays a sentence count.
+5. **The form never changes what a line tells the player.** Places, numbers
+   ("eleven years", "a month"), the Refrain's definition and every plot fact
+   stay; a word a reply quotes stays in the box it answers (Charizard's
+   "SPREADS?!" after "Silence like that spreads.", his "That's it? 'I
+   know'?" after a haiku that only says "I know").
+6. **His last words are a haiku the Silence does not let him finish.**
+   `story.act3.map.8` is complete in form (5-7-5) and cut in sense: it ends
+   on "about" (Spanish "sobre", Japanese 「あれだけは」), and the narration
+   says so. Keep that shape in any rewrite.
+
+The act playouts (docs 68, 70 and 71) quote his lines as they were first
+written, in prose; the packs hold the haiku. His yard table persona
+(`story.yard.persona.alakazam.*`, the table dialog's one-line barks) and the
+daily visitor's Alakazam (`story.visitor.alakazam.*`, a passing stranger,
+not the team's leader) are not haiku.
+
 ## §13 The Partner & species handling
 
 - **Scripts are species-agnostic by default.** The Partner is a quiz-driven
@@ -752,7 +797,8 @@ inside Phaser scenes by the personality quiz). Rules for story content:
    - `[key]…[/key]`: a key term of the plot, drawn in `--pmd-key-term` and
      underlined (never color alone). Mark the term the first time a player
      meets it, and, where the same line explains it, the explanation too
-     (the Refrain's "A song a place uses to remember what it is."). Not
+     (the Refrain's "a song a place keeps to recall itself", in Alakazam's
+     haiku). Not
      again after that: a highlight on every mention is no highlight.
    - `[item]…[/item]`: a special item the line hands over, in the item gold.
    - a newline (`\n` in the JSON): a line break, kept by the box (a haiku's

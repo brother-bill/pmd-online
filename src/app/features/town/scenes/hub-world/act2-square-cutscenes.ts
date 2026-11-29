@@ -78,10 +78,12 @@ export const ACT2_SQUARE_LINES = {
         map: [
             alakazam('story.act2.alakazam.5'),
             alakazam('story.act2.alakazam.6'),
+            alakazam('story.act2.alakazam.6b'),
             charizard('story.act2.alakazam.7', 'Happy'),
         ],
         orders: [
             alakazam('story.act2.alakazam.8'),
+            alakazam('story.act2.alakazam.8b'),
             alakazam('story.act2.alakazam.9'),
             charizard('story.act2.alakazam.10', 'Angry'),
             alakazam('story.act2.alakazam.11'),

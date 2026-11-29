@@ -2137,18 +2137,20 @@
                     "1": "That's Team Alakazam! THE Team Alakazam! Gold rank! They don't come this far out for ANYTHING."
                 },
                 "walk": {
-                    "1": "…So this is the town by Tiny Woods.",
+                    "1": "…So this is the town\nthat sits beside Tiny Woods.\nHm. A modest place.",
                     "2": "You hauled us across the region to look at a BEGINNER dungeon?",
                     "3": "Quiet. Listen. …No birds."
                 },
                 "meet": {
-                    "1": "You there. You're the team that just cleared Tiny Woods.",
-                    "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
-                    "3": "The forest remembers its song. Stay together while you seek your memories; silence like that spreads.",
+                    "1": "You there. Yes, you two.\nYou are the team that has cleared\nTiny Woods. Just now.",
+                    "2": "Before you came near,\nthat forest had gone silent.\nNo birdsong. No wind.",
+                    "3": "So. The forest has\nremembered its song again.\nGood. As for you two:",
                     "4": "Hold on…",
                     "5": "SPREADS?!",
                     "6": "…That line kinda goes hard.",
-                    "7": "Time to go."
+                    "7": "We have said our piece.\nCharizard. Tyranitar.\nCome, then. Time to go.",
+                    "2b": "A forest does not\nsimply stop. Not by itself.\nMind that. It matters.",
+                    "3b": "Seek your memories.\nBut do not seek them alone.\nSilence like that spreads."
                 },
                 "after": {
                     "1": "(They're getting up there in age, huh. No idea what that was about.)",
@@ -2550,21 +2552,23 @@
                 }
             },
             "alakazam": {
-                "1": "The sea answered. That has not happened in eleven years.",
+                "1": "Hm. The sea answered.\nThat has not happened, not once,\nin eleven years.",
                 "2": "We felt it from two regions away. Boss made us fly through the night.",
                 "3": "I don't fly.",
                 "4": "He made ME fly through the night. With HIM on my back.",
-                "5": "(turning a spoon over, not looking up) Hm. I keep a map of where the quiet spreads. I have kept it for eleven years.",
-                "6": "Last night, for the first time, a piece of it went the other way. …I had to redraw a coastline. I do not enjoy redrawing coastlines.",
+                "5": "(turning a spoon over, not looking up)\nHm. I keep a map\nof where the quiet spreads to.\nEleven years now.",
+                "6": "Then, last night, a piece\nwent the other way. The first\ntime it ever has.",
                 "7": "He's thrilled. This is him thrilled.",
-                "8": "There are wings over Mt. Faraway that no one has seen in a lifetime. And the weather on the Spine of the Sky has not agreed with itself for a month.",
-                "9": "I would go myself. But someone has to watch the sea, and Charizard gets seasick.",
+                "8": "On Mt. Faraway,\nthere are wings no one has seen\nin a whole lifetime.",
+                "9": "I would go myself.\nBut someone must watch the sea.\nCharizard? Seasick.",
                 "10": "ONE time!",
-                "11": "Go and see. Report back. Use full sentences.",
+                "11": "Go, then. See for me.\nReport back when you are done.\nUse full sentences.",
                 "after": {
                     "1": "The Charter has a new row: [key]The Old Well[/key]: Forgotten. \"Nobody draws water there. Nobody remembers why.\"",
                     "2": "{{partner}} does not look at it."
-                }
+                },
+                "6b": "…I had to redraw\na coastline. I do not like\nredrawing coastlines.",
+                "8b": "The Spine of the Sky:\nits weather has not agreed\nwith itself all month."
             },
             "saltlight": {
                 "open": {
@@ -4573,7 +4577,7 @@
                 "1": "Oh, hey! You found the yard. Nobody ever finds the yard.",
                 "2": "Tables are free. Rules are on the boards. Winner gets a ticket, loser gets a rematch.",
                 "3": "Yup yup! I've been dropping gummis all morning. I'm winning. Probably.",
-                "4": "When you tire of losing to Bidoof, the chess table is over here. Take your time.",
+                "4": "After Bidoof wins\na few times, the chess table\nis here. Take your time.",
                 "5": "And if there's nobody around? Sit down anyway. I'll play you. I ALWAYS play you."
             },
             "board": {
@@ -8339,9 +8343,9 @@
             },
             "yard": {
                 "chess": {
-                    "1": "Sit down if you are playing. I have already begun. I began when you walked in.",
-                    "2": "The bird at the other table offers advice. On every move. On games he is not in.",
-                    "3": "I do not play to win. I play to find out where I lose. It takes a while."
+                    "1": "Sit if you play. I\nhave already begun. I\nbegan when you came.",
+                    "2": "The bird at the next\ntable gives advice. Each move.\nOn games he's not in.",
+                    "3": "I do not play to\nwin. I play to find out where\nI lose. It takes time."
                 },
                 "gummi": {
                     "1": "Yup yup! Wanna play? I'm all warmed up! I think. How do you warm up for this?",
@@ -13700,23 +13704,26 @@
                 }
             },
             "refrain": {
-                "1": "(a spoon turning in the air beside him) Sit. This will take four sentences. Possibly five.",
+                "1": "(a spoon turning in the air beside him)\nSit. This will take four\nsentences. Possibly five.\nI have counted them.",
                 "2": "It's never four.",
-                "3": "Every Keeper holds a [key]Refrain[/key]. [key]A song a place uses to remember what it is.[/key] Lugia's is the sea's. You heard it.",
+                "3": "Each Keeper holds a\n[key]Refrain[/key]: [key]a song a place keeps\nto recall itself.[/key]",
                 "4": "The singing at Surrounded Sea… that was a Refrain?",
-                "5": "That was the sea remembering it was the sea. With help. Yours, I'm told.",
-                "6": "East of the Spine, two Keepers are pulling at one hour from both ends. In Halfturn the ferry arrives before it leaves.",
+                "5": "That was the sea, as\nit remembered what it was.\nWith help. Yours, I'm told.",
+                "6": "East of the Spine, two\nKeepers are pulling one hour\nfrom both of its ends.",
                 "7": "That's a lie. …Is that a lie?",
                 "8": "Not lie.",
-                "9": "(unrolling the map; at its far edge, a blank corner with a single question mark) And here. Where every line I have drawn for eleven years is going, eventually. I have not been. I will need to.",
+                "9": "(unrolling the map; at its far edge, a blank corner with a single question mark)\nAnd here. Where each line\nI have drawn for eleven\nyears is going. Hm.",
                 "10": "No.",
-                "11": "I have not asked anything.",
+                "11": "I have not asked you\nanything. Not one question.\nNot a single word.",
                 "12": "You were going to. No.",
-                "13": "Hm. That was six sentences. I apologize to everyone. Go east. Report back.",
-                "14": "Time to go.",
+                "13": "Hm. Six sentences.\nI apologize to all.\nGo east. Report back.",
+                "14": "Hm. That will do, then.\nCharizard. Tyranitar.\nUp, now. Time to go.",
                 "after": {
                     "1": "On the Dungeon Gate, the Riven Hours light up."
-                }
+                },
+                "3b": "Lugia's? The sea's.\nYou heard it. You were standing\nright there when it sang.",
+                "6b": "And in Halfturn, the\nferry arrives before it\nhas even left. Hm.",
+                "9b": "I have not been there.\nNot once. I will need to go.\nEventually."
             },
             "corsola": {
                 "notice": "CORSOLA HAS STOPPED SELLING SHELLS. Corsola is GIVING them away. To SOMEONE. We asked who. Corsola smiled. It was a weird smile. Report back, guild. Signed, the twins (one of us)."
@@ -14039,16 +14046,16 @@
                 }
             },
             "observatory": {
-                "1": "The last road to the place on the map's edge runs under Vast Ice Mountain. The mountain is forgetting itself. Its Refrain was taken.",
-                "2": "Someone must hold the mountain still for long enough to read the road off it.",
+                "1": "The last road, the one\nto the map's edge, runs beneath\nVast Ice Mountain. Hm.",
+                "2": "Someone must hold the\nmountain still, long enough to\nread the road off it.",
                 "3": "Not you.",
-                "4": "There is no one else who can hold a mountain.",
+                "4": "There is no one else.\nNo one else who can hold a\nmountain. Only me.",
                 "5": "Then nobody holds it. Then we don't GO.",
-                "6": "Charizard.",
+                "6": "Charizard. Be still.\nShouting does not hold a peak.\nNor does wanting to.",
                 "7": "Not you. Send someone else. Send ME. I'll sit on it.",
                 "8": "…Boss.",
-                "9": "(the spoon stops turning) Two dragons live near here who argued about this for a thousand years. One says the truth is what matters. One says what you believe matters more.",
-                "10": "(to the team) Go and ask one. I would like an outside opinion that is not shouted.",
+                "9": "(the spoon stops turning)\nTwo dragons live near.\nThey have argued this, the two,\na thousand years now.",
+                "10": "(to the team)\nGo and ask one. I\nwould like an outside view. One\nthat is not shouted.",
                 "11": "I'M NOT SHOUTING.",
                 "12": "He's snf shouting.",
                 "open": {
@@ -14057,19 +14064,21 @@
                 },
                 "doors": {
                     "1": "The Dungeon Gate has two new doors: Wyvern Hill and Far Amp Plains. Whichever the team takes first is the dragon they ask."
-                }
+                },
+                "1b": "That mountain is now\nforgetting itself. Its song,\nits Refrain: taken.",
+                "9b": "One says truth matters.\nOne says what you believe in\nmatters even more."
             },
             "charizard-goes": {
                 "1": "I'm not staying to watch.",
-                "2": "I know.",
+                "2": "I know. I know, yes.\nI have known for a long time.\nHm. I know. I know.",
                 "3": "That's it? \"I know\"? Eleven years, and \"I know\"?",
-                "4": "(a beat) …Thank you for flying me through the night. Every time. Even the times I was heavy.",
+                "4": "(a beat)\n…Thank you for flying\nme through the night. Each time. Yes,\neven heavy me.",
                 "5": "You're ALWAYS heavy. It's the SPOONS.",
                 "6": "(to Tyranitar) Come with me.",
                 "7": "No. Stay.",
                 "8": "…Yeah. Course you do.",
                 "9": "(to the hero; quiet) Don't let him do the brave thing. He's terrible at it. He thinks it's a sentence you finish.",
-                "10": "(to the team) …Time to go.",
+                "10": "(to the team)\n…So. The sky is light.\nThere is nothing left to say.\nGo on. Time to go.",
                 "open": {
                     "1": "Dawn at the camp. Charizard has a pack on."
                 },
@@ -14083,14 +14092,14 @@
                 }
             },
             "map": {
-                "1": "You're late. That's fine. I have been holding a mountain. It passes the time.",
-                "2": "(the map unrolls itself in the wind; the blank corner fills in, line by line, in his handwriting) Hm. There. That is the road. Under the mountain, along the edge of the world, and down. That is where every line I ever drew was going.",
-                "3": "Eleven years I drew where the quiet spreads. I should have drawn where it went. (a breath) I'll put that in the margin.",
+                "1": "You're late. That is fine.\nI've been holding a mountain.\nIt passes the time.",
+                "2": "(the map unrolls itself in the wind; the blank corner fills in, line by line, in his handwriting)\nHm. There. That is the\nroad. Under the mountain, then\nalong the world's edge,",
+                "3": "Eleven years spent\ndrawing where the quiet spreads.\nOnly where it spreads.",
                 "4": "Let go of it. Let go of the mountain, we'll go down, it's only a mountain…",
-                "5": "It is never only a mountain. Somebody lives on every one of them.",
-                "6": "(opening his eyes; to Tyranitar) The spoons are in the blue tent. Not the good ones. You know which.",
+                "5": "It is never just\na mountain. Somebody lives\non each one of them.",
+                "6": "(opening his eyes; to Tyranitar)\nThe spoons are in the\nblue tent. Not the good ones. You\nknow which ones. You do.",
                 "7": "Boss.",
-                "8": "(rolling the map; holding it out to the hero) Take it. And when you report, full sentences. You know how I feel about",
+                "8": "(rolling the map; holding it out to the hero)\nTake it. And report\nin full sentences. You know\nhow I feel about",
                 "9": "…",
                 "10": "Boss.",
                 "open": {
@@ -14104,7 +14113,9 @@
                 },
                 "walk": {
                     "1": "Tyranitar walks home alone across the snowfield, the spoon in one claw. Small birds lift off the snow ahead of him."
-                }
+                },
+                "2b": "and down. That is where\neach line I ever drew was\ngoing. All of them.",
+                "3b": "(a breath)\nI should have drawn where\nit went. Hm. I will put that\nin the margin. There."
             },
             "letter": {
                 "1": "\"To whoever reads the board. I heard. I'm not coming back to the team. It was always his team. I'd only stand where he isn't.\"",
@@ -15175,17 +15186,17 @@
                 }
             },
             "three-seats": {
-                "1": "The map in the guild is out of date.",
+                "1": "The map in the guild.\nIt is out of date now. Hm.\nBadly out of date.",
                 "2": "Yes.",
                 "3": "(Alakazam looks at the third place, for a while.)",
                 "4": "Leave it?",
-                "5": "Leave it.",
+                "5": "Leave it. Let the map\nbe wrong a while. Some lines are\nbetter left undrawn.",
                 "open": {
                     "1": "The hill above town, at dusk. Tyranitar is sitting on the grass with two empty places beside him. Starly is on his head.",
                     "2": "Footsteps. Alakazam walks up the hill, sits down in the middle place, and floats a spoon out of somewhere."
                 },
                 "pay": {
-                    "1": "…At least the paperwork survived.",
+                    "1": "…At least, I suppose,\nthe paperwork survived. Hm.\nSomeone kept it paid.",
                     "2": "Yes."
                 },
                 "close": {

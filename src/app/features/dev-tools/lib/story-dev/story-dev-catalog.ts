@@ -812,13 +812,20 @@ export interface DialogGroup {
     lineCount: number;
 }
 
-/** Numeric keys in number order, then the rest alphabetically. */
+/** A line key's number and its letter (`2b` is line 2's second box), or null for a named key. */
+const NUMBERED_LINE = /^(\d+)([a-z]*)$/;
+
+/**
+ * Numeric keys in number order, a lettered one right after its number
+ * (`2`, `2b`, `3`: a long speech split into one box per haiku, #5072 R33),
+ * then the rest alphabetically.
+ */
 function lineOrder(a: string, b: string): number {
-    const na = /^\d+$/.test(a) ? Number(a) : NaN;
-    const nb = /^\d+$/.test(b) ? Number(b) : NaN;
-    if (!isNaN(na) && !isNaN(nb)) return na - nb;
-    if (!isNaN(na)) return -1;
-    if (!isNaN(nb)) return 1;
+    const ma = NUMBERED_LINE.exec(a);
+    const mb = NUMBERED_LINE.exec(b);
+    if (ma && mb) return Number(ma[1]) - Number(mb[1]) || ma[2].localeCompare(mb[2]);
+    if (ma) return -1;
+    if (mb) return 1;
     return a.localeCompare(b);
 }
 
