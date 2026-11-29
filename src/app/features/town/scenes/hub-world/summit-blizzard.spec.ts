@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { WEATHER_OVERLAYS, type SheetWeatherSpec } from '../../../dungeon/config/weather-overlays.config';
 import { BACKDROP_UNDER_CAST_DEPTH, STORY_LIGHT_DEPTH, type HeldBlack } from '../../../story/scenes/story-staging';
 import { SUMMIT_BLIZZARD, SummitBlizzard, weatherSkyTexture } from './summit-blizzard';
+import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 
 /**
  * A3-7e's blizzard over the summit's painting (`summit-blizzard.ts`): the
@@ -49,8 +50,8 @@ function harness(opts: { painting?: boolean; still?: boolean; sky?: boolean } = 
     const scene = {
         cameras: { main: { width: 320, height: 180, zoom: 1 } },
         add: {
-            rectangle: vi.fn((_x: number, _y: number, _w: number, _h: number, color: number) => {
-                const rect = fake('rect', { color });
+            rectangle: vi.fn((x: number, y: number, w: number, h: number, color: number) => {
+                const rect = fake('rect', { color, x, y, w, h });
                 made.push(rect);
                 return rect;
             }),
@@ -77,9 +78,11 @@ function harness(opts: { painting?: boolean; still?: boolean; sky?: boolean } = 
             off: vi.fn((event: string, fn: (time: number, delta: number) => void) => void listeners.get(event)?.delete(fn)),
         },
     };
+    // The painting covers the 320×180 camera at scale 1, offset by nothing.
     const held = {
         hasBackdrop: painting,
         flare: vi.fn(async () => undefined),
+        screenPoint: (at: { x: number; y: number }) => ({ x: at.x, y: at.y }),
     } as unknown as HeldBlack;
     const asked: string[] = [];
     const skyLoader = vi.fn(async (spec: SheetWeatherSpec) => {
@@ -144,6 +147,8 @@ describe('SummitBlizzard (A3-7e)', () => {
         const { blizzard, held, tweens, made, frame } = harness({ still: true });
         await flush();
         expect(tweens.some(t => t.props['repeat'] === -1)).toBe(false);
+        // The whiteout is up at once, and still.
+        expect(blizzard!.drifts.every(sheet => sheet.alpha > 0)).toBe(true);
         await blizzard!.gust();
         expect(held.flare).not.toHaveBeenCalled();
         const tiles = made.filter(object => object.kind === 'tile');
@@ -152,10 +157,46 @@ describe('SummitBlizzard (A3-7e)', () => {
         for (const tile of tiles) expect([tile['tilePositionX'], tile['tilePositionY']]).toEqual([0, 0]);
     });
 
-    it('is the overcast alone with no sky loader', () => {
+    it('is the overcast and the whiteout alone with no sky loader', () => {
         const { blizzard, made } = harness({ sky: false });
         expect(blizzard!.skies).toEqual([]);
-        expect(made.map(object => object.kind)).toEqual(['rect']);
+        expect(made.every(object => object.kind === 'rect')).toBe(true);
+        expect(made).toHaveLength(1 + blizzard!.drifts.length);
+    });
+
+    it('whites out both sides of the ground and the sky, under the cast, and leaves the marks\' snow clear', () => {
+        const { blizzard, tweens } = harness();
+        const { drifts: D, sky: K } = SUMMIT_BLIZZARD;
+        const sheets = blizzard!.drifts as unknown as Fake[];
+        expect(sheets).toHaveLength(K.bands + 2 * D.bands);
+        for (const sheet of sheets) expect(sheet.depth).toBe(BACKDROP_UNDER_CAST_DEPTH);
+        const box = (sheet: Fake) => {
+            const [x, y, w, h] = [sheet['x'], sheet['y'], sheet['w'], sheet['h']] as number[];
+            return { x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+        };
+        const banks = sheets.slice(K.bands).map(box);
+        // Nothing of either bank reaches the open snow between the marks.
+        for (const at of [SUMMIT_STAGING.alakazam, SUMMIT_STAGING.tyranitar]) {
+            for (const bank of banks) expect(at.x < bank.x0 || at.x > bank.x1, `${at.x} in ${bank.x0}..${bank.x1}`).toBe(true);
+        }
+        // Each bank is full (all its sheets overlap) on the camp's tents (x 40) and hut (x 260).
+        const over = (x: number, y: number) => banks.filter(b => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1).length;
+        expect(over(40, 140)).toBe(D.bands);
+        expect(over(260, 140)).toBe(D.bands);
+        // Their alphas stack to the peak, and they sway with the wind.
+        const one = sheets[K.bands]!.alpha;
+        expect(1 - Math.pow(1 - one, D.bands)).toBeCloseTo(D.peak);
+        const sway = tweens.find(t => Array.isArray(t.targets) && t.props['repeat'] === -1);
+        expect(sway?.targets).toHaveLength(2 * D.bands);
+        // The sky band sits over the sky, never the ground the cast stands on.
+        for (const sheet of sheets.slice(0, K.bands)) expect(box(sheet).y1).toBeLessThanOrEqual(K.bottom);
+    });
+
+    it('draws no whiteout where the painting cannot be found on screen', () => {
+        const { scene, held } = harness();
+        (held as unknown as { screenPoint: () => null }).screenPoint = () => null;
+        const again = SummitBlizzard.over({ scene: scene as unknown as Phaser.Scene, held, reducedMotion: false });
+        expect(again!.drifts).toEqual([]);
     });
 
     it('fades out with the lift and takes everything down, the frame listener too', async () => {
@@ -163,6 +204,7 @@ describe('SummitBlizzard (A3-7e)', () => {
         await flush();
         await blizzard!.fadeOut(900);
         expect((blizzard!.overcast as unknown as Fake).alpha).toBe(0);
+        for (const sheet of blizzard!.drifts) expect(sheet.alpha).toBe(0);
         blizzard!.destroy();
         for (const object of made) expect(object.active, object.kind).toBe(false);
         expect(listeners.get('update')?.size ?? 0).toBe(0);

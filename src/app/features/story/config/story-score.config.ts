@@ -327,9 +327,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Mid-credits on the hill: the credits\' own second half carries on (owner: calm, cozy, bittersweet, hopeful, triumphant).',
     },
     'act4.return': {
-        kind: 'scene',
-        plays: [BOSS_ENDING_BGM.wishForPeace],
-        why: 'The Return times its own cue: "A remix of 161, Farther Away…", grief\'s leitmotif turned hopeful.',
+        kind: 'track',
+        track: STORY_SCORE_BGM.timeGearRemix,
+        cue: BOSS_ENDING_BGM.wishForPeace,
+        why: 'The Return, Act 4\'s last scene. From the first line, the voices out of the well at dusk: "great song to play when revealing plot/storytelling" (owner: bittersweet, lonely, calm, mysterious; favorite). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the bell from the hill path the cue: "A remix of 161, Farther Away…", grief\'s leitmotif turned hopeful.',
     },
     'epilogue.names': {
         kind: 'track',

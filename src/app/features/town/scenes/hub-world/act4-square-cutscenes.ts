@@ -1321,7 +1321,8 @@ export async function playReturn(
         await ctx.say(say(L.narration));
         // The bell is heard before the sprite (doc 13 §9).
         ctx.playSfx(BELL_RING_SFX);
-        ctx.playMusic(BOSS_ENDING_BGM.wishForPeace);
+        // The score's cue: A Wish for Peace over the well's voices' track (`story-score.config.ts`).
+        ctx.playScoreCue();
         await ctx.say(say(L.bell));
         black = await overBackdrop(ctx.scene, 'hill-dusk', still ? 0 : 700);
         cast = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, S, S.scale), { still, animations: returnHillAnimations(ctx.script) });

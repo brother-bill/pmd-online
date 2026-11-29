@@ -367,8 +367,14 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
     it('under reduced motion nothing sweeps, flares or walks: the color drains as a slow fade, and they are gone where they stood', async () => {
         const { ctx, scene, cast, marks, grayAt, durations, log } = context({ still: true });
         await playMap(ctx);
-        // The black and the still overcast: no gust, no flare.
-        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([0x000000, SUMMIT_BLIZZARD.veilColor]);
+        // The black, the still overcast and the whiteout: no gust, no flare.
+        const W = SUMMIT_BLIZZARD;
+        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([
+            0x000000,
+            W.veilColor,
+            ...Array<number>(W.sky.bands).fill(W.sky.color),
+            ...Array<number>(2 * W.drifts.bands).fill(W.drifts.color),
+        ]);
         // The whole body at once, shown by its alpha, never a crop that moves.
         expect(durations.some(d => d.what === 'level')).toBe(false);
         expect(grayAt.get(`${LINE}.open.1`)).toMatchObject({ rows: FRAME.height, alpha: D.steps[0] });

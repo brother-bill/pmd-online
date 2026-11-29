@@ -153,7 +153,7 @@ describe('the story score in the district runner (R20)', () => {
     });
 
     it('a `map` row leaves the music alone; a `scene` row\'s scene plays its own', async () => {
-        for (const beat of ['square.charter', 'act4.return']) {
+        for (const beat of ['square.charter', 'act4.farewell']) {
             const h = harness();
             await h.scene.playBeat(beat, async () => 'told');
             expect(h.music.play, beat).not.toHaveBeenCalled();
