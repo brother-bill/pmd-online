@@ -46,6 +46,9 @@ with its own lockfile. The shared libraries it compiles (`libs/kit`, the
 Angular UI kit and auth client, and `libs/pmd-shared`, the API contracts and
 capture helpers) are git submodules inside it, read from source; clone
 without `--recurse-submodules` and `git submodule update --init` fetches them.
+Their URLs in `.gitmodules` are relative, so they come over the same scheme
+(HTTPS or SSH) as your clone. A clone from before that change runs
+`git submodule sync --recursive` once.
 The same commands work where it is developed, as `apps/pmd-online` inside a
 larger monorepo.
 
