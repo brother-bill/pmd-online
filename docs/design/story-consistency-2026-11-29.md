@@ -138,6 +138,18 @@ the Old Well's water rights, a shelf in Team Rascal's stash that is
 else binds out of loneliness or love. Persian does it for profit and never
 asks to be remembered.
 
+**Round 2 (§5b), after the owner's note that Persian is always the banker.**
+Persian stays at the bank for good. He becomes the buyer's banker: one
+account for eleven years, fees taken, nothing asked, and the "do not wish"
+notice on the Old Well posted because the account paid for it. The holder's
+name on his ledger has gone gray, so the heroes have to work out who it is.
+That holder is the one who cannot be forgiven, and §5b ranks four
+candidates for it. **Kangaskhan** is recommended: she sold Evensong to be
+outside it, and then kept quiet for years while the Partner believed they
+were the only one who remembered. The others are **Xatu** (the appraiser
+nobody looks at), **Chansey** and **Smeargle**. §5b ends with three
+questions for the owner.
+
 **The mystery, as the owner asked for it.** §7 lays the clues out as a
 chain. In short: Act 1 and Act 2 plant well (the bell, the day count, "you
 were called", Chime's tells). Act 3's reveals come mostly from Keepers who
@@ -508,6 +520,443 @@ cannot reach them.
 **Recommendation: A, Persian.** The most setup already shipped, a motive
 the story has not used, and a betrayal of someone the player has dealt with
 since the first hour. Owner's call on the bank keeper.
+
+---
+
+## 5b. Round 2: someone else in the hub, with Persian still the banker (analysis only)
+
+The owner, on §5: *"persian the banker being the unforgivable villain makes
+sense, but they are always the banker, we can't just replace them. maybe
+persian worked with someone else who was ultimately unforgivable. the other
+person could be someone else that has been hanging around in the hub world
+somewhere. we should think on this some more before proceeding."*
+
+The constraint this section works to: **Persian keeps the bank for good.**
+He can be complicit, compromised, used, or a broker who knew, is found out,
+and stays. The one who cannot be forgiven is **someone else who has stood in
+the hub all along.** Nothing here is built. Every line marked *new* is a
+proposal, and every changed line is shown old beside new. The Act 3 and
+Act 4 passes (#2018, #2021) stay as merged: Chime is still the bound one who
+told the hour, Pecharunt is still lonely and lets go, and Team Rascal still
+steal first. This section adds a person on the town's side of the buyer's
+business, and it changes the meaning of no merged line.
+
+Persian's pronoun: the owner writes "him", and so does this section. The
+game is split. The A3 charter epilogue's stage direction says "turn to her"
+(`act3-north-cutscenes.ts`), while the code comments say "his". Settle it
+when this is built.
+
+### 5b.1 Everyone who stands in the hub
+
+Built from the station tables (`square-stations.ts`,
+`guild-grounds-stations.ts`, `landing-stations.ts`, `guild-hall-stations.ts`),
+the townsfolk rows (`square-pois.ts`, `townsfolk.config.ts` over the maps'
+NPC layers), the chatter table (`hub-chatter.ts`) and the story script.
+"Talked to" is how often a player meets them. "Tells" are lines that read
+differently once you know what someone did, quoted with their scene or key.
+"If gone" is what an exile breaks.
+
+One fact governs the last column. **A station's function belongs to its
+station key, not its keeper** (`openStation()` in each district scene). Five
+stations already work with no keeper at all. So removing a keeper never
+breaks a service. What breaks is the lines spoken in their portrait, the
+beats that trigger at their counter, and the scenes that stage at
+`npcAt('<station>')`. Those scenes all skip a missing keeper without crashing.
+A keeper can be replaced in the story the way the party post already is
+(`party-post-keeper.ts`: Chime, then Zangoose, then Chime again).
+
+**Station keepers**
+
+| Who | Where | Talked to | Tells on replay | If gone |
+|---|---|---|---|---|
+| **Persian** (bank) | Square, NE counter (653,259) | Around most runs | S-3 `square-plot`: "a road nobody has walked in years… I hold the deed", "Try not to get forgotten again." A2-4b `act2-jirachi-day-4`: "Everything the town forgot, itemized and alphabetical." A2-5e `act2-epilogue-kecleon-dinner`: "And the Old Well's water rights. Filed under W." A3-0a `act3-square-skips`: "Interest accrued on a day that didn't happen. I'm keeping it." Charter `story.square.oldwell.notice`: "Water rights are filed with the bank, under W. **Please do not wish into it.** (Signed, Persian.)" Chatter `persian-solvent`: "They will say the lamps are lit. Somebody paid for the lamps." A3-epilogue `act3-epilogue-charter`: "I didn't take the fee. Don't tell anyone." | Constraint: never goes. |
+| **Kangaskhan** (storage) | Square (324,484) | Every storage visit | S-1 `square-charter`: "Third shelf. It was never lost. It was waiting to be asked for." A2-4b: "Mm. It was a good street. Third house on the left." (Evensong, A3-2a `act3-hour-before`: "That's the lane behind the bakery. Third house. The blue step.") Chatter: "I keep things safe until they're remembered." (`kangaskhan-shelf.1`); Ampharos: "It was hidden, Kangaskhan." / "It was safe, and it was findable. Those are different shelves." (`charter-third-shelf.3-4`); "{{partner}} came by yesterday and asked me what a safe was." / "I said it's a promise with a door on it." (`kangaskhan-partner`). A4-4b `act4-walk`: "Third shelf. It'll be here." Shroomish: "Kangaskhan lets me wait it out by her storage. She's kind like that." | Storage works. About 28 strings name her. The charter scene walks to her counter. She is the second fallback witness in A1-3. |
+| **Chansey** (Team Register) | Square, east road (773,260) | Team changes, often | A1-3: first to shout "THE Team Alakazam! Gold rank!" A2-4b: "Form 9-L, dear. One lantern per resident. **I've kept a carbon copy** for the pond." Chatter: "They are not an expense, dear. They're a list." (`persian-chansey-filing.4`); "I have the copy right here. I would simply like a second one." (`chansey-4b`); to Zangoose at the empty post: "Lists are filed, dear. Bring it to me at the end of the week." (`act3-zangoose-post-slips.2`); after Alakazam goes: "I'm not filing it, dear. It's not final." (`act3-chansey-form-1d`). A4-4b: "Form 0, dear. There isn't a Form 0." | Register works. The dojo lobby's refusals are in her voice (about 10 strings). She is the first witness in A1-3. |
+| **Xatu** (appraisal) | Square (653,476): the bank's column, 217 px south | After runs with deposit boxes | No story lines at all. Its dialog: "Xatu does not look at you. 'Bring me what is locked. **I keep nothing.**'" (`story.square.appraisal.lede`). Smeargle: "I'm painting Xatu's house from memory. Even from memory, it stares back at me." (`smeargle-xatu`) | Appraisal works. About 5 strings name it, including the log line "Xatu at the guild can open it". A Voltorb appraiser already stands in the Guild Grounds. |
+| **Kecleon**, green and purple (shop, TM shop) | Square, one shared stall | Every shopping trip | A2-4b: "Mine says 'the old sign.' Both our names were on it." Their feud ends at the A2-5e dinner. No tells. | The shops work, but the brothers' arc lives here. Keep them. |
+| **Kecleon**, stones | Guild Grounds | Station use | None | Nothing |
+| **Chime** / **Zangoose** (party post) | Square (388,264) | Multiplayer | Chime is the merged Act 3 betrayer ("Nobody tell Persian", A2-4 d3; "Persian keeps a ledger for the coins and a ledger for the ledger", `chimecho-unlisted.1`). | Already swapped by story. Chime's arc is done. Not a candidate. |
+| **Ampharos** (guild desk; guild hall) | Square SE desk; the hall | Story beats; occasional | S-1: "I've been meaning to ask after it for… eleven years." "We've been keeping fewer of them than we ought." A2-4b: "One name. It's taken me a year to write it." Chatter: "Persian is quick… Ask him what the lamps are for." | Three beats trigger at his desk. He is the guild. Keep him; he works as a **wrong suspect**. |
+| **Sentret** (square townsfolk; guild clerk) | Square, west road watch; the hall in A1-4 | Occasional | A1-4: "incident form W-4, in case anything un-happens to you" (the Partner remembers it at `wrongness-cancelled`). "I keep watch on the west road. Nothing gets past me!" A4-4b: "…Except you lot, today." | Nothing |
+| **Pelipper** (Trade Post) | Landing (324,220) | Every trade visit | "Regulation 7-C." A4-4b: "All parcels returned to sender. All of them." Chatter (cannot play today): "It is a number, Guildmaster. I stamp it on the first of every month." / "…It is still forty names." | The post-intro beat. About 32 market strings. |
+| **Whiscash** (pond) | Landing pier | Every fishing session | None (his M and Mantine are a grief thread). | Fishing beat and strings. Keep him. |
+| **Manaphy** (spring) | Landing | Evolution | None | Nothing |
+| **Smeargle** (Look Studio) | Guild Grounds stall row | Station use | A1-1b `beach-plea` (a Smeargle is the parent): "My child went into Tiny Woods!… They only meant to gather a few flowers." A1-1b `tutorial-memory-room`, the child: "But I don't remember starting. Was it morning when I came here?" A2-4b: "I painted mine instead of writing on it. **Dusk, mostly.**" Chatter: "At dusk the whole stall row turns gold. That's the hour I live for." A4-4b: "(holding up a smudge) This is you two." Nothing in the code says the studio keeper and the beach parent are the same Smeargle. | Look Studio is a greeting before Edit look; it works keeperless. |
+| **Wobbuffet** (quiz) | Guild Grounds | Rare | A2-4b: "If I forgot it, how am I meant to know what to write?" A4-4b: "Will you come back? …That one isn't rhetorical either." | Nothing |
+| **Marowak** (dojo), **Hitmonchan** (Colosseum) | Guild Grounds | Dojo use | "Write, bow. Float, bow. Let it go." | Marowak voices the dojo's open, closed and SOS lines. |
+| **Munchlax** (Play Yard) | Guild Grounds | Yard use | None | The yard's opening scene |
+| **Spinda** (café) | Guild Grounds | Café use | A2-2c: Chime "told Spinda to keep it on the counter". Already a wrong-suspect seed. | About 35 strings. Keep. |
+| Electivire (relearner), Meowth (casino), Loudred (hand game), Bellossom (stadium) | Guild Grounds | Station use | None | Nothing |
+| Yard sitters: Alakazam (chess), Bidoof (gummi), Chatot (memory) | Guild Grounds tables | Occasional | Alakazam's sitter contradicts A3-7e (§2, §6 change 8). | Nothing |
+| Daily visitor (24 species) | Square (505,268) | Daily | None | Nothing |
+
+**Story regulars in town** (not keepers): Team Alakazam (A1-3, A2-0b, A3-0b,
+A3-7c, A4-0a, A4-6b); Team Rascal (A2-2c, then in town from A3-4a); Jirachi
+on the stone (the Act 2 week); Latias and Latios (the café); **Magnemite**,
+spawned only into scenes (A3-3a "Suspect ratio: one", A3-3b, A3-4c, A4-4b,
+and the Return), the town's self-appointed watch who "has a file" on Team
+Rascal; **Starly**, who counts the square ("Seventeen hurrying, two strolling,
+one sitting", A4-0a) and perches on Tyranitar; Pachirisu ("mochi'd"); the
+Wingull twins (board notices); Bidoof and "the Fund".
+
+**Townsfolk with lines, none with a tell:** the Psyduck cultivator and three
+students, Snubbull ("Is your name Anthony?"), Lotad, Buizel ("Chansey says a
+good team checks in at the Register"), Shroomish, Jigglypuff (emotes), the
+tree sleeper; the Guild Grounds' 22 rows (Donphan, Nidoqueen and Nidoking,
+Purugly, Aipom, Mightyena, Marill, Mothim, Arcanine, Prinplup, Swalot, the
+picnic family, the stall-row owners, and the Sableye who "used to run a swap
+stall": §3 already flags him); and the Landing's Luxio, Meowth, Wingull,
+Steelix and Scizor. **Sudowoodo has left town** (he keeps the wares stall at
+the player's camp now): "Trees don't forget things. …I'm a tree." (A2-4b)
+would be the perfect tell, but he no longer stands in the hub.
+
+### 5b.2 The Persian thread every candidate shares
+
+What the scenes already say Persian is: the man who holds deeds to places
+nobody remembers, keeps "everything the town forgot, itemized and
+alphabetical", owns the Old Well's water and posted *"Please do not wish
+into it"*, charges interest on days that didn't happen, and then, quietly,
+waives fees and pays for the guild's lamps. That is a man who profits from
+the forgetting and pays for it in secret. He does not cause it.
+
+So in every option below, **Persian is the buyer's banker**. For eleven
+years one account has been paid in at closing, never late. Persian took the
+fees, asked nothing ("A bank that asks is a bank with no customers"), bought
+the Old Well's water rights and posted the notice because the account paid
+him to, and paid for the lamps out of the fees. The **account holder** is the
+unforgivable one. The hook that makes this a mystery and not a confession:
+**the holder's name on Persian's ledger has gone gray.** The buyer took that
+one line as its fee, the way it took Nib's name. Persian has looked at it
+every morning for eleven years and cannot read it. When Pecharunt opens its
+hands, everything it took comes home, and that line comes home with it.
+
+"Eleven years" is already in the script three times: Alakazam's map of the
+quiet (A2-0b, A3-0b, A3-7e), Ampharos's ledger left on the shelf (S-1), and
+Charizard (A3-7c). The bank's account makes it one date.
+
+**Shared beats** (scene ids; a new scene gets a new id):
+
+| # | Where | What |
+|---|---|---|
+| P1 | A3-3b `act3-stash` (existing) | After Sableye's "Not on that. That's Persian's.", *new*, Sableye: "Bank's seal on it. The buyer pays in mochi, but somebody pays the BUYER in coin. Coin comes from somewhere." This points the heroes at Persian. |
+| P2 | *new* A4-0b `act4-bank-ledger`, the square, the entry after Two seats | The heroes accuse Persian. He admits the account, the water rights, the notice and the fees, and opens the ledger at the gray line. *New*, Persian: "I have looked at that line every morning for eleven years. I cannot read it. I have never once told anyone. …No. I did not think of that myself." One clue line per candidate goes here (below). Choice `persian-verdict`: *You knew.* / *You didn't ask.* / *(Say nothing.)* |
+| P3 | A4-4b `act4-walk` (existing) | Before the gate, *new* choice `account-guess`, the Partner: "Whoever's name that is, they're in this crowd. Who do you think?" Each candidate who is standing on the road is offered, plus "We don't know yet." The game remembers the answer. |
+| P4 | A4-5c `act4-pecharunt` (existing) | After "You brought me the BELL. Mine.", one *new* Pecharunt line naming the holder the way a child would (below). This is the last clue before the reveal. |
+| P5 | *new* A4-6d `act4-the-account`, the square, the entry after the Return and before A4-7a `act4-names` | Persian, first: "The morning the bell rang, the ink came back. I took the notice off the well that same morning. I have waited a hundred days to tell you two, because you started this." Then the confrontation (per candidate). The scene reads back `account-guess`. |
+
+That gives the Return (§8) a cause it lacks today. The town could gather at
+the well and remember because Persian took his notice down the morning the
+ink came back. It is the one good thing he does.
+
+**What it costs Persian, after P5** (all variants keyed on the new beat; the
+old lines stay as they are until it plays):
+
+| Where | Old (stays until P5) | New (from P5) |
+|---|---|---|
+| `story.square.oldwell.notice` | "NOTICE: The Old Well past the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)" | "NOTICE: The Old Well's water rights are returned to the town. Wish as you like. (Signed, Persian, who should have done this sooner.)" |
+| A4-7c `story.act4.evensong.persian.1` | "(paying for the lamps) Put it on the guild's account. …Yes. I thought of that myself." | "(paying for the lamps) Put it on the other account. Eleven years of fees. …No. I didn't think of that myself. I should have." |
+| `story.chatter.ampharos-slow.2` | "Persian is quick. Persian is very quick. Ask him what the lamps are for." | "Persian was quick for eleven years. Now he is slow and right. It suits him badly." |
+| *new* chatter, bank and shop | | Kecleon: "Eighty. Withdrawn. …All eighty." / Persian: "Deposits are down by half. I would have withdrawn too." |
+
+His tagline, "…Yes. I thought of that myself.", retires: it is said once
+more, broken, at A4-7c. The bank stays open because the town needs a bank,
+not because it trusts him. Whether the Partner ever forgives Persian is
+question 1 below.
+
+### 5b.3 Four candidates, ranked
+
+#### 1. Kangaskhan, the storage keeper (trusted; recommended)
+
+- **What she did.** Eleven years ago Kangaskhan kept Evensong's storehouse.
+  The buyer's voice came to her first. It was going to quiet a town, and it
+  could be hers or it could be her. She took the bargain. She showed the voice
+  the tower stair and the Chimecho who sang alone every evening and would
+  take a sweet (Chime's "One night a voice did [come up]", A3-3d, is true:
+  she sent it). Then she was away that evening with her cart: the town's
+  keepsakes, its coin and its deeds. She banked the coin with Persian, which
+  opened the account. She put the rest on her third shelf and has fed the
+  buyer from that shelf ever since: anything nobody comes back for. She has
+  also held the guild's founding ledger for eleven years, so that no lamp was
+  ever lit for Evensong (a lit name is not lost). Then a child from the third
+  house walked into the square, and she said nothing, for years.
+- **Why.** Fear first, then keeping. "I wanted to be the one with the cart."
+  It is not loneliness and it is not love. She would do it again, and says so.
+- **How Persian fits.** He is the broker who knew. A stranger deposited a
+  town's worth of coin from a town nobody had heard of, and he banked it,
+  bought the deeds it came with (the west road's "road nobody has walked in
+  years"), and never asked. P2 clue, *new*, Persian: "The first deposit was a
+  town's coin, in a storekeeper's crate, from a town I had never heard of. I
+  banked it. Of course I banked it."
+- **Lines that already plant it** (quoted in 5b.1). The lantern's "Third
+  house on the left" against the Partner's "Third house. The blue step."; "It
+  was never lost. It was waiting to be asked for."; "I keep things safe until
+  they're remembered."; "It was hidden, Kangaskhan." / "Those are different
+  shelves."; "{{partner}} came by yesterday and asked me what a safe was. I
+  said it's a promise with a door on it."; "Third shelf. It has always been
+  the third shelf." (after Nib, `act3-kangaskhan-stash-shelf`); "Third
+  shelf. It'll be here." (A4-4b). It also settles §4's open question about
+  her lantern: the echo is a clue. And it keeps A2-5d's rule. She remembers
+  Evensong because she was outside it, exactly like the Partner.
+- **New beats.**
+  1. A3-2a `act3-hour-before`, after "Third house. The blue step.", the hero:
+     "Third house. Kangaskhan's lantern said that, at the festival." The
+     Partner: "Lots of streets have a third house." (The heroes add it up and
+     drop it.)
+  2. A3-3b `act3-stash`, one more label in the list: "A KEY. BLUE PAINT ON
+     IT. CAME IN A STORAGE CRATE, NO NAME. (whose?)". The Partner pockets it
+     and does not say why.
+  3. A4-0b, the P2 clue above.
+  4. A4-4a `act4-festival`, *new* narration: "Kangaskhan floats no lantern
+     this year. She says she has nothing left to write."
+  5. A4-5c, P4, Pecharunt: "The one with the pouch said you'd bring it. She
+     always sends me the things nobody comes back for."
+  6. A4-7c `act4-evensong`, after "I waited on the step": Someone small:
+     "Two of us weren't home that night. You. And the storekeeper, with her
+     cart."
+- **The reveal.** P5. The ink comes back, and the name on the line is hers.
+- **The confrontation.** At the storage counter, the whole town behind the
+  heroes. No fight: she does not run. She opens the third shelf, and on it
+  are the Partner's family's things, labeled in her hand. The key fits. *New*,
+  Kangaskhan: "I kept them safe." The Partner: "You kept them from me. You
+  let me think I was the only one." Kangaskhan: "I was outside. That is the
+  whole of it. I'd be outside again." There is no forgive option. The choice
+  is a single "…". (A fight is possible with the existing sprite, a
+  non-legendary boss as Chime was, if the owner wants one. It would make her
+  smaller, not worse.) She leaves by the west road, the one nobody walked,
+  with an empty cart.
+- **Aftermath.** For one day the storage counter stands empty, and the
+  prompt reads "Storage (nobody at the counter)". Then **Team Rascal keep
+  it**, through a `party-post-keeper.ts`-style story swap. Nib labels
+  everything. *New*, Sableye: "Kekeke. A legal shelf. Finally." *New*,
+  Shroomish (in place of "She's kind like that."): "When it rains I wait by
+  the storage. Nib lets me. …I thought the old one was kind." Ampharos lights
+  a lamp for Evensong over the guild door. Persian banked a town: the town withdraws (5b.2).
+- **Cost.** Two new scenes (A4-0b, A4-6d) plus the shared P-beats. About 25
+  new lines and 6 edited ones. One story-gated keeper swap, and about 28
+  storage strings that name her (Team Log and storage UI), which would need
+  a gate or a reword. No new art. No boss, or one if wanted.
+- **Risk.** She is the counter players visit most, and the "kind" one. The
+  turn has to be read back, or it feels cheap: the third house, the key and
+  the safe line, all of them. The Partner's "I'm the only one left who
+  remembers" (A2-5d) becomes something the Partner believed and was wrong
+  about. That is the point, but it has to be said out loud at A4-6d.
+
+#### 2. Xatu, the appraiser (barely noticed)
+
+- **What it did.** Xatu opens every locked thing and knows what everything
+  is worth, and to whom. The buyer wants "something people would miss"
+  (A2-2c), and that is a valuation. For eleven years Xatu has told it which
+  keepsake, which name and which place would be missed most, and by whom.
+  Its worst valuation was Vast Ice Mountain: take the Refrain now, because
+  Alakazam will hold it and go with it. Two for one. It priced a friend of
+  the whole town.
+- **Why.** To know. Pecharunt "hears everything people forget" (A4-5c), and
+  Xatu's fee is to be told it. It sells living people's things to learn about
+  lost ones. "I keep nothing" is true: it keeps only what it learns.
+- **How Persian fits.** He was used. The bank lends against valuations, so
+  Persian sends Xatu its books. The second ledger Chime teases ("a ledger for
+  the coins and a ledger for the ledger") is Xatu's valuations of every
+  depositor's keepsakes, and they went down the Chasm. P2 clue, *new*,
+  Persian: "Every deposit came with a valuation. Not in letters. In eyes."
+- **Lines that already plant it.** "Xatu does not look at you. 'Bring me what
+  is locked. I keep nothing.'" Smeargle's "Even from memory, it stares back
+  at me." Sableye's "The buyer said it'd be a good one." The player has handed
+  Xatu every locked box of the game. That is thin: Xatu has no story lines,
+  so this option needs the most planting.
+- **New beats.**
+  1. The appraisal dialog, from A2-5d on, a *new* lede: "Xatu looks at
+     {{partner}}'s bell, not at you. 'That one is worth a town.'"
+  2. A2-4b `act2-jirachi-day-4`, *new* narration: "Xatu floats no lantern. It
+     watches every one go out, as if pricing them."
+  3. A3-3b `act3-stash`, a label: "THE BUYER'S SHOPPING LIST. FOUND UNDER THE
+     MILL DOOR. (can't read it. it's all eyes.)"
+  4. A3-7e `act3-map`, *new*, Alakazam, in his own 5-7-5 box: "I was told
+     this peak / was worth holding, by someone / who does not climb. Hm."
+     (One added box; the merged lines stay.)
+  5. A4-0b, the P2 clue. A4-5c, P4, Pecharunt: "The one who looks two ways
+     tells me what everything costs. It said the bell costs a town."
+- **The reveal.** P5: the gray line comes back as a drawn eye.
+- **The confrontation.** At the appraisal counter. No fight: Xatu does not
+  deny it. *New*, Xatu: "I priced them. I did not take them. A price is not a
+  crime." Tyranitar (spawned in, as at A4-0a): "Boss." The Partner: "You
+  priced Alakazam." Xatu: "Correctly." It flies off over the bank.
+- **Aftermath.** The counter is empty. The Guild Grounds' Voltorb appraiser
+  moves down to it (its sprite and map row exist): *new* "Bring me anything.
+  I'll tell you what it's worth to YOU. That's the only number." The deposit
+  box log line changes from Xatu to Voltorb. Tyranitar, at the Act 4
+  festival's revisit: "Boss. Worth more." Persian stops sending his books
+  out, and says so.
+- **Cost.** The most planting (6 new lines in existing scenes and dialogs)
+  plus the shared beats, about 22 new lines, one keeper swap and 5 strings.
+  No art, no boss.
+- **Risk.** A player who never used appraisal asks "who?". Beats 1 to 3 have
+  to land. A Xatu that *foresees* would make the ending engineered (the
+  Celebi problem, §5 option C). Keep it a valuer, never a prophet.
+
+#### 3. Chansey, the Register clerk (well liked)
+
+- **What she did.** Chansey keeps every form and a carbon of each: the
+  Register (who is on which team and where it went), Form 9-A for the plot,
+  Form 9-L for every festival lantern. A lantern is what each resident still
+  holds on to, and a thing still held is not finished (A3-2a, A3-3d). Her
+  carbons told the buyer **who to take next to finish what it had already
+  taken.** Whiscash floated his M at the festival and wished for the name on
+  day 5. The buyer then wanted his shell with the M on it, which is why it
+  was on Team Rascal's shelf. She wanted the party post's slips too.
+- **Why.** Order. "A town should be exactly as big as its paperwork." She
+  has spent years making it fit: "They are not an expense, dear. They're a
+  list." It is a tidy mind's cruelty, not loneliness or love.
+- **How Persian fits.** They covered for each other. Persian saw her books
+  did not add up ("Chansey. You have filed the guild's lamp receipts under
+  L."), and she filed his waived fees as credits ("Form 12-C, dear: a
+  credit."). The deposits came with her receipts. P2 clue, *new*, Persian:
+  "Every deposit came with a receipt in triplicate. Correctly filled. I
+  admired it."
+- **Lines that already plant it.** "I've kept a carbon copy for the pond.";
+  "I have the copy right here. I would simply like a second one."; to
+  Zangoose at the empty post: "Lists are filed, dear. Bring it to me at the
+  end of the week." (she asks for Chime's slip list the week Chime goes);
+  "I'm not filing it, dear. It's not final." (Alakazam); "Form 0, dear. There
+  isn't a Form 0." The Soul Dew returns on "Form 9-L", the lantern form
+  (A3-3c). On replay, the buyer's form.
+- **New beats.**
+  1. A3-3b `act3-stash`, *new*, Sableye: "The jobs came with paperwork. Proper
+     forms. Carbons. Thieves don't do carbons."
+  2. A3-4b `act3-return-to-sender`, *new* narration: "Every parcel goes out
+     with a Form 9-L. Chansey files the carbons herself."
+  3. A4-0b, the P2 clue.
+  4. A4-4a `act4-festival`, *new*, Chansey, too fast: "No carbons this year,
+     dear. No reason." The Partner: "…"
+  5. A4-5c, P4, Pecharunt: "The nice one sends me lists! Lists and lists. Two
+     of everything."
+- **The reveal.** P5: the gray line is in her copperplate.
+- **The confrontation.** At the Register. No fight: she stays composed.
+  *New*, Chansey: "Everything was filed correctly, dear." The Partner: "You
+  filed Whiscash's friend. You filed Alakazam." Chansey: "And you'll want a
+  copy." She sets down a carbon of the confrontation and walks off up the
+  north road.
+- **Aftermath.** Sentret comes down from the guild to keep the Register:
+  *new* "Nothing gets past me. …Not any more." Whiscash: "Ho ho. She stamped
+  my lantern every year." Persian loses the one clerk who laughed at his
+  filing. Their chatter double act ends.
+- **Cost.** Two new scenes plus the shared beats, about 20 new lines, one
+  keeper swap, and about 10 dojo lobby strings in her voice (×3 languages)
+  to re-voice for Sentret. She is A1-3's first witness, but the fallback to
+  Kangaskhan already exists. No art.
+- **Risk.** A nurse with a clipboard turning cold can read as random unless
+  "order" shows early. Two filers (Persian and Chansey) blur together: the
+  player may never be sure which of them the clues meant. That suits a
+  mystery and hurts a reveal.
+
+#### 4. Smeargle, the painter (well liked: the town's first friend)
+
+This makes the Look Studio's Smeargle the beach plea's parent, which nothing
+says today.
+
+- **What it did.** Smeargle paints the last picture of things. A place the
+  buyer takes is a place only Smeargle's painting still shows, and Persian
+  sells them as "views of nowhere". For eleven years Smeargle has told the
+  buyer which places are loveliest, and painted each one at dusk as it went.
+  It painted Evensong at fourteen past six. And Tiny Woods: the forest was
+  already silent (A1-3), and Smeargle sent its own child in "to gather a few
+  flowers", to paint a child in the gray. The child lost its morning (A1-1b).
+  The plea on the beach was real fear, because the gray held on longer than
+  the buyer promised.
+- **Why.** Art, and a name on all of it ("Signed, Smeargle"). It wants to be
+  the painter of everything lost.
+- **How Persian fits.** He worked with Smeargle. He was a knowing dealer: he
+  bought the paintings and sold them, and the paintings sold *because* nobody
+  remembered the places. "Everything the town forgot, itemized and
+  alphabetical" is his catalog. P2 clue, *new*, Persian: "The account draws
+  on one thing only. Paint."
+- **Lines that already plant it.** "They only meant to gather a few
+  flowers."; the child's "Was it morning when I came here?"; "Dusk, mostly.";
+  "At dusk the whole stall row turns gold. That's the hour I live for."; the
+  smudge of the heroes the morning they go down the Chasm (it paints what is
+  about to be lost); "I'm painting Xatu's house from memory."
+- **New beats.**
+  1. A2-5d `act2-old-well` or A2-0b: on Persian's wall, a framed town at dusk
+     with a tower. The Partner: "(…That tower.)" This needs one prop, or
+     narration alone.
+  2. A3-2a `act3-hour-before`, the Partner: "I've seen this. The blue step.
+     In a painting."
+  3. A3-3b `act3-stash`, a label: "A PAINTING OF A MEADOW. THERE WAS A TOWN IN
+     IT LAST WEEK. (signed, smeargle)".
+  4. A4-0b, the P2 clue. A4-5c, P4, Pecharunt: "The painter always comes to
+     watch. It brings its brushes."
+- **The reveal.** P5: the gray line comes back as a signature: "Signed,
+  Smeargle."
+- **The confrontation.** At the Look Studio. A fight fits here: Smeargle's
+  Sketch copies the team's own moves, as a non-legendary boss with an
+  existing sprite. *New*, Smeargle: "Everything goes. I'm the only one who
+  keeps it properly." The Partner: "You sent your child." The child stands
+  at the stall's edge.
+- **Aftermath.** The child keeps the stall (Look Studio works keeperless).
+  *New*: "I paint mornings now. Only mornings." Persian takes every painting
+  out of the bank and gives them to the places that came home.
+- **Cost.** Two new scenes plus the shared beats, about 22 lines, one prop
+  painting (at most one picture) if beat 1 is shown, and an optional boss.
+- **Risk.** The darkest of the four: a parent who used a child. It sours the
+  game's first good deed for every player, and an all-ages tone may not carry
+  it. The child's own arc then needs a scene of its own.
+
+### 5b.4 How each fits the mystery
+
+Every option uses the same spine. That is the point of hanging it on
+Persian's ledger.
+
+1. **Act 3: everything points at Persian.** It is already planted: the deed,
+   "forgotten again", the water rights, "a day that didn't happen", "That's
+   Persian's", and the notice that says don't wish. P1 adds the bank's seal in
+   the stash. The heroes say the theory out loud (doc §6 change 6).
+2. **A4-0b: the wrong suspect is right, about the wrong thing.** Persian is
+   the buyer's banker, not the buyer's friend. His confession hands the
+   heroes the real question (whose line is that?) and a first clue.
+3. **A4-1 to A4-4: the heroes collect.** Each candidate's beats are clues a
+   player can add up. At the A4-4b walk the Partner asks for a guess, and
+   every suspect is standing on the road.
+4. **A4-5c: Pecharunt's one line,** in a child's words (pouch, eyes, lists,
+   brushes): enough to confirm a good guess and not enough to name anyone.
+5. **A4-6d: the name comes home,** and the game reads back the guess.
+
+| | Clues the heroes can add up | Second wrong suspect | When a careful player can know |
+|---|---|---|---|
+| Kangaskhan | The third house, the blue key from a storage crate, the eleven-year ledger, no lantern this year, the pouch | Ampharos (the same eleven years; "fewer than we ought") | After the Act 4 festival |
+| Xatu | The bell "worth a town", no lantern, the list "all eyes", "someone who does not climb", valuations "in eyes" | Persian a second time (his books) | After A4-0b |
+| Chansey | Carbons, the slip list, "not final", receipts in triplicate, "no carbons this year" | Persian (the other filer) | After the Act 4 festival, if ever |
+| Smeargle | The painting on Persian's wall, "In a painting", the meadow label, dusk, paint | Spinda (the Soul Dew counter) | After A3-3b |
+
+### 5b.5 Recommendation, and three questions
+
+**Recommended: Kangaskhan.** She has the most shipped plants of anyone in
+town: seven of her own lines from Act 1 to Act 4, plus Shroomish's "She's
+kind like that", all written before anyone meant them. She
+betrays the Partner directly, which is the betrayal the story is about. Her
+motive (fear, then keeping) is one nobody else in the cast has. She obeys
+the world's rules as written: she remembers Evensong because she was outside
+it. And she makes Persian exactly what the owner described: a broker who
+worked with someone worse, is found out, and stays. Xatu is the better
+choice if the owner wants the reveal to land on someone the player never
+looked at twice. Chansey and Smeargle each cost more tone than they buy.
+
+Before building, the owner should answer:
+
+1. **How much did Persian know?** He knew the coin was wrong and banked it
+   (recommended: it costs him the town's trust and gives his A4-7c line its
+   weight), or he never suspected (he is used, and the town forgives him
+   quickly). This also decides whether the Partner ever forgives him.
+2. **When does the name come out?** After the unbinding (recommended: a
+   forgiven Pecharunt beside an unforgiven neighbor, and Persian's notice
+   coming down gives the Return its cause), or before the Chasm, so the
+   descent carries the anger. That changes A4-5c more and leaves the
+   epilogue with nothing to settle.
+3. **Exile, or stay?** The betrayer leaves by the west road and their
+   counter changes hands (recommended for Kangaskhan: Team Rascal keep
+   storage), or they stay at their counter, unforgiven, and the town walks
+   past them. The second is crueler and cheaper (no keeper swap), and it
+   means a player meets them on every storage visit for the rest of the
+   game. Fight or no fight follows from this. No fight is recommended for
+   the first three candidates.
 
 ---
 
