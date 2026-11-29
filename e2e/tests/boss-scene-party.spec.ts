@@ -44,8 +44,16 @@ import EN from '../../public/i18n/en.json';
  * worker's loopback TURN relay (`helpers/turn-relay.ts`) with the six pinned
  * signaling relays answered in-process (`helpers/nostr-relay.ts`). They boot
  * once, in `beforeAll`, and both tests play on that pair. `test.slow()` on
- * the boot and on each test: two cold boots and a pairing, then a boss intro,
- * a fight and an outro on two clients.
+ * each test: a boss intro, a fight and an outro on two clients.
+ *
+ * The boot has the project's 90s, as `zosma-party`'s two-player boot does,
+ * and NO `test.slow()` of its own. A `beforeAll` runs inside the first test's
+ * `TestInfo`, and Playwright marks a `TestInfo` slow once: a `test.slow()` in
+ * the hook tripled the hook's own slot and spent the mark, so the first
+ * test's `test.slow()` did nothing and its body ran on 90s (job 7409's
+ * timeout of the first test; on a loaded box the second test, run alone,
+ * timed out the same way at 1.5m, mid-outro, with every wait answering).
+ * Two boots and the pairing took 41s on two CPUs shared with two busy loops.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -290,7 +298,7 @@ let a: Player | null = null;
 let b: Player | null = null;
 
 test.beforeAll(async ({ browser, turnRelay }) => {
-    test.slow(); // two cold boots and a WebRTC pairing
+    // No test.slow() here: it would take the first test's (see the header).
     const signalling = localSignalling();
     [a, b] = await Promise.all([
         bootPlayer(browser, A_SPEC, signalling, turnRelay),
