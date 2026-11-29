@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-11-28",
+  "checkedOn": "2026-11-29",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -657,7 +657,6 @@
     "sound/fanfare/NewArea.ogg",
     "sound/fanfare/blue_rescue_team/2-13-jingle-evolution.mp3",
     "sound/fanfare/blue_rescue_team/2-8-jingle-reward.mp3",
-    "sound/manifest.json",
     "sound/menu/Cancel.ogg",
     "sound/menu/Confirm.ogg",
     "sound/menu/Select.ogg",

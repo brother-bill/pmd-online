@@ -1,0 +1,182 @@
+<app-pmd-dialog-frame [label]="title" scroll="body">
+    <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+    <!-- Each slot is its own element with the gate inside it: content in an
+         if-block cannot reach a projection slot. -->
+    <div class="head" pmdDialogHeader>
+        @if (allowed) {
+            <label class="search">
+                <span>Search</span>
+                <input
+                    type="search"
+                    class="search-input"
+                    data-testid="music-search"
+                    placeholder="title, number, tag, vibe, place…"
+                    [value]="text()"
+                    (input)="text.set($any($event.target).value)" />
+            </label>
+            <lib-game-scroll-strip class="filters" prevLabel="Back" nextLabel="On">
+                <div class="filter-row" role="group" aria-label="Show">
+                    @for (option of filters(); track option.id) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="filter"
+                            [attr.data-testid]="'music-filter-' + option.id"
+                            [attr.aria-pressed]="filter() === option.id"
+                            (click)="filter.set(option.id)">
+                            {{ option.label }} ({{ option.count }})
+                        </button>
+                    }
+                </div>
+            </lib-game-scroll-strip>
+        }
+    </div>
+
+    @if (!allowed) {
+        <p class="hint" role="status">The Music page is a developer tool: it needs ?dev (or ?debug), and an admin account in production.</p>
+    } @else {
+        <p class="hint">
+            Every track by your number from the listening pass. Open one to play it, mark it a favorite, set its tags and write its
+            vibe. Edits stay in this browser until you Export them for the operator. The scene uses are what the game picks from (the
+            operator's, from your tags).
+        </p>
+
+        <ul class="rows" data-testid="music-rows">
+            @for (row of shown(); track row.id) {
+                <li class="row" [class.open]="openId() === row.id" [attr.data-track-id]="row.id">
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="pick"
+                        [attr.aria-expanded]="openId() === row.id"
+                        [attr.aria-controls]="'music-editor-' + domKey(row.id)"
+                        [attr.aria-describedby]="'music-meta-' + domKey(row.id)"
+                        (click)="toggle(row.id)">
+                        <span class="n">{{ row.n === null ? '·' : row.n + '.' }}</span>
+                        {{ row.title }}
+                        @if (row.note?.favorite) {<span class="star" aria-label="favorite">★</span>}
+                        @if (playing() === row.id) {<span class="now" aria-label="playing">♪</span>}
+                    </button>
+                    <span class="meta" [id]="'music-meta-' + domKey(row.id)">
+                        {{ row.game }}
+                        @if (row.note; as note) {
+                            · {{ note.tags.length ? note.tags.join(', ') : 'no tags' }}
+                            @if (note.edited) {<span class="edited"> · edited here</span>}
+                        } @else {
+                            · outside the listening pass
+                        }
+                        · {{ row.usages.length ? 'plays in ' + row.usages.length + (row.usages.length === 1 ? ' place' : ' places') : 'not used yet' }}
+                        @if (row.flags.length) {<span class="flagged"> · flagged for review</span>}
+                    </span>
+
+                    @if (openId() === row.id) {
+                        <div class="editor" role="group" [id]="'music-editor-' + domKey(row.id)" [attr.aria-label]="'Notes for ' + row.title">
+                            <div class="actions">
+                                <button type="button" libGameBtn variant="secondary" data-testid="music-play" (click)="playOrStop(row)">
+                                    {{ playing() === row.id ? 'Stop' : 'Play' }}
+                                </button>
+                                @if (row.note; as note) {
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        data-testid="music-favorite"
+                                        [attr.aria-pressed]="note.favorite"
+                                        (click)="toggleFavorite(note)">
+                                        Favorite (nice song +1)
+                                    </button>
+                                    @if (note.edited) {
+                                        <button type="button" libGameBtn variant="secondary" data-testid="music-revert" (click)="revert(note)">
+                                            Back to the listening pass
+                                        </button>
+                                    }
+                                }
+                            </div>
+                            <p class="id">{{ row.id }}</p>
+
+                            @for (flag of row.flags; track flag.beat) {
+                                <p class="flag" data-testid="music-flag">
+                                    <strong>Flagged for review</strong> at {{ flag.where }}: {{ flag.note }}
+                                </p>
+                            }
+
+                            @if (row.note; as note) {
+                                <div class="tags" role="group" [attr.aria-label]="'Tags for ' + row.title">
+                                    @for (tag of store.vocabulary(); track tag) {
+                                        <button
+                                            type="button"
+                                            libGameBtn
+                                            variant="secondary"
+                                            class="tag"
+                                            [attr.data-tag]="tag"
+                                            [attr.aria-pressed]="note.tags.includes(tag)"
+                                            (click)="toggleTag(note, tag)">
+                                            {{ tag }}
+                                        </button>
+                                    }
+                                </div>
+                                <div class="add-tag">
+                                    <label class="field" [for]="'music-new-tag-' + domKey(row.id)">New tag</label>
+                                    <input
+                                        type="text"
+                                        class="text-input"
+                                        data-testid="music-new-tag"
+                                        [id]="'music-new-tag-' + domKey(row.id)"
+                                        [value]="newTag()"
+                                        (input)="newTag.set($any($event.target).value)"
+                                        (keydown.enter)="addTag(note)" />
+                                    <button type="button" libGameBtn variant="secondary" (click)="addTag(note)">Add tag</button>
+                                </div>
+                                <label class="field" [for]="'music-vibe-' + domKey(row.id)">Vibe</label>
+                                <textarea
+                                    class="vibe"
+                                    rows="3"
+                                    data-testid="music-vibe"
+                                    [id]="'music-vibe-' + domKey(row.id)"
+                                    [value]="note.vibe"
+                                    (input)="setVibe(note, $event)"></textarea>
+                                <p class="uses">
+                                    <strong>Scene uses:</strong> {{ note.uses.length ? note.uses.join(', ') : 'none' }}
+                                    @if (note.ambience) {(ambience: {{ note.ambience }})}
+                                    @if (note.retired) {· retired: never offered}
+                                </p>
+                                @if (note.usesNote) {
+                                    <p class="uses-note">Operator's note: {{ note.usesNote }}</p>
+                                }
+                            } @else {
+                                <p class="uses">Not in the listening pass, so there are no notes to keep for it here.</p>
+                            }
+
+                            <h3 class="where-title">Where it plays</h3>
+                            @if (row.usages.length) {
+                                <ul class="where" data-testid="music-where">
+                                    @for (usage of row.usages; track $index) {
+                                        <li><span class="kind">{{ kindLabels[usage.kind] }}</span> {{ usageLine(usage) }}</li>
+                                    }
+                                </ul>
+                            } @else {
+                                <p class="uses">Nowhere in the game yet.</p>
+                            }
+                        </div>
+                    }
+                </li>
+            } @empty {
+                <li class="hint" role="status">No track matches.</li>
+            }
+        </ul>
+    }
+
+    <div class="foot" pmdDialogFooter>
+        @if (allowed) {
+            <p class="status" role="status" data-testid="music-status">{{ status() }}</p>
+            <button type="button" libGameBtn variant="secondary" data-testid="music-stop" [disabled]="playing() === null" (click)="stopAll()">
+                Stop music
+            </button>
+            <button type="button" libGameBtn variant="secondary" data-testid="music-import" (click)="importInput.click()">Import JSON…</button>
+            <input #importInput type="file" class="file" accept="application/json,.json" tabindex="-1" aria-hidden="true" (change)="importFile($event)" />
+            <button type="button" libGameBtn data-testid="music-export" (click)="exportJson()">Export JSON</button>
+        }
+    </div>
+</app-pmd-dialog-frame>

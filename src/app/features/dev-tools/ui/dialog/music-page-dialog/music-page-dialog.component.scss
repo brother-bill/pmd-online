@@ -1,0 +1,197 @@
+// Screen space, zoomed (a CDK pane): real px, explicit unitless line
+// heights. Never wider than the room the frame is capped to, as the map
+// browser's host (a host wider than its frame pushed the dialog off the left).
+:host {
+    display: block;
+    width: min(960px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
+}
+
+.head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.hint,
+.status,
+.meta,
+.id,
+.flag,
+.uses,
+.uses-note,
+.where {
+    font-size: 13px;
+    line-height: 1.3;
+    margin: 0;
+}
+
+.hint {
+    margin-bottom: 6px;
+}
+
+.search,
+.add-tag {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.search-input,
+.text-input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 6px 8px;
+}
+
+.filters {
+    display: flex;
+    min-width: 0;
+    --lib-game-scroll-strip-gap: 4px;
+    --lib-game-scroll-strip-padding: 2px;
+}
+
+.filter-row {
+    display: flex;
+    gap: 4px;
+}
+
+.filter {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+}
+
+.row.open {
+    border-inline-start: 3px solid var(--pmd-gold);
+    padding-inline-start: 6px;
+}
+
+.pick {
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: left;
+}
+
+.n {
+    color: var(--pmd-gold);
+    margin-inline-end: 4px;
+}
+
+.star,
+.now {
+    color: var(--pmd-gold);
+    margin-inline-start: 6px;
+}
+
+.meta {
+    opacity: 0.85;
+}
+
+.edited {
+    color: var(--pmd-info);
+}
+
+.flagged,
+.flag strong {
+    color: var(--pmd-warn);
+}
+
+.editor {
+    flex-basis: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 0 10px;
+}
+
+.actions,
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.tag {
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.id {
+    opacity: 0.75;
+    word-break: break-all;
+}
+
+.field {
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.vibe {
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 6px 8px;
+    resize: vertical;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.where-title {
+    font-size: 15px;
+    line-height: 1.3;
+    margin: 4px 0 0;
+    color: var(--pmd-gold);
+}
+
+.where {
+    padding-inline-start: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.kind {
+    color: var(--pmd-gold);
+    margin-inline-end: 4px;
+}
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 10px;
+}
+
+.status {
+    flex: 1 1 14em;
+    min-width: 0;
+}
+
+.status:empty {
+    display: none;
+}
+
+.file {
+    display: none;
+}
