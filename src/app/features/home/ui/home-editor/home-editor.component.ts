@@ -19,6 +19,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../services/home-3d-capability';
+import { View3dHandoverService } from '../../services/view-3d-handover.service';
 import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
@@ -1428,6 +1429,7 @@ export class HomeEditorComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly actions = INPUT_ACTIONS;
     protected readonly home3d = inject(Home3dOverlayService);
+    private readonly handover = inject(View3dHandoverService);
     /** The piece toolbar (#4474): docked, Enter and A open it, and the pad drives it while it is up. */
     private readonly toolbar = inject(HomePieceToolbarService);
     /** Holds the room's 3D off for the session after a failure (`Home3dWalkService.held`). */
@@ -1920,11 +1922,17 @@ export class HomeEditorComponent {
             });
         });
         // …and the 3D view never outlives the editor it is a view of (the
-        // player walked out, a reset closed the editor under it).
+        // player walked out, a reset closed the editor under it). Done in 3D
+        // hands the picture to the view after it (walk mode, the camp, the
+        // curtain of the yard's walk back out), so its picture is held until
+        // that one has drawn, never the 2D room (owner playtest 2026-11-29).
+        // Whichever copy runs first does it; the other finds the view closed.
         effect(() => {
             if (this.store.open()) return;
             untracked(() => {
-                if (this.home3d.isOpen()) void this.home3d.close();
+                if (!this.home3d.isOpen()) return;
+                this.handover.begin();
+                void this.home3d.close();
             });
         });
         // Back to Decorate after the editor that destroyed it closes, once

@@ -74,6 +74,7 @@ import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
 import { camp3dGroundAt } from './camp-3d-walk-pick';
+import { copyCanvasPicture } from '../../../../shared/lib/rendering/canvas-snapshot';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -751,6 +752,23 @@ export class Camp3dScene {
 
     frameCount(): number {
         return this.frames;
+    }
+
+    /**
+     * The camp as drawn now, rendered once more through the frame's own
+     * grade and chain (no step, no frame counted) and copied in the same
+     * task (`copyCanvasPicture`), for a Decorate swap's held picture.
+     */
+    snapshot(): HTMLCanvasElement | null {
+        if (this.disposed) return null;
+        try {
+            this.look.rig.applyGrade(this.renderer);
+            if (this.post && this.postActive) this.post.render(0);
+            else this.renderer.render(this.scene, this.camera);
+        } catch {
+            return null;
+        }
+        return copyCanvasPicture(this.renderer.domElement);
     }
 
     /** The GPU string this view's context tells (Auto's first input); '' where the browser hides it or the context is gone. */

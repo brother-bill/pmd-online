@@ -1071,6 +1071,11 @@ export class Home3dScene {
         return this.stage.frameCount();
     }
 
+    /** The room as drawn now, copied (`ThreeStage.snapshot`), for a Decorate swap's held picture. */
+    snapshot(): HTMLCanvasElement | null {
+        return this.stage.snapshot();
+    }
+
     /** The GPU behind the stage, for Auto's first guess. */
     gpuRenderer(): string {
         return this.stage.gpuRenderer();
