@@ -33,6 +33,7 @@ import { camp3dEditorDistance } from './camp-3d-editor';
 import * as Camp3dVfxChunk from './camp-3d-vfx';
 import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
+import * as Camp3dCloudsChunk from './camp-3d-clouds';
 import type { CardRimUniforms } from './camp-3d-materials';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
@@ -120,6 +121,11 @@ class HeadlessCamp3dScene extends Camp3dScene {
     /** The Snow's snowfall, the module itself, for the same reason. A spec awaits `snowfallSettled`. */
     protected override loadSnowfall(): Promise<typeof Camp3dSnowfallChunk> {
         return Promise.resolve(Camp3dSnowfallChunk);
+    }
+
+    /** The Cliff's cloud sea, the module itself, for the same reason. A spec awaits `cloudsSettled`. */
+    protected override loadClouds(): Promise<typeof Camp3dCloudsChunk> {
+        return Promise.resolve(Camp3dCloudsChunk);
     }
 }
 
@@ -1043,6 +1049,41 @@ describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
         await run(scene, 1);
         expect(three.getObjectByName('camp-3d-snowfall')).toBeUndefined();
         expect(scene.counts().snowflakes).toBe(0);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the Cliff\'s cloud sea, its own chunk', () => {
+    const cliff = {
+        source: { facts: () => ({ ...facts(null), terrainId: 'cliff' as const }), frame: () => ({ ...plotFrame(), terrainId: 'cliff' as const }) },
+    };
+    const loadClouds = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadClouds(): Promise<unknown> }, 'loadClouds');
+
+    it('asks for the clouds once under the Cliff\'s drop, and the first frame worth showing waits for them', async () => {
+        const load = loadClouds();
+        const { scene, three } = build(cliff);
+        await scene.propsSettled();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(three.getObjectByName('camp-3d-cloud-sea')).toBeDefined();
+        await run(scene, 1);
+        scene.dispose();
+    });
+
+    it('asks for none on a camp without a drop', async () => {
+        const load = loadClouds();
+        const { scene, three } = build();
+        await scene.cloudsSettled();
+        expect(load).not.toHaveBeenCalled();
+        expect(three.getObjectByName('camp-3d-cloud-sea')).toBeUndefined();
+        scene.dispose();
+    });
+
+    it('leaves the drop without clouds, and the camp standing, when the chunk fails', async () => {
+        loadClouds().mockRejectedValueOnce(new Error('offline'));
+        const { scene, three } = build(cliff);
+        await scene.propsSettled();
+        await run(scene, 1);
+        expect(three.getObjectByName('camp-3d-cloud-sea')).toBeUndefined();
         scene.dispose();
     });
 });
