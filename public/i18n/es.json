@@ -3361,7 +3361,7 @@
                     "show-home": "Aquí hay una casa de muestra hasta que alguien compre la parcela.",
                     "price": "Escritura: {{price}} Poké",
                     "host-unsold": "Tus amigos pueden comprar la escritura de esta parcela por {{price}} Poké.",
-                    "host-signed-out": "Inicia sesión desde el menú principal para que tus amigos puedan comprar esta parcela.",
+                    "host-signed-out": "Inicia sesión desde Ajustes para que tus amigos puedan comprar esta parcela.",
                     "host-unshared": "Deja que tus amigos visiten tu casa (el letrero del camino, Quién puede visitar) y podrán comprar esta parcela.",
                     "unread": "No se pudo contactar con la oficina de parcelas. Inténtalo más tarde.",
                     "buyable": "Esta parcela junto a la casa de {{team}} será tuya si compras la escritura.",
@@ -3456,7 +3456,7 @@
                     "version-conflict": "La parcela cambió mientras no estabas. Inténtalo de nuevo.",
                     "rate-limited": "Espera un momento antes de volver a intentarlo.",
                     "success": "Hecho.",
-                    "signed-out": "Inicia sesión desde el menú principal para tener una escritura.",
+                    "signed-out": "Inicia sesión desde Ajustes para tener una escritura.",
                     "offline": "No se pudo contactar con la oficina de parcelas. Inténtalo de nuevo.",
                     "invalid-response": "La oficina de parcelas envió una respuesta inesperada. Inténtalo de nuevo.",
                     "unavailable": "Las parcelas no están disponibles ahora. Inténtalo de nuevo.",
@@ -3485,10 +3485,10 @@
                     "none": "Nadie ha dejado todavía una dirección en el registro."
                 },
                 "quiet": "Hoy el camino está tranquilo.",
-                "sign-in": "Inicia sesión desde el menú principal para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
+                "sign-in": "Inicia sesión desde Ajustes para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
                 "friends": {
                     "none": "Aún no tienes amigos. Elige una casa en el Directorio y pulsa Añadir amigo.",
-                    "signed-out": "Inicia sesión desde el menú principal para ver a tus amigos y sus puertas.",
+                    "signed-out": "Inicia sesión desde Ajustes para ver a tus amigos y sus puertas.",
                     "loading": "Consultando tu lista de amigos…",
                     "unknown": "Tu lista de amigos aún no se ha cargado.",
                     "loaded": "Tu lista de amigos está al día.",
@@ -4696,7 +4696,9 @@
                 "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión.",
                 "signingOut": "Cerrando sesión…",
                 "signOutFailed": "No se pudo contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Vuelve a intentarlo para cerrar la sesión.",
-                "retrySignOut": "Reintentar"
+                "retrySignOut": "Reintentar",
+                "guest": "Invitado",
+                "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores."
             },
             "interface": {
                 "title": "Interfaz",
@@ -6207,14 +6209,14 @@
         "wiki": {
             "comments": {
                 "title": "Comentarios",
-                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta de Google.",
+                "intro": "Notas de otros jugadores sobre esta guía: consejos, correcciones y preguntas. Cualquiera puede leerlos; para publicar hace falta una cuenta.",
                 "empty": "Todavía no hay comentarios. El tuyo sería el primero.",
                 "loading": "Cargando comentarios…",
                 "loadMore": "Cargar más comentarios",
                 "moreReplies": "Cargar más respuestas",
                 "unreachable": "No se han podido cargar los comentarios.",
                 "retry": "Reintentar",
-                "signIn": "Inicia sesión con Google para comentar",
+                "signIn": "Inicia sesión para comentar",
                 "signInHint": "Cualquiera puede leerlos; iniciar sesión solo hace falta para publicar.",
                 "posted": "Comentario publicado.",
                 "replyPosted": "Respuesta publicada.",
@@ -8124,7 +8126,7 @@
                 "friends": "Amigos",
                 "sent": "Solicitud enviada",
                 "reason": {
-                    "signed-out": "Inicia sesión desde el menú principal para añadir amigos.",
+                    "signed-out": "Inicia sesión desde Ajustes para añadir amigos.",
                     "busy": "Un momento…"
                 }
             }
@@ -10585,7 +10587,7 @@
         "pane": {
             "tab": "Pokémon viajeros",
             "loading": "Preguntando a brobot por tus Pokémon…",
-            "signedOut": "Inicia sesión desde el menú principal para traer tus Pokémon de brobot, el bot de Twitch.",
+            "signedOut": "Inicia sesión desde Ajustes para traer tus Pokémon de brobot, el bot de Twitch.",
             "offline": "Mover Pokémon entre brobot y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",
             "unavailable": "brobot no responde ahora mismo, así que nada puede moverse. Inténtalo de nuevo en un rato.",
             "retry": "Reintentar",
@@ -10635,7 +10637,7 @@
             "sentBack": "{{species}} va de camino a brobot."
         },
         "refusal": {
-            "signedOut": "Primero inicia sesión desde el menú principal.",
+            "signedOut": "Primero inicia sesión desde Ajustes.",
             "offline": "Eso necesita conexión. No se ha movido nada.",
             "unavailable": "brobot no ha respondido, así que no se ha movido nada. Inténtalo de nuevo en un rato.",
             "rosterFull": "Tu lista está llena. Libera a un Pokémon en el mostrador del equipo para hacer sitio a {{species}}.",
@@ -10653,7 +10655,7 @@
         "link": {
             "button": "Vincular cuenta de Twitch",
             "start": {
-                "signedOut": "Inicia sesión desde el menú principal antes de vincular Twitch.",
+                "signedOut": "Inicia sesión desde Ajustes antes de vincular Twitch.",
                 "offline": "Vincular Twitch necesita conexión.",
                 "unavailable": "La vinculación con Twitch no está disponible ahora mismo. Inténtalo más tarde."
             },
@@ -10749,7 +10751,7 @@
     "minecraftTravel": {
         "pane": {
             "loading": "Consultando tus Pokémon en Minecraft…",
-            "signedOut": "Inicia sesión desde el menú principal para enviar Pokémon a Minecraft y traerlos de vuelta.",
+            "signedOut": "Inicia sesión desde Ajustes para enviar Pokémon a Minecraft y traerlos de vuelta.",
             "offline": "Mover Pokémon entre Minecraft y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",
             "unavailable": "Los viajes a Minecraft no responden ahora mismo, así que nada puede moverse. Inténtalo de nuevo en un rato.",
             "notAvailable": "Los viajes a Minecraft no están abiertos ahora mismo.",
@@ -10814,7 +10816,7 @@
             "anchor": "{{name}} forma parte de tu historia, así que se queda en PMD.",
             "inParty": "{{name}} está en tu grupo. Pásalo al almacén en el mostrador del equipo antes de enviarlo.",
             "holding": "{{name}} lleva un objeto. Los objetos equipados se quedan en PMD, así que quítaselo primero en el mostrador del equipo.",
-            "signedOut": "Inicia sesión desde el menú principal primero.",
+            "signedOut": "Inicia sesión desde Ajustes primero.",
             "offline": "Eso necesita conexión. No se movió nada.",
             "unavailable": "Los viajes a Minecraft no respondieron, así que no se movió nada. Inténtalo de nuevo en un rato.",
             "rosterFull": "Tu equipo está lleno. Libera a un Pokémon en el mostrador del equipo para hacer sitio a {{name}}.",

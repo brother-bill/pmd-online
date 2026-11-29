@@ -5601,7 +5601,7 @@
                     "show-home": "A show home stands here until somebody buys the plot.",
                     "price": "Deed: {{price}} Poké",
                     "host-unsold": "Your friends can buy a deed to this plot for {{price}} Poké.",
-                    "host-signed-out": "Sign in from the main menu so your friends can buy this plot.",
+                    "host-signed-out": "Sign in from Settings so your friends can buy this plot.",
                     "host-unshared": "Let friends visit your home (the road sign, Who may visit) and they can buy this plot.",
                     "unread": "The plot office could not be reached. Try again later.",
                     "buyable": "This plot beside {{team}}'s home is yours if you buy the deed.",
@@ -5696,7 +5696,7 @@
                     "version-conflict": "The plot changed while you were away. Try again.",
                     "rate-limited": "Please wait before trying again.",
                     "success": "Done.",
-                    "signed-out": "Sign in from the main menu to hold a deed.",
+                    "signed-out": "Sign in from Settings to hold a deed.",
                     "offline": "Could not reach the plot office. Please try again.",
                     "invalid-response": "The plot office sent an unexpected answer. Please try again.",
                     "unavailable": "Plots are unavailable right now. Please try again.",
@@ -5725,10 +5725,10 @@
                     "none": "Nobody has left an address on the register yet."
                 },
                 "quiet": "The road is quiet today.",
-                "sign-in": "Sign in from the main menu to leave your own address here, and to see your friends' doors.",
+                "sign-in": "Sign in from Settings to leave your own address here, and to see your friends' doors.",
                 "friends": {
                     "none": "No friends yet. Pick a home in the Directory and choose Add friend.",
-                    "signed-out": "Sign in from the main menu to see your friends and their doors.",
+                    "signed-out": "Sign in from Settings to see your friends and their doors.",
                     "loading": "Checking your friend list…",
                     "unknown": "Your friend list has not loaded yet.",
                     "loaded": "Your friend list is up to date.",
@@ -7106,7 +7106,9 @@
                 "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again.",
                 "signingOut": "Signing out…",
                 "signOutFailed": "Couldn't reach the account server, so this device is still signed in. Try again to sign out.",
-                "retrySignOut": "Try again"
+                "retrySignOut": "Try again",
+                "guest": "Guest",
+                "guestNumber": "Sign in to get your player name and number, the one other players see."
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
@@ -8861,14 +8863,14 @@
         "wiki": {
             "comments": {
                 "title": "Comments",
-                "intro": "Players' notes on this guide: tips, corrections and questions. Anyone can read them; a Google account is needed to post.",
+                "intro": "Players' notes on this guide: tips, corrections and questions. Anyone can read them; posting needs an account.",
                 "empty": "No comments yet. Yours would be the first.",
                 "loading": "Loading comments…",
                 "loadMore": "Load more comments",
                 "moreReplies": "Load more replies",
                 "unreachable": "Comments could not be loaded just now.",
                 "retry": "Try again",
-                "signIn": "Sign in with Google to comment",
+                "signIn": "Sign in to comment",
                 "signInHint": "Anyone can read these; signing in is only for posting.",
                 "posted": "Comment posted.",
                 "replyPosted": "Reply posted.",
@@ -10912,7 +10914,7 @@
                 "friends": "Friends",
                 "sent": "Request sent",
                 "reason": {
-                    "signed-out": "Sign in from the main menu to add friends.",
+                    "signed-out": "Sign in from Settings to add friends.",
                     "busy": "Working on it…"
                 }
             }
@@ -15539,8 +15541,8 @@
                 "title": "📨 Rescue codes",
                 "detail-mine": "Read out your own SOS code, or type in a friend’s",
                 "detail-friend": "Type in a code a friend gave you. No account needed",
-                "detail-mine-signed-out": "Read out your own SOS code, or type in a friend’s. Sign in from the main menu to see live rescue jobs",
-                "detail-friend-signed-out": "Type in a code a friend gave you. No account needed. Sign in from the main menu to see live rescue jobs",
+                "detail-mine-signed-out": "Read out your own SOS code, or type in a friend’s. Sign in from Settings to see live rescue jobs",
+                "detail-friend-signed-out": "Type in a code a friend gave you. No account needed. Sign in from Settings to see live rescue jobs",
                 "sos-title": "Your team’s SOS code",
                 "sos-body": "Give this to anyone with the game. They can reach you without signing in, and send back an all-clear code when they do."
             },
@@ -15555,7 +15557,7 @@
                 "accepted": "You haven't accepted any missions.",
                 "expeditions": "No expeditions in progress.",
                 "rescue": "No open rescue jobs right now. Fallen teams will appear here.",
-                "rescue-signed-out": "Sign in from the main menu to see live rescue jobs."
+                "rescue-signed-out": "Sign in from Settings to see live rescue jobs."
             },
             "notice": {
                 "rescue-taken": "Rescue taken on! Enter {{dungeon}}: the floors will match theirs exactly.",
@@ -16829,7 +16831,7 @@
         "pane": {
             "tab": "Traveling Pokémon",
             "loading": "Asking brobot about your Pokémon…",
-            "signedOut": "Sign in from the main menu to bring your Pokémon over from brobot, the Twitch bot.",
+            "signedOut": "Sign in from Settings to bring your Pokémon over from brobot, the Twitch bot.",
             "offline": "Moving Pokémon between brobot and here needs a connection. Everything else in the game works without one.",
             "unavailable": "brobot isn't answering right now, so nothing can move. Try again in a little while.",
             "retry": "Try again",
@@ -16879,7 +16881,7 @@
             "sentBack": "{{species}} is on its way back to brobot."
         },
         "refusal": {
-            "signedOut": "Sign in from the main menu first.",
+            "signedOut": "Sign in from Settings first.",
             "offline": "That needs a connection. Nothing moved.",
             "unavailable": "brobot didn't answer, so nothing moved. Try again in a little while.",
             "rosterFull": "Your roster is full. Set a Pokémon free at the team desk to make room for {{species}}.",
@@ -16897,7 +16899,7 @@
         "link": {
             "button": "Link Twitch account",
             "start": {
-                "signedOut": "Sign in from the main menu before linking Twitch.",
+                "signedOut": "Sign in from Settings before linking Twitch.",
                 "offline": "Linking Twitch needs a connection.",
                 "unavailable": "Twitch linking isn't available right now. Try again later."
             },
@@ -17028,7 +17030,7 @@
     "minecraftTravel": {
         "pane": {
             "loading": "Checking on your Pokémon in Minecraft…",
-            "signedOut": "Sign in from the main menu to send Pokémon to Minecraft and bring them back.",
+            "signedOut": "Sign in from Settings to send Pokémon to Minecraft and bring them back.",
             "offline": "Moving Pokémon between Minecraft and here needs a connection. Everything else in the game works without one.",
             "unavailable": "Minecraft travel isn't answering right now, so nothing can move. Try again in a little while.",
             "notAvailable": "Minecraft travel isn't open right now.",
@@ -17093,7 +17095,7 @@
             "anchor": "{{name}} is part of your story, so it stays in PMD.",
             "inParty": "{{name}} is in your party. Move it to storage at the team desk before sending it.",
             "holding": "{{name}} is holding an item. Held items stay in PMD, so take it back at the team desk first.",
-            "signedOut": "Sign in from the main menu first.",
+            "signedOut": "Sign in from Settings first.",
             "offline": "That needs a connection. Nothing moved.",
             "unavailable": "Minecraft travel didn't answer, so nothing moved. Try again in a little while.",
             "rosterFull": "Your roster is full. Set a Pokémon free at the team desk to make room for {{name}}.",

@@ -42,6 +42,7 @@ import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -150,6 +151,8 @@ export const appConfig: ApplicationConfig = {
         // What a run takes from town: the café meal and a night's sleep (`RUN_MEAL`, `RUN_REST`).
         provideRunMeal(),
         provideRunRest(),
+        // Settings → Account's card reads a guest's team name and leader from the save (`LOCAL_TEAM_CARD`).
+        provideLocalTeamCard(),
         // A teammate's mission-plan request is answered from this save (`MISSION_PLAN_ANSWERS`).
         provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).

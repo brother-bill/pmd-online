@@ -1475,11 +1475,12 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             'the caption draws the HUD border the width above is read from',
         ).toMatch(/\n\.menu-overlay-description\s*\{[^}]*border:\s*var\(--hud-panel-border\);/);
 
-        // The four options and the caption each one puts in the description
-        // panel, from the scene that opens the menu.
+        // The three options (Play, Player Wiki, Settings: the Account row went
+        // into Settings on 2026-11-28) and the caption each one puts in the
+        // description panel, from the scene that opens the menu.
         const scene = read('src/app/shell/scenes/main-menu/main-menu.scene.ts');
         const descriptions = [...scene.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]);
-        expect(descriptions.length, 'main menu option descriptions').toBe(4);
+        expect(descriptions.length, 'main menu option descriptions').toBe(3);
 
         const row = Math.max(
             lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,

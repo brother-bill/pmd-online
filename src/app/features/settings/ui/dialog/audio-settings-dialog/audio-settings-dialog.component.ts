@@ -54,7 +54,8 @@ import type { Provider } from '@angular/core';
 
 /**
  * Main menu → Settings. It opens on the account (`AccountSettingsSectionComponent`:
- * signed in or not, with Sign in / Sign out). Every control applies live (music reacts while you
+ * the player card, signed in or not, with Sign in / Sign out; the main menu
+ * has had no Account row of its own since 2026-11-28). Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
  * UiSettingsService, Video via GraphicsSettingsService

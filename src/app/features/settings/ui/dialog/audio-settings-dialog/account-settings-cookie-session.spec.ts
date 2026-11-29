@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -55,7 +56,7 @@ describe('Settings → Account section over the cookie session', () => {
                 providePmdAuth(),
                 { provide: AUTH_BROWSER_REDIRECT, useValue: vi.fn() },
                 { provide: DialogService, useValue: dialogs },
-                { provide: PlayerAliasService, useValue: { reset: vi.fn() } },
+                { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
                 { provide: TranslationService, useValue: { instant: english } },
             ],
         });
