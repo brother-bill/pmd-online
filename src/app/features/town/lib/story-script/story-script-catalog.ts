@@ -159,7 +159,7 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
-import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
@@ -2410,7 +2410,7 @@ const A4 = ACT4_SQUARE_LINES;
 /** `ACT4_SQUARE_VOICES`, named as the box names them: the "?" face and this name. */
 const A4_VOICE_NAMES: Readonly<Record<keyof typeof ACT4_SQUARE_VOICES, string>> = { everyone: 'Everyone' };
 const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
-    table(lines, ACT4_SQUARE_CAST).map(line =>
+    table(lines, { ...ACT4_SQUARE_CAST, ...ACT4_RETURN_VOICE_CAST }).map(line =>
         Object.hasOwn(A4_VOICE_NAMES, line.speaker)
             ? {
                   ...line,
@@ -2659,7 +2659,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). The Return follows straight on when it is due.',
+            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
             beatId: 'act4.three-seats',
             entries: withStoryMap([
                 stage('Black.'),
@@ -2673,21 +2673,30 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-return',
             title: 'The Return',
-            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal). Then the act card.',
+            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client\'s own). Then the act card.',
             beatId: 'act4.return',
             entries: [
-                stage('Dusk tint.'),
+                stage('Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well.'),
                 ...t4(A4.return.open),
+                stage('The Partner looks down into the well. Each voice is its speaker\'s, by name and face.'),
                 ...t4(A4.return.voices),
                 when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
                 ...t4(A4.return.voicesEnd),
                 ...t4(A4.return.narration),
                 ...t4(A4.return.why),
-                stage("Black: the hero's side of the crossing."),
+                stage("Black: the hero's side of the crossing, the hero's silhouette in a lamp-lit kitchen."),
                 ...t4(A4.return.across),
-                stage('The black lifts.'),
-                stage('The bell rings (the sound before the sprite). "A Wish for Peace".'),
+                choice(RETURN_CROSSING_CHOICE.id, RETURN_CROSSING_CHOICE.prompt, {
+                    go: t4(A4.return.go),
+                    look: t4(A4.return.look),
+                    wait: t4(A4.return.wait),
+                }),
+                ...t4(A4.return.leave),
+                stage('The black lifts on the well.'),
+                stage('The bell rings (the sound before the sprite). "A Wish for Peace". The Partner turns round.'),
                 ...t4(A4.return.bell),
+                stage('The hero comes down the hill path to the well, the bell ringing in their paw.'),
+                ...t4(A4.return.arrive),
                 stage('Black: the hill. A tail flame on the ridge (a flare).'),
                 ...t4(A4.return.hill),
                 stage('The Partner turns to the hero.'),

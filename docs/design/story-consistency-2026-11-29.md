@@ -1194,6 +1194,11 @@ Not earned:
 
 Cost: 8 to 10 lines, staging in `playReturn`, no new painting, no new boss.
 
+Built on 2026-11-29 (doc 71 §24): its own point, the rule planted by Dialga
+(the hero notices) and by Calyrex (the Partner keeps it), Uxie saying the
+toll at the well, the hero's choice in the kitchen, and the well staged with
+the voices by name.
+
 ---
 
 ## 9. What this PR changed

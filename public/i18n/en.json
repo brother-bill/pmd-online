@@ -14035,6 +14035,7 @@
                 "24": "We hold it. Together, for once: my hour in your room. Fourteen past six, kept, until someone comes back for it properly. (a gear catches) …I am good at holding.",
                 "25": "You're good at shelves.",
                 "26": "It is the same thing.",
+                "11a": "(Not a Keeper. Just {{partner}}, every evening, not stopping. …So a thing that is still remembered isn't finished. Not even from far away.)",
                 "open": {
                     "1": "The top of Temporal Tower, at dusk, beside the empty shelf that would not stop rattling. Dialga is there. Then the air folds, and Palkia is there too. Each of them holds a glow: Dialga a stopped clock face of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the air."
                 },
@@ -14824,6 +14825,8 @@
                         "6": "We are sorry. Remembering is what a harvest king has left to give. We hand it out with the pie.",
                         "7": "The steeds, for once, both lower their heads and say nothing.",
                         "8": "The orchard goes down another thirty-nine floors. We planted them in a hurry, a long time ago. Come back and eat there, one day.",
+                        "6b": "(a rustle, kinder) Then here is a second helping, for the sum. Gone home is not gone. A thing that is still remembered is not finished. We were nearly finished, in this orchard, until somebody remembered our word.",
+                        "6c": "(the bell held tight) …Not finished. Not while somebody keeps remembering.",
                         "2b": "When it opens its hands, everything it holds goes home. Your memories with them. And then…",
                         "5b": "If we bring everyone back, you go back too. Back across the dark, to your world. To your kitchen. And you won't be here.",
                         "5c": "…",
@@ -15772,10 +15775,11 @@
                     "4": "A whole world's worth of remembering, calling you back across the dark."
                 },
                 "bell": {
-                    "1": "A ring, from the hill path. At the well, {{partner}} turns round."
+                    "1": "A ring, from the hill path. At the well, {{partner}} turns round.",
+                    "2": "You come down the hill path into the square, the bell still ringing in your paw."
                 },
                 "hill": {
-                    "1": "The hill above town. You are there, the bell in your paw. You sit down together, where you sat once before.",
+                    "1": "The hill above town. The two of you, and the bell in your paw. You sit down together, where you sat once before.",
                     "2": "Far off on the ridge behind the town, a tail flame rises into the dusk, circles once, and is gone."
                 },
                 "vow": {
@@ -15796,7 +15800,8 @@
                     "0": "Among the voices, one is small and precise, and very close.",
                     "1": "Mm. Shelf four, rule two. A place holds on to whoever it remembers. One story is a thread. A whole town telling it for a hundred days is a rope.",
                     "2": "I didn't tell you that in the Chasm. If I had, you'd have told it to pull them back, and a story told to pull never holds. It had to be told for its own sake.",
-                    "3": "(to the well, shaking) …You could have SAID."
+                    "3": "(to the well, shaking) …You could have SAID.",
+                    "1b": "And the toll. The first time, their memories paid for the crossing: nobody on this side was holding on to them yet. This time the holding pays. They keep every memory. Only the place they leave lets go of them."
                 },
                 "across": {
                     "1": "Far away, in a kitchen with the lamp still on, you feel it: a pull, like a paw on your sleeve.",
@@ -15804,7 +15809,18 @@
                     "3": "You know what it costs this time. Crossing takes the ties to the place you leave. If you go, this kitchen lets go of you: the cup, the coat on the hook, the chair. You will remember all of it. It will stop remembering you.",
                     "4": "You stand in the kitchen for a long time.",
                     "5": "Then you turn off the lamp. For the first time.",
-                    "6": "And you go back across the dark, the right way up, toward everybody who kept telling it."
+                    "6": "And you go back across the dark, the right way up, toward everybody who kept telling it.",
+                    "ask": "The bell is still warm in your paw.",
+                    "ask-opt": {
+                        "go": "Go back.",
+                        "look": "(Look around the kitchen once more.)",
+                        "wait": "(Wait one more day.)"
+                    },
+                    "reply": {
+                        "go": "They are still telling it, all of them, every evening. You are not making them wait another day.",
+                        "look": "You look at each of them once, properly: the cup, the coat on the hook, the chair. Then you put the cup away.",
+                        "wait": "You wait one more day. At dusk the bell rings in your paw again, a little louder, as if somebody had leaned further over a well."
+                    }
                 }
             },
             "names": {

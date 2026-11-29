@@ -139,10 +139,12 @@ describe('coverage', () => {
 });
 
 describe('story sittings (R62)', () => {
-    it("lists Pecharunt's alsoPlays and the square's Return after Three seats, every id a written beat", () => {
+    it("lists Pecharunt's alsoPlays and the camp welcome, every id a written beat; the Return is a point of its own", () => {
         const sittings = storySittings();
         expect(sittings['act4.pecharunt']).toEqual([...PECHARUNT_ALSO_PLAYS]);
-        expect(sittings['act4.three-seats']).toEqual(['act4.return']);
+        // Story consistency report 2026-11-29, §8.3: no longer folded into Three seats.
+        expect(sittings['act4.three-seats']).toBeUndefined();
+        expect(Object.values(sittings).flat()).not.toContain('act4.return');
         // The camp welcome plays straight on from whichever scene first sends the team home.
         expect(sittings['act1.tutorial']).toEqual(['home.arrival']);
         expect(sittings['square.plot']).toEqual(['home.arrival']);

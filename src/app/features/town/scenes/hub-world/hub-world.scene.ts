@@ -129,8 +129,10 @@ import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     ACT4_COMPLETE_CARD,
+    ACT4_RETURN_DEX_NOS,
     ACT4_SQUARE_DEX_NOS,
     CHIME_POST_CHOICE,
+    RETURN_CROSSING_CHOICE,
     playEvensong,
     playHarrowfield,
     playHoldIt,
@@ -340,6 +342,7 @@ import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
 import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
+import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';
@@ -432,6 +435,8 @@ export class HubWorldScene extends DistrictScene {
     private gateArmed = true;
     private readonly squarePainting = inject(SquarePaintingService);
     private readonly mapPreview = inject(MapPreviewStateService);
+    /** The story browser's slot or a ledger replay: each story point plays alone there (the Return after Three seats). */
+    private readonly parkedSave = inject(StoryDevStateService);
     /** Late on every entry that tries v5 — see `onPreload`. */
     protected override resolvesDescriptorLate = false;
 
@@ -3556,7 +3561,11 @@ export class HubWorldScene extends DistrictScene {
                         if (!alive()) return null;
                         await this.playAct2Square(null, ctx => playThreeSeats(ctx, { paidCharter }), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
-                        if (!alive()) return beat;
+                        // On a parked save (the story browser's slot, a Team Log
+                        // replay) Three seats is its own point and the Return
+                        // the next (report §8.3: the Return gets its own point),
+                        // so each plays alone there. A player gets both at once.
+                        if (!alive() || this.parkedSave.active()) return beat;
                         const next = await this.storyDirector.dueBeat('act4.return');
                         if (next && alive()) await this.playAct4Return(next, script, alive);
                         return beat;
@@ -3727,14 +3736,16 @@ export class HubWorldScene extends DistrictScene {
         if (!alive()) return;
         const vow = (THIRD_VOW_OPTIONS as readonly string[]).includes(rawVow ?? '') ? (rawVow as ThirdVow) : null;
         // Scored as the Return, also when it plays straight on from the seats.
-        await this.playingBeat('act4.return', () =>
+        const crossing = await this.playingBeat('act4.return', () =>
             this.playAct2Square(
                 null,
-                ctx => playReturn(this.act4Context(ctx), { vow, raikouWaiting: raikou === 'forever' }),
+                ctx => playReturn(this.act4Context(ctx), { vow, raikouWaiting: raikou === 'forever', well: OLD_WELL_POINT }),
                 script,
-                ACT4_SQUARE_DEX_NOS,
+                ACT4_RETURN_DEX_NOS,
             ),
         );
+        // The hero's answer in the kitchen (`return-crossing`): the Team Log reads it back.
+        if (crossing && alive()) await this.storyState.setChoice(RETURN_CROSSING_CHOICE.id, crossing);
         await this.recordStoryBeat(due, 'act4.return');
         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT4_COMPLETE_CARD);
     }
