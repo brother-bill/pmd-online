@@ -41,7 +41,11 @@ corepack pnpm dev     # ng serve on http://localhost:4201
 ```
 
 That is the whole setup: Node 22 (`.nvmrc`) with Corepack, which brings the
-pnpm version `package.json` names. This directory is its own pnpm workspace
+pnpm version `package.json` names. Corepack is the one supported way to get
+pnpm, so every command here is written `corepack pnpm …`, and no script needs
+a `pnpm` on PATH: a script that runs other scripts starts the same pnpm that
+started it (`scripts/run-scripts.mjs`). A global install of that pnpm version
+works too; drop the `corepack` prefix. This directory is its own pnpm workspace
 with its own lockfile. The shared libraries it compiles (`libs/kit`, the
 Angular UI kit and auth client, and `libs/pmd-shared`, the API contracts and
 capture helpers) are git submodules inside it, read from source; clone
@@ -63,17 +67,18 @@ no `worldUrl`.
 The checks, from this directory:
 
 ```bash
-pnpm run lint
-pnpm run typecheck
-pnpm run test         # every unit spec
-pnpm run build        # the production build, into dist/apps/pmd-online
-pnpm run e2e:build && (cd e2e && npx playwright test)
+corepack pnpm run lint
+corepack pnpm run typecheck
+corepack pnpm run test         # every unit spec
+corepack pnpm run build        # the production build, into dist/apps/pmd-online
+corepack pnpm run validate:content
+corepack pnpm run e2e:build && (cd e2e && npx playwright test)
 ```
 
 ### The community build (fully offline)
 
 ```bash
-pnpm run build:community                         # into dist/apps/pmd-online-community
+corepack pnpm run build:community                # into dist/apps/pmd-online-community
 npx ng serve --configuration community --port 4201   # or serve it while you work
 ```
 
@@ -89,8 +94,8 @@ blocked.
 agent: the verification checklist, the shared helpers, and the rules the
 specs enforce.
 
-Commits are scanned for secrets with gitleaks: `pnpm install` turns on the
-pre-commit hook in `.githooks/`, and `bash scripts/gitleaks/install.sh`
+Commits are scanned for secrets with gitleaks: `corepack pnpm install` turns
+on the pre-commit hook in `.githooks/`, and `bash scripts/gitleaks/install.sh`
 installs the pinned gitleaks it runs (`scripts/gitleaks/pin.env`).
 
 Some data tables (`*.generated.ts`) were generated from community reference

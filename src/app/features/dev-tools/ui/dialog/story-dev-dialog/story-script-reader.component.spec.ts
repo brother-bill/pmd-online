@@ -24,7 +24,7 @@ function instant(key: string, params: Record<string, string> = {}): unknown {
 }
 
 const STEPS = [
-    { kind: 'beat', index: 4, adds: { beats: ['act1.alakazam-sighting'], clears: [], flags: [], grants: [] } },
+    { kind: 'beat', index: 4, beat: { id: 'act1.alakazam-sighting' }, adds: { beats: ['act1.alakazam-sighting'], clears: [], flags: [], grants: [] } },
 ] as unknown as StoryStep[];
 
 async function mount(sections?: readonly ScriptSection[], cast = true) {

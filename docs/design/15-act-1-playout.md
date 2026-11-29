@@ -245,6 +245,15 @@ breezy, an ellipsis and a "Hmm. I guess so." (R39), and the scene ends there:
 the Partner's "no sensible limits" reply was removed with its key (R40).
 Keys: `story.home.arrival.1–4`, en/es/ja.
 
+It plays once, in the sitting of the scene that first brings the team home:
+straight after the tutorial family's thanks on the plot (`PlotScene.playHomeStory`),
+or after Persian's grant on a save from before the tutorial handoff. The
+tutorial's tent records `square.plot` too, so Persian's grant never plays on
+the normal path. The story browser models both: the welcome is the tutorial
+point's "Same sitting" and no point of its own (it was point 10, and a jump
+past the tutorial said it a second time, owner playtest 2026-11-29).
+`story-script-repeats.spec.ts` fails when two scenes say the same line.
+
 ## A1-2 `bidoof-gauntlet` — dungeon 1 boss (S, built → migrate)
 
 The shipped guardian cinematic already plays this beat and calibrates the
