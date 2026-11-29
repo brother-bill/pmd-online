@@ -21,6 +21,7 @@ import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-square-cutscenes';
+import { cueLines, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
 
 // stage-audit: features/town/scenes/hub-world/worst-oath-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/grief-talk-cutscene.spec.ts
@@ -34,7 +35,8 @@ import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-s
  * are the scenes between them:
  *
  * - A3-4b "Return to sender": the stash goes home, a montage over the pond
- *   in the morning (the return jobs are not board missions yet, §14.1).
+ *   in the morning (the return jobs are not board missions yet, §14.1),
+ *   Whiscash in the pond and Nib over the last parcel (`RETURNS_STAGING`).
  * - A3-4c "The worst oath": Team Rascal in a row in front of the guild
  *   desk, facing Ampharos (the guild station plays it, `openGuildStation`);
  *   the post's Zangoose steps away from the counter for it
@@ -43,7 +45,8 @@ import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-s
  *   hill under a night grade, backs to the camera (no plot set at night);
  *   the lead-in reads `yveltal-question` (`GRIEF_STAGING`).
  * - A3-7a "The Observatory": Team Alakazam's camp in the snow, over its
- *   painting from the square (§14 item 2). Opens the two dragon doors.
+ *   painting from the square (§14 item 2), the team and Cubchoo on its snow
+ *   (`OBSERVATORY_STAGING`). Opens the two dragon doors.
  * - A3-7c "Charizard goes": dawn at the camp, over the Observatory's
  *   painting with the team on it; one line reads the dragon, and Charizard
  *   flies off the top of the frame (`CHARIZARD_GOES_STAGING`).
@@ -232,19 +235,55 @@ function linesFor(ctx: Act2SquareContext, nibName = 'Nib'): (table: readonly Sce
     return castLines(ctx.script.with({ nib: nibName }), castFor(nibName), ctx.speciesName);
 }
 
-/** A3-4b: the stash goes home, one keepsake at a time, over the pond in the morning. */
+/**
+ * A3-4b's marks on the `pond-morning` painting (painting px): Whiscash in
+ * the pond, facing the jetty, and Nib floating over the last parcel on it.
+ * On the shell's line Nib drifts out over the water to him (`toWhiscash`).
+ */
+export const RETURNS_STAGING = {
+    whiscash: { at: { x: 150, y: 104 }, facing: 'left' },
+    nib: { at: { x: 114, y: 112 }, facing: 'right' },
+    toWhiscash: { x: 132, y: 100 },
+} as const;
+
+/** What A3-4b loads (declared in the scene): Nib drifts (the walk cycle is its float), Whiscash stays put. */
+export const RETURNS_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations([
+    { species: ACT3_NORTH_CAST.whiscash.species },
+    { species: ACT3_NORTH_CAST.nib.species, walks: true },
+]);
+
+/**
+ * A3-4b: the stash goes home, one keepsake at a time, over the pond in the
+ * morning, with Whiscash in the pond and Nib over the parcel
+ * (`RETURNS_STAGING`). Nib takes the shell out to him; he laughs over it.
+ */
 export async function playReturnToSender(ctx: Act2SquareContext, opts: { nibName: string }): Promise<void> {
     const say = linesFor(ctx, opts.nibName);
     const L = ACT3_NORTH_LINES.returns;
+    const S = RETURNS_STAGING;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'pond-morning', still ? 0 : 600);
+    let cast: PaintingCast<'whiscash' | 'nib'> | null = null;
     try {
+        cast = await PaintingCast.stand(
+            ctx,
+            black,
+            { whiscash: paintingRole(ACT3_NORTH_CAST.whiscash, S.whiscash), nib: paintingRole(ACT3_NORTH_CAST.nib, S.nib) },
+            { still, animations: RETURNS_ANIMATIONS },
+        );
+        const c = cast;
         await ctx.say(say(L.open));
-        await ctx.say(say(L.shell));
-        await ctx.say(say(L.after));
+        await ctx.say(
+            cueLines(say(L.shell), {
+                0: () => void c.move('nib', S.toWhiscash, 'right'),
+                1: () => void c.emote('whiscash', '♪'),
+            }),
+        );
+        await ctx.say(cueLines(say(L.after), { 0: () => c.face('nib', 'down') }));
         await black.lift(still ? 0 : 700);
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreCamera();
     }
 }
@@ -436,20 +475,80 @@ export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: st
     }
 }
 
-/** A3-7a: the camp in the snow, over its painting with a white flare. Opens both dragon doors. */
+/**
+ * A3-7a's marks on the Observatory painting (painting px): the team where
+ * A3-7c finds them at dawn (`CHARIZARD_GOES_STAGING`), Alakazam and Tyranitar
+ * by the telescope facing Charizard across the fire, and Cubchoo under the
+ * cabin's awning by the map wall, holding its pin.
+ */
+export const OBSERVATORY_STAGING = {
+    alakazam: { at: { x: 188, y: 124 }, facing: 'right' },
+    tyranitar: { at: { x: 160, y: 127 }, facing: 'right' },
+    charizard: { at: { x: 222, y: 126 }, facing: 'left' },
+    cubchoo: { at: { x: 270, y: 131 }, facing: 'left' },
+} as const satisfies Record<string, PaintingMark>;
+
+/** What A3-7a loads (declared in the scene): nobody walks; Charizard stamps (a hop). */
+export const OBSERVATORY_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations(
+    [ACT3_NORTH_CAST.alakazam, ACT3_NORTH_CAST.tyranitar, ACT3_NORTH_CAST.charizard, ACT3_NORTH_CAST.cubchoo].map(member => ({ species: member.species })),
+);
+
+/**
+ * A3-7a: the camp in the snow, over its painting with a white flare, the
+ * team and Cubchoo on it (`OBSERVATORY_STAGING`). Charizard's every "not
+ * you" is a 💢, Tyranitar turns to him on "…Boss.", Alakazam turns to the
+ * team for the dragons, and Cubchoo has the last word. Opens both dragon
+ * doors.
+ */
 export async function playObservatory(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_NORTH_LINES.observatory;
+    const S = OBSERVATORY_STAGING;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'observatory', still ? 0 : 600);
+    let cast: PaintingCast<keyof typeof OBSERVATORY_STAGING> | null = null;
     try {
         void black.flare(0xe8f0ff, { peak: 0.3, inMs: still ? 0 : 700, holdMs: 1400, outMs: still ? 0 : 900 });
+        cast = await PaintingCast.stand(
+            ctx,
+            black,
+            {
+                alakazam: paintingRole(ACT3_NORTH_CAST.alakazam, S.alakazam),
+                tyranitar: paintingRole(ACT3_NORTH_CAST.tyranitar, S.tyranitar),
+                charizard: paintingRole(ACT3_NORTH_CAST.charizard, S.charizard),
+                cubchoo: paintingRole(ACT3_NORTH_CAST.cubchoo, S.cubchoo),
+            },
+            { still, animations: OBSERVATORY_ANIMATIONS },
+        );
+        const c = cast;
         await ctx.say(say(L.open));
-        await ctx.say(say(L.talk));
+        await ctx.say(
+            cueLines(say(L.talk), {
+                2: () => void c.emote('charizard', '💢'),
+                4: () => void c.emote('charizard', '💢'),
+                6: () => void c.hop('charizard'),
+                7: () => {
+                    c.face('tyranitar', 'right');
+                    void c.emote('tyranitar', '…');
+                },
+                // "(the spoon stops turning)", then "(to the team)": toward the camera.
+                8: () => c.face('alakazam', 'up'),
+                9: () => c.face('alakazam', 'down'),
+                10: () => {
+                    void c.emote('charizard', '💢');
+                    void c.hop('charizard', 2);
+                },
+                11: () => {
+                    c.face('cubchoo', 'down');
+                    void c.emote('cubchoo', '…');
+                },
+            }),
+        );
         await ctx.say(say(L.doors));
         await black.lift(still ? 0 : 700);
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreCamera();
     }
 }

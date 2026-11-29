@@ -603,5 +603,7 @@
     ["src/app/features/town/ui/dialog/dojo-dialog/dojo-results-dialog.component.ts", "src/app/features/dungeon/ui/dialog/dojo-results-dialog/dojo-results-dialog.component.ts"],
     ["src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component.ts", "src/app/features/dungeon/ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component.ts"],
     ["src/app/features/town/ui/dialog/kecleon-shop-dialog/kecleon-counter-dialog.component.spec.ts", "src/app/features/dungeon/ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component.spec.ts"],
-    ["src/app/features/settings/services/issue-report/issue-report-input.service.ts", "src/app/core/services/report-shortcut/issue-report-input.service.ts"]
+    ["src/app/features/settings/services/issue-report/issue-report-input.service.ts", "src/app/core/services/report-shortcut/issue-report-input.service.ts"],
+    ["src/app/features/dev-tools/lib/story-script/story-script-catalog.ts", "src/app/features/town/lib/story-script/story-script-catalog.ts"],
+    ["src/app/features/dev-tools/lib/story-script/story-script-catalog.spec.ts", "src/app/features/town/lib/story-script/story-script-catalog.spec.ts"]
 ]

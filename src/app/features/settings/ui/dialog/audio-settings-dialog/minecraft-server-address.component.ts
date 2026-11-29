@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, type ElementRef, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, type ElementRef, inject, viewChild } from '@angular/core';
 import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { COMMUNITY_LINKS, minecraftHostToShow } from '../../../../../shared/config/community-links.config';
+import { minecraftHostToShow } from '../../../../../shared/config/community-links.config';
+import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 
 /**
  * Options → Minecraft, the server's address (owner, 2026-11-28): the host to
  * type into Minecraft's Add Server, which edition and version to join with,
- * and a Copy button. Renders nothing while `COMMUNITY_LINKS` has no address.
+ * and a Copy button. The address is `CommunityLinksService`'s: api-time's once
+ * it answers, the build's `COMMUNITY_LINKS` until then or when it cannot.
+ * Renders nothing while there is no address.
  *
  * The address is a read-only field, so it can be selected by hand (and
  * read whole by a screen reader through its label). Copy is ngx-ui's
@@ -25,7 +28,7 @@ import { COMMUNITY_LINKS, minecraftHostToShow } from '../../../../../shared/conf
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (host; as host) {
+        @if (host(); as host) {
             <label class="code-label" for="minecraft-server-address">{{ t('minecraftLink.server.label') }}</label>
             <div class="code-row">
                 <input #field id="minecraft-server-address" class="code" type="text" readonly autocomplete="off"
@@ -96,12 +99,16 @@ import { COMMUNITY_LINKS, minecraftHostToShow } from '../../../../../shared/conf
 })
 export class MinecraftServerAddressComponent {
     private readonly trans = inject(TranslationService);
-    private readonly links = inject(COMMUNITY_LINKS);
+    private readonly community = inject(CommunityLinksService);
 
-    protected readonly host = minecraftHostToShow(this.links);
-    protected readonly version = this.links.minecraftVersion.trim();
+    protected readonly host = computed(() => minecraftHostToShow(this.community.links()));
+    protected readonly version = this.community.links().minecraftVersion.trim();
     protected readonly copier = viewChild(LibCopyDirective);
     private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+
+    constructor() {
+        void this.community.load();
+    }
 
     protected editionText(): string {
         return this.trans.instant('minecraftLink.server.edition', { version: this.version }) as string;
