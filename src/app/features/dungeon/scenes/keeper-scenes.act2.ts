@@ -273,10 +273,19 @@ const LATIAS_CAME = { choice: LATIAS_HOME_CHOICE_ID, is: 'come' } as const;
 /** Written when Chime joins the Northern Range run as a guest (`story-guests.ts`). */
 export const CHIME_NORTHERN_RANGE_FLAG = 'act2.chime-guest.northern-range';
 
+/**
+ * Chime as a Keeper scene's cast: the story guest walking with the team
+ * (`story-guests.ts`), its body the live ally beside the hero, by the join
+ * flag of that run (owner playtest 2026-11-29: "Pikachu talks to Chime in
+ * the outro and their sprite isn't there").
+ */
+const chimeGuest = (flag: string): KeeperCastMember => ({ id: 'chime', species: 'Chimecho', dexNo: 358, name: 'Chime', offset: { x: 2, y: 2 }, guest: flag });
+const CHIME_AT_NORTHERN_RANGE = { guest: CHIME_NORTHERN_RANGE_FLAG } as const;
+
 export const LATIOS_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     wash: 'graypatch',
-    cast: [LATIAS_CAST],
+    cast: [LATIAS_CAST, chimeGuest(CHIME_NORTHERN_RANGE_FLAG)],
     intro: [
         narrator('story.keeper.latios.first.intro.1'),
         k('story.keeper.latios.first.intro.2', 'Worried'),
@@ -326,7 +335,8 @@ export const LATIOS_FIRST: KeeperSceneSpec = {
     reward: { money: 1000, key: 'story.keeper.latios.first.reward' },
     after: [
         {
-            when: { flag: CHIME_NORTHERN_RANGE_FLAG },
+            // Said to Chime, so only while Chime is there to hear it.
+            when: CHIME_AT_NORTHERN_RANGE,
             lines: [partner('story.keeper.latios.first.after.chime')],
         },
     ],
@@ -544,15 +554,16 @@ export const CHIME_SKY_TOWER_FLAG = 'act2.chime-guest.sky-tower';
 
 const swablu = cast('swablu');
 const chime = cast('chime');
+const CHIME_AT_SKY_TOWER = { guest: CHIME_SKY_TOWER_FLAG } as const;
 
 export const RAYQUAZA_FIRST: KeeperSceneSpec = {
     mood: 'loud',
     cast: [
         // The Skyreach pilgrim, at the top at last (doc 68 §2.5).
         { id: 'swablu', species: 'Swablu', dexNo: 333, offset: { x: -2, y: 1 }, present: true },
-        // Chime speaks off the stage (it is the team's guest ally on the
-        // floor), when it climbed with the team.
-        { id: 'chime', species: 'Chimecho', dexNo: 358, name: 'Chime', offset: { x: 2, y: 2 } },
+        // Chime, the team's guest ally on the floor, when it climbed with
+        // the team and is still on its feet at the top.
+        chimeGuest(CHIME_SKY_TOWER_FLAG),
     ],
     // Owner R48: Swablu's and Chime's faces came from nowhere. The narrator
     // says who Swablu is and the pair say how it got here (it followed the
@@ -568,7 +579,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
         swablu('story.keeper.rayquaza.first.intro.3', 'Happy'),
         k('story.keeper.rayquaza.first.intro.4', 'Angry'),
         {
-            when: { flag: CHIME_SKY_TOWER_FLAG },
+            when: CHIME_AT_SKY_TOWER,
             lines: [narrator('story.keeper.rayquaza.first.chime.1'), chime('story.keeper.rayquaza.first.chime.2', 'Happy')],
         },
         partner('story.keeper.rayquaza.first.intro.5', 'Worried'),
@@ -605,7 +616,7 @@ export const RAYQUAZA_FIRST: KeeperSceneSpec = {
         {
             // Chime's second guest run ends on one line from the team, which
             // Act 3 quotes back (doc 68 §1.1, doc 70 §14 item 16).
-            when: { flag: CHIME_SKY_TOWER_FLAG },
+            when: CHIME_AT_SKY_TOWER,
             lines: [
                 chime('story.keeper.rayquaza.first.after.chime.1', 'Worried'),
                 chime('story.keeper.rayquaza.first.after.chime.2'),

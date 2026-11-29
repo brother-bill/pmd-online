@@ -3431,6 +3431,14 @@ export class DungeonScene extends BaseScene {
             /* fresh profile */
         }
 
+        // A story guest the team brought down the stairs walks into the
+        // Keeper's room with it (`story-guests.ts`): the carry only, since
+        // a boss floor is never a guest's first. The missions below are no
+        // boss floor's, so it is spawned here rather than with them.
+        if (runActive && bossFloor && !this.run.isPit() && !this.run.isRaid()) {
+            await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber(), { bossFloor: true });
+        }
+
         // Mission objectives on this floor (doc 05 §1) — the pit has none
         // (missions reference registry dungeons); weather still rolls.
         // Raids are excluded for the opposite reason: they DO carry a
@@ -6614,6 +6622,9 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
+        // A guest scene timed for the floor being left never plays (its timer
+        // went with the old build, and `sayStoryGuestLines` stops off its floor).
+        this.storyGuestScenePending = false;
         this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
         // Ensure tileset is loaded
@@ -11005,7 +11016,7 @@ export class DungeonScene extends BaseScene {
      * with its join lines, then carried by the solo ally carry; one that
      * fainted is not respawned.
      */
-    private async spawnStoryGuest(floor: number): Promise<void> {
+    private async spawnStoryGuest(floor: number, opts: { bossFloor?: boolean } = {}): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         if (this.run.isStoryRun?.() || this.run.isDojo()) return;
         const dungeonId = this.run.dungeon()?.id;
@@ -11016,6 +11027,7 @@ export class DungeonScene extends BaseScene {
         const pick = storyGuestFor({
             dungeonId,
             floor,
+            bossFloor: opts.bossFloor,
             solo: !this.session.isActive() && this.mayFieldLocalAllies(),
             beatDue: beat => due.has(beat),
             carried: id => this.allyCarry.has(id),
@@ -11066,9 +11078,30 @@ export class DungeonScene extends BaseScene {
         await this.saveService.setStoryFlag(guest.flag);
         // The join lines wait for the floor to finish building (never
         // stall a floor build on a dialog the player has to advance).
+        this.playStoryGuestSceneSoon(guest, guest.joinLines);
+    }
+
+    /**
+     * A story guest's scene is due or playing on this floor: the floor is not
+     * yet the leader's (`floorLiveForDebug`), so a story-browser jump waits it
+     * out on floor 1 as a player would, rather than carrying Chime's "Wait for
+     * me!" down into the Keeper's room.
+     */
+    private storyGuestScenePending = false;
+
+    /** A guest scene, played once the floor has finished building. */
+    private playStoryGuestSceneSoon(guest: StoryGuestDef, beats: readonly StoryGuestBeat[]): void {
+        this.storyGuestScenePending = true;
         this.time.delayedCall(700, () => {
-            if (!this.scene.isActive()) return;
-            void this.sayStoryGuestJoin(guest).catch(this.crashReports.reportRejection('dungeon/story-guest'));
+            if (!this.scene.isActive()) {
+                this.storyGuestScenePending = false;
+                return;
+            }
+            void this.sayStoryGuestLines(guest, beats)
+                .catch(this.crashReports.reportRejection('dungeon/story-guest'))
+                .finally(() => {
+                    this.storyGuestScenePending = false;
+                });
         });
     }
 
@@ -11090,16 +11123,7 @@ export class DungeonScene extends BaseScene {
         }
         if (this.storyGuestHealed.has(guest.id)) return;
         this.storyGuestHealed.add(guest.id);
-        this.time.delayedCall(700, () => {
-            if (!this.scene.isActive()) return;
-            void this.sayStoryGuestLines(guest, support.firstHeal).catch(
-                this.crashReports.reportRejection('dungeon/story-guest'),
-            );
-        });
-    }
-
-    private sayStoryGuestJoin(guest: StoryGuestDef): Promise<void> {
-        return this.sayStoryGuestLines(guest, guest.joinLines);
+        this.playStoryGuestSceneSoon(guest, support.firstHeal);
     }
 
     /**
@@ -12453,9 +12477,15 @@ export class DungeonScene extends BaseScene {
      * (the graypatch room, Mt. Thunder floor 3) played nothing (2026-11-01).
      * The engine opens the prompt from `run()`, the last call of
      * `initTurnSystem`, so a poll that sees it open sees the handlers wired.
+     *
+     * A story guest's scene (Chime's join, Jirachi's first heal) holds the
+     * floor too, from the moment it is timed: the prompt is open in the 700ms
+     * before it, and a jump taken there left the join's box up on the floor
+     * the jump went to, the Keeper's room included (2026-11-29).
      */
     floorLiveForDebug(floor?: number): boolean {
         if (floor !== undefined && this.builtFloorNumber !== floor) return false;
+        if (this.storyGuestScenePending) return false;
         return this.turnEngine?.playerAcceptsActions() ?? false;
     }
 
