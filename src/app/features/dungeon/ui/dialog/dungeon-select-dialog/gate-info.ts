@@ -9,7 +9,6 @@ import {
     firstClearCapPreview,
     partyFirstClearCapPreview,
     raidRecommendedLevel,
-    recommendedLevelFor,
     type PartyFirstClearCapPreview,
 } from './dungeon-entry-info';
 import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
@@ -229,7 +228,8 @@ function floorsValue(ctx: GateInfoContext, row: DungeonRow): string {
 export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryInfo {
     const { t } = ctx;
     const fact = factOf(t);
-    const recommended = recommendedLevelFor(row.def);
+    // The row's level, which is a story descent's own while one applies (R59).
+    const recommended = row.recommendedLevel;
     const cap = firstClearPreview(ctx, row);
     const boss = row.def.boss;
     const bossValue = !row.cleared

@@ -33,8 +33,11 @@ export interface StoryDescentDef {
      */
     floors: number;
     /**
-     * The band the descent plays at, as a registry index (`dungeonLevel`):
-     * doc 71 §17 Q4, tier 6 to 7, a step above the Northern Reach.
+     * The band the descent plays at, as a registry index (`dungeonLevel`).
+     * Owner R59 (2026-11-28) lowered it from doc 71 §17 Q4's 52 to 60
+     * (DL 51 to 59) to 48 to 54 (DL 48 to 53): Act 3's own ramp carried on,
+     * so a player leaves Vast Ice Mountain (DL 46) and meets Apple Woods 2
+     * levels up, not 5, and needs no grinding between movements.
      */
     levelIndex: number;
     /**
@@ -65,16 +68,16 @@ export const CHASM_CREW: readonly DescentCrewMember[] = [
     { species: 'Fezandipiti', dexNo: 1016, mercy: 'loyal-mercy-fezandipiti' },
 ];
 
-/** Act 4's eight (doc 71 §1, approved as written: §17 Q4). */
+/** Act 4's eight (doc 71 §1: lengths as approved in §17 Q4, the band as lowered in R59). */
 export const STORY_DESCENTS: readonly StoryDescentDef[] = [
-    { dungeonId: 'apple-woods', beat: 'act4.calyrex', floors: 20, levelIndex: 52 },
-    { dungeonId: 'tiny-meadow', beat: 'act4.enamorus', floors: 15, levelIndex: 52 },
-    { dungeonId: 'rock-path', beat: 'act4.okidogi', floors: 15, levelIndex: 54 },
-    { dungeonId: 'side-path', beat: 'act4.munkidori', floors: 15, levelIndex: 54 },
-    { dungeonId: 'forest-path', beat: 'act4.fezandipiti', floors: 15, levelIndex: 54 },
-    { dungeonId: 'uproar-forest', beat: 'act4.ogerpon', floors: 20, levelIndex: 56 },
-    { dungeonId: 'crystal-cave-depths', beat: 'act4.terapagos', floors: 20, levelIndex: 58 },
-    { dungeonId: 'silent-chasm', beat: 'act4.pecharunt', floors: 40, levelIndex: 60, crew: CHASM_CREW },
+    { dungeonId: 'apple-woods', beat: 'act4.calyrex', floors: 20, levelIndex: 48 },
+    { dungeonId: 'tiny-meadow', beat: 'act4.enamorus', floors: 15, levelIndex: 48 },
+    { dungeonId: 'rock-path', beat: 'act4.okidogi', floors: 15, levelIndex: 50 },
+    { dungeonId: 'side-path', beat: 'act4.munkidori', floors: 15, levelIndex: 50 },
+    { dungeonId: 'forest-path', beat: 'act4.fezandipiti', floors: 15, levelIndex: 50 },
+    { dungeonId: 'uproar-forest', beat: 'act4.ogerpon', floors: 20, levelIndex: 51 },
+    { dungeonId: 'crystal-cave-depths', beat: 'act4.terapagos', floors: 20, levelIndex: 53 },
+    { dungeonId: 'silent-chasm', beat: 'act4.pecharunt', floors: 40, levelIndex: 54, crew: CHASM_CREW },
 ];
 
 /** The descent a run of `dungeonId` is, when the director handed it `beat`. */
