@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/
 import { expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
+import { bootTurns, type BootTurn } from '../helpers/boot-turns';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { registrySigner, type LeaderRow, type RegistrySigner } from '../helpers/registry-signer';
 import {
@@ -45,7 +46,10 @@ import EN from '../../public/i18n/en.json';
  * at boot, answered by a stub, and the last-known-user hint),
  * device key, register answers and party session. The shared `{ game }` page
  * is one signed-out guest with no party. `test.slow()` because one test boots
- * both, pairs them over WebRTC and enters the arena on both.
+ * both, pairs them over WebRTC and enters the arena on both. The two page
+ * loads take turns (`helpers/boot-turns.ts`): booted side by side, the second
+ * page ran out of `openApp`'s 15s window for `__pmdTestApi` on the 2026-11-29
+ * nightly, its CPUs shared with the first page's bundle compile.
  *
  * The two pages pair through a TURN relay on 127.0.0.1 that this worker
  * runs (`helpers/turn-relay.ts`), relay candidates only, and the test
@@ -127,6 +131,7 @@ async function bootPlayer(
     signalling: LocalSignalling,
     filed: () => boolean,
     relay: TurnRelay,
+    turn: BootTurn,
 ): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
     await mirrorAssets(context);
@@ -148,7 +153,7 @@ async function bootPlayer(
             return leader ? [leader] : [];
         },
     });
-    await openApp(page);
+    await turn(() => openApp(page));
     if (!(await assetsReachable(page, DUNGEON_ASSETS))) {
         await context.close();
         return null;
@@ -198,9 +203,10 @@ test('an unfiled seat holds up Start; once filed, both seal and fight as declare
     const signer = await registrySigner();
     const signalling = localSignalling();
     let bFiled = false;
+    const turn = bootTurns();
     const [a, b] = await Promise.all([
-        bootPlayer(browser, A_SPEC, signer, signalling, () => true, turnRelay),
-        bootPlayer(browser, B_SPEC, signer, signalling, () => bFiled, turnRelay),
+        bootPlayer(browser, A_SPEC, signer, signalling, () => true, turnRelay, turn),
+        bootPlayer(browser, B_SPEC, signer, signalling, () => bFiled, turnRelay, turn),
     ]);
     try {
         test.skip(!a || !b, 'game asset CDN unreachable here');
