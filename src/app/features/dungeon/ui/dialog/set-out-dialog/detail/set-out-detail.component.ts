@@ -70,6 +70,16 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
         </ul>
         }
 
+        @if (d.lead; as lead) {
+        <!-- Why the team goes, or what changed in town since it went
+             (owner playtest 2026-11-29): the act's reason, before the
+             numbers. -->
+        <section class="lead" [attr.data-set-out-lead]="lead.kind" aria-labelledby="set-out-lead-heading">
+            <h4 class="section" id="set-out-lead-heading">{{ lead.heading }}</h4>
+            <p class="lead-text">{{ lead.text }}</p>
+        </section>
+        }
+
         @if (d.actions; as actions) {
         <div class="actions">
             @if (actions.visit; as visit) {
@@ -577,6 +587,20 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
 
             .rules li {
                 margin-bottom: var(--ui-space-1);
+            }
+
+            .lead {
+                margin-bottom: var(--ui-space-3);
+            }
+
+            .lead .section {
+                margin-top: 0;
+            }
+
+            /* A note from Team Alakazam is a haiku: keep its line breaks. */
+            .lead-text {
+                margin: 0;
+                white-space: pre-line;
             }
 
             .note,

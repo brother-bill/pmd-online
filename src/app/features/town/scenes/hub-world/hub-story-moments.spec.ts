@@ -279,6 +279,7 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
     it('hands over the chat badge through the director once the charter has played', async () => {
         const { scene, director, marked, said, crashReports } = makeScene({
             held: ['act1.alakazam-sighting', 'act1.guild-induction', 'square.charter'],
+            cleared: ['tiny-woods'],
         });
 
         await openGuild(scene);
@@ -290,7 +291,7 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
         expect(scene['runStoryScene']).toHaveBeenCalledOnce();
         expect(vi.mocked(scene['runStoryScene']).mock.calls[0][1]).toEqual([...CHAT_INTRO_DEX_NOS]);
         expect(scene['battleSfx'].play).toHaveBeenCalledExactlyOnceWith(CHAT_INTRO_SFX);
-        expect(said).toEqual(['story.square.chat.badge', 'story.act1.guild.done.1']);
+        expect(said).toEqual(['story.square.chat.badge', 'story.act1.lead.tiny-woods.after', 'story.act1.lead.frosty-forest.why']);
         expect(director.playedIds()).toEqual(['square.chat-intro']);
         expect(marked).toEqual([]);
     });
@@ -300,20 +301,22 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
         // (and recorded without the director) until the owner decides.
         const { scene, director, marked, said } = makeScene({
             held: ['act1.alakazam-sighting', 'act1.guild-induction'],
+            cleared: ['tiny-woods'],
         });
 
         await openGuild(scene);
         await openGuild(scene);
 
         expect(scene['runStoryScene']).toHaveBeenCalledOnce();
-        expect(said).toEqual(['story.square.chat.badge', 'story.act1.guild.done.1']);
+        expect(said).toEqual(['story.square.chat.badge', 'story.act1.lead.tiny-woods.after', 'story.act1.lead.frosty-forest.why']);
         expect(director.played).not.toHaveBeenCalled();
         expect(marked).toEqual(['square.chat-intro']);
     });
 
-    it('rotates the standing lines once both beats are held', async () => {
+    it('rotates the standing lines once both beats are held, and Act 1 is over', async () => {
         const { scene, said } = makeScene({
             held: ['act1.alakazam-sighting', 'act1.guild-induction', 'square.chat-intro'],
+            cleared: ['tiny-woods', 'surrounded-sea'],
         });
 
         for (let visit = 0; visit < 4; visit++) await openGuild(scene);
@@ -323,6 +326,26 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
             'story.square.chat.ambient.1',
             'story.square.chat.ambient.2',
             'story.act1.guild.done.1',
+        ]);
+    });
+
+    it("gives the guild's news in the standing line's turn while Act 1 is on (owner playtest 2026-11-29)", async () => {
+        const { scene, said } = makeScene({
+            held: ['act1.alakazam-sighting', 'act1.guild-induction', 'square.chat-intro'],
+            cleared: ['tiny-woods', 'frosty-forest', 'mt-thunder'],
+        });
+
+        for (let visit = 0; visit < 4; visit++) await openGuild(scene);
+
+        // What changed since the last clear, then where the guild needs a
+        // team next and why; the chat lines keep their turns.
+        expect(said).toEqual([
+            'story.act1.lead.mt-thunder.after',
+            'story.act1.lead.mt-blaze.why',
+            'story.square.chat.ambient.1',
+            'story.square.chat.ambient.2',
+            'story.act1.lead.mt-thunder.after',
+            'story.act1.lead.mt-blaze.why',
         ]);
     });
 

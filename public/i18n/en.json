@@ -399,6 +399,10 @@
                 "side_trip": "A side trip: Act {{n}} can finish without it"
             },
             "locked_line": "Locked: {{reason}}",
+            "lead": {
+                "why": "Why go",
+                "after": "Since you went"
+            },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below"
@@ -567,6 +571,25 @@
             "node_route": "On the story route of {{acts}}.",
             "act_short": "Act {{n}}",
             "node_beacon": "A story scene waits here."
+        },
+        "story_map": {
+            "title": {
+                "alakazam": "Alakazam's map",
+                "gate": "The Dungeon Gate",
+                "guild": "The guild's map"
+            },
+            "square": "your town",
+            "summary": {
+                "title": "{{title}}, shown on screen.",
+                "here": "You are here: {{places}}.",
+                "marked": "Marked: {{places}}.",
+                "route": "A road is drawn from {{from}} to {{to}}.",
+                "unknown": "A question mark over {{places}}: nobody has drawn it yet.",
+                "gray": "Gone gray: {{places}}.",
+                "gray_spreads": "The gray spreads over {{places}}.",
+                "recedes": "The gray pulls back from {{places}}.",
+                "close_up": "In the corner, a picture of {{place}}."
+            }
         }
     },
     "natures": {
@@ -2283,7 +2306,8 @@
                     "blaze": "Mt. Thunder is behind you. Clear Mt. Blaze, and the Sealed Coast is open to you.",
                     "coast": "You have cleared both mountains. The Sealed Coast is open to you."
                 },
-                "follow": "Come along. I will show you the path out. Walk behind me, please."
+                "follow": "Come along. I will show you the path out. Walk behind me, please.",
+                "why": "My forest is quiet because I sweep it. The mountains have gone quiet by themselves, and mountains never do. Go and listen to them."
             },
             "bidoof": {
                 "savings": "Take Bidoof's life savings?",
@@ -2471,6 +2495,48 @@
                 "reward": {
                     "1": "Moltres leaves something glittering on the warm stone… (1,000 Poké)"
                 }
+            },
+            "lead": {
+                "tiny-woods": {
+                    "why": "Smeargle's child went into Tiny Woods to pick flowers and has not come home. The woods have gone strangely quiet, and something at their heart is guarding the way.",
+                    "after": "The birds are back in Tiny Woods. Team Alakazam came all this way to hear it, and left you a warning: silence like that spreads."
+                },
+                "frosty-forest": {
+                    "why": "The Whismur family came by the guild: the great bird of Frosty Forest has stopped singing at night. Articuno likes a quiet forest, but not a silent one. Is it the silence Team Alakazam warned you about?",
+                    "after": "Articuno sings over Frosty Forest again, and the Whismur family sing back, every night. Articuno sent you on to the two mountains, because mountains never go quiet by themselves."
+                },
+                "mt-thunder": {
+                    "why": "Magnemite of the Magnezone Squad reports thunder on Mt. Thunder with no echo. BZZT. The storm strikes, and the mountain gives nothing back.",
+                    "after": "Mt. Thunder rings again: the whole square heard it this morning. Zapdos asked you to shout at whatever is swallowing the echoes, if you ever find it."
+                },
+                "mt-blaze": {
+                    "why": "Torchic came by the guild in tears: Moltres and Zapdos are quarreling on Mt. Blaze so loudly that nobody can climb it. Birds argue when they are frightened. Find out what frightened these two.",
+                    "after": "Mt. Blaze glows at night again, and Torchic has told the whole square. Twice. The birds still argue, but they argue like themselves now."
+                },
+                "western-cave": {
+                    "why": "Team Alakazam left a note at the guild desk, for you:\n“The western cave hums.\nSomething there is listening.\nAsk it what it hears.”",
+                    "after": "Mewtwo told you that you were called, and sent you toward the sea. Alakazam's second note says only:\n“So it spoke to you.\nThen you heard more than I did.\nWrite all of it down.”"
+                },
+                "buried-relic": {
+                    "why": "Travelers say the old road past the Buried Relic is getting hard to find. Mew lives in the Relic, and Mew always knows where forgotten things wander off to.",
+                    "after": "Mew pointed you on: three beasts still waiting for a bird, and a sea gone gray. Things keep forgetting themselves, Mew said, and even Mew could not make that funny."
+                },
+                "lightning-field": {
+                    "why": "Old Arcanine, Growlithe's grandpa, says three beasts rose from a burned tower long ago and still keep their places. The Lightning Field sparks at nothing all night: that is Raikou, running laps. What is it waiting for?",
+                    "after": "The Lightning Field sparks on purpose again. Growlithe says the static makes his fur stand up, and he loves it. Raikou is still running, and still waiting for the one who raised it."
+                },
+                "deep-dark-crater": {
+                    "why": "Smoke from Deep Dark Crater reaches the square some nights now. Old Arcanine says Entei keeps every stone burning on purpose, night after night. Ask it why.",
+                    "after": "The smoke over the square has thinned. Entei asked you whether a memory is worth the burning, and Old Arcanine says it sleeps some nights now."
+                },
+                "northwind-field": {
+                    "why": "Lotad says the river through the square runs cold and gray at the edges. It comes down from the north, where Suicune keeps the water clean. Has the quiet reached the water too?",
+                    "after": "The river runs clear through the square again, and Lotad drifts up and down it, very pleased. Suicune gave you a message for the bird with wings of every color."
+                },
+                "surrounded-sea": {
+                    "why": "Pelipper will not fly the sea route anymore. The water has gone gray, and something out there sings to it all night, alone. Every stream in the region runs into that sea.",
+                    "after": "The sea is blue again, and Pelipper flies the sea route. Lugia named the gray: a graypatch, a place forgetting its own song. Other Keepers still sing alone."
+                }
             }
         },
         "act2": {
@@ -2569,6 +2635,7 @@
                 "9": "I would go myself.\nBut someone must watch the sea.\nCharizard? Seasick.",
                 "10": "ONE time!",
                 "11": "Go, then. See for me.\nReport back when you are done.\nUse full sentences.",
+                "5b": "(staring at the map) All that gray… that's the quiet? There's so much of it. It's nearly everything past the coast.",
                 "11b": "Mt. Faraway, then the Spine of the Sky. We'll report back. In full sentences.",
                 "7b": "(turning back to you)\nSo. You two, a task.\nThe map is moving at last.\nI need eyes on it.",
                 "4b": "Wait. You flew all night… to see US?",
@@ -11930,7 +11997,18 @@
                         "3": "In the ash is a bell. Cracked. Silent. The tower's.",
                         "4": "Your friend carries a bell from a tower too.",
                         "5": "It's… it's just a bell.",
-                        "6": "Ash can be carried. A tower can't. It is not the worst thing to carry."
+                        "6": "Ash can be carried. A tower can't. It is not the worst thing to carry.",
+                        "decide": {
+                            "1": "Kshaaa… Enough. You never once reached for the fire. You only kept me from hiding behind it.",
+                            "2": "Why do you keep it burning? There's nothing left in it to burn.",
+                            "3": "While it burned, I could tell myself the tower was still standing. So I never left it. Not for one night. Not even for the three I raised.",
+                            "4": "The sea sings again. I heard it from here. Lugia kept its song alone, and nearly lost the sea to it. I have been doing the same thing with a fire.",
+                            "5": "The tower is gone. I cannot keep it, however long I burn. The three I raised are not gone: Raikou and Entei and Suicune. I would rather keep them."
+                        },
+                        "onward": {
+                            "1": "I am going to find the three. I owe them an apology, and a long flight.",
+                            "2": "And you two: somewhere another Keeper is guarding something alone, as I was, as Lugia was. Go and stand with it. That is how a place remembers."
+                        }
                     },
                     "ember": {
                         "ask": "Take it, if you like. Or leave it here with me.",
