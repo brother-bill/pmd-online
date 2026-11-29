@@ -310,9 +310,18 @@ test.describe('the developer story browser', () => {
             const fainted = ['Deoxys-Defense', 'Deoxys-Attack', 'Deoxys-Speed'].map(name => log.indexOf(`${name} fainted!`));
             expect(fainted.every(at => at >= 0), `each forme fainted in the log: ${JSON.stringify(log.slice(-20))}`).toBe(true);
             expect([...fainted].sort((a, b) => a - b)).toEqual(fainted);
-            for (const line of [copy.first.outro['1'], copy.first.outro['2']]) {
+            // The outro, then the win's reward (the 1,000 Poké a real win pays).
+            for (const line of [copy.first.outro['1'], copy.first.outro['2'], copy.first.reward]) {
                 expect(await advanceReadyLine(page, { shows: plainStoryText(line) })).toBe('read');
             }
+            // Whatever the floor says after it, read through to the run's results.
+            const results = page.locator('app-expedition-results-dialog');
+            for (let lines = 0; !(await results.count()); lines++) {
+                expect(lines, 'the win reached the results within 24 lines').toBeLessThan(24);
+                const read = await advanceReadyLine(page, { opens: 'app-expedition-results-dialog' });
+                if (read === 'choice') await page.locator('app-story-text-dialog .choice-option').first().press('Enter');
+            }
+            await expect(results).toContainText('Dungeon cleared!');
             // Recorded as a win records it: the first meeting and the clear.
             await expect.poll(() => cleared(page, 'meteor-cave'), { timeout: 60_000 }).toBe(true);
             expect(await slotParked(page)).toBe(true);
