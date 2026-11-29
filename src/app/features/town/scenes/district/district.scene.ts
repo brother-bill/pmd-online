@@ -153,7 +153,7 @@ import {
 import { addPaintingFrame } from '../../../../core/scenes/district-kit/district-painting-frame';
 import { refreshWorldTextZoom, gameOf } from '../../../../shared/lib/canvas-text/canvas-text';
 import { makeWorldTextReadable } from '../../../../shared/lib/canvas-text/screen-text-size';
-import { mountLetterboxBackdrop, outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { cropToView, mountLetterboxBackdrop, outdoorFitZoom, paintingViewRect } from '../../../../core/scenes/district-kit/district-letterbox';
 import { renderScaleOf } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { installDistrictPhysics } from '../../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer, drawnGhostBox } from './peer-ghosts';
@@ -915,6 +915,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             }
             this.adoptMap(mounted);
             this.standInForMissingPainting();
+            // The part of the painting the camera may show: all of it, less a
+            // generator's border (Halfturn's white edge columns, owner
+            // playtest 2026-11-29). The fit, the camera bounds, the crop and
+            // the letterbox all read this one rect.
+            const fullMap = { width: this.map.widthPx, height: this.map.heightPx };
+            const view = paintingViewRect(fullMap, this.descriptor.paintingInset);
+            cropToView(mounted.art.below, fullMap, view);
+            cropToView(mounted.art.above, fullMap, view);
             const onBaseZoom = (zoom: number): void => this.setWorldTextZoom(zoom);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
@@ -924,13 +932,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 // (district-letterbox.ts, owner 2026-10-21). A Friend Area
                 // picks its zoom for whole device px first (#4613).
                 const descriptor = this.descriptor;
-                const map = { width: this.map.widthPx, height: this.map.heightPx };
+                const map = { width: view.width, height: view.height };
                 const game = gameOf(this);
                 this.releaseViewportFit = installDistrictViewportFit(this, descriptor.zoom, map.width, onBaseZoom,
-                    view => outdoorFitZoom(descriptor, view, map, renderScaleOf(game)));
+                    camera => outdoorFitZoom(descriptor, camera, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
-                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
+                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, fullMap, view);
                 // The margin is the painting continued, so it takes the
                 // painting's night (operator 2026-11-22: an unlit mirror read
                 // as a lighter or darker strip with a seam at the map's edge).
@@ -966,10 +974,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
             this.player.face(mounted.facing);
             this.attachPlayerCollider();
-            followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, {
-                width: this.map.widthPx,
-                height: this.map.heightPx,
-            }, { centreShortAxes: this.letterboxesSmallMap() });
+            followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, view,
+                { centreShortAxes: this.letterboxesSmallMap() });
 
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
