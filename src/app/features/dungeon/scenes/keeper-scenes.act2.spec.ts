@@ -18,14 +18,16 @@ import {
     LATIOS_FIRST,
     TEAM_RASCAL_CHASE,
 } from './keeper-scenes.act2';
-import { CHIME_GUEST, storyGuestFor } from './story-guests';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { BOSS_ENCOUNTERS } from '../config/boss-encounters.config';
+import { CHIME_GUEST, JIRACHI_GUEST, STORY_GUESTS, storyGuestFor } from './story-guests';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 const directionsOf = (beats: readonly KeeperBeat[]) => beats.filter(isKeeperDirection);
 
 async function holdsFor(
     spec: typeof HO_OH_FIRST,
-    state: { choices?: Record<string, string>; cleared?: string[]; flags?: string[] },
+    state: { choices?: Record<string, string>; cleared?: string[]; flags?: string[]; guests?: string[] },
 ): Promise<(condition: KeeperCondition) => boolean> {
     return readKeeperConditions(
         spec,
@@ -33,6 +35,7 @@ async function holdsFor(
             getChoice: async id => state.choices?.[id] ?? null,
             getStoryFlag: async flag => state.flags?.includes(flag) ?? false,
             hasBeat: async () => false,
+            guestWithTeam: flag => state.guests?.includes(flag) ?? false,
         },
         id => state.cleared?.includes(id) ?? false,
     );
@@ -124,10 +127,13 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
         expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.intro, stayed))).not.toContain('story.keeper.latios.first.come.1');
     });
 
-    it("thanks Chime after Latios only when Chime came along", async () => {
-        const withChime = await holdsFor(LATIOS_FIRST, { flags: [CHIME_NORTHERN_RANGE_FLAG] });
+    it("thanks Chime after Latios only while Chime is on the summit to hear it", async () => {
+        const withChime = await holdsFor(LATIOS_FIRST, { flags: [CHIME_NORTHERN_RANGE_FLAG], guests: [CHIME_NORTHERN_RANGE_FLAG] });
+        // It joined, then fainted on the way: the flag is set, and nobody is there to thank.
+        const fainted = await holdsFor(LATIOS_FIRST, { flags: [CHIME_NORTHERN_RANGE_FLAG] });
         const without = await holdsFor(LATIOS_FIRST, {});
         expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.after ?? [], withChime))).toEqual(['story.keeper.latios.first.after.chime']);
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.after ?? [], fainted))).toEqual([]);
         expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.after ?? [], without))).toEqual([]);
     });
 
@@ -167,4 +173,36 @@ describe('story guests (doc 68 §1.1)', () => {
         expect(storyGuestFor({ dungeonId: 'mt-faraway', floor: 1, solo: true, beatDue: () => true, carried: none })).toBeNull();
         expect(storyGuestFor({ dungeonId: 'northern-range', floor: 1, solo: true, beatDue: () => false, carried: none })).toBeNull();
     });
+
+    // Owner playtest 2026-11-29: Chime spoke, and was spoken to, at Latios
+    // with no Chimecho on the summit, because the carry stopped at the boss floor.
+    it('walks into the Keeper\'s room with the team, by the carry, and never joins there', () => {
+        const carried = (id: string) => id === CHIME_GUEST.id;
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 18, bossFloor: true, solo: true, beatDue: due, carried })).toEqual({ guest: CHIME_GUEST, mode: 'carry' });
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 18, bossFloor: true, solo: true, beatDue: due, carried: none })).toBeNull();
+    });
+
+    it('stays out of the Keeper\'s room when the guest IS its Keeper (Jirachi, home at Wish Cave)', () => {
+        const carried = (id: string) => id === JIRACHI_GUEST.id;
+        const jirachiDue = (beat: string) => beat === JIRACHI_GUEST.beat;
+        expect(storyGuestFor({ dungeonId: 'wish-cave', floor: 4, solo: true, beatDue: jirachiDue, carried })?.mode).toBe('carry');
+        expect(storyGuestFor({ dungeonId: 'wish-cave', floor: 9, bossFloor: true, solo: true, beatDue: jirachiDue, carried })).toBeNull();
+    });
+
+    it.each(STORY_GUESTS.map(guest => ({ name: guest.name, dungeonId: guest.dungeonId, guest })))(
+        '$name at $dungeonId: a guest that walks in is its Keeper scene\'s guest cast member; one that does not is the Keeper',
+        ({ guest }) => {
+            const keeperSpecies = getDungeonById(guest.dungeonId)?.boss.species;
+            // The scene the guest's own beat plays there (a story Keeper row).
+            const story = BOSS_ENCOUNTERS[guest.dungeonId]?.story;
+            expect(story?.beat).toBe(guest.beat);
+            const spec = story?.first;
+            if (guest.keeperRoom === 'is-the-keeper') {
+                expect(keeperSpecies).toBe(guest.species);
+                return;
+            }
+            expect(keeperSpecies).not.toBe(guest.species);
+            expect(spec?.cast?.find(member => member.guest === guest.flag)).toMatchObject({ species: guest.species });
+        },
+    );
 });

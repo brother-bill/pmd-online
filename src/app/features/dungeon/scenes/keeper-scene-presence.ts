@@ -36,7 +36,11 @@ import {
  *
  * Every save a scene can meet is walked: each condition's answers, each
  * choice's options. Who a line is said TO is read off the English: a
- * `(to X)` stage note, and a name set off by a comma ("…, Chime.").
+ * `(to X)` stage note, and a name set off by a comma ("…, Chime."). A name
+ * standing alone as a sentence is not read as an address, because the
+ * scenes use it both ways: "…Raikou. You left the field." is said to
+ * Raikou, but "…Growlithe." answers a question and "Jirachi." names someone
+ * in passing.
  */
 
 /** Speakers with no body by their kind, and why: the narrator's explicit offstage mark. */

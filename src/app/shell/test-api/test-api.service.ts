@@ -5237,6 +5237,30 @@ export class TestApiService implements TestApiHookSink {
             /** Ally entity ids in the HUD snapshot — leader-only MP asserts. */
             dungeonAllies: () => this.store.allyEntities().map(a => a.id),
 
+            /**
+             * Every ally on the live entity grid with its sprite as drawn:
+             * whether it is shown (`visible`, `alpha`) and inside the camera's
+             * view. The HUD snapshot (`dungeonState().allies`) is synced at turn
+             * boundaries, so through a boss floor's intro it still lists the
+             * floor before; this reads the grid. A Keeper scene's story guest
+             * (Chime at Latios and Rayquaza) is asserted here.
+             */
+            floorAllies: () => {
+                const cam = this.scenes.getCurrentScene()?.cameras?.main;
+                return (this.turnEngine?.getAllAllies() ?? []).map(ally => {
+                    const s = (ally as unknown as { sprite?: { x: number; y: number; visible: boolean; alpha: number; active: boolean } }).sprite;
+                    return {
+                        id: ally.id,
+                        species: ally.speciesName,
+                        x: ally.position.x,
+                        y: ally.position.y,
+                        hp: ally.stats.hp,
+                        shown: !!s && s.active && s.visible && s.alpha > 0,
+                        onCamera: !!s && !!cam && cam.worldView.contains(s.x, s.y),
+                    };
+                });
+            },
+
             /** Peer-mirror peerIds currently ON the local entity grid (MP:
              *  a downed / stairs-waiting teammate drops off, so this shrinks). */
             dungeonPeerMirrors: () => {

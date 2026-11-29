@@ -82,6 +82,18 @@ export interface StoryGuestDef {
      * directions around it).
      */
     support?: { kind: 'heal-per-floor'; firstHeal: readonly StoryGuestBeat[] };
+    /**
+     * What it does at the bottom, in the Keeper's room:
+     * - `walks-in`: it comes down the last stairs with the team (the carry),
+     *   stands in the talk staging and fights beside it, and the Keeper
+     *   scene's `guest` cast member is that live ally (Chime at Latios and at
+     *   Rayquaza, owner playtest 2026-11-29);
+     * - `is-the-keeper`: the room is where it was going, and it is waiting
+     *   there as the floor's Keeper, so the ally does not come down too (a
+     *   second body of the same Pokémon): Jirachi's walk home ends as Wish
+     *   Cave's Keeper.
+     */
+    keeperRoom: 'walks-in' | 'is-the-keeper';
 }
 
 export const CHIME_GUEST: StoryGuestDef = {
@@ -92,6 +104,7 @@ export const CHIME_GUEST: StoryGuestDef = {
     dungeonId: 'northern-range',
     beat: 'act2.latios',
     flag: CHIME_NORTHERN_RANGE_FLAG,
+    keeperRoom: 'walks-in',
     joinLines: [
         { pan: 'guest' },
         { emote: 'guest', glyph: '♪' },
@@ -116,6 +129,7 @@ export const CHIME_SKY_TOWER_GUEST: StoryGuestDef = {
     dungeonId: 'sky-tower',
     beat: 'act2.rayquaza',
     flag: CHIME_SKY_TOWER_FLAG,
+    keeperRoom: 'walks-in',
     joinLines: [
         { pan: 'guest' },
         { emote: 'guest', glyph: '♪' },
@@ -145,6 +159,8 @@ export const JIRACHI_GUEST: StoryGuestDef = {
     dungeonId: 'wish-cave',
     beat: 'act2.jirachi-day-7',
     flag: JIRACHI_WISH_CAVE_FLAG,
+    // It walks home to Wish Cave, and it is the one waiting at the bottom.
+    keeperRoom: 'is-the-keeper',
     // Asleep as it joins ("Fwaah…"), and asleep again on its "Zzz…".
     joinLines: [
         { pan: 'guest' },
@@ -179,12 +195,15 @@ export function isStoryGuestId(entityId: string): boolean {
  *
  * - `join`: floor 1, no carry yet: spawn it fresh and play its join lines.
  * - `carry`: a later floor, and the guest came through the stairs alive.
- * - null: no guest here (another dungeon, a party, its beat not due, or it
- *   fainted on the way).
+ * - null: no guest here (another dungeon, a party, its beat not due, it
+ *   fainted on the way, or this is the Keeper's room and the guest is the
+ *   Keeper itself, `keeperRoom: 'is-the-keeper'`).
  */
 export function storyGuestFor(input: {
     dungeonId: string | null | undefined;
     floor: number;
+    /** Is this floor build the Keeper's room (a boss floor)? */
+    bossFloor?: boolean;
     solo: boolean;
     /** Is this guest's beat due right now (`StoryDirectorService.dueBeat`)? */
     beatDue: (beatId: string) => boolean;
@@ -194,6 +213,7 @@ export function storyGuestFor(input: {
     if (!input.solo || !input.dungeonId) return null;
     const guest = STORY_GUESTS.find(candidate => candidate.dungeonId === input.dungeonId);
     if (!guest || !input.beatDue(guest.beat)) return null;
+    if (input.bossFloor && guest.keeperRoom !== 'walks-in') return null;
     if (input.carried(guest.id)) return { guest, mode: 'carry' };
     return input.floor === 1 ? { guest, mode: 'join' } : null;
 }

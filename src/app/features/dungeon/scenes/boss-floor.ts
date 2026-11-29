@@ -1691,8 +1691,10 @@ export class BossFloor {
         }
         // Every other ally on the floor (a story guest such as Chime, a third
         // member) answers its own lines by species, and keeps its facing for the fight.
-        for (const other of (this.host.entityGrid?.getAllAllies() ?? []) as EnemyEntity[]) {
-            if (other === ally || other.isRemotePeer || other.stats.hp <= 0 || typeof other.cinematicTarget !== 'function') continue;
+        // A peer's mirror is not this client's to stage (its stand-in is, below).
+        const others = (this.host.entityGrid?.getAllAllies() ?? []).filter(entity => !entity.isRemotePeer) as EnemyEntity[];
+        for (const other of others) {
+            if (other === ally || other.stats.hp <= 0 || typeof other.cinematicTarget !== 'function') continue;
             const otherAt = other.cinematicTarget();
             if (!otherAt) continue;
             bodies.push({
