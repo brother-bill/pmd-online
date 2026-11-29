@@ -291,7 +291,17 @@ export const GIRATINA_REVISIT: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [k('story.keeper.giratina.revisit.intro.1')],
     challenge: [k('story.keeper.giratina.revisit.challenge.1')],
-    outro: [k('story.keeper.giratina.revisit.outro.1')],
+    // R34: the Partner told the door "I'll come back for you", and Giratina's
+    // rule lets a forgotten thing out only once everyone remembers it. When
+    // Pecharunt opens its hands (A4-5c), Evensong is remembered by everyone,
+    // so the door has gone home, and Giratina says so.
+    outro: [
+        {
+            when: { beat: 'act4.pecharunt' },
+            lines: [k('story.keeper.giratina.revisit.door-home.1')],
+            otherwise: [k('story.keeper.giratina.revisit.outro.1')],
+        },
+    ],
     reward: REVISIT_REWARD,
 };
 

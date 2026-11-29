@@ -80,7 +80,8 @@ export type LedgerCondition =
     | { flag: string }
     | { beat: string }
     | { cleared: string }
-    | { all: readonly LedgerCondition[] };
+    | { all: readonly LedgerCondition[] }
+    | { not: LedgerCondition };
 
 export interface LedgerBranch {
     kind: 'branch';
@@ -113,6 +114,7 @@ export function hasSeenBeat(beatId: string, memory: LedgerMemory): boolean {
 
 export function evaluateLedgerCondition(condition: LedgerCondition, memory: LedgerMemory): boolean {
     if ('all' in condition) return condition.all.every(part => evaluateLedgerCondition(part, memory));
+    if ('not' in condition) return !evaluateLedgerCondition(condition.not, memory);
     if ('choice' in condition) return memory.choices[condition.choice] === condition.is;
     if ('flag' in condition) return memory.flags.has(condition.flag);
     if ('beat' in condition) return memory.beats.has(condition.beat);

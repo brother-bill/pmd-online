@@ -283,6 +283,10 @@ export const ACT4_SQUARE_LINES = {
             narrator('story.act4.three-seats.open.3'),
             narrator('story.act4.three-seats.open.4'),
             tyranitar('story.act4.three-seats.open.5', 'Teary-Eyed'),
+            // R34: Silenced mid-sentence on the mountain ("You know how I feel
+            // about"), he finishes it first. Charizard said he thinks a brave
+            // thing is a sentence you finish.
+            alakazam('story.act4.three-seats.finish'),
         ],
         talk: [
             alakazam('story.act4.three-seats.1'),

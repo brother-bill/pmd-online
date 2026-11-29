@@ -279,6 +279,7 @@ import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beac
 import { guildTourHandOffData } from '../district/guild-tour-handoff';
 import {
     askGuildTour,
+    playDeskNews,
     GUILD_TOUR_DEX_NOS,
     playSquareTour,
     playTourSkip,
@@ -1303,6 +1304,7 @@ export class HubWorldScene extends DistrictScene {
                 [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
                 async () => {
                     const ctx = this.guildTourContext(script);
+                    await playDeskNews(ctx);
                     if ((await askGuildTour(ctx)) === 'skip') {
                         await playTourSkip(ctx);
                         return 'hall' as const;

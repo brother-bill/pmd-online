@@ -124,6 +124,16 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
         requires: { beats: ['act3.nib'] },
         once: true,
     },
+    {
+        // R34: A1-8's client, D, remembered an old road that had gone
+        // (`story.act1.wrongness1.cancel`). Pecharunt's opened hands sent
+        // everything it took home, so D's road is back: a notice once the
+        // hero is home too (A4-6c), for a save that read the cancellation.
+        id: 'act4-road-home',
+        keyBase: 'story.act4.road-home',
+        requires: { beats: ['act4.return', 'act1.wrongness-1'] },
+        once: true,
+    },
 ];
 
 /**

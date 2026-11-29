@@ -148,6 +148,9 @@ export const ACT3_NORTH_LINES = {
     observatory: {
         open: [narrator('story.act3.observatory.open.1'), narrator('story.act3.observatory.open.2')],
         talk: [
+            // R34: the Refrain's "Go east. Report back." is answered: the
+            // east's report is what half filled the blank corner.
+            alakazam('story.act3.observatory.report'),
             alakazam('story.act3.observatory.1'),
             alakazam('story.act3.observatory.1b'),
             alakazam('story.act3.observatory.2'),

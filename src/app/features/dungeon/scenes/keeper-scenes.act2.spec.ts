@@ -46,6 +46,22 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
         expect(keysOf(resolveKeeperBlock(HO_OH_FIRST.intro, three))).toContain('story.keeper.ho-oh.first.beasts.1');
     });
 
+    it("Ho-Oh hears Suicune's message whenever Suicune was met, once and only once (R34)", async () => {
+        const said = async (cleared: string[]) =>
+            keysOf(resolveKeeperBlock(HO_OH_FIRST.intro, await holdsFor(HO_OH_FIRST, { cleared })));
+        const suicuneOnly = await said(['northwind-field']);
+        expect(suicuneOnly).toContain('story.keeper.ho-oh.first.suicune.1');
+        expect(suicuneOnly).not.toContain('story.keeper.ho-oh.first.beasts.1');
+        expect(suicuneOnly.filter(key => key === 'story.keeper.ho-oh.first.beasts.3')).toHaveLength(1);
+        const all = await said(['lightning-field', 'deep-dark-crater', 'northwind-field']);
+        expect(all).toContain('story.keeper.ho-oh.first.beasts.1');
+        expect(all).not.toContain('story.keeper.ho-oh.first.suicune.1');
+        expect(all.filter(key => key === 'story.keeper.ho-oh.first.beasts.3')).toHaveLength(1);
+        const noSuicune = await said(['lightning-field', 'deep-dark-crater']);
+        expect(noSuicune).not.toContain('story.keeper.ho-oh.first.suicune.1');
+        expect(noSuicune).not.toContain('story.keeper.ho-oh.first.beasts.3');
+    });
+
     it('Raikou interrupts Ho-Oh when told to go, entering and leaving as a cast member', async () => {
         const go = await holdsFor(HO_OH_FIRST, { choices: { 'raikou-wait': 'go' } });
         const intro = resolveKeeperBlock(HO_OH_FIRST.intro, go);

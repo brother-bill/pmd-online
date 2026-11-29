@@ -90,6 +90,17 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
             ],
         },
         {
+            // R34: the Partner promised Suicune (`story.keeper.suicune.first.outro.4`)
+            // to carry its message to Ho-Oh. A team that met Suicune but not
+            // all three still keeps that promise, in Suicune's name.
+            when: { all: [{ cleared: 'northwind-field' }, { not: MET_THE_BEASTS }] },
+            lines: [
+                partner('story.keeper.ho-oh.first.suicune.1'),
+                k('story.keeper.ho-oh.first.beasts.2', 'Sad'),
+                k('story.keeper.ho-oh.first.beasts.3', 'Sad'),
+            ],
+        },
+        {
             when: { choice: 'entei-fire', is: 'let' },
             lines: [k('story.keeper.ho-oh.first.entei-let')],
         },

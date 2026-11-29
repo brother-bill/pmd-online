@@ -153,6 +153,9 @@ export const ACT3_SQUARE_LINES = {
     // A3-0b
     refrain: {
         arrive: [
+            // R34: A2-0b asked for a report "in full sentences", and the hero
+            // promised one. Alakazam has it before he starts counting.
+            alakazam('story.act3.refrain.report'),
             alakazam('story.act3.refrain.1'),
             charizard('story.act3.refrain.2', 'Angry'),
             alakazam('story.act3.refrain.3'),

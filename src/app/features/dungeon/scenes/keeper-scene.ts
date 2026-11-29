@@ -193,7 +193,9 @@ export type KeeperCondition =
     | { beat: string }
     | { cleared: string }
     /** Every one of these (Ho-Oh: the team met all three beasts). */
-    | { all: readonly KeeperCondition[] };
+    | { all: readonly KeeperCondition[] }
+    /** This one does not hold (Ho-Oh: Suicune's message, when not all three beasts were met). */
+    | { not: KeeperCondition };
 
 /** What a block holds besides variants: a line, or a stage direction. */
 export type KeeperBeat = KeeperLine | KeeperDirection;
@@ -348,6 +350,8 @@ export async function readKeeperConditions(
         if ('all' in condition) {
             value = true;
             for (const part of condition.all) value = (await evaluate(part)) && value;
+        } else if ('not' in condition) {
+            value = !(await evaluate(condition.not));
         } else if ('choice' in condition) {
             value = (await memory.getChoice?.(condition.choice)) === condition.is;
         } else if ('flag' in condition) {
