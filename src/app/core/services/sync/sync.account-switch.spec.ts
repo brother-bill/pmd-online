@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
@@ -17,6 +17,9 @@ import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
 import { RECONCILE_LEASE_KEY } from './reconcile-lease';
 import { OTHER_ACCOUNT_NOTICE, SyncService, UNPARKED_NOTICE } from './sync.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * Whose save goes to whose cloud, over the REAL cookie session (ngx-auth's
@@ -113,10 +116,13 @@ describe('SyncService: the local save belongs to an account', () => {
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
                         isFreshInstall: async () => fresh,
-                        importBlob: async (next: PmdSaveBlob) => {
-                            if (importImpl) return importImpl(next);
-                            local = structuredClone(next);
-                            fresh = false;
+                        importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
+                            if (importImpl) await importImpl(next);
+                            else {
+                                local = structuredClone(next);
+                                fresh = false;
+                            }
+                            return NOTHING_KEPT;
                         },
                     },
                 },
