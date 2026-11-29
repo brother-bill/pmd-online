@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HOME_3D } from '../../config/home-3d.config';
 import { ActorSteadyScale, criticalSpringRate, stepCriticalSpring, TexelScaleEase, texelScreenPx, type ActorScaleEaseConfig } from './pmd-actor-scale';
 import { PmdBillboard, type BillboardView } from './pmd-billboard';
+import { snappedFrameOrigin } from './pmd-billboard-math';
 import type { PmdAnimationSheet, PmdSpriteSheet } from './pmd-sprite-sheets';
 
 /**
@@ -134,6 +135,24 @@ describe('TexelScaleEase', () => {
     it('never draws below 1 px a texel', () => {
         const ease = restingOn(2);
         for (const f of run(ease, 1, 60, 0, 400)) expect(f.shown).toBeGreaterThanOrEqual(1);
+    });
+
+    it('keeps the feet on the anchor and the frame centered over it on every eased frame, so the shadow under them never detaches', () => {
+        // A 40x48 texel frame whose feet stand 40 texels down, on a fractional anchor.
+        const anchor = { x: 311.4, y: 207.8 };
+        const frame = { w: 40, h: 48 };
+        const feet = 40;
+        for (const [from, to] of [[3, 4], [4, 3], [2, 5]] as const) {
+            for (const f of run(restingOn(from), to, 60, 0, 400)) {
+                const origin = snappedFrameOrigin(anchor, frame, feet, f.shown);
+                // The origin is a whole pixel (the art lands on the pixel grid
+                // even mid-ease), and rounding moves the drawn feet and center
+                // at most half a pixel off the anchor the shadow is drawn at.
+                expect(Number.isInteger(origin.x) && Number.isInteger(origin.y)).toBe(true);
+                expect(Math.abs(origin.y + feet * f.shown - anchor.y), `${from}->${to} at ${f.t} ms`).toBeLessThanOrEqual(0.5);
+                expect(Math.abs(origin.x + 0.5 * frame.w * f.shown - anchor.x), `${from}->${to} at ${f.t} ms`).toBeLessThanOrEqual(0.5);
+            }
+        }
     });
 });
 
