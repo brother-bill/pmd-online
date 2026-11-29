@@ -91,8 +91,8 @@ export interface Camp3dSparkleSource {
     /**
      * The sparkle's player, asked for the first time a bed is wet: the
      * camp's is a dynamic import (its chunk carries no flipbook,
-     * `camp-3d-chunk.spec.ts`), the room's the class it already holds for
-     * its emotes.
+     * `camp-3d-chunk.spec.ts`), the room's its emotes' chunk
+     * (`Home3dScene.loadEmotes`).
      */
     readonly player: () => Promise<typeof ParticleSheetPlayer>;
 }
