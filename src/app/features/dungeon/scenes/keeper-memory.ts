@@ -83,8 +83,8 @@ export const SILHOUETTE_LOOK = {
     moon: 0xa8b8ff,
     /** The glow's outer radius (stage px), and its rings: how many, and what each adds. */
     glowRadius: 34,
-    glowRings: 8,
-    ringAlpha: 0.075,
+    glowRings: 16,
+    ringAlpha: 0.038,
     /** A hop's height (stage px) and one hop's length. */
     hopPx: 4,
     hopMs: 180,
