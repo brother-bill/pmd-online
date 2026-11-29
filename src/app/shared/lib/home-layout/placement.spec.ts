@@ -194,13 +194,13 @@ describe('resolved surface capacity', () => {
 
     it('gives cards and turnarounds no implicit capacity', () => {
         expect(surfaceSlotsOf(getFurnitureDef('chair_wood')!)).toBe(0);
-        expect(surfaceSlotsOf({ ...box, turnaround: { sheet: 'fixture', art: { w: 32, h: 32 } } })).toBe(0);
+        expect(surfaceSlotsOf({ ...box, turnaround: { sheet: 'fixture', art: { w: 32, h: 32 }, frames: ['S', 'W', 'N', 'E'] } })).toBe(0);
     });
 
     it('follows explicit kind and layer precedence over cuts and turnarounds', () => {
         expect(surfaceSlotsOf({ ...box, view3d: 'card' })).toBe(0);
         expect(surfaceSlotsOf({ ...box, view3d: 'turnaround' })).toBe(0);
-        expect(surfaceSlotsOf({ ...box, view3d: 'box', turnaround: { sheet: 'fixture', art: { w: 32, h: 32 } } })).toBe(2);
+        expect(surfaceSlotsOf({ ...box, view3d: 'box', turnaround: { sheet: 'fixture', art: { w: 32, h: 32 }, frames: ['S', 'W', 'N', 'E'] } })).toBe(2);
         expect(surfaceSlotsOf({ ...box, layer: 'surface', view3d: 'box' })).toBe(0);
     });
 });

@@ -1,3 +1,4 @@
+import { flatModelSlot } from '../../../shared/config/flat-furniture-3d.config';
 import { FURNITURE_REGISTRY, type FurnitureDef } from '../../../shared/config/furniture-registry';
 import { MODEL_REGISTRY } from '../../../shared/config/model-registry';
 import { turnaroundStripFrames } from '../../../shared/lib/home-draw/furniture-draw';
@@ -92,16 +93,27 @@ function verdictOf(drawn: Compass | null, picture: FacingPicture, model: Compass
     return drawn === model ? 'match' : 'mismatch';
 }
 
-/** Does this row stand as a shipped model in some view (the room's slot or the yard's, both its id)? */
-export function hasShippedModel(def: Pick<FurnitureDef, 'id'>): boolean {
+/**
+ * The shipped model a row stands as, or null: a flat row's model slot
+ * (`flatModelSlot`, which may be another id, the weeds' grass clump), else
+ * its own id (the room's slot and the yard's are both the furniture id).
+ */
+export function shippedModelSlot(def: Pick<FurnitureDef, 'id'>): string | null {
+    const flat = flatModelSlot(def);
+    if (flat !== null) return flat;
     const row = (MODEL_REGISTRY as Readonly<Record<string, { status: string } | undefined>>)[def.id];
-    return row?.status === 'shipped';
+    return row?.status === 'shipped' ? def.id : null;
+}
+
+/** Does this row stand as a shipped model in some view? */
+export function hasShippedModel(def: Pick<FurnitureDef, 'id'>): boolean {
+    return shippedModelSlot(def) !== null;
 }
 
 /** One row's checks, every rotation it has. */
 export function furnitureFacingRow(def: FurnitureDef): FacingRow {
     const front = FURNITURE_MODEL_FRONTS[def.id] ?? null;
-    const yaw = furniture3dFitRow(def.id).yaw ?? 0;
+    const yaw = furniture3dFitRow(shippedModelSlot(def) ?? def.id).yaw ?? 0;
     const checks: FacingCheck[] = [];
     for (let rot = 0; rot < def.rotations; rot++) {
         const turn = rot as PlacedItem['rot'];

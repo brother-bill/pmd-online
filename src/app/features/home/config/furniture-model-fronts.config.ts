@@ -92,6 +92,8 @@ const NO_FRONT: readonly string[] = [
     'winter_present', 'potters_wheel', 'rustic_stool', 'woven_basket', 'clay_vase', 'clay_planter',
     'hearth_crock_set', 'brook_stone_stool', 'burrow_floor_cushion', 'ember_side_table', 'ember_floor_cushion',
     'ember_floor_lamp',
+    // Flat rows that stand as the shared grass clump (`FLAT_FURNITURE_3D`).
+    'weeds', 'weeds_clover',
 ];
 
 function entries(ids: readonly string[], front: FurnitureModelFront): [string, FurnitureModelFront][] {

@@ -11,15 +11,61 @@
  *   pnpm run audit:furniture-facing          # the rows that are not a plain match, and the totals
  *   pnpm run audit:furniture-facing -- --all # the whole table, Markdown
  *
+ *   pnpm run audit:furniture-facing -- --sheet /tmp/facing-sheet.json <id...>
+ *                                            # the contact sheet's cells (`capture-furniture-facing-sheet.cjs`)
+ *
  * A cell is `<2D way>/<3D way>`: S faces the camera, N away, E right and
  * W left (`facing.ts`). `card` is a card turned, which draws its rot-0
  * picture again and so shows no way of its own; `any` is a model that reads
  * the same from every side.
  */
 
-import { furnitureFacingAudit, renderFurnitureFacingTable } from '../src/app/features/home/lib/furniture-facing.ts';
+import { writeFileSync } from 'node:fs';
+import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
+import { MODEL_REGISTRY, type ModelRow } from '../src/app/shared/config/model-registry.ts';
+import { turnedFrame } from '../src/app/shared/lib/home-draw/furniture-draw.ts';
+import { furniture3dFitRow } from '../src/app/features/home/config/furniture-3d-fit.config.ts';
+import {
+    furnitureFacingAudit, furnitureFacingRow, renderFurnitureFacingTable, shippedModelSlot,
+} from '../src/app/features/home/lib/furniture-facing.ts';
+
+/**
+ * One contact-sheet row: the model file, the turn the room gives it at each
+ * rotation (its yaw, then the heading's, three.js's sense), and the 2D
+ * picture the room draws there (a sheet, its frame, mirrored or not; null
+ * for a box view, whose top is composed and has no one frame to show).
+ */
+function sheetRow(id: string) {
+    const def = getFurnitureDef(id);
+    if (!def) throw new Error(`no furniture row ${id}`);
+    const slot = shippedModelSlot(def);
+    if (slot === null) throw new Error(`${id} has no shipped model`);
+    const model = (MODEL_REGISTRY as Readonly<Record<string, ModelRow>>)[slot];
+    const file = model.tiered ? model.path.replace(/\.glb$/, '.desktop.glb') : model.path;
+    const yaw = furniture3dFitRow(slot).yaw ?? 0;
+    const row = furnitureFacingRow(def);
+    return {
+        id, file, front: row.front,
+        rots: row.checks.map(check => {
+            const turned = turnedFrame(def, check.rot);
+            const square = def.footprint.w === def.footprint.h;
+            const picture = check.picture === 'box' ? null
+                : turned ? { sheet: def.turnaround!.sheet, frame: turned.frame, flipX: turned.flipX }
+                    : { sheet: def.baseTexture, frame: 0, flipX: def.boxTop === undefined && square && (check.rot === 1 || check.rot === 2) };
+            return { rot: check.rot, yaw: yaw - check.rot * Math.PI / 2, model: check.model, drawn: check.drawn, picture: check.picture, verdict: check.verdict, art: picture };
+        }),
+    };
+}
 
 function main(): void {
+    const sheetAt = process.argv.indexOf('--sheet');
+    if (sheetAt >= 0) {
+        const out = process.argv[sheetAt + 1];
+        const ids = process.argv.slice(sheetAt + 2);
+        writeFileSync(out, JSON.stringify({ rows: ids.map(sheetRow) }, null, 2));
+        console.log(`wrote ${ids.length} rows to ${out}`);
+        return;
+    }
     const rows = furnitureFacingAudit();
     const all = process.argv.includes('--all');
     const shown = all ? rows : rows.filter(row => row.front === null || row.checks.some(check => check.verdict !== 'match'));

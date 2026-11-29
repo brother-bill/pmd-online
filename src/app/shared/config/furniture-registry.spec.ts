@@ -28,7 +28,7 @@ import NEW_FURNITURE_B from '../../../../docs/art/new-furniture-2026-10-04-b.jso
 import PROJECTION_AUDIT from '../../../../docs/art/furniture-projection-audit.json';
 import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home-draw/furniture-draw';
-import { furniture3dKind } from '../lib/home-layout/furniture-3d-kind';
+import { furniture3dKind, turnaroundFrame } from '../lib/home-layout/furniture-3d-kind';
 import { surfaceSlotsOf } from '../lib/home-layout/placement';
 import { isGardenPiece } from '../lib/home-snapshot/placement-pose';
 import { roomModelId } from './model-registry';
@@ -556,7 +556,8 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         const frames = id === 'kotatsu' ? 2 : 4;
         const sheet = id === 'kotatsu' ? 'Turn2_kotatsu_grounded_oct8' : `Turn${frames}_${id}`;
         const size = Math.round(68 * 32 / opaqueWidth * 2) / 2;
-        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size }, frames: def.turnaround!.frames });
+        expect(def.turnaround!.frames).toHaveLength(frames);
         expect(def.turnaround?.feet ?? 0).toBe(0);
         expect(def.footprint).toEqual(footprint);
         expect(def.rotations).toBe(4);
@@ -565,9 +566,15 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(def.baseTexture).toBe(base);
         expect(artSize(def, 0)).toEqual(front);
         expect(turnedFrame(def, 0)).toBeNull();
-        expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
-        expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
-        expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        // Each turned view is the frame declared facing where the model faces (`furniture-facing.spec.ts`).
+        const view = (rot: 1 | 2 | 3) => {
+            const { frame, flipX } = turnaroundFrame(def.turnaround!.frames, rot, def.facing);
+            return { frame, flipX };
+        };
+        for (const rot of [1, 2, 3] as const) {
+            expect(turnedFrame(def, rot)).toEqual(view(rot));
+            expect(view(rot).flipX).toBe(frames === 2 && rot >= 2);
+        }
         // Use the shipped row, not a stripped-down fixture: adding turned art
         // must leave existing placements and their floor contact unchanged.
         const origin = { x: 7, y: 11 };
@@ -587,8 +594,8 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
                 expect(box.frame).toBeUndefined();
             } else {
                 expect(box.sheet).toBe(sheet);
-                expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
-                expect(box.flipX).toBe(frames === 2 && rot >= 2);
+                expect(box.frame).toBe(`turnaround-${view(rot).frame}`);
+                expect(box.flipX).toBe(view(rot).flipX);
                 expect(box.feet).toBe(0);
             }
         }
@@ -628,7 +635,8 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         const def = getFurnitureDef(id)!;
         const sheet = `Turn${frames}_${id}_oct8`;
         expect(size).toBe(Math.round(canvas * front.w / opaqueWidth * 2) / 2);
-        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size }, frames: def.turnaround!.frames });
+        expect(def.turnaround!.frames).toHaveLength(frames);
         expect(def.turnaround?.feet ?? 0).toBe(0);
         expect(def.footprint).toEqual(footprint);
         expect(def.rotations).toBe(4);
@@ -637,9 +645,15 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         expect(def.baseTexture).toBe(base);
         expect(artSize(def, 0)).toEqual(front);
         expect(turnedFrame(def, 0)).toBeNull();
-        expect(turnedFrame(def, 1)).toEqual({ frame: 1, flipX: false });
-        expect(turnedFrame(def, 2)).toEqual({ frame: frames === 2 ? 0 : 2, flipX: frames === 2 });
-        expect(turnedFrame(def, 3)).toEqual({ frame: frames === 2 ? 1 : 3, flipX: frames === 2 });
+        // Each turned view is the frame declared facing where the model faces (`furniture-facing.spec.ts`).
+        const view = (rot: 1 | 2 | 3) => {
+            const { frame, flipX } = turnaroundFrame(def.turnaround!.frames, rot, def.facing);
+            return { frame, flipX };
+        };
+        for (const rot of [1, 2, 3] as const) {
+            expect(turnedFrame(def, rot)).toEqual(view(rot));
+            expect(view(rot).flipX).toBe(frames === 2 && rot >= 2);
+        }
         // Use the shipped row, not a stripped-down fixture: adding turned art
         // must leave existing placements and their floor contact unchanged.
         const origin = { x: 7, y: 11 };
@@ -659,8 +673,8 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
                 expect(box.frame).toBeUndefined();
             } else {
                 expect(box.sheet).toBe(sheet);
-                expect(box.frame).toBe(`turnaround-${frames === 2 ? rot % 2 : rot}`);
-                expect(box.flipX).toBe(frames === 2 && rot >= 2);
+                expect(box.frame).toBe(`turnaround-${view(rot).frame}`);
+                expect(box.flipX).toBe(view(rot).flipX);
                 expect(box.feet).toBe(0);
             }
         }
@@ -686,7 +700,7 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
     it('records both grounded kotatsu silhouettes while preserving its geometry and front-art finding', () => {
         const def = getFurnitureDef('kotatsu')!;
         const row = audited.get('kotatsu')!;
-        expect(def.turnaround).toEqual({ sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 } });
+        expect(def.turnaround).toEqual({ sheet: 'Turn2_kotatsu_grounded_oct8', art: { w: 42.5, h: 42.5 }, frames: ['S', 'W'] });
         expect(row.turnaround?.frames).toEqual([
             { index: 0, opaque: { x: 8, y: 25, w: 51, h: 43 }, feetEmptyPx: 0 },
             { index: 1, opaque: { x: 9, y: 29, w: 49, h: 39 }, feetEmptyPx: 0 },
@@ -970,7 +984,8 @@ describe('perspective redraw preserves saved placements', () => {
     ])('fits $id south view to its existing display width', ({ id, sheet, width, canvas, fit, frames }) => {
         const def = getFurnitureDef(id)!;
         const size = Math.round(canvas * fit / width * 2) / 2;
-        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size } });
+        expect(def.turnaround).toEqual({ sheet, art: { w: size, h: size }, frames: def.turnaround!.frames });
+        expect(def.turnaround!.frames).toHaveLength(frames);
         expect(OBJECTS_MANIFEST.sheets.find(row => row.key === sheet)).toMatchObject({
             frame_width: canvas, frame_height: canvas, frames_per_row: frames,
         });
