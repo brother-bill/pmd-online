@@ -70,7 +70,8 @@ test('the community build plays a new game to the first floor with no request le
         await page.goto(`${communityApp.origin}/?title=0`);
         const play = page.getByRole('option', { name: /^play$/i });
         await expect(play).toBeVisible({ timeout: 60_000 });
-        // No server, so no Account row to sign in from.
+        // No Account row in any build since 2026-11-28 (the account is
+        // Settings' first section, which says why it is empty here).
         await expect(page.getByRole('option', { name: /^account$/i })).toHaveCount(0);
 
         // New game: Play on a fresh save is the quiz, answered for real.

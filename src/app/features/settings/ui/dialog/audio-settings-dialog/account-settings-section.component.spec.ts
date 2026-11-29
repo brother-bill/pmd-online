@@ -5,9 +5,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
+import type { PlayerAlias } from '../../../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
+import type { LocalTeamCard } from '../../../services/local-team-card';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as Record<string, unknown>;
@@ -28,14 +32,31 @@ describe('Settings → Account section', () => {
         signOut: ReturnType<typeof vi.fn>;
     };
     let dialogs: { open: ReturnType<typeof vi.fn>; confirm: ReturnType<typeof vi.fn> };
-    let alias: { reset: ReturnType<typeof vi.fn> };
+    let alias: {
+        alias: ReturnType<typeof signal<PlayerAlias | null>>;
+        load: ReturnType<typeof vi.fn>;
+        reset: ReturnType<typeof vi.fn>;
+    };
+    let teamRead: ReturnType<typeof vi.fn>;
+    let portraits: { getManifest: ReturnType<typeof vi.fn>; preloadTraits: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
     let host: HTMLElement;
 
     const status = (): HTMLElement => host.querySelector<HTMLElement>('#account-section-state')!;
     const action = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
     const text = (node: Element): string => node.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const card = (): HTMLElement => host.querySelector<HTMLElement>('[data-testid="settings-player-card"]')!;
+    const cardName = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-testid="settings-player-name"]');
+    const portrait = (): HTMLImageElement | null => card().querySelector('img');
 
-    function render(state: { signedIn: boolean; user?: { id: number; email: string } | null; resolving?: boolean }): void {
+    function render(state: {
+        signedIn: boolean;
+        user?: { id: number; email: string } | null;
+        resolving?: boolean;
+        /** The pseudonym `GET /pmd/players/me` answers with; null leaves it unfetched. */
+        me?: PlayerAlias | null;
+        /** What the save holds for a guest card; null is a device with no save. */
+        team?: LocalTeamCard | null;
+    }): void {
         auth = {
             isSignedIn: signal(state.signedIn),
             user: signal(state.user ?? null),
@@ -49,12 +70,28 @@ describe('Settings → Account section', () => {
             }),
         };
         dialogs = { open: vi.fn(), confirm: vi.fn(async () => true) };
-        alias = { reset: vi.fn() };
+        const fetched = signal<PlayerAlias | null>(null);
+        alias = {
+            alias: fetched,
+            load: vi.fn(async () => {
+                if (state.me) fetched.set(state.me);
+                return fetched();
+            }),
+            reset: vi.fn(() => fetched.set(null)),
+        };
+        teamRead = vi.fn(async () => state.team ?? null);
+        portraits = {
+            getManifest: vi.fn(async () => ({ variants: new Proxy({}, { get: () => ({ traits: ['Normal'] }) }) })),
+            preloadTraits: vi.fn(async () => undefined),
+            buildImageUrl: vi.fn((dexId: string) => `https://cdn.test/${dexId}.png`),
+        };
         TestBed.configureTestingModule({
             providers: [
                 { provide: PmdAuthService, useValue: auth },
                 { provide: DialogService, useValue: dialogs },
                 { provide: PlayerAliasService, useValue: alias },
+                { provide: LOCAL_TEAM_CARD, useValue: { read: teamRead } },
+                { provide: PortraitLoaderService, useValue: portraits },
                 { provide: TranslationService, useValue: { instant: english } },
             ],
         });
@@ -223,6 +260,77 @@ describe('Settings → Account section', () => {
             TestBed.tick();
             expect(status().dataset['state']).toBe('signed-in');
             expect(text(status())).toContain('player@example.com');
+        });
+    });
+
+    describe('the player card (owner, 2026-11-28: moved here from the main menu\'s Account dialog)', () => {
+        const me: PlayerAlias = { name: 'Watchful Barboach #9836', avatar: 'Barboach' };
+
+        it('signed in: the pseudonym with its number, its portrait, and "Signed in as" the email', async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me });
+            await vi.waitFor(() => expect(cardName()).not.toBeNull());
+            expect(alias.load).toHaveBeenCalled();
+            expect(text(cardName()!)).toBe('Watchful Barboach #9836');
+            expect(text(status())).toBe(english('authSignIn.signedInAs', { email: 'player@example.com' }));
+            // Barboach is dex 339: the portrait is the pseudonym's species, not the save's leader.
+            await vi.waitFor(() => expect(portrait()?.getAttribute('src')).toBe('https://cdn.test/0339.png'));
+            expect(teamRead).not.toHaveBeenCalled();
+            expect(host.querySelector('[data-testid="settings-player-guest-hint"]')).toBeNull();
+        });
+
+        it('is decorative apart from its words, and adds nothing focusable ahead of the button', async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me });
+            await vi.waitFor(() => expect(portrait()).not.toBeNull());
+            expect(portrait()!.getAttribute('alt')).toBe('');
+            expect(card().querySelector('.card-portrait')!.getAttribute('aria-hidden')).toBe('true');
+            const focusable = host.querySelectorAll('button, a[href], input, select, textarea, [tabindex]');
+            expect([...focusable]).toEqual([action()]);
+        });
+
+        it('signed in before the pseudonym answers: no name yet, and the account line still reads', () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: null });
+            expect(cardName()).toBeNull();
+            expect(portrait()).toBeNull();
+            expect(text(status())).toContain('player@example.com');
+        });
+
+        it("signed out: the save's team name and its leader's face, and that signing in gives a number", async () => {
+            render({
+                signedIn: false,
+                team: { teamName: 'Team Tide', leaderSpecies: 'Piplup', leaderLook: { shiny: false, arrivedAs: null } },
+            });
+            await vi.waitFor(() => expect(text(cardName()!)).toBe('Team Tide'));
+            expect(alias.load).not.toHaveBeenCalled();
+            await vi.waitFor(() => expect(portrait()?.getAttribute('src')).toBe('https://cdn.test/0393.png'));
+            expect(text(status())).toBe(english('story.settings.account.signedOut'));
+            expect(text(host.querySelector('[data-testid="settings-player-guest-hint"]')!)).toBe(
+                english('story.settings.account.guestNumber'),
+            );
+            expect(text(action())).toBe(english('story.settings.account.signIn'));
+        });
+
+        it('signed out with no save yet (the main menu, before Play): "Guest", no portrait, Sign in', async () => {
+            render({ signedIn: false, team: null });
+            await vi.waitFor(() => expect(teamRead).toHaveBeenCalledOnce());
+            expect(text(cardName()!)).toBe(english('story.settings.account.guest'));
+            expect(portrait()).toBeNull();
+            expect(text(action())).toBe(english('story.settings.account.signIn'));
+        });
+
+        it('a sign-out finished here turns the card from the pseudonym to the team', async () => {
+            render({
+                signedIn: true,
+                user: { id: 7, email: 'player@example.com' },
+                me,
+                team: { teamName: 'Team Tide', leaderSpecies: null, leaderLook: {} },
+            });
+            await vi.waitFor(() => expect(text(cardName()!)).toBe('Watchful Barboach #9836'));
+            action().click();
+            await vi.waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
+            TestBed.tick();
+            await vi.waitFor(() => expect(text(cardName()!)).toBe('Team Tide'));
+            // No leader in this save: no face, rather than the pseudonym's left behind.
+            expect(portrait()).toBeNull();
         });
     });
 });
