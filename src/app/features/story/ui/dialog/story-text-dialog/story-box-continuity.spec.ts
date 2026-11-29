@@ -311,6 +311,28 @@ describe('the story box never rebuilds what it can update', () => {
             expect(options[0].classList.contains('focused')).toBe(false);
         });
     });
+    describe('identical consecutive lines are still two lines', () => {
+        it('numbers every line it shows on the sizer, batches included', () => {
+            // The guardian outro: the same box of dots three times, one
+            // speaker, every node reused. The serial is what a reader
+            // (the e2e suite's `lineState`) can tell them apart by.
+            const dots = '..............................';
+            const box = render([
+                { text: dots, speaker: BIDOOF },
+                { text: dots, speaker: BIDOOF },
+            ]);
+            const sizer = box.host.querySelector('.story-line-sizer')!;
+            const first = Number(sizer.getAttribute('data-line'));
+            box.readLine();
+            expect(box.host.querySelector('.story-line-sizer')).toBe(sizer);
+            expect(sizer.getAttribute('data-text')).toBe(dots);
+            expect(Number(sizer.getAttribute('data-line'))).toBe(first + 1);
+
+            void box.fixture.componentInstance.play([{ text: dots, speaker: BIDOOF }]);
+            box.fixture.detectChanges();
+            expect(Number(box.host.querySelector('.story-line-sizer')!.getAttribute('data-line'))).toBe(first + 2);
+        });
+    });
 });
 
 /**

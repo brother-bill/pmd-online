@@ -365,7 +365,7 @@ export type StoryTextResult = Record<string, string>;
                              textContent and its live region still hold only what
                              has been typed. It holds the line without its markup
                              tags (story-markup.ts), newlines kept. -->
-                        <p class="story-line story-line-sizer" aria-hidden="true" [attr.data-text]="fullText()"></p>
+                        <p class="story-line story-line-sizer" aria-hidden="true" [attr.data-text]="fullText()" [attr.data-line]="lineSerial()"></p>
                     </div>
                     @if (choiceVisible()) {
                         <div class="choice-list" role="group" [attr.aria-label]="t('story.box.choices')">
@@ -857,6 +857,16 @@ export class StoryTextDialogComponent {
     /** The batch on screen. Replaced wholesale by `play()` (see `managed`). */
     private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
+    /**
+     * Counts every line this box has shown, batches included: the sizer's
+     * `data-line`. Two consecutive lines can match in text, speaker and every
+     * DOM node (the guardian outro's three boxes of dots), and the typewriter
+     * runs on the wall clock, so on a busy main thread the second can type
+     * out in full between two frames. The serial is what tells them apart
+     * for a reader that has to know a line was acknowledged (the e2e
+     * suite's `lineState`).
+     */
+    protected readonly lineSerial = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
     /**
      * The speaker has no face to show: a faceless voice, or a species whose
@@ -1138,6 +1148,7 @@ export class StoryTextDialogComponent {
 
     /** Start the next line: portrait first (synchronously where it can be). */
     private showLine(): void {
+        this.lineSerial.update(serial => serial + 1);
         this.applyPortrait();
         this.startTyping();
         this.startPartyChoice();
