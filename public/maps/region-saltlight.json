@@ -109,7 +109,18 @@
           "type": "",
           "x": 104,
           "y": 136,
-          "width": 184,
+          "width": 32,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 120,
+          "name": "",
+          "type": "",
+          "x": 136,
+          "y": 136,
+          "width": 152,
           "height": 16,
           "rotation": 0,
           "visible": true
@@ -121,7 +132,7 @@
           "x": 344,
           "y": 144,
           "width": 96,
-          "height": 48,
+          "height": 40,
           "rotation": 0,
           "visible": true
         },
@@ -209,7 +220,7 @@
           "x": 224,
           "y": 160,
           "width": 64,
-          "height": 24,
+          "height": 16,
           "rotation": 0,
           "visible": true
         },
@@ -765,6 +776,6 @@
       ]
     }
   ],
-  "nextobjectid": 120,
+  "nextobjectid": 121,
   "nextlayerid": 7
 }

@@ -148,17 +148,6 @@
           "visible": true
         },
         {
-          "id": 12,
-          "name": "",
-          "type": "",
-          "x": 0,
-          "y": 184,
-          "width": 72,
-          "height": 8,
-          "rotation": 0,
-          "visible": true
-        },
-        {
           "id": 13,
           "name": "",
           "type": "",
@@ -456,7 +445,7 @@
           "name": "spawn",
           "type": "",
           "x": 20,
-          "y": 200,
+          "y": 188,
           "point": true,
           "rotation": 0,
           "visible": true
