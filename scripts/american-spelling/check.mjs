@@ -239,7 +239,7 @@ const GENERATED = new Set(['AGENTS.md']);
 const PROSE_SOURCES = new Set([
     'src/app/features/wiki/wiki.content.ts',
     'src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts',
-    'src/app/features/dev-tools/lib/story-script/story-script-catalog.ts',
+    'src/app/features/town/lib/story-script/story-script-catalog.ts',
 ]);
 
 /** JSON whose string values are prose: the attribution ledger the wiki links as a download. */
