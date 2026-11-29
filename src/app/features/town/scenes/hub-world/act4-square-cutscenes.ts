@@ -16,11 +16,14 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { jirachiStageClears } from './jirachi-week-cutscene';
+import { CHIME_POST_STATION } from './act2-square-cutscenes';
+import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/square-old-well.spec.ts
+// stage-audit: features/town/scenes/hub-world/act4-post-cutscene.spec.ts
 
 /**
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
@@ -36,12 +39,14 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  *   map (`harrowfield-region-cutscene.ts`, with these lines), which tells it
  *   and sends the player back; `playHarrowfield` is the telling over the
  *   Harrowfield painting (§15 item 2) the square falls back to while the
- *   village's painting will not load. The shrine carrot is the beat having
- *   played.
+ *   village's painting will not load, its people on it
+ *   (`HARROWFIELD_STAGING`). The shrine carrot is the beat having played.
  * - A4-1c "Hold it for me": that night, under a night grade, to "At the End
  *   of the Day" (§12). Staged on the square's hill: the pair side by side,
  *   their backs to the camera (`playHoldIt`).
- * - A4-2a "Lastlight": over the Lastlight painting (§15 item 2).
+ * - A4-2a "Lastlight": over the Lastlight painting (§15 item 2), Kirlia's
+ *   board on the road and Lampent, Kirlia, Spiritomb and the pair on it
+ *   (`LASTLIGHT_STAGING`).
  * - Kirlia and the three masks, after the third Path: over Lastlight's
  *   painting, the masks laid on the road.
  *
@@ -51,16 +56,22 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  *   Staged on the square: the pair walks from the walker to the gate past
  *   the Old Well, the keepers turn at their stations and the rest of the
  *   town lines the road (`playWalk`).
- * - A4-6b "Three seats": the hill at dusk, over its painting (no hill set), with
- *   `alakazam-charter`'s extra exchange.
+ * - A4-6b "Three seats": the hill at dusk, over its painting (no hill set),
+ *   Tyranitar and Starly in the first place and Alakazam walking up to the
+ *   middle one (`THREE_SEATS_STAGING`), with `alakazam-charter`'s extra
+ *   exchange.
  * - A4-6c "The Return": the well's voices at dusk, the bell before the
- *   sprite, the hill over its painting with the tail flame, Vow 3's echo; then
- *   the act card (`ACT4_COMPLETE_CARD`).
+ *   sprite, the hill over its painting with the pair sitting on it and the
+ *   tail flame (`RETURN_HILL_STAGING`), Vow 3's echo; then the act card
+ *   (`ACT4_COMPLETE_CARD`).
  * - The epilogue (A4-7a to A4-7d): Nib's name (over the guild hall
- *   painting), the post (`chime-post`), Evensong (over the Partner's town at
- *   dusk), and Ho-Oh at the well at dusk. Staged on the square: the pair
- *   before the well, Ho-Oh flying in over the cracked bell and off the top
- *   of the frame again (`playWell`).
+ *   painting, the guild on it: `NAMES_STAGING`), the post (`chime-post`,
+ *   staged at the party post: Chime across the square from the gate, the
+ *   pair before the counter, Zangoose stepping out for the handover,
+ *   `POST_STAGING`), Evensong (over the Partner's town at dusk), and Ho-Oh at
+ *   the well at dusk. Staged on the square: the pair before the well, Ho-Oh
+ *   flying in over the cracked bell and off the top of the frame again
+ *   (`playWell`).
  *
  * Every painting is on the CDN (`story-backdrops.ts`); plain black shows only
  * while one fails to load.
@@ -372,29 +383,48 @@ export function act4SquareLines(
 }
 
 /**
+ * A cast a scene told over its painting stands there (`PaintingCast`): who
+ * and where, what they load, and what they do as each block opens (awaited:
+ * a walk on, a turn) and as each of its lines shows (a glyph, a turn; never
+ * awaited, a cue never holds the box).
+ */
+interface ToldCast<K extends string> {
+    roles: Readonly<Partial<Record<K, PaintingRole>>>;
+    animations: CutsceneAnimationDecl;
+    before?(cast: PaintingCast<K>, block: number, held: HeldBlack): Promise<void> | void;
+    cues?(cast: PaintingCast<K>, block: number, held: HeldBlack): LineCues;
+}
+
+/**
  * Tell a scene over the place's painting, as Act 3 tells Halfturn: the
  * lines, then the painting lifts (`story-backdrops.ts`; plain black only
- * when it fails to load).
+ * when it fails to load). `dress` lays props as a block opens (fire and
+ * forget); `cast` stands the speakers on the painting first (owner R5).
  */
-async function toldOverBackdrop(
+async function toldOverBackdrop<K extends string = never>(
     ctx: Act2SquareContext,
     blocks: readonly (readonly SceneLine[])[],
     backdrop: StoryBackdrop,
-    dress?: (held: HeldBlack, block: number) => void,
+    opts: { dress?: (held: HeldBlack, block: number) => void; cast?: ToldCast<K> } = {},
 ): Promise<void> {
     const say = linesFor(ctx);
     const still = ctx.reducedMotion();
     const inMs = still ? 0 : 600;
     const black = await overBackdrop(ctx.scene, backdrop, inMs);
+    let cast: PaintingCast<K> | null = null;
     try {
+        if (opts.cast) cast = await PaintingCast.stand(ctx, black, opts.cast.roles, { still, animations: opts.cast.animations });
         for (const [i, block] of blocks.entries()) {
             // Props laid on the painting as a block opens (fire and forget: a slow prop never holds a line).
-            dress?.(black, i);
-            await ctx.say(say(block));
+            opts.dress?.(black, i);
+            if (cast) await opts.cast?.before?.(cast, i, black);
+            const cues = cast ? (opts.cast?.cues?.(cast, i, black) ?? {}) : {};
+            await ctx.say(cueLines(say(block), cues));
         }
         await black.lift(still ? 0 : 700);
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreCamera();
     }
 }
@@ -547,10 +577,65 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
     }
 }
 
-/** A4-1a: Harrowfield, over its painting; the shrine carrot (the fallback to `playHarrowfieldOnMap`). */
+/**
+ * A4-1a's marks on the Harrowfield painting (painting px): Miltank on the
+ * road by the old stone (the stone itself is under the story box), Skwovet
+ * in the yard behind the cottages, Applin by the fence's end, and the pair
+ * on the lane past the barn. A village from above: everyone at `scale`.
+ */
+export const HARROWFIELD_STAGING = {
+    miltank: { at: { x: 70, y: 126 }, facing: 'right' },
+    skwovet: { at: { x: 164, y: 106 }, facing: 'down' },
+    applin: { at: { x: 186, y: 112 }, facing: 'down' },
+    hero: { at: { x: 206, y: 118 }, facing: 'left' },
+    partner: { at: { x: 222, y: 122 }, facing: 'left' },
+    scale: 0.6,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** What A4-1a loads (declared in the scene): nobody walks. */
+export function harrowfieldAnimations(script: StoryScript): CutsceneAnimationDecl {
+    const C = ACT4_SQUARE_CAST;
+    return paintingAnimations([C.miltank, C.skwovet, C.applin, script.cast.hero, script.cast.partner].map(member => ({ species: member.species })));
+}
+
+/**
+ * A4-1a: Harrowfield, over its painting, its people on it
+ * (`HARROWFIELD_STAGING`); the shrine carrot (the fallback to
+ * `playHarrowfieldOnMap`). Miltank is pleased about the carrot, Skwovet
+ * worries at its stockpile, and the apple by the fence answers the Partner.
+ */
 export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.harrowfield;
-    return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield');
+    const S = HARROWFIELD_STAGING;
+    const C = ACT4_SQUARE_CAST;
+    return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield', {
+        cast: {
+            roles: {
+                miltank: paintingRole(C.miltank, S.miltank, S.scale),
+                skwovet: paintingRole(C.skwovet, S.skwovet, S.scale),
+                applin: paintingRole(C.applin, S.applin, S.scale),
+                ...pairRoles(ctx.script, S, S.scale),
+            },
+            animations: harrowfieldAnimations(ctx.script),
+            cues: (cast, block) =>
+                block === 1
+                    ? { 1: () => void cast.emote('miltank', '♪') }
+                    : block === 2
+                      ? {
+                            0: () => void cast.emote('skwovet', '…'),
+                            1: () => void cast.emote('skwovet', '?'),
+                            // "an apple by the fence, with somebody inside it"
+                            2: () => {
+                                cast.face('hero', 'up-left');
+                                cast.face('partner', 'up-left');
+                            },
+                            3: () => void cast.emote('partner', '♪'),
+                            4: () => void cast.hop('applin'),
+                            5: () => void cast.emote('applin', '…'),
+                        }
+                      : {},
+        },
+    });
 }
 
 /** A4-1c's marks, from the hill (`ctx.hill()`, map px): the pair side by side, and where the camera holds (the pair high in frame, as the bell vignette frames it). */
@@ -635,10 +720,72 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
     }
 }
 
-/** A4-2a: Lastlight, over its painting; Kirlia's board. */
+/**
+ * A4-2a's marks on the Lastlight painting (painting px): Lampent floating by
+ * the lamp it is "helpfully near", Kirlia beside her board, Spiritomb on the
+ * road, and the pair coming up the road toward them.
+ */
+export const LASTLIGHT_STAGING = {
+    lampent: { at: { x: 196, y: 62 }, facing: 'left' },
+    kirlia: { at: { x: 100, y: 104 }, facing: 'right' },
+    spiritomb: { at: { x: 132, y: 110 }, facing: 'right' },
+    hero: { at: { x: 148, y: 118 }, facing: 'left' },
+    partner: { at: { x: 164, y: 114 }, facing: 'left' },
+    scale: 0.8,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** The lamp coming on at Lastlight: an oil lamp's gold (Saltlight's, `SALTLIGHT_LAMP`). */
+const LASTLIGHT_LAMP = 0xffd27a;
+
+/** What A4-2a loads (declared in the scene): nobody walks. */
+export function lastlightAnimations(script: StoryScript): CutsceneAnimationDecl {
+    const C = ACT4_SQUARE_CAST;
+    return paintingAnimations([C.lampent, C.kirlia, C.spiritomb, script.cast.hero, script.cast.partner].map(member => ({ species: member.species })));
+}
+
+/**
+ * A4-2a: Lastlight, over its painting, with Kirlia's board on the road and
+ * its people on it (`LASTLIGHT_STAGING`). Lampent lights the lamp (a gold
+ * flare) and Kirlia flinches; Spiritomb is pleased with its forty; Kirlia
+ * turns to the pair to read them the board, and feels something from the
+ * hero.
+ */
 export function playLastlight(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.lastlight;
-    return toldOverBackdrop(ctx, [L.open, L.lamp, L.board], 'lastlight');
+    const S = LASTLIGHT_STAGING;
+    const C = ACT4_SQUARE_CAST;
+    const still = ctx.reducedMotion();
+    return toldOverBackdrop(ctx, [L.open, L.lamp, L.board], 'lastlight', {
+        dress: (held, block) => {
+            if (block === 0) void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
+        },
+        cast: {
+            roles: {
+                lampent: paintingRole(C.lampent, S.lampent, S.scale),
+                kirlia: paintingRole(C.kirlia, S.kirlia, S.scale),
+                spiritomb: paintingRole(C.spiritomb, S.spiritomb, S.scale),
+                ...pairRoles(ctx.script, S, S.scale),
+            },
+            animations: lastlightAnimations(ctx.script),
+            cues: (cast, block, held) =>
+                block === 1
+                    ? {
+                          0: () => void cast.emote('lampent', '…'),
+                          // "Lampent lights the lamp. Kirlia flinches, then apologizes."
+                          1: () => {
+                              void held.flare(LASTLIGHT_LAMP, { peak: 0.35, inMs: still ? 0 : 500, holdMs: 400, outMs: still ? 0 : 900 });
+                              void cast.hop('kirlia');
+                          },
+                          3: () => void cast.emote('spiritomb', '♪'),
+                      }
+                    : block === 2
+                      ? {
+                            0: () => cast.face('kirlia', 'right'),
+                            2: () => void cast.emote('kirlia', '?'),
+                        }
+                      : {},
+        },
+    });
 }
 
 /** Where the three masks lie before Kirlia's board on Lastlight's road (painting px): stone-grey, blue, red, as the line names them. */
@@ -656,12 +803,14 @@ export const LASTLIGHT_BOARD_AT = { x: 76, y: 98 } as const;
 /** After the third Path: Kirlia and the three masks, over Lastlight, the masks laid on the road. */
 export function playMasks(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.masks;
-    return toldOverBackdrop(ctx, [L.open, L.talk], 'lastlight', (held, block) => {
-        if (block !== 0) return;
-        void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
-        for (const [i, mask] of MASKS_ON_THE_ROAD.entries()) {
-            void placeStoryProp(ctx.scene, held, mask.prop, mask.at, { scale: 0.8, inMs: 400 + i * 350 });
-        }
+    return toldOverBackdrop(ctx, [L.open, L.talk], 'lastlight', {
+        dress: (held, block) => {
+            if (block !== 0) return;
+            void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
+            for (const [i, mask] of MASKS_ON_THE_ROAD.entries()) {
+                void placeStoryProp(ctx.scene, held, mask.prop, mask.at, { scale: 0.8, inMs: 400 + i * 350 });
+            }
+        },
     });
 }
 
@@ -948,19 +1097,97 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
     }
 }
 
-/** A4-6b, mid-credits: the hill at dusk, over its painting; `alakazam-charter`. */
+/**
+ * A4-6b's marks on the `hill-dusk` painting (painting px): three places in a
+ * row on the hilltop, their backs to the camera, looking out over the town.
+ * Tyranitar sits in the first with Starly on his head; Alakazam walks up from
+ * off the right of the frame (`from`, not checked: where he comes in from)
+ * and sits in the middle one. The third (`third`) stays empty.
+ */
+export const THREE_SEATS_STAGING = {
+    tyranitar: { at: { x: 146, y: 128 }, facing: 'up' },
+    starly: { at: { x: 146, y: 108 }, facing: 'up' },
+    alakazam: { at: { x: 170, y: 128 }, facing: 'up' },
+    third: { x: 194, y: 128 },
+    from: { x: 340, y: 128 },
+    scale: 0.8,
+} as const;
+
+/** What A4-6b loads (declared in the scene): Alakazam walks up the hill; Tyranitar and Starly sit and turn. */
+export const THREE_SEATS_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations([
+    { species: ACT4_SQUARE_CAST.tyranitar.species },
+    { species: ACT4_SQUARE_CAST.starly.species },
+    { species: ACT4_SQUARE_CAST.alakazam.species, walks: true },
+]);
+
+/**
+ * A4-6b, mid-credits: the hill at dusk, over its painting, with the three
+ * places on it (`THREE_SEATS_STAGING`); `alakazam-charter`. Alakazam walks
+ * up on "Footsteps." and sits in the middle place; he turns to the empty
+ * third on "looks at the third place", Tyranitar turns to him for "Leave
+ * it?", and both look out over the town again on "Leave it."
+ */
 export function playThreeSeats(ctx: Act2SquareContext, opts: { paidCharter: boolean }): Promise<void> {
     const L = ACT4_SQUARE_LINES.threeSeats;
-    return toldOverBackdrop(ctx, [L.open, L.talk, ...(opts.paidCharter ? [L.pay] : []), L.close], 'hill-dusk');
+    const S = THREE_SEATS_STAGING;
+    const C = ACT4_SQUARE_CAST;
+    const blocks = [L.open, L.talk, ...(opts.paidCharter ? [L.pay] : []), L.close];
+    const talk = blocks.indexOf(L.talk);
+    const pay = opts.paidCharter ? blocks.indexOf(L.pay) : -1;
+    return toldOverBackdrop(ctx, blocks, 'hill-dusk', {
+        cast: {
+            roles: {
+                tyranitar: paintingRole(C.tyranitar, S.tyranitar, S.scale),
+                starly: paintingRole(C.starly, S.starly, S.scale),
+                alakazam: paintingRole(C.alakazam, { at: S.from, facing: 'left' }, S.scale),
+            },
+            animations: THREE_SEATS_ANIMATIONS,
+            cues: (cast, block) =>
+                block === 0
+                    ? { 1: () => void cast.move('alakazam', S.alakazam.at, 'up', { ms: 3200 }) }
+                    : block === talk
+                      ? {
+                            0: () => cast.face('alakazam', 'up'),
+                            2: () => cast.face('alakazam', 'right'),
+                            3: () => cast.face('tyranitar', 'right'),
+                            4: () => {
+                                cast.face('alakazam', 'up');
+                                cast.face('tyranitar', 'up');
+                            },
+                        }
+                      : block === pay
+                        ? { 0: () => void cast.emote('alakazam', '…') }
+                        : {},
+        },
+    });
 }
 
 /** The Vow 3 answer the hill echoes, or null for a save that never answered. */
 export type ThirdVow = (typeof THIRD_VOW_OPTIONS)[number];
 
 /**
+ * A4-6c's marks on the `hill-dusk` painting (painting px): the pair sitting
+ * side by side on the hilltop where A4-6b's three sat, backs to the camera,
+ * looking out over the town; on the dance the Partner leans in (`lean`).
+ */
+export const RETURN_HILL_STAGING = {
+    hero: { at: { x: 156, y: 128 }, facing: 'up' },
+    partner: { at: { x: 176, y: 128 }, facing: 'up' },
+    lean: { x: 168, y: 128 },
+    scale: 0.8,
+} as const;
+
+/** What A4-6c's hill loads (declared in the scene): the pair sit, turn and hop; the Partner leans in (a short walk). */
+export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([{ species: script.cast.hero.species }, { species: script.cast.partner.species, walks: true }]);
+}
+
+/**
  * A4-6c, the act's last scene: the well's voices at dusk, the bell from the
  * hill path, then the hill (over its painting, a tail flame on the ridge as
- * a flare), Vow 3's echo and the little dance. The rising subtitles are
+ * a flare) with the pair sitting on it (`RETURN_HILL_STAGING`), Vow 3's echo
+ * (the Partner turns to the hero for it) and the little dance (the hero
+ * hops where they sit, and the Partner leans in). The rising subtitles are
  * story boxes (doc 71 §15 item 13: several on screen at once is not built).
  */
 export async function playReturn(
@@ -969,9 +1196,11 @@ export async function playReturn(
 ): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.return;
+    const S = RETURN_HILL_STAGING;
     const still = ctx.reducedMotion();
     const light = lightScene(ctx.scene, 'dusk', { reducedMotion: still });
     let black: HeldBlack | null = null;
+    let cast: PaintingCast<'hero' | 'partner'> | null = null;
     try {
         await ctx.say(say(L.open));
         await ctx.say(say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]));
@@ -981,49 +1210,239 @@ export async function playReturn(
         ctx.playMusic(BOSS_ENDING_BGM.wishForPeace);
         await ctx.say(say(L.bell));
         black = await overBackdrop(ctx.scene, 'hill-dusk', still ? 0 : 700);
+        cast = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, S, S.scale), { still, animations: returnHillAnimations(ctx.script) });
+        const c = cast;
         await ctx.say(say(L.hill));
         // Charizard's tail flame, far off on the ridge: once, and gone.
         if (!still) await black.flare(0xff8a3d, { peak: 0.35, inMs: 600, holdMs: 500, outMs: 1100 });
-        if (opts.vow) await ctx.say(say(L[opts.vow]));
-        await ctx.say(say(L.dance));
+        if (opts.vow) await ctx.say(cueLines(say(L[opts.vow]), { 0: () => c.face('partner', 'left') }));
+        await ctx.say(
+            cueLines(say(L.dance), {
+                0: () => c.face('partner', 'left'),
+                // "You do the little dance, sitting down. {{partner}} leans on you."
+                1: () => {
+                    void c.hop('hero', 2);
+                    void c.move('partner', S.lean, 'up-left', { ms: 700 });
+                },
+            }),
+        );
         await black.lift(still ? 0 : 900);
     } finally {
         black?.destroy();
+        cast?.dismiss();
         light.destroy();
         ctx.restoreTheme();
         ctx.restoreCamera();
     }
 }
 
-/** A4-7a: Nib's name, said by everyone, over the guild hall. */
+/**
+ * A4-7a's marks on the guild hall painting (painting px): Ampharos on the
+ * boards by the counter with his list, Team Rascal on the rug, Nib floating
+ * over them, and the pair between, on the rug and the boards.
+ */
+export const NAMES_STAGING = {
+    ampharos: { at: { x: 196, y: 112 }, facing: 'left' },
+    nib: { at: { x: 118, y: 104 }, facing: 'down' },
+    sableye: { at: { x: 106, y: 128 }, facing: 'right' },
+    zangoose: { at: { x: 130, y: 126 }, facing: 'right' },
+    hero: { at: { x: 150, y: 124 }, facing: 'left' },
+    partner: { at: { x: 174, y: 114 }, facing: 'left' },
+    scale: 0.8,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** What A4-7a loads (declared in the scene): nobody walks. */
+export function namesAnimations(script: StoryScript): CutsceneAnimationDecl {
+    const C = ACT4_SQUARE_CAST;
+    return paintingAnimations([C.ampharos, C.nib, C.sableye, C.zangoose, script.cast.hero, script.cast.partner].map(member => ({ species: member.species })));
+}
+
+/**
+ * A4-7a: Nib's name, said by everyone, over the guild hall, with the guild
+ * on it (`NAMES_STAGING`). Ampharos reads the last name on his list,
+ * everyone turns to Nib for "Nib.", the name rings (a ♪), Nib starts (a hop
+ * and a "!"), and Team Rascal have their say.
+ */
 export function playNames(ctx: Act2SquareContext, opts: { hadNickname: boolean }): Promise<void> {
     const L = ACT4_SQUARE_LINES.names;
-    return toldOverBackdrop(ctx, [L.open, L.call, L.nib, ...(opts.hadNickname ? [L.nickname] : []), L.gang], 'guild-hall');
+    const S = NAMES_STAGING;
+    const C = ACT4_SQUARE_CAST;
+    const blocks = [L.open, L.call, L.nib, ...(opts.hadNickname ? [L.nickname] : []), L.gang];
+    return toldOverBackdrop(ctx, blocks, 'guild-hall', {
+        cast: {
+            roles: {
+                ampharos: paintingRole(C.ampharos, S.ampharos, S.scale),
+                nib: paintingRole(C.nib, S.nib, S.scale),
+                sableye: paintingRole(C.sableye, S.sableye, S.scale),
+                zangoose: paintingRole(C.zangoose, S.zangoose, S.scale),
+                ...pairRoles(ctx.script, S, S.scale),
+            },
+            animations: namesAnimations(ctx.script),
+            cues: (cast, block) => {
+                const lines = blocks[block];
+                if (lines === L.call) {
+                    return {
+                        0: () => void cast.emote('ampharos', '…'),
+                        // Everyone, together, to Nib.
+                        1: () => {
+                            cast.face('sableye', 'up-right');
+                            cast.face('zangoose', 'up-left');
+                            cast.face('hero', 'up-left');
+                            cast.face('partner', 'left');
+                            cast.face('ampharos', 'left');
+                        },
+                        2: () => void cast.emote('nib', '♪'),
+                    };
+                }
+                if (lines === L.nib) {
+                    return {
+                        0: () => {
+                            void cast.emote('nib', '!');
+                            void cast.hop('nib');
+                        },
+                    };
+                }
+                if (lines === L.nickname) return { 0: () => void cast.emote('nib', '♪') };
+                if (lines === L.gang) return { 0: () => void cast.emote('sableye', '♪'), 1: () => void cast.emote('zangoose', '…') };
+                return {};
+            },
+        },
+    });
 }
 
 /** `chime-verdict` (doc 70 A3-3d), as the post reads it. */
 export type ChimeVerdict = 'forgive' | 'blame' | 'silent';
 
-/** A4-7b: Chime's own bell, and the post back. Resolves with `chime-post`, null when unanswered. */
+/**
+ * A4-7b's marks, from the party post's keeper (`npcAt(CHIME_POST_STATION)`,
+ * map px). The pair stand in front of the counter, facing Zangoose behind
+ * it; Chime comes across the square from the gate, slowly, and stops below
+ * them (`chime`); for the handover Zangoose steps out from behind the
+ * counter to `aside`, and Chime goes up onto the post. Each is a walker's
+ * mark, so the stage sets it on the nearest ground when the spot itself is
+ * not.
+ */
+export const POST_STAGING = {
+    hero: { x: -14, y: 36 },
+    partner: { x: 14, y: 36 },
+    chime: { x: 0, y: 64 },
+    aside: { x: -34, y: 26 },
+    camera: { x: 0, y: 40 },
+    /** "slowly": a little over half a walk, px a second. */
+    chimePxPerSec: 40,
+} as const;
+
+/** What A4-7b asks of its cast (`CutsceneStage.ensureLoaded`): Chime and Zangoose walk; the pair stand and turn. */
+export function act4PostAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return declareAnimations([
+        { species: ACT4_SQUARE_CAST.chime.species, animations: CUTSCENE_WALK_ANIMATIONS },
+        { species: ACT4_SQUARE_CAST.zangoose.species, animations: CUTSCENE_WALK_ANIMATIONS },
+        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+    ]);
+}
+
+/**
+ * A4-7b: Chime's own bell, and the post back, staged at the party post
+ * (`POST_STAGING`). The post's Zangoose steps in as a stand-in behind the
+ * counter, the walker hides and the pair stand in front of it, the camera on
+ * them. Chime comes across the square from the gate, slowly, holding its
+ * bell, and stops below the pair, who turn to it; its first chime is a ♪.
+ * The Partner answers `chime-verdict` facing it and takes the bell (a
+ * sparkle). Zangoose steps out from behind the counter for the handover and
+ * gives Chime the slips (a sparkle on Chime), Chime goes up onto the post,
+ * and the post is Chime's again from there (`restagePost`, the station's own
+ * keeper shown) for its count. Reduced motion: the camera cuts. A map with
+ * no post plays the lines over the square, as before. Resolves with
+ * `chime-post`, null when unanswered.
+ */
 export async function playPost(ctx: Act3SquareContext, opts: { verdict: ChimeVerdict | null }): Promise<string | null> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.post;
+    const S = POST_STAGING;
+    const post = ctx.npcAt(CHIME_POST_STATION);
+    const mark = (key: 'hero' | 'partner' | 'chime' | 'aside' | 'camera'): StagePoint =>
+        post ? { x: post.x + S[key].x, y: post.y + S[key].y } : { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+    let hidPost = false;
+    let restaged = false;
     try {
+        let zangoose: StageActor | null = null;
+        let chime: StageActor | null = null;
+        let hero: StageActor | null = null;
+        let partner: StageActor | null = null;
+        if (post) {
+            await stage.ensureLoaded(act4PostAnimations(script));
+            zangoose = await stage.spawn(ACT4_SQUARE_CAST.zangoose.species, post, { facing: 'down', depth: 40, footing: 'post' });
+            if (zangoose) {
+                ctx.setStationNpcVisible(CHIME_POST_STATION, false);
+                hidPost = true;
+            }
+            [hero, partner] = await Promise.all([
+                stage.spawn(script.cast.hero.species, mark('hero'), { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.hero) }),
+                stage.spawn(script.cast.partner.species, mark('partner'), { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.partner) }),
+            ]);
+            if (hero) ctx.setPlayerVisible(false);
+            await lookAt(ctx, mark('camera'), 700);
+            // From the gate, slowly; a seat on the post for the end.
+            chime = await stage.spawn(ACT4_SQUARE_CAST.chime.species, ctx.waypoint('gate'), {
+                facing: 'left',
+                depth: 40,
+                post,
+                walkSpeed: S.chimePxPerSec,
+            });
+        }
+        const pair = [hero, partner];
+        const arrived = chime ? chime.walkTo(mark('chime')) : Promise.resolve();
         await ctx.say(say(L.open));
-        await ctx.say(say(L.bell));
-        await ctx.say(say(L[opts.verdict ?? 'silent']));
+        await arrived;
+        chime?.face('up');
+        for (const actor of pair) actor?.face('down');
+        const [softChime, giveBack] = say(L.bell);
+        await ctx.say([{ ...softChime, onShow: () => void (chime && director.emote(chime.sprite, '♪', 700)) }, giveBack]);
+        // The Partner's answer, and the bell taken on the line that takes it ("takes it without a word" opens the silent one).
+        const verdict = say(L[opts.verdict ?? 'silent']);
+        const take = (opts.verdict ?? 'silent') === 'silent' ? 0 : verdict.length - 1;
+        await ctx.say(
+            verdict.map((line, i) =>
+                i !== take ? line : { ...line, onShow: () => void (partner && chime && director.sparkle(partner.sprite, 5, 14, 420)) },
+            ),
+        );
         await ctx.say(say(L.ask));
-        const result = await ctx.say([
-            ctx.script.choice(CHIME_POST_CHOICE.id, CHIME_POST_CHOICE.prompt, [...CHIME_POST_CHOICE.options], ctx.script.cast.hero),
-        ]);
+        const result = await ctx.say([ctx.script.choice(CHIME_POST_CHOICE.id, CHIME_POST_CHOICE.prompt, [...CHIME_POST_CHOICE.options], ctx.script.cast.hero)]);
         const picked = result[CHIME_POST_CHOICE.id];
         const answer = (CHIME_POST_CHOICE.options as readonly string[]).includes(picked ?? '') ? picked : null;
-        await ctx.say(say(L.handover));
-        // The post is Chime's again from here (`party-post-keeper.ts`).
+        // Zangoose, out from behind the counter, to hand over the slips.
+        if (zangoose) {
+            await zangoose.walkTo(mark('aside'));
+            if (chime) zangoose.faceToward(chime.position);
+            else zangoose.face('down');
+        }
+        const [took, hands, promised] = say(L.handover);
+        await ctx.say([took, { ...hands, onShow: () => void (chime && director.sparkle(chime.sprite, 5, 14, 420)) }, promised]);
+        // Chime, up onto its post; the post is Chime's again from here (`party-post-keeper.ts`).
+        if (chime && post) {
+            await chime.walkTo(post);
+            chime.face('down');
+            stage.remove(chime);
+        }
         await ctx.restagePost();
+        restaged = true;
+        if (hidPost) {
+            ctx.setStationNpcVisible(CHIME_POST_STATION, true);
+            hidPost = false;
+        }
+        for (const actor of pair) actor?.face('up');
+        zangoose?.face('up-right');
         await ctx.say(say(L.count));
         return answer;
     } finally {
+        stage.destroyAll();
+        if (hidPost) {
+            if (!restaged) await ctx.restagePost();
+            ctx.setStationNpcVisible(CHIME_POST_STATION, true);
+        }
+        ctx.setPlayerVisible(true);
         ctx.restoreCamera();
     }
 }
