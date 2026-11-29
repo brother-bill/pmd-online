@@ -38,6 +38,16 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * (owner playtest 2026-11-29). Every other row's travel and press is a row of
  * the service spec's table.
  *
+ * The third test is Dev tools → Time and previews → Square weather, pinned to
+ * a rain day, and the square entered under it (owner playtest 2026-11-29:
+ * the rain "flashes over the scene once it loads in"). Its subject is a real
+ * scene entry: the square holds its fade-in until the rain is falling over
+ * the whole view, which only the reveal on a live Phaser loop can show. The
+ * drop math (the rain keeping to the cobbles while the camera follows the
+ * leader) and the gate's cap are unit-pinned in `rain-field.spec.ts`,
+ * `rain-layer.spec.ts`, `square-weather-gate.spec.ts` and
+ * `square-weather-look.spec.ts`.
+ *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
  */
@@ -326,6 +336,40 @@ test.describe('the developer story browser', () => {
             await expect.poll(() => cleared(page, 'meteor-cave'), { timeout: 60_000 }).toBe(true);
             expect(await slotParked(page)).toBe(true);
         } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('Square weather pinned to rain: the square fades in only once its rain is falling (owner playtest 2026-11-29)', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            await expect(page.locator('app-debug-menu')).toBeAttached();
+            await page.keyboard.press('F3');
+            await expect(page.getByTestId('dev-tools-hub')).toBeVisible();
+            const rain = page.getByTestId('dev-square-weather-rain');
+            await rain.click();
+            await expect(rain).toHaveAttribute('aria-pressed', 'true');
+            await page.keyboard.press('F3');
+            await expect(page.getByTestId('dev-tools-hub')).toHaveCount(0);
+
+            // Enter the square again under the pin, as a walk in from a road would.
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
+            await page.waitForFunction(() => {
+                const entry = (window as any).__pmdTestApi.squareWeatherEntry();
+                return entry?.revealAt != null;
+            }, null, { timeout: 60_000 });
+            const entry = await page.evaluate(() => (window as any).__pmdTestApi.squareWeatherEntry());
+            expect(entry).toMatchObject({ weather: 'rain', gate: 'ready' });
+            // The fade-in began after the weather was ready, never before it.
+            expect(entry.readyAt).toBeLessThanOrEqual(entry.revealAt);
+            // …on rain already falling: drops across the view and rings where some landed.
+            expect(entry.rain.drops).toBeGreaterThan(50);
+            expect(entry.rain.splashes).toBeGreaterThan(0);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.sceneSprites('square-weather:rain').length)).toBe(1);
+        } finally {
+            await page.evaluate(() => (window as any).__pmdTestApi.pinSquareWeather(null));
             await setDevQuery(page, false);
         }
     });

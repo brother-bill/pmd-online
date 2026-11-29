@@ -442,7 +442,7 @@ export async function playClash(ctx: Act2SquareContext): Promise<void> {
         ]);
         await ctx.say(say(L.fight));
         // Thunder and an earthquake, the same rumble, and both of them again.
-        if (!still) ctx.scene.cameras.main.shake(900, 0.008);
+        if (!still) ctx.director.rumble('heavy', { reducedMotion: still });
         await Promise.all([ctx.director.wait(still ? 300 : 1200), clashRings(ctx, black, 'quake', still)]);
         await ctx.say(say(L.silence));
         // A roar from straight above: the sky comes down, down the light, on its own music.

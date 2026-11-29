@@ -1,5 +1,5 @@
 import { STORY_LIGHT_TINTS } from '../../story/scenes/story-staging';
-import type { RainProfile, ScreenVelocity } from '../../dungeon/config/weather-overlays.config';
+import type { RainProfile, ScreenVelocity } from '../../../shared/lib/weather/rain-field';
 
 /**
  * How Movement 3's two weathers look over the square (doc 68 §2.5 A2-3a,
@@ -83,6 +83,8 @@ export const SQUARE_WEATHER_LOOK: { rain: SquareRainLook; heat: SquareHeatLook }
             splashChance: 0.4,
             splashMs: 320,
             splashRadius: 4,
+            // The nearest fifth slide past a touch faster than the cobbles; the rest keep to them.
+            nearLayer: { share: 0.2, parallax: 1.1 },
             // Only the sheet's density and length: under reduced motion it never falls (a still sheet).
             reducedMotion: { densityScale: 0.6, speedScale: 1, lengthScale: 0.8 },
         },
