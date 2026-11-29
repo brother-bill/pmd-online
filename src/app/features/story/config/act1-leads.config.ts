@@ -14,6 +14,11 @@
  *   then on (`set_out.detail.after`), and the desk says it before the next
  *   lead.
  *
+ * Read in order, the rows are one investigation (owner note on the ticket:
+ * the story as a mystery the heroes investigate): each `why` asks the
+ * question the team goes out to answer, and each `after` is the clue it
+ * brings home, which the next `why` follows, until Lugia names the gray.
+ *
  * Every line ties to the thread the act already has: places going quiet
  * (Team Alakazam's "silence spreads", A1-3), the Keepers keeping their
  * places alone, and the gray the act only names at the sea. So no line

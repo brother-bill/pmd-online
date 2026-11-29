@@ -2480,10 +2480,10 @@
             "lead": {
                 "tiny-woods": {
                     "why": "Smeargle's child went into Tiny Woods to pick flowers and has not come home. The woods have gone strangely quiet, and something at their heart is guarding the way.",
-                    "after": "The birds are back in Tiny Woods. Team Alakazam came all this way to hear it, and the guild took you on."
+                    "after": "The birds are back in Tiny Woods. Team Alakazam came all this way to hear it, and left you a warning: silence like that spreads."
                 },
                 "frosty-forest": {
-                    "why": "The Whismur family came by the guild: the great bird of Frosty Forest has stopped singing at night. Articuno likes a quiet forest, but not a silent one.",
+                    "why": "The Whismur family came by the guild: the great bird of Frosty Forest has stopped singing at night. Articuno likes a quiet forest, but not a silent one. Is it the silence Team Alakazam warned you about?",
                     "after": "Articuno sings over Frosty Forest again, and the Whismur family sing back, every night. Articuno sent you on to the two mountains, because mountains never go quiet by themselves."
                 },
                 "mt-thunder": {
@@ -2503,15 +2503,15 @@
                     "after": "Mew pointed you on: three beasts still waiting for a bird, and a sea gone gray. Things keep forgetting themselves, Mew said, and even Mew could not make that funny."
                 },
                 "lightning-field": {
-                    "why": "Old Arcanine, Growlithe's grandpa, says three beasts rose from a burned tower long ago and still keep their places. The Lightning Field sparks at nothing all night: that is Raikou, running laps.",
-                    "after": "The Lightning Field sparks on purpose again. Growlithe says the static makes his fur stand up, and he loves it. Raikou is still running, and still waiting."
+                    "why": "Old Arcanine, Growlithe's grandpa, says three beasts rose from a burned tower long ago and still keep their places. The Lightning Field sparks at nothing all night: that is Raikou, running laps. What is it waiting for?",
+                    "after": "The Lightning Field sparks on purpose again. Growlithe says the static makes his fur stand up, and he loves it. Raikou is still running, and still waiting for the one who raised it."
                 },
                 "deep-dark-crater": {
                     "why": "Smoke from Deep Dark Crater reaches the square some nights now. Old Arcanine says Entei keeps every stone burning on purpose, night after night. Ask it why.",
                     "after": "The smoke over the square has thinned. Entei asked you whether a memory is worth the burning, and Old Arcanine says it sleeps some nights now."
                 },
                 "northwind-field": {
-                    "why": "Lotad says the river through the square runs cold and gray at the edges. It comes down from the north, where Suicune keeps the water clean.",
+                    "why": "Lotad says the river through the square runs cold and gray at the edges. It comes down from the north, where Suicune keeps the water clean. Has the quiet reached the water too?",
                     "after": "The river runs clear through the square again, and Lotad drifts up and down it, very pleased. Suicune gave you a message for the bird with wings of every color."
                 },
                 "surrounded-sea": {
