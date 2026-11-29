@@ -88,6 +88,13 @@ export interface Camp3dBedSoil {
 export interface Camp3dSparkleSource {
     readonly sheet: (shortKey: string) => ParticleFlipbookSheet | null;
     readonly texture: (sheet: ParticleFlipbookSheet) => Promise<THREE.Texture>;
+    /**
+     * The sparkle's player, asked for the first time a bed is wet: the
+     * camp's is a dynamic import (its chunk carries no flipbook,
+     * `camp-3d-chunk.spec.ts`), the room's the class it already holds for
+     * its emotes.
+     */
+    readonly player: () => Promise<typeof ParticleSheetPlayer>;
 }
 
 /**
@@ -251,9 +258,10 @@ export interface Camp3dGardenRestage {
  * buffers and the sparkle's spots. The camp's garden owns one
  * (`Camp3dGarden`), and so does the home room (`Home3dRoom.syncGarden`).
  *
- * The sparkle's player (`ParticleSheetPlayer` and its flipbook) is a dynamic
- * import, fetched the first time a bed is wet, as its sheet always was: a
- * dry garden fetches neither, and the camp's chunk carries none of it
+ * The sparkle's player (`ParticleSheetPlayer` and its flipbook) is asked
+ * of the source the first time a bed is wet, as its sheet always was
+ * (`Camp3dSparkleSource.player`): the camp's is a dynamic import, so a dry
+ * garden fetches neither and the camp's chunk carries none of it
  * (`camp-3d-chunk.spec.ts`; the editor's chunk has the same player for the
  * watering, so it is usually there already).
  */
@@ -357,12 +365,13 @@ export class Camp3dGardenMarks {
     private loadSparkle(): void {
         const source = this.source;
         if (!source || this.sparkleLoad) return;
-        this.sparkleLoad = import('../../../../shared/lib/three/particle-sheet-player').then(
-            ({ ParticleSheetPlayer }) => {
+        this.sparkleLoad = source.player().then(
+            Player => {
                 if (this.disposed) return;
-                this.sparkle = new ParticleSheetPlayer({
+                this.sparkle = new Player({
                     name: 'camp-3d-sparkles',
-                    ...source,
+                    sheet: source.sheet,
+                    texture: source.texture,
                     meshName: () => 'camp-3d-sparkle',
                     worldPerPx: this.worldPerPx * WATERING.sparkleScale,
                     loop: true,

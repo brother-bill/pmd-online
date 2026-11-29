@@ -10,6 +10,7 @@ import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../../../testing/camp-3d-field';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import {
     Camp3dGarden,
     Camp3dGardenMarks,
@@ -68,6 +69,7 @@ function sparkleSource(): Camp3dSparkleSource & { asked: string[] } {
             return key === WATERING.sparkleParticle ? SPARKLE_SHEET : null;
         },
         texture: () => Promise.resolve(new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1)),
+        player: () => Promise.resolve(ParticleSheetPlayer),
     };
 }
 
@@ -211,7 +213,7 @@ describe('the watered look (owner #4607)', () => {
     });
 
     it('wears only the wet soil where the manifest has no sparkle sheet', () => {
-        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, { sheet: () => null, texture: () => Promise.reject(new Error('never')) });
+        const marks = new Camp3dGardenMarks(CELL_PX * field.worldPerPx, { sheet: () => null, texture: () => Promise.reject(new Error('never')), player: () => Promise.resolve(ParticleSheetPlayer) });
         marks.draw(yard(flower('wet', 0, watered('bloom'))), FLAT_YARD_ORIGIN, field, DAY);
         marks.step(100);
         expect(marks.markCount()).toBe(1);

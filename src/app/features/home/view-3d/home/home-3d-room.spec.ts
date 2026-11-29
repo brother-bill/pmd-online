@@ -10,6 +10,7 @@ import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import { GROUND_TIMBER, yardGroundSupportTiles } from '../../../../shared/lib/home-draw/yard-ground';
 
 const layout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
@@ -156,6 +157,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         }, { load: async art => opaqueTexture(art) }, sparkle ? {
             sheet: key => (key === WATERING.sparkleParticle ? sheet : null),
             texture: async () => new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1),
+            player: async () => ParticleSheetPlayer,
         } : undefined);
     }
     const sparkles = (room: Home3dRoom) => ({ listed: room.garden.sparkleCount(), drawn: room.garden.sparklesDrawn() });

@@ -732,6 +732,11 @@ export const HOME_3D = {
      * actor's steady size and its light cap (2026-11-27,
      * `pmd-actor-scale.ts`, `pmd-actor-light.ts`): each fit under 173 alone,
      * and together with the watered twinkle they measured 177,618 B, 466 B over it.
+     * Still 174 KB with the actors' eased size on a zoom (2026-11-29,
+     * `TexelScaleEase`): `main` measured 177,833 B and the ease 178,094 B;
+     * the room's emotes and the particle sheets' player then left for a
+     * chunk of their own (`Home3dScene.loadEmotes`, asked for by the first
+     * frame with an effect or the first wet bed), 177,697 B after.
      */
     maxGzipBytes: 174 * 1024,
 } as const;

@@ -568,6 +568,8 @@ export class Camp3dScene {
             this.garden = new Camp3dGarden(this.facts, this.field, options.gardenDay, options.defs, {
                 sheet: key => options.particleSheet?.(key) ?? null,
                 texture: sheet => this.textures.image(particleSheetPath(sheet)),
+                // Its own chunk, fetched on the first wet bed: the camp's carries no flipbook.
+                player: () => import('../../../../shared/lib/three/particle-sheet-player').then(chunk => chunk.ParticleSheetPlayer),
             });
             this.garden.setReducedMotion(this.reducedMotion);
             built.push(this.garden);
