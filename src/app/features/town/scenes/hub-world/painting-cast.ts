@@ -147,7 +147,8 @@ export class PaintingCast<K extends string> {
         const cast = new PaintingCast<K>(host, held, opts.still);
         if (!held.hasBackdrop || !host.stage) return cast;
         await bounded(host.stage.ensureLoaded(opts.animations), BACKDROP_LOAD_TIMEOUT_MS);
-        await Promise.all((Object.entries(roles) as [K, PaintingRole | undefined][]).map(([id, role]) => (role ? cast.enter(id, role, opts.inMs) : null)));
+        const entries = (Object.entries(roles) as [K, PaintingRole | undefined][]).filter((entry): entry is [K, PaintingRole] => entry[1] !== undefined);
+        await Promise.all(entries.map(([id, role]) => cast.enter(id, role, opts.inMs)));
         return cast;
     }
 
