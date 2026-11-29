@@ -80,6 +80,8 @@ function harness(opts: { placeMusic?: string | null } = {}) {
         pokemonLoader: {}, scene: { isActive: () => true }, events: new EventEmitter(),
         trans: { instant: (key: string) => key },
         setStationSittersVisible: vi.fn(), setPlayerVisible: vi.fn(), restoreCameraFollow: vi.fn(), sayStory: vi.fn(async () => ({})),
+        // A scene cut short closes its story box (`DistrictScene.onShutdown`).
+        storySay: { close: vi.fn(), currentSpeaker: () => null },
         stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(), districtLabels: new Set(), clearInteractables: vi.fn(),
     });
     return { scene, visit, music, placeSound, claims, now: () => track };
@@ -199,6 +201,8 @@ describe('the story score in the district runner (R20)', () => {
         await vi.waitFor(() => expect(h.claims).toEqual(['summit-wind']));
         h.scene.stop();
         expect(h.claims).toEqual([]);
+        // …and the line it was on goes with it.
+        expect((h.scene as unknown as { storySay: { close: ReturnType<typeof vi.fn> } }).storySay.close).toHaveBeenCalledOnce();
         h.visit.begin();
         h.music.play.mockClear();
         done.resolve('late');

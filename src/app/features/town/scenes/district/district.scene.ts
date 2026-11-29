@@ -65,6 +65,7 @@ import {
     animationsForMoves,
 } from '../../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
+import type { CutsceneRun } from '../../../../shared/lib/cutscene-stage/cutscene-run';
 import type { DirectorEmote } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
@@ -499,6 +500,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     /** This visit's arrival story (`playArrivalStory`), as `arrivalStoryForDebug` reads it. */
     private visitArrival: DistrictArrivalStory = { settled: true, beat: null };
     protected sceneDirector?: CutsceneDirector;
+    /** The run of the story playing now (`runStoryScene`), whose lines `sayStory` says. */
+    private storyRunInPlay?: CutsceneRun;
     protected sceneStage?: CutsceneStage;
     /** The ambient-chatter layer, once a map has mounted one. */
     protected chatterLayer?: DistrictChatter;
@@ -3376,12 +3379,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /** PMD story dialogue (portraits + emotions); resolves the choices made. */
     protected async sayStory(lines: (string | StoryLine)[]): Promise<StoryTextResult> {
+        // A story's line is a step of its run: none is said once the scene
+        // has gone, and one open when it went ends the script there.
+        const run = this.storyRunInPlay;
+        run?.check();
         // StorySayService, not a dialog per call: back-to-back beats reuse
         // the open box instead of closing and reopening it between sentences.
-        return this.storySay.say(lines, {
+        const said = this.storySay.say(lines, {
             disableClose: true,
             backdropClass: 'cdk-overlay-transparent-backdrop',
         });
+        return run ? run.wait(said) : said;
     }
 
     /**
@@ -3424,6 +3432,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * `animations` is the scene's up-front declaration (`CutsceneStage`):
      * those animations are in place before the first beat and the cast loads
      * scoped to them.
+     *
+     * A scene that shuts down under the story (the story browser jumps, the
+     * party pulls the player on, the player leaves) ends its run
+     * (`cutscene-run.ts`). The script stops at the step it reached, and this
+     * rejects with `CutsceneCancelledError`, so whatever the caller does after
+     * the story (recording its beat, healing the pond) does not happen: the
+     * beat stays due and plays again on the next visit. A visit lost any
+     * other way (a replacement visit) resolves undefined, as before.
      */
     protected async runStoryScene<T>(
         script: StoryScript,
@@ -3435,9 +3451,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const session = this.session;
         const visit = this.lightingVisit.current();
         const director = new CutsceneDirector(this);
+        const run = director.run;
         const stage = new CutsceneStage(this, this.pokemonLoader, this.stageGround(), sortMonByFeet);
         this.sceneDirector = director;
         this.sceneStage = stage;
+        const outerRun = this.storyRunInPlay;
+        this.storyRunInPlay = run;
         const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
             this.sceneStage === stage && this.sceneDirector === director;
         // Speakers face whoever they talk to, and stay clear of the box
@@ -3460,6 +3479,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.crashReports.reportRejection('district/talk-staging')(error);
             }
         });
+        // The visit was lost before the script began: cancelled when the
+        // scene shut down, nothing played when a replacement visit took over.
+        const lost = (): undefined => {
+            run.check();
+            return undefined;
+        };
         this.cutsceneActive = true;
         player.inputLocked = true;
         // The beat's music (`story-score.config.ts`): its track, or silence,
@@ -3479,17 +3504,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // flight is no warm at all. `portrait-prefetch.spec.ts` pins the
             // "every emotion" half of that.
             await this.portraits.preloadPortraitsFor(portraitDexNos);
-            if (!ownsVisit()) return;
+            if (!ownsVisit()) return lost();
 
             // "You look different today" is about the ORIGINAL pair: said
             // once, when the leader is no longer the quiz starter, by the
             // Partner who knew that body — unless the player now leads AS
             // that Partner, when whoever stands beside them says it.
             const cast = await this.storyState.cast();
-            if (!ownsVisit()) return;
+            if (!ownsVisit()) return lost();
             if (cast && cast.current.hero.rosterId !== cast.original.hero.rosterId) {
                 const said = await this.save.getStoryFlag('act1-castswap-said');
-                if (!ownsVisit()) return;
+                if (!ownsVisit()) return lost();
                 if (!said) {
                     const witness =
                         cast.original.partner.rosterId === cast.current.hero.rosterId
@@ -3497,20 +3522,30 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                             : { hero: cast.current.hero, partner: cast.original.partner };
                     // Not necessarily in the scene's declaration — warm it too.
                     await this.portraits.preloadPortraitsFor([witness.partner.dexNo]);
-                    if (!ownsVisit()) return;
+                    if (!ownsVisit()) return lost();
                     await this.sayStory([
                         new StoryScript(this.trans, witness).partner('story.common.castswap.1', 'Happy'),
                     ]);
-                    if (!ownsVisit()) return;
+                    if (!ownsVisit()) return lost();
                     await this.save.setStoryFlag('act1-castswap-said');
-                    if (!ownsVisit()) return;
+                    if (!ownsVisit()) return lost();
                 }
             }
 
             // present() awaits animation loading too: an old declaration must
             // not start its callback on a replacement visit's stage/player.
-            return await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
+            const played = await stage.present(animations, async () => ownsVisit() ? scene() : undefined);
+            // A script whose scene went under it, but whose last steps were
+            // bounded rather than cancelled (`bounded` resolves on its
+            // deadline), did not play either.
+            run.check();
+            return played;
         } finally {
+            this.storyRunInPlay = outerRun;
+            // A run that ended under the story (its scene shut down, or a
+            // debug rebuild ended it first) leaves the line it was on up,
+            // unread: the box goes with the story, not over the next scene.
+            if (run.cancelled) this.storySay.close();
             // However the scene ended (its last line, a skip, a scene change
             // under it), a map it brought up goes with it.
             this.storyMap?.hide();
@@ -3708,8 +3743,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
     }
 
+    /**
+     * The camera back on the walker after a scene moved it. Nothing to do once
+     * the scene has shut down: Phaser's camera manager has no `main` then
+     * (PMD-ONLINE-T), and the walker is destroyed.
+     */
     protected restoreCameraFollow(): void {
-        if (this.player?.sprite) refollowWalker(this.cameras.main, this.player.sprite);
+        const camera = this.cameras?.main;
+        const sprite = this.player?.sprite;
+        if (!camera || !sprite?.scene) return;
+        refollowWalker(camera, sprite);
     }
 
     /**
@@ -3897,8 +3940,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
-        // A cutscene's map never outlives the map it was shown on.
-        if (this.cutsceneActive) this.storyMap?.hide();
+        // A cutscene's map and story box never outlive the map they were
+        // shown on. The script stops on its own (its run ended with the
+        // scene), and a line left open would sit over the next scene.
+        if (this.cutsceneActive) {
+            this.storyMap?.hide();
+            this.storySay.close();
+        }
         this.departure?.cancel();
         this.departure = undefined;
         this.interactableOwner = undefined;
