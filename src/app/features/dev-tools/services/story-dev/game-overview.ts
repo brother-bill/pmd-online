@@ -36,7 +36,7 @@ import { SQUARE_STATIONS } from '../../../town/scenes/hub-world/square-stations'
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { prettyId } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
-import { gateBeats, unwrittenGateBeats, writtenBeatIds } from '../../lib/story-dev/story-timeline';
+import { gateBeats, unwrittenGateBeats, writtenBeatIds } from '../../../town/lib/story-stage/story-timeline';
 
 /** What a row's button does. */
 export type OverviewAction =

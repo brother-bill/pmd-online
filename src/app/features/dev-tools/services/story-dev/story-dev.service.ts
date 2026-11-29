@@ -2,49 +2,29 @@ import { Injectable, inject, signal } from '@angular/core';
 import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
-import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../../shared/config/dungeon-registry';
-import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../../dungeon/config/boss-encounters.config';
+import { bossFirstMetFlag } from '../../../dungeon/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import type { StoryQuestDef } from '../../../story/config/story-quests';
 import { TOWN_FEATURES } from '../../../../shared/config/town/town-features';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { EventBus } from '../../../../shared/events/event-bus';
-import { AppEvents } from '../../../../shared/events/event-types';
 import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
-import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
 import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
-import { TEAM_NAMED_FLAG } from '../../../../shared/lib/team/team-name';
 import { storyCampaigns } from '../../../story/lib/campaign-registry';
 import '../../../story/lib/campaigns';
-import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
-import { runDungeonDevAction } from '../../../dungeon/services/dungeon-dev-actions';
-import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
-import {
-    STORY_BEAT_DEV_INFO,
-    STORY_BEAT_TRIGGERS,
-    buildDialogCatalog,
-    prettyId,
-    questChain,
-    storyBeatEffects,
-    storySittings,
-    storyPointRows,
-} from '../../lib/story-dev/story-dev-catalog';
+import { STORY_BEAT_DEV_INFO, buildDialogCatalog, prettyId, questChain, storyPointRows } from '../../lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../lib/story-dev/story-dev-catalog';
 import { arrivalExpectation, bossOutroArrival, storyMapName } from '../../lib/story-dev/story-dev-arrival';
 import type { ArrivalExpectation } from '../../lib/story-dev/story-dev-arrival';
 import { describeStoryDevDiff, diffStoryDevRecords } from '../../lib/story-dev/story-dev-diff';
 import type { StoryDevDiff, StoryDevRecord } from '../../lib/story-dev/story-dev-diff';
-import { bossFloorDungeon, buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../../lib/story-dev/story-timeline';
-import type {
-    StoryPointState,
-    StoryStep,
-    StoryTimeline,
-    StoryTimelineInput,
-} from '../../lib/story-dev/story-timeline';
+import { bossFloorDungeon, clearPathTo, stateAfterAll, stateBefore } from '../../../town/lib/story-stage/story-timeline';
+import type { StoryPointState, StoryStep, StoryTimeline, StoryTimelineInput } from '../../../town/lib/story-stage/story-timeline';
+import { DEFAULT_STAGE_TEAM, StoryStageService, carriedLevel, storyBossDungeons } from '../../../town/services/story-stage/story-stage.service';
+import type { StageScene, StageTeam, StageWatch, TeamLevels, TeamRole } from '../../../town/services/story-stage/story-stage.service';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -52,17 +32,14 @@ import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { DatabaseService } from '../../../../core/services/database/database.service';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../story/services/progression.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
-import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../../../story/lib/jirachi-week';
 import type { JirachiWeekState } from '../../../story/lib/jirachi-week';
-import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
 import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
@@ -146,58 +123,8 @@ interface ApplyOptions {
     arrival?: (written: StoryDevRecord) => ArrivalExpectation;
 }
 
-/** The slice of a live scene the travel uses (`BaseScene` and friends). */
-interface LiveScene {
-    scene: { key: string; isActive?: () => boolean; restart(data?: object): void };
-    game?: { loop?: { sleep(): void; wake(): void } };
-    transitionTo(key: Scenes, data?: object): Promise<void>;
-    player?: { inputLocked?: boolean };
-    cutsceneActive?: boolean;
-    openStation?: (key: string) => Promise<void>;
-    openDebugStation?: (key: string) => Promise<void>;
-    openDebugRun?: (dungeonId: string) => Promise<boolean>;
-    leaveDebugRun?: () => void;
-    /** `DungeonScene.floorLiveForDebug`: built as `floor` (when named), the engine at the leader's prompt. */
-    floorLiveForDebug?: (floor?: number) => boolean;
-    /** `BaseScene.rebuildDebugScene`: restart this scene and resolve once the new visit's `onCreate` has settled. */
-    rebuildDebugScene?: () => Promise<void>;
-    /** `DistrictScene.arrivalStoryForDebug`: the arrival moment answered and its scene over; the beat it was handed. */
-    arrivalStoryForDebug?: () => { settled: boolean; beat: string | null };
-    /** `DungeonScene.devAction`: a Dev tools → Dungeon button, pressed through `runDungeonDevAction`. */
-    devAction?: (action: 'defeatAll') => DungeonDevRefusal | null;
-}
-
-/** Who the dev slot's team is: the real save's leader, nature and Partner when it has them. */
-interface DevTeam {
-    nature: string;
-    leader: string;
-    partner: string;
-    teamName: string;
-}
-
-const DEFAULT_TEAM: DevTeam = { nature: 'Docile', leader: 'Charmander', partner: 'Pikachu', teamName: 'Dev Team' };
-
-/** The two members a jump keeps, by role. */
-type TeamRole = 'hero' | 'partner';
-
-/** One member's level after a jump, and where it came from (the change report says which). */
-interface MemberLevel {
-    level: number;
-    /** The slot's level before the wipe; null when the slot had no one in that role. */
-    held: number | null;
-    recommended: number;
-}
-
-type TeamLevels = Record<TeamRole, MemberLevel>;
-
-/**
- * Each member keeps the higher of the slot's level and the point's
- * recommendation (owner R75, 2026-11-28: levels raised in Dev tools →
- * Progress were reset to 5 by the next jump).
- */
-export function carriedLevel(held: number | null, recommended: number): MemberLevel {
-    return { level: Math.max(held ?? 0, recommended), held, recommended };
-}
+/** The shared stage's pieces, re-exported where the panel and its specs have always read them. */
+export { carriedLevel, storyBossDungeons };
 
 /** The change report's team line: which level each member got and why. */
 export function describeTeamLevels(levels: TeamLevels, names: Record<TeamRole, string>): string {
@@ -211,17 +138,6 @@ export function describeTeamLevels(levels: TeamLevels, names: Record<TeamRole, s
     return `Team levels: ${one('hero')}, ${one('partner')}.`;
 }
 
-/** Polls, bounded: travel waits on scene state that has no event to await. */
-const POLL_MS = 100;
-const SCENE_WAIT_MS = 60_000;
-/**
- * How long "Play the outro" waits for the leader's first turn on the boss
- * floor. The intro is read in the real story box first, at the reader's
- * pace, so this is a reader's bound, not a scene's; Cancel ends it sooner.
- */
-const BOSS_INTRO_WAIT_MS = 10 * 60_000;
-/** `defeatAll` refusals that mean "not yet" on a boss floor: the intro still holds the prompt, or the swarm is not up. */
-const WIN_NOT_YET: ReadonlySet<DungeonDevRefusal> = new Set<DungeonDevRefusal>(['not-your-turn', 'no-enemies']);
 /** How often `elapsedMs` moves under a strip. */
 const ELAPSED_TICK_MS = 1_000;
 
@@ -279,18 +195,16 @@ export class StoryDevService {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly db = inject(DatabaseService);
     private readonly run = inject(DungeonRunService);
     private readonly progressStore = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly featureGates = inject(FeatureGateService);
-    private readonly homeDeeds = inject(HomeDeedsService);
     private readonly storyState = inject(StoryStateService);
-    private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly ledger = inject(UnlockLedgerStore);
-    private readonly turnStore = inject(DungeonTurnStore);
+    /** The write and the travel, shared with the Team Log's scene ledger. */
+    private readonly stage = inject(StoryStageService);
     /** The director, resolved lazily: only the Week controls read it. */
     private readonly director = inject(StoryDirectorService);
 
@@ -318,7 +232,15 @@ export class StoryDevService {
     /** The last jump asked for, for `retry()`. */
     private lastJump: (() => Promise<StoryDevRefusal | null>) | null = null;
 
-    private cachedTimeline: StoryTimeline | null = null;
+    /** Every stage wait ends at the next poll after `cancel()`, and an arrival scene it sits through is named on the strip. */
+    private readonly watch: StageWatch = {
+        cancelled: () => this.cancelled,
+        onArrivalScene: beat => {
+            this.arrivalScene = beat;
+            const label = this._progress()?.label;
+            if (beat && label) this.progressTo(`${label}, after ${this.beatName(beat)}: due on this save, it plays on arrival first`, 'travelling');
+        },
+    };
 
     /** The developer gate (`DebugToolsService.canUseDevTools`). */
     available(): boolean {
@@ -360,20 +282,11 @@ export class StoryDevService {
 
     /** The registries the line is built from. */
     timelineInput(): StoryTimelineInput {
-        return {
-            campaigns: storyCampaigns(),
-            dungeons: DUNGEON_REGISTRY,
-            unlocked: snapshot => evaluateUnlocks(snapshot).dungeons,
-            storyBossDungeons: storyBossDungeons(),
-            effects: storyBeatEffects(),
-            clearFlags: id => [bossFirstMetFlag(id)],
-            sittings: storySittings(),
-        };
+        return this.stage.timelineInput();
     }
 
     timeline(): StoryTimeline {
-        this.cachedTimeline ??= buildStoryTimeline(this.timelineInput());
-        return this.cachedTimeline;
+        return this.stage.timeline();
     }
 
     points(): StoryPointRow[] {
@@ -425,7 +338,7 @@ export class StoryDevService {
         this.beginProgress('Restoring your real save', 'writing');
         try {
             await this.leaveDungeonIfIn();
-            await this.withLoopAsleep(async () => {
+            await this.stage.withLoopAsleep(async () => {
                 await this.save.importBlob(parked.save as Parameters<SaveService['importBlob']>[0]);
                 // Rows the slot queued describe a save nobody played: settle
                 // them so the ledger never sends them.
@@ -520,16 +433,9 @@ export class StoryDevService {
      * True once it acted; `no-win` when it never could.
      */
     private async winBossFight(): Promise<true | StoryDevRefusal> {
-        let refusal = 'not-your-turn' as DungeonDevRefusal | null;
-        const pressed = await this.waitFor(() => {
-            const scene = this.currentScene();
-            if (scene?.scene.key !== Scenes.Dungeon || !this.run.onBossFloor()) return false;
-            if (scene.cutsceneActive || this.dialogs.hasOpenDialogs() || !scene.floorLiveForDebug?.()) return false;
-            refusal = runDungeonDevAction(scene, 'defeatAll');
-            return refusal === null || !WIN_NOT_YET.has(refusal);
-        }, BOSS_INTRO_WAIT_MS);
+        const won = await this.stage.winBossFight(this.watch);
         if (this.cancelled) return 'cancelled';
-        return pressed && refusal === null ? true : 'no-win';
+        return won ? true : 'no-win';
     }
 
     /** The whole line played: every beat, every clear, standing in the square. */
@@ -658,11 +564,7 @@ export class StoryDevService {
 
     /** The level the next fight recommends: the step's dungeon, else the one after the last clear. */
     private levelFor(step: StoryStep): number {
-        const dungeon = step.kind === 'beat' ? step.dungeonId : step.dungeonId;
-        if (dungeon) return Math.max(BALANCE.starterLevel, recommendedLevel(getDungeonById(dungeon)?.index ?? 1));
-        const before = stateBefore(this.timeline(), step.index);
-        const highest = Math.max(0, ...before.clears.map(id => getDungeonById(id)?.index ?? 0));
-        return Math.max(BALANCE.starterLevel, recommendedLevel(highest + 1));
+        return this.stage.levelFor(step);
     }
 
     private async applyState(target: StoryPointState, opts: ApplyOptions): Promise<StoryDevRefusal | null> {
@@ -676,12 +578,12 @@ export class StoryDevService {
         try {
             await this.leaveDungeonIfIn();
             const team = this.devTeam();
-            const levels = await this.teamLevels(opts.level);
+            const levels = await this.stage.teamLevels(opts.level);
             const before = await this.snapshotRecord();
             this.state.setApplying(true);
             try {
-                await this.withLoopAsleep(async () => {
-                    await this.writeState(target, team, levels, opts.rankTier ?? 1);
+                await this.stage.withLoopAsleep(async () => {
+                    await this.stage.writeState(target, team, levels, opts.rankTier ?? 1);
                     await opts.afterWrite?.();
                 });
             } finally {
@@ -844,184 +746,40 @@ export class StoryDevService {
         }
     }
 
-    /**
-     * The level each surviving member gets: the slot's hero and Partner are
-     * read BEFORE the wipe, and keep their level when it is above the
-     * point's recommendation.
-     */
-    private async teamLevels(recommended: number): Promise<TeamLevels> {
-        const profile = await this.save.getProfile();
-        const roster = await this.save.getRoster();
-        const held = (id: string | null | undefined) => {
-            const level = id ? roster.find(entry => entry.id === id)?.level : undefined;
-            return typeof level === 'number' && Number.isFinite(level) ? level : null;
-        };
-        return {
-            hero: carriedLevel(held(profile.heroRosterId), recommended),
-            partner: carriedLevel(held(profile.partnerRosterId), recommended),
-        };
-    }
-
-    /** The whole write, in `resetGame`'s order: wipe, then the stores, then the story. */
-    private async writeState(target: StoryPointState, team: DevTeam, levels: TeamLevels, rankTier: number): Promise<void> {
-        await this.db.clearRunState();
-        await this.save.resetSave();
-        this.run.clearLastRunLog();
-        await this.progressStore.reset();
-        await this.storyState.resetStory();
-        const hero = await this.save.completeQuiz(team.nature, team.leader);
-        const partner = await this.save.recruitPartner(team.partner);
-        await this.save.updateProfile({
-            teamName: team.teamName,
-            rankPoints: RANK_TIERS[Math.max(1, Math.min(rankTier, RANK_TIERS.length)) - 1].rpNeeded,
-        });
-        await this.save.setStoryFlag(TEAM_NAMED_FLAG);
-        const levelOf = (id: string) => (id === hero.id ? levels.hero.level : id === partner.id ? levels.partner.level : levels.hero.recommended);
-        for (const member of await this.save.getRoster()) {
-            const level = levelOf(member.id);
-            await this.save.updateRosterEntry(member.id, { level, xp: xpForLevel(level) });
-        }
-        for (const beat of target.beats) await this.storyState.markBeat(beat);
-        for (const id of target.clears) {
-            const def = getDungeonById(id);
-            if (def) await this.progression.recordClear(def);
-        }
-        for (const flag of target.flags) await this.save.setStoryFlag(flag);
-        for (const grant of target.grants) {
-            if (grant === 'tutorial-plot') await this.homeDeeds.grantTutorialPlot();
-            else await this.homeDeeds.grantPlot();
-        }
-        // The camp ledger as a player's save holds it (owner R77): the
-        // Partner's recruit ran its pass with only the hero on the roster,
-        // so the Partner's camp would otherwise wait for the next square
-        // entry, and every jump after one reported its flag as cleared.
-        await this.save.ensureCampLedger();
-        // The unlock web and the gates are re-evaluated by the record
-        // snapshot that follows every write (`snapshotRecord`).
-    }
-
     /** The real save's leader, nature, Partner and team name, from the parked blob. */
-    private devTeam(): DevTeam {
+    private devTeam(): StageTeam {
         const parked = this.state.readBackup()?.blob as { save?: SaveBlobSlice } | undefined;
         const blob = parked?.save;
-        if (!blob?.profile || !Array.isArray(blob.roster)) return DEFAULT_TEAM;
+        if (!blob?.profile || !Array.isArray(blob.roster)) return DEFAULT_STAGE_TEAM;
         const species = (id: unknown) => blob.roster!.find(entry => entry.id === id)?.species;
         return {
-            nature: blob.profile.quizNature || DEFAULT_TEAM.nature,
-            leader: species(blob.profile.heroRosterId) ?? DEFAULT_TEAM.leader,
-            partner: species(blob.profile.partnerRosterId) ?? DEFAULT_TEAM.partner,
-            teamName: blob.profile.teamName || DEFAULT_TEAM.teamName,
+            nature: blob.profile.quizNature || DEFAULT_STAGE_TEAM.nature,
+            leader: species(blob.profile.heroRosterId) ?? DEFAULT_STAGE_TEAM.leader,
+            partner: species(blob.profile.partnerRosterId) ?? DEFAULT_STAGE_TEAM.partner,
+            teamName: blob.profile.teamName || DEFAULT_STAGE_TEAM.teamName,
         };
     }
 
     // ─── travel ───
 
     /** Go where a step plays; false when the scene never came up. */
-    private async travelTo(step: StoryStep): Promise<boolean> {
-        if (step.kind !== 'beat') return this.enterDungeonFloor(step.dungeonId, 'boss');
-        const home = step.beat.home;
-        switch (home.kind) {
-            case 'hub':
-                return this.enterScene(Scenes.HubWorld);
-            case 'district': {
-                // A map beat that plays at one of its stations (the Play
-                // Yard's table, the Trade Post counter) is walked up to, as
-                // a player sets it off: entering the map alone plays nothing
-                // (R76, S-5: "Nothing plays here").
-                const station = STORY_BEAT_TRIGGERS[step.beat.id]?.station;
-                const scene = home.id as MapPreviewSceneKey;
-                return station ? this.goToStation(scene, station) : this.enterScene(scene);
-            }
-            case 'station':
-            case 'board': {
-                if (!(await this.enterScene(Scenes.HubWorld))) return false;
-                if (!(await this.waitForControl())) return false;
-                await this.currentScene()?.openStation?.(home.kind === 'board' ? 'board' : home.id);
-                return true;
-            }
-            case 'boss':
-                return this.enterDungeonFloor(home.dungeonId, 'boss');
-            case 'floor':
-                return this.enterDungeonFloor(home.dungeonId, home.floor);
-        }
+    private travelTo(step: StoryStep): Promise<boolean> {
+        return this.stage.travelTo(step, this.watch);
     }
 
     /** Stand in `key`, entered as in play (a restart when it is already up). */
-    async enterScene(key: MapPreviewSceneKey): Promise<boolean> {
-        const current = this.currentScene();
-        if (!current) return false;
-        // A restart keeps the key and the instance, so polling either says
-        // "arrived" while the old visit is still standing, and a station
-        // opened then belongs to a visit about to end: the board's posting
-        // showed and its beat was never written (build-sites 41583704764).
-        // Wait for the NEW visit's create instead, as `resetGame` does, and
-        // no longer than any other arrival: an old visit whose work never
-        // settles is the `travel` refusal, not a panel left busy forever.
-        if (current.scene.key === key) {
-            if (current.rebuildDebugScene) {
-                if (!(await this.within(current.rebuildDebugScene()))) return false;
-            } else current.scene.restart({});
-        } else await current.transitionTo(key as Scenes, {});
-        return this.waitFor(() => this.currentScene()?.scene.key === key);
+    enterScene(key: MapPreviewSceneKey): Promise<boolean> {
+        return this.stage.enterScene(key, this.watch);
     }
 
-    /**
-     * Into `dungeonId` from the square, then to `floor` (or the boss floor)
-     * the way `__pmdTestApi.jumpToFloor` does: the store's floor moved and
-     * `FLOOR_ADVANCED` raised, so the scene builds the floor as in play.
-     * False when the run never went live or the floor never came (the
-     * `travel` refusal), never a silent stand on the wrong floor.
-     */
-    async enterDungeonFloor(dungeonId: string, floor: number | 'boss'): Promise<boolean> {
-        const def = getDungeonById(dungeonId);
-        if (!def) return false;
-        if (this.currentScene()?.scene.key !== Scenes.HubWorld) {
-            if (!(await this.enterScene(Scenes.HubWorld))) return false;
-        }
-        if (!(await this.waitForControl())) return false;
-        const launched = (await this.currentScene()?.openDebugRun?.(dungeonId)) ?? false;
-        if (!launched) return false;
-        // The floor is LIVE, not merely started: the engine at the leader's
-        // prompt (`DungeonScene.floorLiveForDebug`). The store's phase reads
-        // 'player' from `startDungeon` on, through the floor card's hold,
-        // and the scene wires `FLOOR_ADVANCED` only after that: a jump raised
-        // in the window was lost, the store said floor 2 with the scene on
-        // floor 1, and the graypatch room (A1-5) never armed (2026-11-01).
-        const floorLive = (built?: number) => {
-            const scene = this.currentScene();
-            return scene?.scene.key === Scenes.Dungeon && this.run.isActive() && !!scene.floorLiveForDebug?.(built);
-        };
-        if (!(await this.waitFor(() => floorLive()))) return false;
-        // The RUN's depth, not the registry's: a story descent is the capped
-        // copy (`applyStoryDescent`), so Munkidori's point lands on its
-        // Keeper at B15F, not on B77F, Side Path's full depth (R59).
-        const floors = this.runFloors(dungeonId) ?? def.floors;
-        const target = floor === 'boss' ? floors + 1 : Math.max(1, Math.min(floor, floors));
-        if (target <= 1) return true;
-        this.turnStore.jumpToFloor(target - 1);
-        EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });
-        // Arrived, or a refusal: the boss floor is reported the moment the
-        // run hands over to it (its intro owns the prompt), a regular floor
-        // once the store and the built floor both say `target` and the
-        // prompt is open there again.
-        return floor === 'boss'
-            ? this.waitFor(() => this.run.onBossFloor())
-            : this.waitFor(() => this.turnStore.floorNumber() === target && floorLive(target));
-    }
-
-    /** The live run's regular floors when it is a run of `dungeonId` (a story descent's capped count). */
-    private runFloors(dungeonId: string): number | null {
-        const run = this.run.dungeon();
-        return run?.id === dungeonId ? run.floors : null;
+    /** Into `dungeonId` from the square, then to `floor` (or the boss floor), as `StoryStageService.enterDungeonFloor`. */
+    enterDungeonFloor(dungeonId: string, floor: number | 'boss'): Promise<boolean> {
+        return this.stage.enterDungeonFloor(dungeonId, floor, this.watch);
     }
 
     /** Abandon a dungeon floor without parking it (`DungeonScene.leaveDebugRun`). */
-    async leaveDungeonIfIn(): Promise<void> {
-        const current = this.currentScene();
-        if (current?.scene.key !== Scenes.Dungeon || !current.leaveDebugRun) return;
-        this.dialogs.closeAll();
-        current.leaveDebugRun();
-        await this.waitFor(() => this.currentScene()?.scene.key === Scenes.HubWorld);
+    leaveDungeonIfIn(): Promise<void> {
+        return this.stage.leaveDungeonIfIn(this.watch);
     }
 
     /** Open a district or square station for real (`openDebugStation`, gates and all). */
@@ -1044,13 +802,8 @@ export class StoryDevService {
     }
 
     /** Stand in `scene` with control, then open its `key` station as a walk-up does. */
-    private async goToStation(scene: MapPreviewSceneKey, key: string): Promise<boolean> {
-        if (!(await this.enterScene(scene))) return false;
-        if (!(await this.waitForControl())) return false;
-        const current = this.currentScene();
-        if (current?.openDebugStation) await current.openDebugStation(key);
-        else await current?.openStation?.(key);
-        return true;
+    private goToStation(scene: MapPreviewSceneKey, key: string): Promise<boolean> {
+        return this.stage.goToStation(scene, key, this.watch);
     }
 
     /** Into a dungeon's first floor, on the dev slot. */
@@ -1175,49 +928,13 @@ export class StoryDevService {
 
     // ─── plumbing ───
 
-    private currentScene(): LiveScene | undefined {
-        return this.scenes.getCurrentScene() as unknown as LiveScene | undefined;
+    private currentScene(): StageScene | undefined {
+        return this.stage.currentScene();
     }
 
-    /**
-     * The walker is standing and free: no cutscene, no lock, no dialog, and
-     * the map's arrival story settled (`DistrictScene.arrivalStoryForDebug`).
-     *
-     * The arrival is part of it because the walker is free from a map's first
-     * frame while its arrival moment is still being asked: a station opened
-     * in that gap went under, or over, the scene the arrival then started,
-     * and cut it short (R80: Spinda's café, A2-2a, on every Guild Grounds
-     * station row). A scene the arrival is playing holds the bound open, since
-     * it lasts as long as the reader takes; the strip says which scene it is,
-     * and Cancel still ends the wait.
-     */
+    /** The walker is standing and free (`StoryStageService.waitForControl`). */
     private waitForControl(): Promise<boolean> {
-        this.arrivalScene = null;
-        const label = this._progress()?.label;
-        const playing = (): string | null => {
-            const scene = this.currentScene();
-            const arrival = scene?.arrivalStoryForDebug?.();
-            return arrival && !arrival.settled && arrival.beat && scene?.cutsceneActive ? arrival.beat : null;
-        };
-        return this.waitFor(
-            () => {
-                const scene = this.currentScene();
-                const beat = playing();
-                if (beat && beat !== this.arrivalScene) {
-                    this.arrivalScene = beat;
-                    if (label) this.progressTo(`${label}, after ${this.beatName(beat)}: due on this save, it plays on arrival first`, 'travelling');
-                }
-                return (
-                    !!scene?.player &&
-                    !scene.player.inputLocked &&
-                    !scene.cutsceneActive &&
-                    !this.dialogs.hasOpenDialogs() &&
-                    scene.arrivalStoryForDebug?.().settled !== false
-                );
-            },
-            SCENE_WAIT_MS,
-            () => playing() !== null,
-        );
+        return this.stage.waitForControl(this.watch);
     }
 
     /** "A2-2a A legendary customer", or the id prettied when the catalog has no row. */
@@ -1225,63 +942,11 @@ export class StoryDevService {
         const info = STORY_BEAT_DEV_INFO[beat];
         return info ? `${info.chapter} ${info.title}` : prettyId(beat);
     }
-
-    /** True once `work` settles within `ms`; false at the bound (the work is left to finish on its own). */
-    private async within(work: Promise<void>, ms = SCENE_WAIT_MS): Promise<boolean> {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        try {
-            return await Promise.race([
-                work.then(() => true),
-                new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), ms); }),
-            ]);
-        } finally {
-            clearTimeout(timer);
-        }
-    }
-
-    /** True once `test` passes within `ms`; while `hold` is true the bound starts over. */
-    private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS, hold?: () => boolean): Promise<boolean> {
-        let until = Date.now() + ms;
-        while (Date.now() < until) {
-            if (test()) return true;
-            if (this.cancelled) return false;
-            await new Promise(resolve => setTimeout(resolve, POLL_MS));
-            if (hold?.()) until = Date.now() + ms;
-        }
-        return test();
-    }
-
-    /**
-     * Run save writes with Phaser's loop asleep (`__pmdTestApi.arrange`'s
-     * reason: a write on a standing scene costs ~550ms against 3ms).
-     */
-    private async withLoopAsleep<T>(work: () => Promise<T>): Promise<T> {
-        const loop = this.currentScene()?.game?.loop;
-        loop?.sleep();
-        try {
-            return await work();
-        } finally {
-            loop?.wake();
-        }
-    }
 }
 
 interface SaveBlobSlice {
     profile?: { quizNature?: string; heroRosterId?: string; partnerRosterId?: string; teamName?: string };
     roster?: { id: string; species: string }[];
-}
-
-/**
- * Dungeons whose FIRST boss visit plays its own story scene, not the plain
- * guardian template. A boss saying the template in its own voice
- * (`GUARDIAN_VOICES`, #5072 R55) counts: its point is a cutscene too.
- */
-export function storyBossDungeons(): Set<string> {
-    const ids = new Set<string>();
-    for (const [id, encounter] of Object.entries(BOSS_ENCOUNTERS)) {
-        if ((encounter.first !== GUARDIAN_TEMPLATE && encounter.first !== GUARDIAN_TEMPLATE_SHORT) || encounter.firstWithStory) ids.add(id);
-    }
-    return ids;
 }
 
 function bossSpecies(dungeonId: string): string {

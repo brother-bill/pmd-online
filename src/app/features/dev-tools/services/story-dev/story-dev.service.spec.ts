@@ -23,7 +23,7 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { StoryDevService, storyBossDungeons } from './story-dev.service';
-import { bossFloorDungeon } from '../../lib/story-dev/story-timeline';
+import { bossFloorDungeon } from '../../../town/lib/story-stage/story-timeline';
 import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
 import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';

@@ -6,7 +6,7 @@ import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive } from '../../../story/lib/campaign';
-import { storyBeatEffects, storySittings } from './story-dev-catalog';
+import { storyBeatEffects, storySittings } from './story-stage-catalog';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
 import {
     beatChain,

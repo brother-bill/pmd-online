@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pointForScene } from './script-points';
-import type { StoryStep } from '../story-dev/story-timeline';
+import type { StoryStep } from '../../../town/lib/story-stage/story-timeline';
 
 describe('pointForScene', () => {
     it('jumps to the point that records the beat, else the dungeon boss point', () => {

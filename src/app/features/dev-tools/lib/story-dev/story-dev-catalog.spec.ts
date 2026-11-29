@@ -14,8 +14,8 @@ import {
     storyPointRows,
     storySittings,
 } from './story-dev-catalog';
-import { bossFloorDungeon, writtenBeatIds } from './story-timeline';
-import type { StoryStep } from './story-timeline';
+import { bossFloorDungeon, writtenBeatIds } from '../../../town/lib/story-stage/story-timeline';
+import type { StoryStep } from '../../../town/lib/story-stage/story-timeline';
 import { PECHARUNT_ALSO_PLAYS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
