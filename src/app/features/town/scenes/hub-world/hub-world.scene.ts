@@ -70,6 +70,7 @@ import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.servic
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
+import { act1DeskNews } from '../../../story/config/act1-leads.config';
 import {
     REGISTERED_LABEL_KEY,
     REGISTERED_SEAL_EMOJI,
@@ -1226,15 +1227,21 @@ export class HubWorldScene extends DistrictScene {
                 return;
             }
             // …and after it the standing line rotates with two chat-flavored
-            // ambient lines.
+            // ambient lines. While Act 1 is on, the standing line's turn is
+            // the guild's news instead: what changed in town since the
+            // team's last clear, and where the guild needs a team next, and
+            // why (`act1DeskNews`, owner playtest 2026-11-29).
             const standingLines = [
                 'story.act1.guild.done.1',
                 'story.square.chat.ambient.1',
                 'story.square.chat.ambient.2',
             ] as const;
-            await this.sayStory([
-                master(standingLines[this.guildLineCursor++ % standingLines.length]),
-            ]);
+            const slot = this.guildLineCursor++ % standingLines.length;
+            const desk = slot === 0 ? act1DeskNews(id => this.progress.isCleared(id)) : null;
+            const deskLines = desk ? [desk.news, desk.lead].filter((key): key is string => key !== null) : [];
+            await this.sayStory(
+                deskLines.length > 0 ? deskLines.map(key => master(key)) : [master(standingLines[slot])],
+            );
         } catch (error) {
             this.crashReports.reportRejection('hub/guild-induction')(error);
         }
