@@ -1,4 +1,3 @@
-import { turnaroundFrame } from '../../../../shared/lib/home-layout/furniture-3d-kind';
 import { CELL_PX, WALL_FACE_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';
@@ -166,11 +165,16 @@ export function home3dFurnitureArt(
     };
 }
 
-/** One strip rectangle and its mirror; camera yaw never changes the selection. */
-export function home3dTurnaroundArt(art: Home3dImageArt, rot: 0 | 1 | 2 | 3): { art: Home3dImageArt; flipX: boolean } {
+/**
+ * One strip rectangle, the piece's chosen frame (`Home3dTurnaround.frame`);
+ * camera yaw never changes the selection.
+ */
+export function home3dTurnaroundArt(art: Home3dImageArt, frame: number): Home3dImageArt {
     if (!art.region || art.stripFrames === undefined) throw new Error('Turnaround needs a manifest strip');
-    const { frame, flipX } = turnaroundFrame(art.stripFrames, rot);
-    return { art: { ...art, region: { ...art.region, x: art.region.x + frame * art.region.w } }, flipX };
+    if (!Number.isInteger(frame) || frame < 0 || frame >= art.stripFrames) {
+        throw new Error(`Turnaround frame ${frame} is outside a ${art.stripFrames}-frame strip`);
+    }
+    return { ...art, region: { ...art.region, x: art.region.x + frame * art.region.w } };
 }
 
 /** One whole sheet of the authored house, and its size in px as the manifest gives it. */
