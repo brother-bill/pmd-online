@@ -21,6 +21,9 @@ import {
     type MarkOffset,
     type RegionStoryContext,
 } from './region-story-staging';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
+import { cueLines } from '../hub-world/line-cues';
 
 /**
  * Saltlight's two story scenes, told on Saltlight's own map (R85: "Saltlight
@@ -134,7 +137,8 @@ export function saltlightEpilogueAnimations(script: StoryScript): CutsceneAnimat
  */
 export async function playSaltlightOnMap(ctx: RegionStoryContext): Promise<boolean> {
     const say = castLines(ctx.script, ACT2_LANDING_CAST, ctx.speciesName);
-    const tell = (table: readonly SceneLine[]) => ctx.say(say(table));
+    // The map on screen on the lines that talk about it (`STORY_MAP_STEPS`).
+    const tell = (table: readonly SceneLine[]) => ctx.say(cueLines(say(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.saltlight)));
     const L = ACT2_LANDING_LINES.saltlight;
     const M = SALTLIGHT_STORY_MARKS;
     const kit = regionStoryKit(ctx);

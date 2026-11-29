@@ -29,6 +29,13 @@ export interface EmoteParticleSpot extends ParticleFlipbookSpot {
     readonly endMs: number;
 }
 
+/**
+ * The particle sheets' player, from this file so the room's lazy chunk
+ * (`Home3dScene.loadEmotes`) hands the same one to its beds' sparkle
+ * (`Camp3dSparkleSource.player`).
+ */
+export { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
+
 /** How long a one-shot sheet plays, ms: its row at the 2D loader's rate. */
 export { particleFlipbookMs as emoteParticleMs } from '../../../../shared/lib/three/particle-flipbook';
 

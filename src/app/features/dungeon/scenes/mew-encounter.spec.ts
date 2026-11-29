@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { StoryScript } from '../../story/lib/story-script';
 import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../config/boss-encounters.config';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_FIGHT_BGM, BOSS_INTRO_BGM } from '../../../shared/config/music-registry';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
 import { drawMewQuestions, MEW_GIFT, MEW_QUESTIONS, mewQuestionKey, playMewIntro } from './mew-encounter';
 
@@ -22,6 +22,7 @@ function harness(mode: 'fight' | 'quiz' | 'tie' = 'quiz', wrongAt = 0) {
     });
     const ctx = {
         runSeed: 42,
+        dungeonId: 'buried-relic',
         director: { stripeWipe, fadeToWhite: vi.fn(), fadeFromWhite: vi.fn(), clearStripes: vi.fn(), exclaim: vi.fn(async () => undefined) },
         music: { play: vi.fn(), stop: vi.fn() },
         sfx: { play: vi.fn(async () => undefined) },
@@ -85,7 +86,9 @@ describe('Mew first-visit party quiz', () => {
                 ['offer', 'q1', 'q2', 'q3'].slice(0, at + 1));
             expect(h.lines.slice(-2)).toEqual(['story.act1.mew.wrong', 'story.act1.mew.taunt']);
             expect(h.passWithoutFight).not.toHaveBeenCalled();
-            expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+            // Mew's own quiz track, then its own fight (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`).
+            expect(h.ctx.music.play).toHaveBeenNthCalledWith(1, BOSS_INTRO_BGM['buried-relic'].track, { fadeInMs: 400, crossfadeMs: 300 });
+            expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_FIGHT_BGM['buried-relic'].track, { fadeInMs: 200 });
             expect(h.stripeWipe).toHaveBeenCalledOnce();
             expect(h.ctx.director.fadeToWhite).toHaveBeenLastCalledWith(450);
             expect(h.ctx.director.clearStripes).toHaveBeenCalledOnce();
