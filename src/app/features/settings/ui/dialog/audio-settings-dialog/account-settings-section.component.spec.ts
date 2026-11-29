@@ -8,7 +8,9 @@ import { PlayerAliasService } from '../../../../../core/services/alias/player-al
 import type { PlayerAlias } from '../../../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
 import type { LocalTeamCard } from '../../../services/local-team-card';
@@ -17,10 +19,10 @@ import { AccountSettingsSectionComponent } from './account-settings-section.comp
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as Record<string, unknown>;
 
 /** An en.json string by dotted key, `{{param}}`s filled: what the real pack renders. */
-function english(key: string, params: Record<string, string> = {}): string {
+function english(key: string, params: Record<string, string | number> = {}): string {
     const value = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
     if (typeof value !== 'string') throw new Error(`no English row for ${key}`);
-    return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => params[name] ?? '');
+    return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name] ?? ''));
 }
 
 describe('Settings → Account section', () => {
@@ -39,6 +41,7 @@ describe('Settings → Account section', () => {
     };
     let teamRead: ReturnType<typeof vi.fn>;
     let portraits: { getManifest: ReturnType<typeof vi.fn>; preloadTraits: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
+    let playtime: { totalSeconds: ReturnType<typeof signal<number>> };
     let host: HTMLElement;
 
     const status = (): HTMLElement => host.querySelector<HTMLElement>('#account-section-state')!;
@@ -56,6 +59,10 @@ describe('Settings → Account section', () => {
         me?: PlayerAlias | null;
         /** What the save holds for a guest card; null is a device with no save. */
         team?: LocalTeamCard | null;
+        /** `PlaytimeService.totalSeconds` at render; 0 when left out. */
+        playedSeconds?: number;
+        /** False is the community build (`ONLINE_FEATURES`). */
+        online?: boolean;
     }): void {
         auth = {
             isSignedIn: signal(state.signedIn),
@@ -85,8 +92,11 @@ describe('Settings → Account section', () => {
             preloadTraits: vi.fn(async () => undefined),
             buildImageUrl: vi.fn((dexId: string) => `https://cdn.test/${dexId}.png`),
         };
+        playtime = { totalSeconds: signal(state.playedSeconds ?? 0) };
         TestBed.configureTestingModule({
             providers: [
+                { provide: ONLINE_FEATURES, useValue: state.online ?? true },
+                { provide: PlaytimeService, useValue: playtime },
                 { provide: PmdAuthService, useValue: auth },
                 { provide: DialogService, useValue: dialogs },
                 { provide: PlayerAliasService, useValue: alias },
@@ -331,6 +341,54 @@ describe('Settings → Account section', () => {
             await vi.waitFor(() => expect(text(cardName()!)).toBe('Team Tide'));
             // No leader in this save: no face, rather than the pseudonym's left behind.
             expect(portrait()).toBeNull();
+        });
+    });
+
+    describe('time played (#5150)', () => {
+        const timePlayed = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-testid="settings-time-played"]');
+
+        it('shows hours and floored minutes on the card: 3900s is "1 h 5 min"', () => {
+            render({ signedIn: true, user: { id: 1, email: 'ash@example.com' }, playedSeconds: 3900 });
+            expect(text(timePlayed()!)).toBe('Time played: 1 h 5 min');
+            expect(card().contains(timePlayed())).toBe(true);
+        });
+
+        it('says minutes only under an hour, floored: 2700s is "45 min", 2759s still 45', () => {
+            render({ signedIn: false, playedSeconds: 2759 });
+            expect(text(timePlayed()!)).toBe('Time played: 45 min');
+            playtime.totalSeconds.set(2700);
+            TestBed.tick();
+            expect(text(timePlayed()!)).toBe('Time played: 45 min');
+        });
+
+        it('never caps the hours', () => {
+            render({ signedIn: false, playedSeconds: 1234 * 3600 + 59 * 60 + 59 });
+            expect(text(timePlayed()!)).toBe('Time played: 1234 h 59 min');
+        });
+
+        it("shows signed out (a guest's time counts), on the card", () => {
+            render({ signedIn: false, playedSeconds: 3900 });
+            expect(text(timePlayed()!)).toBe('Time played: 1 h 5 min');
+            expect(card().contains(timePlayed())).toBe(true);
+        });
+
+        it('shows in the community build, under the notice, with no card', () => {
+            render({ signedIn: false, online: false, playedSeconds: 2700 });
+            expect(host.querySelector('[data-testid="settings-player-card"]')).toBeNull();
+            expect(host.querySelector('app-online-unavailable')).not.toBeNull();
+            expect(text(timePlayed()!)).toBe('Time played: 45 min');
+        });
+
+        it('updates when the total changes, and is plain text rather than a live region', () => {
+            render({ signedIn: false, playedSeconds: 59 });
+            expect(text(timePlayed()!)).toBe('Time played: 0 min');
+            playtime.totalSeconds.set(3600);
+            TestBed.tick();
+            expect(text(timePlayed()!)).toBe('Time played: 1 h 0 min');
+            for (let node: HTMLElement | null = timePlayed(); node && node !== host; node = node.parentElement) {
+                expect(node.getAttribute('role')).toBeNull();
+                expect(node.getAttribute('aria-live')).toBeNull();
+            }
         });
     });
 });

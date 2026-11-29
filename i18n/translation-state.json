@@ -9777,6 +9777,8 @@
         "story.settings.account.signOutTitle": ["c1c084addfcc4f90","c1c084addfcc4f90"],
         "story.settings.account.signedOut": ["3dc8da18f7e3b114","3dc8da18f7e3b114"],
         "story.settings.account.signingOut": ["08c6bd357b7d7b81","08c6bd357b7d7b81"],
+        "story.settings.account.timePlayed": ["75d0d676b5cfc9c5","75d0d676b5cfc9c5"],
+        "story.settings.account.timePlayedMinutes": ["90a29125033ff975","90a29125033ff975"],
         "story.settings.account.title": ["7e1b0d5641f2640c","7e1b0d5641f2640c"],
         "story.settings.account.unreachable": ["bb66978d37c72e83","bb66978d37c72e83"],
         "story.settings.audio.master": [null,null],
