@@ -11334,5 +11334,15 @@
             "floors": "Pisos: {{floors}}",
             "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
         }
+    },
+    "devTools": {
+        "section": {
+            "music": "Música"
+        },
+        "music": {
+            "title": "Página de música",
+            "open": "Página de música: cada pista, dónde suena y su ambiente",
+            "openHint": "Reproduce cualquier pista, mira cada escena y punto de la historia que la usa y guarda tus etiquetas y notas de ambiente. Exportar se las da al operador."
+        }
     }
 }

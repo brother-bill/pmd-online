@@ -395,3 +395,20 @@ export const STORY_SCORE_USES: ReadonlyMap<string, readonly string[]> = (() => {
     }
     return uses;
 })();
+
+/**
+ * The story points the owner named as wrong or weak music (R20), each with
+ * the owner's words. The rows above fixed every one with the best existing
+ * track; the Dev tools Music page marks the tracks they play now, so the
+ * owner can listen and say whether the fix fits. Beat id → the owner's note.
+ */
+export const STORY_SCORE_OWNER_FLAGGED: Readonly<Record<string, string>> = {
+    'act2.clash':
+        '"The cutscene where Groudon and Kyogre are animated on a backdrop, the music is not fitting at all. And should be much more dramatic."',
+    'act3.stash':
+        '"The scene where team rascal talks about Chime\'s betrayal in the room with the shelves, the music is the hub world music and isn\'t fitting at all. A recurring theme for not the right music being played"',
+    'act3.nib': '"It would be nice if music, dialogue, and reactions from pokemon portraits helped add more detail"',
+    'act4.festival': '"Lantern Festival #2, music needs to be more emotional"',
+    'act2.epilogue.saltlight': "The lighthouse being lit forever (A2-5e), from the owner's playthrough.",
+    'act3.map': "Alakazam's disappearance (A3-7e), from the owner's playthrough.",
+};

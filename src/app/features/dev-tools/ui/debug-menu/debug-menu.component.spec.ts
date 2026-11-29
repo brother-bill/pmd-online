@@ -171,6 +171,7 @@ describe('the Dev tools hub: who gets it', () => {
         expect([...el.querySelectorAll('.debug-section')].map(h => h.textContent?.trim())).toEqual([
             'devTools.section.story',
             'devTools.section.maps',
+            'devTools.section.music',
             'devTools.section.pokemon',
             'devTools.section.progress',
             'devTools.section.home',
@@ -179,7 +180,7 @@ describe('the Dev tools hub: who gets it', () => {
             'devTools.section.network',
             'devTools.section.session',
         ]);
-        for (const id of ['open-story-browser', 'open-map-browser', 'open-sprite-viewer', 'dev-time-live']) {
+        for (const id of ['open-story-browser', 'open-map-browser', 'open-music-page', 'open-sprite-viewer', 'dev-time-live']) {
             expect(el.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
         }
         expect(button('devTools.close')).toBeDefined();
@@ -404,6 +405,27 @@ describe('the Dev tools hub: keys inside it', () => {
         expect(panel?.querySelector('[data-testid="dev-f3d-toggle"]')).not.toBeNull();
     });
 
+    it('carries the Music page entry under Music, a game button with its hint (R19)', async () => {
+        const { el } = await openMenu(true);
+        const entry = el.querySelector<HTMLButtonElement>('section[aria-labelledby="dev-sec-music"] [data-testid="open-music-page"]');
+        expect(entry?.hasAttribute('libgamebtn')).toBe(true);
+        expect(entry?.textContent?.trim()).toBe('devTools.music.open');
+        expect(entry?.getAttribute('aria-describedby')).toBe('dev-music-hint');
+        expect(el.querySelector('#dev-music-hint')?.textContent?.trim()).toBe('devTools.music.openHint');
+    });
+
+    it('the asset map\'s Music tab is a way to the Music page', async () => {
+        const { fixture, el, button } = await openMenu(true);
+        button('devTools.assets.map')!.click();
+        fixture.detectChanges();
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('app-debug-asset-map .tab')].find(b => b.textContent?.trim() === 'Music');
+        tab!.click();
+        fixture.detectChanges();
+        const link = el.querySelector<HTMLButtonElement>('[data-testid="asset-map-open-music"]');
+        expect(link?.hasAttribute('libgamebtn')).toBe(true);
+        expect(el.querySelector('app-debug-asset-map input.mood')).toBeNull();
+    });
+
     it('carries the Model viewer entry under Home and garden, a game button with its hint', async () => {
         const { el } = await openMenu(true);
         const entry = el.querySelector<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] [data-testid="open-model-viewer"]');
@@ -430,6 +452,7 @@ describe('the Dev tools hub: the Café section (#4264 item 13)', () => {
         expect(headings()).toEqual([
             'devTools.section.story',
             'devTools.section.maps',
+            'devTools.section.music',
             'devTools.section.pokemon',
             'devTools.section.progress',
             'devTools.section.home',

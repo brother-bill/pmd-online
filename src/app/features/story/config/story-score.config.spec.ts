@@ -11,7 +11,7 @@ import {
 } from '../../../shared/config/music-registry';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../lib/campaigns';
 import type { StoryBeatDef } from '../lib/campaign';
-import { STORY_SCORE, STORY_SCORE_USES, storyScore, storyScoreCue, storyScoreTracks } from './story-score.config';
+import { STORY_SCORE, STORY_SCORE_OWNER_FLAGGED, STORY_SCORE_USES, storyScore, storyScoreCue, storyScoreTracks } from './story-score.config';
 
 /** The town districts whose beats `DistrictScene.runStoryScene` plays. */
 const TOWN_DISTRICTS: ReadonlySet<string> = new Set(['DistrictSouthScene', 'DistrictNorthScene']);
@@ -126,6 +126,17 @@ describe('the story score (owner R20)', () => {
         expect(storyScoreCue(null)).toBe(STORY_BGM.endOfDay);
         expect(storyScoreCue('act3.dialga')).toBe(STORY_BGM.endOfDay);
         expect(storyScore('constructor')).toBeUndefined();
+    });
+
+    it('every story point the owner flagged (R20) is a row, and none keeps the square\'s theme', () => {
+        expect(Object.keys(STORY_SCORE_OWNER_FLAGGED).length).toBe(6);
+        for (const [beat, note] of Object.entries(STORY_SCORE_OWNER_FLAGGED)) {
+            const row = storyScore(beat);
+            expect(row, beat).toBeDefined();
+            expect(note.trim(), beat).not.toBe('');
+            expect(row?.kind, beat).not.toBe('map');
+            expect(storyScoreTracks(row!), beat).not.toContain(HUB_BGM);
+        }
     });
 
     it('the Music page can read where each track is used, in story order', () => {
