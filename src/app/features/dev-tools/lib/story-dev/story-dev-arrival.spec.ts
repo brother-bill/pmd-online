@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { defineCampaign } from '../../../story/lib/campaign';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
-import { buildStoryTimeline, stateBefore, stepId } from './story-timeline';
-import type { StoryPointState, TimelineDungeon } from './story-timeline';
+import { buildStoryTimeline, stateBefore, stepId } from '../../../town/lib/story-stage/story-timeline';
+import type { StoryPointState, TimelineDungeon } from '../../../town/lib/story-stage/story-timeline';
 import { STORY_MAP_NAMES, arrivalExpectation, pointForBeat, pointForFlag } from './story-dev-arrival';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../../story/lib/campaigns';
 

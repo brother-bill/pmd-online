@@ -13593,17 +13593,17 @@
                 "first": {
                     "intro": {
                         "1": "Fwoooh. You've come to ask what's true. Good. Most people come to ask what's nice.",
-                        "2": "Here is what's true. The mountain's Refrain was taken, and it is forgetting itself. Whoever holds it in shape by memory will likely be forgotten along with it. That's small, and sharp, and true.",
+                        "2": "Here is what's true. The mountain's Refrain was taken, and it is forgetting itself. Whoever holds it in shape by memory will likely go with it, the way the places go. That's small, and sharp, and true.",
                         "3": "(a correction, mostly to itself) \"Likely.\" Not \"certainly.\" I like to be exact. It's the only kindness I'm good at.",
                         "4": "Truth is a lamp, not a reason. It shows you the road. It doesn't walk it for you.",
                         "ember": "(to the ember Deino carried home) You found the true one. Good. The others were only warm.",
                         "1b": "Alakazam wants to hold Vast Ice Mountain still, long enough to read the road to the map's edge off it. Charizard says it will cost him. Which of them is right?",
                         "1c": "Both of them. That is the trouble with true things. They don't take sides.",
-                        "2b": "Forgotten… the way Nib's name was? The way Evensong was?",
-                        "2c": "The same way. Not a name this time. All of him.",
+                        "2b": "Forgotten… the way {{nib}}'s name was? The way Evensong was?",
+                        "2c": "Gone the same way. Not forgotten, though. A name goes out of every head at once; he will only go out of the world. You will all still remember him. That is the sharp part.",
                         "3b": "Then tell him not to. He'd listen to you. He won't listen to Charizard.",
                         "3c": "I won't tell him anything but what's true. Here is the rest of it: that road runs to wherever the quiet takes things. Everything that was taken is at the end of it.",
-                        "3d": "…Evensong. Nib's name. Chime."
+                        "3d": "…Evensong. {{nib}}'s name. Chime."
                     },
                     "challenge": {
                         "1": "Show me what's true about you. Exactly."
@@ -13663,7 +13663,7 @@
                         "2b": "Even if it costs him everything?",
                         "2c": "Vrrzzt. You see? Someone always interrupts. I have never once finished that speech.",
                         "2d": "Yes. Even then. That road runs to wherever the quiet takes things. Everything that was taken is at the end of it.",
-                        "2e": "…Evensong. Nib's name. Chime."
+                        "2e": "…Evensong. {{nib}}'s name. Chime."
                     },
                     "challenge": {
                         "1": "Now. Show me something worth believing in!"
@@ -14635,7 +14635,7 @@
                     "0": "Tyranitar turns the spoon over in his claw, and says nothing for a long time.",
                     "1": "…",
                     "2": "Okay. I'm going to say it out loud, so it's real.",
-                    "3": "Everything [buyer]the buyer[/buyer] took went somewhere. Evensong. Nib's name. Kyurem's song. And Alakazam.",
+                    "3": "Everything [buyer]the buyer[/buyer] took went somewhere. Evensong. {{nib}}'s name. Kyurem's song. And Alakazam.",
                     "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
                     "5": "Bring him back.",
                     "6": "We will."
@@ -14675,7 +14675,7 @@
                 },
                 "remind": {
                     "1": "Calyrex said it out loud at dinner. So I'm going to say it out loud too. For practice.",
-                    "2": "When Pecharunt opens its hands, everything it took comes home. Evensong. Nib's name. Alakazam. And your memories, the ones you paid to cross.",
+                    "2": "When Pecharunt opens its hands, everything it took comes home. Evensong. {{nib}}'s name. Alakazam. And your memories, the ones you paid to cross.",
                     "3": "Uxie's rule: the ties and the place go home together. Your memories are the ties. So when they come back, you go back with them. To your world. Not here.",
                     "4": "…",
                     "5": "Yeah.",
@@ -15477,7 +15477,7 @@
                         "10": "I hear everything people forget. It's very noisy, being me.",
                         "11": "And YOU. The old clock offered you home! The whole town! And you shut the door! Who shuts the DOOR?",
                         "12": "(The shell pops open again.) Chains rattle in the dark, and three friends are dragged up on them: Okidogi, Munkidori, Fezandipiti, bound again.",
-                        "4b": "You're [buyer]the buyer[/buyer]. You took Evensong. You took Nib's name. You took Alakazam.",
+                        "4b": "You're [buyer]the buyer[/buyer]. You took Evensong. You took {{nib}}'s name. You took Alakazam.",
                         "4c": "Took? I KEPT them. Somebody has to keep things. Ehehe~."
                     },
                     "refusal": {
@@ -15536,7 +15536,7 @@
                         "3": "A music box. A mountain's song. A spoon-shaped light. A little one's name. A front door with a blue step. Three friends, falling gently out of their chains and landing in a heap.",
                         "4": "…There you two are.",
                         "5": "A Chimecho, dropping to the floor, free. A town.",
-                        "6": "Everything [buyer]the buyer[/buyer] ever took is going home. Evensong, and its tower. Nib's name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes.",
+                        "6": "Everything [buyer]the buyer[/buyer] ever took is going home. Evensong, and its tower. {{nib}}'s name. Kyurem's song, back to its mountain. And far above, in the snow where he went gray, Alakazam opens his eyes.",
                         "4b": "Ki-ki. Big one. I still know the bush by the river. You get told first. Always first.",
                         "4c": "And I'm sorry about the sweets. I was the one who held them out. There. I said it myself. …You can look at me now."
                     },
@@ -16118,7 +16118,7 @@
         "ledger": {
             "title": "Scene Ledger",
             "open": "Scenes",
-            "hint": "Every scene the team has seen, to read again. Reading one again changes nothing.",
+            "hint": "Every scene of the story, by act. One the team has seen replays where it happened, and nothing it does is kept.",
             "empty": "No scenes yet. Every scene the team sees is kept here.",
             "choice": {
                 "chosen": "Your answer: [item]{{option}}[/item] (also offered: {{others}})",
@@ -16231,6 +16231,23 @@
                 "epilogue-post": "The post",
                 "epilogue-evensong": "Evensong",
                 "epilogue-well": "The well"
+            },
+            "act": "Act {{n}}",
+            "count": "{{seen}} of {{total}} seen",
+            "jump": "Jump to an act",
+            "jump-to": "Jump to {{act}}",
+            "locked": "Not seen yet",
+            "chapter-locked": "A chapter not reached yet",
+            "replay": {
+                "staging": "Setting the stage for {{title}}…",
+                "playing": "Replaying: {{title}}. Nothing here is kept.",
+                "returning": "Back to where you were…",
+                "leave": "Leave replay",
+                "done": "Back where you were. Nothing the replay did was kept.",
+                "backup": "The scene could not be staged: this browser would not hold your save safely while it played (storage full or blocked). Nothing changed.",
+                "failed": "The scene could not be staged this time. Your save is as it was.",
+                "lines-company": "With other players around, a scene replays as its lines only.",
+                "lines-dungeon": "On a dungeon floor, a scene replays as its lines only."
             }
         },
         "speaker": {

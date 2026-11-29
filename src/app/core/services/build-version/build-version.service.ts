@@ -110,6 +110,16 @@ export class BuildVersionService {
         return this.loading;
     }
 
+    /**
+     * The build the server is serving NOW (not the one this tab booted):
+     * null when it cannot say (offline, a dev server with no stamp). What
+     * `AppUpdateService.chunkFailed` compares with `version()`.
+     */
+    async servedVersion(): Promise<string | null> {
+        const info = await this.fetchInfo();
+        return info.version === DEV_BUILD_VERSION ? null : info.version;
+    }
+
     private async fetchInfo(): Promise<BuildInfo> {
         try {
             // no-store: the file keeps its URL across deploys, so a cached

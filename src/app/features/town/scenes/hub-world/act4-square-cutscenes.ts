@@ -8,6 +8,7 @@ import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../s
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
+import { quietOnCancel } from '../../../../core/scenes/base/scene-load-cancelled';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
@@ -625,7 +626,9 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
             stage.remove(starly);
         }
 
-        // The map, from Tyranitar to the Partner, on "Good. Read.".
+        // The map, held up by the hero on "Good. Read.": the hero picked it up
+        // out of the snow at A3-7e and says "We've got it." here, so it never
+        // passes from Tyranitar (story consistency report, 2026-11-29).
         const map = say(L.map);
         const handover = map.length - 1;
         await ctx.say(
@@ -635,8 +638,7 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
                     : {
                           ...line,
                           onShow: () => {
-                              if (!tyranitar || !partner) return;
-                              void director.sparkle(tyranitar.sprite, 4, 14, 360).then(() => director.sparkle(partner.sprite, 6, 18, 420));
+                              if (hero) void director.sparkle(hero.sprite, 6, 18, 420);
                           },
                       },
             ),
@@ -1160,7 +1162,8 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
                 ...touch,
                 onShow: () => {
                     if (!whiscash) return;
-                    void whiscash.walkTo(wellMark('rim')).then(() => whiscash.face('up'));
+                    // Pre-handled: a walk its scene cancelled turns nobody (`quietOnCancel`).
+                    void quietOnCancel(whiscash.walkTo(wellMark('rim')).then(() => whiscash.face('up')));
                     void director.emote(whiscash.sprite, ACT4_WALK_REACTIONS.whiscash);
                 },
             },

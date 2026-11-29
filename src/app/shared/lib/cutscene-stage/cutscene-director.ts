@@ -9,6 +9,7 @@ import { playWhiteFlash, softenWhiteFade } from '../rendering/white-flash';
 import { BALANCE } from '../../config/balance.config';
 import { cameraRumbleShape, type CameraRumbleStrength } from '../rendering/camera-rumble-curve';
 import { playCameraRumble, type RumbleCamera } from '../rendering/camera-rumble';
+import { CutsceneCancelledError, cutsceneRunFor, type CutsceneRun } from './cutscene-run';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
@@ -18,6 +19,13 @@ import { playCameraRumble, type RumbleCamera } from '../rendering/camera-rumble'
  * ones drawn on the shared curve, `white-flash.ts`). The
  * stripe wipe draws in world space across `camera.worldView` (screen-space
  * objects would be rescaled by the canvas-follow zoom).
+ *
+ * Every step belongs to its scene's run (`cutscene-run.ts`): once the scene
+ * shuts down, a step asked of it draws nothing and rejects with
+ * `CutsceneCancelledError`, and a step already waiting on a tween, a timer
+ * or a camera event settles the same way, though the scene took those
+ * down. A glyph asked over a body that is already gone (destroyed, or its
+ * texture evicted) is skipped, since there is nothing to pop it over.
  */
 export interface CutsceneDirectorSfx {
     /** Fired once per white flash (e.g. EVT_Battle_Flash). */
@@ -57,13 +65,38 @@ export class CutsceneDirector {
     /** When the last of them started, on the scene's clock. */
     private lastRumbleAt = Number.NEGATIVE_INFINITY;
 
+    /** The scene run this director's steps belong to, shared with every director and stage of the visit. */
+    readonly run: CutsceneRun;
+
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly sfx: CutsceneDirectorSfx = {},
-    ) {}
+    ) {
+        this.run = cutsceneRunFor(scene);
+    }
+
+    /** Whether the scene this director plays on has shut down (its run is over). */
+    get cancelled(): boolean {
+        return this.run.cancelled;
+    }
 
     wait(ms: number): Promise<void> {
-        return new Promise(resolve => this.scene.time.delayedCall(ms, resolve));
+        return this.run.step(() => new Promise<void>(resolve => this.scene.time.delayedCall(ms, resolve)));
+    }
+
+    /**
+     * The scene's main camera for a step, or the run ends: after a shutdown
+     * Phaser's camera manager has no `main` (`CameraManager.shutdown`), and
+     * a step that went on without one threw (PMD-ONLINE-V/W).
+     */
+    private camera(): Phaser.Cameras.Scene2D.Camera {
+        this.run.check();
+        const camera = this.scene.cameras?.main;
+        if (!camera) {
+            this.run.cancel();
+            throw new CutsceneCancelledError();
+        }
+        return camera;
     }
 
     /**
@@ -75,13 +108,16 @@ export class CutsceneDirector {
      * second apart whatever `gapMs` asks (WCAG 2.3.1). Resolves when the
      * last one has faded.
      */
-    async flashWhite(times = 1, durationMs = 180, gapMs = 160): Promise<void> {
-        const shape = whiteFlashShape(durationMs, prefersReducedMotion());
-        for (let i = 0; i < times; i++) {
-            this.sfx.onFlash?.();
-            playWhiteFlash(this.scene.cameras.main, shape);
-            await this.wait(i < times - 1 ? flashOnsetSpacingMs(shape, gapMs) : shape.totalMs);
-        }
+    flashWhite(times = 1, durationMs = 180, gapMs = 160): Promise<void> {
+        return this.run.step(async () => {
+            const shape = whiteFlashShape(durationMs, prefersReducedMotion());
+            for (let i = 0; i < times; i++) {
+                const camera = this.camera();
+                this.sfx.onFlash?.();
+                playWhiteFlash(camera, shape);
+                await this.wait(i < times - 1 ? flashOnsetSpacingMs(shape, gapMs) : shape.totalMs);
+            }
+        });
     }
 
     /**
@@ -91,19 +127,23 @@ export class CutsceneDirector {
      * fade effect over (`fadeCameraOut`).
      */
     fadeToWhite(ms = 600): Promise<void> {
-        const camera = this.scene.cameras.main;
-        const white = fadeCameraOut(camera, ms, CAMERA_FADE_EVENTS, 'white');
-        softenWhiteFade(camera);
-        return white;
+        return this.run.step(() => {
+            const camera = this.camera();
+            const white = fadeCameraOut(camera, ms, CAMERA_FADE_EVENTS, 'white');
+            softenWhiteFade(camera);
+            return white;
+        });
     }
 
     /** Fade back in from white, on the same curve. Resolves when fully visible. */
     fadeFromWhite(ms = 600): Promise<void> {
-        return new Promise(resolve => {
-            const camera = this.scene.cameras.main;
-            camera.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => resolve());
-            camera.fadeIn(ms, 255, 255, 255);
-            softenWhiteFade(camera);
+        return this.run.step(() => {
+            const camera = this.camera();
+            return new Promise<void>(resolve => {
+                camera.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => resolve());
+                camera.fadeIn(ms, 255, 255, 255);
+                softenWhiteFade(camera);
+            });
         });
     }
 
@@ -112,34 +152,36 @@ export class CutsceneDirector {
      * alternating sides until they cover the view. Follow with
      * `fadeToWhite()` + `clearStripes()` while the screen is white.
      */
-    async stripeWipe(durationMs = 700, barCount = 10): Promise<void> {
-        this.clearStripes();
-        const view = this.scene.cameras.main.worldView;
-        const barHeight = Math.ceil(view.height / barCount) + 1;
-        const tweens: Promise<void>[] = [];
+    stripeWipe(durationMs = 700, barCount = 10): Promise<void> {
+        return this.run.step(async () => {
+            const view = this.camera().worldView;
+            this.clearStripes();
+            const barHeight = Math.ceil(view.height / barCount) + 1;
+            const tweens: Promise<void>[] = [];
 
-        for (let i = 0; i < barCount; i++) {
-            const fromLeft = i % 2 === 0;
-            const y = view.y + i * barHeight + barHeight / 2;
-            const startX = fromLeft ? view.x - view.width / 2 : view.right + view.width / 2;
-            const bar = this.scene.add
-                .rectangle(startX, y, view.width + 4, barHeight, 0x101830)
-                .setDepth(9000);
-            this.stripes.push(bar);
-            tweens.push(
-                new Promise<void>(resolve => {
-                    this.scene.tweens.add({
-                        targets: bar,
-                        x: view.centerX,
-                        duration: durationMs,
-                        delay: i * (durationMs / (barCount * 2)),
-                        ease: 'Cubic.easeIn',
-                        onComplete: () => resolve(),
-                    });
-                }),
-            );
-        }
-        await Promise.all(tweens);
+            for (let i = 0; i < barCount; i++) {
+                const fromLeft = i % 2 === 0;
+                const y = view.y + i * barHeight + barHeight / 2;
+                const startX = fromLeft ? view.x - view.width / 2 : view.right + view.width / 2;
+                const bar = this.scene.add
+                    .rectangle(startX, y, view.width + 4, barHeight, 0x101830)
+                    .setDepth(9000);
+                this.stripes.push(bar);
+                tweens.push(
+                    new Promise<void>(resolve => {
+                        this.scene.tweens.add({
+                            targets: bar,
+                            x: view.centerX,
+                            duration: durationMs,
+                            delay: i * (durationMs / (barCount * 2)),
+                            ease: 'Cubic.easeIn',
+                            onComplete: () => resolve(),
+                        });
+                    }),
+                );
+            }
+            await Promise.all(tweens);
+        });
     }
 
     /** Remove the stripe overlay (call while the screen is faded out). */
@@ -157,7 +199,7 @@ export class CutsceneDirector {
      * (never stacked). A director is one scene's, so the cap is per scene.
      */
     rumble(strength: CameraRumbleStrength, opts: { reducedMotion?: boolean } = {}): number {
-        if (opts.reducedMotion ?? prefersReducedMotion()) return 0;
+        if (this.run.cancelled || (opts.reducedMotion ?? prefersReducedMotion())) return 0;
         const tuning = BALANCE.cameraRumble;
         if (this.rumbles >= tuning.maxPerScene) return 0;
         const now = this.scene.time?.now ?? 0;
@@ -177,11 +219,13 @@ export class CutsceneDirector {
      * `camera.startFollow(...)` when the scene hands control back.
      */
     panTo(point: { x: number; y: number }, durationMs = 800): Promise<void> {
-        return new Promise(resolve => {
-            const camera = this.scene.cameras.main;
-            camera.stopFollow();
-            camera.pan(point.x, point.y, durationMs, 'Sine.easeInOut', false, (_cam, t) => {
-                if (t >= 1) resolve();
+        return this.run.step(() => {
+            const camera = this.camera();
+            return new Promise<void>(resolve => {
+                camera.stopFollow();
+                camera.pan(point.x, point.y, durationMs, 'Sine.easeInOut', false, (_cam, t) => {
+                    if (t >= 1) resolve();
+                });
             });
         });
     }
@@ -223,6 +267,8 @@ export class CutsceneDirector {
         durationMs = 520,
         look: { color: string; stroke: string } = SPARKLE_GOLD,
     ): Promise<void> {
+        // Nothing to burst off once the scene or the body has gone (`bodyGone`).
+        if (this.run.cancelled || bodyGone(target)) return;
         const cx = target.x;
         const cy = target.y - (target.displayHeight ?? 24) * 0.3;
         const bursts: Promise<void>[] = [];
@@ -256,12 +302,14 @@ export class CutsceneDirector {
                 }),
             );
         }
-        await Promise.all(bursts);
+        await this.run.until(Promise.all(bursts).then(() => undefined));
     }
 
     /**
      * Pop an emotion glyph over a sprite's head ('!', '?', '…', '♪', '💢').
-     * Resolves when it fades.
+     * Resolves when it fades. A decoration, so it never rejects: asked of a
+     * scene that has shut down, or over a body already gone, it draws
+     * nothing and resolves, and one up when its scene goes resolves then.
      */
     async emote(
         target: { x: number; y: number; displayHeight?: number },
@@ -269,6 +317,9 @@ export class CutsceneDirector {
         holdMs = 550,
         color = '#fff23c',
     ): Promise<void> {
+        // A body already gone has no head to pop over: its frame is gone with
+        // its texture, and reading its height threw (PMD-ONLINE-S).
+        if (this.run.cancelled || bodyGone(target)) return;
         if (glyph === '!') this.sfx.onExclaim?.();
         // PMD sprite frames carry a lot of transparent padding, so
         // displayHeight overshoots the visible mon — 0.45 sits the glyph
@@ -291,26 +342,49 @@ export class CutsceneDirector {
         this.emotes.add(live);
         mark.once(Phaser.GameObjects.Events.DESTROY, () => this.emotes.delete(live));
 
-        await new Promise<void>(resolve => {
-            this.scene.tweens.add({
-                targets: mark,
-                scale: 1,
-                duration: 140,
-                ease: 'Back.easeOut',
-                onComplete: () => resolve(),
+        // Pop, hold, fade: one piece of theater, which settles with its scene
+        // if the scene goes first (the scene takes the glyph down with it).
+        const shown = (async () => {
+            await new Promise<void>(resolve => {
+                this.scene.tweens.add({
+                    targets: mark,
+                    scale: 1,
+                    duration: 140,
+                    ease: 'Back.easeOut',
+                    onComplete: () => resolve(),
+                });
             });
-        });
-        await this.wait(holdMs);
-        await new Promise<void>(resolve => {
-            this.scene.tweens.add({
-                targets: mark,
-                alpha: 0,
-                duration: 120,
-                onComplete: () => {
-                    mark.destroy();
-                    resolve();
-                },
+            await new Promise<void>(resolve => this.scene.time.delayedCall(holdMs, resolve));
+            await new Promise<void>(resolve => {
+                this.scene.tweens.add({
+                    targets: mark,
+                    alpha: 0,
+                    duration: 120,
+                    onComplete: () => {
+                        mark.destroy();
+                        resolve();
+                    },
+                });
             });
-        });
+        })();
+        await this.run.until(shown);
     }
+}
+
+/**
+ * A game object that can no longer be drawn over: destroyed (Phaser clears
+ * its `scene`), or its frame destroyed with an evicted texture (a destroyed
+ * `Frame` has `data: null`, and `displayHeight` reads through it). A plain
+ * point is never gone.
+ */
+export function bodyGone(target: object): boolean {
+    const body = target as { scene?: unknown; isDestroyed?: boolean; frame?: { data?: unknown } | null };
+    if (body.isDestroyed === true) return true;
+    if ('scene' in body && !body.scene) return true;
+    if ('frame' in body) {
+        const frame = body.frame;
+        if (frame === null) return true;
+        if (frame && 'data' in frame && frame.data === null) return true;
+    }
+    return false;
 }

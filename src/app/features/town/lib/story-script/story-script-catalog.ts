@@ -62,7 +62,7 @@ import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../stor
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
-import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
+import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
@@ -1476,14 +1476,20 @@ function guardianVoiceScenes(): ScriptScene[] {
 const JIRACHI_SPEAKERS: Readonly<Record<JirachiLine['who'], ScriptSpeaker>> = {
     jirachi: 'Jirachi',
     kecleon: 'Kecleon',
-    chimecho: 'Chimecho',
+    chimecho: 'Chime',
     whiscash: 'Whiscash',
     partner: 'partner',
     hero: 'hero',
     narrator: 'narrator',
 };
 const week = (lines: readonly JirachiLine[]): ScriptLine[] =>
-    lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key, ...(line.emotion ? { emotion: line.emotion } : {}) }));
+    lines.map(line => ({
+        speaker: JIRACHI_SPEAKERS[line.who],
+        key: line.key,
+        ...(line.emotion ? { emotion: line.emotion } : {}),
+        // Chime speaks under its name, not its species: say which face that is.
+        ...(line.who === 'chimecho' ? { cast: { ...CHIMECHO, name: CHIME_NAME } } : {}),
+    }));
 const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
 
 /** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
@@ -2413,7 +2419,7 @@ const ACT4: ScriptSection = {
                 ...t4(A4.twoSeats.starly),
                 stage('Starly lifts off and flies away.'),
                 ...t4(A4.twoSeats.map.slice(0, -1)),
-                stage('The map passes from Tyranitar to the Partner, a sparkle on each.'),
+                stage('The hero holds up the map, which they picked up in the snow: a sparkle on it.'),
                 ...t4(A4.twoSeats.map.slice(-1)),
                 ...t4(A4.twoSeats.margin.slice(0, 1)),
                 stage('A "…" over the Partner.'),

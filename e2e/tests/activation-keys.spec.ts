@@ -82,8 +82,8 @@ async function installLedger(page: Page): Promise<void> {
  * Press Enter, then Space, on each button-like control under the LAST
  * element matching `root`, and return the ones that did not click.
  */
-async function walk(page: Page, surface: string, root: string): Promise<{ tested: number; misses: Miss[] }> {
-    const count = await page.evaluate(selector => {
+async function walk(page: Page, surface: string, root: string, skip?: string): Promise<{ tested: number; misses: Miss[] }> {
+    const count = await page.evaluate(({ selector, skip }) => {
         const ledger = (window as unknown as { __activation: Ledger }).__activation;
         const host = [...document.querySelectorAll(selector)].pop();
         if (!host) return -1;
@@ -94,6 +94,7 @@ async function walk(page: Page, surface: string, root: string): Promise<{ tested
         )].filter(el => {
             const box = el.getBoundingClientRect();
             if (box.width === 0 || box.height === 0 || el.closest('[hidden], [inert]')) return false;
+            if (skip && el.matches(skip)) return false;
             const container = el.closest('[role="grid"], [role="listbox"], [role="tablist"], [role="menu"], ul, ol');
             if (!container) return true;
             const seen = perContainer.get(container) ?? 0;
@@ -102,7 +103,7 @@ async function walk(page: Page, surface: string, root: string): Promise<{ tested
         });
         ledger.armed = true;
         return ledger.controls.length;
-    }, root);
+    }, { selector: root, skip: skip ?? null });
     expect(count, `${surface} is open`).toBeGreaterThan(0);
 
     /** Focus control `i` and forget earlier clicks; null when it cannot hold focus. */
@@ -192,7 +193,11 @@ test.describe('Enter and Space press every button-like control', () => {
             await log.locator('[data-testid="team-log-scenes"]').press('Enter');
             await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
             await page.locator('[data-testid="scene-ledger"] .ledger-row').first().waitFor({ state: 'visible' });
-            const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane');
+            // A scene row is left out: pressing one STAGES its scene (the
+            // dialogs close, the save is parked and the square restarts),
+            // which is `scene-ledger.spec.ts`'s subject. The act and chapter
+            // toggles and the jump buttons are the same lib buttons.
+            const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane', '.ledger-row');
             expect(ledger.tested, 'scene ledger: controls pressed').toBeGreaterThan(1);
             misses.push(...ledger.misses);
             await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());

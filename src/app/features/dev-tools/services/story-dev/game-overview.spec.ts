@@ -9,7 +9,7 @@ import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { MAP_PREVIEW_ENTRIES } from '../../../../shared/config/maps/map-preview-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { buildDialogCatalog, storyBeatEffects, storyPointRows } from '../../lib/story-dev/story-dev-catalog';
-import { buildStoryTimeline } from '../../lib/story-dev/story-timeline';
+import { buildStoryTimeline } from '../../../town/lib/story-stage/story-timeline';
 import { GAME_MODES, MINIGAME_STATIONS, allGates, buildGameOverview, everythingSnapshot } from './game-overview';
 import type { OverviewSection } from './game-overview';
 

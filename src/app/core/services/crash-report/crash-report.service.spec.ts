@@ -7,6 +7,8 @@ import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { SAVE_CLOSED_REPORT } from '../database/save-database-closed';
+import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
+import { AppUpdateService } from '../app-update/app-update.service';
 
 const DSN = 'https://0123456789abcdef0123456789abcdef@o1.ingest.us.sentry.io/2';
 const TUNNEL = '/api/pmd/issues';
@@ -208,5 +210,34 @@ describe('CrashReportService (pmd-online)', () => {
             via: 'write',
             at: 'dungeon/quicksave',
         });
+    });
+
+    it('a cutscene stopped by its scene shutting down is not a fault: nothing sent, nothing logged as an error (PMD-ONLINE-S/T/V/W)', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+
+        reports.reportRejection('landing/pond-unlock')(new CutsceneCancelledError());
+        reports.captureUnhandled(new CutsceneCancelledError());
+        expect(exception).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+
+        // What it replaced still is one: the fault a dead scene used to raise.
+        reports.reportRejection('landing/pond-unlock')(new TypeError("Cannot read properties of undefined (reading 'startFollow')"));
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
+    it('a lazy chunk that failed to load is still sent, and asks whether this tab is an old build (PMD-ONLINE-7)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+        const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();
+        const stale = new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-ABC.js');
+
+        reports.captureUnhandled(stale);
+        expect(chunkFailed).toHaveBeenCalledOnce();
+        expect(exception).toHaveBeenCalledOnce();
+
+        reports.reportRejection('dungeon/turn-loop')(new TypeError('x is undefined'));
+        expect(chunkFailed).toHaveBeenCalledOnce();
     });
 });

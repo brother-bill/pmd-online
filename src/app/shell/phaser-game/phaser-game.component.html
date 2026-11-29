@@ -113,6 +113,11 @@
 @if (uiOverlayReady()) {
     <app-story-dev-banner></app-story-dev-banner>
 }
+<!-- A Team Log scene ledger replay: which scene is staged, and Leave
+     replay. Up only while a replay's throwaway save is in use. -->
+@if (uiOverlayReady()) {
+    <app-scene-replay-banner></app-scene-replay-banner>
+}
 <!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
      the canvas and everything above it, instead of in a dialog. Screen space
      for the chat's reason — it is sized to the real viewport, not the canvas

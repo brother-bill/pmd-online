@@ -18,6 +18,7 @@ import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { scheduleFrontDoorRelease } from '../../boot/front-door-textures';
 import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
 import { sceneIsLive } from '../../../shared/lib/rendering/district-texture-budget';
+import { cutsceneRunFor, isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,
@@ -163,8 +164,13 @@ export class BaseScene extends Scene {
             value => { pending.delete(tracked); this.reportDebugLifecycle(`resolved: ${label}`, visit); return value; },
             error => {
                 pending.delete(tracked);
-                this.debugLifecycleFailure = error;
-                this.reportDebugLifecycle(`rejected: ${label}`, visit);
+                // A story stopped by its scene shutting down ended as meant
+                // (`cutscene-run.ts`); a reset that shut it down is not failed by it.
+                if (isCutsceneCancelled(error)) this.reportDebugLifecycle(`cancelled: ${label}`, visit);
+                else {
+                    this.debugLifecycleFailure = error;
+                    this.reportDebugLifecycle(`rejected: ${label}`, visit);
+                }
                 // Keep the existing rejection path for production callers.
                 throw error;
             },
@@ -192,7 +198,9 @@ export class BaseScene extends Scene {
     }
 
     async settleDebugLifecycle(): Promise<void> {
-        while (this.debugLifecycleWork?.size) await Promise.all(this.debugLifecycleWork.keys());
+        // Every piece settled, then the failure recorded, if any: a story the
+        // rebuild cancelled rejects too, and is not one (`trackDebugLifecycle`).
+        while (this.debugLifecycleWork?.size) await Promise.allSettled(this.debugLifecycleWork.keys());
         if (this.debugLifecycleFailure !== undefined) throw this.debugLifecycleFailure;
     }
 
@@ -649,6 +657,12 @@ export class BaseScene extends Scene {
      * rebuilt Articuno at (524,656) instead of on the spawn.
      */
     async rebuildDebugScene(): Promise<void> {
+        // A story still playing on this visit goes with it: its run ends now
+        // (`cutscene-run.ts`), as the restart below would end it, or the
+        // settle waits on a line nobody is going to read. The story browser's
+        // Restore over the square's Charter waited out its bound, and the
+        // scene played on over the save it had just put back.
+        cutsceneRunFor(this).cancel();
         await this.settleDebugLifecycle();
         await new Promise<void>(resolve => {
             this.events.once(Phaser.Scenes.Events.CREATE, () => resolve());

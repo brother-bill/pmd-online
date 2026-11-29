@@ -75,7 +75,7 @@ describe('Act 3 dialogue: the Partner\'s town is named, and paid off (R53, R56)'
             const asked = keys.find(key => english(key).includes('Alakazam wants to hold Vast Ice Mountain still'));
             expect(asked, name).toBeDefined();
             expect(keys.map(english).join(' '), name).toContain('Everything that was taken is at the end of it.');
-            expect(keys.map(english), name).toContain('…Evensong. Nib\'s name. Chime.');
+            expect(keys.map(english), name).toContain('…Evensong. {{nib}}\'s name. Chime.');
         }
     });
 });

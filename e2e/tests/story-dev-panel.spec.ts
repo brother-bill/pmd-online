@@ -1,8 +1,9 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Locator, Page } from '@playwright/test';
+import type { ConsoleMessage, Locator, Page } from '@playwright/test';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/features/story/lib/campaigns';
 import EN from '../../public/i18n/en.json';
 import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
+import { requirePlayerPos, waitForPlayerControl, walkTo } from '../helpers/walk';
 
 /**
  * Dev tools → Story → Story browser (owner, 2026-10-26): the panel opens
@@ -57,6 +58,18 @@ import { advanceReadyLine, plainStoryText } from '../helpers/tutorial-story';
  * Who is on stage for every Keeper line is `keeper-scene-presence.spec.ts`'s.
  * The same walk reads the team's questions to Latios (Act 2 review
  * 2026-11-29) and checks the hero's thought is drawn as one in the real box.
+ *
+ * The last test jumps story points MID-CUTSCENE (Sentry PMD-ONLINE-S/T/V/W,
+ * 2026-11-29: four cutscene steps ran on a scene that had already shut
+ * down, and each threw). Play the pond's unlock on the Landing, and while
+ * its first line is up, Play the Charter in the square, and while THAT one's
+ * first line is up, Restore. Its subject is the seam only a browser has:
+ * real scene shutdowns under real stories, Phaser's camera manager dropping
+ * `main`, the real story box. It asserts the page logged no error and that
+ * the walker walks afterwards. Each path's own state (the beat not recorded,
+ * the box shut, the party bit down) is unit-pinned in
+ * `district-story-interrupted.spec.ts`, `boss-intro-interrupted.spec.ts` and
+ * `cutscene-run.spec.ts`.
  *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
@@ -450,6 +463,69 @@ test.describe('the developer story browser', () => {
             expect(await advanceReadyLine(page, { shows: plainStoryText(latios.after.chime) })).toBe('read');
             await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act2.latios');
         } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    test('a jump mid-cutscene leaves no error and the walker free: the pond cut short by the Charter, the Charter by Restore (PMD-ONLINE-S/T/V/W)', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        // Everything the page says is wrong from here on: an uncaught throw, or
+        // a console error. Not the browser's own line for a refused request:
+        // the e2e server answers GET and HEAD only, so a background POST to
+        // `/api` (the presence heartbeat) is a 405 whenever it falls due
+        // (`community-build.spec.ts` leaves those out the same way).
+        const errors: string[] = [];
+        const onConsole = (message: ConsoleMessage) => {
+            if (message.type() === 'error' && !/^Failed to load resource/.test(message.text())) errors.push(message.text());
+        };
+        const onPageError = (error: Error) => void errors.push(`${error.name}: ${error.message}`);
+        page.on('console', onConsole);
+        page.on('pageerror', onPageError);
+        await setDevQuery(page, true);
+        try {
+            const sizer = page.locator('app-story-text-dialog .story-line-sizer');
+            // With a story line up, its box's backdrop covers the screen and
+            // the Dev tools hub under it takes no pointer: the hub's own keys
+            // open the browser, as a keyboard player presses any button.
+            const openOverStory = async (): Promise<Locator> => {
+                await page.keyboard.press('F3');
+                const open = page.getByTestId('open-story-browser');
+                await expect(open).toBeVisible();
+                await open.focus();
+                await page.keyboard.press('Enter');
+                const panel = page.locator('app-story-dev-dialog');
+                await expect(panel).toBeVisible();
+                return panel;
+            };
+            const playPoint = async (pointId: string, overStory: boolean) => {
+                const panel = overStory ? await openOverStory() : await openStoryBrowser(page);
+                await panel.getByTestId('story-dev-tab-story').click();
+                await panel.locator(`[data-play-point="${pointId}"]`).click();
+                await expect(panel).toHaveCount(0);
+            };
+
+            // The pond's unlock plays on the Landing, as on a player's arrival.
+            await playPoint('beat:square.pond', false);
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(EN.story.square.pond.unlock.narrator), { timeout: 60_000 });
+            // Mid-scene, the next point: the Landing shuts down under the pond's open line.
+            await playPoint('beat:square.charter', true);
+            await expect(sizer).toHaveAttribute('data-text', plainStoryText(EN.story.square.charter['1']), { timeout: 60_000 });
+            // …and the Charter cut short in its turn: Restore takes the real save back to the square.
+            const panel = await openOverStory();
+            await panel.getByTestId('story-dev-restore').click();
+            await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
+
+            // Nothing left stuck: no story box over the square, input back, and the walker walks.
+            await expect(page.locator('app-story-text-dialog')).toHaveCount(0);
+            await waitForPlayerControl(page);
+            const from = await requirePlayerPos(page, 'the square after the jumps');
+            await walkTo(page, { x: from.x + 48, y: from.y }, 'a step east of the spawn');
+            expect(errors).toEqual([]);
+        } finally {
+            page.off('console', onConsole);
+            page.off('pageerror', onPageError);
             await setDevQuery(page, false);
         }
     });

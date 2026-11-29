@@ -113,7 +113,8 @@ export class StoryDirectorService {
      * calling `markBeat` directly still works and loses only the rest window,
      * which is why the shipped scenes keep working while they are wired over.
      */
-    async played(due: DueStoryBeat, owned: () => boolean = () => true): Promise<void> {
+    async played(due: DueStoryBeat, ownedBy: () => boolean = () => true): Promise<void> {
+        const owned = this.onThisSave(ownedBy);
         if (!owned()) return;
         await this.storyState.markBeat(due.beat.id, owned);
         if (!owned()) return;
@@ -261,7 +262,8 @@ export class StoryDirectorService {
      * the act gate never counts it (`isBeatSatisfied`): the guest's own
      * save has to play it.
      */
-    async witnessed(beatId: string, owned: () => boolean = () => true): Promise<void> {
+    async witnessed(beatId: string, ownedBy: () => boolean = () => true): Promise<void> {
+        const owned = this.onThisSave(ownedBy);
         const def = storyBeat(beatId);
         if (!def?.key || !owned()) return;
         if (await this.storyState.hasBeat(beatId)) return;
@@ -269,6 +271,18 @@ export class StoryDirectorService {
         if (!owned()) return;
         const campaign = storyCampaigns().find(entry => entry.beats.includes(def));
         if (campaign) await this.stampCompletion(campaign.id, owned);
+    }
+
+    /**
+     * `owned`, and the save in use still the one this chain began on. A beat
+     * played on a scene ledger replay's throwaway save writes its bookkeeping
+     * one write at a time, and the replay may put the real save back while
+     * the last of it is still under way; without this the tail (a milestone
+     * stamp) landed on the real save.
+     */
+    private onThisSave(owned: () => boolean): () => boolean {
+        const swaps = this.storyDev.saveSwaps();
+        return () => owned() && this.storyDev.saveSwaps() === swaps;
     }
 
     /**
@@ -413,7 +427,7 @@ export class StoryDirectorService {
      */
     async journal(): Promise<StoryJournalRow[]> {
         try {
-            return storyJournalRows(storyCampaigns(), await this.snapshot(), { preview: this.storyDev.active() });
+            return storyJournalRows(storyCampaigns(), await this.snapshot(), { preview: this.storyDev.devSlot() });
         } catch (error) {
             this.crashReports.reportRejection('story-director/journal')(error);
             return [];
@@ -460,7 +474,7 @@ export class StoryDirectorService {
      * the dev story slot (doc 68: Act 2 is built beat by beat behind this).
      */
     private playableCampaigns(): readonly StoryCampaign[] {
-        return playableStoryCampaigns({ preview: this.storyDev.active() });
+        return playableStoryCampaigns({ preview: this.storyDev.devSlot() });
     }
 
     /**

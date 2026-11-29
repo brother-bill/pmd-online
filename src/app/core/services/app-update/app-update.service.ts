@@ -2,6 +2,19 @@ import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from
 import { DOCUMENT } from '@angular/common';
 import { SwUpdate } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+
+/**
+ * A lazy chunk that did not load, as each engine words it: Chromium's
+ * "Failed to fetch dynamically imported module", Firefox's "error loading
+ * dynamically imported module", Safari's "Importing a module script failed".
+ * After a deploy, an old tab asks for chunk names the server no longer has
+ * (Sentry PMD-ONLINE-7).
+ */
+export function isStaleChunkError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+    return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(message);
+}
 
 /** How the prompt reloads the page; specs pass their own. */
 export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELOAD', {
@@ -48,6 +61,9 @@ export class AppUpdateService {
     private readonly document = inject(DOCUMENT);
     private readonly reloadPage = inject(APP_UPDATE_RELOAD);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly build = inject(BuildVersionService);
+    /** A `chunkFailed` check under way: a burst of failed chunks asks the server once. */
+    private checkingChunk: Promise<void> | null = null;
 
     private readonly ready = signal(false);
     private readonly dismissed = signal(false);
@@ -86,6 +102,33 @@ export class AppUpdateService {
     /** Reload now: the navigation is served the newest build. */
     reload(): void {
         this.reloadPage();
+    }
+
+    /**
+     * A lazy chunk failed to load (PMD-ONLINE-7). When the server is serving
+     * another build than the one this tab booted, this tab is the old one
+     * and the chunk's name is gone for good: Retry can never fetch it, so the
+     * update prompt goes up (the reload is the player's, as for a deploy the
+     * worker found). A worker in control already says so through
+     * `unrecoverable`; this covers a tab with none (the first visit before
+     * the worker took it, a browser without one, a worker dropped). The same
+     * build served means the network failed, not the deploy: nothing
+     * changes, and the scene's Retry and the connection banner speak.
+     */
+    chunkFailed(): Promise<void> {
+        if (this.checkingChunk) return this.checkingChunk;
+        const check = this.checkServedBuild().finally(() => {
+            if (this.checkingChunk === check) this.checkingChunk = null;
+        });
+        this.checkingChunk = check;
+        return check;
+    }
+
+    private async checkServedBuild(): Promise<void> {
+        const booted = this.build.version();
+        if (booted === DEV_BUILD_VERSION) return;
+        const served = await this.build.servedVersion();
+        if (served !== null && served !== booted) this.offer();
     }
 
     /**

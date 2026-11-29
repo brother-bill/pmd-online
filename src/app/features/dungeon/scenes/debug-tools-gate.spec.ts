@@ -151,6 +151,7 @@ describe('the dungeon hotkeys are behind the developer gate and their switches',
 /** A scene for `devAction('defeatAll')`: the run, the party and the engine it reads. */
 function defeatScene(opts: {
     gateOpen?: boolean;
+    replaying?: boolean;
     runActive?: boolean;
     noEngine?: boolean;
     party?: 'solo' | 'host' | 'guest';
@@ -172,6 +173,7 @@ function defeatScene(opts: {
             canUseDevTools: () => opts.gateOpen ?? true,
             isOn: (id: string) => (opts.gateOpen ?? true) && (opts.switches ?? []).includes(id),
         },
+        parkedSave: { replaying: () => opts.replaying ?? false },
         run: { isActive: () => opts.runActive ?? true },
         turnEngine: opts.noEngine ? undefined : engine,
         session: { isActive: () => party !== 'solo' },
@@ -220,6 +222,13 @@ describe("Dev tools → Dungeon → Defeat every enemy on this floor (R79)", () 
         const { scene, engine } = defeatScene({ party: 'host' });
         expect(scene.devAction('defeatAll')).toBeNull();
         expect(engine.debugDefeatAllEnemies).toHaveBeenCalledOnce();
+    });
+
+    it('a scene ledger replay presses it with the gate shut, and only it', () => {
+        const { scene, engine } = defeatScene({ gateOpen: false, replaying: true });
+        expect(scene.devAction('defeatAll')).toBeNull();
+        expect(engine.debugDefeatAllEnemies).toHaveBeenCalledOnce();
+        expect(scene.devAction('nextFloor')).toBe('gate');
     });
 
     it('a party guest is refused, and told why', () => {

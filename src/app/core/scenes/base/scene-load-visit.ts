@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
+import { SceneLoadCancelled } from './scene-load-cancelled';
 
-export class SceneLoadCancelled extends Error {
-    constructor() { super('Scene load visit cancelled'); }
-}
+export { SceneLoadCancelled } from './scene-load-cancelled';
 
 /** Capture shutdown before the first await, including work before load.start(). */
 export class SceneLoadVisit {
