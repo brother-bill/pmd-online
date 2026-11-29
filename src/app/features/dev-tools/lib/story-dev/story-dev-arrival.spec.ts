@@ -106,18 +106,19 @@ describe('arrivalExpectation — what the point waits for, per home', () => {
         expect(got.text).toMatch(/^Waiting for: the job board\./);
     });
 
-    it('a boss beat, an injected room, a story boss and a plain clear name their dungeon', () => {
+    it('a boss beat, an injected room, a story boss and a plain clear name their dungeon, and each boss floor its outro (R78)', () => {
+        const outro = ' The outro follows the win; "Play the outro" on this point skips the fight and plays it.';
         expect(arrivalExpectation(stepOf('beat:main.boss'), CAMPAIGNS, before('beat:main.boss'), names).text).toBe(
-            'On the boss floor of WOODS: the scene plays as the boss floor is entered.',
+            'On the boss floor of WOODS: the scene plays as the boss floor is entered.' + outro,
         );
         expect(arrivalExpectation(stepOf('beat:main.room'), CAMPAIGNS, before('beat:main.room'), names).text).toBe(
             "On floor 3 of PEAK: it is in the stairs' room.",
         );
         expect(arrivalExpectation(stepOf('boss:cave'), CAMPAIGNS, before('boss:cave'), names).text).toBe(
-            'On the boss floor of CAVE: its own story scene plays on this first visit.',
+            'On the boss floor of CAVE: its own story scene plays on this first visit.' + outro,
         );
         expect(arrivalExpectation(stepOf('clear:peak'), CAMPAIGNS, before('clear:peak'), names).text).toBe(
-            'On the boss floor of PEAK: beat the guardian to record the clear.',
+            'On the boss floor of PEAK: beat the guardian to record the clear.' + outro,
         );
     });
 });
