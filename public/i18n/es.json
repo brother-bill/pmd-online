@@ -8983,7 +8983,92 @@
                 "6": "(abriendo los ojos; a Tyranitar)\nCucharas: tienda\nazul. No las buenas. Ya\nsabes cuáles. Sí.",
                 "8": "(enrollando el mapa; tendiéndoselo al héroe)\nTómalo. Al volver,\nfrases completas. Sabes\nqué pienso sobre",
                 "2b": "Ahí van todos\nlos trazos que yo tracé\njamás. Cada uno.",
-                "3b": "(un respiro)\nYo debí trazar\nadónde fue. Lo pondré\nen el margen. Ya."
+                "3b": "(un respiro)\nYo debí trazar\nadónde fue. Lo pondré\nen el margen. Ya.",
+                "open": {
+                    "1": "La cumbre. Una ventisca gris, y nada de música: solo el viento. Alakazam está sentado en la nieve con los ojos cerrados, sosteniendo la forma de la montaña con la memoria. El gris le sube por los brazos. La montaña se está olvidando de sí misma, y lo está olvidando a él con ella."
+                },
+                "3c": "Alakazam… tus brazos. Te estás volviendo gris. Como les pasa a los sitios.",
+                "3d": "Lo sostengo en mí.\nSi la montaña olvida,\nme olvida también.",
+                "5b": "Entonces deja que la sostengamos contigo.",
+                "5c": "Aún no podéis.\nNo conocéis su forma.\nYo lo dibujé.",
+                "5d": "Dile a Charizard\nque acertó. Qué escándalo.\nPero díselo.",
+                "7b": "(a Tyranitar)\nGracias, de verdad.\nTú siempre te quedabas.\nCuida las aves.",
+                "7c": "Jefe. Quédate.",
+                "grey": {
+                    "1": "Las palabras se detienen en \"sobre\". El gris le llega a la cara, y queda Silenciado como quedaron los sitios: de golpe. Ya no está. El mapa cae en la nieve. La cuchara cae a su lado."
+                },
+                "after": {
+                    "2": "Estaba justo ahí. Estaba JUSTO AHÍ…",
+                    "3": "(con el mapa en las patas) Giratina dijo que a quienes se recuerda solo están en otra parte. …Así que lo recordamos. Cada palabra. Y tomamos su camino.",
+                    "4": "(con la cuchara en una garra) …Hora. Irse."
+                }
+            },
+            "offer": {
+                "8": "(muy bajito) …Entonces es tuyo. Canto de Vísperas. Su hora se paró al anochecer, a las seis y catorce exactas, y nunca he conseguido darle cuerda.",
+                "24": "Lo guardamos. Juntos, por una vez: mi hora en tu habitación. Las seis y catorce, guardadas, hasta que alguien vuelva a por ellas como es debido. (un engranaje se traba) …Se me da bien guardar.",
+                "open": {
+                    "1": "La cima de la Torre del Tiempo, al anochecer, junto al estante vacío que no dejaba de temblar. Dialga está allí. Entonces el aire se pliega, y Palkia también está. Cada uno sostiene un resplandor: Dialga, la esfera de un reloj parado hecha de luz; Palkia, un pliegue de callejuela, adoquines y un escalón de entrada, suspendido en el aire."
+                },
+                "4b": "(a vosotros dos) Nos habéis vencido a los dos, así que más vale que sepáis por qué gritamos. Yo tengo la hora de un pueblo. Él tiene la habitación de ese mismo pueblo.",
+                "4c": "Y ninguna mitad sirve sola. Una habitación sin tiempo es un cuadro. Una hora sin habitación es solo ruido. Llevamos días tirando de ella cada uno por un extremo.",
+                "4d": "Por eso vuestra plaza no para de dar saltos, por cierto. Perdón. Sobre todo él.",
+                "8b": "…Canto de Vísperas. Nadie lo había dicho en voz alta, solo yo. Ni una vez, desde entonces.",
+                "11b": "(midiendo el pliegue con una garra) Y tampoco se vació como se vacían los sitios. Una calle cada vez, un nombre cada vez. Se fue de golpe. Todos estaban en casa.",
+                "11c": "A las seis y catorce. El final del canto de la tarde, cuando ya han entrado todos. (un engranaje se traba) Algo sabía exactamente cuándo venir.",
+                "11d": "(apretando la campana) …Yo no estaba. Volvía a casa. Cuando llegué a la callejuela, no había callejuela.",
+                "17b": "(al héroe, como si fuera de mala educación) Y nadie pide un deseo, así que nadie llama, así que tú nunca cruzas. Conservas cada recuerdo que perdiste por el camino. Simplemente, nunca os conocéis.",
+                "17c": "(volviéndose hacia ti) …Los recuperarías. Todo lo que no trajiste al llegar.",
+                "door": {
+                    "1": "Dialga da cuerda. Palkia abre las manos. Entre ellos se abre una puerta de luz de atardecer, y al otro lado está Canto de Vísperas a las seis y trece: tejados, la callejuela, el escalón azul y, sobre ellos, una torre de Chimecho."
+                },
+                "26b": "(a vosotros dos) Dejamos de tirar, así que vuestra plaza deja de saltar. Pero solo hemos guardado la casa. Lo que se llevó a su gente aún la tiene.",
+                "26c": "Encontrad dónde los guarda. Luego volved a por vuestra hora. A tiempo, si podéis."
+            },
+            "nib": {
+                "3": "¡EH! ¡Tú! ¡Eh, tú! …Eh. Espera. He gritado su nombre mil veces. ¿Dónde se ha metido?",
+                "8": "…{{nib}}. Vale. Seré eso un tiempo. Hasta que vuelva el mío.",
+                "open": {
+                    "1": "Por la noche, mientras arrastraban a Chime hacia la oscuridad sobre la campana del refugio, algo intentó llevarse el alijo de detrás del molino. Una [key]mancha gris[/key] floreció entre los estantes. Nib se quedó dentro, solo, leyendo cada etiqueta en voz alta para que ninguna se perdiera.",
+                    "2": "Por la mañana el pueblo entero está a la puerta del molino. Los estantes están intactos. Todas las etiquetas se leen. Nib está sentado en el estante de arriba y, sobre su cabeza, donde debería haber un nombre, no hay nada."
+                },
+                "taken": {
+                    "1": "(muy bajito) Perdón. Es como lo de la señora de la calle del Canal. Sé que es nuestro. SÉ que lo sé. Es que no está.",
+                    "2": "No pudo con el alijo. El crío no le dejó. Así que se llevó la única cosa de aquí que no tenía etiqueta.",
+                    "3": "Es el comprador. Se ha llevado un nombre, igual que se llevó Canto de Vísperas.",
+                    "4": "No pasa nada. Todavía tengo los de todos los demás. Mirad. Siguen todos en los estantes."
+                },
+                "after": {
+                    "1": "Esa misma tarde, el Equipo Granuja se une al pueblo, a la vista de todos. El pueblo se turna para vigilar el alijo. Nadie consigue recordar el nombre de verdad del pequeño, por mucho que lo intente. Todos lo intentan."
+                }
+            },
+            "dragon": {
+                "outro": "Id a contarle a Alakazam lo que he dicho, palabra por palabra. No le gustará. A su amigo el escandaloso, todavía menos."
+            },
+            "long-walk": {
+                "9b": "(tilín, tilín) …No deberías darme las cosas tan fácilmente. Quiero decir… la cuidaré bien."
+            },
+            "empty-post": {
+                "7b": "Chime no la estaba arreglando. Chime se la llevaba a alguien. A alguien malo. Se la quitamos antes.",
+                "7c": "…No. Chime lo prometió. Por la mañana, dijo. Dijo que me la devolvería y la contaría en persona."
+            },
+            "stash": {
+                "16b": "El Rocío Bondad. Chime le dijo a Spinda que lo dejara en la barra del café, a la vista de todos.",
+                "16c": "¿Y a quién crees que le habló de la barra? Nosotros solo llegamos antes. Siempre.",
+                "18b": "Me pidió la campana con tanta amabilidad. Le dije que no durante muchísimo tiempo. Y luego se la… di, sin más."
+            },
+            "chime": {
+                "bell": {
+                    "intro": {
+                        "2": "Confié en ti. Se la estabas llevando al comprador. Quiero saber por qué.",
+                        "3": "(tilín) …Sí. Así es. La subí hasta la mitad de los Escalones antes de que Sableye me la quitara. (tilín) Y sentí alivio. ¿No es horrible? Sentí tanto alivio.",
+                        "10b": "Las seis y catorce. El final del canto de la tarde, cuando ya están todos dentro. Se lo dije. Vino. Y después no quedó nadie a quien cantar.",
+                        "10c": "…Había alguien pequeño sentado en ese escalón. Esperándome. Y tú le dijiste cuándo.",
+                        "11b": "Lo siento. Lo he sentido cada tarde desde entonces. No suena. \"Lo siento\" nunca suena. Lo he intentado."
+                    },
+                    "outro": {
+                        "2b": "(a {{partner}}) El pequeño del escalón. Eso es lo que más siento. Me lleve adonde me lleve, lo seguiré sintiendo."
+                    }
+                }
             }
         },
         "keeper": {
@@ -9028,6 +9113,47 @@
                     "attack": "(el zumbido baja una octava) Defensa: medida. Ahora quisiera medirlos desde el otro… Cambié de opinión. Forma Ataque. Quietos, por favor.",
                     "speed": "(el zumbido se vuelve fino y rápido) Mucho empuje, pocos datos. Una más… Velocidad. Cambié de opinión otra vez. Intenten seguirme el ritmo; me dicen que aquí eso es de buena educación."
                 }
+            },
+            "darkrai": {
+                "first": {
+                    "intro": {
+                        "8": "(apartando la mirada) …Una vez hubo un pueblo en las colinas. Canto de Vísperas. Una torre de Chimecho lo cantaba hasta dormirlo cada atardecer. Nadie le tenía miedo. Un pueblo agradable.",
+                        "9": "(con la campana en la pata) …Canto de Vísperas es mi pueblo.",
+                        "8b": "Lo sobrevolaba cada noche y nunca le di ni una pesadilla. Una tarde se quedó en silencio, de golpe, y ahora nadie sabe que estuvo ahí. (un siseo) Si le hubieran tenido miedo, aún dirían su nombre.",
+                        "9b": "(un largo silencio) …Entonces di su nombre. A menudo. En voz alta. Puede que seas el único que aún puede."
+                    },
+                    "outro": {
+                        "condemn": "Entonces encuentra una manera mejor. Rápido, antes de que haya otro Canto de Vísperas. Yo seguiré con la mía hasta que lo hagas."
+                    }
+                }
+            },
+            "reshiram": {
+                "first": {
+                    "intro": {
+                        "2": "Esto es lo verdadero. Se llevaron el Estribillo de la montaña, y se está olvidando de sí misma. Quien la sostenga con la memoria probablemente será olvidado con ella. Es pequeño, y afilado, y verdadero.",
+                        "1b": "Alakazam quiere sujetar la montaña de hielo el tiempo suficiente para leer en ella el camino hasta el borde del mapa. Charizard dice que le costará caro. ¿Quién de los dos tiene razón?",
+                        "1c": "Los dos. Eso es lo malo de las cosas verdaderas. No toman partido.",
+                        "2b": "¿Olvidado… como el nombre de Nib? ¿Como Canto de Vísperas?",
+                        "2c": "De la misma manera. Esta vez no será un nombre. Será todo él.",
+                        "3b": "Entonces dile que no lo haga. A ti te escucharía. A Charizard no le hace caso.",
+                        "3c": "No le diré nada más que lo verdadero. Y aquí está el resto: ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
+                        "3d": "…Canto de Vísperas. El nombre de Nib. Chime."
+                    }
+                }
+            },
+            "zekrom": {
+                "first": {
+                    "intro": {
+                        "1": "Vrrrzzt. Has venido a preguntar si merece la pena. Todos suben hasta aquí a preguntarme eso.",
+                        "2": "Algunas cosas se hacen porque alguien tiene que hacerlas. Aunque cuesten. Sobre todo cuando…",
+                        "1b": "¿La merece? Alakazam quiere sujetar la montaña de hielo el tiempo suficiente para leer en ella el camino hasta el borde del mapa. Charizard dice que la montaña se lo llevará con ella.",
+                        "1c": "Dejad que os hable del valor. Algunas cosas valen más que… no. Esperad. Empiezo otra vez.",
+                        "2b": "¿Aunque le cueste todo?",
+                        "2c": "Vrrzzt. ¿Lo ves? Siempre interrumpe alguien. Nunca he terminado ese discurso.",
+                        "2d": "Sí. Incluso así. Ese camino lleva adonde el silencio se lleva las cosas. Todo lo que fue arrebatado está al final.",
+                        "2e": "…Canto de Vísperas. El nombre de Nib. Chime."
+                    }
+                }
             }
         },
         "act4": {
@@ -9037,6 +9163,27 @@
                 "pay": {
                     "1": "…Por lo menos, hm,\nlos papeles siguen bien.\nAlguien pagó, sí."
                 }
+            },
+            "mouth": {
+                "concede": {
+                    "evensong": "Canto de Vísperas está ahí abajo. Todo lo que se quedó en silencio está ahí. (un siseo) Id a sacarlo."
+                },
+                "condemn": {
+                    "evensong": "Cada farol lleva un nombre. Les pedí que encendieran uno por Canto de Vísperas. (un siseo) …Es el que más brilla. Id a sacarlo de ahí."
+                }
+            },
+            "evensong": {
+                "darkrai": {
+                    "1": "En el camino de la colina, sobre el pueblo, una silueta oscura mira cómo se encienden los faroles, puerta a puerta, y no se acerca más.",
+                    "2": "(mirando colina arriba) Darkrai dijo que nadie sabía que estaba aquí. …Ahora lo sabe todo el mundo."
+                }
+            },
+            "lost-and-found": {
+                "6": "(volviéndose hacia el gancho vacío) Ese gancho es para tu campana. Iba a colgarla yo. (un tilín suave) …Lo siento. Lo seguiré diciendo hasta que alguien lo cuente.",
+                "7": "(en voz baja) …Va una."
+            },
+            "post": {
+                "1b": "He recuperado mi lista. Así que ahora puedo decirlo yo, nombre por nombre. (un tilín suave) {{partner}}. Lo siento. Por la campana. Por el escalón. Por Canto de Vísperas. Eres el primero de la lista."
             }
         }
     },

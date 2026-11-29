@@ -195,20 +195,37 @@ export const ACT3_NORTH_LINES = {
             alakazam('story.act3.map.2b'),
             alakazam('story.act3.map.3'),
             alakazam('story.act3.map.3b'),
+            // #5072 R58: what is happening, said on the summit: the gray is the
+            // mountain forgetting him with itself.
+            partner('story.act3.map.3c', 'Worried'),
+            alakazam('story.act3.map.3d'),
             // Owner R18: the faces carry it. The Partner pleads in tears,
             // Tyranitar hears the spoons for what they are, and after the
             // gray takes him, Tyranitar's "…" is tears and his "Boss." a sob.
             partner('story.act3.map.4', 'Teary-Eyed'),
             alakazam('story.act3.map.5'),
+            // R58: the hero offers, Alakazam says why not, and a word for Charizard.
+            hero('story.act3.map.5b', 'Determined'),
+            alakazam('story.act3.map.5c'),
+            alakazam('story.act3.map.5d'),
             alakazam('story.act3.map.6'),
             tyranitar('story.act3.map.7', 'Sad'),
+            // R58: Alakazam's goodbye to Tyranitar, still turned to him.
+            alakazam('story.act3.map.7b'),
+            tyranitar('story.act3.map.7c', 'Teary-Eyed'),
             alakazam('story.act3.map.8'),
         ],
         /** The same unfinished line, under ▯▯▯: the box never finishes it. */
         silenced: [silenced('story.act3.map.8')],
         grey: [narrator('story.act3.map.grey.1')],
         boss: [tyranitar('story.act3.map.9', 'Teary-Eyed'), tyranitar('story.act3.map.10', 'Crying')],
-        after: [narrator('story.act3.map.after.1')],
+        /** R58: the Partner breaks, the hero says what it means (Giratina's "elsewhere"), and Tyranitar says the boss's line. */
+        after: [
+            narrator('story.act3.map.after.1'),
+            partner('story.act3.map.after.2', 'Crying'),
+            hero('story.act3.map.after.3', 'Sad'),
+            tyranitar('story.act3.map.after.4', 'Sad'),
+        ],
         walk: [narrator('story.act3.map.walk.1')],
     },
     // §10.1
