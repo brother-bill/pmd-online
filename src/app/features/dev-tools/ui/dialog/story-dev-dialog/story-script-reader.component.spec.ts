@@ -64,12 +64,23 @@ describe('StoryScriptReaderComponent', () => {
     it('reads Team Alakazam as a screenplay, the cast named from the save', async () => {
         const { rows } = await mount();
         const lines = rows('team-alakazam');
-        expect(lines).toContain(`Alakazam: ${instant('story.act1.alakazam.meet.1')}`);
+        // The rows are read with their whitespace folded; a haiku's line breaks fold with them.
+        const folded = (key: string) => (instant(key) as string).replace(/\s+/g, ' ');
+        expect(lines).toContain(`Alakazam: ${folded('story.act1.alakazam.meet.1')}`);
         expect(lines).toContain(`Charizard: ${instant('story.act1.alakazam.walk.2')}`);
         expect(lines).toContain(`Eevee: ${instant('story.act1.alakazam.after.1', { player: 'Pikachu', partner: 'Eevee' })}`);
         // It ends on the pointer to the guild desk (owner 2026-11-22).
         expect(lines.at(-1)).toBe(`Eevee: ${instant('story.act1.alakazam.after.2', { player: 'Pikachu', partner: 'Eevee', way: 'southeast' })}`);
         expect(lines[0]).toMatch(/^\(A flash at the dungeon gate/);
+    });
+
+    it("keeps a haiku's three lines apart, as the story box does (#5072 R33)", async () => {
+        const { root } = await mount();
+        const haiku = [...root.querySelectorAll('[data-script-scene="team-alakazam"] .script-row .line')].find(
+            line => line.textContent === instant('story.act1.alakazam.meet.1'),
+        );
+        expect(haiku?.textContent?.split('\n')).toHaveLength(3);
+        expect(getComputedStyle(haiku!).whiteSpace).toBe('pre-line');
     });
 
     it('prints a line as the player reads it, the box\'s markup tags taken out (#5072 R32)', async () => {
