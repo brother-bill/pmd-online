@@ -1098,7 +1098,7 @@ export async function playKeeperIntro(
     if (spec.wash === 'graypatch') ctx.setGraypatch(true);
     // The boss's own arrival track where it has one (`BOSS_INTRO_BGM`).
     const score = keeperSceneMusic(spec.mood, bossIntroRow(ctx.dungeonId));
-    if (score.walkIn) music.play(score.walkIn, { fadeInMs: 400, crossfadeMs: 300 });
+    if (score.walkIn) void music.play(score.walkIn, { fadeInMs: 400, crossfadeMs: 300 });
     await bounded(Promise.all([
         ctx.walkAlliesTo(ctx.walkInTarget),
         player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
@@ -1113,7 +1113,7 @@ export async function playKeeperIntro(
         // An arrival that cut the music, or left the floor's playing: the
         // Keeper's own track comes in as it speaks (`keeperSceneMusic`).
         if (score.firstLine && score.firstLine !== 'floor' && score.firstLine !== score.walkIn) {
-            music.play(score.firstLine, { fadeInMs: 700, crossfadeMs: 700 });
+            void music.play(score.firstLine, { fadeInMs: 700, crossfadeMs: 700 });
         }
         await stage.stagePresent();
         if (!active()) return;
