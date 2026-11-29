@@ -11,6 +11,7 @@ import {
     projectRect,
     rectAround,
     rectInClearView,
+    standsInWorld,
     zoomLadder,
 } from './cutscene-framing';
 
@@ -316,5 +317,13 @@ describe('nudgeIntoStage', () => {
     it('moves nothing already inside the painting', () => {
         const framing: CameraFraming = { centerX: 252, centerY: 204, zoom: 5, fits: true };
         expect(nudgeIntoStage(framing, [boss, hero], STAGE, VIEW)).toEqual(framing);
+    });
+});
+
+describe('standsInWorld', () => {
+    it('frames a sprite on the floor and leaves out one pinned to the screen (a figure on a painting or a blank stage)', () => {
+        expect(standsInWorld({ scrollFactorX: 1, scrollFactorY: 1 })).toBe(true);
+        expect(standsInWorld({ scrollFactorX: 0.5, scrollFactorY: 0.5 })).toBe(true);
+        expect(standsInWorld({ scrollFactorX: 0, scrollFactorY: 0 })).toBe(false);
     });
 });

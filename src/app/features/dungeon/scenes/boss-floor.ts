@@ -42,7 +42,7 @@ import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stag
 import { TalkStaging, spriteTalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { TalkBody } from '../../../shared/lib/cutscene-stage/talk-staging';
 import type { CanvasBox, Cover, Rect } from '../lib/cutscene/cutscene-framing';
-import { cssToViewRect, rectAround, spriteBounds } from '../lib/cutscene/cutscene-framing';
+import { cssToViewRect, rectAround, spriteBounds, standsInWorld } from '../lib/cutscene/cutscene-framing';
 import type { CssRect } from '../lib/cutscene/scene-covers';
 import {
     estimateStoryBoxCovers,
@@ -1808,7 +1808,8 @@ export class BossFloor {
         if (heroAt) cast.push(heroAt);
         for (const ally of this.host.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
         for (const actor of [...this.bossStandIns, ...this.bossCameos]) {
-            if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
+            // A cameo pinned to a painting or a blank stage is not on the floor.
+            if (actor.sprite.scene && standsInWorld(actor.sprite)) cast.push(spriteBounds(actor.sprite));
         }
         for (const ghost of this.host.ghostSprites.values()) {
             if (ghost.sprite.visible) cast.push(spriteBounds(ghost.sprite));
