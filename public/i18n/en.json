@@ -1588,7 +1588,7 @@
             },
             "act2-epilogue": {
                 "name": "The Toll: Epilogue",
-                "blurb": "After the well, the town gets on with things. Two shops, one table, one lighthouse."
+                "blurb": "After the well, the town gets on with things. Two counters, one table, one lighthouse."
             },
             "act3": {
                 "name": "Not Chosen. Called.",
@@ -2492,7 +2492,7 @@
                 "day2": {
                     "1": "So it's true. A wishing star, on my square, for free. Free! Do you take requests?",
                     "2": "Fwaah… small ones. What's yours?",
-                    "3": "I wish my brother's shop would close.",
+                    "3": "I wish my brother's half of the stall would close.",
                     "4": "Fwaah. No. That's a mean one. Try again.",
                     "5": "…I wish he'd come for dinner.",
                     "6": "Too big. Doors that size, you open yourself.",
@@ -2957,7 +2957,7 @@
             "epilogue": {
                 "dinner": {
                     "open": {
-                        "1": "Dusk in the square. Between the two shops, where the queue usually forms, somebody has put out one table and two chairs."
+                        "1": "Dusk in the square. In front of the brothers' stall, where the queue usually forms, somebody has put out one table and two chairs."
                     },
                     "kecleon": {
                         "1": "Dinner. Eighty… no. Free. …Free.",
@@ -2973,13 +2973,13 @@
                         "1": "They eat. They argue about Oran Berries for the whole meal, quietly, which the square has never heard before."
                     },
                     "morning": {
-                        "1": "Next morning, both shops open. A customer asks the green Kecleon for a TM, and he points across the square, out loud."
+                        "1": "Next morning, both counters open. A customer asks the green Kecleon for a TM, and he points one counter over, out loud."
                     },
                     "persian": {
                         "1": "And the Old Well's water rights. Filed under W. …Yes. I thought of that myself."
                     },
                     "partner": {
-                        "1": "(watching the two shops) Jirachi was right. Doors that size, you open yourself."
+                        "1": "(watching the two counters) Jirachi was right. Doors that size, you open yourself."
                     }
                 },
                 "saltlight": {
@@ -3220,7 +3220,7 @@
                 },
                 "name": "The Trade Post",
                 "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
-                "open": "The trade post's shutters are up. Kecleon is already arguing about margins.",
+                "open": "The trade post's shutters are up. The Kecleon brothers are already arguing about margins.",
                 "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
                 "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. Signed, Kecleon"
@@ -13777,16 +13777,17 @@
                     "2": "A festival lantern left on Whiscash's pond lights by itself, and goes out."
                 },
                 "side": {
-                    "0": "Then the tiles slide. For four seconds, the two Kecleon shops stand side by side.",
-                    "1": "Eighty. …Eighty.",
-                    "2": "A price is a decision. …Why are you next to me?",
-                    "3": "Why are YOU next to ME?"
+                    "0": "Then the tiles slide, a tail's width. When they settle, each Kecleon brother is behind the other's counter, and neither of them moved.",
+                    "1": "Eighty. …These are TMs. Why am I pricing a TM?",
+                    "2": "A price is a decision. In a moment you'll say \"Get off my side.\"",
+                    "3": "Get off my si… I haven't SAID that yet!",
+                    "4": "…I know. I heard it anyway."
                 },
                 "back": {
-                    "1": "The square slides back."
+                    "1": "The square slides back. Each brother is behind his own counter again. Both of them count the till."
                 },
                 "alone": {
-                    "1": "…That was nice. Don't tell him I said that."
+                    "1": "…His side gets the morning sun. Don't tell him I said that."
                 },
                 "dinner": {
                     "1": "Same time Thursday?",

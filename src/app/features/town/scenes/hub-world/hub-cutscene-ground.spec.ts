@@ -50,16 +50,18 @@ const CASES = SQUARE_CASES;
 
 /**
  * Every scene the square plays with a stage, by name, and whether it stages
- * anyone. Those that do not (the Kecleon dinner and A3-0a react over the
- * brothers' own station NPCs, which stand where the map puts them) are here
- * so that the day one of them gains a walking cast, that cast is held to
- * the same ground.
+ * anyone. One that does not (the Kecleon dinner reacts over the brothers' own
+ * station NPCs, which stand where the map puts them) is here so that the day
+ * it gains a walking cast, that cast is held to the same ground. `still`: it
+ * stages a cast that never walks (A3-0a stands each brother on the other's
+ * post, which is a skip, not a walk), so only where they stand is judged.
  */
-const SCENES: Record<string, { stages: boolean; play: (ctx: Record<string, unknown>) => Promise<unknown> }> = {
+const SCENES: Record<string, { stages: boolean; still?: true; play: (ctx: Record<string, unknown>) => Promise<unknown> }> = {
     'A2-5e the Kecleon brothers\' dinner': { stages: false, play: ctx => playKecleonDinner(ctx as unknown as Act2SquareContext) },
-    'A3-0a the square skips (the brothers side by side)': {
-        stages: false,
-        play: ctx => playSquareSkips(ctx as unknown as Act2SquareContext, { dinner: true }),
+    'A3-0a the square skips (each brother at the other\'s counter)': {
+        stages: true,
+        still: true,
+        play: ctx => playSquareSkips(ctx as unknown as Act3SquareContext, { dinner: true }),
     },
     'a reward scene (three thankers, wherever the player stands)': {
         stages: true,
@@ -110,7 +112,7 @@ for (const square of CASES) {
             for (const arrival of square.arrivals) expect(onGround(grid, arrival), fmt(arrival)).toBe(true);
         });
 
-        for (const [title, { stages, play }] of Object.entries(SCENES)) {
+        for (const [title, { stages, still, play }] of Object.entries(SCENES)) {
             it(`${title}: every walker stands and walks on clear ground, from every arrival`, async () => {
                 const problems: string[] = [];
                 let walked = 0;
@@ -122,7 +124,8 @@ for (const square of CASES) {
                     problems.push(...faults.map(line => `player at ${fmt(arrival)}: ${line}`));
                 }
                 expect(problems).toEqual([]);
-                if (stages) expect(walked, `${title} walked nobody`).toBeGreaterThan(0);
+                if (stages && !still) expect(walked, `${title} walked nobody`).toBeGreaterThan(0);
+                if (still) expect(walked, `${title} walks nobody`).toBe(0);
             });
         }
     });

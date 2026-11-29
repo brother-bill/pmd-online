@@ -287,7 +287,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.square-skips': {
         chapter: 'A3-0a',
         title: 'The square skips',
-        scene: 'Square entry after the act card (after the Kecleon dinner, when that is due): the light stutters, the brothers side by side.',
+        scene: "Square entry after the act card (after the Kecleon dinner, when that is due): the light stutters, each Kecleon brother at the other's counter.",
     },
     'act3.briefing': {
         chapter: 'A3-0b',

@@ -1,7 +1,7 @@
 // stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { stageDirection, type CutsceneAnimationDecl, type StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { stageDirection, type CutsceneAnimationDecl, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -11,12 +11,14 @@ import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './a
 import { stageInPainting } from './act2-shore-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
-import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.config';
+import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * Act 3's square scenes, Movements 0 to 3 (doc 70 §3 to §6, and A3-4a):
  *
- * - A3-0a "The square skips": the light stutters, the brothers stand side by side.
+ * - A3-0a "The square skips": the light stutters, and the Kecleon brothers,
+ *   who have always kept the two counters of one stall, flicker onto each
+ *   other's (`SKIPS_SWAP`).
  * - A3-0b "The Refrain": Team Alakazam walk in by the gate and name it.
  * - A3-1a "Halfturn": the ferry village, over its painting from the square
  *   (§14 item 2), with Lapras in the river, Hoothoot on the bell frame,
@@ -137,16 +139,24 @@ export const ACT3_SQUARE_LINES = {
     // A3-0a
     skips: {
         open: [narrator('story.act3.skips.open.1'), narrator('story.act3.skips.open.2')],
+        /**
+         * Owner playtest 2026-11-29: the brothers have always stood side by
+         * side at one stall, so "Why are you next to me?" was no skip at all.
+         * What skips now is which counter each stands at (space) and a
+         * sentence answered before it is said (time): Palkia and Dialga
+         * pulling, as A3-2a says.
+         */
         side: [
             narrator('story.act3.skips.side.0'),
-            kecleon('story.act3.skips.side.1'),
-            tmshop('story.act3.skips.side.2', 'Surprised'),
+            kecleon('story.act3.skips.side.1', 'Surprised'),
+            tmshop('story.act3.skips.side.2'),
             kecleon('story.act3.skips.side.3', 'Angry'),
+            tmshop('story.act3.skips.side.4', 'Surprised'),
         ],
         back: [narrator('story.act3.skips.back.1')],
         /** The brothers, without a dinner behind them. */
         alone: [kecleon('story.act3.skips.alone.1', 'Happy')],
-        /** After the dinner (`kecleon-messages` carried both ways): across the square instead. */
+        /** After the dinner (`kecleon-messages` carried both ways): the purple one, sideways, to his brother. */
         dinner: [tmshop('story.act3.skips.dinner.1', 'Happy'), kecleon('story.act3.skips.dinner.2')],
         persian: [persian('story.act3.skips.persian.1', 'Happy')],
     },
@@ -386,8 +396,9 @@ const TEAM = [ACT3_SQUARE_CAST.alakazam, ACT3_SQUARE_CAST.charizard, ACT3_SQUARE
  * a painting (A3-1a, A3-2a, A3-3b, A3-4a) declare their own cast inside the
  * scene (`stage.ensureLoaded`).
  */
-export function act3SquareAnimations(scene: 'refrain' | 'emptyPost'): CutsceneAnimationDecl {
-    const cast = scene === 'refrain' ? TEAM : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib];
+export function act3SquareAnimations(scene: 'skips' | 'refrain' | 'emptyPost'): CutsceneAnimationDecl {
+    const cast =
+        scene === 'skips' ? [ACT3_SQUARE_CAST.kecleon] : scene === 'refrain' ? TEAM : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib];
     return cast.map(member => ({ species: member.species, animations: CUTSCENE_WALK_ANIMATIONS }));
 }
 
@@ -400,16 +411,73 @@ function pause(ctx: Act2SquareContext, ms: number): Promise<void> {
 }
 
 /**
- * A3-0a: the light stutters three times in a minute (a scripted grade, not
- * the real clock: doc 70 §14 item 3), a shake, and for four seconds the two
- * Kecleon brothers are side by side. Under reduced motion the stutter is one
- * held dusk and there is no shake.
+ * A3-0a's skip, the one thing the square shows rather than says: for the
+ * brothers' lines each Kecleon stands behind the OTHER's counter (the green
+ * one at the TMs, the purple one at the provisions), then the square puts
+ * them back. Each change is one flicker of the night grade, never a walk:
+ * neither of them moved. `flickerMs` is how long a flicker holds.
  */
-export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: boolean }): Promise<void> {
+export const SKIPS_SWAP = { flickerMs: 140 } as const;
+
+/** The two twins standing in for the counters' own keepers while the square has them swapped. */
+interface SwappedBrothers {
+    green: StageActor;
+    purple: StageActor;
+}
+
+/** One flicker of the night grade around `change` (none under reduced motion: the change is instant). */
+async function flicker<T>(ctx: Act3SquareContext, still: boolean, change: () => Promise<T> | T): Promise<T> {
+    const flash = still ? null : lightScene(ctx.scene, 'night');
+    try {
+        const done = await change();
+        if (!still) await pause(ctx, SKIPS_SWAP.flickerMs);
+        return done;
+    } finally {
+        flash?.destroy();
+    }
+}
+
+/**
+ * Put each brother at the other's counter: hide the stations' own keepers
+ * and stand a twin on each post (`footing: 'post'`, as Jirachi's day 2
+ * stands the green one), the purple one in his own coat. Null, with the
+ * keepers left as they were, when a twin cannot load.
+ */
+async function swapCounters(ctx: Act3SquareContext, shop: StagePoint, tms: StagePoint, still: boolean): Promise<SwappedBrothers | null> {
+    return flicker(ctx, still, async () => {
+        const green = await ctx.stage.spawn(ACT3_SQUARE_CAST.kecleon.species, tms, { facing: 'down', footing: 'post' });
+        const purple = await ctx.stage.spawn(TM_KECLEON_CAST.species, shop, { facing: 'down', footing: 'post', variant: TM_KECLEON_COAT });
+        if (!green || !purple) {
+            for (const twin of [green, purple]) if (twin) ctx.stage.remove(twin);
+            return null;
+        }
+        ctx.setStationNpcVisible('shop', false);
+        ctx.setStationNpcVisible('tmshop', false);
+        return { green, purple };
+    });
+}
+
+/** The square puts them back: the twins go, the counters' own keepers return. */
+function unswap(ctx: Act3SquareContext, swapped: SwappedBrothers): void {
+    ctx.stage.remove(swapped.green);
+    ctx.stage.remove(swapped.purple);
+    ctx.setStationNpcVisible('shop', true);
+    ctx.setStationNpcVisible('tmshop', true);
+}
+
+/**
+ * A3-0a: the light stutters three times in a minute (a scripted grade, not
+ * the real clock: doc 70 §14 item 3), a shake, and the two Kecleon brothers,
+ * who share one stall, are each at the other's counter until the square
+ * slides back (`SKIPS_SWAP`). Under reduced motion the stutter is one held
+ * dusk, there is no shake, and the swap happens without a flicker.
+ */
+export async function playSquareSkips(ctx: Act3SquareContext, opts: { dinner: boolean }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.skips;
     const still = ctx.reducedMotion();
     const camera = ctx.scene.cameras.main;
+    let swapped: SwappedBrothers | null = null;
     try {
         if (still) {
             const held = lightScene(ctx.scene, 'dusk', { reducedMotion: true });
@@ -427,15 +495,29 @@ export async function playSquareSkips(ctx: Act2SquareContext, opts: { dinner: bo
         }
         const shop = ctx.npcAt('shop');
         const tms = ctx.npcAt('tmshop');
-        if (shop) await ctx.director.panTo(shop, still ? 0 : 500);
-        if (shop) void ctx.director.emote(shop, '?', 700);
-        if (tms) await ctx.director.emote(tms, '!', 700);
+        const stall = shop && tms ? { x: (shop.x + tms.x) / 2, y: shop.y } : shop;
+        if (stall) await ctx.director.panTo(stall, still ? 0 : 500);
+        swapped = shop && tms ? await swapCounters(ctx, shop, tms, still) : null;
+        if (swapped) {
+            // Each looks at the counter he is standing at, then at his brother.
+            void ctx.director.emote(swapped.green.sprite, '?', 700);
+            await ctx.director.emote(swapped.purple.sprite, '!', 700);
+            swapped.green.faceToward(swapped.purple.position);
+            swapped.purple.faceToward(swapped.green.position);
+        } else {
+            if (shop) void ctx.director.emote(shop, '?', 700);
+            if (tms) await ctx.director.emote(tms, '!', 700);
+        }
         await ctx.say(say(L.side));
         if (!still) camera.shake(260, 0.003);
+        const back = swapped;
+        swapped = null;
+        if (back) await flicker(ctx, still, () => unswap(ctx, back));
         await ctx.say(say(L.back));
         await ctx.say(say(opts.dinner ? L.dinner : L.alone));
         await ctx.say(say(L.persian));
     } finally {
+        if (swapped) unswap(ctx, swapped);
         ctx.restoreCamera();
     }
 }
