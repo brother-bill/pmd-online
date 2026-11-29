@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
     COMMUNITY_LINKS,
     COMMUNITY_LINKS_CONFIG,
@@ -9,6 +11,8 @@ import {
 } from '../../../../../shared/config/community-links.config';
 import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 import { DiscordLinkRowComponent } from './discord-link-row.component';
+
+const COMMUNITY_LINKS_URL = '/api/community-links';
 
 /**
  * Settings → Discord: a real link to Bill's server, in a new tab, or nothing
@@ -28,22 +32,19 @@ function instant(key: string, params: Record<string, string> = {}): string {
 describe('DiscordLinkRowComponent', () => {
     let fixture: ComponentFixture<DiscordLinkRowComponent>;
 
-    let answer: (body: unknown) => void;
-    let fetchSpy: ReturnType<typeof vi.fn>;
-
-    beforeEach(() => {
-        fetchSpy = vi.fn(
-            () =>
-                new Promise<Response>((resolve) => {
-                    answer = (body) => resolve(new Response(JSON.stringify(body), { status: 200 }));
-                }),
-        );
-        vi.stubGlobal('fetch', fetchSpy);
-    });
-
     afterEach(() => {
-        vi.unstubAllGlobals();
+        // A test that never answers leaves the one read pending: drop it, and nothing else may be out.
+        const http = TestBed.inject(HttpTestingController);
+        http.match(COMMUNITY_LINKS_URL);
+        http.verify();
     });
+
+    /** api-time's answer to the row's one GET /community-links. */
+    function answer(body: object, status = 200): void {
+        TestBed.inject(HttpTestingController)
+            .expectOne(COMMUNITY_LINKS_URL)
+            .flush(body, { status, statusText: status === 200 ? 'OK' : 'Error' });
+    }
 
     /** The answer reaches the row once the reader's one request settles (the same promise every load returns). */
     async function settle(): Promise<void> {
@@ -55,6 +56,8 @@ describe('DiscordLinkRowComponent', () => {
     function render(links: Partial<CommunityLinks> = {}): HTMLElement {
         TestBed.configureTestingModule({
             providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
                 { provide: TranslationService, useValue: { instant } },
                 { provide: COMMUNITY_LINKS, useValue: { ...COMMUNITY_LINKS_CONFIG, ...links } },
             ],
@@ -92,8 +95,8 @@ describe('DiscordLinkRowComponent', () => {
 
     it('asks api-time for the links once, when the row first renders', () => {
         render();
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
-        expect(String(fetchSpy.mock.calls[0][0])).toMatch(/\/community-links$/);
+        const http = TestBed.inject(HttpTestingController);
+        expect(http.match(COMMUNITY_LINKS_URL)).toHaveLength(1);
     });
 
     it("links api-time's invite once it answers", async () => {

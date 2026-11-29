@@ -1,11 +1,28 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal, type Signal } from '@angular/core';
+import type { CallableRoute } from '@singularity/ngx-utils';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { COMMUNITY_LINKS, type CommunityLinks } from '../../../../shared/config/community-links.config';
-import { pmdApiFetch } from '../../../../shared/lib/http/pmd-api';
+import { parsedBy } from '../../../../shared/lib/http/pmd-request';
+import { pmdRoute } from '../../../../shared/lib/http/pmd-route';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 
-/** api-time's public route for the two links (`getCommunityLinks`). */
-export const COMMUNITY_LINKS_PATH = '/community-links';
+/**
+ * api-time's public `GET /community-links` (`getCommunityLinks`), as
+ * `pmdRoute` sends it: no params, no query, no body, no session.
+ *
+ * Held here until `@singularity/pmd-contracts` declares it. The definition
+ * api-time binds and publishes is `@singularity/contracts`'
+ * `communityLinks.getCommunityLinks`, which pmd-online no longer imports
+ * (epic 74), and pmd-contracts (the pmd-shared repository) has no copy yet.
+ * When it does, this becomes that import and the call does not change.
+ */
+export const GET_COMMUNITY_LINKS = {
+    operationId: 'getCommunityLinks',
+    method: 'get',
+    path: '/community-links',
+} as const satisfies CallableRoute;
 
 /**
  * The body of GET /community-links: staff change both links on the admin
@@ -22,10 +39,11 @@ const stringOrNull = (value: unknown): value is string | null => value === null 
 
 /**
  * The answer, or null for any other shape. Exactly the two keys, each a
- * string or null, as api-time's strict schema writes it. Read here rather
- * than through a shared contracts package (pmd-online is moving off it,
- * epic 74). Whether a string is a real address or invite is still
- * `minecraftHostToShow` / `discordInviteToShow`'s call, as for the fallback.
+ * string or null, as api-time's strict schema writes it. Read here, by hand,
+ * rather than through a contracts package's schema, so this reader says
+ * itself what it accepts. Whether a string is a real address or invite is
+ * still `minecraftHostToShow` / `discordInviteToShow`'s call, as for the
+ * fallback.
  */
 export function parseCommunityLinksAnswer(body: unknown): CommunityLinksAnswer | null {
     if (!isRecord(body)) return null;
@@ -46,13 +64,15 @@ export function parseCommunityLinksAnswer(body: unknown): CommunityLinksAnswer |
  * `*ToShow` reads turn into nothing). The edition and the server's name have
  * no API value and stay the build's.
  *
- * Nothing is asked at boot: the request leaves on the first {@link load},
- * which the rows call when Settings first renders them, and it is the only
- * one this session, whatever it answered. A root service, so reopening
- * Settings reuses the answer.
+ * The request is {@link GET_COMMUNITY_LINKS} through `pmdRoute`, public, so
+ * no session goes with it. Nothing is asked at
+ * boot: the request leaves on the first {@link load}, which the rows call when
+ * Settings first renders them, and it is the only one this session, whatever
+ * it answered. A root service, so reopening Settings reuses the answer.
  */
 @Injectable({ providedIn: 'root' })
 export class CommunityLinksService {
+    private readonly http = inject(HttpClient);
     private readonly fallback = inject(COMMUNITY_LINKS);
     private readonly answer = signal<CommunityLinksAnswer | null>(null);
     private request: Promise<void> | null = null;
@@ -74,14 +94,12 @@ export class CommunityLinksService {
     }
 
     private async fetchAnswer(): Promise<void> {
-        try {
-            const res = await pmdApiFetch(COMMUNITY_LINKS_PATH, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
-            const answer = parseCommunityLinksAnswer(await res.json());
-            if (answer) this.answer.set(answer);
-        } catch {
-            // Offline, a refused fetch or a body that is not JSON: the build's
-            // links stay, which is what the rows showed before the request.
-        }
+        // pmdRoute never rejects: every failure is a refusal, which leaves the build's links.
+        const result = await pmdRoute(GET_COMMUNITY_LINKS, {}, {
+            http: this.http,
+            schema: parsedBy(parseCommunityLinksAnswer),
+            timeoutMs: BALANCE.communityLinksTimeoutMs,
+        });
+        if (result.ok) this.answer.set(result.data);
     }
 }

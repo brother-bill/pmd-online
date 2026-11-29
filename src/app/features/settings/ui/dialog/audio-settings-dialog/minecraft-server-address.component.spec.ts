@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +12,8 @@ import {
 } from '../../../../../shared/config/community-links.config';
 import { CommunityLinksService } from '../../../services/community-links/community-links.service';
 import { MinecraftServerAddressComponent } from './minecraft-server-address.component';
+
+const COMMUNITY_LINKS_URL = '/api/community-links';
 
 /**
  * Settings → Minecraft, the server's address: shown with a Copy button and
@@ -36,6 +40,8 @@ describe('MinecraftServerAddressComponent', () => {
     function render(links: Partial<CommunityLinks> = {}): HTMLElement {
         TestBed.configureTestingModule({
             providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
                 { provide: TranslationService, useValue: { instant, getCurrentLang: () => 'en' } },
                 { provide: COMMUNITY_LINKS, useValue: { ...COMMUNITY_LINKS_CONFIG, ...links } },
                 { provide: LiveAnnouncer, useValue: { announce } },
@@ -50,8 +56,12 @@ describe('MinecraftServerAddressComponent', () => {
     const copyButton = (host: HTMLElement) =>
         host.querySelector<HTMLButtonElement>('[data-testid="settings-minecraft-host-copy"]');
 
-    let answer: (res: Response) => void;
-    let fetchSpy: ReturnType<typeof vi.fn>;
+    /** api-time's answer to the row's one GET /community-links. */
+    function answer(body: object, status = 200): void {
+        TestBed.inject(HttpTestingController)
+            .expectOne(COMMUNITY_LINKS_URL)
+            .flush(body, { status, statusText: status === 200 ? 'OK' : 'Error' });
+    }
 
     /** The answer reaches the row once the reader's one request settles (the same promise every load returns). */
     async function settle(): Promise<void> {
@@ -61,8 +71,6 @@ describe('MinecraftServerAddressComponent', () => {
     }
 
     beforeEach(() => {
-        fetchSpy = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
-        vi.stubGlobal('fetch', fetchSpy);
         announce = vi.fn(async () => undefined);
         writeText = vi.fn(async () => undefined);
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -70,7 +78,10 @@ describe('MinecraftServerAddressComponent', () => {
 
     afterEach(() => {
         Reflect.deleteProperty(navigator, 'clipboard');
-        vi.unstubAllGlobals();
+        // A test that never answers leaves the one read pending: drop it, and nothing else may be out.
+        const http = TestBed.inject(HttpTestingController);
+        http.match(COMMUNITY_LINKS_URL);
+        http.verify();
     });
 
     it('shows the address as selectable, labeled text with a Copy button and the edition', () => {
@@ -132,10 +143,9 @@ describe('MinecraftServerAddressComponent', () => {
         const host = render();
         expect(field(host)?.value).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);
 
-        answer(new Response(JSON.stringify({ minecraftHost: 'play.example.net:25565', discordInvite: null })));
+        answer({ minecraftHost: 'play.example.net:25565', discordInvite: null });
         await settle();
         expect(field(host)?.value).toBe('play.example.net:25565');
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
 
         copyButton(host)?.click();
         await settle();
@@ -144,7 +154,7 @@ describe('MinecraftServerAddressComponent', () => {
 
     it('hides the address when api-time answers a null one', async () => {
         const host = render();
-        answer(new Response(JSON.stringify({ minecraftHost: null, discordInvite: COMMUNITY_LINKS_CONFIG.discordInvite })));
+        answer({ minecraftHost: null, discordInvite: COMMUNITY_LINKS_CONFIG.discordInvite });
         await settle();
 
         expect(host.querySelector('input, button')).toBeNull();
@@ -152,7 +162,7 @@ describe('MinecraftServerAddressComponent', () => {
 
     it("keeps the build's address when api-time fails", async () => {
         const host = render();
-        answer(new Response('{"message":"down"}', { status: 503 }));
+        answer({ message: 'down' }, 503);
         await settle();
 
         expect(field(host)?.value).toBe(COMMUNITY_LINKS_CONFIG.minecraftHost);

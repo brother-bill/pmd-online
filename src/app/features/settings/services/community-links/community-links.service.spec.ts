@@ -1,14 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { COMMUNITY_LINKS, COMMUNITY_LINKS_CONFIG } from '../../../../shared/config/community-links.config';
-import {
-    COMMUNITY_LINKS_PATH,
-    CommunityLinksService,
-    parseCommunityLinksAnswer,
-} from './community-links.service';
+import { CommunityLinksService, GET_COMMUNITY_LINKS, parseCommunityLinksAnswer } from './community-links.service';
 
 /**
  * Settings' community links: the build's values until api-time answers and
@@ -17,20 +15,17 @@ import {
  */
 
 const API = { minecraftHost: 'play.example.net:25565', discordInvite: 'https://discord.gg/abcDEF12' };
+const URL = '/api/community-links';
 
-function jsonResponse(body: unknown, status = 200): Response {
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
-function stubFetch(answer: () => Promise<Response>): ReturnType<typeof vi.fn> {
-    const fetchSpy = vi.fn(answer);
-    vi.stubGlobal('fetch', fetchSpy);
-    return fetchSpy;
-}
-
-function service(): CommunityLinksService {
-    TestBed.configureTestingModule({ providers: [{ provide: COMMUNITY_LINKS, useValue: COMMUNITY_LINKS_CONFIG }] });
-    return TestBed.inject(CommunityLinksService);
+function setup(): { links: CommunityLinksService; http: HttpTestingController } {
+    TestBed.configureTestingModule({
+        providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: COMMUNITY_LINKS, useValue: COMMUNITY_LINKS_CONFIG },
+        ],
+    });
+    return { links: TestBed.inject(CommunityLinksService), http: TestBed.inject(HttpTestingController) };
 }
 
 describe('parseCommunityLinksAnswer', () => {
@@ -58,82 +53,92 @@ describe('parseCommunityLinksAnswer', () => {
 
 describe('CommunityLinksService', () => {
     afterEach(() => {
-        vi.unstubAllGlobals();
+        TestBed.inject(HttpTestingController).verify();
     });
 
     it("shows the build's links before api-time answers", async () => {
-        let answer!: (res: Response) => void;
-        stubFetch(() => new Promise<Response>((resolve) => (answer = resolve)));
-        const links = service();
+        const { links, http } = setup();
         const loading = links.load();
+        const request = http.expectOne(URL);
 
         expect(links.links()).toEqual(COMMUNITY_LINKS_CONFIG);
 
-        answer(jsonResponse(API));
+        request.flush(API);
         await loading;
         expect(links.links().minecraftHost).toBe(API.minecraftHost);
     });
 
     it("adopts api-time's links once it answers, keeping the build's edition and server name", async () => {
-        const fetchSpy = stubFetch(async () => jsonResponse(API));
-        const links = service();
-        await links.load();
+        const { links, http } = setup();
+        const loading = links.load();
+        const request = http.expectOne(URL);
+        expect(request.request.method).toBe('GET');
+        request.flush(API);
+        await loading;
 
         expect(links.links()).toEqual({ ...COMMUNITY_LINKS_CONFIG, ...API });
-        const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-        expect(url.endsWith(COMMUNITY_LINKS_PATH)).toBe(true);
-        expect(init.method ?? 'GET').toBe('GET');
     });
 
     it('turns a null link into an empty one, which hides its row', async () => {
-        stubFetch(async () => jsonResponse({ minecraftHost: null, discordInvite: API.discordInvite }));
-        const links = service();
-        await links.load();
+        const { links, http } = setup();
+        const loading = links.load();
+        http.expectOne(URL).flush({ minecraftHost: null, discordInvite: API.discordInvite });
+        await loading;
 
         expect(links.links().minecraftHost).toBe('');
         expect(links.links().discordInvite).toBe(API.discordInvite);
     });
 
-    it.each([
-        ['an error status', async () => jsonResponse({ message: 'down' }, 503)],
-        ['a rate limit', async () => jsonResponse({ message: 'slow down' }, 429)],
-        ['a refused fetch', async () => Promise.reject(new TypeError('Failed to fetch'))],
-        ['a body that is not JSON', async () => new Response('<html>', { status: 200 })],
-        ['a malformed body', async () => jsonResponse({ minecraftHost: 1, discordInvite: null })],
-        ['a body with an extra key', async () => jsonResponse({ ...API, updatedBy: 'staff' })],
+    it.each<[string, (request: TestRequest) => void]>([
+        ['an error status', (request) => request.flush({ message: 'down' }, { status: 503, statusText: 'Unavailable' })],
+        ['a rate limit', (request) => request.flush({ message: 'slow down' }, { status: 429, statusText: 'Too Many' })],
+        ['a refused request', (request) => request.error(new ProgressEvent('error'))],
+        ['a malformed body', (request) => request.flush({ minecraftHost: 1, discordInvite: null })],
+        ['a body with an extra key', (request) => request.flush({ ...API, updatedBy: 'staff' })],
+        ['an empty body', (request) => request.flush(null)],
     ])("keeps the build's links on %s, and load never rejects", async (_what, answer) => {
-        stubFetch(answer);
-        const links = service();
-        await expect(links.load()).resolves.toBeUndefined();
+        const { links, http } = setup();
+        const loading = links.load();
+        answer(http.expectOne(URL));
+        await expect(loading).resolves.toBeUndefined();
 
         expect(links.links()).toEqual(COMMUNITY_LINKS_CONFIG);
     });
 
     it('asks exactly once a session, however often Settings asks', async () => {
-        const fetchSpy = stubFetch(async () => jsonResponse(API));
-        const links = service();
-        await Promise.all([links.load(), links.load()]);
+        const { links, http } = setup();
+        const first = links.load();
+        const second = links.load();
+        http.expectOne(URL).flush(API);
+        await Promise.all([first, second]);
         await links.load();
 
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        http.expectNone(URL);
     });
 
     it('asks once a session even after a failure', async () => {
-        const fetchSpy = stubFetch(async () => Promise.reject(new TypeError('Failed to fetch')));
-        const links = service();
-        await links.load();
+        const { links, http } = setup();
+        const loading = links.load();
+        http.expectOne(URL).error(new ProgressEvent('error'));
+        await loading;
         await links.load();
 
-        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        http.expectNone(URL);
         expect(links.links()).toEqual(COMMUNITY_LINKS_CONFIG);
     });
 
+    it("names api-time's public route: GET /community-links, sent through pmdRoute, never a hand-built fetch", () => {
+        expect(GET_COMMUNITY_LINKS).toEqual({ operationId: 'getCommunityLinks', method: 'get', path: '/community-links' });
+        const source = readFileSync('src/app/features/settings/services/community-links/community-links.service.ts', 'utf8');
+        expect(source).toContain('pmdRoute(GET_COMMUNITY_LINKS');
+        expect(source).not.toMatch(/\bfetch\(|pmdApi[F]etch\(|pmd[R]equest\(/);
+    });
+
     it('asks nothing until a row loads: injecting it, or reading the links, sends no request', () => {
-        const fetchSpy = stubFetch(async () => jsonResponse(API));
-        const links = service();
+        const { links, http } = setup();
         expect(links.links()).toEqual(COMMUNITY_LINKS_CONFIG);
 
-        expect(fetchSpy).not.toHaveBeenCalled();
+        http.expectNone(URL);
     });
 
     it('is never reached from boot: only Settings imports it', () => {
@@ -143,7 +148,7 @@ describe('CommunityLinksService', () => {
 
         expect(importers.length).toBeGreaterThan(0);
         for (const file of importers) {
-            expect(file.replaceAll('\\', '/')).toMatch(/^src\/app\/features\/settings\/ui\//);
+            expect(file.replaceAll('\\', '/')).toMatch(/^src\/app\/features\/settings\//);
         }
         for (const boot of ['src/main.ts', 'src/app/app.config.ts', 'src/app/app.component.ts']) {
             expect(readFileSync(boot, 'utf8')).not.toContain('CommunityLinksService');

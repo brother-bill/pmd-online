@@ -4376,6 +4376,12 @@ export const BALANCE = {
      */
     homeApiTimeoutMs: 6_000,
     /**
+     * Give up on Settings' read of the community links (`GET
+     * /community-links`, `CommunityLinksService`) this fast. One public
+     * api-time hop; a lost answer leaves the build's own links on screen.
+     */
+    communityLinksTimeoutMs: 6_000,
+    /**
      * How long a live visitor waits for the owner's `homeSnap` before the
      * scene narrates "nobody is home". Generous: Trystero has to finish a
      * WebRTC handshake and the owner has to notice our presence beat, which
