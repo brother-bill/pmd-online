@@ -61,6 +61,7 @@ import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-li
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
@@ -387,6 +388,11 @@ export function describeKeeperCondition(condition: KeeperCondition): string {
         return quest ? `if you finished the quest "${quest.title}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
     }
     if ('beat' in condition) return `if the beat ${condition.beat} has played`;
+    if ('guest' in condition) {
+        const guest = STORY_GUESTS.find(candidate => candidate.flag === condition.guest);
+        const where = guest ? ` (${dungeonName(guest.dungeonId)})` : '';
+        return `if ${guest?.name ?? 'the story guest'} came with you${where} and is still on its feet here (${condition.guest})`;
+    }
     return `if you have already cleared ${dungeonName(condition.cleared)}`;
 }
 

@@ -37,6 +37,20 @@ export const HOME_3D_WALK = {
      */
     firstFrameSettleMs: 2500,
     /**
+     * Decorate in 3D swaps one 3D view for another (walk mode and the docked
+     * editor's view, both ways), and the outgoing view's picture is held,
+     * dimmed under the loading indicator, until the incoming one has drawn
+     * (`View3dHandoverService`, owner playtest 2026-11-29: "If I am in 3d,
+     * it doesn't need to load 2d sprites while 3d loads in, just have a
+     * loading state"). Past this the incoming view is failed onto the 2D
+     * view with the fallback notice, as a view that never gets ready is
+     * (`mountDeadlineMs`): the loading curtain's own time limit, so the
+     * hold and a door's curtain give a slow device the same time.
+     */
+    handoverHoldMs: BALANCE.sceneLoading.timeLimitMs,
+    /** The held picture fades off the incoming view over this long (ms); reduced motion cuts. */
+    handoverLiftMs: 150,
+    /**
      * How long a 3D view (the room's walk mode, its docked editor, the camp)
      * may take from going up to reporting itself ready before the walk
      * service calls it failed and the 2D view takes over for the session

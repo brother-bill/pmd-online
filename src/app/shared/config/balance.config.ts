@@ -1039,8 +1039,8 @@ export const BALANCE = {
      *
      * - `walkPxPerSec`: a `{ walk }`, the party's walk-in pace (72 px/s).
      * - `panMs`: a `{ pan }`, the director's default pan.
-     * - `shake`: a `{ shake }`, the swift mood's rumble (`light`) and the
-     *   loud mood's thunderclap (`heavy`), each `[ms, intensity]`.
+     * - A `{ shake }` is the one camera rumble (`cameraRumble` below), at
+     *   the strength it names.
      * - `flash`: a `{ flash }`'s white, the loud mood's (ms each, gap).
      * - `emoteHoldMs`: an `{ emote }` glyph's hold, the director's default.
      * - `animMaxMs`: the longest an `{ anim }` holds the scene; a sprite
@@ -1049,10 +1049,6 @@ export const BALANCE = {
     keeperDirections: {
         walkPxPerSec: 72,
         panMs: 800,
-        shake: {
-            light: [180, 0.006],
-            heavy: [400, 0.01],
-        },
         flash: { ms: 120, gapMs: 90 },
         emoteHoldMs: 550,
         animMaxMs: 1_600,
@@ -1836,6 +1832,16 @@ export const BALANCE = {
     /** Extra darkening at the screen edges while fog is up (0 = none). */
     fogVignetteAlpha: 0.55,
     weatherCrossfadeMs: 800,
+    /**
+     * The square holds its fade-in until Movement 3's weather (rain or sun)
+     * is up, so it never flashes over the map once the square shows (owner
+     * playtest 2026-11-29). The weather is drawn, not fetched, and only waits
+     * on the story's read of the save, which is normally a few ms; this is
+     * the bound on a read that stalls. Past it the square fades in without
+     * its weather, says so to the crash reporter, and crossfades the weather
+     * in when the read lands.
+     */
+    squareWeatherReadyCapMs: 2000,
     /**
      * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
      * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
@@ -2625,6 +2631,50 @@ export const BALANCE = {
         riseMs: 80,
         fadeStretch: 1.8,
         minFadeMs: 240,
+    },
+
+    /**
+     * The one camera rumble, for every cutscene and Keeper scene (owner
+     * playtest 2026-11-29: "the camera shake in the pecharunt scene and any
+     * others like it need to be less jarring"). Every story shake goes
+     * through `camera-rumble.ts`: the cutscene director's `rumble`, which
+     * the Keeper arrivals, a cast member's dash-in, the `{ shake }`
+     * direction, Moltres' scene and the square's cutscenes call.
+     *
+     * Phaser's own shake jumps to a new random offset every frame at full
+     * strength until it stops, and its offset grows with the SQUARE of the
+     * camera zoom (the effect scales it by the zoom and the camera's matrix
+     * scales it again), so at the dungeon's zoom 5 the old light shake
+     * (0.006) reached 288 canvas px either way. A rumble is a sway instead:
+     *
+     * - `strengths`: a named rumble's peak, in canvas px on the 1920 x 1080
+     *   canvas at ANY zoom, and how long it lasts. `nudge` is a body landing
+     *   (a dash-in), `light` the swift mood's arrival, `heavy` a
+     *   thunderclap or a quake. Vertical swings are `yShare` of the
+     *   horizontal ones.
+     * - `riseMs`: the eased climb to the peak; then it decays, eased, to
+     *   nothing over the rest of `ms`.
+     * - `hz`: swings a second across (the vertical runs `yHzRatio` times
+     *   that, so the path is never one straight line).
+     * - Never stacked: a rumble asked for while a stronger or equal one runs
+     *   is dropped, and a stronger one takes over from where the first one
+     *   is. Capped per scene: one director plays at most `maxPerScene`, and
+     *   none within `minGapMs` of the last one it started (a gang dashing in
+     *   one after another is one bump, not three).
+     * - Reduced motion: no rumble at all.
+     */
+    cameraRumble: {
+        strengths: {
+            nudge: { amplitudePx: 3, ms: 240 },
+            light: { amplitudePx: 5, ms: 340 },
+            heavy: { amplitudePx: 9, ms: 520 },
+        },
+        riseMs: 50,
+        hz: 11,
+        yShare: 0.6,
+        yHzRatio: 1.37,
+        maxPerScene: 3,
+        minGapMs: 1_500,
     },
 
     /**

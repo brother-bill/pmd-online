@@ -9,7 +9,8 @@ import {
 } from '../../config/weather-overlays.config';
 import type { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';
-import { RainField } from './rain-field';
+import type { RainField } from '../../../../shared/lib/weather/rain-field';
+import { RainLayer } from '../../../../shared/lib/weather/rain-layer';
 
 /**
  * The floor's weather, drawn (design doc 17).
@@ -20,7 +21,7 @@ import { RainField } from './rain-field';
  * `RainField` each frame. Everything here is presentation. The store owns
  * which weather is up, the engine owns what it does, and this layer is told.
  *
- * Three things are deliberate:
+ * Four things are deliberate:
  *
  *  - **Scale is screen-relative, not world-relative.** The dungeon camera
  *    runs at zoom 5 (and the wheel takes it to 10), so a 16px snowflake
@@ -35,6 +36,14 @@ import { RainField } from './rain-field';
  *    with a "falling" velocity rose, and it was divided by the tile scale
  *    rather than `PIXEL_SCALE`, so it ran `zoom` times too fast (5× at the
  *    default zoom, 10× zoomed in). `screenDrift()` is that sum.
+ *  - **Weather belongs to the world, not the camera** (owner playtest
+ *    2026-11-29: "the rain moves with the camera"). The layer is pinned to
+ *    the camera so it always covers the view, but what it shows keeps to the
+ *    floor: a tiled sky's fill is moved by the camera's scroll every frame
+ *    (`scrollDrift`), and rain hands the camera's view to its field
+ *    (`RainLayer`), so a drop falls where it was aimed while the camera
+ *    follows the leader. That holds under reduced motion too: the camera
+ *    moving is not motion the weather adds.
  *  - **A load in flight never resurrects a dead sky.** `apply()` awaits the
  *    texture; a weather that changed (or a floor that ended) in the
  *    meantime bumps a generation counter and the late resolve is dropped.
@@ -86,6 +95,40 @@ export function screenDrift(
     };
 }
 
+/**
+ * The `tilePosition` change that keeps a tiled sky on the floor while the
+ * camera scrolls by `scroll` world px at `zoom`: the floor moves
+ * `-scroll * zoom` canvas px on screen, and the fill (in art px, the other
+ * way round, as `screenDrift`) goes with it.
+ */
+export function scrollDrift(
+    scroll: { x: number; y: number },
+    zoom: number,
+    pixelScale: number = PIXEL_SCALE,
+): { x: number; y: number } {
+    return { x: (scroll.x * zoom) / pixelScale, y: (scroll.y * zoom) / pixelScale };
+}
+
+/**
+ * The `tilePosition` change that holds a tiled sky's art under the screen's
+ * center while the camera zooms from `from` to `to`. The pattern is laid
+ * from the sprite's top-left corner at `pixelScale / zoom` (art px under
+ * sprite px), and the sprite is centered on the zoom's fixed point, so the
+ * art under the center is `tilePosition + (size / 2) * zoom / pixelScale`;
+ * the change cancels what the new zoom does to that sum.
+ */
+export function zoomAnchorDrift(
+    size: { width: number; height: number },
+    from: number,
+    to: number,
+    pixelScale: number = PIXEL_SCALE,
+): { x: number; y: number } {
+    return {
+        x: ((size.width / 2) * (from - to)) / pixelScale,
+        y: ((size.height / 2) * (from - to)) / pixelScale,
+    };
+}
+
 /** Canvas px per art px for a tiled sky: its own, or the overlays' one scale. */
 export function sheetPixelScale(spec: SheetWeatherSpec): number {
     return spec.pixelScale ?? PIXEL_SCALE;
@@ -110,12 +153,13 @@ interface TiledOverlay {
     frameIndex: number;
     /** ms since the last frame flip. */
     frameElapsed: number;
+    /** The camera's scroll at the last frame, so the fill keeps to the floor (`scrollDrift`). */
+    scroll: { x: number; y: number };
 }
 
 interface RainOverlay {
     kind: 'rain';
-    graphics: Phaser.GameObjects.Graphics;
-    field: RainField;
+    layer: RainLayer;
     spec: RainWeatherSpec;
 }
 
@@ -150,7 +194,7 @@ export class WeatherOverlayLayer {
 
     /** The live rain, for the spec and the probe; null under any other sky. */
     activeRain(): RainField | null {
-        return this.active?.kind === 'rain' ? this.active.field : null;
+        return this.active?.kind === 'rain' ? this.active.layer.field : null;
     }
 
     /**
@@ -182,19 +226,21 @@ export class WeatherOverlayLayer {
 
     /**
      * Per-frame drift + frame cycling, or the rain's step and redraw.
-     * `dtMs` is the scene's delta. Under reduced motion a tiled sky only
-     * tracks the zoom, so it is a still image over a floor that still
-     * scrolls under it, and rain falls in its calm variant.
+     * `dtMs` is the scene's delta. Under reduced motion a tiled sky stops
+     * drifting and cycling but still keeps to the floor as the camera
+     * scrolls (that motion is the camera's), and rain falls in its calm
+     * variant.
      */
     update(dtMs: number): void {
-        for (const dying of this.fadingRain) this.stepRain(dying, dtMs);
+        for (const dying of this.fadingRain) dying.layer.update(dtMs);
         const overlay = this.active;
         if (!overlay) return;
         this.trackZoom();
         if (overlay.kind === 'rain') {
-            this.stepRain(overlay, dtMs);
+            overlay.layer.update(dtMs);
             return;
         }
+        this.trackScroll(overlay);
         if (this.deps.reducedMotion) return;
 
         const drift = screenDrift(
@@ -226,7 +272,7 @@ export class WeatherOverlayLayer {
         this.weather = null;
         this.layerObject(this.active)?.destroy();
         this.active = undefined;
-        for (const dying of this.fadingRain) dying.graphics.destroy();
+        for (const dying of this.fadingRain) dying.layer.destroy();
         this.fadingRain.clear();
         this.vignette?.destroy();
         this.vignette = undefined;
@@ -268,6 +314,7 @@ export class WeatherOverlayLayer {
             frames: texture.frames,
             frameIndex: 0,
             frameElapsed: 0,
+            scroll: { x: camera.scrollX ?? 0, y: camera.scrollY ?? 0 },
         };
         this.lastZoom = 0; // force the first tile-scale pass
         this.trackZoom();
@@ -282,74 +329,32 @@ export class WeatherOverlayLayer {
     }
 
     /**
-     * Rain: one `Graphics` pinned to the camera center (the zoom's fixed
-     * point) at `1 / zoom`, so it draws in canvas px the field already
-     * counts in. One object and one redraw a frame, whatever the drop count.
+     * Rain: a `RainLayer` (one `Graphics` pinned to the camera at `1 / zoom`,
+     * its drops kept to the floor), mounted already falling and faded in.
      */
     private mountRain(spec: RainWeatherSpec, alpha: number): void {
-        const scene = this.deps.scene;
-        const camera = scene.cameras.main;
-        const graphics = scene.add
-            .graphics()
-            .setScrollFactor(0)
-            .setDepth(this.deps.depth ?? WEATHER_OVERLAY_DEPTH)
-            .setBlendMode(spec.blend)
-            .setAlpha(0)
-            .setName(weatherLayerName(spec));
-        const field = new RainField({
+        const layer = new RainLayer(this.deps.scene, {
             profile: spec.rain,
             velocity: spec.velocity,
             pixelScale: PIXEL_SCALE,
             random: this.deps.random ?? Math.random,
             reducedMotion: this.deps.reducedMotion,
+            depth: this.deps.depth ?? WEATHER_OVERLAY_DEPTH,
+            blend: spec.blend,
+            alpha: 0,
+            name: weatherLayerName(spec),
         });
-        const overlay: RainOverlay = { kind: 'rain', graphics, field, spec };
-        this.active = overlay;
-        field.resize(camera.width, camera.height);
+        this.active = { kind: 'rain', layer, spec };
         this.lastZoom = 0; // force the first fit
         this.trackZoom();
-        this.drawRain(overlay);
-        scene.tweens.add({ targets: graphics, alpha, duration: BALANCE.weatherCrossfadeMs });
-    }
-
-    private stepRain(overlay: RainOverlay, dtMs: number): void {
-        const camera = this.deps.scene.cameras.main;
-        overlay.field.resize(camera.width, camera.height);
-        overlay.field.step(dtMs);
-        this.drawRain(overlay);
-    }
-
-    private drawRain({ graphics, field, spec }: RainOverlay): void {
-        const camera = this.deps.scene.cameras.main;
-        const zoom = camera?.zoom || 1;
-        // Re-pinned every frame: a resize moves the camera center.
-        graphics.setPosition(camera.width / 2, camera.height / 2).setScale(1 / zoom);
-        const ox = camera.width / 2;
-        const oy = camera.height / 2;
-        const { color, thickness } = spec.rain;
-        const width = thickness * PIXEL_SCALE;
-        graphics.clear();
-        for (const drop of field.drops) {
-            const alpha = field.dropAlpha(drop);
-            if (alpha <= 0) continue;
-            const tail = field.tail(drop);
-            graphics.lineStyle(width, color, alpha);
-            graphics.lineBetween(tail.x - ox, tail.y - oy, drop.x - ox, drop.y - oy);
-        }
-        for (const splash of field.splashes) {
-            const { radius, alpha } = field.splashShape(splash);
-            if (alpha <= 0) continue;
-            graphics.lineStyle(width, color, alpha * 0.8);
-            // Flat: the floor is seen from above at a slant.
-            graphics.strokeEllipse(splash.x - ox, splash.y - oy, radius * 2, radius);
-        }
+        this.deps.scene.tweens.add({ targets: layer.graphics, alpha, duration: BALANCE.weatherCrossfadeMs });
     }
 
     private layerObject(
         overlay: ActiveOverlay | undefined,
     ): Phaser.GameObjects.TileSprite | Phaser.GameObjects.Graphics | undefined {
         if (!overlay) return undefined;
-        return overlay.kind === 'tiled' ? overlay.sprite : overlay.graphics;
+        return overlay.kind === 'tiled' ? overlay.sprite : overlay.layer.graphics;
     }
 
     /**
@@ -399,27 +404,67 @@ export class WeatherOverlayLayer {
                 alpha: 0,
                 duration: BALANCE.weatherCrossfadeMs,
                 onComplete: () => {
-                    if (rain?.graphics === target) this.fadingRain.delete(rain);
+                    if (rain?.layer.graphics === target) this.fadingRain.delete(rain);
                     target.destroy();
                 },
             });
         }
     }
 
+    /** Move a tiled sky's fill by what the camera scrolled since the last frame. */
+    private trackScroll(overlay: TiledOverlay): void {
+        const camera = this.deps.scene.cameras.main;
+        const x = camera.scrollX ?? 0;
+        const y = camera.scrollY ?? 0;
+        if (x === overlay.scroll.x && y === overlay.scroll.y) return;
+        const drift = scrollDrift(
+            { x: x - overlay.scroll.x, y: y - overlay.scroll.y },
+            camera.zoom || 1,
+            sheetPixelScale(overlay.spec),
+        );
+        overlay.scroll = { x, y };
+        overlay.sprite.tilePositionX += drift.x;
+        overlay.sprite.tilePositionY += drift.y;
+    }
+
     /**
-     * The wheel and the pinch both change zoom mid-floor. Re-fit on change
-     * only — `setTileScale` rebuilds the fill pattern, so doing it every
-     * frame would be a per-frame canvas redraw for nothing.
+     * The wheel and the pinch both change zoom mid-floor, and a boss scene
+     * eases it. Re-fit on change only — `setTileScale` rebuilds the fill
+     * pattern, so doing it every frame would be a per-frame canvas redraw
+     * for nothing.
+     *
+     * The re-fit keeps the sky over the floor (owner playtest 2026-11-29:
+     * "the clouds in dungeons also move with the camera"). A tile sprite's
+     * pattern is laid from its top-left corner, so a new tile scale alone
+     * slid the whole fill across the screen (`zoomAnchorDrift`): one wheel
+     * step jumped the clouds, and a scene's zoom ease swept them past the
+     * floor. The fill is moved back so the art under the screen's center,
+     * the zoom's fixed point and so the one world point a zoom never moves,
+     * stays where it was.
      */
     private trackZoom(): void {
         const camera = this.deps.scene.cameras.main;
         const zoom = camera?.zoom || 1;
         if (zoom === this.lastZoom) return;
+        const previous = this.lastZoom;
         this.lastZoom = zoom;
         const scale =
             (this.active?.kind === 'tiled' ? sheetPixelScale(this.active.spec) : PIXEL_SCALE) /
             zoom;
-        if (this.active?.kind === 'tiled') this.active.sprite.setTileScale(scale, scale);
+        if (this.active?.kind === 'tiled') {
+            const sprite = this.active.sprite;
+            if (previous > 0) {
+                const drift = zoomAnchorDrift(
+                    { width: sprite.width, height: sprite.height },
+                    previous,
+                    zoom,
+                    sheetPixelScale(this.active.spec),
+                );
+                sprite.tilePositionX += drift.x;
+                sprite.tilePositionY += drift.y;
+            }
+            sprite.setTileScale(scale, scale);
+        }
         // The vignette must frame the VISIBLE area exactly, so unlike the
         // oversized tile sheet it shrinks as the camera zooms in.
         this.vignette?.setDisplaySize(camera.width / zoom, camera.height / zoom);
