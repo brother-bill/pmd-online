@@ -131,10 +131,11 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
 
     it('keeps every line: the same keys, in order, with staging only between them', () => {
         // #5072 R56: each side names Evensong after Darkrai's first line.
-        expect(keys(mouth('concede'))).toEqual([0, 1, 'evensong', 2, 3].map(n => `story.act4.mouth.concede.${n}`));
-        expect(keys(mouth('condemn'))).toEqual([0, 1, 'evensong'].map(n => `story.act4.mouth.condemn.${n}`));
-        // #5072 R63: the empty hook's apology (6), and the Partner counting it (7).
-        expect(keys(CHIME_LOST_AND_FOUND.intro as KeeperBeat[])).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map(n => `story.act4.lost-and-found.${n}`));
+        // R60: both sides end on the Partner saying how far down, and who is there.
+        expect(keys(mouth('concede'))).toEqual([...[0, 1, 'evensong', 2, 3].map(n => `story.act4.mouth.concede.${n}`), 'story.act4.mouth.down']);
+        expect(keys(mouth('condemn'))).toEqual([...[0, 1, 'evensong'].map(n => `story.act4.mouth.condemn.${n}`), 'story.act4.mouth.down']);
+        // #5072 R63: the empty hook's apology (6), and the Partner counting it (7); R31: the shelves named (8), and the rest below (9).
+        expect(keys(CHIME_LOST_AND_FOUND.intro as KeeperBeat[])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `story.act4.lost-and-found.${n}`));
     });
 
     it('declares every { anim } through keeperSceneAnimations, on the body that plays it', () => {

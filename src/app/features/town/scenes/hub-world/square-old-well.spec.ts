@@ -544,7 +544,7 @@ describe('A4-7d "The well": Ho-Oh over the cracked bell, at dusk', () => {
     it('looks down at the bell for the open line and turns to the pair for its own', async () => {
         const { ctx, blocks, hooh } = wellContext({ still: false });
         await playWell(ctx, { well: OLD_WELL_POINT });
-        expect(blocks[0]).toMatchObject({ keys: ['story.act4.well.open.1'], hooh: 'down', hoohOnStage: true, hero: 'up', partner: 'up' });
+        expect(blocks[0]).toMatchObject({ keys: ['story.act4.well.open.1', 'story.act4.well.open.2'], hooh: 'down', hoohOnStage: true, hero: 'up', partner: 'up' });
         expect(blocks[1]).toMatchObject({ keys: ['story.act4.well.1'], hoohOnStage: true });
         const between = { x: (mark('hero').x + mark('partner').x) / 2, y: (mark('hero').y + mark('partner').y) / 2 };
         expect(hooh()!.faceToward).toHaveBeenCalledWith(between);

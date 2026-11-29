@@ -187,10 +187,29 @@ export const ACT4_FESTIVAL_LINES = {
     song: [narrator('story.act4.festival.lantern.song.0'), partner('story.act4.festival.lantern.song.1', 'Happy')],
     fit: [narrator('story.act4.festival.lantern.fit.0'), partner('story.act4.festival.lantern.fit.1', 'Happy')],
     ribbon: [narrator('story.act4.festival.ribbon.0')],
-    hero: [narrator('story.act4.festival.hero.0')],
+    // R61: the little dance (Calyrex's meal, A4-1b) made the night's plot: the hero does it at a bun,
+    // and the Partner learns it to keep doing after the hero is gone (the farewell and the Return read it).
+    dance: [
+        narrator('story.act4.festival.dance.0'),
+        partner('story.act4.festival.dance.1', 'Happy'),
+        narrator('story.act4.festival.dance.2'),
+        partner('story.act4.festival.dance.3', 'Joyous'),
+        partner('story.act4.festival.dance.4', 'Sad'),
+        partner('story.act4.festival.dance.5', 'Determined'),
+        narrator('story.act4.festival.dance.6'),
+        partner('story.act4.festival.dance.7', 'Teary-Eyed'),
+        hero('story.act4.festival.dance.8', 'Teary-Eyed'),
+    ],
+    hero: [narrator('story.act4.festival.hero.0'), partner('story.act4.festival.hero.1', 'Teary-Eyed')],
     // The Lamp oath, the town together, the first time since Act 1.
     oath: [ampharos('story.act4.festival.ampharos.1', 'Happy'), narrator('story.act4.festival.oath.0'), narrator('story.act4.festival.oath.1')],
-    close: [narrator('story.act4.festival.close.0'), partner('story.act4.festival.close.1'), hero('story.act4.festival.close.2')],
+    // R60: what tomorrow is.
+    close: [
+        narrator('story.act4.festival.close.0'),
+        partner('story.act4.festival.close.1'),
+        hero('story.act4.festival.close.2'),
+        narrator('story.act4.festival.close.3'),
+    ],
 } as const satisfies Record<string, readonly SceneLine[]>;
 
 /** What the festival reads from the save. Each null when the choice was never made. */
@@ -311,6 +330,15 @@ export function act4FestivalBeats(memory: Act4FestivalMemory): Act4FestivalBeat[
         },
         memory.ribbon ? { id: 'ribbon', lines: L.ribbon } : null,
         {
+            // Both of them dance: the hero without meaning to, the Partner on purpose.
+            id: 'dance',
+            lines: L.dance,
+            react: [
+                { who: 'partner', glyph: '♪', face: 'hero', hop: true },
+                { who: 'hero', glyph: '♪', face: 'partner', hop: true },
+            ],
+        },
+        {
             id: 'hero',
             lines: L.hero,
             lanterns: [{ by: ['hero'] }],
@@ -403,7 +431,7 @@ export function act4AfterglowLanterns(pond: StagePoint, memory: Act4FestivalMemo
 /**
  * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
  * with Walk as `setIdle`'s fallback, for everyone on stage this save; `Hop`
- * for those who hop (its fallback, Idle, is already in); Celebi only when it
+ * for those who hop, the pair included (its fallback, Idle, is already in); Celebi only when it
  * will appear.
  */
 export function act4FestivalAnimations(script: StoryScript, memory: Act4FestivalMemory): CutsceneAnimationDecl {
@@ -411,8 +439,14 @@ export function act4FestivalAnimations(script: StoryScript, memory: Act4Festival
     const hoppers = new Set<string>(
         act4FestivalBeats(memory)
             .flatMap(beat => beat.react ?? [])
-            .filter(reaction => reaction.hop && (bank as string[]).includes(reaction.who))
-            .map(reaction => ACT4_FESTIVAL_BANK[reaction.who as Act4BankId].species),
+            .filter(reaction => reaction.hop)
+            .flatMap(reaction =>
+                reaction.who === 'hero' || reaction.who === 'partner'
+                    ? [script.cast[reaction.who].species]
+                    : (bank as string[]).includes(reaction.who)
+                      ? [ACT4_FESTIVAL_BANK[reaction.who as Act4BankId].species]
+                      : [],
+            ),
     );
     const species = new Set<string>([
         ...bank.map(id => ACT4_FESTIVAL_BANK[id].species),

@@ -281,7 +281,7 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
         expect(stage.remove).toHaveBeenCalledWith(celebi);
     });
 
-    it('declares Idle and Walk for everyone on stage, Hop for Bidoof and Ogerpon, and only who this save stands', () => {
+    it('declares Idle and Walk for everyone on stage, Hop for Bidoof, Ogerpon and the dancing pair, and only who this save stands', () => {
         const script = new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER });
         const full = act4FestivalAnimations(script, FULL);
         const species = full.map(need => need.species);
@@ -290,7 +290,8 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
             [...new Set([...act4FestivalBank(FULL).map(id => ACT4_FESTIVAL_BANK[id].species), 'Celebi', HERO.species, PARTNER.species])].sort(),
         );
         for (const need of full) expect(need.animations).toEqual(expect.arrayContaining(['Idle', 'Walk']));
-        expect(full.filter(need => need.animations.includes(FESTIVAL_HOP)).map(need => need.species).sort()).toEqual(['Bidoof', 'Ogerpon']);
+        // R61: the pair dance at the bun stall (the hop).
+        expect(full.filter(need => need.animations.includes(FESTIVAL_HOP)).map(need => need.species).sort()).toEqual(['Bidoof', 'Eevee', 'Ogerpon', 'Pikachu']);
         const bare = act4FestivalAnimations(script, BARE).map(need => need.species);
         for (const absent of ['Bidoof', 'Latias', 'Latios', 'Celebi']) expect(bare, absent).not.toContain(absent);
     });
@@ -451,7 +452,7 @@ describe('A4-4a on stage: motion', () => {
         expect(fake.camera.fadeIn).toHaveBeenCalled();
         expect(director.panTo).toHaveBeenCalledTimes(2);
         const hopped = actors.filter(actor => actor.driver.playNamed.mock.calls.some(call => call[0] === FESTIVAL_HOP));
-        expect(hopped.map(actor => actor.species).sort()).toEqual(['Bidoof', 'Ogerpon']);
+        expect(hopped.map(actor => actor.species).sort()).toEqual(['Bidoof', 'Eevee', 'Ogerpon', 'Pikachu']);
         expect(fake.tweens.some(tween => tween['repeat'] === -1 && tween['yoyo'] === true)).toBe(true);
     });
 
