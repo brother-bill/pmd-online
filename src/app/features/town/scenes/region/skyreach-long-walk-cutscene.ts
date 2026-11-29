@@ -21,7 +21,7 @@ import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { ACT3_SQUARE_CAST, ACT3_SQUARE_LINES } from '../hub-world/act3-square-cutscenes';
 import { poiNpcPoint } from '../district/district-poi';
 import { SKYREACH_MAP } from './region-maps';
-import type { LongWalkHandOff } from './long-walk-handoff';
+import type { LongWalkStory } from './region-story-handoff';
 
 /**
  * A3-2b "The Long Walk" (doc 70 §6), at the Skyreach waystation itself
@@ -161,7 +161,7 @@ const midpoint = (points: readonly StagePoint[]): StagePoint => ({
  * way: the cast, the grade and the camera, and the walker stands where the
  * hero stood (or where it was, with no hero on stage).
  */
-export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkHandOff, 'night' | 'tookEmber'>): Promise<boolean> {
+export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkStory, 'night' | 'tookEmber'>): Promise<boolean> {
     const say = castLines(ctx.script, ACT3_SQUARE_CAST, ctx.speciesName);
     /** One block of lines; a block the staging now shows instead (`open`) is empty and opens no box. */
     const tell = async (table: readonly SceneLine[]) => {

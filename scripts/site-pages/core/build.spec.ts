@@ -1,18 +1,21 @@
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { after, test } from 'node:test';
 import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { APP_ROOT } from './site.ts';
 import { readSitemapLocs } from './sitemap.ts';
 import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+/** A fixture build carrying what the real pages link from public/ (the credits' attribution records). */
 const build = (options?: { ngsw?: boolean }) => {
     const dir = fixtureBuild(options);
+    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(dir, 'asset-attribution'), { recursive: true });
     dirs.push(dir);
     return dir;
 };
@@ -77,7 +80,9 @@ test('the sitemap keeps every URL of the hand-written seed', async () => {
     const result = await buildSite({ outDir, pagesDir: pagesDir({ one: ['/wiki/one/'] }), sitemapSeed: seed, spaTargets: { '/': [] } });
     assert.deepEqual(result.problems, []);
     const locs = readSitemapLocs(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'));
+    // The seed first, then every page the modules emit.
     assert.deepEqual(locs, ['https://pmd-online.com/', 'https://pmd-online.com/status.html', 'https://pmd-online.com/wiki/one/']);
+    assert.deepEqual(locs, result.sitemapUrls);
 });
 
 test('modules are found by reading the folder, in name order', async () => {

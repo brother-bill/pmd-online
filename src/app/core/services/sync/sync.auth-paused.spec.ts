@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdAuthApi } from '../auth/pmd-auth-api';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
@@ -13,6 +13,9 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { CLOUD_SAVE_PAUSED_NOTICE, SyncService } from './sync.service';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * The cloud save refused with a 401 after a failed renewal (production,
@@ -97,9 +100,10 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
                         isFreshInstall: async () => false,
-                        importBlob: async (next: PmdSaveBlob) => {
+                        importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             imports++;
                             local = structuredClone(next);
+                            return NOTHING_KEPT;
                         },
                     },
                 },

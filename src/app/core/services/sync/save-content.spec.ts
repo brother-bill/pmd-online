@@ -1,6 +1,6 @@
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { sameSaveContent, saveContentHash, saveContentJson } from './save-content';
+import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash, saveContentJson } from './save-content';
 
 function blob(overrides: Partial<PmdSaveBlob> = {}): PmdSaveBlob {
     return {
@@ -67,5 +67,53 @@ describe('save content comparison (doc 09 §2)', () => {
             saveContentHash(blob({ profile: { ...blob().profile, money: 901 } })),
         );
         expect(saveContentHash(blob({ missions: [{ id: undefined }] as never }))).toBeNull();
+    });
+
+    describe('play time (#5150)', () => {
+        /** The town-records docs as `buildSaveBlob` sends them, the main one carrying `devices` of play. */
+        function withPlaytime(devices: Record<string, number> | undefined, extra: Record<string, unknown> = {}): PmdSaveBlob {
+            return blob({
+                townRecords: [
+                    { id: 'main', updatedAt: '2026-11-20T10:00:00.000Z', fishing: { caught: 3 }, ...(devices ? { playtime: { devices } } : {}), ...extra },
+                ],
+            });
+        }
+
+        it('reads the main town-records doc’s play record, defensively', () => {
+            expect(blobPlaytime(withPlaytime({ phone: 60, laptop: 30.7 })).devices).toEqual({ laptop: 30, phone: 60 });
+            expect(blobPlaytime(blob()).devices).toEqual({});
+            expect(blobPlaytime(withPlaytime(undefined)).devices).toEqual({});
+            // One doc rather than a list (what `importSyncExtra` also takes).
+            expect(blobPlaytime(blob({ townRecords: { id: 'main', playtime: { devices: { phone: 5 } } } })).devices)
+                .toEqual({ phone: 5 });
+            // Another doc's, or garbage, is not the save's play.
+            expect(blobPlaytime(blob({ townRecords: [{ id: 'dojo', playtime: { devices: { phone: 5 } } }] })).devices).toEqual({});
+            expect(blobPlaytime(blob({ townRecords: 'junk' })).devices).toEqual({});
+            expect(blobPlaytime(blob({ townRecords: [{ id: 'main', playtime: { devices: { phone: -1 } } }] })).devices).toEqual({});
+        });
+
+        it('calls two copies apart only in play time (and its doc stamp) the same save', () => {
+            const phone = withPlaytime({ phone: 60 });
+            const both = withPlaytime({ phone: 900, laptop: 30 }, { updatedAt: '2026-11-25T10:00:00.000Z' });
+            expect(sameSaveContent(phone, both)).toBe(false);
+            expect(sameSaveIgnoringPlaytime(phone, both)).toBe(true);
+            // A record on one side only.
+            expect(sameSaveIgnoringPlaytime(withPlaytime(undefined), phone)).toBe(true);
+        });
+
+        it('still sees every other difference, in the town records or anywhere else', () => {
+            const phone = withPlaytime({ phone: 60 });
+            expect(sameSaveIgnoringPlaytime(phone, withPlaytime({ phone: 60 }, { fishing: { caught: 4 } }))).toBe(false);
+            expect(sameSaveIgnoringPlaytime(phone, { ...phone, profile: { ...phone.profile, money: 901 } })).toBe(false);
+            // A copy without town records at all is not one with an empty record.
+            expect(sameSaveIgnoringPlaytime(blob(), phone)).toBe(false);
+            const broken = withPlaytime({ phone: 60 }, { bad: undefined });
+            expect(sameSaveIgnoringPlaytime(broken, broken)).toBe(false);
+        });
+
+        it('keeps play time in the content hash, so a change to it alone is still sent', () => {
+            expect(saveContentHash(withPlaytime({ phone: 60 }))).not.toBe(saveContentHash(withPlaytime({ phone: 61 })));
+            expect(saveContentJson(withPlaytime({ phone: 60 }))).toContain('playtime');
+        });
     });
 });

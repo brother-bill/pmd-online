@@ -103,7 +103,9 @@ export class PokemonLoaderService {
         opts?: SpriteVariant & { animations?: readonly string[] },
     ): Promise<PokemonSpriteManager | undefined> {
         const paddedId = pokemonId.padStart(4, '0');
-        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId };
+        // `form` too: it is part of the coat (`spriteVariantKey`), and a manager
+        // built without it drew the base form for every caller that asked for one.
+        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId, form: opts?.form };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`

@@ -2,6 +2,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictPoi } from '../district/district-poi';
+import { REGION_PAINTINGS } from './region-paintings';
 
 /**
  * The region maps (doc 68 §5, doc 69 R2/D7): one walkable map per region,
@@ -54,7 +55,7 @@ export const SALTLIGHT_MAP: RegionMapDef = {
         key: Scenes.RegionSaltlight,
         lighting: {},
         mapJson: 'maps/region-saltlight.json',
-        image: 'feature/region/saltlight.png',
+        image: REGION_PAINTINGS[Scenes.RegionSaltlight],
         zoom: 3,
         bgm: SPRING_BGM,
         presence: 'zone',
@@ -147,7 +148,7 @@ export const SKYREACH_MAP: RegionMapDef = {
         key: Scenes.RegionSkyreach,
         lighting: {},
         mapJson: 'maps/region-skyreach.json',
-        image: 'feature/region/skyreach.png',
+        image: REGION_PAINTINGS[Scenes.RegionSkyreach],
         zoom: 3,
         bgm: CLIFF_BGM,
         presence: 'zone',
@@ -220,7 +221,7 @@ export const HALFTURN_MAP: RegionMapDef = {
         key: Scenes.RegionHalfturn,
         lighting: {},
         mapJson: 'maps/region-halfturn.json',
-        image: 'feature/region/halfturn.png',
+        image: REGION_PAINTINGS[Scenes.RegionHalfturn],
         zoom: 3,
         bgm: GARDEN_BGM,
         presence: 'zone',
@@ -300,7 +301,7 @@ export const OBSERVATORY_MAP: RegionMapDef = {
         key: Scenes.RegionObservatory,
         lighting: {},
         mapJson: 'maps/region-observatory.json',
-        image: 'feature/region/observatory.png',
+        image: REGION_PAINTINGS[Scenes.RegionObservatory],
         zoom: 3,
         bgm: SNOW_BGM,
         presence: 'zone',
@@ -350,12 +351,12 @@ export const HARROWFIELD_MAP: RegionMapDef = {
         key: Scenes.RegionHarrowfield,
         lighting: {},
         mapJson: 'maps/region-harrowfield.json',
-        image: 'feature/region/harrowfield.png',
+        image: REGION_PAINTINGS[Scenes.RegionHarrowfield],
         zoom: 3,
         bgm: FOREST_BGM,
         presence: 'zone',
         placeKey: 'the-hollow-crown',
-        spawnDefault: { x: 20, y: 200 },
+        spawnDefault: { x: 20, y: 188 },
         stationsOnMap: true,
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
@@ -412,7 +413,7 @@ export const LASTLIGHT_MAP: RegionMapDef = {
         key: Scenes.RegionLastlight,
         lighting: {},
         mapJson: 'maps/region-lastlight.json',
-        image: 'feature/region/lastlight.png',
+        image: REGION_PAINTINGS[Scenes.RegionLastlight],
         zoom: 3,
         bgm: CANYON_BGM,
         presence: 'zone',

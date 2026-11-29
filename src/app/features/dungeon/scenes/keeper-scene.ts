@@ -249,6 +249,21 @@ export interface KeeperChoice {
     local?: true;
 }
 
+/**
+ * One forme change of a `phases` boss (owner R82, `BossDef.phases`): what is
+ * said when the forme before `forme` falls and `forme` stands up on its tile.
+ * It plays on the LIVE floor, mid-fight, the way a floor encounter's block
+ * does (`floorEncounterBeats`): its lines as story boxes, and of its
+ * directions only the floor's staging ones (`{ flash }`, `{ shake }`,
+ * `{ emote }` …) and `{ sfx }`. A `keeper` line is said with the face of the
+ * forme that stands up.
+ */
+export interface KeeperFormeChange {
+    /** The forme that stands up, by its dex name ('Deoxys-Attack'). */
+    forme: string;
+    beats: KeeperBlock;
+}
+
 export interface KeeperSceneSpec {
     mood: KeeperMood;
     /**
@@ -285,6 +300,12 @@ export interface KeeperSceneSpec {
     after?: KeeperBlock;
     /** A one-shot sound for the entrance; any `sound/battle` key. */
     entranceSfx?: string;
+    /**
+     * A `phases` boss's forme changes, in the order they happen (Deoxys:
+     * Defense to Attack, Attack to Speed). Said during the fight, between
+     * `challenge` and `outro`.
+     */
+    formeChanges?: readonly KeeperFormeChange[];
     /**
      * No fight (doc 68 A2-4c, Jirachi going to sleep): `challenge` is not
      * said, and the outro, its choice, the reward and `after` all play in
