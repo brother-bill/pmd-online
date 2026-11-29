@@ -74,7 +74,7 @@ import { CampPond } from './camp-3d-water';
 import { campYardSquare, type CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
 import { camp3dGroundAt } from './camp-3d-walk-pick';
-import { copyCanvasPicture } from '../../../../shared/lib/rendering/canvas-snapshot';
+import { renderAndCopy } from '../../../../shared/lib/rendering/canvas-snapshot';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -760,15 +760,15 @@ export class Camp3dScene {
      * task (`copyCanvasPicture`), for a Decorate swap's held picture.
      */
     snapshot(): HTMLCanvasElement | null {
-        if (this.disposed) return null;
-        try {
-            this.look.rig.applyGrade(this.renderer);
-            if (this.post && this.postActive) this.post.render(0);
-            else this.renderer.render(this.scene, this.camera);
-        } catch {
-            return null;
-        }
-        return copyCanvasPicture(this.renderer.domElement);
+        return this.disposed ? null : renderAndCopy(() => this.paint(0), this.renderer.domElement);
+    }
+
+    /** One draw of the scene as it stands: this view's grade, then the post chain or a plain render. */
+    private paint(dt: number): void {
+        // The grade is one uniform per page: this view's, for this draw.
+        this.look.rig.applyGrade(this.renderer);
+        if (this.post && this.postActive) this.post.render(dt);
+        else this.renderer.render(this.scene, this.camera);
     }
 
     /** The GPU string this view's context tells (Auto's first input); '' where the browser hides it or the context is gone. */
@@ -1667,10 +1667,7 @@ export class Camp3dScene {
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
-        // The grade is one uniform per page: this view's, for this draw.
-        this.look.rig.applyGrade(this.renderer);
-        if (this.post && this.postActive) this.post.render(dt);
-        else this.renderer.render(this.scene, this.camera);
+        this.paint(dt);
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();

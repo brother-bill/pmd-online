@@ -30,3 +30,18 @@ export function copyCanvasPicture(source: HTMLCanvasElement, maxPixels = 2_000_0
         return null;
     }
 }
+
+/**
+ * `render` a frame onto `canvas`, then copy it in the same task
+ * (`copyCanvasPicture` says why it must be): a 3D view's picture for a
+ * Decorate swap to hold (`ThreeStage.snapshot`, `Camp3dScene.snapshot`).
+ * Null when the render throws or the copy cannot be read.
+ */
+export function renderAndCopy(render: () => void, canvas: HTMLCanvasElement): HTMLCanvasElement | null {
+    try {
+        render();
+    } catch {
+        return null;
+    }
+    return copyCanvasPicture(canvas);
+}

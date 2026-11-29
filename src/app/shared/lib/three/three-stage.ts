@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { readGpuRenderer } from '../graphics/graphics-settings';
 import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
-import { copyCanvasPicture } from '../rendering/canvas-snapshot';
+import { renderAndCopy } from '../rendering/canvas-snapshot';
 
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
 const MAX_FRAME_SEC = 0.1;
@@ -213,13 +213,10 @@ export class ThreeStage<Q extends string = ThreeQuality> {
      */
     snapshot(): HTMLCanvasElement | null {
         if (this.disposed) return null;
-        try {
+        return renderAndCopy(() => {
             if (this.options.render) this.options.render(0);
             else this.renderer.render(this.scene, this.options.camera);
-        } catch {
-            return null;
-        }
-        return copyCanvasPicture(this.canvas);
+        }, this.canvas);
     }
 
     /** `webglGpuRenderer` of this stage's renderer. */
