@@ -82,18 +82,44 @@ export interface SiteCheckInput {
 
 /** The slice of jsdom this file uses (jsdom ships no types; `@types/jsdom` is not installed). */
 interface JsdomModule {
-    JSDOM: new (html?: string) => { window: { DOMParser: typeof DOMParser } };
+    JSDOM: new (html?: string) => { window: { DOMParser: typeof DOMParser; addEventListener: unknown } };
 }
 
 let parser: DOMParser | null = null;
 
-/** Parses HTML the way a browser does, scripts off. One jsdom window serves every page. */
+/**
+ * Parses HTML the way a browser does, scripts off. One jsdom window serves
+ * every page, so a page must not stay reachable from it once read: see
+ * `releaseHtml`.
+ *
+ * jsdom (27.4) gives every document a selector engine
+ * (`@asamuzakjp/dom-selector`) whose `Finder` adds focus, key and mouse
+ * listeners to the window and never removes them, and the engine keeps the
+ * results of its queries (`querySelectorAll('*')` is every element). So
+ * every page the window ever parsed stayed in memory, about a megabyte each,
+ * and the check ran out of Node's default heap at ~1,100 pages. This window
+ * only parses and never dispatches an event, so its `addEventListener` is a
+ * no-op and no listener ever holds a page.
+ */
 export function parseHtml(text: string): Document {
     if (!parser) {
         const { JSDOM } = createRequire(import.meta.url)('jsdom') as JsdomModule;
-        parser = new new JSDOM('').window.DOMParser();
+        const { window } = new JSDOM('');
+        window.addEventListener = () => undefined;
+        parser = new window.DOMParser();
     }
     return parser.parseFromString(text, 'text/html');
+}
+
+/**
+ * Lets a parsed page go once it is read; the document is empty after. jsdom
+ * files every element with an `id` or `name` under the parser's window
+ * (`window-properties.js`, the `window.<id>` lookup) for as long as the
+ * element is in its document, so a page merely dropped stays reachable.
+ * Detaching the root unfiles them.
+ */
+export function releaseHtml(doc: Document): void {
+    doc.documentElement?.remove();
 }
 
 const clean = (text: string | null | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -431,7 +457,10 @@ function isFile(file: string): boolean {
 
 /** The ids of an HTML file, for a fragment that points into it. */
 function idsOf(text: string): Set<string> {
-    return new Set([...parseHtml(text).querySelectorAll('[id]')].map(element => element.getAttribute('id')!));
+    const doc = parseHtml(text);
+    const ids = new Set([...doc.querySelectorAll('[id]')].map(element => element.getAttribute('id')!));
+    releaseHtml(doc);
+    return ids;
 }
 
 /** The whole check. Returns one message per broken rule; an empty list is a pass. */
@@ -464,8 +493,12 @@ export function checkSite(input: SiteCheckInput): string[] {
         }
     }
 
-    // Read every page once; a fragment into another page asks for its ids.
-    const docs = new Map<string, Document>();
+    // Two passes, one parsed page alive at a time (`releaseHtml`): first every
+    // page's ids (a fragment into another page asks for them), then each
+    // page's rules. Holding all ~1,100 Documents at once ran the generator out
+    // of Node's default heap once the species pages carried their learnsets,
+    // and `pnpm run build` gives its 4 GiB only to ng build.
+    const pageFiles = new Map<string, string>();
     const pageIds = new Map<string, Set<string>>();
     for (const path of paths) {
         const file = join(outDir, path, 'index.html');
@@ -473,9 +506,8 @@ export function checkSite(input: SiteCheckInput): string[] {
             problems.push(`${path}: no file at ${path}index.html`);
             continue;
         }
-        const doc = parseHtml(readFileSync(file, 'utf8'));
-        docs.set(path, doc);
-        pageIds.set(path, new Set([...doc.querySelectorAll('[id]')].map(element => element.getAttribute('id')!)));
+        pageFiles.set(path, file);
+        pageIds.set(path, idsOf(readFileSync(file, 'utf8')));
     }
     const fileIds = new Map<string, Set<string>>();
     const resolver: LinkResolver = {
@@ -502,7 +534,8 @@ export function checkSite(input: SiteCheckInput): string[] {
     };
 
     const texts: { path: string; title: string; description: string }[] = [];
-    for (const [path, doc] of docs) {
+    for (const [path, file] of pageFiles) {
+        const doc = parseHtml(readFileSync(file, 'utf8'));
         const pageUrl = origin + path;
         texts.push({
             path,
@@ -510,6 +543,7 @@ export function checkSite(input: SiteCheckInput): string[] {
             description: clean(doc.querySelector('meta[name="description"]')?.getAttribute('content')),
         });
         problems.push(...pageProblems(doc, { pageUrl, origin, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
+        releaseHtml(doc);
     }
     problems.push(...textProblems(texts));
     problems.push(...sitemapProblems(outDir, origin, paths, resolver));

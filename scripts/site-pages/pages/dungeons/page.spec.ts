@@ -20,8 +20,8 @@ test('one page per registry dungeon, plus the hub under the wiki contents', () =
     for (const page of rest) assert.equal(page.parent, DUNGEONS_PATH);
 });
 
-test('titles, descriptions and h1s are unique across the dungeon and Pokémon pages', () => {
-    const all = [...pages(), ...pokemonPages()];
+test('titles, descriptions and h1s are unique across the dungeon and Pokémon pages', async () => {
+    const all = [...pages(), ...(await pokemonPages())];
     for (const key of ['title', 'description', 'h1'] as const) {
         assert.equal(new Set(all.map(page => page[key])).size, all.length, key);
     }
@@ -63,7 +63,7 @@ test('the helpers: bands merge, slugs are clean, percents read', () => {
 });
 
 test('a dungeon page links its boss, every species found there and its neighbors', async () => {
-    const all = [...pages(), ...pokemonPages()];
+    const all = [...pages(), ...(await pokemonPages())];
     const site = createSiteContext(all, await spaLinkTargets());
     for (const dungeon of wikiData().dungeons) {
         const page = all.find(p => p.path === dungeon.path)!;

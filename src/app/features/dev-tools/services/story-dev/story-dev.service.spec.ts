@@ -1006,6 +1006,111 @@ describe('StoryDevService — a story quest, started or set', () => {
     });
 });
 
+/**
+ * R80: a station opened in a district waits for the map's arrival story.
+ * The walker is free from the map's first frame, while the arrival moment
+ * is still being asked; a station opened in that gap went under Spinda's
+ * café scene (A2-2a), which then started over it, or was cut off by a
+ * station that changes scene, and came back on the next arrival.
+ */
+describe('StoryDevService — a station waits for the arrival story (R80)', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    /**
+     * Entering the Guild Grounds: the walker free at once, the arrival asked
+     * for `askMs`, then handed `beat`; a scene runs for `sceneMs` when
+     * `scene` is set.
+     */
+    function intoGrounds(opts: { beat: string | null; scene: boolean; askMs: number; sceneMs?: number }) {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { scene, calls } = fixture;
+        const arrival = { settled: true, beat: null as string | null };
+        Object.assign(scene, { arrivalStoryForDebug: () => ({ ...arrival }) });
+        scene.transitionTo.mockImplementation(async (key: Scenes) => {
+            calls.push(`enter ${key}`);
+            scene.scene.key = key;
+            arrival.settled = false;
+            arrival.beat = null;
+            setTimeout(() => {
+                arrival.beat = opts.beat;
+                if (!opts.scene) {
+                    arrival.settled = true;
+                    return;
+                }
+                scene.cutsceneActive = true;
+                calls.push(`scene ${opts.beat}`);
+                setTimeout(() => {
+                    scene.cutsceneActive = false;
+                    arrival.settled = true;
+                    calls.push('scene over');
+                }, opts.sceneMs ?? 0);
+            }, opts.askMs);
+        });
+        return { ...fixture, arrival };
+    }
+
+    it('opens the station only once the café scene is over, however long it is read, and the banner names it', async () => {
+        const { service, scene, calls } = intoGrounds({ beat: 'act2.cafe-visitor', scene: true, askMs: 5 * POLL_MS, sceneMs: 90_000 });
+
+        const work = service.openStationIn(Scenes.DistrictNorth, 'casino');
+        await tick(30 * POLL_MS);
+        // Asked, then playing: nothing opened, and the strip says what it waits on.
+        expect(scene.openStation).not.toHaveBeenCalled();
+        expect(service.progress()?.label).toBe(
+            'Opening the casino station, after A2-2a A legendary customer: due on this save, it plays on arrival first',
+        );
+
+        // Read for longer than the travel's own bound (60s): still no refusal.
+        const result = await settle(work, 100_000);
+
+        expect(result).toBeNull();
+        expect(calls.slice(calls.indexOf(`enter ${Scenes.DistrictNorth}`))).toEqual([
+            `enter ${Scenes.DistrictNorth}`,
+            'scene act2.cafe-visitor',
+            'scene over',
+            'station casino',
+        ]);
+        expect(service.arrival()).toEqual({
+            canFire: true,
+            text: 'A2-2a A legendary customer (act2.cafe-visitor) is due on this save, so it played on arrival before the casino station opened. Mark it played on the Flags tab to skip it.',
+        });
+    });
+
+    it('waits for the arrival to be answered even when it plays nothing, and says nothing about it', async () => {
+        const { service, scene, calls } = intoGrounds({ beat: 'square.yard', scene: false, askMs: 8 * POLL_MS });
+
+        const work = service.openStationIn(Scenes.DistrictNorth, 'casino');
+        await tick(4 * POLL_MS);
+        expect(scene.openStation).not.toHaveBeenCalled();
+
+        expect(await settle(work)).toBeNull();
+        expect(calls).toContain('station casino');
+        expect(service.arrival()).toBeNull();
+    });
+
+    it('an arrival that never settles, with no scene playing, is the travel refusal and opens nothing', async () => {
+        const { service, scene, arrival } = intoGrounds({ beat: null, scene: false, askMs: 1_000_000 });
+
+        const result = await settle(service.openStationIn(Scenes.DistrictNorth, 'casino'), 70_000);
+
+        expect(arrival.settled).toBe(false);
+        expect(result).toBe('travel');
+        expect(scene.openStation).not.toHaveBeenCalled();
+    });
+});
+
 describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55)', () => {
     let dispose: () => void = () => undefined;
     afterEach(() => dispose());

@@ -7,21 +7,23 @@ import { recruitBase, wildRecruitChance } from '../../../../src/app/features/dun
 import { getPMDSpecies } from '../../../../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
 import { siteSpecies } from '../../../generate-site-portraits.ts';
 import { buildSite } from '../../core/build.ts';
-import { parseHtml } from '../../core/check.ts';
+import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { APP_ROOT, spaLinkTargets } from '../../core/site.ts';
 import { fixtureBuild } from '../../core/spec-fixtures.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
+import { pages as movePages } from '../moves/page.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
 import { pages, portraitAlt } from './page.ts';
 
 const dirs: string[] = [];
 after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
-const all = () => [...dungeonPages(), ...pages()];
+const pokemon = await pages();
+const all = () => [...dungeonPages(), ...pokemon, ...movePages()];
 
 test('one page per shown species (spawn tables, bosses, partners), plus the hub', () => {
-    const [hub, ...rest] = pages();
+    const [hub, ...rest] = pokemon;
     assert.equal(hub.path, POKEMON_PATH);
     assert.equal(hub.parent, '/wiki/contents/');
     assert.ok(hub.hub && hub.nav);
@@ -89,12 +91,13 @@ test('a species page shows its portrait (never 0000), floors, base rate and boss
         for (const href of hrefs) assert.ok(site.has(href), `${species.path} links ${href}`);
         for (const { dungeon } of species.foundIn) assert.ok(hrefs.has(dungeon.path), `${species.name} in ${dungeon.def.id}`);
         for (const { dungeon } of species.bossOf) assert.ok(hrefs.has(dungeon.path), `${species.name} boss of ${dungeon.def.id}`);
+        releaseHtml(doc);
     }
 });
 
 test('a species with no portrait row says so in words', async () => {
     const species = wikiData().species[0];
-    const page = pages().find(p => p.path === species.path)!;
+    const page = pokemon.find(p => p.path === species.path)!;
     assert.equal(portraitAlt(species), `${species.name} portrait`);
     const site = createSiteContext(all(), await spaLinkTargets());
     const original = species.portrait;
