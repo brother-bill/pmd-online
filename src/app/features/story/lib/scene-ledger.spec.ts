@@ -122,17 +122,22 @@ describe('scene ledger replay', () => {
             ctx(),
         );
         expect(lines).toEqual([
-            { text: 'k.hero', speaker: { dexNo: 25, name: 'Pikachu', emotion: 'Happy' } },
-            { text: 'k.partner', speaker: { dexNo: 133, name: 'Eevee', emotion: 'Normal' } },
+            { text: 'k.hero', speaker: { dexNo: 25, name: 'Pikachu', emotion: 'Happy', species: 'Pikachu', who: 'hero' } },
+            { text: 'k.partner', speaker: { dexNo: 133, name: 'Eevee', emotion: 'Normal', species: 'Eevee', who: 'partner' } },
             { text: 'k.narrator' },
-            { text: 'k.keeper', speaker: { dexNo: 145, name: 'Zapdos!', emotion: 'Angry' } },
-            { text: 'k.named', speaker: { dexNo: 358, name: 'Chime', emotion: 'Normal' } },
+            { text: 'k.keeper', speaker: { dexNo: 145, name: 'Zapdos!', emotion: 'Angry', species: 'Zapdos' } },
+            { text: 'k.named', speaker: { dexNo: 358, name: 'Chime', emotion: 'Normal', species: 'Chimecho' } },
         ]);
     });
 
     it('speaks a voice with no single face with the "?" portrait and its translated name', () => {
         const [said] = ledgerReplayLines([line('k.all', { voice: 'story.speaker.everyone' })], ctx());
         expect(said).toEqual({ text: 'k.all', speaker: { name: 'story.speaker.everyone' } });
+    });
+
+    it('draws a cast member in its fixed coat: the purple TM Kecleon replays purple (R36)', () => {
+        const [said] = ledgerReplayLines([line('k.tm', { species: 'Kecleon', dexNo: 352, variant: { variantId: '0001' } })], ctx());
+        expect(said.speaker).toEqual({ dexNo: 352, name: 'Kecleon!', emotion: 'Normal', species: 'Kecleon', variant: { variantId: '0001' } });
     });
 
     it('passes a line its params', () => {
@@ -167,7 +172,7 @@ describe('scene ledger replay', () => {
             `${LEDGER_CHOICE_KEYS.chosen}|option=k.ask-opt.refuse,others=k.ask-opt.take`,
             'k.refused',
         ]);
-        expect(lines[0].speaker).toEqual({ dexNo: 399, name: 'Bidoof!', emotion: 'Normal' });
+        expect(lines[0].speaker).toEqual({ dexNo: 399, name: 'Bidoof!', emotion: 'Normal', species: 'Bidoof' });
         // Never a live choice: the box would ask, and record, again.
         expect(lines.every(l => l.choice === undefined)).toBe(true);
     });

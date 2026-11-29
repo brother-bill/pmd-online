@@ -7,6 +7,7 @@ import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';
 import type { PmdRestaurantRecord } from '../../../features/restaurant/lib/economy/restaurant-records';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
+import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 
 /**
  * Every field the `PmdTownRecords` type can carry must be declared in the
@@ -40,6 +41,7 @@ const everyField: Required<PmdTownRecords> = {
     restaurant: {} as PmdRestaurantRecord,
     wardrobe: {} as PmdWardrobeRecord,
     crafting: {} as PmdCraftingRecord,
+    playtime: {} as PmdPlaytimeRecord,
     shopRefreshes: { dateUtc: '2026-09-22', counts: { items: 1 } },
     shopSales: { dateUtc: '2026-09-27', sold: { items: { '0': { 'oran-berry': 1 } } } },
     pendingRegistrations: [],
@@ -59,8 +61,9 @@ describe('pmdTownRecordsSchema', () => {
         expect(missing).toEqual([]);
     });
 
-    it('is at version 8, the bump that added pendingAcquisitions (v7 crafting, v6 shopSales, v5 wardrobe, v4 restaurant, v3 shopRefreshes)', () => {
-        expect(pmdTownRecordsSchema.version).toBe(8);
+    it('is at version 9, the bump that added playtime (v8 pendingAcquisitions, v7 crafting, v6 shopSales, v5 wardrobe, v4 restaurant, v3 shopRefreshes)', () => {
+        expect(pmdTownRecordsSchema.version).toBe(9);
+        expect(pmdTownRecordsSchema.properties.playtime).toEqual({ type: 'object' });
         expect(pmdTownRecordsSchema.properties.pendingAcquisitions).toEqual({
             type: 'array',
             items: { type: 'object' },

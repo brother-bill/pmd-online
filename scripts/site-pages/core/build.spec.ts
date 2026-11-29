@@ -1,0 +1,138 @@
+import { strict as assert } from 'node:assert';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { after, test } from 'node:test';
+import { buildSite, loadPages, main, resolveOutDir, STYLESHEET_SOURCE, stylesheetPath } from './build.ts';
+import { APP_ROOT } from './site.ts';
+import { readSitemapLocs } from './sitemap.ts';
+import { FIXTURE_INDEX, fixtureBuild } from './spec-fixtures.ts';
+
+const dirs: string[] = [];
+after(() => dirs.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+/** A fixture build carrying what the real pages link from public/ (the credits' attribution records). */
+const build = (options?: { ngsw?: boolean }) => {
+    const dir = fixtureBuild(options);
+    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(dir, 'asset-attribution'), { recursive: true });
+    dirs.push(dir);
+    return dir;
+};
+const tmp = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'site-pages-mod-'));
+    dirs.push(dir);
+    return dir;
+};
+
+const htmlModule = pathToFileURL(join(import.meta.dirname, 'html.ts')).href;
+
+/** A pages/ folder with one module per entry, each emitting the given paths. */
+function pagesDir(modules: Record<string, string[]>): string {
+    const dir = tmp();
+    for (const [name, paths] of Object.entries(modules)) {
+        mkdirSync(join(dir, name));
+        const pages = paths.map(
+            (path, i) => `{ path: ${JSON.stringify(path)}, title: 'Module ${name} page ${i} title', description: 'Module ${name}, page ${i}: a description long enough for the rule, with words.', h1: 'H', body: html\`<p>x</p>\` }`,
+        );
+        writeFileSync(join(dir, name, 'page.ts'), `import { html } from '${htmlModule}';\nexport function pages() { return [${pages.join(', ')}]; }\n`);
+    }
+    return dir;
+}
+
+const sink = () => {
+    let text = '';
+    return { stream: new Writable({ write: (chunk, _e, done) => ((text += chunk), done()) }), text: () => text };
+};
+
+test('the real pages build into a fixture build and pass the check, leaving the app untouched', async () => {
+    const outDir = build();
+    const ngswBefore = readFileSync(join(outDir, 'ngsw.json'), 'utf8');
+    const result = await buildSite({ outDir, sitemapSeed: null });
+    assert.deepEqual(result.problems, []);
+    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), FIXTURE_INDEX, 'index.html is byte for byte what ng build wrote');
+    assert.equal(readFileSync(join(outDir, 'ngsw.json'), 'utf8'), ngswBefore);
+    assert.ok(result.written.includes('/wiki/contents/index.html'));
+    assert.ok(result.written.includes('/sitemap.xml'));
+    assert.ok(result.written.includes(result.stylesheet));
+    assert.equal(readFileSync(join(outDir, result.stylesheet), 'utf8'), readFileSync(STYLESHEET_SOURCE, 'utf8'));
+    assert.ok(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8').includes(`href="${result.stylesheet}"`));
+});
+
+test("the stylesheet's name carries its hash, and a stale one is removed", async () => {
+    assert.match(stylesheetPath('a{}'), /^\/static\/site\.[0-9a-f]{12}\.css$/);
+    assert.notEqual(stylesheetPath('a{}'), stylesheetPath('b{}'));
+    const outDir = build();
+    mkdirSync(join(outDir, 'static'));
+    writeFileSync(join(outDir, 'static/site.000000000000.css'), 'old');
+    writeFileSync(join(outDir, 'static/keep.txt'), 'not ours');
+    const result = await buildSite({ outDir, sitemapSeed: null });
+    assert.ok(!existsSync(join(outDir, 'static/site.000000000000.css')));
+    assert.ok(existsSync(join(outDir, 'static/keep.txt')));
+    assert.ok(existsSync(join(outDir, result.stylesheet)));
+});
+
+test('the sitemap keeps every URL of the hand-written seed', async () => {
+    const outDir = build();
+    const seed = join(tmp(), 'sitemap.xml');
+    writeFileSync(seed, '<urlset><url><loc>https://pmd-online.com/</loc></url><url><loc>https://pmd-online.com/status.html</loc></url></urlset>');
+    const result = await buildSite({ outDir, sitemapSeed: seed });
+    assert.deepEqual(result.problems, []);
+    const locs = readSitemapLocs(readFileSync(join(outDir, 'sitemap.xml'), 'utf8'));
+    // The seed first, then every page the real modules emit (more as page tickets land).
+    assert.deepEqual(locs.slice(0, 2), ['https://pmd-online.com/', 'https://pmd-online.com/status.html']);
+    assert.ok(locs.includes('https://pmd-online.com/wiki/contents/'));
+    assert.deepEqual(locs, result.sitemapUrls);
+});
+
+test('modules are found by reading the folder, in name order', async () => {
+    const dir = pagesDir({ b: ['/wiki/b/'], a: ['/wiki/a/', '/wiki/a/two/'] });
+    const emitted = await loadPages(dir);
+    assert.deepEqual(emitted.map(e => [e.source, e.page.path]), [
+        ['pages/a/page.ts', '/wiki/a/'],
+        ['pages/a/page.ts', '/wiki/a/two/'],
+        ['pages/b/page.ts', '/wiki/b/'],
+    ]);
+});
+
+test('two modules emitting one path fail the build', async () => {
+    const outDir = build();
+    const result = await buildSite({ outDir, pagesDir: pagesDir({ one: ['/wiki/same/'], two: ['/wiki/same/'] }), sitemapSeed: null, spaTargets: { '/': [] } });
+    assert.ok(result.problems.some(p => p.includes('/wiki/same/: emitted 2 times (pages/one/page.ts, pages/two/page.ts)')), result.problems.join('\n'));
+});
+
+test("a page at / is refused before it is written, so the app's index.html survives", async () => {
+    const outDir = build();
+    const result = await buildSite({ outDir, pagesDir: pagesDir({ root: ['/'] }), sitemapSeed: null, spaTargets: { '/': [] } });
+    assert.equal(readFileSync(join(outDir, 'index.html'), 'utf8'), FIXTURE_INDEX);
+    assert.ok(!result.written.includes('/index.html'));
+    assert.ok(result.problems.some(p => p.includes('path "/" is not of the form')), result.problems.join('\n'));
+});
+
+test('a folder without page.ts, or a module without pages(), is an error', async () => {
+    const empty = tmp();
+    mkdirSync(join(empty, 'nothing'));
+    await assert.rejects(loadPages(empty), /pages\/nothing\/page.ts is missing/);
+    const wrong = tmp();
+    mkdirSync(join(wrong, 'wrong'));
+    writeFileSync(join(wrong, 'wrong', 'page.ts'), 'export const page = 1;\n');
+    await assert.rejects(loadPages(wrong), /does not export pages\(\)/);
+});
+
+test('--dist takes the build output path or its served root', () => {
+    const outer = tmp();
+    mkdirSync(join(outer, 'browser'));
+    assert.equal(resolveOutDir(outer), join(outer, 'browser'));
+    assert.equal(resolveOutDir(join(outer, 'browser')), join(outer, 'browser'));
+});
+
+test('main: 0 and a summary on a pass, 1 with no build, 2 on a bad argument', async () => {
+    const out = sink();
+    const err = sink();
+    const outDir = build();
+    assert.equal(await main(['--dist', outDir], { out: out.stream, err: err.stream }), 0, err.text());
+    assert.match(out.text(), /\[site-pages\] .*: \d+ page\(s\), \/static\/site\.[0-9a-f]+\.css, sitemap.xml \(\d+ URLs\); check OK/);
+    assert.equal(await main(['--dist', tmp()], { out: out.stream, err: err.stream }), 1);
+    assert.match(err.text(), /no build at .* run ng build first/);
+    assert.equal(await main(['--nope'], { out: out.stream, err: err.stream }), 2);
+});

@@ -80,7 +80,7 @@ describe('playBossIntro with a swapped leader', () => {
 
         const heroLines = said.filter(l => l.text.startsWith('story.guardian.intro.3'));
         expect(heroLines).toHaveLength(1);
-        expect(heroLines[0].speaker).toEqual({ dexNo: 447, name: 'Riolu', emotion: 'Normal' });
+        expect(heroLines[0].speaker).toEqual({ dexNo: 447, name: 'Riolu', emotion: 'Normal', species: 'Riolu', who: 'hero' });
         // No line anywhere wears the quiz starter's face, and the params
         // interpolate the party's names.
         expect(said.some(l => l.speaker?.dexNo === ORIGINAL.hero.dexNo)).toBe(false);

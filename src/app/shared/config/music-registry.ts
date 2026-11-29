@@ -84,6 +84,21 @@ export const NORTH_BGM = 'explorers_of_sky/1-8-wigglytuff-s-guild';
 export const SOUTH_BGM = 'explorers_of_sky/1-102-pelipper-island';
 
 /**
+ * A place's music while its ambient bed is up (`ambience-registry.ts`,
+ * owner 2026-11-28: "#5114 ticket ambient sound can use our new music
+ * data"). Each is a track the owner's listening pass named as ambience
+ * (`ambienceTracks` in `music-catalog.ts`), and it REPLACES the place's
+ * own track while the bed is claimed, with the generated noise loop under
+ * it.
+ */
+export const AMBIENCE_BGM = {
+    /** The Landing once A2-0a has let the sea be heard: "water splashing on coast and wind ambience". */
+    landingSea: 'rescue_team_dx/1-69-friend-area-southern-island',
+    /** Whiscash Pond while it is up: "trickling river water ambience". */
+    pondLake: 'rescue_team_dx/1-75-friend-area-healing-forest',
+} as const;
+
+/**
  * The Stadium's club floor (doc 26 §10.4).
  *
  * The same track the rhythm chart is cut from, looping as room ambience: the

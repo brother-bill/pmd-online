@@ -43,10 +43,12 @@ import type {
 } from '../../../dungeon/scenes/keeper-scene';
 import { isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
+import type { PortraitCoat } from '../../../../shared/lib/portraits/portrait-face';
 import type { LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import {
     ACT1_KEEPER_SCENES,
     ENTEI_FIRST,
+    MEW_AHEAD,
     MEW_FIGHT_OUTRO,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
@@ -62,6 +64,13 @@ import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
+import {
+    GROUNDS_TOUR_STOPS,
+    GUILD_TOUR_CHOICE,
+    SQUARE_TOUR_STOPS,
+    groundsStopLine,
+    type GroundsTourPlace,
+} from '../../scenes/district/guild-tour-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import {
     AZELF_FIRST,
@@ -188,6 +197,8 @@ export interface ScriptCast {
     dexNo: number;
     /** A proper name ('Nib'); the species' display name otherwise. */
     name?: string;
+    /** A fixed coat (the purple TM Kecleon's '0001'), as the scene's portrait wears it. */
+    variant?: PortraitCoat;
 }
 
 /** One box of dialog, or (`bubble`) a line said in an overhead speech bubble instead. */
@@ -317,6 +328,22 @@ const choice = (
     ...(speaker ? { speaker } : {}),
     options: Object.entries(options).map(([id, replies]) => ({ id, key: optionLabelKey(promptKey, id), replies })),
 });
+
+/** The square's tour stops (station keys), as the Script tab names them. */
+const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
+    shop: 'Kecleon shop',
+    bank: "Persian's bank",
+    board: 'job board',
+    gate: 'dungeon gate',
+};
+
+/** The Guild Grounds' tour stops, as the Script tab names them. */
+const GROUNDS_TOUR_PLACE_NAMES: Readonly<Record<GroundsTourPlace, string>> = {
+    cafe: "Spinda's Café",
+    dojo: "Marowak's dojo",
+    colosseum: 'Colosseum',
+    yard: 'Play Yard',
+};
 
 /** 'lightning-field' → 'Lightning Field'. */
 function dungeonName(id: string): string {
@@ -777,7 +804,6 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.home.arrival.2'),
                 partner('story.home.arrival.3'),
                 hero('story.home.arrival.4'),
-                partner('story.home.arrival.5'),
             ],
         },
         {
@@ -825,9 +851,38 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: 'The guild hall, from the guild desk in the square (guild-induction-cutscene.ts).',
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
             beatId: 'act1.guild-induction',
             entries: [
+                stage('At his desk in the square, Ampharos offers to show the team around on the way to the guild.'),
+                choice(GUILD_TOUR_CHOICE.id, GUILD_TOUR_CHOICE.prompt, {
+                    tour: [
+                        as('Ampharos')('story.act1.guild.tour.square.intro'),
+                        ...SQUARE_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${SQUARE_TOUR_STOP_NAMES[stop.station] ?? stop.station}.`),
+                            as('Ampharos')(stop.line),
+                        ]),
+                        stage('The camera goes to the north road.'),
+                        as('Ampharos')('story.act1.guild.tour.square.north'),
+                        partner('story.act1.guild.tour.square.partner'),
+                        stage('The square fades; the Guild Grounds come up at the south gate.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.intro'),
+                        ...GROUNDS_TOUR_STOPS.flatMap(stop => [
+                            stage(`The camera pans to the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]}.`),
+                            when(
+                                `the ${GROUNDS_TOUR_PLACE_NAMES[stop.place]} is open`,
+                                [as('Ampharos')(groundsStopLine(stop.place, true))],
+                                [as('Ampharos')(groundsStopLine(stop.place, false))],
+                            ),
+                        ]),
+                        stage('The camera goes to the tree-hut door.'),
+                        as('Ampharos')('story.act1.guild.tour.grounds.hall'),
+                        partner('story.act1.guild.tour.grounds.partner'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
+                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                }, 'Ampharos'),
+                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
@@ -1051,7 +1106,12 @@ const ACT1_KEEPERS: ScriptSection = {
             where: 'The square at evening, the first entry after Mt. Blaze falls (vignette-bell-cutscene.ts).',
             beatId: 'act1.vignette-bell',
             entries: [
-                stage('The Partner sits with an old bell.'),
+                stage('The hero and the Partner sit on the hill over town at dusk.'),
+                partner('story.act1.bell.intro.1'),
+                partner('story.act1.bell.intro.2'),
+                stage('The Partner turns to the hero.'),
+                partner('story.act1.bell.intro.3'),
+                stage('An old bell comes out.'),
                 partner('story.act1.bell.1'),
                 partner('story.act1.bell.2'),
                 partner('story.act1.bell.3'),
@@ -1080,13 +1140,16 @@ const ACT1_KEEPERS: ScriptSection = {
         {
             id: 'wrongness-cancelled',
             title: 'The board cancels the job',
-            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner (the board closes first).',
             beatId: 'act1.wrongness-1',
             entries: [
                 choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
                     'story.act1.wrongness1.talk': [
                         partner('story.act1.wrongness1.partner.1'),
+                        hero('story.act1.wrongness1.hero.1'),
                         partner('story.act1.wrongness1.partner.2'),
+                        partner('story.act1.wrongness1.partner.3'),
+                        partner('story.act1.wrongness1.partner.4'),
                     ],
                 }),
             ],
@@ -1102,6 +1165,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.intro.2'),
                 hero('story.act1.mewtwo.intro.3'),
                 as('Mewtwo')('story.act1.mewtwo.intro.4'),
+                as('Mewtwo')('story.act1.mewtwo.intro.5'),
                 as('Mewtwo')('story.act1.mewtwo.hook.1'),
                 stage('Silence, held one breath too long. The fight music starts.'),
                 as('Mewtwo')('story.act1.mewtwo.challenge.1'),
@@ -1110,6 +1174,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Mewtwo')('story.act1.mewtwo.outro.2'),
                 as('Mewtwo')('story.act1.mewtwo.outro.3'),
                 as('Mewtwo')('story.act1.mewtwo.outro.4'),
+                as('Mewtwo')('story.act1.mewtwo.outro.5'),
                 narrator('story.act1.mewtwo.reward.1'),
                 stage('Mewtwo is gone.'),
                 partner('story.act1.mewtwo.after.1'),
@@ -1131,7 +1196,12 @@ const ACT1_KEEPERS: ScriptSection = {
                         'story.act1.mew.offer.quiz': [
                             stage('Three of these questions, drawn by the run seed. One wrong answer ends the quiz.'),
                             ...mewQuiz(),
-                            when('if all three were right', [as('Mew')('story.act1.mew.pass'), narrator('story.act1.mew.gift'), stage('No fight: the floor is passed.')]),
+                            when('if all three were right', [
+                                as('Mew')('story.act1.mew.pass'),
+                                narrator('story.act1.mew.gift'),
+                                ...MEW_AHEAD.map(line => as('Mew')(line.key)),
+                                stage('No fight: the floor is passed.'),
+                            ]),
                         ],
                         'story.act1.mew.offer.fight': [stage('The fight (Mew fight path below).')],
                     },
@@ -1187,6 +1257,10 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Lugia')('story.act1.lugia.aftermath.4'),
                 as('Lugia')('story.act1.lugia.aftermath.5'),
                 stage('The graypatch heals: color floods back into the sea.'),
+                as('Lugia')('story.act1.lugia.healed.1'),
+                as('Lugia')('story.act1.lugia.healed.2'),
+                as('Lugia')('story.act1.lugia.healed.3'),
+                as('Lugia')('story.act1.lugia.healed.4'),
                 partner('story.act1.lugia.aftermath.6'),
                 narrator('story.act1.lugia.reward.1'),
             ],
@@ -1342,7 +1416,16 @@ function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneC
             speaker: member ? (member.name ?? member.species) : line.who,
             key: line.key,
             ...(line.emotion ? { emotion: line.emotion } : {}),
-            ...(member ? { cast: { species: member.species, dexNo: member.dexNo, ...(member.name ? { name: member.name } : {}) } } : {}),
+            ...(member
+                ? {
+                      cast: {
+                          species: member.species,
+                          dexNo: member.dexNo,
+                          ...(member.name ? { name: member.name } : {}),
+                          ...(member.variant ? { variant: member.variant } : {}),
+                      },
+                  }
+                : {}),
         };
     });
 }
@@ -1450,16 +1533,21 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-saltlight',
             title: 'Saltlight',
-            where: 'The Landing, the visit after the sea sound; told over the Saltlight dusk painting (A2-1a; act2-landing-cutscenes.ts).',
+            where: "The Landing, the visit after the sea sound (A2-1a). The Landing hands it to Saltlight's own map, which tells it at dusk and sends the player back to where they stood (saltlight-region-cutscenes.ts). Told on the Landing over the Saltlight dusk painting only when Saltlight's painting will not load (act2-landing-cutscenes.ts).",
             beatId: 'act2.saltlight',
             entries: [
-                stage('The screen goes black.'),
+                stage("The Landing fades out; Saltlight at dusk. The pair walk along the beach from the path, past Corsola's stall and the Wingulls, to the water's edge facing the lighthouse. Lanturn is in the water by the islet."),
                 ...table(L_SALT.open, ACT2_LANDING_CAST),
-                stage('A gold light comes up in the dark: the lamp, lit.'),
-                ...table(L_SALT.lit, ACT2_LANDING_CAST),
-                stage('The light gutters and goes out.'),
+                stage('The lamp comes up on the tower.'),
+                ...table(L_SALT.lit.slice(0, 1), ACT2_LANDING_CAST),
+                stage('The camera takes in Corsola and the Wingulls; a Wingull cheers (!).'),
+                ...table(L_SALT.lit.slice(1), ACT2_LANDING_CAST),
+                stage('Back to the lighthouse: the lamp gutters and goes out. Lanturn turns to the pair.'),
                 ...table(L_SALT.out, ACT2_LANDING_CAST),
-                ...table(L_SALT.hook, ACT2_LANDING_CAST),
+                ...table(L_SALT.hook.slice(0, 2), ACT2_LANDING_CAST),
+                stage("The Partner turns back toward Corsola's stall."),
+                ...table(L_SALT.hook.slice(2), ACT2_LANDING_CAST),
+                stage('The Partner: !. The screen fades, and the player is back on the Landing.'),
             ],
         },
         { id: 'act2-ho-oh', title: 'Ho-Oh on the burned tower', where: 'Mt. Faraway boss floor, when Act 2 hands it its beat (A2-1b, key scene).', beatId: 'act2.ho-oh', dungeonId: 'mt-faraway', entries: keeperSceneEntries(HO_OH_FIRST, 'Ho-Oh') },
@@ -1735,21 +1823,23 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-ampharos',
             title: 'Epilogue: Ampharos goes to Saltlight',
-            where: 'The Landing, on arrival after the act card, told over the Saltlight dusk painting (A2-5e, the epilogue campaign; act2-saltlight-epilogue.ts). Never pushed, the square nudges.',
+            where: "The Landing, on arrival after the act card (A2-5e, the epilogue campaign). Never pushed, the square nudges. The Landing hands it to Saltlight's own map, which tells it at dusk and sends the player back to where they stood (saltlight-region-cutscenes.ts). Told on the Landing over the Saltlight dusk painting only when Saltlight's painting will not load (act2-saltlight-epilogue.ts).",
             beatId: SALTLIGHT_EPILOGUE_BEAT,
             entries: [
-                stage('Black. Saltlight at dusk, up the coast. Ampharos walks up the cliff path to the lighthouse.'),
+                stage('The Landing fades out; Saltlight at dusk. The pair watch from the beach. Ampharos walks along it from the path, past them, to the water\'s edge across from Lanturn.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.open, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('Lanturn turns to him: !'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.meet, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The lamp comes up on the glass, brighter than before: a halo, and a beam turning over the sea.'),
+                stage("A spark off Ampharos's tail, and the lamp comes up on the tower, brighter than before."),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.lit, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The second bell. The light dips, where it always went out, and holds.'),
+                stage('The second bell rings. The light dips, where it always went out, and holds.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.bell, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.thanks, ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('Ampharos walks home down the path; the lamp burns on.'),
+                stage('Ampharos walks home along the beach the way he came; the lamp burns on.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(0, 1), ACT2_SALTLIGHT_EPILOGUE_CAST),
-                stage('The painting lifts on the Landing, the lamp still lit on it.'),
+                stage('The pair look up the coast at the lamp.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(1), ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The screen fades, and the player is back on the Landing.'),
             ],
         },
     ],
@@ -2180,9 +2270,23 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-harrowfield',
             title: 'Harrowfield',
-            where: 'The square, the entry after Two seats, told over the Harrowfield painting (A4-1a, trimmable). The beat is the shrine carrot.',
+            where: "The square, the entry after Two seats (A4-1a, trimmable). The beat is the shrine carrot. The square hands it to Harrowfield's own map, which tells it by day and sends the player back to where they stood (harrowfield-region-cutscene.ts). Told on the square over the Harrowfield painting only when the village's painting will not load (act4-square-cutscenes.ts).",
             beatId: 'act4.harrowfield',
-            entries: [stage('Black.'), ...t4(A4.harrowfield.open), ...t4(A4.harrowfield.carrot), ...t4(A4.harrowfield.village), stage('The black lifts.')],
+            entries: [
+                stage('The square fades out; Harrowfield by day. The pair walk in by the west road and down the side path to the old stone: Miltank below it, Skwovet by the hay.'),
+                ...t4(A4.harrowfield.open),
+                stage('Miltank turns to the pair.'),
+                ...t4(A4.harrowfield.carrot.slice(0, -1)),
+                stage('A sparkle off the stone, then over the Partner: the carrot goes in the bag.'),
+                ...t4(A4.harrowfield.carrot.slice(-1)),
+                stage('Skwovet turns to the pair.'),
+                ...t4(A4.harrowfield.village.slice(0, 2)),
+                stage('The camera takes in Applin by the fence; the pair turn to it.'),
+                ...t4(A4.harrowfield.village.slice(2, -2)),
+                stage('Applin: …'),
+                ...t4(A4.harrowfield.village.slice(-2)),
+                stage('The screen fades, and the player is back in the square.'),
+            ],
         },
         {
             id: 'act4-calyrex',

@@ -6,7 +6,8 @@ import '../../../story/lib/campaigns';
 import { storyCampaigns } from '../../../story/lib/campaign-registry';
 import { isBeatBuilt } from '../../../story/lib/campaign';
 import { ledgerTitleKey } from '../../../story/lib/scene-ledger';
-import type { LedgerEntry } from '../../../story/lib/scene-ledger';
+import type { LedgerCast, LedgerEntry, LedgerSpeaker } from '../../../story/lib/scene-ledger';
+import { TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 import { isScriptChoice, isScriptConditional, isScriptLine, STORY_SCRIPT } from './story-script-catalog';
 import type { ScriptEntry, ScriptSection } from './story-script-catalog';
 import { ledgerSpeaker, sceneLedgerScripts } from './scene-ledger-scripts';
@@ -130,6 +131,20 @@ describe('scene ledger scripts', () => {
         const names = (scripts.get('epilogue.names') ?? []).filter(entry => entry.kind === 'line');
         expect(names.some(entry => typeof entry.who === 'object' && 'voice' in entry.who && entry.who.voice === 'story.speaker.everyone')).toBe(true);
         expect(ledgerSpeaker('Everyone', undefined, 'story.speaker.everyone')).toEqual({ voice: 'story.speaker.everyone' });
+    });
+
+    it('keeps a cast member\'s fixed coat: the purple TM Kecleon replays in his own portrait (R36)', () => {
+        const whos = (entries: readonly LedgerEntry[]): LedgerSpeaker[] =>
+            entries.flatMap(entry => {
+                if (entry.kind === 'line') return [entry.who];
+                if (entry.kind === 'branch') return [...whos(entry.then), ...whos(entry.otherwise ?? [])];
+                return [entry.who, ...entry.options.flatMap(option => whos(option.replies))];
+            });
+        const kecleons = [...scripts.values()]
+            .flatMap(whos)
+            .filter((who): who is LedgerCast => typeof who === 'object' && 'species' in who && who.species === 'Kecleon');
+        expect(kecleons.some(who => who.variant?.variantId === TM_KECLEON_COAT.variantId)).toBe(true);
+        expect(kecleons.some(who => who.variant === undefined)).toBe(true);
     });
 
     it('names a proper-named speaker by its name, with its species portrait', () => {

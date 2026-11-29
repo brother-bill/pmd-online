@@ -69,7 +69,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act1.guild-induction': {
         chapter: 'A1-4',
         title: "The Lampkeepers' Guild induction",
-        scene: 'The guild desk in the square (pushed on the next square entry if you never walk up).',
+        scene:
+            "The guild desk in the square, then a town tour (R84): Ampharos asks Tour or Skip, the tour pans the square's stalls and the Guild Grounds' places, and the induction plays in the guild hall, which records the beat (Skip goes straight to the hall; a tour left halfway records nothing). Pushed on the next square entry if you never walk up.",
     },
     'act1.first-graypatch': {
         chapter: 'A1-5',
@@ -155,7 +156,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.saltlight': {
         chapter: 'A2-1a',
         title: 'Saltlight',
-        scene: 'Landing arrival, the visit after the sea sound, told over the Saltlight dusk painting (found there, never pushed).',
+        scene: "Landing arrival, the visit after the sea sound (found there, never pushed): handed to Saltlight's own map, which tells it and sends the player back. Over the Saltlight dusk painting only when Saltlight's painting will not load.",
     },
     'act2.ho-oh': {
         chapter: 'A2-1b',
@@ -275,7 +276,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.epilogue.saltlight': {
         chapter: 'A2-5e',
         title: 'Ampharos goes to Saltlight',
-        scene: 'Landing arrival after the act card, told over the Saltlight dusk painting.',
+        scene: "Landing arrival after the act card: handed to Saltlight's own map, which tells it and sends the player back. Over the Saltlight dusk painting only when Saltlight's painting will not load.",
     },
     'act3.square-skips': {
         chapter: 'A3-0a',
@@ -454,7 +455,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.harrowfield': {
         chapter: 'A4-1a',
         title: 'Harrowfield',
-        scene: 'Square entry after Two seats, over the Harrowfield painting; the shrine carrot is this beat.',
+        scene: "Square entry after Two seats: handed to Harrowfield's own map, which tells it and sends the player back (over the Harrowfield painting only when the village's painting will not load); the shrine carrot is this beat.",
     },
     'act4.calyrex': {
         chapter: 'A4-1b',

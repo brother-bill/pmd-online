@@ -736,6 +736,14 @@ describe('Act 2 whole, on the dev story slot with the offline clock (doc 68 §2,
         await notDue('act2.rayquaza');
         await play(HUB, 'act2.clash');
         expect(await director.squareWeather()).toBeNull();
+        // Dev tools pin a day over the story's own, until they let go.
+        director.pinSquareWeather('rain');
+        expect(await director.squareWeather()).toBe('rain');
+        director.pinSquareWeather('sun');
+        expect(await director.squareWeather()).toBe('sun');
+        expect(director.squareWeatherPin()).toBe('sun');
+        director.pinSquareWeather(undefined);
+        expect(await director.squareWeather()).toBeNull();
         await play(boss('sky-tower'), 'act2.rayquaza');
 
         // Movement 5 waits on the Week (Movement 4).

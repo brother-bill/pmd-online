@@ -28,6 +28,7 @@
 import type { StoryCampaign } from './campaign';
 import type { StoryScript } from './story-script';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
 // ─── the scripts ───
 
@@ -37,6 +38,8 @@ export interface LedgerCast {
     dexNo: number;
     /** A proper name ('Nib'); the species' display name otherwise. */
     name?: string;
+    /** A fixed coat (the purple TM Kecleon's '0001'), as the scene's portrait wears it. */
+    variant?: PortraitCoat;
 }
 
 /** A voice with no single face ("Everyone"): the "?" portrait and this name (`StoryScript.voice`). */
@@ -248,5 +251,10 @@ function speak(
     if (who === 'partner') return ctx.script.partner(key, face, extra);
     if (who === 'narrator') return { text: ctx.script.t(key, extra) };
     if ('voice' in who) return ctx.script.voice(who.voice)(key, extra);
-    return ctx.script.as({ species: who.species, dexNo: who.dexNo, name: who.name ?? ctx.speciesName(who.species) })(key, face, extra);
+    return ctx.script.as({
+        species: who.species,
+        dexNo: who.dexNo,
+        name: who.name ?? ctx.speciesName(who.species),
+        ...(who.variant ? { variant: who.variant } : {}),
+    })(key, face, extra);
 }

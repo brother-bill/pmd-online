@@ -13,8 +13,10 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
  * until `open()` resolves. The mechanics are `FullViewHost`'s, shared with
  * the 3D café.
  *
- * While it is up the lake's quiet bed sounds (`pond-lake`, owner R21 point
- * 33), in place of the Landing's sea, which comes back when it closes.
+ * While it is up the lake is the place's sound (`pond-lake`, owner R21
+ * point 33): its generated loop, under the owner's trickling-river track as
+ * the pond's music, in place of the Landing's sea (or its harbor theme),
+ * which comes back when it closes.
  */
 @Injectable({ providedIn: 'root' })
 export class PondOverlayService extends FullViewHost {

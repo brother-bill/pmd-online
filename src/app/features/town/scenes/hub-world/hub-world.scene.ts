@@ -67,7 +67,6 @@ import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-r
 import { PIT_ID, PIT_NAME } from '../../../../shared/config/pit-config';
 import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
-import { longWalkHandOffData, type LongWalkHandOff } from '../region/long-walk-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import {
@@ -91,7 +90,8 @@ import {
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines, lightScene, type StagedLight } from '../../../story/scenes/story-staging';
+import { castLines } from '../../../story/scenes/story-staging';
+import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
@@ -123,6 +123,7 @@ import {
 } from './act3-north-cutscenes';
 import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../../story/lib/campaigns/act3-epilogue.campaign';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     ACT4_COMPLETE_CARD,
     ACT4_SQUARE_DEX_NOS,
@@ -275,11 +276,14 @@ import {
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
+import { guildTourHandOffData } from '../district/guild-tour-handoff';
 import {
-    playGuildInduction,
-    guildInductionAnimations,
-    GUILD_DEX_NOS,
-} from './guild-induction-cutscene';
+    askGuildTour,
+    GUILD_TOUR_DEX_NOS,
+    playSquareTour,
+    playTourSkip,
+    type GuildTourContext,
+} from '../district/guild-tour-cutscene';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -503,8 +507,21 @@ export class HubWorldScene extends DistrictScene {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
-    /** Movement 3's weather over the square (`square-weather.ts`), when it is running. */
-    private squareWeatherLook?: { weather: SquareWeather; light: StagedLight };
+    /**
+     * Movement 3's weather over the square (`square-weather.ts`, drawn by
+     * `square-weather-look.ts`), when it is running, and what takes its
+     * frame listener off.
+     */
+    private squareWeatherLook?: { look: SquareWeatherLook; stopFrame: () => void };
+    /**
+     * The weather the Two weathers scene (A2-3a) described this visit: the
+     * square keeps it after the scene even when the story's own read has
+     * none (no game day yet), so it never stops raining the moment the
+     * lines that said it rains are done.
+     */
+    private twoWeathersSaid?: SquareWeather;
+    /** The visit whose frames watch the dev tools' weather pin (`watchSquareWeatherPin`). */
+    private squareWeatherWatchVisit?: number;
 
     /** The townsfolk the story stands up this visit (`townsfolkReport`). */
     private townsfolkExpected: string[] = [];
@@ -756,8 +773,8 @@ export class HubWorldScene extends DistrictScene {
         this.oldWellLook = undefined;
         this.crackedBell?.destroy();
         this.crackedBell = undefined;
-        this.squareWeatherLook?.light.destroy();
-        this.squareWeatherLook = undefined;
+        this.takeDownSquareWeather();
+        this.twoWeathersSaid = undefined;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
@@ -1152,12 +1169,12 @@ export class HubWorldScene extends DistrictScene {
             const beat = due?.beat.id ?? (await this.guildBeatWithoutDirector());
             switch (beat) {
                 case 'act1.guild-induction':
-                    await this.playGuildInduction(script);
-                    await this.recordStoryBeat(due, beat);
-                    // The induction opens chat's Charter row, and chat has no
-                    // station to wait for the next square entry: re-evaluate
-                    // now so the widget is up before the badge line.
-                    void this.featureGates.refresh().catch(() => undefined);
+                    // R84: Ampharos's town tour, or the desk's Skip, and on
+                    // into the guild hall, which plays the induction and
+                    // records the beat (`GuildHallScene.tellInduction`). The
+                    // desk records nothing, so a tour left halfway is offered
+                    // again here.
+                    await this.startGuildTour(script);
                     return;
                 case 'square.chat-intro':
                     // Chat badge beat (doc 23 §7): once, the Guildmaster
@@ -1266,32 +1283,63 @@ export class HubWorldScene extends DistrictScene {
         );
     }
 
-    /** A1-4, staged at the desk (`guild-induction-cutscene.ts`). */
-    private async playGuildInduction(script: StoryScript): Promise<void> {
-        await this.runStoryScene(
+    /**
+     * A1-4 at the desk (R84): Ampharos asks whether to see the town on the
+     * way. The tour pans the square's stalls and hands off to the Guild
+     * Grounds, which tell their half and hand off to the hall; Skip goes
+     * straight to the hall. Either way the hall plays the induction. A tour
+     * that fails here still lands in the hall, so the player is never left
+     * at a desk that has already started; one whose visit ended goes nowhere.
+     */
+    private async startGuildTour(script: StoryScript): Promise<void> {
+        const visitId = this.hubVisitId;
+        const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
+        let next: 'grounds' | 'hall' | undefined;
+        try {
+            next = await this.runStoryScene(
+                script,
+                [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                async () => {
+                    const ctx = this.guildTourContext(script);
+                    if ((await askGuildTour(ctx)) === 'skip') {
+                        await playTourSkip(ctx);
+                        return 'hall' as const;
+                    }
+                    await playSquareTour(ctx);
+                    return 'grounds' as const;
+                },
+            );
+        } catch (error) {
+            this.crashReports.reportRejection('hub/guild-tour')(error);
+            next = 'hall';
+        }
+        if (!next || !alive()) return;
+        // The camera stays where the tour left it rather than drifting back to the walker under the fade.
+        this.cameras.main.stopFollow();
+        if (this.player) this.player.inputLocked = true;
+        if (next === 'hall') {
+            // Straight into the hall, by the door's curtain, as if up the north road and in.
+            await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+            return;
+        }
+        await this.fadeOut(500);
+        if (!alive()) return;
+        await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+    }
+
+    /** What the tour needs from the square, inside `runStoryScene`. */
+    private guildTourContext(script: StoryScript): GuildTourContext {
+        return {
+            scene: this,
+            director: this.sceneDirector!,
             script,
-            [...GUILD_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
-            () =>
-                playGuildInduction({
-                    scene: this,
-                    stage: this.sceneStage!,
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: s => this.storyState.speciesName(s),
-                    say: lines => this.sayStory(lines),
-                    setPlayerVisible: v => this.setPlayerVisible(v),
-                    playerSprite: this.player.sprite,
-                    playSfx: key => void this.battleSfx.play(key),
-                    playGuildTheme: () =>
-                        this.musicService.play(STORY_BGM.guild, {
-                            fadeInMs: 800,
-                            crossfadeMs: 500,
-                        }),
-                    crossfadeToHubTheme: () => this.musicService.crossfadeTo(HUB_BGM, 1000),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
-            guildInductionAnimations(script),
-        );
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            reducedMotion: () => this.effectiveReducedMotion(),
+            placeAt: key => this.stationAt(key),
+            // The north road's mouth, where the walk to the Guild Grounds starts.
+            onward: () => this.roadLanding('north'),
+        };
     }
 
     /**
@@ -2933,7 +2981,8 @@ export class HubWorldScene extends DistrictScene {
         if (alive()) void this.refreshJirachiSleeper();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
-        // Movement 3's two weathers, rain or sun by game day, until the Clash.
+        // Movement 3's two weathers, rain or sun by game day, until the Clash
+        // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
@@ -3187,9 +3236,12 @@ export class HubWorldScene extends DistrictScene {
                     return beat;
                 }
                 case 'act2.two-weathers': {
-                    // A2-3a (doc 68 §2.5): the square already wears today's weather.
+                    // A2-3a (doc 68 §2.5): the square wears the weather the lines
+                    // describe before the first line, today's, or the rain the
+                    // lines fall back on when the story has no game day to read.
                     const weather = (await this.storyDirector.squareWeather()) ?? 'rain';
                     if (!alive()) return null;
+                    this.twoWeathersSaid = weather;
                     await this.refreshSquareWeather();
                     await this.playAct2Square(null, ctx => playTwoWeathers(ctx, weather), script, ACT2_SHORE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
@@ -3266,7 +3318,7 @@ export class HubWorldScene extends DistrictScene {
                     const ember = await this.storyState.getChoice('faraway-ember');
                     if (!alive()) return null;
                     const night = isNightAt(this.storyClock.now());
-                    await this.handOffLongWalk({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
+                    await this.handOffRegionStory({ beat: ACT3_BEATS.longWalk, night, tookEmber: ember === 'take' }, alive);
                     return beat;
                 }
                 case 'act3.empty-post': {
@@ -3370,7 +3422,13 @@ export class HubWorldScene extends DistrictScene {
                     await this.recordStoryBeat(due, beat);
                     return beat;
                 case 'act4.harrowfield':
-                    // A4-1a, over the Harrowfield painting: the shrine carrot (Calyrex reads the beat).
+                    // A4-1a, the shrine carrot (Calyrex reads the beat). Told
+                    // on Harrowfield's own map: the square hands it off, and
+                    // the village plays it, records the beat and sends the
+                    // player back here (`HarrowfieldScene`). Over the
+                    // Harrowfield painting, here, only when the village's own
+                    // painting will not load.
+                    if (await this.handOffRegionStory({ beat: ACT4_BEATS.harrowfield }, alive)) return beat;
                     await this.playAct2Square(null, ctx => playHarrowfield(ctx), script, ACT4_SQUARE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
                     return beat;
@@ -3677,19 +3735,6 @@ export class HubWorldScene extends DistrictScene {
         await this.changeScene();
     }
 
-    /**
-     * A3-2b's hand-off (`act3.long-walk`): the walker held, the square faded
-     * out, and the Skyreach waystation loaded behind the curtain with the
-     * scene in its data (`longWalkHandOffData`). The waystation plays it on
-     * arrival and records the beat; this records nothing.
-     */
-    private async handOffLongWalk(story: LongWalkHandOff, alive: () => boolean): Promise<void> {
-        if (this.player) this.player.inputLocked = true;
-        await this.fadeOut(500);
-        if (!alive()) return;
-        void this.transitionToLazy(Scenes.RegionSkyreach, longWalkHandOffData(story));
-    }
-
     /** Where coming up the south road lands, on the live layout: the Week's day 5 starts Whiscash there. */
     private southRoadLanding(): StagePoint {
         return this.roadLanding('south') ?? { x: this.descriptor.spawnDefault.x, y: this.descriptor.spawnDefault.y };
@@ -3811,25 +3856,48 @@ export class HubWorldScene extends DistrictScene {
     /**
      * Movement 3's weather over the square (doc 68 §2.5, §3.2 item 4): rain
      * or a hard sun by game day while the two weathers run, gone once the
-     * Clash has played. Re-read on every square entry.
+     * Clash has played. Re-read on every square entry, and when the dev
+     * tools pin a weather. The Two weathers scene's own (`twoWeathersSaid`)
+     * stands in when the story's read has none.
      */
     private async refreshSquareWeather(): Promise<void> {
         const visitId = this.hubVisitId;
         try {
-            const weather = await this.storyDirector.squareWeather();
+            if (this.squareWeatherWatchVisit !== visitId) {
+                this.squareWeatherWatchVisit = visitId;
+                this.watchSquareWeatherPin();
+            }
+            const weather = (await this.storyDirector.squareWeather()) ?? this.twoWeathersSaid ?? null;
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-            if (this.squareWeatherLook?.weather === weather) return;
-            this.squareWeatherLook?.light.destroy();
-            this.squareWeatherLook = undefined;
+            if (this.squareWeatherLook?.look.weather === weather) return;
+            this.takeDownSquareWeather();
             if (!weather) return;
-            const light = lightScene(this, weather === 'rain' ? 'day' : 'heat', {
-                rain: weather === 'rain',
-                reducedMotion: this.effectiveReducedMotion(),
-            });
-            this.squareWeatherLook = { weather, light };
+            const look = mountSquareWeather(this, weather, { reducedMotion: this.effectiveReducedMotion() });
+            const stopFrame = this.onFrame('update', (_time, delta) => look.update(delta));
+            this.squareWeatherLook = { look, stopFrame };
         } catch (error) {
             this.crashReports.reportRejection('hub/square-weather')(error);
         }
+    }
+
+    private takeDownSquareWeather(): void {
+        this.squareWeatherLook?.stopFrame();
+        this.squareWeatherLook?.look.destroy();
+        this.squareWeatherLook = undefined;
+    }
+
+    /**
+     * Redraw the square's weather when Dev tools → Time and previews moves
+     * the pin, for this visit (armed by its first `refreshSquareWeather`).
+     */
+    private watchSquareWeatherPin(): void {
+        let seen = this.storyDirector.squareWeatherPin();
+        this.onFrame('update', () => {
+            const pin = this.storyDirector.squareWeatherPin();
+            if (pin === seen) return;
+            seen = pin;
+            void this.refreshSquareWeather();
+        });
     }
 
     /**

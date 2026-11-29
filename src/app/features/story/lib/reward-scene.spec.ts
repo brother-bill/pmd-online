@@ -145,8 +145,8 @@ describe('playRewardScene', () => {
         const voices = opening.map(line => (typeof line === 'string' ? undefined : line.speaker));
         expect(voices).toEqual([
             undefined,
-            { dexNo: 58, name: 'Growlithe', emotion: 'Happy' },
-            { dexNo: 59, name: 'Arcanine', emotion: 'Joyous' },
+            { dexNo: 58, name: 'Growlithe', emotion: 'Happy', species: 'Growlithe' },
+            { dexNo: 59, name: 'Arcanine', emotion: 'Joyous', species: 'Arcanine' },
         ]);
     });
 

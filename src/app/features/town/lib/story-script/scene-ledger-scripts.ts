@@ -38,7 +38,14 @@ export function ledgerSpeaker(speaker: ScriptSpeaker, cast?: ScriptCast, voice?:
     const plain = PLAIN_SPEAKERS.find(id => id === speaker);
     if (plain) return plain;
     if (voice) return { voice };
-    if (cast) return { species: cast.species, dexNo: cast.dexNo, ...(cast.name ? { name: cast.name } : {}) };
+    if (cast) {
+        return {
+            species: cast.species,
+            dexNo: cast.dexNo,
+            ...(cast.name ? { name: cast.name } : {}),
+            ...(cast.variant ? { variant: cast.variant } : {}),
+        };
+    }
     const named = NAMED_SPEAKERS[speaker];
     const species = getPMDSpecies(named ?? speaker);
     if (!species || species.num <= 0) return null;

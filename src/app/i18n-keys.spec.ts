@@ -6,6 +6,7 @@ import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
+import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -330,6 +331,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // as `<dungeonId>.<slot>`, one hole so only the slots a voice lists count.
     'story.guardian.*': one(GUARDIAN_TEMPLATE_SLOTS),
     'story.guardian.voice.*': one(guardianVoiceLines()),
+    // A1-4's town tour (`groundsStopLine`, R84): each Guild Grounds place, open or still to come.
+    'story.act1.guild.tour.grounds.*.*': one(GROUNDS_TOUR_STOPS.map(stop => stop.place), ['open', 'soon']),
     'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
         ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──

@@ -372,6 +372,25 @@ export const BALANCE = {
     lastRunLogLines: 120,
     lastRunLogMaxChars: 48_000,
     lastRunLogPageSize: 10,
+    /**
+     * Active play time (#5150), stored per device on `pmdTownRecords.playtime`
+     * (`shared/lib/records/playtime-records.ts`). Every number the feature
+     * needs lives here, so the counter and the readout add no new ones.
+     */
+    playtime: {
+        /** No input for this long and the clock stops: away from the keys is not play. */
+        idleMs: 120_000,
+        /** How often the counted seconds are written to the save. */
+        flushIntervalMs: 60_000,
+        /** How often the live total signal updates for a readout. */
+        publishIntervalMs: 1_000,
+        /**
+         * Device entries a record keeps. Past it the smallest entries fold
+         * away (`playtime-records.ts`), so a total can under-count but a
+         * repeated merge never counts one device twice.
+         */
+        maxDevices: 32,
+    },
     /** Retained ordered floor events, including combat effects, per client. */
     floorEventHistoryLimit: 2048,
     /** Bound each recovery message and its synchronous validation work. */
@@ -1404,14 +1423,32 @@ export const BALANCE = {
 
     /**
      * Ambient beds (`AmbienceService`, owner R21 point 33): the sea at the
-     * Landing, the lake at Whiscash Pond. Each bed's own level is its row in
+     * Landing, the lake at Whiscash Pond. Each loop's own level is its row in
      * `ambience-registry.ts`; these are how it comes and goes.
      */
     ambience: {
-        /** A bed swells in over this long, ms: on arrival, after a scene, when the pond opens. */
+        /** A loop swells in over this long, ms: on arrival, after a scene, when the pond opens. */
         fadeInMs: 2_500,
         /** …and ebbs out over this long before it pauses, ms: a leave, the pond closing. */
         fadeOutMs: 1_200,
+        /**
+         * The place's music (a library ambience track) crossfades in over the
+         * scene's own track for this long, ms, and back out when the place's
+         * last claim goes.
+         */
+        musicCrossfadeMs: 1_500,
+        /**
+         * Under a theme or a cutscene's track a loop ducks to this share of
+         * its level and stays there (owner 2026-11-28: "quiet/subtle
+         * underneath a sudden theme/cutscene music would be fine as a
+         * transition"). 0.3 is about 10 dB down: the wash still reads, the
+         * music is the thing heard.
+         */
+        duckLevel: 0.3,
+        /** The duck takes this long, ms: quick enough to clear the way for a sudden theme. */
+        duckMs: 900,
+        /** …and the loop comes back up over this long, ms, once that music ends. */
+        riseMs: 2_500,
     },
 
     /**
