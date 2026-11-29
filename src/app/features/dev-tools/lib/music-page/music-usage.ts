@@ -112,7 +112,7 @@ function keeperCues(spec: unknown, out: string[] = []): string[] {
 }
 
 /** The tracks one story-score row plays, each with how. */
-function scoreRowTracks(score: StoryScore): { track: string; how: string }[] {
+export function scoreRowTracks(score: StoryScore): { track: string; how: string }[] {
     const out: { track: string; how: string }[] = [];
     if (score.kind === 'track') out.push({ track: score.track, how: 'from the first line' });
     if (score.kind === 'scene') for (const track of score.plays) out.push({ track, how: 'the scene plays it' });

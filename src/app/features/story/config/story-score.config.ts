@@ -259,10 +259,10 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Charizard leaves at dawn, "I\'m not staying to watch" (owner: hopeful, dramatic, calm, bittersweet; heartfelt; "nice song +1").',
     },
     'act3.map': {
-        kind: 'silence',
-        ambience: 'summit-wind',
+        kind: 'track',
+        track: STORY_SCORE_BGM.worldCalamity,
         cue: STORY_SCORE_BGM.seaOfTime,
-        why: 'Alakazam\'s loss on the summit: "no music: only the wind" (the owner\'s windy ambience track, "windy ambient music"), until he hands over the map: "a tragedy in the works, a dramatic sacrifice or farewell". It was the square\'s theme.',
+        why: 'Alakazam\'s loss on the summit. From the first line the theme he named the Refrain over in A3-0b, "nice song +1 for dialogue" (owner: tense, dramatic, sad, bittersweet), until he hands over the map: "a tragedy in the works, a dramatic sacrifice or farewell". Owner 2026-11-29: the farewell "is good though, just before that part is not good" (it was the windy ambience bed, and before that the square\'s theme).',
     },
     'act3.epilogue.charizard-letter': {
         kind: 'track',
@@ -363,9 +363,10 @@ export function storyScore(beat: string): StoryScore | undefined {
  * else a `track` row's opening (already playing, so the cue changes
  * nothing), else null (the cue does nothing). With no beat, or a beat with
  * no row, the evening theme every cue played before the score existed.
+ * `rowOf` is the table's lookup (a district runner's, `storyScoreRow`).
  */
-export function storyScoreCue(beat: string | null): string | null {
-    const row = beat === null ? undefined : storyScore(beat);
+export function storyScoreCue(beat: string | null, rowOf: (beat: string) => StoryScore | undefined = storyScore): string | null {
+    const row = beat === null ? undefined : rowOf(beat);
     if (!row) return STORY_BGM.endOfDay;
     return row.cue ?? (row.kind === 'track' ? row.track : null);
 }
@@ -410,5 +411,6 @@ export const STORY_SCORE_OWNER_FLAGGED: Readonly<Record<string, string>> = {
     'act3.nib': '"It would be nice if music, dialogue, and reactions from pokemon portraits helped add more detail"',
     'act4.festival': '"Lantern Festival #2, music needs to be more emotional"',
     'act2.epilogue.saltlight': "The lighthouse being lit forever (A2-5e), from the owner's playthrough.",
-    'act3.map': "Alakazam's disappearance (A3-7e), from the owner's playthrough.",
+    'act3.map':
+        '"Alakazam going grey, needs to be more dramatic, play better music (the song that plays dramatic and sad when alakazam disappears is good though, just before that part is not good)."',
 };

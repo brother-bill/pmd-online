@@ -1,4 +1,6 @@
 // stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
+import type { SheetWeatherSpec } from '../../../dungeon/config/weather-overlays.config';
+import type { WeatherTextureRefs } from '../../../dungeon/lib/weather/weather-overlay';
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import {
@@ -172,6 +174,12 @@ export interface Act2SquareContext {
     playScoreCue(): void;
     restoreTheme(): void;
     restoreCamera(): void;
+    /**
+     * A dungeon sky's art (`ensureWeatherTexture` over the scene's sheet
+     * loader), for weather drawn over a painting (A3-7e's blizzard,
+     * `summit-blizzard.ts`). A context without it draws no sky.
+     */
+    weatherSky?(spec: SheetWeatherSpec): Promise<WeatherTextureRefs | null>;
 }
 
 export const ACT2_SQUARE_DEX_NOS = Object.values(ACT2_SQUARE_CAST).map(member => member.dexNo);

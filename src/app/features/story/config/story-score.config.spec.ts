@@ -98,8 +98,9 @@ describe('the story score (owner R20)', () => {
         expect(opening('act4.festival')).toBe(STORY_BGM.fartherAway);
         // The lighthouse lit for good (A2-5e).
         expect(opening('act2.epilogue.saltlight')).toBe(STORY_SCORE_BGM.memoriesReturned);
-        // Alakazam's loss (A3-7e): the wind, then the farewell.
-        expect(storyScore('act3.map')).toMatchObject({ kind: 'silence', ambience: 'summit-wind' });
+        // Alakazam's loss (A3-7e): music from the first line (owner 2026-11-29:
+        // "just before that part is not good"), then the farewell they liked.
+        expect(storyScore('act3.map')).toMatchObject({ kind: 'track', track: STORY_SCORE_BGM.worldCalamity });
         expect(storyScoreCue('act3.map')).toBe(STORY_SCORE_BGM.seaOfTime);
         // None of them keeps the evening theme they had.
         for (const beat of ['act2.clash', 'act4.festival', 'act2.rascal-heist', 'act4.hold-it', 'act2.old-well', 'act2.jirachi-day-4']) {

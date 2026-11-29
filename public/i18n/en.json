@@ -14225,7 +14225,9 @@
                 "9": "…",
                 "10": "Boss.",
                 "open": {
-                    "1": "The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up his arms. The mountain is forgetting itself, and it is forgetting him with it."
+                    "1": "The summit. A gray blizzard, the wind driving the snow sideways. Alakazam sits in the snow with his eyes shut, holding the mountain in shape by memory. Gray is creeping up him from the snow. The mountain is forgetting itself, and it is forgetting him with it.",
+                    "2": "You know that gray. You watched it take Evensong. You watched it take {{nib}}'s real name off the top shelf. You have never watched it take someone who is still talking to you.",
+                    "3": "Alakazam? That's… that's the gray. On YOU? It takes places. It takes names. It doesn't take PEOPLE. …Does it?"
                 },
                 "grey": {
                     "1": "The words stop on \"about\". The gray reaches his face, and he is Silenced the way the places were: all at once. He is gone. The map drops into the snow. The spoon drops beside it."
@@ -14247,7 +14249,9 @@
                 "5c": "You cannot. Not yet.\nYou do not know it by heart.\nI have drawn it twice.",
                 "5d": "Tell Charizard he\nwas right. He will be so loud.\nTell him anyway.",
                 "7b": "(to Tyranitar)\nThank you for staying.\nYou always stayed. Now go home.\nFeed the birds for me.",
-                "7c": "Boss. Stay."
+                "7c": "Boss. Stay.",
+                "4b": "{{partner}} takes a step toward him, and stops. Everything that gray has touched is gone. {{partner}} takes the next step anyway.",
+                "5a": "Charizard's words come back to you: don't let him do the brave thing. You want to grab the map and run. You want to grab HIM and run. Neither of those would hold a mountain."
             },
             "letter": {
                 "1": "\"To whoever reads the board. I heard. I'm not coming back to the team. It was always his team. I'd only stand where he isn't.\"",

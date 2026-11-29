@@ -1984,7 +1984,7 @@ plus reuse, 160 plan generations, $0 of credits):**
   A2-1a and A2-5e (`saltlight-dusk`), the Clash A2-3d
   (`sealed-coast-clash`, item 3), A3-1a (`halfturn`), A3-2a
   (`door-of-dusk`), A3-3b and A3-4a (`hideout`), A3-7a (`observatory`),
-  the map (`sky-of-wells`), A4-1a (`harrowfield`), A4-2a (`lastlight`),
+  the map (`sky-of-wells`, the Observatory's snowfield since 2026-11-29: `summit-staging.ts`), A4-1a (`harrowfield`), A4-2a (`lastlight`),
   A4-7c Evensong (`partner-town-dusk`). `inverted-world` (Giratina, doc 70
   item 11) was made here and wired in art pass 2, and the hill, the masks
   and Nib's names got their paintings there too (below).

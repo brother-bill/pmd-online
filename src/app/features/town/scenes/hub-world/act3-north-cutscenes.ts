@@ -17,7 +17,8 @@ import {
 } from '../../../story/scenes/story-staging';
 import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop } from '../../../story/scenes/story-backdrops';
 import { GrayDrain } from '../../../story/scenes/gray-drain';
-import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
+import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
+import { SummitBlizzard } from './summit-blizzard';
 import { CHIME_POST_STATION, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { ACT3_SQUARE_CAST, nibNameplate, type Act3SquareContext } from './act3-square-cutscenes';
@@ -50,8 +51,9 @@ import { cueLines, paintingAnimations, paintingRole, PaintingCast, type Painting
  * - A3-7c "Charizard goes": dawn at the camp, over the Observatory's
  *   painting with the team on it; one line reads the dragon, and Charizard
  *   flies off the top of the frame (`CHARIZARD_GOES_STAGING`).
- * - A3-7e "The Map": the summit, over the sky of wells, Alakazam and
- *   Tyranitar on it (`SUMMIT_STAGING`). Alakazam is Silenced mid-sentence
+ * - A3-7e "The Map": the summit in a gray blizzard (`SummitBlizzard`),
+ *   Alakazam and Tyranitar on it (`SUMMIT_STAGING`, `SUMMIT_BACKDROP`). The
+ *   gray climbs him in three turns as the team sees it; he is Silenced mid-sentence
  *   (the box shows his unfinished line again under the ▯▯▯ nameplate), the
  *   gray takes him from the feet up and he is gone (`GrayDrain`), then
  *   Tyranitar walks home and the act card follows.
@@ -191,7 +193,10 @@ export const ACT3_NORTH_LINES = {
     },
     // A3-7e
     map: {
-        open: [narrator('story.act3.map.open.1')],
+        // 2026-11-29 (owner: "more inquisitive/confused when appropriate"):
+        // the hero knows the gray on sight, and the Partner cannot believe it.
+        open: [narrator('story.act3.map.open.1'), narrator('story.act3.map.open.2')],
+        alarm: [partner('story.act3.map.open.3', 'Surprised')],
         hold: [
             alakazam('story.act3.map.1'),
             alakazam('story.act3.map.2'),
@@ -206,7 +211,12 @@ export const ACT3_NORTH_LINES = {
             // Tyranitar hears the spoons for what they are, and after the
             // gray takes him, Tyranitar's "…" is tears and his "Boss." a sob.
             partner('story.act3.map.4', 'Teary-Eyed'),
+            // 2026-11-29 (owner: "conflicting thoughts, inner turmoils"): the
+            // Partner's step toward the gray, and the hero's two pulls, with
+            // Charizard's warning from A3-7c in the hero's head.
+            narrator('story.act3.map.4b'),
             alakazam('story.act3.map.5'),
+            narrator('story.act3.map.5a'),
             // R58: the hero offers, Alakazam says why not, and a word for Charizard.
             hero('story.act3.map.5b', 'Determined'),
             alakazam('story.act3.map.5c'),
@@ -690,15 +700,25 @@ export const MAP_ANIMATIONS: CutsceneAnimationDecl = MAP_CAST.map(member => ({
 
 /**
  * A3-7e's timings, ms (owner R18: "more emotional … make it more apparent
- * what is happening"). The loss is slow on purpose: nothing hurries it.
+ * what is happening"; 2026-11-29: "more dramatic … much more intense and
+ * well animated/sequenced"). The loss is slow on purpose: nothing hurries it.
  */
 export const MAP_DRAIN = {
-    /** "Gray is creeping up his arms": how far up him the gray is while the summit is read, and how long it takes to get there. */
-    creep: 0.35,
+    /**
+     * How far up him the gray is at each of the scene's three turns, feet to
+     * crown: while the summit is read (his feet and legs), as the Partner
+     * sees his arms (`map.3c`), and before the spoons (his chest).
+     */
+    steps: [0.2, 0.5, 0.75],
+    /** The first creep, under the opening narration. */
     creepMs: 2400,
+    /** Each later step, with no box up and the wind gusting. */
+    stepMs: 2200,
+    /** The silence held after a step, before the next line. */
+    stepHoldMs: 600,
     /** Silenced: the gray takes the rest of him, feet to crown, with no box up. */
     sweepMs: 3600,
-    /** Reduced motion: the same loss as a slow fade over the whole body. */
+    /** Reduced motion: the last of the loss as a slow fade over the whole body (each step fades over its own time). */
     fadeMs: 3200,
     /** All gray, held in silence, before he goes. */
     holdMs: 900,
@@ -709,30 +729,40 @@ export const MAP_DRAIN = {
     walkMs: 5200,
 } as const;
 
-/** The blizzard over the summit: a faint gray veil, light enough that Alakazam's own color still reads under it. */
-const MAP_BLIZZARD = 0x9a9a9a;
-
 /**
- * A3-7e: the summit, over the sky of wells; wind only. Alakazam sits on the
+ * A3-7e: the summit, in a gray blizzard. Alakazam sits on the summit's
  * painting with Tyranitar at his shoulder (`SUMMIT_STAGING`, the marks
  * Kyurem's scene shows them on), and the Silencing is seen, not narrated
- * (owner R18):
+ * (owner R18), in three turns that build (2026-11-29):
  *
- * - while the summit is read, the gray is already at his knees and rising
- *   (`GrayDrain`, a gray copy of his sprite cropped from the feet up);
- * - he turns to Tyranitar for the spoons and to the hero for the map;
+ * - the score plays from the first line (World Calamity, the theme he named
+ *   the Refrain over in A3-0b: `story-score.config.ts`), and the blizzard
+ *   is up before anyone speaks (`SummitBlizzard`: the overcast, the
+ *   dungeon's snow and the wind's streaks over the painting);
+ * - the gray is at his feet as the summit is read, and the team sees it:
+ *   the hero knows it on sight, the Partner cannot believe it;
+ * - a gust, and with no box up the gray climbs to his waist and arms, just
+ *   before the Partner says so; the pleading and the hero's two pulls
+ *   (narrated: Charizard's warning comes back); another gust, and it is at
+ *   his chest before he turns to Tyranitar for the spoons;
+ * - he turns to the hero for the map, and the farewell's music comes in
+ *   with it (the score's cue, Through the Sea of Time);
  * - his last line stops on "about" and comes back under the ▯▯▯ nameplate,
  *   still unfinished; then he stops, and with no box up the gray takes the
  *   rest of him, feet to crown, and holds;
- * - "…and is gone": the gray body fades, drifting up a little, as the line
- *   that says so shows; Tyranitar is left facing the place he sat;
- * - Tyranitar walks home off the right of the frame on the last line (the
- *   hub opens the act card after this resolves).
+ * - "…and is gone": a last gust whitens the frame and the gray body fades,
+ *   drifting up a little, as the line that says so shows; Tyranitar is left
+ *   facing the place he sat;
+ * - Tyranitar walks home off the right of the frame on the last line, the
+ *   snow still falling, and the blizzard goes with the painting (the hub
+ *   opens the act card after this resolves).
  *
- * Under reduced motion nothing sweeps or walks: the color drains from his
- * whole body as a slow fade, he fades where he sat, and Tyranitar is gone
- * from his mark on the last line. A sprite that will not load in time is
- * left out, and on plain black nobody is staged; the lines still play.
+ * Under reduced motion nothing sweeps, gusts or walks: the color drains
+ * from his whole body as slow fades at the same three turns, he fades
+ * where he sat, the snow is a still sheet, and Tyranitar is gone from his
+ * mark on the last line. A sprite that will not load in time is left out,
+ * and on plain black nobody is staged and nothing falls; the lines still
+ * play.
  */
 export async function playMap(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
@@ -740,35 +770,55 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
     const S = SUMMIT_STAGING;
     const D = MAP_DRAIN;
     const still = ctx.reducedMotion();
-    const black = await overBackdrop(ctx.scene, 'sky-of-wells', still ? 0 : 600);
+    const black = await overBackdrop(ctx.scene, SUMMIT_BACKDROP, still ? 0 : 600);
+    const blizzard = SummitBlizzard.over({ scene: ctx.scene, held: black, reducedMotion: still, sky: ctx.weatherSky });
     const cast: StageActor[] = [];
     const stand = (member: SceneCastMember, at: BackdropPoint, facing: Direction8) =>
         stageInPainting(ctx, black, { species: member.species, facing, at }, still ? 0 : 700).then(actor => {
             if (actor) cast.push(actor);
             return actor;
         });
+    /** A held silence between lines (bounded: a stalled clock never strands the scene). */
+    const hush = (ms: number) => bounded(ctx.director.wait(ms), ms + 1000);
     try {
-        if (!still) void black.flare(MAP_BLIZZARD, { peak: 0.18, inMs: 600, holdMs: 2000, outMs: 900 });
         if (black.hasBackdrop) await bounded(ctx.stage.ensureLoaded(MAP_ANIMATIONS), BACKDROP_LOAD_TIMEOUT_MS);
         const [alakazam, tyranitar] = await Promise.all([
             stand(ACT3_NORTH_CAST.alakazam, S.alakazam, 'down'),
             stand(ACT3_NORTH_CAST.tyranitar, S.tyranitar, 'left'),
         ]);
         const drain = await GrayDrain.over(ctx.scene, black, alakazam, S.alakazam);
-        // "Gray is creeping up his arms": already rising as the summit is read.
-        const creep = drain ? (still ? drain.fade(D.creep, D.creepMs) : drain.rise(D.creep, D.creepMs)) : Promise.resolve();
+        /** The gray to `level` of him: a sweep from the feet, or under reduced motion a fade over all of him. */
+        const grayTo = (level: number, ms: number) =>
+            drain ? (still ? drain.fade(level, ms) : drain.rise(level, ms)) : Promise.resolve();
+        /** A turn of the loss with no box up: a gust, the gray a step higher, and a held silence. */
+        const step = async (level: number) => {
+            if (!drain) return;
+            void blizzard?.gust();
+            await grayTo(level, D.stepMs);
+            await hush(D.stepHoldMs);
+        };
+        // The gray is at his feet already, and rising, as the summit is read.
+        const creep = grayTo(D.steps[0], D.creepMs);
         await ctx.say(say(L.open));
         await creep;
+        await ctx.say(say(L.alarm));
         // The turns are found by key, not by position: a speech split into one
         // box per haiku (#5072 R33) adds lines before them.
-        const spoons = L.hold.findIndex(line => line.key === 'story.act3.map.6');
-        const handOver = L.hold.findIndex(line => line.key === 'story.act3.map.8');
-        await ctx.say(say(L.hold.slice(0, spoons)));
+        const at = (key: string) => L.hold.findIndex(line => line.key === key);
+        const arms = at('story.act3.map.3c');
+        const spoons = at('story.act3.map.6');
+        const handOver = at('story.act3.map.8');
+        await ctx.say(say(L.hold.slice(0, arms)));
+        // "Alakazam… your arms": the gray reaches them just before the Partner says so.
+        await step(D.steps[1]);
+        await ctx.say(say(L.hold.slice(arms, spoons)));
+        // At his chest before he speaks to Tyranitar.
+        await step(D.steps[2]);
         // "(opening his eyes; to Tyranitar) The spoons…": to Tyranitar, and Tyranitar's "Boss."
         alakazam?.face('right');
         await ctx.say(say(L.hold.slice(spoons, handOver)));
         // "(rolling the map; holding it out to the hero)": toward the camera, where the team stands.
-        // Until now only the wind; the farewell's music comes in with the map (the score's cue).
+        // The farewell's music comes in with the map (the score's cue).
         alakazam?.face('down');
         ctx.playScoreCue();
         await ctx.say(say(L.hold.slice(handOver)));
@@ -777,9 +827,11 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         if (drain && alakazam) {
             alakazam.sprite.anims?.pause();
             await (still ? drain.fade(1, D.fadeMs) : drain.rise(1, D.sweepMs));
-            await bounded(ctx.director.wait(D.holdMs), D.holdMs + 1000);
+            await hush(D.holdMs);
         }
-        // "…and is gone": as the line that says so shows. Tyranitar is left facing where he sat.
+        // "…and is gone": a last gust, and he goes as the line that says so shows.
+        // Tyranitar is left facing where he sat.
+        if (drain) void blizzard?.gust();
         const gone = drain?.vanish(D.vanishMs, still ? 0 : D.driftPx) ?? Promise.resolve();
         await ctx.say(say(L.grey));
         await gone;
@@ -789,8 +841,10 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         const home = tyranitar ? walkHome(black, tyranitar, still) : Promise.resolve();
         await ctx.say(say(L.walk));
         await home;
-        await black.lift(still ? 0 : 900);
+        const liftMs = still ? 0 : 900;
+        await Promise.all([blizzard?.fadeOut(liftMs), black.lift(liftMs)]);
     } finally {
+        blizzard?.destroy();
         black.destroy();
         for (const actor of cast) ctx.stage.remove(actor);
         ctx.restoreTheme();

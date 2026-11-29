@@ -7,6 +7,12 @@ import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from
  * place, made with PixelLab on 2026-11-03/04 in the friend-area paintings'
  * style, published under `feature/story/` on 2026-11-18.
  *
+ * `sky-of-wells` (gray clouds with upside-down wells hanging in them) left
+ * the table on 2026-11-29: the summit (A3-7d, A3-7e) was the only place that
+ * drew it, and read as "floating buildings" there (`summit-staging.ts`). The
+ * CDN still serves it; it comes back with a row, an allowlist row and its
+ * PNG if a beat ever fits it.
+ *
  * Every key here is in `docs/reference/story-backdrops/upload-allowlist.json`
  * with its sha256, and its native PNG beside it (`story-backdrops.spec.ts`
  * holds all three equal); `pnpm run audit:story-backdrops` checks the CDN
@@ -28,8 +34,6 @@ export const STORY_BACKDROPS = {
     hideout: 'feature/story/hideout.png',
     /** A3-7a: the Observatory, Team Alakazam's camp in the snow. */
     observatory: 'feature/story/observatory.png',
-    /** The map (A3-7e) and the sky of wells: grey, upside-down wells. */
-    'sky-of-wells': 'feature/story/sky-of-wells.png',
     /** Giratina's world, the inverted graypatch (doc 70 item 11). */
     'inverted-world': 'feature/story/inverted-world.png',
     /** Act 4: Harrowfield, the harvest village (A4-1a, while Harrowfield's own map has no painting to stand on, R85). */

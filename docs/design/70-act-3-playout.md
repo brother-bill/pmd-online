@@ -947,9 +947,16 @@ The mountain does **not** heal. Its Refrain is in the hoard (Act 4).
 summit, straight after A3-7d; beat `act3.map`, then `act3.complete`). Doc 13
 Act 7's Alakazam loss, moved here, where it has a mountain to hold.
 
-Staging: the gray blizzard; no music; wind only, ducked under the dialogue.
-Alakazam does not open his eyes until his third line. Gray is creeping up
-his arms from the snow.
+Staging: the gray blizzard. Alakazam does not open his eyes until his third
+line. Gray is creeping up his arms from the snow. (Owner playtest
+2026-11-29, as built: music from the first line, World Calamity, the theme
+he named the Refrain over in A3-0b, until the map is held out, when Through
+the Sea of Time comes in; "no music, wind only" played as the windy
+ambience track, which the owner heard as the weak part. The wind is drawn
+instead: the dungeon's snow and wind skies over the painting, and gusts.
+The gray climbs him in three turns the team reacts to: the hero knows it on
+sight, the Partner cannot believe it, then steps toward him, and the hero
+remembers Charizard's warning. `act3-north-cutscenes.ts`, `playMap`.)
 
 > **Alakazam:** You're late. That's fine. I have been holding a mountain. It passes the time.
 > **Alakazam:** _(the map unrolls itself in the wind in front of him; the blank corner fills in, line by line, in his handwriting)_ Hm. There. That is the road. Under the mountain, along the edge of the world, and down. That is where every line I ever drew was going.
@@ -1294,8 +1301,10 @@ Still owed (everything below is staged on the square or over a painting):
   `inverted-world` painting (doc 68 §3.2), the door hanging in it: wired in
   `GIRATINA_FIRST` (`{ black: true, backdrop: 'inverted-world' }`), and
   on the CDN since 2026-11-18. The arena itself is still not inverted.
-- **Sky of wells** (item 12): told by the narrator over the `sky-of-wells`
-  painting (A3-7e); no sky layer in play, no online pulses.
+- **Sky of wells** (item 12): told by the narrator in Arceus's scene; no
+  sky layer in play, no online pulses. The `sky-of-wells` painting (gray
+  daytime wells, not the night of lit well mouths the line describes) left
+  `STORY_BACKDROPS` on 2026-11-29; the CDN still serves it.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
 - **Observatory map** (item 2): A3-7a plays from the square over the
   `observatory` painting with a cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
@@ -1304,13 +1313,17 @@ Still owed (everything below is staged on the square or over a painting):
   `feature/region/observatory.png`, drawn after the A3-7a backdrop) with
   Cubchoo at the map wall and Deino at the fire; the beats still play from
   the square (moving their home onto the map is the next step).
-- **The summit** (A3-7d, A3-7e): Kyurem's scene narrates Alakazam and
-  Tyranitar (no cast staged on the boss floor). A3-7e plays on the next
-  square entry over the `sky-of-wells` painting and gray. "Silenced mid-sentence" (item 14) is
-  approximated: Alakazam's unfinished line ("…how I feel about") is shown
-  again under the ▯▯▯ nameplate, then a gray flare; there is no typewriter
-  cut, no sprite fade. The act card is the held dialog over the square, not a
-  moving shot of Tyranitar walking (narrated instead).
+- **The summit** (A3-7d, A3-7e): both scenes draw `SUMMIT_BACKDROP`
+  (`summit-staging.ts`) with Alakazam and Tyranitar on its snow. Until
+  2026-11-29 that was the `sky-of-wells` painting, wells hanging in gray
+  cloud with no ground, which the owner read as "floating buildings"; the
+  Observatory's snowfield stands in now, until the summit painting its
+  `SUMMIT_ART_BRIEF` describes is made. A3-7e plays on the next square entry
+  in a drawn blizzard (`summit-blizzard.ts`). "Silenced mid-sentence" (item
+  14) is approximated: Alakazam's unfinished line ("…how I feel about") is
+  shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
+  (`GrayDrain`) and he fades; there is no typewriter cut. The act card is
+  the held dialog over the square, after Tyranitar walks off the painting.
 - **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
   letter is read at the board and the charter settled at Persian's bank, as
   square scenes.
