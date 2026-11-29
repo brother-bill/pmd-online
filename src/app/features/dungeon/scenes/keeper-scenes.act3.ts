@@ -234,11 +234,21 @@ export const NORTH_DRAGON_CHOICE_ID = 'north-dragon';
 
 // ─── Giratina, World Abyss (A3-4d, key scene) ───
 
+/**
+ * Giratina on its painting (painting px): in the air to the right of the
+ * hanging door, over the falls, drifting a little toward it as it talks.
+ * Nothing in that world stands on anything, so it is a flier.
+ */
+export const GIRATINA_IN_ITS_WORLD = { species: 'Giratina', at: { x: 236, y: 84 }, to: { x: 214, y: 80 }, ms: 9000, scale: 0.8 } as const;
+
 export const GIRATINA_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
     intro: [
         // The inverted world (doc 70 item 11): a painting, not a rotated arena; the door hangs in it.
+        // Owner R5: the Keeper is seen in it, hanging in the air beside its
+        // door, not only heard (`GIRATINA_IN_ITS_WORLD`).
         { black: true, backdrop: 'inverted-world' },
+        { cameo: GIRATINA_IN_ITS_WORLD },
         narrator('story.keeper.giratina.first.intro.0'),
         k('story.keeper.giratina.first.intro.1'),
         k('story.keeper.giratina.first.intro.2'),

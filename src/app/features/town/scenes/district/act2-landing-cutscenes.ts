@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
-import type { CutsceneStage, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import type { CutsceneAnimationDecl, CutsceneStage, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import type {
     StoryLine,
     StoryTextResult,
@@ -8,6 +8,7 @@ import type {
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
+import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from '../hub-world/painting-cast';
 
 /**
  * Act 2 on the Landing (doc 68 §2.2, §2.3):
@@ -21,7 +22,8 @@ import { overBackdrop } from '../../../story/scenes/story-backdrops';
  *   over the `saltlight-dusk` painting (`story-backdrops.ts`) that the
  *   Landing falls back to while Saltlight's painting will not load: Lanturn
  *   lights the lamp at dusk, it goes out by the second bell, and the
- *   beasts' hook is a rainbow over Faraway.
+ *   beasts' hook is a rainbow over Faraway. Lanturn, Wingull, Corsola and
+ *   the pair stand on the painting (`SALTLIGHT_STAGING`).
  *
  * Whiscash and Manaphy are the Landing's own station NPCs (the pond pier,
  * the spring plinth); they are reacted over, never staged twice. Every
@@ -139,24 +141,97 @@ export async function playSeaSound(ctx: Act2LandingContext): Promise<void> {
     }
 }
 
-/** A2-1a: Saltlight, told from the Landing over the `saltlight-dusk` painting (the fallback to `playSaltlightOnMap`). */
+/**
+ * A2-1a's marks on the `saltlight-dusk` painting (painting px): Lanturn in
+ * the sea off the beach, Corsola at the water's edge, Wingull in the sky by
+ * the lighthouse, and the pair on the sand below the huts. Small under the
+ * cliff (`scale`), as the epilogue's Ampharos is on the same painting.
+ */
+export const SALTLIGHT_STAGING = {
+    lanturn: { at: { x: 236, y: 122 }, facing: 'left' },
+    corsola: { at: { x: 186, y: 114 }, facing: 'left' },
+    wingull: { at: { x: 140, y: 40 }, facing: 'right' },
+    hero: { at: { x: 150, y: 128 }, facing: 'right' },
+    partner: { at: { x: 166, y: 124 }, facing: 'right' },
+    scale: 0.6,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** What A2-1a loads (declared in the scene): nobody walks; Wingull hops in the air. */
+export function saltlightAnimations(script: StoryScript): CutsceneAnimationDecl {
+    const C = ACT2_LANDING_CAST;
+    return paintingAnimations([C.lanturn, C.corsola, C.wingull, script.cast.hero, script.cast.partner].map(member => ({ species: member.species })));
+}
+
+/**
+ * A2-1a: Saltlight, told from the Landing over the `saltlight-dusk` painting
+ * (the fallback to `playSaltlightOnMap`), its people on it
+ * (`SALTLIGHT_STAGING`). Lanturn looks up at the lamp it lit, Wingull hops
+ * at it, Corsola has seen it all before; the light gutters, and the pair
+ * turn north on the hook.
+ */
 export async function playSaltlight(ctx: Act2LandingContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_LANDING_LINES.saltlight;
-    const black = await overBackdrop(ctx.scene, 'saltlight-dusk', ctx.reducedMotion() ? 0 : 700);
+    const S = SALTLIGHT_STAGING;
+    const C = ACT2_LANDING_CAST;
+    const still = ctx.reducedMotion();
+    const black = await overBackdrop(ctx.scene, 'saltlight-dusk', still ? 0 : 700);
+    let cast: PaintingCast<'lanturn' | 'corsola' | 'wingull' | 'hero' | 'partner'> | null = null;
     try {
+        // Spawned where the walker stands (it is off the painting at once), as the epilogue's Ampharos.
+        const spawn = { x: ctx.playerSprite.x, y: ctx.playerSprite.y };
+        cast = await PaintingCast.stand(
+            { scene: ctx.scene, stage: ctx.stage, waypoint: () => spawn },
+            black,
+            {
+                lanturn: paintingRole(C.lanturn, S.lanturn, S.scale),
+                corsola: paintingRole(C.corsola, S.corsola, S.scale),
+                wingull: paintingRole(C.wingull, S.wingull, S.scale),
+                ...pairRoles(ctx.script, S, S.scale),
+            },
+            { still, animations: saltlightAnimations(ctx.script) },
+        );
+        const c = cast;
         await ctx.say(say(L.open));
         // The lamp comes up at dusk, sweeps once…
-        const still = ctx.reducedMotion();
         await black.flare(SALTLIGHT_LAMP, { peak: 0.5, inMs: still ? 0 : 900, holdMs: 600, outMs: still ? 0 : 900 });
-        await ctx.say(say(L.lit));
+        await ctx.say(
+            cueLines(say(L.lit), {
+                0: () => c.face('lanturn', 'up-left'),
+                1: () => {
+                    void c.emote('wingull', '!');
+                    void c.hop('wingull', 2);
+                },
+                2: () => void c.emote('corsola', '…'),
+            }),
+        );
         // …and gutters out by the second bell.
         await black.flare(SALTLIGHT_LAMP, { peak: 0.2, inMs: still ? 0 : 300, outMs: still ? 0 : 1400 });
-        await ctx.say(say(L.out));
-        await ctx.say(say(L.hook));
+        await ctx.say(
+            cueLines(say(L.out), {
+                1: () => {
+                    c.face('lanturn', 'left');
+                    void c.emote('lanturn', '…');
+                },
+                2: () => void c.emote('hero', '?'),
+            }),
+        );
+        await ctx.say(
+            cueLines(say(L.hook), {
+                // "I watch the north for them": up the coast.
+                0: () => c.face('lanturn', 'up'),
+                1: () => void c.emote('corsola', '?'),
+                2: () => {
+                    c.face('partner', 'up');
+                    c.face('hero', 'up');
+                    void c.emote('partner', '!');
+                },
+            }),
+        );
         await black.lift(ctx.reducedMotion() ? 0 : 700);
     } finally {
         black.destroy();
+        cast?.dismiss();
         ctx.restoreCamera();
     }
 }

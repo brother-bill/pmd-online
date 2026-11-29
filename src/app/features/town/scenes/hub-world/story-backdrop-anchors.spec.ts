@@ -10,11 +10,21 @@ import { ACT3_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { CLASH_STAGING } from './act2-shore-cutscenes';
-import { STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
-import { CHARIZARD_GOES_STAGING } from './act3-north-cutscenes';
+import { HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
+import { CHARIZARD_GOES_STAGING, OBSERVATORY_STAGING, RETURNS_STAGING } from './act3-north-cutscenes';
 import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
-import { EVENSONG_LAMPS, LASTLIGHT_BOARD_AT, MASKS_ON_THE_ROAD } from './act4-square-cutscenes';
+import {
+    EVENSONG_LAMPS,
+    HARROWFIELD_STAGING,
+    LASTLIGHT_BOARD_AT,
+    LASTLIGHT_STAGING,
+    MASKS_ON_THE_ROAD,
+    NAMES_STAGING,
+    RETURN_HILL_STAGING,
+    THREE_SEATS_STAGING,
+} from './act4-square-cutscenes';
 import { SALTLIGHT_EPILOGUE_STAGING } from '../district/act2-saltlight-epilogue';
+import { SALTLIGHT_STAGING } from '../district/act2-landing-cutscenes';
 
 /**
  * Every point a story beat pins something at on a painting (painting px),
@@ -73,10 +83,45 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [228, 246, 253],
         [166, 202, 228],
     ],
-    // The cliff path up to the lighthouse, lit and in shade (A2-5e's Ampharos).
+    // The cliff path up to the lighthouse, lit and in shade (A2-5e's Ampharos),
+    // and the beach's sand below the huts (A2-1a's pair and Corsola).
     'saltlight-dusk': [
         [110, 70, 71],
         [74, 48, 49],
+        [166, 105, 65],
+    ],
+    // The cobbles down to the jetty and the bank's grass (A3-1a).
+    halfturn: [
+        [95, 88, 69],
+        [146, 167, 74],
+    ],
+    // The summit's flat top, in the night and in the door's light (A3-2a).
+    'door-of-dusk': [
+        [36, 43, 61],
+        [29, 34, 53],
+        [61, 50, 60],
+        [82, 58, 59],
+        [158, 98, 59],
+    ],
+    // The road by the stone, the yards' and the lane's earth (A4-1a).
+    harrowfield: [
+        [148, 102, 59],
+        [219, 134, 31],
+        [227, 141, 30],
+        [165, 110, 61],
+    ],
+    // The hilltop's grass, lit and in shade (A4-6b, A4-6c).
+    'hill-dusk': [
+        [93, 94, 64],
+        [57, 69, 57],
+    ],
+    // The boards by the counter and the rug (A4-7a, the credits' recruits).
+    'guild-hall': [
+        [57, 29, 22],
+        [94, 53, 37],
+        [103, 54, 31],
+        [122, 75, 47],
+        [78, 40, 26],
     ],
     // The summit (A3-7d, A3-7e): the light cloud bank across the middle of
     // the frame, which Alakazam sits on and Tyranitar stands on.
@@ -100,7 +145,7 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
 const FLOORLESS = new Set<StoryBackdrop>(['hideout']);
 const FRONT_BAND = 16;
 
-/** The surf, foam to deep (Kyogre's side of the Clash). */
+/** The surf, foam to deep (Kyogre's side of the Clash); the sea off Saltlight's beach (Lanturn); the river at Halfturn (Lapras); the pond (Whiscash). */
 const WATER: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
     'sealed-coast-clash': [
         [188, 234, 250],
@@ -108,10 +153,18 @@ const WATER: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [23, 85, 94],
         [21, 49, 73],
     ],
+    'saltlight-dusk': [[53, 47, 98]],
+    halfturn: [[91, 143, 117]],
+    'pond-morning': [
+        [145, 167, 160],
+        [187, 218, 217],
+        [220, 233, 222],
+        [122, 145, 130],
+    ],
 };
 
-/** Species that are staged in the air or the sea rather than on the ground. */
-const FLIERS = new Set(['Lugia', 'Rayquaza']);
+/** Species that are staged in the air or the sea rather than on the ground (Giratina hangs in its own world, where nothing stands). */
+const FLIERS = new Set(['Lugia', 'Rayquaza', 'Giratina']);
 const SWIMMERS = new Set(['Kyogre']);
 
 type Footing = 'ground' | 'air' | 'water' | 'front';
@@ -175,6 +228,43 @@ const SQUARE_ANCHORS: Anchor[] = [
     { what: 'The map: Tyranitar beside him', backdrop: 'sky-of-wells', at: SUMMIT_STAGING.tyranitar, footing: 'ground' },
 ];
 
+/**
+ * A painting scene's staging table (owner R5: each speaker on its painting):
+ * every role's `at` and every bare point, with the footing `footings` gives it
+ * (ground when unnamed). `skip` names points that are exits or entrances off
+ * the frame, which are not checked.
+ */
+function stagingAnchors(
+    scene: string,
+    backdrop: StoryBackdrop,
+    table: Readonly<Record<string, unknown>>,
+    footings: Readonly<Record<string, Footing>> = {},
+    skip: readonly string[] = [],
+): Anchor[] {
+    const out: Anchor[] = [];
+    for (const [key, value] of Object.entries(table)) {
+        if (skip.includes(key) || typeof value !== 'object' || value === null) continue;
+        const at = 'at' in value ? (value as { at: BackdropPoint }).at : (value as BackdropPoint);
+        out.push({ what: `${scene}: ${key}`, backdrop, at, footing: footings[key] ?? 'ground' });
+    }
+    return out;
+}
+
+/** Every painting scene that stands its speakers on its painting (owner R5). */
+const PAINTING_CAST_ANCHORS: Anchor[] = [
+    ...stagingAnchors('A2-1a Saltlight', 'saltlight-dusk', SALTLIGHT_STAGING, { lanturn: 'water', wingull: 'air' }),
+    ...stagingAnchors('A3-1a Halfturn', 'halfturn', HALFTURN_STAGING, { lapras: 'water', hoothoot: 'air' }),
+    ...stagingAnchors('A3-2a The Hour Before', 'door-of-dusk', HOUR_BEFORE_STAGING, {}, ['stairs']),
+    ...stagingAnchors('A3-4a Nib', 'hideout', NIB_STAGING, { nameless: 'air', sableye: 'front', zangoose: 'front', hero: 'front', partner: 'front', sit: 'front' }),
+    ...stagingAnchors('A3-4b Return to sender', 'pond-morning', RETURNS_STAGING, { whiscash: 'water', nib: 'air', toWhiscash: 'air' }),
+    ...stagingAnchors('A3-7a The Observatory', 'observatory', OBSERVATORY_STAGING),
+    ...stagingAnchors('A4-1a Harrowfield', 'harrowfield', HARROWFIELD_STAGING),
+    ...stagingAnchors('A4-2a Lastlight', 'lastlight', LASTLIGHT_STAGING, { lampent: 'air' }),
+    ...stagingAnchors('A4-6b Three seats', 'hill-dusk', THREE_SEATS_STAGING, { starly: 'air' }, ['from']),
+    ...stagingAnchors('A4-6c The Return', 'hill-dusk', RETURN_HILL_STAGING),
+    ...stagingAnchors('A4-7a Names', 'guild-hall', NAMES_STAGING, { nib: 'air' }),
+];
+
 /** A3-3b on the hideout: every block's marks (Nib and Magnemite float), and the bell on its shelf. */
 function stashAnchors(): Anchor[] {
     const out: Anchor[] = [{ what: 'Stash: the bell on its shelf', backdrop: 'hideout', at: STASH_BELL.shelf, footing: 'ground' }];
@@ -207,7 +297,7 @@ const inPalette = (rgb: Rgb, palette: readonly Rgb[] | undefined) =>
     (palette ?? []).some(color => color[0] === rgb[0] && color[1] === rgb[1] && color[2] === rgb[2]);
 
 describe('story backdrop anchors', () => {
-    const anchors = [...SQUARE_ANCHORS, ...keeperAnchors()];
+    const anchors = [...SQUARE_ANCHORS, ...PAINTING_CAST_ANCHORS, ...keeperAnchors()];
 
     it('finds every staged point, the Keeper cameos included', () => {
         expect(anchors.map(anchor => anchor.what)).toEqual(
@@ -218,6 +308,11 @@ describe('story backdrop anchors', () => {
                 'KYUREM_FIRST Tyranitar cameo (start)',
                 'mask maskCornerstone',
                 'Evensong lamp 0',
+                'GIRATINA_FIRST Giratina cameo (start)',
+                'PECHARUNT_FIRST Azurill cameo (start)',
+                'A3-2a The Hour Before: palkia',
+                'A3-4a Nib: nameless',
+                'A4-7a Names: ampharos',
             ]),
         );
     });

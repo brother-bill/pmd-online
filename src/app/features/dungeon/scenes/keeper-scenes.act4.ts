@@ -1,4 +1,4 @@
-import type { KeeperBeat, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import type { KeeperBeat, KeeperCameo, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
@@ -410,6 +410,18 @@ const vow1 = (is: string): KeeperCondition => ({ choice: FIRST_VOW_CHOICE_ID, is
 const confession = (is: string): KeeperCondition => ({ choice: CONFESSION_REPLY_CHOICE_ID, is });
 const wellLine = (reply: string): KeeperCondition => ({ all: [refusal('well'), { choice: WELL_REPLY_CHOICE_ID, is: reply }] });
 
+/**
+ * The credits' new recruits (doc 71 A4-6a: "the Partner at the guild, telling
+ * new recruits the story"), on the guild hall's rug (painting px), listening.
+ * Two of the town's own small ones, the Azurill by the fountain and a Bidoof,
+ * grown into guild age. The Partner who tells it is the save's own species,
+ * and a `{ cameo }` names a fixed one, so the teller is heard, not staged.
+ */
+export const CREDITS_RECRUITS: readonly KeeperCameo[] = [
+    { species: 'Azurill', at: { x: 106, y: 128 }, scale: 0.8 },
+    { species: 'Bidoof', at: { x: 130, y: 126 }, scale: 0.8 },
+];
+
 /** The hero's farewell words, then the Partner lets go (the same for every answer). */
 const LETS_GO: KeeperLine[] = [narrator(`${P}.farewell.lets-go`)];
 
@@ -438,7 +450,8 @@ const THIRD_VOW: KeeperChoice = {
  * Staging gaps (doc 71 §15 item 20): the waves are one fight, not three
  * (the friends' break lines are said after it); the lifting and the
  * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
- * going white; the credits are a narrated roll, not stills.
+ * going white; the credits are a narrated roll over the guild hall with the
+ * recruits listening (`CREDITS_RECRUITS`), not stills.
  */
 export const PECHARUNT_FIRST: KeeperSceneSpec = {
     mood: 'playful',
@@ -554,7 +567,9 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         partner(`${P}.bell.2`, 'Teary-Eyed'),
         partner(`${P}.bell.3`, 'Sad'),
         // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
+        // The new recruits on the rug, listening (`CREDITS_RECRUITS`).
         { black: true, backdrop: 'guild-hall' },
+        ...CREDITS_RECRUITS.map(cameo => ({ cameo })),
         { music: BOSS_ENDING_BGM.endingTheme },
         narrator(`${P}.credits.1`),
         narrator(`${P}.credits.2`),

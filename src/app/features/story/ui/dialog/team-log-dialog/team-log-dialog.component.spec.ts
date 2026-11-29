@@ -16,6 +16,8 @@ import { enText } from '../../../../../../testing/en-pack';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { WaitingStoryRun } from '../../../config/story-runs.config';
 import type { StoryJournalRow } from '../../../lib/story-journal';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -59,12 +61,15 @@ const JOURNAL: StoryJournalRow[] = [
     { id: 'act2', nameKey: 'story.campaign.act2.name', status: 'in-progress', done: 3, total: 20 },
 ];
 
+const dialogOpen = vi.fn();
+
 async function render(
     rememberedIds: TownFeatureId[],
     overheard: OverheardLine[] = [],
     garden: PmdGardenRecord = emptyGardenRecord(),
     waiting: WaitingStoryRun[] = [],
 ) {
+    dialogOpen.mockReset();
     await TestBed.configureTestingModule({
         imports: [TeamLogDialogComponent],
         providers: [
@@ -77,6 +82,7 @@ async function render(
                 provide: StoryDirectorService,
                 useValue: { journal: async () => JOURNAL, waitingStoryRuns: async () => waiting },
             },
+            { provide: DialogService, useValue: { open: dialogOpen } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -268,6 +274,19 @@ describe('TeamLogDialogComponent', () => {
             h.textContent?.includes(enText('story.home.garden.species.hibiscus')),
         );
         expect(heading?.textContent).toContain('3 / 3');
+    });
+
+    it('the Story page opens the scene ledger (R86) from a lib button', async () => {
+        const { fixture, el } = await render([]);
+        expect(el.querySelector('[data-testid="team-log-scenes"]')).toBeNull();
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const open = el.querySelector<HTMLButtonElement>('[data-testid="team-log-scenes"]')!;
+        expect(open.tagName).toBe('BUTTON');
+        expect(open.hasAttribute('libgamebtn')).toBe(true);
+        expect(open.textContent?.trim()).toBe(enText('story.ledger.open'));
+        open.click();
+        expect(dialogOpen).toHaveBeenCalledWith(SceneLedgerDialogComponent);
     });
 
     it('rows are focusable buttons (keyboard/pad walkable, touch tappable)', async () => {

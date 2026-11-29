@@ -9,7 +9,7 @@ import { ACT1_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act1';
 import { ACT2_KEEPER_SCENES, TEAM_RASCAL_CHASE } from '../../../dungeon/scenes/keeper-scenes.act2';
 import { BIDOOF_SAVINGS_CHOICE_ID } from '../../../dungeon/scenes/boss-cutscene';
 import { MOLTRES_QUARREL_CHOICE_ID } from '../../../dungeon/scenes/moltres-encounter';
-import { BELL_CHOICE_ID } from '../../../town/scenes/hub-world/vignette-bell-cutscene';
+import { BELL_CHOICE_ID } from '../../scenes/hub-world/vignette-bell-cutscene';
 import { PLEA_CHOICE_ID } from '../../../story/scenes/beach-intro/beach-plea-cutscene';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import {
@@ -18,12 +18,10 @@ import {
     isScriptChoice,
     keeperSceneEntries,
     optionLabelKey,
-    pointForScene,
     scriptKeys,
     scriptRows,
 } from './story-script-catalog';
 import type { ScriptEntry, ScriptScene } from './story-script-catalog';
-import type { StoryStep } from '../story-dev/story-timeline';
 
 const scenes: ScriptScene[] = STORY_SCRIPT.flatMap(section => [...section.scenes]);
 
@@ -201,16 +199,5 @@ describe('story script catalog', () => {
     it('describes flags by the quest that sets them', () => {
         expect(describeKeeperCondition({ flag: 'beasts_arc_started' })).toContain('What the Storm Left Behind');
         expect(describeKeeperCondition({ cleared: 'lightning-field' })).toBe('if you have already cleared Lightning Field');
-    });
-
-    it('jumps to the point that records the beat, else the dungeon boss point', () => {
-        const adds = (beats: string[]) => ({ beats, clears: [], flags: [], grants: [] });
-        const steps = [
-            { kind: 'beat', index: 0, adds: adds(['act1.awakening']) },
-            { kind: 'boss', index: 1, dungeonId: 'mt-thunder', adds: adds([]) },
-        ] as unknown as StoryStep[];
-        expect(pointForScene(steps, { beatId: 'act1.awakening' })).toBe(0);
-        expect(pointForScene(steps, { dungeonId: 'mt-thunder' })).toBe(1);
-        expect(pointForScene(steps, { beatId: 'nope' })).toBeNull();
     });
 });

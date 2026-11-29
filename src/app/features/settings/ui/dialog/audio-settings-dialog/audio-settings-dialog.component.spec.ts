@@ -28,6 +28,7 @@ import { AudioSettingsDialogComponent } from './audio-settings-dialog.component'
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveSlotsStub } from '../../../services/save-slots.testing';
+import { provideCommunityLinksStub } from '../../../services/community-links/community-links.testing';
 import { enText } from '../../../../../../testing/en-pack';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { HomeEditorStore } from '../../../../home/services/home-editor.store';
@@ -857,6 +858,8 @@ describe('Settings private sign-in methods', () => {
         // over its route definitions, answered by HttpTestingController.
         TestBed.configureTestingModule({ providers: [
             provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+            // The Minecraft and Discord rows read the community links; this test verifies only its own requests.
+            provideCommunityLinksStub(),
             { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },
             provideSessionEndpoints(pmdSessionEndpoints),
         ] });
