@@ -15,6 +15,7 @@ import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../dungeon/scenes/keeper-memory';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';
@@ -1365,6 +1366,26 @@ export const RETURN_HILL_STAGING = {
     scale: 0.8,
 } as const;
 
+/**
+ * A4-6c's other side (owner 2026-11-29, "how the hero player reunites with
+ * their partner"): the hero's kitchen, never painted, held as a blank stage
+ * (`overBlack`'s `blankStage`, 320 by 180). The hero stands in it as a
+ * silhouette of their own shape, lit by the lamp (`silhouetteGlow`, the same
+ * gold as Calyrex's crossing), turns at the pull, puts the lamp out, and
+ * walks off into the dark (`away`), fading as they go.
+ */
+export const RETURN_KITCHEN_STAGING = {
+    hero: { at: { x: 150, y: 112 }, facing: 'left' },
+    lamp: { x: 132, y: 104 },
+    away: { x: 262, y: 70 },
+    scale: 1,
+} as const;
+
+/** What the kitchen loads: the hero stands, turns, and walks away. */
+export function returnKitchenAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([{ species: script.cast.hero.species, walks: true }]);
+}
+
 /** What A4-6c's hill loads (declared in the scene): the pair sit, turn and hop; the Partner leans in (a short walk). */
 export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl {
     return paintingAnimations([{ species: script.cast.hero.species }, { species: script.cast.partner.species, walks: true }]);
@@ -1396,15 +1417,10 @@ export async function playReturn(
         // Why the hero can come back, said at last (doc 71 §23): Uxie's
         // second rule, and why Uxie held it back.
         await ctx.say(say(L.why));
-        // The hero's side, over black: the pull, the bell ringing once in
-        // the kitchen, what it costs, and the lamp turned off.
-        const kitchen = await overBlack(ctx.scene, still ? 0 : 700);
-        try {
-            await ctx.say(say(L.across));
-        } finally {
-            await kitchen.lift(still ? 0 : 900);
-            kitchen.destroy();
-        }
+        // The hero's side, on a blank stage (never painted, never named):
+        // their own shape in the lamplight, the pull, the bell ringing once,
+        // what it costs, the lamp put out, and the walk back into the dark.
+        await playAcross(ctx, still);
         // The bell is heard before the sprite (doc 13 §9).
         ctx.playSfx(BELL_RING_SFX);
         ctx.playMusic(BOSS_ENDING_BGM.wishForPeace);
@@ -1435,6 +1451,51 @@ export async function playReturn(
         light.destroy();
         ctx.restoreTheme();
         ctx.restoreCamera();
+    }
+}
+
+/** A4-6c's kitchen (`RETURN_KITCHEN_STAGING`): the `across` lines, with the hero's silhouette in them. */
+async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void> {
+    const say = linesFor(ctx);
+    const L = ACT4_SQUARE_LINES.return;
+    const K = RETURN_KITCHEN_STAGING;
+    const kitchen = await overBlack(ctx.scene, still ? 0 : 700, { blankStage: true });
+    let cast: PaintingCast<'hero'> | null = null;
+    let lamp: Phaser.GameObjects.Graphics | null = null;
+    const fade = (target: Phaser.GameObjects.Graphics | null, alpha: number, ms: number): void => {
+        if (!target?.active) return;
+        if (still || !ctx.scene.tweens) target.setAlpha(alpha);
+        else ctx.scene.tweens.add({ targets: target, alpha, duration: ms });
+    };
+    try {
+        if (ctx.scene.add) {
+            lamp = silhouetteGlow(ctx.scene, kitchen, K.lamp, 'lamp', K.scale);
+            fade(lamp, 1, 800);
+        }
+        const hero = { species: ctx.script.cast.hero.species, ...K.hero, scale: K.scale };
+        cast = await PaintingCast.stand(ctx, kitchen, { hero }, { still, animations: returnKitchenAnimations(ctx.script) });
+        // A shape, no face: the same ink as the crossing's remembered figures.
+        cast.actor('hero')?.sprite.setTint(SILHOUETTE_LOOK.ink).setTintMode(Phaser.TintModes.FILL);
+        const c = cast;
+        await ctx.say(
+            cueLines(say(L.across), {
+                // "a pull, like a paw on your sleeve": the hero turns to it.
+                0: () => c.face('hero', 'right'),
+                // The bell rings by itself.
+                1: () => void c.emote('hero', '♪'),
+                // "You stand in the kitchen for a long time": back to the lamp.
+                3: () => c.face('hero', 'left'),
+                // "Then you turn off the lamp."
+                4: () => fade(lamp, 0, 1200),
+                // "And you go back across the dark": away, fading as they go.
+                5: () => void c.move('hero', K.away, 'up-right', { ms: 2600, alpha: 0 }),
+            }),
+        );
+        await kitchen.lift(still ? 0 : 900);
+    } finally {
+        cast?.dismiss();
+        lamp?.destroy();
+        kitchen.destroy();
     }
 }
 

@@ -689,14 +689,15 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         partner(`${P}.farewell.5b`, 'Crying'),
         hero(`${P}.farewell.5c`, 'Crying'),
     ],
-    // Vow 3, then the hero goes: up through the open Chasm as a small light
-    // (owner playtest 2026-11-29: "fly into the sky as a light orb with
-    // twinkles and fade away"; a fade under Reduce motion), the bell rings
-    // as the light leaves, a quiet beat with the Partner alone, and only then
-    // the credits and the results, which do not say "Dungeon cleared!".
+    // Vow 3, then the hero goes, with everyone still there: up through the
+    // open Chasm as a small light (owner playtest 2026-11-29: "fly into the
+    // sky as a light orb with twinkles and fade away"; a fade under Reduce
+    // motion), the bell rings as the light leaves, and a quiet beat with the
+    // Partner alone. Only then the white, the credits and the results, which
+    // do not say "Dungeon cleared!".
     outroChoice: THIRD_VOW,
     results: { headingKey: `${P}.results.heading`, subheadingKey: `${P}.results.subheading` },
-    after: [
+    parting: [
         { ascend: 'hero' },
         // The bell rings. For the first time.
         { sfx: BELL_RING_SFX },
@@ -710,6 +711,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         partner(`${P}.bell.3`, 'Sad'),
         // The quiet beat before anything else is said.
         { pause: 2500 },
+    ],
+    after: [
         // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
         // The new recruits on the rug, listening (`CREDITS_RECRUITS`).
         { black: true, backdrop: 'guild-hall' },

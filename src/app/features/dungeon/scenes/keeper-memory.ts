@@ -76,6 +76,32 @@ interface StagedShade {
     readonly scale: number;
 }
 
+/**
+ * The light behind a remembered figure: two soft discs in its color (a
+ * lamp's gold, a cool night light), additive, centered on `at` of the held
+ * black's stage, starting at alpha 0 for the caller to fade in. Null when
+ * the black has nowhere to stand it. The Return's kitchen (A4-6c) lights
+ * the hero's shape with the same lamp.
+ */
+export function silhouetteGlow(
+    scene: Phaser.Scene,
+    held: HeldBlack,
+    at: BackdropPoint,
+    kind: 'lamp' | 'moon',
+    scale = 1,
+): Phaser.GameObjects.Graphics | null {
+    const point = held.screenPoint(at);
+    if (!point) return null;
+    const px = stagePixel(held) * scale;
+    const color = kind === 'lamp' ? SILHOUETTE_LOOK.lamp : SILHOUETTE_LOOK.moon;
+    const glow = scene.add.graphics({ x: point.x, y: point.y });
+    glow.fillStyle(color, SILHOUETTE_LOOK.glowAlpha);
+    glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * px);
+    glow.fillStyle(color, SILHOUETTE_LOOK.coreAlpha);
+    glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * 0.55 * px);
+    return glow.setScrollFactor(0).setDepth(BACKDROP_UNDER_CAST_DEPTH).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+}
+
 /** A tween as a promise; a zero length (Reduce motion) still runs one frame, so it always ends where it was asked to. */
 function tween(scene: Phaser.Scene, config: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
     return new Promise(resolve => {
@@ -187,17 +213,8 @@ export class MemoryShades {
         shade.actor.destroy();
     }
 
-    /** The light behind a figure: two soft discs in its color, under the figure, centered a little above its feet. */
+    /** The light behind a figure (`silhouetteGlow`), in the scene this block plays in. */
     private light(held: HeldBlack, at: BackdropPoint, kind: 'lamp' | 'moon', scale: number): Phaser.GameObjects.Graphics | null {
-        const point = held.screenPoint(at);
-        if (!point) return null;
-        const px = stagePixel(held) * scale;
-        const color = kind === 'lamp' ? SILHOUETTE_LOOK.lamp : SILHOUETTE_LOOK.moon;
-        const glow = this.ctx.scene.add.graphics({ x: point.x, y: point.y });
-        glow.fillStyle(color, SILHOUETTE_LOOK.glowAlpha);
-        glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * px);
-        glow.fillStyle(color, SILHOUETTE_LOOK.coreAlpha);
-        glow.fillCircle(0, 0, SILHOUETTE_LOOK.glowRadius * 0.55 * px);
-        return glow.setScrollFactor(0).setDepth(BACKDROP_UNDER_CAST_DEPTH).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+        return silhouetteGlow(this.ctx.scene, held, at, kind, scale);
     }
 }

@@ -69,7 +69,7 @@ describe('expedition loot comes home to the bag', () => {
     const carryIn = () => carryBagIntoRun(save, store, run.isActive());
 
     /** The scene's run-end settlement, for real, with the UI doubled. */
-    async function exitRun() {
+    async function exitRun(extra: Record<string, unknown> = {}) {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         const changeScene = vi.fn();
         const clearRunState = vi.fn();
@@ -91,6 +91,7 @@ describe('expedition loot comes home to the bag', () => {
             cleanupTurnSystem: vi.fn(),
             dialogService: { open },
             changeScene,
+            ...extra,
         } as unknown as DungeonScene;
         DungeonScene.prototype['setupEventHandlers'].call(scene);
         await handlers.get(AppEvents.RETURN_TO_HUB)!();
@@ -98,6 +99,21 @@ describe('expedition loot comes home to the bag', () => {
             .data;
         return { results, changeScene, clearRunState };
     }
+
+    it("titles a clear with the story scene's own heading when one asked for it (the Act 4 farewell), and only a clear", async () => {
+        const heading = { headingKey: 'story.act4.pecharunt.first.results.heading', subheadingKey: 'story.act4.pecharunt.first.results.subheading' };
+        store.setEndReason('escape');
+        const { results } = await exitRun({ bossFloorController: { resultsHeading: heading } });
+        expect(results.outcome).toBe('clear');
+        expect(results).toMatchObject(heading);
+    });
+
+    it('leaves an ordinary clear, and a run with no boss floor built, on the default heading', async () => {
+        store.setEndReason('escape');
+        const { results } = await exitRun({ bossFloorController: { resultsHeading: null } });
+        expect(results.headingKey).toBeUndefined();
+        expect(results.subheadingKey).toBeUndefined();
+    });
 
     it('items carried in are back in the bag after a live exit', async () => {
         await carryIn();

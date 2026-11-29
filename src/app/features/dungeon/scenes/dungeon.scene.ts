@@ -5835,7 +5835,7 @@ export class DungeonScene extends BaseScene {
         // A story scene's own heading over its clear (the Act 4 farewell,
         // `KeeperSceneSpec.results`), solo and in a party alike: every
         // client that played the scene asked for it.
-        const storyHeading = this.bossFloor.resultsHeading;
+        const storyHeading = this.bossFloorController?.resultsHeading;
         if (results.outcome === 'clear' && storyHeading) {
             results.headingKey = storyHeading.headingKey;
             if (storyHeading.subheadingKey) results.subheadingKey = storyHeading.subheadingKey;

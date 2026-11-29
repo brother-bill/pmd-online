@@ -151,7 +151,8 @@ for (const square of SQUARE_CASES) {
     describe(`A4-0a and A4-1c keep to the ground: ${square.name}`, () => {
         for (const [name, play, least] of [
             ['A4-0a "Two seats"', twoSeats, 4],
-            ['A4-1c "Hold it for me"', holdIt, 2],
+            // The pair, and Pecharunt's shadow down the hill.
+            ['A4-1c "Hold it for me"', holdIt, 3],
         ] as const) {
             it(`${name}: stands the whole cast on the ground, or on a post or in the air`, async () => {
                 const say = sayingBox([]);
@@ -309,7 +310,7 @@ describe('A4-1c "Hold it for me", staged', () => {
 
     it('says every line of the table in order (no text changes)', async () => {
         const run = await recordedRun(LIVE, holdIt);
-        expect(run.said).toEqual([...keys(L.open), ...keys(L.remind), ...keys(L.talk)]);
+        expect(run.said).toEqual([...keys(L.open), ...keys(L.remind), ...keys(L.talk), ...keys(L.shadow)]);
         expect(keys(L.talk)).toContain(ask);
     });
 
@@ -350,7 +351,22 @@ describe('A4-1c "Hold it for me", staged', () => {
         expect(hero.spawn.x).toBeLessThan(partner.spawn.x);
         expect(run.facingAtLine.get(after)?.get('Eevee')).toBe('left');
         expect(run.facingAtLine.get(after)?.get('Pikachu')).toBe('up');
-        expect(run.directorCalls).toEqual([{ kind: 'emote', species: 'Eevee', glyph: '♪', line: L.talk.at(-1)!.key }]);
+        expect(run.directorCalls).toEqual([
+            { kind: 'emote', species: 'Eevee', glyph: '♪', line: L.talk.at(-1)!.key },
+            { kind: 'emote', species: 'Eevee', glyph: '!', line: L.shadow[2].key },
+        ]);
+    });
+
+    it("stands Pecharunt's shadow down the hill, inked and unseen until its line, and turns the Partner to it at the giggle", async () => {
+        const run = await recordedRun(LIVE, holdIt);
+        const hill = LIVE.anchors.get('hill') ?? LIVE.layout.hillPoint;
+        const shadow = run.spawns.find(entry => entry.species === ACT4_SQUARE_CAST.pecharunt.species)!;
+        expect(shadow.at).toEqual(offset(hill, HOLD_IT_MARKS.shadow));
+        // Below the pair, in frame, and to one side: down the hill.
+        expect(shadow.at.y).toBeGreaterThan(hill.y);
+        // Nobody faces it before the giggle; the Partner does after "Did you hear that?".
+        expect(run.facingAtLine.get(L.shadow[1].key)?.get('Eevee')).not.toMatch(/^down/);
+        expect(run.facingAtLine.get(L.shadow[3].key)?.get('Eevee')).toMatch(/^down/);
     });
 
     it('strikes the set and gives everything back when the box fails mid-scene', async () => {

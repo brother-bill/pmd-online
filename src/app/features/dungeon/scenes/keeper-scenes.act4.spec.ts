@@ -87,6 +87,8 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
             { face: 'hero', to: 'keeper' },
             { face: 'partner', to: 'keeper' },
             { face: 'keeper', to: 'hero' },
+            // Owner playtest 2026-11-29: the Partner starts at Darkrai, met far from its crater.
+            { emote: 'partner', glyph: '!' },
         ];
         expect(staging(mouth('concede'))).toEqual([...turns, { anim: 'keeper', name: 'Pose', fallback: 'Idle' }, { emote: 'keeper', glyph: '…' }]);
         expect(staging(mouth('condemn'))).toEqual([...turns, { shake: 'light' }, { emote: 'partner', glyph: '…' }]);
@@ -132,10 +134,16 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
     it('keeps every line: the same keys, in order, with staging only between them', () => {
         // #5072 R56: each side names Evensong after Darkrai's first line.
         // R60: both sides end on the Partner saying how far down, and who is there.
-        expect(keys(mouth('concede'))).toEqual([...[0, 1, 'evensong', 2, 3].map(n => `story.act4.mouth.concede.${n}`), 'story.act4.mouth.down']);
-        expect(keys(mouth('condemn'))).toEqual([...[0, 1, 'evensong'].map(n => `story.act4.mouth.condemn.${n}`), 'story.act4.mouth.down']);
-        // #5072 R63: the empty hook's apology (6), and the Partner counting it (7); R31: the shelves named (8), and the rest below (9).
-        expect(keys(CHIME_LOST_AND_FOUND.intro as KeeperBeat[])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `story.act4.lost-and-found.${n}`));
+        // Owner playtest 2026-11-29: the surprise and the wrong guess (seen, guess) before Darkrai's
+        // answer, and the Partner's fear (fear) before the last line.
+        const M = 'story.act4.mouth';
+        expect(keys(mouth('concede'))).toEqual([`${M}.concede.0`, `${M}.seen`, `${M}.guess`, ...[1, 'evensong', 2, 3].map(n => `${M}.concede.${n}`), `${M}.fear`, `${M}.down`]);
+        expect(keys(mouth('condemn'))).toEqual([`${M}.condemn.0`, `${M}.seen`, `${M}.guess`, ...[1, 'evensong'].map(n => `${M}.condemn.${n}`), `${M}.fear`, `${M}.down`]);
+        // #5072 R63: the empty hook's apology (6), and the Partner counting it (7); R31: the shelves named (8), and the rest below (9);
+        // owner playtest 2026-11-29: Pecharunt's giggle from below, and the Partner placing it.
+        expect(keys(CHIME_LOST_AND_FOUND.intro as KeeperBeat[])).toEqual(
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'voice.0', 'voice.1'].map(n => `story.act4.lost-and-found.${n}`),
+        );
     });
 
     it('declares every { anim } through keeperSceneAnimations, on the body that plays it', () => {

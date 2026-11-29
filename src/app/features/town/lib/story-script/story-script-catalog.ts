@@ -559,6 +559,7 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     out.push(...keeperBlock(spec, spec.outro, keeper));
     if (spec.outroChoice) out.push(ask(spec.outroChoice));
     if (spec.reward) out.push(narrator(spec.reward.key));
+    if (spec.parting?.length) out.push(...keeperBlock(spec, spec.parting, keeper));
     if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
     if (spec.pass) out.push(stage('The floor is passed without a fight.'));
     return out;

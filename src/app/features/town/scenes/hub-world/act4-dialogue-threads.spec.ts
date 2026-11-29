@@ -61,7 +61,7 @@ const BARE: Act4FestivalMemory = { savings: null, kecleonDinner: false, latias: 
 describe('Act 4 dialogue: the buyer is named, and where it is (R60)', () => {
     it('is named by Calyrex, after the crossing, with the Chasm at the end of the map', () => {
         const words = keeperSaid(CALYREX_FIRST.outroChoice?.replies['asked'] ?? []);
-        expect(words).toContain('the buyer has a name: Pecharunt');
+        expect(words).toContain('calls the buyer, who sends the purple mochi, is Pecharunt');
         expect(words).toContain('the Silent Chasm');
     });
 

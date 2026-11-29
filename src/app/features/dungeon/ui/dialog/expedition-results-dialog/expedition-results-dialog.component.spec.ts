@@ -161,3 +161,28 @@ describe('ExpeditionResultsDialogComponent — overspill', () => {
         expect(host.querySelector('.limit')).toBeNull();
     });
 });
+
+describe('ExpeditionResultsDialogComponent — a story clear names itself (owner playtest 2026-11-29)', () => {
+    it('says "Dungeon cleared!" over an ordinary clear', () => {
+        const { host } = render();
+        expect(lineText(host, 'h2.title')).toBe('Dungeon cleared!');
+        expect(lineText(host, 'p.subtitle')).toBe('Tiny Woods — expedition results');
+    });
+
+    it("reads the Act 4 farewell's own heading instead, with the dungeon's name in the subheading", () => {
+        const { host } = render({
+            dungeonName: 'Silent Chasm',
+            firstClear: true,
+            headingKey: 'story.act4.pecharunt.first.results.heading',
+            subheadingKey: 'story.act4.pecharunt.first.results.subheading',
+        });
+        expect(lineText(host, 'h2.title')).toBe('The bell rang');
+        expect(lineText(host, 'p.subtitle')).toBe('Silent Chasm: everything it kept has gone home');
+        expect(host.textContent).not.toMatch(/Dungeon cleared/);
+    });
+
+    it('keeps a defeat a defeat, whatever heading a scene asked for', () => {
+        const { host } = render({ outcome: 'collapse', headingKey: 'story.act4.pecharunt.first.results.heading' });
+        expect(lineText(host, 'h2.title')).toBe('Your team was defeated…');
+    });
+});

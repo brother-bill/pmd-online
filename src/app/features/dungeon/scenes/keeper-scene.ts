@@ -353,6 +353,15 @@ export interface KeeperSceneSpec {
      * banner was "odd"): i18n keys, set once the `after` block starts.
      */
     results?: { headingKey: string; subheadingKey?: string };
+    /**
+     * Said after the outro choice (and the reward) with the stage still
+     * standing, before the white transition strikes it: a goodbye that has
+     * to happen where everyone is (owner playtest 2026-11-29, the Act 4
+     * farewell: the hero rises as a light in front of the Partner, then the
+     * quiet, then the credits and the results). A fight's scene only reads
+     * it; a passed one says it before `after`.
+     */
+    parting?: KeeperBlock;
     /** Said once the Keeper has gone (the dry-witness button). */
     after?: KeeperBlock;
     /** A one-shot sound for the entrance; any `sound/battle` key. */
@@ -391,7 +400,7 @@ export async function readKeeperConditions(
     const known = new Map<string, boolean>();
     const keyOf = (c: KeeperCondition): string => JSON.stringify(c);
     const all = [
-        ...[spec.intro, spec.challenge, spec.outro, spec.after ?? []]
+        ...[spec.intro, spec.challenge, spec.outro, spec.parting ?? [], spec.after ?? []]
             .flat()
             .filter(isKeeperVariant)
             .map(variant => variant.when),
@@ -450,7 +459,7 @@ function everyBeat(block: KeeperBlock): KeeperBeat[] {
  */
 export function keeperSceneBeats(spec: KeeperSceneSpec): KeeperBeat[] {
     return [
-        ...[spec.intro, spec.challenge, spec.outro, spec.after ?? []].flatMap(everyBeat),
+        ...[spec.intro, spec.challenge, spec.outro, spec.parting ?? [], spec.after ?? []].flatMap(everyBeat),
         ...[spec.choice, spec.outroChoice].flatMap(choice => Object.values(choice?.replies ?? {}).flat()),
     ];
 }
@@ -467,6 +476,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     beats(everyBeat(spec.intro));
     beats(everyBeat(spec.challenge));
     beats(everyBeat(spec.outro));
+    beats(everyBeat(spec.parting ?? []));
     beats(everyBeat(spec.after ?? []));
     for (const choice of [spec.choice, spec.outroChoice]) {
         if (!choice) continue;
@@ -1164,7 +1174,8 @@ async function playKeeperPass(
         await ctx.say([ctx.script.narrator(spec.reward.key)]);
         if (!active()) return;
     }
-    await sayBeats(ctx, spec, resolveKeeperBlock(spec.after ?? [], holds), stage);
+    if (spec.results) ctx.setResultsHeading?.(spec.results);
+    await sayBeats(ctx, spec, resolveKeeperBlock([...(spec.parting ?? []), ...(spec.after ?? [])], holds), stage);
     if (!active()) return;
     void sfx.play('EVT_CH01_Transition');
     await bounded(director.fadeToWhite(500));
@@ -1218,6 +1229,12 @@ export async function playKeeperOutro(
             await ctx.say([ctx.script.narrator(spec.reward.key)]);
             if (!active()) return {};
         }
+        if (spec.results) ctx.setResultsHeading?.(spec.results);
+        if (spec.parting) {
+            ctx.setEncounterStep?.('keeper.parting');
+            await sayBeats(ctx, spec, resolveKeeperBlock(spec.parting, holds), stage);
+            if (!active()) return {};
+        }
         void sfx.play('EVT_CH01_Transition');
         await bounded(director.fadeToWhite(500));
     } finally {
@@ -1227,7 +1244,6 @@ export async function playKeeperOutro(
     await bounded(director.wait(300));
     await bounded(director.fadeFromWhite(500));
     if (!active()) return {};
-    if (spec.results) ctx.setResultsHeading?.(spec.results);
     await sayBeats(ctx, spec, resolveKeeperBlock(spec.after ?? [], holds), null);
     await bounded(music.stop(1200));
     return {};

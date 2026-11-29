@@ -75,9 +75,16 @@ describe('story backdrops', () => {
         for (const name of Object.keys(STORY_BACKDROPS)) expect([...named], name).toContain(name);
     });
 
-    it('leaves no scene on a plain overBlack: every told beat names its painting', () => {
-        const calls = sceneSources.flatMap(({ file, text }) => [...text.matchAll(/\boverBlack\(/g)].map(() => file));
+    it('leaves no scene on a plain overBlack: every told beat names its painting, or holds a blank stage on purpose', () => {
+        // A blank stage (`blankStage: true`) is a black with figures stood on it
+        // (Calyrex's crossing, the Return's kitchen): the place is never
+        // painted by design, and something is always standing in it.
+        const calls = sceneSources.flatMap(({ file, text }) =>
+            [...text.matchAll(/\boverBlack\(([^;]*?)\);/g)].filter(m => !/blankStage: true/.test(m[1])).map(() => file),
+        );
         expect(calls).toEqual([]);
+        const blank = sceneSources.filter(({ text }) => /\boverBlack\([^;]*blankStage: true/.test(text)).map(({ file }) => file);
+        expect(blank.sort()).toEqual(['hub-world/act4-square-cutscenes.ts', 'scenes/keeper-scene.ts']);
     });
 
     it('loads each prop from its staged object sheet', () => {

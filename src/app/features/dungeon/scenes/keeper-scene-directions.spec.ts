@@ -494,3 +494,93 @@ describe('{ fire }', () => {
         expect(batches).toEqual([['a'], ['b']]);
     });
 });
+
+describe('{ parting } and { ascend }: a goodbye before the white, then the results heading (owner playtest 2026-11-29)', () => {
+    /** The hero's sprite with the calls the light needs, and a scene that can draw the orb. */
+    function partingHarness(reduced: boolean) {
+        const h = harness({ reduced });
+        const log: string[] = [];
+        const hero = h.player.sprite as unknown as Record<string, unknown>;
+        Object.assign(hero, {
+            scaleX: 1,
+            scaleY: 1,
+            alpha: 1,
+            visible: true,
+            setTint: () => hero,
+            setTintMode: () => hero,
+            clearTint: () => hero,
+            setScale: () => hero,
+            setAlpha: (alpha: number) => ((hero['alpha'] = alpha), hero),
+            setVisible: (visible: boolean) => ((hero['visible'] = visible), log.push(`hero visible ${visible}`), hero),
+        });
+        const drawn = {
+            setDepth: () => drawn,
+            setBlendMode: () => drawn,
+            setAlpha: () => drawn,
+            setScale: () => drawn,
+            setOrigin: () => drawn,
+            setResolution: () => drawn,
+            fillStyle: () => drawn,
+            fillCircle: () => drawn,
+            destroy: vi.fn(),
+            active: true,
+            x: 0,
+            y: 0,
+        };
+        const scene = h.ctx.scene as unknown as Record<string, unknown>;
+        const twinkle = () => {
+            const star: Record<string, unknown> = { text: '✦', style: { update: () => undefined }, active: true, destroy: vi.fn() };
+            for (const name of ['setOrigin', 'setScale', 'setDepth', 'setAlpha', 'setText']) star[name] = () => star;
+            return star;
+        };
+        scene['add'] = { graphics: vi.fn(() => drawn), text: vi.fn(twinkle) };
+        scene['time'] = { addEvent: vi.fn(() => ({ remove: vi.fn() })) };
+        (scene['tweens'] as Record<string, unknown>)['add'] = vi.fn((config: { onComplete?: () => void }) => {
+            config.onComplete?.();
+            return { stop: vi.fn() };
+        });
+        (scene['cameras'] as { main: Record<string, unknown> }).main['worldView'] = { top: 0 };
+        h.director.fadeToWhite.mockImplementation(async () => void log.push('white'));
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            for (const entry of lines) if (typeof entry !== 'string') log.push(entry.text);
+            return say(lines);
+        };
+        const headings: unknown[] = [];
+        h.ctx.setResultsHeading = results => void (headings.push(results), log.push('heading'));
+        return { ...h, log, headings, drawn };
+    }
+
+    const farewell = (extra: Partial<KeeperSceneSpec> = {}) =>
+        spec([], {
+            outro: [line('farewell')],
+            parting: [{ ascend: 'hero' }, line('bell'), { pause: 10 }],
+            after: [line('credits')],
+            results: { headingKey: 'heading.key', subheadingKey: 'sub.key' },
+            ...extra,
+        });
+
+    for (const reduced of [false, true]) {
+        it(`plays the parting with the stage still up, before the white; the credits after it${reduced ? ' (Reduce motion: a fade)' : ''}`, async () => {
+            const h = partingHarness(reduced);
+            await playKeeperOutro(h.ctx, farewell());
+            // The fight's own white opens the outro; the second white strikes the stage after the parting.
+            expect(h.log).toEqual(['white', 'farewell', 'heading', 'hero visible false', 'bell', 'white', 'credits']);
+            expect(h.headings).toEqual([{ headingKey: 'heading.key', subheadingKey: 'sub.key' }]);
+            // The light is drawn, and gone by the time the bell is read.
+            expect(h.drawn.destroy).toHaveBeenCalled();
+        });
+    }
+
+    it('asks for no heading when the scene names none, and a passed scene says its parting before `after`', async () => {
+        const h = partingHarness(false);
+        await playKeeperOutro(h.ctx, farewell({ results: undefined }));
+        expect(h.headings).toEqual([]);
+        expect(keeperSceneKeys(farewell())).toEqual(['farewell', 'bell', 'credits']);
+    });
+
+    it('is a direction, never a line, with no key of its own', () => {
+        expect(isKeeperDirection({ ascend: 'hero' })).toBe(true);
+        expect(isKeeperStagingDirection({ ascend: 'hero' })).toBe(false);
+    });
+});
