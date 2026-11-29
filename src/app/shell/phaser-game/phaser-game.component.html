@@ -113,6 +113,11 @@
 @if (uiOverlayReady()) {
     <app-story-dev-banner></app-story-dev-banner>
 }
+<!-- A Team Log scene ledger replay: which scene is staged, and Leave
+     replay. Up only while a replay's throwaway save is in use. -->
+@if (uiOverlayReady()) {
+    <app-scene-replay-banner></app-scene-replay-banner>
+}
 <!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
      the canvas and everything above it, instead of in a dialog. Screen space
      for the chat's reason — it is sized to the real viewport, not the canvas
@@ -126,6 +131,12 @@
 @if (home3d.isOpen()) {
     <app-home-3d-overlay></app-home-3d-overlay>
 }
+<!-- Decorate in 3D swaps one 3D view for another (walk mode and the docked
+     editor's view, both ways): the outgoing view's picture, held dimmed
+     under the loading indicator until the incoming one has drawn, so the
+     2D view never shows in between (owner playtest 2026-11-29). Over the
+     full view, which comes up under it. Renders nothing between swaps. -->
+<app-view-3d-handover></app-view-3d-handover>
 <!-- The Dev tools hub (F3): every scene, behind the developer gate (renders
      nothing otherwise). A canvas sibling, not inside the HUD overlay, whose
      host is a stacking context at --pmd-z-hud: in there the chat log (45)

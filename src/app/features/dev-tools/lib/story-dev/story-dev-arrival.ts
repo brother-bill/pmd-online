@@ -19,7 +19,7 @@ import { getTownFeature, isFeatureRemembered } from '../../../../shared/config/t
 import type { StoryBeatDef, StoryCampaign } from '../../../story/lib/campaign';
 import { beatPushMoments, dueBeats, isCampaignActive } from '../../../story/lib/campaign';
 import { STORY_BEAT_TRIGGERS } from './story-dev-catalog';
-import type { StoryStep } from './story-timeline';
+import type { StoryStep } from '../../../town/lib/story-stage/story-timeline';
 
 /**
  * The maps a beat's `home` can name, as the panel says them: never a scene

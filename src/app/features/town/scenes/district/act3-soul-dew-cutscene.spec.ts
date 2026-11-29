@@ -90,7 +90,7 @@ function harness(opts: { spawns: boolean; post?: { x: number; y: number } | null
 }
 
 const keys = (choice: 'stay' | 'come') =>
-    [...ACT3_SOUL_DEW_LINES.open, ...ACT3_SOUL_DEW_LINES[choice], ...ACT3_SOUL_DEW_LINES.form].map(line => line.key);
+    [...ACT3_SOUL_DEW_LINES.open, ...ACT3_SOUL_DEW_LINES[choice], ...ACT3_SOUL_DEW_LINES.why, ...ACT3_SOUL_DEW_LINES.form].map(line => line.key);
 const at = (who: keyof typeof SOUL_DEW_MARKS) => soulDewPoint(POST, SOUL_DEW_MARKS[who]);
 
 describe('A3-3c, the Soul Dew at the café (owner R4: both siblings on stage)', () => {

@@ -73,13 +73,21 @@ const PAD_SCENES: ReadonlySet<string> = new Set([Scenes.Title, Scenes.MainMenu, 
         '[class.touch]': 'touch.isTouchDevice()',
         '[class.portrait]': 'touch.isPortraitTouch()',
     },
-    template: `<lib-connection-health-banner
+    // data-nosnippet: a render that catches the banner ("can't reach our
+    // servers") never quotes it as the site's search snippet. Google honors
+    // the attribute on a div, not on a custom element, hence the wrapper,
+    // which display: contents keeps out of the layout.
+    template: `<div class="nosnippet" data-nosnippet><lib-connection-health-banner
         look="game"
         dismissible
         dismissLabel="connection_health.dismiss"
-        [statusHint]="hint()" />`,
+        [statusHint]="hint()" /></div>`,
     styles: [
         `
+            .nosnippet {
+                display: contents;
+            }
+
             :host {
                 font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
 

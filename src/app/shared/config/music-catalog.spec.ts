@@ -19,7 +19,8 @@ import type { MusicUse } from './music-catalog';
 import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
 import { catalogRows } from './music-catalog-rows';
 import * as REGISTRY from './music-registry';
-import { bgmForDungeon, musicTrackPath } from './music-registry';
+import { BOSS_OUTRO_BGM, DUNGEON_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
+import type { BossSceneBgm } from './music-registry';
 import VIBES from './music-vibes.data.json';
 
 /**
@@ -52,24 +53,16 @@ const MAX_FIXED_SCENES = 3;
  * Today's tracks over `MAX_FIXED_SCENES`, with the count they stood at and
  * why. This list ONLY SHRINKS: a track may not climb past its count, a new
  * track may not join, and a track back at or under the limit must leave the
- * list. What is left is the guardian cutscene score; the thirteen theme-tag
- * dungeon tracks (Apple Woods under 11 dungeons) left it on 2026-11-29, when
- * every dungeon got its own row in `DUNGEON_BGM`.
+ * list. Empty since 2026-11-29: the thirteen theme-tag dungeon tracks left
+ * when every dungeon got its own row in `DUNGEON_BGM`, and the guardian
+ * cutscene score (depths, fight, heartwarming) when the Act 1 guardians got
+ * their own arrival and fight tracks and every boss its own after-battle
+ * track (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`). The shared
+ * slots still open and fight every later Keeper scene without a row; they
+ * count once per scene file that plays them, as any `BOSS_CUTSCENE_BGM`
+ * slot does.
  */
-const FIXED_CHOICE_ALLOWLIST: Readonly<Record<string, { readonly scenes: number; readonly why: string }>> = {
-    'explorers_of_sky/1-6-in-the-depths-of-the-pit': {
-        scenes: 7,
-        why: 'BOSS_CUTSCENE_BGM.depths: every guardian encounter opens on it',
-    },
-    'explorers_of_sky/1-68-dialga-s-fight-to-the-finish': {
-        scenes: 6,
-        why: 'BOSS_CUTSCENE_BGM.fight: every guardian encounter fights to it',
-    },
-    'explorers_of_sky/1-15-heartwarming': {
-        scenes: 5,
-        why: 'BOSS_CUTSCENE_BGM.heartwarming (every reconciled guardian) and STORY_BGM.heartwarming (A1-9)',
-    },
-};
+const FIXED_CHOICE_ALLOWLIST: Readonly<Record<string, { readonly scenes: number; readonly why: string }>> = {};
 
 /**
  * Tracks the game plays that the owner did not describe and that have no
@@ -84,6 +77,26 @@ const UNDESCRIBED_IN_GAME_WITHOUT_USES: readonly string[] = [
 
 /** `music-registry.ts` exports whose values are per-dungeon tables, counted once per dungeon that plays them. */
 const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM']);
+
+/**
+ * `music-registry.ts` exports whose rows are one scene each (`BossSceneBgm`),
+ * counted once per row: a boss's arrival, fight or after-battle scene, and a
+ * story scene said on a dungeon floor (`STORY_FLOOR_BGM`).
+ */
+const PER_BOSS_TABLES = new Set(['BOSS_INTRO_BGM', 'BOSS_FIGHT_BGM', 'BOSS_OUTRO_BGM', 'STORY_FLOOR_BGM']);
+
+/**
+ * Bosses whose after-battle scenes share a track on purpose, each pair with
+ * why. Empty: every boss has its own (owner playtest 2026-11-29). A track
+ * named here must be shared by exactly the bosses listed.
+ */
+const BOSS_OUTRO_SHARED: Readonly<Record<string, { readonly bosses: readonly string[]; readonly why: string }>> = {};
+
+/**
+ * A boss whose after-battle track is its own dungeon's floor track, with
+ * why: allowed only for a namesake theme that fits the scene. None today.
+ */
+const OUTRO_IS_FLOOR_TRACK: Readonly<Record<string, string>> = {};
 
 /** Story-score tables one slot of which many scenes share, counted once per scene file that names the slot. */
 const SHARED_SCORE_TABLES: Readonly<Record<string, string>> = {
@@ -120,7 +133,9 @@ function fixedChoices(): Map<string, string[]> {
     const add = (track: string, scene: string) => scenes.set(track, [...(scenes.get(track) ?? []), scene]);
     for (const [name, value] of Object.entries(REGISTRY)) {
         if (PER_DUNGEON_TABLES.has(name) || typeof value === 'function' || typeof value === 'number') continue;
-        if (typeof value === 'string') {
+        if (PER_BOSS_TABLES.has(name)) {
+            for (const [id, row] of Object.entries(value as Record<string, BossSceneBgm>)) add(row.track, `${name}:${id}`);
+        } else if (typeof value === 'string') {
             add(value, name);
         } else if (Array.isArray(value)) {
             expect(name, 'an array export is a jukebox list; a scene table is an object').toMatch(/^RESTAURANT_/);
@@ -313,6 +328,47 @@ describe('enforced variety (owner 2026-11-28)', () => {
             .map(path => relative(process.cwd(), path))
             .filter(path => !allowed.has(path) && literal.test(readFileSync(join(process.cwd(), path), 'utf-8')));
         expect(offenders).toEqual([]);
+    });
+});
+
+describe('boss outros (owner playtest 2026-11-29: "all the music is the same for the outro for the bosses")', () => {
+    const byTrack = new Map<string, string[]>();
+    for (const [id, row] of Object.entries(BOSS_OUTRO_BGM)) byTrack.set(row.track, [...(byTrack.get(row.track) ?? []), id]);
+
+    it('no two bosses share an after-battle track, but the allow-list, each with its reason', () => {
+        for (const [track, bosses] of byTrack) {
+            if (bosses.length < 2) continue;
+            const allowed = BOSS_OUTRO_SHARED[track];
+            expect(allowed, `${track} is the outro of ${bosses.join(', ')}: give each its own, or allow-list it with why`).toBeDefined();
+            expect([...bosses].sort(), track).toEqual([...allowed.bosses].sort());
+            expect(allowed.why, track).not.toBe('');
+        }
+        for (const track of Object.keys(BOSS_OUTRO_SHARED)) {
+            expect(byTrack.get(track)?.length ?? 0, `${track} is no longer shared: take it off the allow-list`).toBeGreaterThan(1);
+        }
+    });
+
+    it('no boss makes up to the reconciliation theme every outro used to share (Bidoof keeps it, through the template)', () => {
+        expect(byTrack.has(REGISTRY.BOSS_CUTSCENE_BGM.heartwarming)).toBe(false);
+        expect(Object.hasOwn(BOSS_OUTRO_BGM, 'tiny-woods')).toBe(false);
+    });
+
+    it('an outro is never its own dungeon\'s floor track, but an allow-listed namesake theme', () => {
+        for (const [id, row] of Object.entries(BOSS_OUTRO_BGM)) {
+            if (DUNGEON_BGM[id]?.track !== row.track) continue;
+            expect(OUTRO_IS_FLOOR_TRACK[id], `${id}'s outro is its floor track`).toBeTruthy();
+        }
+    });
+
+    it('every boss scene row is a catalog track, never retired, and says who and why', () => {
+        for (const name of PER_BOSS_TABLES) {
+            for (const [id, row] of Object.entries((REGISTRY as unknown as Record<string, Record<string, BossSceneBgm>>)[name])) {
+                expect(catalogTrack(row.track), `${name}:${id}`).toBeDefined();
+                expect(isRetiredTrack(row.track), `${name}:${id}`).toBe(false);
+                expect(row.boss, `${name}:${id}`).not.toBe('');
+                expect(row.why.length, `${name}:${id}`).toBeGreaterThan(20);
+            }
+        }
     });
 });
 

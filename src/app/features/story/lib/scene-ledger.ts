@@ -56,6 +56,8 @@ export interface LedgerLine {
     key: string;
     emotion?: string;
     params?: Readonly<Record<string, string>>;
+    /** Thought, not said (`StoryLine.thought`): replayed as a thought. */
+    thought?: true;
 }
 
 export interface LedgerOption {
@@ -171,6 +173,111 @@ export function sceneLedgerGroups(
         .filter(group => group.rows.length > 0);
 }
 
+// ─── the list by act and chapter ───
+
+/** A scene on the list: seen (its title, and a replay), or locked (no title: no spoilers). */
+export interface SceneLedgerEntry {
+    beatId: string;
+    /** The title key, or null for a locked scene, whose title is not shown. */
+    titleKey: string | null;
+    seen: boolean;
+}
+
+/** A chapter: one campaign, its scenes in story order. */
+export interface SceneLedgerChapter {
+    /** The section's id (`chapter:<campaign id>`): what the open state remembers. */
+    id: string;
+    campaignId: string;
+    /** The campaign's name key; null for a chapter the save has not reached, whose name is not shown. */
+    nameKey: string | null;
+    entries: readonly SceneLedgerEntry[];
+    seen: number;
+    total: number;
+}
+
+/** An act: the chapters (campaigns) its number names, in story order. */
+export interface SceneLedgerAct {
+    /** The section's id (`act:<n>`). */
+    id: string;
+    act: number;
+    /** "Act {{n}}" (`story.ledger.act`), with `n`. */
+    nameKey: string;
+    chapters: readonly SceneLedgerChapter[];
+    seen: number;
+    total: number;
+}
+
+/** The act heading's key: "Act {{n}}". */
+export const LEDGER_ACT_KEY = 'story.ledger.act';
+
+/**
+ * The act a campaign belongs to: the number in its id (`act2-epilogue` is
+ * Act 2), and Act 1 for a campaign that names none (The Square Remembers,
+ * which plays alongside Act 1 in town).
+ */
+export function ledgerActOf(campaignId: string): number {
+    const match = /^act(\d+)/.exec(campaignId);
+    return match ? Number(match[1]) : 1;
+}
+
+/**
+ * The whole list (owner playtest 2026-11-29: "the dialog/list of scenes
+ * needs to be easier to navigate through too/collapsible"): every scripted
+ * beat of the campaigns handed in, by act, then chapter, in story order,
+ * seen or locked, with counts. A chapter the save has seen nothing of keeps
+ * its name back, so a later act's title is not given away; its scenes count
+ * as locked.
+ */
+export function sceneLedgerActs(
+    campaigns: readonly StoryCampaign[],
+    scripts: SceneLedgerScripts,
+    memory: LedgerMemory,
+): SceneLedgerAct[] {
+    const acts = new Map<number, SceneLedgerChapter[]>();
+    for (const campaign of [...campaigns].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))) {
+        const entries: SceneLedgerEntry[] = campaign.beats
+            .filter(beat => (scripts.get(beat.id)?.length ?? 0) > 0)
+            .map(beat => {
+                const seen = hasSeenBeat(beat.id, memory);
+                return { beatId: beat.id, titleKey: seen ? ledgerTitleKey(beat.id) : null, seen };
+            });
+        if (!entries.length) continue;
+        const seen = entries.filter(entry => entry.seen).length;
+        const act = ledgerActOf(campaign.id);
+        const chapter: SceneLedgerChapter = {
+            id: `chapter:${campaign.id}`,
+            campaignId: campaign.id,
+            nameKey: seen > 0 ? campaign.nameKey : null,
+            entries,
+            seen,
+            total: entries.length,
+        };
+        acts.set(act, [...(acts.get(act) ?? []), chapter]);
+    }
+    return [...acts.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([act, chapters]) => ({
+            id: `act:${act}`,
+            act,
+            nameKey: LEDGER_ACT_KEY,
+            chapters,
+            seen: chapters.reduce((sum, chapter) => sum + chapter.seen, 0),
+            total: chapters.reduce((sum, chapter) => sum + chapter.total, 0),
+        }));
+}
+
+/**
+ * The sections open when the player has not chosen any yet: the current
+ * act (the last one with a scene seen) and, inside it, the chapter of the
+ * last scene seen. Nothing when nothing is seen.
+ */
+export function defaultOpenSections(acts: readonly SceneLedgerAct[]): string[] {
+    const act = [...acts].reverse().find(candidate => candidate.seen > 0);
+    if (!act) return [];
+    const chapter = [...act.chapters].reverse().find(candidate => candidate.seen > 0);
+    return chapter ? [act.id, chapter.id] : [act.id];
+}
+
 // ─── the replay ───
 
 /** What a replay needs besides the script: the save, and species names. */
@@ -207,8 +314,10 @@ export function ledgerReplayLines(entries: readonly LedgerEntry[], ctx: LedgerRe
 
 function replayEntry(entry: LedgerEntry, ctx: LedgerReplayContext): StoryLine[] {
     switch (entry.kind) {
-        case 'line':
-            return [speak(entry.who, entry.key, entry.emotion, entry.params, ctx)];
+        case 'line': {
+            const line = speak(entry.who, entry.key, entry.emotion, entry.params, ctx);
+            return [entry.thought ? { ...line, thought: true } : line];
+        }
         case 'branch': {
             const side = evaluateLedgerCondition(entry.when, ctx.memory) ? entry.then : (entry.otherwise ?? []);
             return side.flatMap(inner => replayEntry(inner, ctx));

@@ -34,6 +34,7 @@ import {
     worldMapFurthestRegion,
     worldMapOffset,
     worldMapRegionState,
+    worldMapRoadCurve,
 } from '../../../../shared/config/town/world-map.config';
 import { nearestInDirection, type NavDirection } from '../../../../shared/lib/input/nearest-in-direction';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
@@ -777,20 +778,12 @@ export class GateMapComponent {
 
     // ─── roads ───
 
-    private curve(from: { x: number; y: number }, to: { x: number; y: number }): string {
-        const mx = (from.x + to.x) / 2;
-        const my = (from.y + to.y) / 2;
-        const cx = Math.round(mx - (to.y - from.y) * 0.15);
-        const cy = Math.round(my + (to.x - from.x) * 0.15);
-        return `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
-    }
-
     protected readonly roads = computed<RoadView[]>(() => {
         const furthest = this.furthestRegion();
         const out: RoadView[] = [];
         for (const node of this.nodes()) {
             if (node.def.kind === 'region' && node.id !== 'the-hometown-wilds') continue;
-            out.push({ id: `home:${node.id}`, d: this.curve(WORLD_MAP.squareAnchor, node.def), state: 'home' });
+            out.push({ id: `home:${node.id}`, d: worldMapRoadCurve(WORLD_MAP.squareAnchor, node.def), state: 'home' });
         }
         for (const edge of worldMapEdges()) {
             const from = getWorldMapNode(edge.from);
@@ -801,7 +794,7 @@ export class GateMapComponent {
                 : edge.from === furthest
                   ? 'next'
                   : 'shut';
-            out.push({ id: `${edge.from}>${edge.to}`, d: this.curve(from, to), state });
+            out.push({ id: `${edge.from}>${edge.to}`, d: worldMapRoadCurve(from, to), state });
         }
         for (const node of this.nodes()) {
             const spur = node.def.spur;
@@ -825,7 +818,7 @@ export class GateMapComponent {
     protected readonly landRoads = worldMapEdges().flatMap(edge => {
         const from = getWorldMapNode(edge.from);
         const to = getWorldMapNode(edge.to);
-        return from && to ? [{ id: `${edge.from}>${edge.to}`, d: this.curve(from, to) }] : [];
+        return from && to ? [{ id: `${edge.from}>${edge.to}`, d: worldMapRoadCurve(from, to) }] : [];
     });
 
     constructor() {

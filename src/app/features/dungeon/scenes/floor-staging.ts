@@ -4,6 +4,7 @@ import { bounded } from '../../../core/scenes/base/camera-fade';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { cameraRumbleShape } from '../../../shared/lib/rendering/camera-rumble-curve';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import type { LegendRingLook } from '../../../shared/lib/cutscene-stage/legend-rings';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
@@ -101,7 +102,10 @@ export function isFaceLead(to: KeeperFaceTarget): to is 'hero' | 'partner' | 'ke
  *   It is block-local like `{ black }`: the block's end hands the camera
  *   back to the scene's framing.
  * - `{ shake }` rumbles the camera, `light` (the swift mood's) or `heavy`
- *   (the loud mood's). Dropped entirely under Reduce motion.
+ *   (the loud mood's): the one soft rumble (`director.rumble`,
+ *   `BALANCE.cameraRumble`), capped per scene and never stacked. The beat
+ *   holds for the rumble's length either way. Dropped entirely under
+ *   Reduce motion.
  * - `{ flash }` flashes the screen white once or twice (two at most, WCAG
  *   2.3.1's three flashes a second).
  * - `{ anim: id, name, fallback? }` plays one animation once (`Nod`,
@@ -151,8 +155,8 @@ export interface StagingHost {
     readonly bodies: StagingBodies;
     /** The tile a `{ walk }`'s `to` is an offset from: the Keeper's own. */
     readonly origin: GridPosition;
-    readonly director: Pick<CutsceneDirector, 'wait' | 'flashWhite' | 'emote' | 'panTo'>;
-    camera(): Pick<Phaser.Cameras.Scene2D.Camera, 'shake' | 'stopFollow' | 'centerOn'>;
+    readonly director: Pick<CutsceneDirector, 'wait' | 'flashWhite' | 'emote' | 'panTo' | 'rumble'>;
+    camera(): Pick<Phaser.Cameras.Scene2D.Camera, 'stopFollow' | 'centerOn'>;
     /** Reduce motion (the in-game setting): walks snap, pans cut, shakes go. */
     reducedMotion(): boolean;
     /**
@@ -163,6 +167,20 @@ export interface StagingHost {
     mayWalk?(id: KeeperActorId): boolean;
     /** Hand the camera back to the scene's framing (`endStaging`, after a `{ pan }`). */
     reframe(): void;
+    /**
+     * Where the scene's framing will hold the view's center once `reframe`
+     * runs (a live floor's follow on the leader, `followRestCenter`), or
+     * null. Given, `returnFromStaging` eases there before it reframes, so
+     * the follow takes over without a jump. Absent (the boss floor, whose
+     * `reframe` eases on its own): the block's end only reframes.
+     */
+    followCenter?(): { x: number; y: number } | null;
+    /**
+     * Where a `{ pan }` onto a body at `at` (world px) aims: the point held on
+     * the map the camera is kept on (the boss floor's `cameraTarget`), so the
+     * view never travels past the floor. Absent: `at` itself.
+     */
+    panTarget?(at: { readonly x: number; readonly y: number }): { x: number; y: number };
     /**
      * Play a `{ rings }` look centered on `at` (a body's feet, world px),
      * resolving when it is over. Absent: the host cannot draw one, and the
@@ -209,9 +227,8 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
     const tuning = BALANCE.keeperDirections;
     if ('shake' in entry) {
         if (host.reducedMotion()) return;
-        const [ms, intensity] = tuning.shake[entry.shake];
-        host.camera().shake(ms, intensity);
-        await bounded(host.director.wait(ms));
+        host.director.rumble(entry.shake, { reducedMotion: false });
+        await bounded(host.director.wait(cameraRumbleShape(entry.shake).totalMs));
         return;
     }
     if ('flash' in entry) {
@@ -242,15 +259,16 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
         return;
     }
     if ('pan' in entry) {
-        const at = keeperBody(host.bodies, entry.pan)?.target();
-        if (!at) return;
+        const body = keeperBody(host.bodies, entry.pan)?.target();
+        if (!body) return;
+        const at = host.panTarget?.(body) ?? { x: body.x, y: body.y };
         state.panned = true;
         if (host.reducedMotion()) {
             const camera = host.camera();
             camera.stopFollow();
             camera.centerOn(at.x, at.y);
         } else {
-            await bounded(host.director.panTo({ x: at.x, y: at.y }, tuning.panMs));
+            await bounded(host.director.panTo(at, tuning.panMs));
         }
         return;
     }
@@ -263,6 +281,23 @@ export function endStaging(host: StagingHost, state: StagingState): void {
     if (!state.panned) return;
     state.panned = false;
     host.reframe();
+}
+
+/**
+ * A block's end that played out: after a `{ pan }`, ease the camera onto
+ * where the scene's framing will hold it (`StagingHost.followCenter`),
+ * bounded, and only then reframe, so the re-armed follow does not move it
+ * (owner playtest 2026-11-29, `follow-handback.ts`). Under Reduce motion,
+ * or on a host with no follow point, it reframes at once, as `endStaging`.
+ * A block that ended early still ends through `endStaging` in its
+ * `finally`, which is a no-op once this has run. Stops before the reframe
+ * once `live` goes false: that camera is no longer this block's.
+ */
+export async function returnFromStaging(host: StagingHost, state: StagingState, live: () => boolean = () => true): Promise<void> {
+    if (!state.panned) return;
+    const back = host.reducedMotion() ? null : host.followCenter?.() ?? null;
+    if (back) await bounded(host.director.panTo(back, BALANCE.keeperDirections.panMs));
+    if (live()) endStaging(host, state);
 }
 
 /** Which way an actor was last turned: a cutscene actor's driver keeps none it can be asked for. */
@@ -416,6 +451,8 @@ export interface FloorStage {
     reducedMotion(): boolean;
     /** The floor's own framing back: the camera follows the leader again. */
     reframe(): void;
+    /** Where that follow holds the view's center on the leader (`StagingHost.followCenter`), or null. */
+    followCenter?(): { x: number; y: number } | null;
     /** One sound (`{ sfx }`, any `sound/battle` key). */
     sfx(key: string): void;
 }
@@ -457,6 +494,7 @@ export function floorStagingHost(stage: FloorStage, keeper: FloorKeeper): Stagin
         reducedMotion: () => stage.reducedMotion(),
         mayWalk: floorMayWalk(keeper),
         reframe: () => stage.reframe(),
+        followCenter: () => stage.followCenter?.() ?? null,
     };
 }
 

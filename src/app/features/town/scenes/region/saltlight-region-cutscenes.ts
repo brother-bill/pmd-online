@@ -21,6 +21,9 @@ import {
     type MarkOffset,
     type RegionStoryContext,
 } from './region-story-staging';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
+import { cueLines } from '../hub-world/line-cues';
 
 /**
  * Saltlight's two story scenes, told on Saltlight's own map (R85: "Saltlight
@@ -134,7 +137,8 @@ export function saltlightEpilogueAnimations(script: StoryScript): CutsceneAnimat
  */
 export async function playSaltlightOnMap(ctx: RegionStoryContext): Promise<boolean> {
     const say = castLines(ctx.script, ACT2_LANDING_CAST, ctx.speciesName);
-    const tell = (table: readonly SceneLine[]) => ctx.say(say(table));
+    // The map on screen on the lines that talk about it (`STORY_MAP_STEPS`).
+    const tell = (table: readonly SceneLine[]) => ctx.say(cueLines(say(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.saltlight)));
     const L = ACT2_LANDING_LINES.saltlight;
     const M = SALTLIGHT_STORY_MARKS;
     const kit = regionStoryKit(ctx);
@@ -268,6 +272,8 @@ export async function playSaltlightEpilogueOnMap(ctx: RegionStoryContext): Promi
         const walkedUp = bounded(Promise.all([kit.look(view, walk), shore ? kit.move(ampharos, shore) : Promise.resolve()]));
         await tell(L.open);
         await walkedUp;
+        // The pair, watching him go by: who he is to Lanturn, and why the lamp.
+        await tell(L.why);
         if (ampharos && lanturn) ampharos.faceToward(lanturn.position);
         if (lanturn) {
             lanturn.faceToward(ampharos?.position ?? lanturn.position);
@@ -285,6 +291,7 @@ export async function playSaltlightEpilogueOnMap(ctx: RegionStoryContext): Promi
         ctx.playSfx(BELL_RING_SFX);
         await lamp.dip();
         await tell(L.bell);
+        await tell(L.watch);
         await tell(L.thanks);
 
         // Ampharos walks home in the dark with the light at his back.

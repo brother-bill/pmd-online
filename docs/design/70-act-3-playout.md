@@ -303,7 +303,10 @@ uses at 18:00). Dialga is there. Palkia arrives by folding the air (the
 title screen's Palkia animation, if it exists in the title set; otherwise a
 white flash and a wipe, §14). Each holds a glow: Dialga a stopped clock-face
 of light, Palkia a fold of a lane, cobbles and a doorstep, hanging in the
-air. Music: none while they argue.
+air. Music: "At the End of the Road" (DX) from the first line, under the
+quarrel, the lane and the offer (ticket #5223, owner playtest 2026-11-29:
+"no appropriate music is being played in this scene for a lot of the early
+dialogue"; this said "none while they argue").
 
 > **Dialga:** _GRRAAAHN._ There. You see. He's here. In MY tower.
 > **Palkia:** Your tower is in my rift. Technically.
@@ -363,7 +366,8 @@ the Partner's words; owner §0.1, "the player chooses how they say it"; see
 - "(Close the door.)" (the Partner says nothing at all)
 
 The Partner reaches up and **pushes the door shut** themselves. The song
-stops mid-phrase. The glow goes back to being two halves.
+stops mid-phrase. The glow goes back to being two halves, and the scene's
+own track comes back under the hold.
 
 > **Dialga:** …
 > **Palkia:** _(after a while)_ So. What do we do with it now?
@@ -955,9 +959,16 @@ The mountain does **not** heal. Its Refrain is in the hoard (Act 4).
 summit, straight after A3-7d; beat `act3.map`, then `act3.complete`). Doc 13
 Act 7's Alakazam loss, moved here, where it has a mountain to hold.
 
-Staging: the gray blizzard; no music; wind only, ducked under the dialogue.
-Alakazam does not open his eyes until his third line. Gray is creeping up
-his arms from the snow.
+Staging: the gray blizzard. Alakazam does not open his eyes until his third
+line. Gray is creeping up his arms from the snow. (Owner playtest
+2026-11-29, as built: music from the first line, World Calamity, the theme
+he named the Refrain over in A3-0b, until the map is held out, when Through
+the Sea of Time comes in; "no music, wind only" played as the windy
+ambience track, which the owner heard as the weak part. The wind is drawn
+instead: the dungeon's snow and wind skies over the painting, and gusts.
+The gray climbs him in three turns the team reacts to: the hero knows it on
+sight, the Partner cannot believe it, then steps toward him, and the hero
+remembers Charizard's warning. `act3-north-cutscenes.ts`, `playMap`.)
 
 > **Alakazam:** You're late. That's fine. I have been holding a mountain. It passes the time.
 > **Alakazam:** _(the map unrolls itself in the wind in front of him; the blank corner fills in, line by line, in his handwriting)_ Hm. There. That is the road. Under the mountain, along the edge of the world, and down. That is where every line I ever drew was going.
@@ -1056,7 +1067,7 @@ verified R2 manifest (doc 14 §6), confirmed per scene at build time.
 | Halfturn | day | a river running both ways (two water loops panned against each other), a ferry bell | existing calm theme |
 | Temporal Tower | dusk-locked | many clocks, none in time; one gear catching | EoS "Temporal Tower"; fight "Dialga's Fight to the Finish!" |
 | Spacial Rift | none | a hollow, stretching room tone; distant fabric tearing | EoS "Spacial Rift" |
-| The Hour Before | dusk | the town's evening heard through a door: swifts, a bakery shutter, distant voices | silence, then **"Goodnight"** (the evening song; the cue returns in Act 4), cut dead when the door shuts |
+| The Hour Before | dusk | the town's evening heard through a door: swifts, a bakery shutter, distant voices | "At the End of the Road" (DX) from the first line, then **"Goodnight"** (the evening song; the cue returns in Act 4), cut dead when the door shuts; the opening again under the hold |
 | The Long Walk | dusk | high-altitude wind (Act 2), the waystation bell at evening | none |
 | The empty post | morning | the square's crowd, unusually quiet | none, then the square's |
 | The stash | day | rain dripping off the mill wheel; creaking shelves | "Team Skull" under Sableye, out before the confession |
@@ -1070,6 +1081,13 @@ verified R2 manifest (doc 14 §6), confirmed per scene at build time.
 | The Observatory | dawn | snow on canvas, a kettle | none |
 | Vast Ice Mountain | day, gray | blizzard, ducked; then graypatch tone | cut dead on floor 3 |
 | The Map | gray | wind only, then **nothing** for one second | none. The act card plays over wind |
+
+Every Keeper's talk has its own arrival track from its first line since
+ticket #5223 (2026-11-29): `BOSS_INTRO_BGM` in `music-registry.ts`, each row
+with its reason, in place of the plans above for Temporal Tower, Spacial
+Rift, Under the waystation bell, World Abyss, The Nightmare, Dark Crater and
+Hidden Land. A solemn Keeper's music still dies as it arrives; the track
+comes in as it speaks.
 
 The **bell** stays silent all act. The only bells that ring are Bronzong's
 (at dusk and once in the wind), and Chime's Heal Bell in the fight, which
@@ -1304,8 +1322,10 @@ Still owed (everything below is staged on the square or over a painting):
   `inverted-world` painting (doc 68 §3.2), the door hanging in it: wired in
   `GIRATINA_FIRST` (`{ black: true, backdrop: 'inverted-world' }`), and
   on the CDN since 2026-11-18. The arena itself is still not inverted.
-- **Sky of wells** (item 12): told by the narrator over the `sky-of-wells`
-  painting (A3-7e); no sky layer in play, no online pulses.
+- **Sky of wells** (item 12): told by the narrator in Arceus's scene; no
+  sky layer in play, no online pulses. The `sky-of-wells` painting (gray
+  daytime wells, not the night of lit well mouths the line describes) left
+  `STORY_BACKDROPS` on 2026-11-29; the CDN still serves it.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
 - **Observatory map** (item 2): A3-7a plays from the square over the
   `observatory` painting with a cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
@@ -1314,13 +1334,19 @@ Still owed (everything below is staged on the square or over a painting):
   `feature/region/observatory.png`, drawn after the A3-7a backdrop) with
   Cubchoo at the map wall and Deino at the fire; the beats still play from
   the square (moving their home onto the map is the next step).
-- **The summit** (A3-7d, A3-7e): Kyurem's scene narrates Alakazam and
-  Tyranitar (no cast staged on the boss floor). A3-7e plays on the next
-  square entry over the `sky-of-wells` painting and gray. "Silenced mid-sentence" (item 14) is
-  approximated: Alakazam's unfinished line ("…how I feel about") is shown
-  again under the ▯▯▯ nameplate, then a gray flare; there is no typewriter
-  cut, no sprite fade. The act card is the held dialog over the square, not a
-  moving shot of Tyranitar walking (narrated instead).
+- **The summit** (A3-7d, A3-7e): both scenes draw `SUMMIT_BACKDROP`
+  (`summit-staging.ts`) with Alakazam and Tyranitar on its snow. Until
+  2026-11-29 that was the `sky-of-wells` painting, wells hanging in gray
+  cloud with no ground, which the owner read as "floating buildings". The
+  summit has its own painting since then, `vast-ice-summit` (the owner's
+  pick: a snow ledge over a sea of cloud, rocks at both sides), and until
+  the owner uploads it to the CDN the Observatory's snowfield stands in
+  under the same marks (`STORY_BACKDROP_STAND_INS`). A3-7e plays on the next square entry
+  in a drawn blizzard (`summit-blizzard.ts`). "Silenced mid-sentence" (item
+  14) is approximated: Alakazam's unfinished line ("…how I feel about") is
+  shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
+  (`GrayDrain`) and he fades; there is no typewriter cut. The act card is
+  the held dialog over the square, after Tyranitar walks off the painting.
 - **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
   letter is read at the board and the charter settled at Persian's bank, as
   square scenes.
@@ -2016,3 +2042,112 @@ new lines in place; this section says why.
   scenes are still English in es and ja, as before this pass.
 - No music cue changed and no new one is asked for.
 
+
+## §21 The owner's Act 3 story pass: the heroes ask, the Partner's choice is earned (2026-11-29)
+
+The owner, playing the story in the story browser on 2026.11.29+1c3040c
+(point numbers are that build's; scenes are named here by chapter id): too
+little context, a party too calm about what happens, characters changing
+their minds without inner conflict, and moments that are hard to remember
+unless a later scene reminds you. Direction for the whole story: the world
+is a mystery, some Pokémon know more, and the heroes investigate. Each
+scene below now says what it is for, gives the hero or the Partner a
+question and an answer, and reminds the player of the earlier moment it
+pays off. Hero thoughts use the thought line of #5209 (doc 14 §4a). New
+keys are lettered after the line they follow, or a named block. English
+only; es and ja keep their old rows (the two changed lines go stale by
+computation, the new keys fall back to English).
+
+**A2-5e, Ampharos goes to Saltlight** (point 60). *For:* the second mirror
+(two who part without losing anything) and the rule the whole plot turns
+on, Latios's "held by one, it hangs by a thread; held by more than one, it
+stays" (A2-2d), shown on a lighthouse. New `why` block: the hero asks who
+Ampharos is, the Partner tells it (the guild's first lamp, mates once,
+letters instead of visits, the lamp out at the second bell every night)
+and quotes Latios; the hero thinks the rest. New `watch` block: the hero
+guesses they are back together; the close corrects it (`home`: he goes
+home, the light holds, "It needed him not to leave it alone").
+
+**Corsola, mochi-bound** (point 62, Spacial Rift 12F). *For:* the first
+clue to how the buyer gets things. The Partner knows Corsola from
+Saltlight (A2-1a), the hero asks where the shells go, the hero recalls the
+twins' notice (A3-0c); freed, Corsola tells of a kind voice and a pink
+sweet, the hero ties it to Team Rascal's buyer, and the Partner says
+something at the bottom wants things. Paid at A3-3b (paid in mochi) and
+A3-3d (Chime ate it).
+
+**After Dialga and after Palkia** (new `talk` blocks). *For:* the Partner's
+choice at the top of the tower. After Dialga: the bell turned over "just
+checking" (A1), the well's confession (A2-5b), the town's name never said
+aloud, and the Partner refusing to hope. After Palkia: the evenings on the
+beach before the hero washed up, and the hero quoting the Partner's own
+A2-2d words back: not holding on alone.
+
+**A3-2a, The Hour Before** (point 64). *For:* the act's center: the cure
+offered and refused because it would undo the two of them. Added: the
+hero's wrong guess (one Keeper took the other's half; `4e`, `4f`), the
+hero's thought on what the cure would cost them (`17d`) and the Partner
+wanting it and not at once (`17e`), and **a staged visit to Evensong**
+(`visit`): Dialga lets the pair step into the held hour, the town's dusk
+painting comes up over the summit with the pair on the lane under the
+tower, and the Partner shows the bakery, the tower's roll call and the
+empty blue step. The hero finds the clue Chime pays at A3-3d (who was
+listening to the roll call?), and the Partner finds that the first thing
+they wanted was to show the hero. Then the song, the threshold and the
+refusal as before. The Long Walk (A3-2b) adds the hero's question and the
+Partner's answer: "Home used to be a place. I think it's a who now."
+
+*The visit, proposed and built:* a walkable Evensong is a new district
+(map, collisions, NPCs, arrivals), several days of map work, and Act 4
+already plans the town's return (doc 71 §15 item 14). The `partner-town-dusk`
+painting already ships, so the visit is a staged cutscene on it
+(`visitEvensong`, `HOUR_BEFORE_VISIT_STAGING`), at no asset cost.
+
+**A3-3a, The empty post** (point 66). *For:* the betrayal lands on the
+whole town. The town is on stage: Pachirisu, Magnemite, Kangaskhan,
+Chansey, Sentret and Azurill in a half ring at the post where Zangoose
+stands (`EMPTY_POST_CROWD`). The hero first suspects Team Rascal (`6b` to
+`6d`); Nib says who Chime was taking the bell to and what Chime gave the
+buyer (`7d`, `7e`), the town reacts (`7f`, `7g`), and the hero remembers
+Chime knowing about the Soul Dew before anyone said (A2-2c, `7h`). Nib
+sends them to the mill (`8b`).
+- `open.1`: "…The slip box is empty. The town has gathered, which it never does." → "…The slip box is empty. The whole square has gathered around Chime's spot, which it never does, and Zangoose is standing in it."
+
+**A3-3b, The stash.** Why Chime asked for the bell (`16d`, `16e`), and the
+Partner's decision said plainly:
+- `22`: "(the bell held tight) I've decided." → "(the bell held tight) Then that's where we're going. I want to hear Chime say it. To my face."
+
+**A3-4a, Nib, and A3-4b, Return to sender** (points 69, 70). *Decided:* the
+blank nameplate is the forgetting at work (doc 13 §14 rule 4), not a bug.
+Now the Partner reaches for the name and cannot find it (`3b`) and the hero
+notices the name over its words is gone (`3c`). At the pond the Partner
+promises the whole name back and the hero asks where a taken name goes
+(`returns.after.2`, `3`), which Giratina answers (A3-4d).
+
+**A3-3c, The Soul Dew** (point 71). *For:* what the buyer takes and what it
+costs. New `why` block: Latios left it with Latias when he flew north;
+the Partner asks why the buyer wanted it; Latios: what is held has a hold;
+the hero recalls Sableye's rule; Latias sees she would have stopped
+missing him, Latios that he would have come home to one cup; the hero sees
+what Team Rascal saved; the Partner's bell sat on the same shelves. The
+Partner's guess closes it (`partner.2`): what took Evensong wanted this.
+
+**A3-7c, Charizard goes** (point 94). *For:* the second mirror's parting,
+with a quarrel. Charizard makes Alakazam say the cost (`3b`, `3c`);
+Alakazam gives his reasons in haiku (`3e`, `3f`: everything taken is at
+the road's end, and eleven years of maps should draw one road back);
+Charizard's reason (`3g`: he cannot carry him out of this one); the hero
+sees both are right (`3h`); the Partner asks Charizard to help hold it
+(`3i`) and hears why he cannot (`3j`, `3k`).
+
+**A3-7e, The map.** Its staging and music are #2053's. Added after the
+loss: the hero feels the gray reach for his name, as it took Nib's, and
+holds it (`after.2b`); the Partner says it out loud, as Darkrai told them
+(`after.2c`).
+
+**Behavior (decided)**
+- Nib's ▯▯▯ is the forgetting; characters now notice it on screen.
+- The Evensong visit is a held hour: nothing in it moves, and nobody is
+  met there. "Someone small" stays unseen (doc 71).
+- The hero's reunion with the Partner after Act 4's farewell is A4-6c, the
+  Return; this pass does not touch Act 4.

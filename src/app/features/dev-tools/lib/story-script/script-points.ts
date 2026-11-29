@@ -5,7 +5,7 @@
  * (R86); the jump is the story browser's alone, so it stays here.
  */
 import type { ScriptScene } from '../../../town/lib/story-script/story-script-catalog';
-import type { StoryStep } from '../story-dev/story-timeline';
+import type { StoryStep } from '../../../town/lib/story-stage/story-timeline';
 
 /**
  * The story line's point for a scene's jump: the point that PLAYS its beat

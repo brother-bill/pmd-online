@@ -5,11 +5,13 @@ import { stageDirection, type CutsceneAnimationDecl, type StageActor, type Stage
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { castLines, lightScene, sceneLine, type BackdropPoint, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, sceneThought, type BackdropPoint, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop } from '../../../story/scenes/story-backdrops';
 import { CHIME_POST_STATION, playSquareReask, type Act2SquareContext } from './act2-square-cutscenes';
 import { stageInPainting } from './act2-shore-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
+import { storyMapCues } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
@@ -69,6 +71,11 @@ export const ACT3_SQUARE_CAST = {
     nib: { species: 'Shuppet', dexNo: 353, name: 'Nib' },
     // Nib once its name has gone (doc 13 §14 rule 4: the device is a glyph).
     nameless: { species: 'Shuppet', dexNo: 353, name: '▯▯▯' },
+    // A3-3a's crowd at the post (owner 2026-11-29: "the town looked empty"), who only watch.
+    kangaskhan: { species: 'Kangaskhan', dexNo: 115 },
+    chansey: { species: 'Chansey', dexNo: 113 },
+    sentret: { species: 'Sentret', dexNo: 161 },
+    azurill: { species: 'Azurill', dexNo: 298 },
 } as const satisfies Record<string, SceneCastMember>;
 
 export const ACT3_SQUARE_DEX_NOS = [...new Set(Object.values(ACT3_SQUARE_CAST).map(member => member.dexNo))];
@@ -95,6 +102,7 @@ const nib = sceneLine('nib');
 const nameless = sceneLine('nameless');
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
+const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
 
 /** The refusal (doc 70 §12.2): the Partner's words, chosen by the player (§17 Q1). */
@@ -213,6 +221,9 @@ export const ACT3_SQUARE_LINES = {
             dialga('story.act3.offer.4b', 'Angry'),
             palkia('story.act3.offer.4c'),
             palkia('story.act3.offer.4d', 'Happy'),
+            // Owner 2026-11-29 (the heroes as investigators): the hero's wrong guess, corrected.
+            hero('story.act3.offer.4e'),
+            palkia('story.act3.offer.4f', 'Angry'),
         ],
         lane: [
             partner('story.act3.offer.5', 'Surprised'),
@@ -238,8 +249,34 @@ export const ACT3_SQUARE_LINES = {
             // R53: the cost said to the hero, and the Partner's answer to it (the well, A2-5d).
             dialga('story.act3.offer.17b', 'Sad'),
             partner('story.act3.offer.17c', 'Teary-Eyed'),
+            // Owner 2026-11-29 ("conflicting thoughts, inner turmoils"): what the
+            // hero would lose, thought; and the Partner wanting it and not, at once.
+            heroThinks('story.act3.offer.17d', 'Doubtful'),
+            partner('story.act3.offer.17e', 'Teary-Eyed'),
         ],
         door: [narrator('story.act3.offer.door.1'), narrator('story.act3.offer.door.2')],
+        /**
+         * Owner playtest 2026-11-29 (point 64: "nicer to explore the partner's
+         * old town before turning it down"): Dialga lets the pair step into
+         * the held hour, over the town's dusk painting, before the song
+         * starts. The Partner shows the hero Evensong (the bakery, the tower's
+         * roll call, the empty blue step), the hero finds the clue Chime pays
+         * at A3-3d, and the Partner finds what they want most is to show it
+         * to the hero: what the refusal is made of.
+         */
+        visit: [
+            dialga('story.act3.offer.visit.0', 'Sad'),
+            narrator('story.act3.offer.visit.1'),
+            partner('story.act3.offer.visit.2', 'Teary-Eyed'),
+            hero('story.act3.offer.visit.3'),
+            partner('story.act3.offer.visit.4', 'Sad'),
+            partner('story.act3.offer.visit.5'),
+            heroThinks('story.act3.offer.visit.6', 'Doubtful'),
+            partner('story.act3.offer.visit.7', 'Teary-Eyed'),
+            partner('story.act3.offer.visit.8', 'Teary-Eyed'),
+            heroThinks('story.act3.offer.visit.9'),
+            narrator('story.act3.offer.visit.10'),
+        ],
         threshold: [
             partner('story.act3.offer.18', 'Sad'),
             partner('story.act3.offer.19', 'Sad'),
@@ -270,6 +307,11 @@ export const ACT3_SQUARE_LINES = {
             partner('story.act3.long-walk.2'),
             hero('story.act3.long-walk.3'),
             partner('story.act3.long-walk.4'),
+            // Owner 2026-11-29: the hero asks why the door was shut, and the Partner says it plainly.
+            hero('story.act3.long-walk.4b'),
+            partner('story.act3.long-walk.4c', 'Sad'),
+            partner('story.act3.long-walk.4d', 'Happy'),
+            heroThinks('story.act3.long-walk.4e'),
         ],
         chime: [chime('story.act3.long-walk.5', 'Happy'), chime('story.act3.long-walk.6')],
         /** Ho-Oh's cracked bell (`faraway-ember` = take): the buyer only wants what is not finished. */
@@ -290,6 +332,10 @@ export const ACT3_SQUARE_LINES = {
             zangoose('story.act3.empty-post.4'),
             partner('story.act3.empty-post.5', 'Worried'),
             zangoose('story.act3.empty-post.6', 'Sad'),
+            // Owner 2026-11-29: the hero's first guess (Team Rascal took the post, and the bell), corrected by Nib.
+            heroThinks('story.act3.empty-post.6b', 'Doubtful'),
+            hero('story.act3.empty-post.6c', 'Angry'),
+            zangoose('story.act3.empty-post.6d', 'Worried'),
         ],
         nib: [narrator('story.act3.empty-post.nib.0')],
         /** Nib's first words read `rascal-report`. */
@@ -300,7 +346,16 @@ export const ACT3_SQUARE_LINES = {
             nib('story.act3.empty-post.7'),
             nib('story.act3.empty-post.7b', 'Sad'),
             partner('story.act3.empty-post.7c', 'Teary-Eyed'),
+            // Owner 2026-11-29 ("better at explaining that chimecho was betraying
+            // everyone"): to whom, and with what, said in front of the town it
+            // was done to; the hero remembers the clue from the heist (A2-2c).
+            hero('story.act3.empty-post.7d', 'Worried'),
+            nib('story.act3.empty-post.7e', 'Sad'),
+            pachirisu('story.act3.empty-post.7f', 'Surprised'),
+            magnemite('story.act3.empty-post.7g'),
+            heroThinks('story.act3.empty-post.7h', 'Doubtful'),
             zangoose('story.act3.empty-post.8', 'Determined'),
+            nib('story.act3.empty-post.8b'),
         ],
     },
     // A3-3b
@@ -334,6 +389,9 @@ export const ACT3_SQUARE_LINES = {
         slips: [
             partner('story.act3.stash.15', 'Worried'),
             sableye('story.act3.stash.16'),
+            // Owner 2026-11-29: why Chime asked for the bell, said to the two it was done to.
+            partner('story.act3.stash.16d', 'Worried'),
+            sableye('story.act3.stash.16e', 'Sad'),
             // R63: what came before (Chime and the café counter, A2), and what the Partner did.
             hero('story.act3.stash.16b', 'Surprised'),
             sableye('story.act3.stash.16c', 'Angry'),
@@ -361,6 +419,11 @@ export const ACT3_SQUARE_LINES = {
             sableye('story.act3.nib.1', 'Angry'),
             nameless('story.act3.nib.2', 'Worried'),
             sableye('story.act3.nib.3', 'Worried'),
+            // Owner playtest 2026-11-29 (points 69, 70: "did Nib's name get
+            // forgotten?"): yes, and the pair notice it on screen. The ▯▯▯ over
+            // its words is the forgetting, not a bug (doc 13 §14 rule 4).
+            partner('story.act3.nib.3b', 'Surprised'),
+            heroThinks('story.act3.nib.3c', 'Doubtful'),
             zangoose('story.act3.nib.4', 'Worried'),
             nameless('story.act3.nib.5', 'Worried'),
             nameless('story.act3.nib.6', 'Sad'),
@@ -392,13 +455,34 @@ export interface Act3SquareContext extends Act2SquareContext {
 const TEAM = [ACT3_SQUARE_CAST.alakazam, ACT3_SQUARE_CAST.charizard, ACT3_SQUARE_CAST.tyranitar];
 
 /**
+ * A3-3a's crowd (owner playtest 2026-11-29, point 66: "the town looked empty
+ * in this cutscene even though it mentioned people gathering. should be
+ * gathering around chimecho's place where zangoose is now"): townsfolk in a
+ * half ring in front of the party post, world px from the post's keeper,
+ * all facing it. Pachirisu and Magnemite speak; the rest watch. Each is set
+ * down on the nearest ground (`CutsceneStage.spotFor`), and nobody walks.
+ */
+export const EMPTY_POST_CROWD = [
+    { member: ACT3_SQUARE_CAST.pachirisu, dx: -40, dy: 34, facing: 'up-right' },
+    { member: ACT3_SQUARE_CAST.magnemite, dx: 44, dy: 30, facing: 'up-left' },
+    { member: ACT3_SQUARE_CAST.kangaskhan, dx: -70, dy: 52, facing: 'up-right' },
+    { member: ACT3_SQUARE_CAST.chansey, dx: 74, dy: 52, facing: 'up-left' },
+    { member: ACT3_SQUARE_CAST.sentret, dx: -16, dy: 58, facing: 'up' },
+    { member: ACT3_SQUARE_CAST.azurill, dx: 22, dy: 60, facing: 'up' },
+] as const satisfies readonly { member: SceneCastMember; dx: number; dy: number; facing: Direction8 }[];
+
+/**
  * The cast the square stages on its own map, per scene. The scenes told over
  * a painting (A3-1a, A3-2a, A3-3b, A3-4a) declare their own cast inside the
  * scene (`stage.ensureLoaded`).
  */
 export function act3SquareAnimations(scene: 'skips' | 'refrain' | 'emptyPost'): CutsceneAnimationDecl {
     const cast =
-        scene === 'skips' ? [ACT3_SQUARE_CAST.kecleon] : scene === 'refrain' ? TEAM : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib];
+        scene === 'skips'
+            ? [ACT3_SQUARE_CAST.kecleon]
+            : scene === 'refrain'
+              ? TEAM
+              : [ACT3_SQUARE_CAST.zangoose, ACT3_SQUARE_CAST.nib, ...EMPTY_POST_CROWD.map(spot => spot.member)];
     return cast.map(member => ({ species: member.species, animations: CUTSCENE_WALK_ANIMATIONS }));
 }
 
@@ -476,7 +560,6 @@ export async function playSquareSkips(ctx: Act3SquareContext, opts: { dinner: bo
     const say = linesFor(ctx);
     const L = ACT3_SQUARE_LINES.skips;
     const still = ctx.reducedMotion();
-    const camera = ctx.scene.cameras.main;
     let swapped: SwappedBrothers | null = null;
     try {
         if (still) {
@@ -491,7 +574,7 @@ export async function playSquareSkips(ctx: Act3SquareContext, opts: { dinner: bo
                 await pause(ctx, 160);
             }
             await ctx.say(say(L.open));
-            camera.shake(320, 0.004);
+            ctx.director.rumble('light', { reducedMotion: still });
         }
         const shop = ctx.npcAt('shop');
         const tms = ctx.npcAt('tmshop');
@@ -509,7 +592,7 @@ export async function playSquareSkips(ctx: Act3SquareContext, opts: { dinner: bo
             if (tms) await ctx.director.emote(tms, '!', 700);
         }
         await ctx.say(say(L.side));
-        if (!still) camera.shake(260, 0.003);
+        if (!still) ctx.director.rumble('nudge', { reducedMotion: still });
         const back = swapped;
         swapped = null;
         if (back) await flicker(ctx, still, () => unswap(ctx, back));
@@ -528,7 +611,9 @@ export async function playSquareSkips(ctx: Act3SquareContext, opts: { dinner: bo
  */
 export async function playRefrain(ctx: Act2SquareContext): Promise<void> {
     const { stage, director } = ctx;
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: the east, the blank corner, the Riven Hours on the Gate (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.refrain));
     const L = ACT3_SQUARE_LINES.refrain;
     const gate = ctx.waypoint('gate', 0, 24);
     const leader = await stage.spawn(TEAM[0].species, gate, { facing: 'down', depth: 40 });
@@ -660,6 +745,18 @@ export const HOUR_BEFORE_STAGING = {
     scale: 0.8,
 } as const;
 
+/**
+ * A3-2a's visit to the held hour (owner playtest 2026-11-29), on the
+ * `partner-town-dusk` painting (painting px): the pair on the lane below the
+ * tower, the Partner a step ahead, uphill. The lane's stones are the
+ * painting's floor (`story-backdrop-anchors.spec.ts`).
+ */
+export const HOUR_BEFORE_VISIT_STAGING = {
+    hero: { at: { x: 176, y: 131 }, facing: 'up-right' },
+    partner: { at: { x: 190, y: 126 }, facing: 'up-right' },
+    scale: 0.6,
+} as const satisfies Record<string, PaintingMark | number>;
+
 /** What A3-2a loads (declared in the scene): the Partner walks to the door and away; the rest stand and turn. */
 export function hourBeforeAnimations(script: StoryScript): CutsceneAnimationDecl {
     return paintingAnimations([
@@ -733,22 +830,31 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
                 },
             }),
         );
-        // The door of dusk opens; the tower plays the evening song (the score's cue, after silence). The guardians and the pair turn to it.
+        // The door of dusk opens; the tower plays the evening song (the score's cue). The guardians and the pair turn to it.
         ctx.playScoreCue();
         void black.flare(dusk, { peak: 0.45, inMs: still ? 0 : 900, holdMs: 4000, outMs: still ? 0 : 1200 });
         c.face('dialga', 'up-right');
         c.face('palkia', 'up-left');
         c.face('partner', 'up');
-        await ctx.say(say(L.door));
+        // The door opens on Evensong at 6:13; Dialga lets the pair step into the
+        // held hour before the song starts (the visit), and the song starts as they come back.
+        const [opened, song] = L.door;
+        await ctx.say(say([opened]));
+        await visitEvensong(ctx, c, still);
+        await ctx.say(say([song]));
         // A long silence: four seconds, no box (doc 70 A3-2a). The Partner walks up to the door in it.
         await Promise.all([pause(ctx, still ? 1500 : 4000), c.move('partner', S.threshold, 'up')]);
         await ctx.say(say(L.threshold));
         const answer = await askRefusal(ctx, opts.wellReply);
+        // "The song stops in the middle of a phrase." (doc 70 A3-2a)
+        ctx.stopMusic?.(250);
         await ctx.say(say(L.shut));
-        // The glow goes back to being two halves: the two face each other again.
+        // The glow goes back to being two halves: the two face each other
+        // again, and the scene's own track comes back under them.
         c.face('dialga', 'right');
         c.face('palkia', 'left');
         c.face('partner', 'down');
+        ctx.playScoreOpening?.();
         await ctx.say(say(L.hold));
         // "walks past you to the stairs without a word. You follow."
         const leaving = c.move('partner', S.stairs, 'down', { alpha: 0, ms: 2200 });
@@ -762,6 +868,68 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
         cast?.dismiss();
         ctx.restoreTheme();
         ctx.restoreCamera();
+    }
+}
+
+/**
+ * The visit (`ACT3_SQUARE_LINES.offer.visit`): Dialga's invitation on the
+ * summit, then the town's dusk painting over it with the pair on its lane
+ * (`HOUR_BEFORE_VISIT_STAGING`) while the Partner shows the hero Evensong,
+ * then back to the summit on the last line. The summit's cast is hidden
+ * while the town is up (it is pinned above any painting) and fades back as
+ * the town lifts. When the town's painting will not load, the lines play
+ * over the summit as it is.
+ */
+async function visitEvensong(
+    ctx: Act2SquareContext,
+    summit: PaintingCast<'dialga' | 'palkia' | 'hero' | 'partner'>,
+    still: boolean,
+): Promise<void> {
+    const say = linesFor(ctx);
+    const V = HOUR_BEFORE_VISIT_STAGING;
+    const lines = ACT3_SQUARE_LINES.offer.visit;
+    const invite = lines.slice(0, 1);
+    const inside = lines.slice(1, -1);
+    const back = lines.slice(-1);
+    await ctx.say(cueLines(say(invite), { 0: () => summit.face('dialga', 'down-right') }));
+    const town = await overBackdrop(ctx.scene, 'partner-town-dusk', still ? 0 : 700);
+    const summitCast = (['dialga', 'palkia', 'hero', 'partner'] as const)
+        .map(id => summit.actor(id)?.sprite)
+        .filter((sprite): sprite is NonNullable<typeof sprite> => !!sprite);
+    if (town.hasBackdrop) for (const sprite of summitCast) sprite.setVisible(false);
+    let pair: PaintingCast<'hero' | 'partner'> | null = null;
+    try {
+        pair = await PaintingCast.stand(ctx, town, pairRoles(ctx.script, V, V.scale), {
+            still,
+            animations: paintingAnimations([{ species: ctx.script.cast.hero.species }, { species: ctx.script.cast.partner.species }]),
+        });
+        const p = pair;
+        await ctx.say(
+            cueLines(say(inside), {
+                // The bakery, down the lane to the left.
+                1: () => p.face('partner', 'left'),
+                3: () => p.face('partner', 'up-right'),
+                // The tower, and its roll call.
+                4: () => {
+                    p.face('partner', 'up-right');
+                    p.face('hero', 'up-right');
+                },
+                5: () => void p.emote('hero', '?'),
+                // The step: empty.
+                6: () => {
+                    p.face('partner', 'down');
+                    void p.emote('partner', '…');
+                },
+                // They turn from the town to each other.
+                7: () => p.face('partner', 'down-left'),
+                8: () => p.face('hero', 'up-right'),
+            }),
+        );
+        await Promise.all([ctx.say(say(back)), town.lift(still ? 0 : 700)]);
+    } finally {
+        pair?.dismiss();
+        town.destroy();
+        for (const sprite of summitCast) if (sprite.active) sprite.setVisible(true);
     }
 }
 
@@ -801,13 +969,33 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
     const actors: (StageActor | null)[] = [];
     try {
         ctx.setStationNpcVisible(CHIME_POST_STATION, false);
-        if (post) await director.panTo(post, ctx.reducedMotion() ? 0 : 600);
-        await ctx.say(say(L.open));
+        // The town is already there when the camera arrives: gathered round the
+        // post, where Zangoose stands in Chime's place.
         const keeper = post
             ? await stage.spawn(ACT3_SQUARE_CAST.zangoose.species, post, { facing: 'down', depth: 40, footing: 'post' })
             : null;
         actors.push(keeper);
-        await ctx.say(say(L.crowd));
+        const crowd = post
+            ? await Promise.all(
+                  EMPTY_POST_CROWD.map(spot =>
+                      stage.spawn(spot.member.species, { x: post.x + spot.dx, y: post.y + spot.dy }, { facing: spot.facing, depth: 39 }),
+                  ),
+              )
+            : [];
+        actors.push(...crowd);
+        const [pachirisuActor, magnemiteActor] = crowd;
+        if (post) await director.panTo({ x: post.x, y: post.y + 28 }, ctx.reducedMotion() ? 0 : 600);
+        await ctx.say(say(L.open));
+        await ctx.say(
+            cueLines(say(L.crowd), {
+                0: () => {
+                    if (pachirisuActor) void director.emote(pachirisuActor.sprite, '!', 600);
+                },
+                1: () => {
+                    if (magnemiteActor) void director.emote(magnemiteActor.sprite, '…', 600);
+                },
+            }),
+        );
         const small = post
             ? // A Shuppet off the roof: through it, not round (`StageFooting`).
               await stage.spawn(ACT3_SQUARE_CAST.nib.species, { x: post.x + 24, y: post.y - 40 }, { facing: 'down', depth: 41, footing: 'air' })
@@ -818,8 +1006,21 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
         small?.faceToward(ctx.playerSprite);
         // `let` when the save never answered: Nib came anyway.
         await ctx.say(say(opts.rascalReport === 'report' ? L.report : L.let));
-        await ctx.say(say(L.bell));
-        if (keeper) await director.emote(keeper.sprite, '!', 600);
+        // The town hears it: whose slips went where.
+        const at = (key: string) => L.bell.findIndex(line => line.key === key);
+        await ctx.say(
+            cueLines(say(L.bell), {
+                [at('story.act3.empty-post.7f')]: () => {
+                    if (pachirisuActor) void director.emote(pachirisuActor.sprite, '!', 600);
+                },
+                [at('story.act3.empty-post.7g')]: () => {
+                    if (magnemiteActor) void director.emote(magnemiteActor.sprite, '💢', 600);
+                },
+                [at('story.act3.empty-post.8')]: () => {
+                    if (keeper) void director.emote(keeper.sprite, '!', 600);
+                },
+            }),
+        );
     } finally {
         stage.destroyAll();
         await ctx.restagePost();
@@ -1079,13 +1280,16 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
                 0: () => void c.emote('sableye', '💢'),
                 1: () => void c.emote('nameless', '…'),
                 2: () => void c.hop('sableye'),
-                3: () => {
+                // The Partner reaches for the name, and it is not there.
+                3: () => void c.emote('partner', '!'),
+                4: () => void c.emote('hero', '…'),
+                5: () => {
                     c.face('zangoose', 'left');
                     void c.emote('zangoose', '…');
                 },
                 // "looking along the shelves, at every label in its own handwriting"
-                5: () => c.face('nameless', 'right'),
-                6: () => {
+                7: () => c.face('nameless', 'right'),
+                8: () => {
                     c.face('nameless', 'down');
                     void c.emote('nameless', '…');
                 },

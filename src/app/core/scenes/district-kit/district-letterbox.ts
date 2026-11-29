@@ -41,6 +41,43 @@ export interface Size {
 }
 
 /**
+ * Painting px at a painting's edges that are not part of the picture: a
+ * generator's border. Halfturn's PixelLab painting (the Riven Hours) came
+ * with a near-white column band 4 px wide on its left and 3 px on its
+ * right, which the owner saw as "two white bars going vertically on both
+ * sides of the map" (playtest 2026-11-29).
+ */
+export interface PaintingInset {
+    readonly left?: number;
+    readonly right?: number;
+    readonly top?: number;
+    readonly bottom?: number;
+}
+
+/** A world-px rectangle. */
+export interface ViewRect extends Size {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
+ * The part of a `map`-sized painting the camera may show: the whole map,
+ * less its `inset`. The fit zoom covers the view with THIS, the camera is
+ * bounded to it, and the letterbox mirrors its edges, so a border is never
+ * on screen. Collision, exits and the cast's ground keep the whole map.
+ */
+export function paintingViewRect(map: Size, inset: PaintingInset = {}): ViewRect {
+    const px = (n: number | undefined) => (Number.isFinite(n) && (n as number) > 0 ? Math.floor(n as number) : 0);
+    const left = px(inset.left);
+    const top = px(inset.top);
+    const width = Math.max(0, map.width - left - px(inset.right));
+    const height = Math.max(0, map.height - top - px(inset.bottom));
+    // An inset that eats the whole painting is a typo, not a map: keep the map.
+    if (width <= 0 || height <= 0) return { x: 0, y: 0, width: map.width, height: map.height };
+    return { x: left, y: top, width, height };
+}
+
+/**
  * The base zoom for a map of `map` world px in a `view` px camera.
  *
  * The smallest whole zoom, never below the authored one, at which the map
@@ -299,15 +336,23 @@ export interface LetterboxBand {
  * with a hard edge against them (operator, 2026-11-22). Every shared edge
  * fades the same way on both sides of it, so no seam shows at the join.
  */
-export function letterboxBands(map: Size, bandPx: number = LETTERBOX.bandPx): LetterboxBand[] {
+export function letterboxBands(map: Size | ViewRect, bandPx: number = LETTERBOX.bandPx): LetterboxBand[] {
     const bw = Math.min(bandPx, Math.floor(map.width));
     const bh = Math.min(bandPx, Math.floor(map.height));
     if (bw <= 0 || bh <= 0) return [];
     const { width: w, height: h } = map;
+    // A view rect inset from the painting's corner (`paintingViewRect`)
+    // mirrors ITS edges, around it; a bare size is the painting from 0, 0.
+    const ox = 'x' in map ? map.x : 0;
+    const oy = 'y' in map ? map.y : 0;
     const band = (
-        side: LetterboxSide, frame: LetterboxBand['frame'], at: LetterboxBand['at'],
+        side: LetterboxSide, frameAt: LetterboxBand['frame'], copyAt: LetterboxBand['at'],
         alphas: LetterboxBand['alphas'], flipX: boolean, flipY: boolean,
-    ): LetterboxBand => ({ side, frame, at, fade: { x: at.x, y: at.y, w: frame.w, h: frame.h }, alphas, flipX, flipY });
+    ): LetterboxBand => {
+        const frame = { ...frameAt, x: frameAt.x + ox, y: frameAt.y + oy };
+        const at = { x: copyAt.x + ox, y: copyAt.y + oy };
+        return { side, frame, at, fade: { x: at.x, y: at.y, w: frame.w, h: frame.h }, alphas, flipX, flipY };
+    };
     return [
         band('left', { x: 0, y: 0, w: bw, h }, { x: -bw, y: 0 }, [1, 0, 1, 0], true, false),
         band('right', { x: w - bw, y: 0, w: bw, h }, { x: w, y: 0 }, [0, 1, 0, 1], true, false),
@@ -337,14 +382,18 @@ export interface LetterboxBackdrop {
  * outward and faded to `LETTERBOX.matte`, which also becomes the
  * camera's clear colour for anything beyond the bands.
  *
- * Mounted under the painting and entirely OUTSIDE the map rect, so on a map
- * that covers the camera it is never on screen (and the camera culls it).
+ * Mounted under the painting and entirely OUTSIDE the view rect (the map,
+ * less any `PaintingInset`, whose border the caller crops off the painting
+ * with `cropToView`), so on a map that covers the camera it is never on
+ * screen (and the camera culls it).
  * Returns the objects so the caller can destroy them with the visit.
  */
 export function mountLetterboxBackdrop(
     scene: Phaser.Scene,
     painting: Phaser.GameObjects.Image | undefined,
     map: Size,
+    /** The part of the painting the camera shows (`paintingViewRect`); the whole map by default. */
+    view: ViewRect = { x: 0, y: 0, width: map.width, height: map.height },
 ): LetterboxBackdrop {
     scene.cameras.main.setBackgroundColor(LETTERBOX.matte);
     const none: LetterboxBackdrop = { objects: [], mirrors: [] };
@@ -359,7 +408,7 @@ export function mountLetterboxBackdrop(
     const fades = scene.add.graphics().setDepth(LETTERBOX.depth + 1);
     objects.push(fades);
     const m = LETTERBOX.matte;
-    for (const band of letterboxBands(map)) {
+    for (const band of letterboxBands(view)) {
         const name = `letterbox:${band.side}:${band.frame.x},${band.frame.y},${band.frame.w},${band.frame.h}`;
         addPaintingFrame(texture, name, band.frame);
         const copy = scene.add.image(band.at.x, band.at.y, texture.key, name)
@@ -373,4 +422,17 @@ export function mountLetterboxBackdrop(
         fades.fillRect(band.fade.x, band.fade.y, band.fade.w, band.fade.h);
     }
     return { objects, mirrors };
+}
+
+/**
+ * Crop a painting drawn 1:1 from the map's corner to the view rect, so a
+ * border `paintingViewRect` left out is not drawn even where the camera
+ * would show past the rect (a letterboxed screen, where the mirror stands
+ * in that strip instead). A no-op for a rect that is the whole painting.
+ */
+export function cropToView(painting: Phaser.GameObjects.Image | undefined, map: Size, view: ViewRect): void {
+    // A painting that never loaded is the stand-in's to draw (`mountMissingPainting`).
+    if (!painting?.texture || painting.texture.key === '__MISSING') return;
+    if (view.x === 0 && view.y === 0 && view.width === map.width && view.height === map.height) return;
+    painting.setCrop(view.x, view.y, view.width, view.height);
 }

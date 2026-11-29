@@ -31,6 +31,17 @@ export const PORTRAIT_EMOTION_ALIASES: Readonly<Record<string, readonly string[]
     angry: ['Angry', 'Determined', 'Shouting'],
     sad: ['Sad', 'Crying', 'Worried'],
     surprised: ['Surprised', 'Shouting'],
+    /*
+     * A thought line's faces (`StoryLine.thought`, doc 14 §4a). PMDCollab
+     * has no "thinking" or "doubtful" portrait: every starter's set
+     * (checked on the CDN 2026-11-29) has Sigh and Worried, so a thought
+     * looks inward (Sigh) and a doubt looks worried, each falling back to
+     * the other, then to Normal as every missing emotion does.
+     */
+    thinking: ['Sigh', 'Worried'],
+    doubtful: ['Worried', 'Sigh'],
+    /* A shock (The Toll, A2-5d): stunned, else surprised. */
+    shocked: ['Stunned', 'Surprised', 'Shouting'],
 };
 
 const BASE_VARIANT = '0000';

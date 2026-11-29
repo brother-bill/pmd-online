@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { castLines, lightScene, sceneLine, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, sceneThought, type SceneLine } from '../../../story/scenes/story-staging';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
@@ -73,6 +73,7 @@ export type WellReply = (typeof WELL_REPLY_CHOICE.options)[number];
 
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
+const heroThinks = sceneThought('hero');
 const narrator = sceneLine('narrator');
 
 /**
@@ -102,10 +103,26 @@ export const ACT2_WELL_LINES = {
         partner('story.act2.well.wish.2', 'Sad'),
         partner('story.act2.well.wish.3'),
         hero('story.act2.well.wish.4'),
-        partner('story.act2.well.wish.5', 'Sad'),
-        hero('story.act2.well.wish.6'),
-        partner('story.act2.well.wish.7'),
+        // The Toll lands (Act 2 review 2026-11-29): not calm. A wrong first
+        // reaction (it was only memories, and those come back), the hero
+        // saying what the ties were, then a held silence (`shock`).
+        partner('story.act2.well.wish.4b', 'Surprised'),
+        hero('story.act2.well.wish.4c'),
     ],
+    /** After the held silence: the "…", a sentence that breaks off, the hero's own doubt, and slowly, the understanding. */
+    shock: [
+        partner('story.act2.well.wish.4d', 'Shocked'),
+        partner('story.act2.well.wish.4e', 'Teary-Eyed'),
+        heroThinks('story.act2.well.wish.4f', 'Doubtful'),
+        partner('story.act2.well.wish.5', 'Crying'),
+        hero('story.act2.well.wish.6'),
+        partner('story.act2.well.wish.7', 'Sad'),
+    ],
+    /**
+     * The un-wish, said on its own line so the hero's thought can answer it
+     * before the reply is picked: part of the hero wants to say yes.
+     */
+    unwishAsk: [partner('story.act2.well.unwish.1', 'Sad'), heroThinks('story.act2.well.unwish.2')],
     unwish: [partner('story.act2.well.reply.unwish.1', 'Happy')],
     met: [partner('story.act2.well.reply.met.1', 'Sad')],
     sit: [narrator('story.act2.well.reply.sit.1'), partner('story.act2.well.reply.sit.2')],
@@ -163,6 +180,14 @@ export async function playOldWell(
         // The night of the wish, told to the hero's face.
         if (hero) partner?.faceToward(hero.position);
         await ctx.say(say(L.wish));
+        // The silence after the toll is named: the Partner looks down at
+        // the water, a '…' over them, and nobody speaks for a moment.
+        partner?.face('down');
+        if (partner) await ctx.director.emote(partner.sprite, '…');
+        await ctx.director.wait(still ? 300 : 1200);
+        await ctx.say(say(L.shock));
+        if (hero) partner?.faceToward(hero.position);
+        await ctx.say(say(L.unwishAsk));
         const result = await ctx.say([
             ctx.script.choice(
                 WELL_REPLY_CHOICE.id,

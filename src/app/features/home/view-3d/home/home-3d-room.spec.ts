@@ -10,6 +10,7 @@ import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import type { FlowerState } from '../../../../shared/lib/garden/garden';
 import type { ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { ParticleSheetPlayer } from '../../../../shared/lib/three/particle-sheet-player';
 import { GROUND_TIMBER, yardGroundSupportTiles } from '../../../../shared/lib/home-draw/yard-ground';
 
 const layout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
@@ -156,6 +157,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         }, { load: async art => opaqueTexture(art) }, sparkle ? {
             sheet: key => (key === WATERING.sparkleParticle ? sheet : null),
             texture: async () => new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1),
+            player: async () => ParticleSheetPlayer,
         } : undefined);
     }
     const sparkles = (room: Home3dRoom) => ({ listed: room.garden.sparkleCount(), drawn: room.garden.sparklesDrawn() });
@@ -172,6 +174,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         expect(room.gardenMarks()).toEqual({ soil: 2, damp: 1, radiant: 0 });
         expect(wetColour(room, 0)).toBe(new THREE.Color(CAMP_3D.bedSoil.wetFlower).getHex());
         expect(wetColour(room, 1)).toBe(new THREE.Color(CAMP_3D.bedSoil.flower).getHex());
+        await room.garden.sparkleReady;
         await tick();
         room.garden.step(250);
         expect(sparkles(room)).toEqual({ listed: 1, drawn: 1 });
@@ -196,6 +199,7 @@ describe('an indoor bed watered today (owner #4607)', () => {
         const room = indoor(layout);
         room.garden.setReducedMotion(true);
         room.syncGarden(layout, DAY);
+        await room.garden.sparkleReady;
         await tick();
         room.garden.step(250);
         expect(sparkles(room)).toEqual({ listed: 0, drawn: 0 });

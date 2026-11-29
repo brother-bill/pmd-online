@@ -23,9 +23,9 @@
  * Every arena fills the view at 16:9 and every shipped game width with no
  * padding at all (`boss-arena-framing.spec.ts`). Only what the player or a
  * story chooses can still show past the art: the Specs' zoom-out, and a boss
- * scene that has to pull back to hold everyone who speaks
- * (`nudgeIntoStage`). There the soft padding (`boss-arena-padding.ts`) is what
- * shows, never a tile.
+ * scene that has to pull back to hold everyone who speaks, the painting
+ * then centred in the view (`keepOnFloor`). There the soft padding
+ * (`boss-arena-padding.ts`) is what shows, never a tile.
  */
 
 import { BALANCE } from '../../../../shared/config/balance.config';

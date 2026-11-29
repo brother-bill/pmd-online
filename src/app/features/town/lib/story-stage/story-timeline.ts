@@ -62,7 +62,7 @@ export type StoryHomeGrant = 'tutorial-plot' | 'plot';
 /**
  * What playing a beat writes besides the beat itself. Scene-owned writes the
  * campaign registry cannot express (a one-shot story flag, a plot deed); the
- * table lives beside the beat labels (`story-dev-catalog.ts`).
+ * table is `STORY_BEAT_EFFECTS` (`story-stage-catalog.ts`).
  */
 export interface StoryBeatEffects {
     flags?: readonly string[];

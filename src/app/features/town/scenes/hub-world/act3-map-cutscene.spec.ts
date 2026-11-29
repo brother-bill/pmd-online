@@ -1,18 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { backdropTextureKey } from '../../../story/scenes/story-backdrops';
-import { SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
+import { STORY_BACKDROP_STAND_INS, backdropTextureKey } from '../../../story/scenes/story-backdrops';
+import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
+import { SUMMIT_BLIZZARD } from './summit-blizzard';
 import { GRAYPATCH_WASH_COLOR } from '../../../story/lib/graypatch-wash';
 import type { BackdropPoint } from '../../../story/scenes/story-staging';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { ACT3_NORTH_LINES, MAP_ANIMATIONS, MAP_DRAIN, playMap } from './act3-north-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
+import type { StoryMapStage, StoryMapView } from '../../lib/story-map/story-map';
+import { STORY_MAP_VIEWS } from '../../lib/story-map/story-map-views';
 
 /**
  * A3-7e "The map" (owner R18: "more emotional … make it more apparent what
- * is happening"): Alakazam and Tyranitar on the summit's painting, the gray
- * taking Alakazam from the feet up once he is Silenced, Alakazam gone as
- * the line says so, and Tyranitar walking home. Its marks are held to the
+ * is happening"; 2026-11-29: "more dramatic … well animated/sequenced"):
+ * Alakazam and Tyranitar on the summit's painting in a gray blizzard, the
+ * gray climbing Alakazam in three turns as the team sees it, then taking the
+ * rest of him once he is Silenced, Alakazam gone as the line says so, and
+ * Tyranitar walking home. Its marks are held to the
  * painting's pixels by `story-backdrop-anchors.spec.ts`; this is that the
  * scene puts its cast on them and plays the loss in order.
  *
@@ -85,8 +90,10 @@ interface GraySnapshot {
     rows: number;
 }
 
-function context(opts: { still?: boolean; painting?: boolean } = {}) {
+function context(opts: { still?: boolean; painting?: boolean | 'stand-in'; map?: StoryMapStage } = {}) {
     const { still = false, painting: paintingLoaded = true } = opts;
+    // The painting the CDN answers for: the summit's own, its stand-in (the summit's 404s), or none.
+    const servedKey = paintingLoaded === 'stand-in' ? backdropTextureKey(STORY_BACKDROP_STAND_INS[SUMMIT_BACKDROP]!) : backdropTextureKey(SUMMIT_BACKDROP);
     const cast: Cast[] = [];
     const removed: string[] = [];
     const log: string[] = [];
@@ -109,7 +116,7 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         cameras: { main: camera },
         assetUrl: (path: string) => `https://cdn.test/${path}`,
         load,
-        textures: { exists: (key: string) => key === backdropTextureKey('sky-of-wells') && paintingLoaded },
+        textures: { exists: (key: string) => key === servedKey && paintingLoaded !== false },
         add: {
             rectangle: vi.fn((_x: number, _y: number, _w: number, _h: number, _color: number) => fakeObject('sheet')),
             image: vi.fn((_x: number, _y: number, key: string) => {
@@ -193,6 +200,8 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             for (const line of lines) {
                 const key = typeof line === 'string' ? line : line.text;
+                // As the box does: a line's cue runs as it comes up.
+                if (typeof line !== 'string') line.onShow?.();
                 log.push(key);
                 const snapshot: Record<string, Snapshot> = {};
                 for (const member of cast) {
@@ -216,6 +225,7 @@ function context(opts: { still?: boolean; painting?: boolean } = {}) {
         playScoreCue: vi.fn(),
         restoreTheme: vi.fn(() => void log.push('restoreTheme')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
+        ...(opts.map ? { map: opts.map } : {}),
     };
     return { ctx: ctx as unknown as Act2SquareContext, scene, stage, cast, removed, log, marks, grays, grayAt, durations };
 }
@@ -229,7 +239,7 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
     it('paints the summit, loads its own cast, and pins Alakazam and Tyranitar on their marks, in the air (off the square)', async () => {
         const { ctx, scene, stage, cast, marks, log } = context();
         await playMap(ctx);
-        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey('sky-of-wells'));
+        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey(SUMMIT_BACKDROP));
         // Declared inside the scene, before anyone spawns (the hub passes nothing).
         expect(stage.ensureLoaded).toHaveBeenCalledWith(MAP_ANIMATIONS);
         expect(log.indexOf('ensureLoaded')).toBeLessThan(log.findIndex(entry => entry.startsWith('spawn:')));
@@ -252,10 +262,58 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(grays[0].tint).toBe(GRAYPATCH_WASH_COLOR);
         const open = grayAt.get(`${LINE}.open.1`)!;
         expect(open.at).toEqual(S.alakazam);
-        expect(open.rows).toBe(Math.round(FRAME.height * D.creep));
+        expect(open.rows).toBe(Math.round(FRAME.height * D.steps[0]));
         // Cropped from the bottom of the frame: the feet go first.
         expect(grays[0].crop).not.toBeNull();
-        expect(grayAt.get(`${LINE}.8`)?.rows).toBe(Math.round(FRAME.height * D.creep));
+    });
+
+    it('climbs him in three turns that build: his feet as the team sees him, his arms as the Partner says so, his chest before the spoons', async () => {
+        const { ctx, grayAt, durations, log } = context();
+        await playMap(ctx);
+        const rows = (key: string) => grayAt.get(`${LINE}.${key}`)?.rows;
+        const at = (level: number) => Math.round(FRAME.height * level);
+        expect(D.steps[0]).toBeLessThan(D.steps[1]);
+        expect(D.steps[1]).toBeLessThan(D.steps[2]);
+        expect(D.steps[2]).toBeLessThan(1);
+        for (const key of ['open.1', 'open.2', 'open.3', '1', '3b']) expect(rows(key), key).toBe(at(D.steps[0]));
+        for (const key of ['3c', '4', '4b', '5a', '5d']) expect(rows(key), key).toBe(at(D.steps[1]));
+        for (const key of ['6', '7', '7c', '8']) expect(rows(key), key).toBe(at(D.steps[2]));
+        // Each later turn sweeps with no box up, and a silence is held after it.
+        expect(durations.filter(d => d.what === 'level' && d.ms === D.stepMs)).toHaveLength(2);
+        const silences = (from: string, to: string) => log.slice(log.indexOf(`${LINE}.${from}`) + 1, log.indexOf(`${LINE}.${to}`));
+        expect(silences('3b', '3c')).toEqual([`wait:${D.stepHoldMs}`]);
+        expect(silences('5d', '6')).toEqual([`wait:${D.stepHoldMs}`]);
+    });
+
+    it('lets the team react as it happens: the hero knows the gray, the Partner cannot believe it, then steps toward him, and the hero is pulled two ways', async () => {
+        const { ctx, log } = context();
+        await playMap(ctx);
+        const L = ACT3_NORTH_LINES.map;
+        expect(L.alarm).toEqual([{ who: 'partner', key: `${LINE}.open.3`, emotion: 'Surprised' }]);
+        const order = ['open.1', 'open.2', 'open.3', '1', '3c', '4', '4b', '5', '5a', '5b', '8'].map(key => log.indexOf(`${LINE}.${key}`));
+        for (const index of order) expect(index).toBeGreaterThanOrEqual(0);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+        // The two turns inside the team are narrated (the hero's thoughts, the Partner's step).
+        expect(L.hold.filter(line => line.key === `${LINE}.4b` || line.key === `${LINE}.5a`).map(line => line.who)).toEqual(['narrator', 'narrator']);
+    });
+
+    it('stands the summit in a gray blizzard from before the first line: the overcast under the cast, a gust at each turn and as he goes', async () => {
+        const { ctx, scene, log } = context();
+        await playMap(ctx);
+        const colors = scene.add.rectangle.mock.calls.map(call => call[4]);
+        expect(colors.slice(0, 2)).toEqual([0x000000, SUMMIT_BLIZZARD.veilColor]);
+        // Two turns and the vanishing, each a white gust over the frame.
+        expect(colors.filter(color => color === SUMMIT_BLIZZARD.gust.color)).toHaveLength(3);
+        expect(log.indexOf(`${LINE}.open.1`)).toBeGreaterThan(0);
+    });
+
+    it('opens on the score from the first line and brings the farewell in with the map', async () => {
+        const { ctx, log } = context();
+        const cue = vi.mocked(ctx.playScoreCue);
+        cue.mockImplementation(() => void log.push('cue'));
+        await playMap(ctx);
+        expect(cue).toHaveBeenCalledOnce();
+        expect(log.indexOf('cue')).toBe(log.indexOf(`${LINE}.8`) - 1);
     });
 
     it('turns Alakazam to Tyranitar for the spoons and to the hero for the map', async () => {
@@ -316,12 +374,21 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
     it('under reduced motion nothing sweeps, flares or walks: the color drains as a slow fade, and they are gone where they stood', async () => {
         const { ctx, scene, cast, marks, grayAt, durations, log } = context({ still: true });
         await playMap(ctx);
-        // Only the black: no blizzard sheet.
-        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([0x000000]);
+        // The black, the still overcast and the whiteout (the sky band and two banks): no gust, no flare.
+        const W = SUMMIT_BLIZZARD;
+        expect(scene.add.rectangle.mock.calls.map(call => call[4])).toEqual([
+            0x000000,
+            W.veilColor,
+            ...Array<number>(W.sky.bands).fill(W.sky.color),
+            ...Array<number>(2 * W.drifts.bands).fill(W.drifts.color),
+        ]);
         // The whole body at once, shown by its alpha, never a crop that moves.
         expect(durations.some(d => d.what === 'level')).toBe(false);
-        expect(grayAt.get(`${LINE}.open.1`)).toMatchObject({ rows: FRAME.height, alpha: D.creep });
+        expect(grayAt.get(`${LINE}.open.1`)).toMatchObject({ rows: FRAME.height, alpha: D.steps[0] });
+        expect(grayAt.get(`${LINE}.3c`)).toMatchObject({ rows: FRAME.height, alpha: D.steps[1] });
+        expect(grayAt.get(`${LINE}.6`)).toMatchObject({ rows: FRAME.height, alpha: D.steps[2] });
         expect(durations).toContainEqual({ what: 'alpha', ms: D.creepMs });
+        expect(durations).toContainEqual({ what: 'alpha', ms: D.stepMs });
         expect(durations).toContainEqual({ what: 'alpha', ms: D.fadeMs });
         expect(grayAt.get(`${LINE}.grey.1`)).toMatchObject({ rows: FRAME.height });
         // He fades where he sat: no drift.
@@ -333,13 +400,21 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
     });
 
+    it('while the summit\'s painting is not on the CDN, plays on the Observatory\'s snow, the pair on the same marks', async () => {
+        const { ctx, scene, marks } = context({ painting: 'stand-in' });
+        await playMap(ctx);
+        expect(scene.add.image).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey('observatory'));
+        expect(scene.add.image).not.toHaveBeenCalledWith(expect.any(Number), expect.any(Number), backdropTextureKey(SUMMIT_BACKDROP));
+        expect(marks.get(`${LINE}.open.1`)).toMatchObject({ Alakazam: { at: S.alakazam }, Tyranitar: { at: S.tyranitar } });
+    });
+
     it('on plain black stages nobody, loads nothing and says every line', async () => {
         const { ctx, stage, scene, log } = context({ painting: false });
         await playMap(ctx);
         expect(stage.ensureLoaded).not.toHaveBeenCalled();
         expect(stage.spawn).not.toHaveBeenCalled();
         expect(scene.add.sprite).not.toHaveBeenCalled();
-        for (const key of ['open.1', '1', '4', '7', '8', 'grey.1', '9', '10', 'after.1', 'walk.1']) expect(log).toContain(`${LINE}.${key}`);
+        for (const key of ['open.1', 'open.2', 'open.3', '1', '4', '4b', '5a', '7', '8', 'grey.1', '9', '10', 'after.1', 'walk.1']) expect(log).toContain(`${LINE}.${key}`);
         expect(log.at(-1)).toBe('restoreCamera');
     });
 
@@ -357,4 +432,41 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(by.get('Alakazam')).toEqual(['Idle']);
         expect(by.get('Tyranitar')).toEqual(['Idle', 'Walk']);
     });
+
+    it('shows the map as it unrolls in the wind, the road drawn, then the quiet, and takes it down when the Partner sees his arms', async () => {
+        const shown: (string | null)[] = [];
+        let up: StoryMapView | null = null;
+        const map: StoryMapStage = { show: view => void (up = view), hide: () => void (up = null) };
+        const { ctx } = context({ map });
+        const say = ctx.say as unknown as ReturnType<typeof vi.fn>;
+        const atLine = new Map<string, string | null>();
+        say.mockImplementation(async (lines: (string | StoryLine)[]) => {
+            for (const line of lines) {
+                if (typeof line === 'string') continue;
+                line.onShow?.();
+                const current: StoryMapView | null = up;
+                atLine.set(line.text, current ? (current as StoryMapView).id : null);
+                shown.push(current ? (current as StoryMapView).id : null);
+            }
+            return {};
+        });
+        await playMap(ctx);
+        expect(atLine.get(`${LINE}.1`)).toBeNull();
+        expect(atLine.get(`${LINE}.2`)).toBe(STORY_MAP_VIEWS.act3RoadDrawn.id);
+        expect(atLine.get(`${LINE}.2b`)).toBe(STORY_MAP_VIEWS.act3RoadDrawn.id);
+        expect(atLine.get(`${LINE}.3`)).toBe(STORY_MAP_VIEWS.act3WhereItSpreads.id);
+        expect(atLine.get(`${LINE}.3b`)).toBe(STORY_MAP_VIEWS.act3WhereItSpreads.id);
+        // Short: down again on the Partner's line, three lines later, and for the rest of the scene.
+        expect(atLine.get(`${LINE}.3c`)).toBeNull();
+        expect(atLine.get(`${LINE}.8`)).toBeNull();
+        expect(shown.filter(id => id !== null)).toHaveLength(4);
+    });
+
+    it('plays every line the same without a map (a context that has none)', async () => {
+        const { ctx, log } = context();
+        await playMap(ctx);
+        expect(log).toContain(`${LINE}.2`);
+        expect(log).toContain(`${LINE}.3c`);
+    });
 });
+

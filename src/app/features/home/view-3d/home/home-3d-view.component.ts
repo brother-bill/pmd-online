@@ -1,4 +1,5 @@
 import { GROUND_TIMBER } from '../../../../core/scenes/district-kit/district-ground-surfaces';
+import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -22,6 +23,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
+import { View3dHandoverService, reportNextFrame } from '../../services/view-3d-handover.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
@@ -209,7 +211,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * Every camera gesture has a named button.
  */
 @Component({
-    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dLabelComponent, PmdSpeechBubbleComponent],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -238,7 +240,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
                     <!-- A chat line over its speaker, as the 2D room floats
                          it (doc 23 §2). The chat log already carries it to
                          assistive tech; this is its visual twin. -->
-                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
+                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y"><app-pmd-speech-bubble class="chat-bubble" tone="light">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</app-pmd-speech-bubble></span>
                 }
                 @for (emote of emoteChips(); track $index) {
                     <!-- A story's emotion glyph over a body, as the 2D room
@@ -312,8 +314,10 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         /* The prompt, the slot sign and the name are app-view-3d-label: it
            sizes itself as a canvas sibling, or through the editor's zoom
            (inPane), and draws its own panel. */
-        /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
-        .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
+        /* A speech bubble: the 2D room's own (app-pmd-speech-bubble, light: navy on cream, well over 4.5:1, box and tail one outline). */
+        /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
+        .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
+        .chat-bubble { display: block; padding: 4px 8px; color: #1d1f3e; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
         /* A story's glyph: the 2D director's colour on its dark stroke (#20242c). */
@@ -354,6 +358,7 @@ export class Home3dViewComponent {
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly prefetch = inject(ModelPrefetchService);
     private readonly walkHost = inject(Home3dWalkService);
+    private readonly handover = inject(View3dHandoverService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pageOwners = inject(PageOwnerService);
     /**
@@ -554,6 +559,7 @@ export class Home3dViewComponent {
         let unbind = (): void => undefined;
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
+        let unregisterPicture = (): void => undefined;
         const unpage = this.pageOwners.register(this.cameraPages);
         // This view draws the piece toolbar, so Enter and A open it here (#4474).
         const undraw = this.toolbar.attachView();
@@ -601,6 +607,9 @@ export class Home3dViewComponent {
             observer.observe(canvas);
             observer.observe(this.frameArea().nativeElement);
             uninstallProbe = this.installProbe();
+            // Its picture, for a Decorate swap to hold while the next view
+            // builds (`View3dHandoverService`): rendered and read on demand.
+            unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
             // The surface took focus first so its name was read; the room
             // is where a keyboard player starts from — its keys are the
             // editor's, and they work from here.
@@ -611,7 +620,7 @@ export class Home3dViewComponent {
                 this.requiredArtPending = false;
                 if (!this.walk()) canvas.focus();
                 this.ready.emit();
-                if (this.walk()) void this.reportFirstFrame(mounted);
+                void this.reportFirstFrame(mounted);
             });
         });
 
@@ -621,6 +630,7 @@ export class Home3dViewComponent {
             unbind();
             observer?.disconnect();
             uninstallProbe();
+            unregisterPicture();
             this.scene?.dispose();
             this.scene = null;
             this.toolbar.setAnchor(null);
@@ -1303,20 +1313,16 @@ export class Home3dViewComponent {
     }
 
     /**
-     * Walk mode's first frame worth showing (the door's cover waits for it,
-     * `FullViewHost.whenDrawn`): the room's pictures and models in, or
-     * their time up, and then one more frame drawn with them.
+     * The first frame worth showing (`FullViewHost.whenDrawn`): the room's
+     * pictures and models in, or their time up, and then one more frame
+     * drawn with them. Walk mode's door cover waits for it, and so does a
+     * Decorate swap's held picture (`View3dHandoverService`) for either
+     * surface: walk mode's host, or the docked editor's.
      */
     private async reportFirstFrame(mounted: Home3dScene): Promise<void> {
-        await mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
-        const from = mounted.frameCount();
-        const started = performance.now();
-        while (mounted.frameCount() <= from && performance.now() - started < HOME_3D_WALK.firstFrameSettleMs) {
-            if (this.destroyed || this.scene !== mounted) return;
-            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-        }
-        if (this.destroyed || this.scene !== mounted) return;
-        this.walkHost.reportDrawn();
+        const host = { reportDrawn: () => (this.walk() ? this.walkHost : this.overlay).reportDrawn() };
+        const ready = mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
+        await reportNextFrame(host, ready, mounted, () => !this.destroyed && this.scene === mounted, HOME_3D_WALK.firstFrameSettleMs);
     }
 
     /**

@@ -3,12 +3,14 @@ import type { StoryLine } from '../../story/ui/dialog/story-text-dialog/story-te
 import { StoryScript } from '../../story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
+import { BOSS_CUTSCENE_BGM, BOSS_INTRO_BGM } from '../../../shared/config/music-registry';
 import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import type { BossEncounterContext, CutsceneBody } from './boss-cutscene';
 import {
     isKeeperDirection,
     isKeeperStagingDirection,
     keeperSceneKeys,
+    keeperSceneMusic,
     playKeeperIntro,
     playKeeperOutro,
     type KeeperBeat,
@@ -79,8 +81,9 @@ function harness(opts: { reduced?: boolean; partner?: CutsceneBody | null; cast?
         }),
         killTweensOf: vi.fn(),
     };
-    const camera = { shake: vi.fn(), stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
+    const camera = { stopFollow: vi.fn(), centerOn: vi.fn(), fadeIn: vi.fn(), fadeOut: vi.fn() };
     const director = {
+        rumble: vi.fn(() => 0),
         wait: vi.fn(async () => undefined),
         flashWhite: vi.fn(async () => undefined),
         fadeToWhite: vi.fn(async () => undefined),
@@ -320,19 +323,35 @@ describe('{ pan }, { shake }, { flash }', () => {
         expect(camera.centerOn).toHaveBeenCalledWith(keeper.sprite.x, keeper.sprite.y);
     });
 
+    it('aims a pan where the boss floor holds the camera on the map, cut or eased', async () => {
+        // The floor's answer (`BossSceneCamera.clampTarget`): a body by the
+        // wall is looked at from where the view meets the arena's edge.
+        const held = { x: 192, y: 204 };
+        const eased = harness();
+        const easedCtx = { ...eased.ctx, cameraTarget: vi.fn(() => held) };
+        await playKeeperIntro(easedCtx, spec([{ pan: 'keeper' }]));
+        expect(easedCtx.cameraTarget).toHaveBeenCalledWith(expect.objectContaining({ x: eased.keeper.sprite.x, y: eased.keeper.sprite.y }));
+        expect(eased.director.panTo).toHaveBeenCalledWith(held, BALANCE.keeperDirections.panMs);
+        const cut = harness({ reduced: true });
+        await playKeeperIntro({ ...cut.ctx, cameraTarget: () => held }, spec([{ pan: 'keeper' }]));
+        expect(cut.camera.centerOn).toHaveBeenCalledWith(held.x, held.y);
+    });
+
     it('does not reframe a block that never panned', async () => {
         const { ctx, reframe } = harness();
         await playKeeperIntro(ctx, spec([line('a'), { shake: 'light' }]));
         expect(reframe).not.toHaveBeenCalled();
     });
 
-    it('shakes by its weight, and not at all under Reduce motion', async () => {
+    it('rumbles by its weight (the one soft rumble), and not at all under Reduce motion', async () => {
         const moving = harness();
         await playKeeperIntro(moving.ctx, spec([{ shake: 'heavy' }]));
-        expect(moving.camera.shake).toHaveBeenCalledWith(...BALANCE.keeperDirections.shake.heavy);
+        expect(moving.director.rumble).toHaveBeenCalledWith('heavy', { reducedMotion: false });
         const still = harness({ reduced: true });
         await playKeeperIntro(still.ctx, spec([{ shake: 'heavy' }]));
-        expect(still.camera.shake).not.toHaveBeenCalled();
+        // Whatever the arrival asks for is asked with Reduce motion on, which the director drops.
+        expect(still.director.rumble.mock.calls.every(call => (call as unknown[])[1] !== undefined
+            && ((call as unknown[])[1] as { reducedMotion?: boolean }).reducedMotion === true)).toBe(true);
     });
 
     it('flashes white once or twice', async () => {
@@ -489,5 +508,70 @@ describe('{ fire }', () => {
         const { ctx, batches } = harness();
         await playKeeperIntro(ctx, spec([{ fire: 'lit' }, line('a'), { fire: 'out' }, line('b')]));
         expect(batches).toEqual([['a'], ['b']]);
+    });
+});
+
+describe('Keeper scene music before the fight (ticket #5223)', () => {
+    /** The intro's music and lines, in order: `play:<track>`, `stop`, `say:<first key>`. */
+    async function heard(dungeonId: string, mood: KeeperSceneSpec['mood']): Promise<string[]> {
+        const log: string[] = [];
+        const h = harness();
+        const ctx = Object.assign(h.ctx, {
+            dungeonId,
+            music: {
+                play: vi.fn((track: string) => void log.push(`play:${track}`)),
+                stop: vi.fn(async () => void log.push('stop')),
+            },
+            say: async (lines: (string | StoryLine)[]) => {
+                const first = lines.find((entry): entry is StoryLine => typeof entry !== 'string');
+                if (first) log.push(`say:${first.text}`);
+                return {};
+            },
+        });
+        await playKeeperIntro(ctx, spec([line('first'), line('second')], { mood, challenge: [line('challenge')] }));
+        return log.slice(0, log.indexOf('say:first') + 1);
+    }
+    const intro = (id: string) => BOSS_INTRO_BGM[id].track;
+
+    it('a solemn Keeper with a row: the music dies as it comes, and its own track comes in with the first line', async () => {
+        expect(await heard('world-abyss', 'solemn')).toEqual(['stop', `play:${intro('world-abyss')}`, 'say:first']);
+    });
+
+    it('a loud one: the room\'s theme at the walk-in, cut by the thunderclap, then its own track as it speaks', async () => {
+        expect(await heard('magma-cavern', 'loud')).toEqual([
+            `play:${BOSS_CUTSCENE_BGM.depths}`,
+            'stop',
+            `play:${intro('magma-cavern')}`,
+            'say:first',
+        ]);
+    });
+
+    it('an unseen one: the floor plays on as it shimmers in, and its own track comes in with the first line', async () => {
+        expect(await heard('uproar-forest', 'unseen')).toEqual([`play:${intro('uproar-forest')}`, 'say:first']);
+    });
+
+    it('a calm one: its own track from the walk-in, nothing more before it speaks', async () => {
+        expect(await heard('apple-woods', 'calm')).toEqual([`play:${intro('apple-woods')}`, 'say:first']);
+    });
+
+    it('Act 1 keeps its cuts: Zapdos\'s walk-in track ends at the thunderclap, and Entei talks in silence', async () => {
+        expect(await heard('mt-thunder', 'loud')).toEqual([`play:${intro('mt-thunder')}`, 'stop', 'say:first']);
+        expect(await heard('deep-dark-crater', 'solemn')).toEqual(['stop', 'say:first']);
+    });
+});
+
+describe('keeperSceneMusic', () => {
+    const row = { track: 'own/track', firstLine: true as const };
+    it('answers the walk-in\'s track and what sounds at the first line, by mood', () => {
+        expect(keeperSceneMusic('calm', null)).toEqual({ walkIn: BOSS_CUTSCENE_BGM.depths, firstLine: BOSS_CUTSCENE_BGM.depths });
+        expect(keeperSceneMusic('playful', { track: 'own/track' })).toEqual({ walkIn: 'own/track', firstLine: 'own/track' });
+        expect(keeperSceneMusic('swift', row)).toEqual({ walkIn: 'own/track', firstLine: 'own/track' });
+        expect(keeperSceneMusic('loud', row)).toEqual({ walkIn: BOSS_CUTSCENE_BGM.depths, firstLine: 'own/track' });
+        expect(keeperSceneMusic('loud', { track: 'own/track' })).toEqual({ walkIn: 'own/track', firstLine: null });
+        expect(keeperSceneMusic('loud', null)).toEqual({ walkIn: BOSS_CUTSCENE_BGM.depths, firstLine: null });
+        expect(keeperSceneMusic('solemn', row)).toEqual({ walkIn: null, firstLine: 'own/track' });
+        expect(keeperSceneMusic('solemn', { track: 'own/track' })).toEqual({ walkIn: null, firstLine: null });
+        expect(keeperSceneMusic('unseen', row)).toEqual({ walkIn: null, firstLine: 'own/track' });
+        expect(keeperSceneMusic('unseen', null)).toEqual({ walkIn: null, firstLine: 'floor' });
     });
 });

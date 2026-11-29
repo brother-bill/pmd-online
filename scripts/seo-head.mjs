@@ -8,6 +8,10 @@
 //     it to page.evaluate, which ships its source text into the browser.
 //   - seoProblems(facts): the rules, one message per broken one.
 //
+// It also holds what the page draws over itself while it boots (the splash
+// and the slow-boot notice) to data-nosnippet, and the static block to a
+// place the bootstrap does not wipe, ahead of them (owner 2026-11-29).
+//
 // Callers: scripts/check-seo-head.mjs (after every production build, on the
 // built index.html), scripts/seo-head.test.mjs (the source and any build on
 // disk, through jsdom) and e2e/tests/seo-static-block.spec.ts (the page the
@@ -26,12 +30,31 @@ export const SITE_URL = 'https://pmd-online.com/';
 export const SEO_LIMITS = Object.freeze({
     title: Object.freeze({ min: 30, max: 65 }),
     description: Object.freeze({ min: 120, max: 160 }),
-    /** Characters of real text the static block inside app-root must carry. */
-    staticText: Object.freeze({ min: 600 }),
+    /**
+     * Characters of real text the static block before app-root must carry:
+     * about 350 words (owner 2026-11-29: 350-500 words of what players search
+     * for, under 3-4 subheadings).
+     */
+    staticText: Object.freeze({ min: 1800 }),
+    /** The static block's h2 sections. */
+    staticSections: Object.freeze({ min: 3, max: 4 }),
 });
 
-/** The id of index.html's static block inside app-root. */
+/**
+ * The id of index.html's static block: a child of body BEFORE app-root,
+ * because Angular empties app-root when it bootstraps (owner 2026-11-29: a
+ * render that ran the scripts found only the slow-boot notice to quote).
+ */
 export const STATIC_BLOCK_ID = 'pmd-about';
+
+/**
+ * What index.html draws over the page while it boots, by id: the splash and
+ * the slow or stuck notice. Each carries data-nosnippet, so a search engine
+ * never quotes "Still loading: your connection to our servers is slow" (or
+ * the wordmark's alt text) as the site's description, and each comes after
+ * the static block in the document.
+ */
+export const BOOT_OVERLAY_IDS = Object.freeze(['pmd-boot-splash', 'pmd-boot-notice']);
 
 /** Tags that must be present and non-empty, by name or property. */
 export const REQUIRED_META = Object.freeze([
@@ -64,7 +87,22 @@ export function readSeoFacts(doc) {
         if (key && !(key in meta)) meta[key] = clean(tag.getAttribute('content'));
     }
     const root = doc.querySelector('app-root');
-    const block = root ? root.querySelector('#pmd-about') : null;
+    const block = doc.getElementById('pmd-about');
+    // Where a node sits against another: -1 before it, 1 after, 0 neither
+    // (missing, or one holds the other).
+    const order = (a, b) => {
+        if (!a || !b || a.contains(b) || b.contains(a)) return 0;
+        // Node.DOCUMENT_POSITION_FOLLOWING, by number: no outer names here.
+        return a.compareDocumentPosition(b) & 4 ? -1 : 1;
+    };
+    const quotable = node => !node.closest('[data-nosnippet]');
+    const placement = () => {
+        if (!block) return 'missing';
+        if (root && root.contains(block)) return 'inside app-root';
+        if (block.parentElement !== doc.body) return 'not a child of body';
+        if (order(block, root) !== -1) return 'not before app-root';
+        return 'ok';
+    };
     // Drop <noscript> from the block's text: a browser running scripts reads
     // its content as raw text, jsdom (scripts off) as markup.
     let staticText = '';
@@ -84,6 +122,20 @@ export function readSeoFacts(doc) {
         })),
         staticBlock: !!block,
         staticText,
+        staticSections: block ? Array.from(block.querySelectorAll('h2')).map(h2 => clean(h2.textContent)) : [],
+        staticBlockPlacement: placement(),
+        staticBlockQuotable: !!block && quotable(block),
+        // BOOT_OVERLAY_IDS, repeated: this function may not read outer names.
+        bootOverlays: ['pmd-boot-splash', 'pmd-boot-notice'].map(id => {
+            const node = doc.getElementById(id);
+            return {
+                id,
+                present: !!node,
+                // Google honors data-nosnippet on div, span and section only.
+                nosnippet: !!node && node.hasAttribute('data-nosnippet') && ['DIV', 'SPAN', 'SECTION'].includes(node.tagName),
+                afterStaticBlock: order(block, node) === -1,
+            };
+        }),
     };
 }
 
@@ -129,15 +181,29 @@ export function seoProblems(facts) {
     problems.push(...jsonLdProblems(facts.jsonLd));
 
     if (facts.h1.length !== 1) problems.push(`expected exactly one <h1>, found ${facts.h1.length}`);
-    else if (!facts.h1[0].inStaticBlock) problems.push(`the <h1> is outside app-root's #${STATIC_BLOCK_ID}`);
+    else if (!facts.h1[0].inStaticBlock) problems.push(`the <h1> is outside #${STATIC_BLOCK_ID}`);
     else if (!facts.h1[0].text) problems.push('the <h1> is empty');
 
-    if (!facts.staticBlock) problems.push(`no #${STATIC_BLOCK_ID} block inside <app-root>`);
+    if (!facts.staticBlock) problems.push(`no #${STATIC_BLOCK_ID} block in the page`);
     else {
+        if (facts.staticBlockPlacement !== 'ok') {
+            problems.push(`#${STATIC_BLOCK_ID} is ${facts.staticBlockPlacement}: it must be a child of <body> before <app-root>, which bootstrap empties`);
+        }
+        if (!facts.staticBlockQuotable) problems.push(`#${STATIC_BLOCK_ID} is inside a data-nosnippet element`);
         if (facts.staticText.length < SEO_LIMITS.staticText.min) {
             problems.push(`#${STATIC_BLOCK_ID} carries ${facts.staticText.length} characters of text, fewer than ${SEO_LIMITS.staticText.min}`);
         }
         if (!/not affiliated/i.test(facts.staticText)) problems.push(`#${STATIC_BLOCK_ID} has no "not affiliated" notice`);
+        const sections = facts.staticSections.filter(Boolean).length;
+        const { min, max } = SEO_LIMITS.staticSections;
+        if (sections < min || sections > max) problems.push(`#${STATIC_BLOCK_ID} has ${sections} non-empty <h2> section(s), outside ${min}-${max}`);
+    }
+    for (const overlay of facts.bootOverlays) {
+        if (!overlay.present) problems.push(`no #${overlay.id} in the page`);
+        else {
+            if (!overlay.nosnippet) problems.push(`#${overlay.id} lacks data-nosnippet (on a div), so a search snippet can quote it`);
+            if (facts.staticBlock && !overlay.afterStaticBlock) problems.push(`#${overlay.id} comes before #${STATIC_BLOCK_ID} in the document`);
+        }
     }
     return problems;
 }

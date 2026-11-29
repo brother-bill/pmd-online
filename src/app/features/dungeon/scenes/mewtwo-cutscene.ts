@@ -1,5 +1,5 @@
 import type { BossCutsceneContext } from './boss-cutscene';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { bossFightTrack, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { emitColumn } from '../lib/sheets/column-vfx';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -26,7 +26,9 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
     const mewtwo = script.as({ ...ctx.boss, name: ctx.boss.species });
 
     player.turnLocked = true;
-    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+    // Mewtwo's own tracks (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`).
+    const arrival = bossIntroTrack(ctx.dungeonId);
+    if (arrival) music.play(arrival, { fadeInMs: 400, crossfadeMs: 300 });
 
     // The team walks in — same approach staging as every guardian, so the
     // break from formula lands when the formula is expected
@@ -65,7 +67,8 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
     // The custom beat (doc 15): silence held one breath too long
     await director.wait(1200);
 
-    music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+    const fight = bossFightTrack(ctx.dungeonId);
+    if (fight) music.play(fight, { fadeInMs: 200 });
     await ctx.say([mewtwo('story.act1.mewtwo.challenge.1')]);
 
     await director.stripeWipe(650);
@@ -84,7 +87,8 @@ export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTe
     await director.wait(600);
     await director.fadeToWhite(700);
 
-    music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 400 });
+    const after = bossOutroTrack(ctx.dungeonId);
+    if (after) music.play(after, { fadeInMs: 400, crossfadeMs: 400 });
     const lone = await ctx.spawnLoneBoss(ctx.bossTile);
     player.face('up');
     await director.wait(800);

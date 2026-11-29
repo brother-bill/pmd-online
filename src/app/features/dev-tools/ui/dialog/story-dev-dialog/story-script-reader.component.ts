@@ -5,7 +5,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { STORY_SCRIPT, scriptRows } from '../../../../town/lib/story-script/story-script-catalog';
 import { pointForScene } from '../../../lib/story-script/script-points';
 import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../../town/lib/story-script/story-script-catalog';
-import type { StoryStep } from '../../../lib/story-dev/story-timeline';
+import type { StoryStep } from '../../../../town/lib/story-stage/story-timeline';
 import { plainStoryText } from '../../../../story/ui/dialog/story-text-dialog/story-markup';
 
 /** One row as the reader shows it: the speaker resolved, the text resolved or the raw key. */
@@ -19,6 +19,8 @@ interface ReaderRow {
     missing: boolean;
     /** Said in an overhead bubble on the map, not in the dialog box. */
     bubble: boolean;
+    /** Thought, not said (`StoryLine.thought`): the box draws it apart from speech. */
+    thought: boolean;
 }
 
 interface ReaderScene {
@@ -135,6 +137,9 @@ interface CastNames {
                                             <span class="line">{{ row.text }}</span>
                                             @if (row.bubble) {
                                                 {{ ' ' }}<span class="tag">bubble</span>
+                                            }
+                                            @if (row.thought) {
+                                                {{ ' ' }}<span class="tag">thought</span>
                                             }
                                             @if (row.kind === 'prompt') {
                                                 {{ ' ' }}<span class="tag">choice</span>
@@ -314,7 +319,7 @@ export class StoryScriptReaderComponent {
         partnerSpecies: string | null,
     ): ReaderRow {
         if (row.kind === 'condition' || row.kind === 'direction') {
-            return { kind: row.kind, depth: row.depth, who: null, text: row.text, key: null, missing: false, bubble: false };
+            return { kind: row.kind, depth: row.depth, who: null, text: row.text, key: null, missing: false, bubble: false, thought: false };
         }
         const speaker: ScriptSpeaker | null = row.kind === 'option' ? null : row.speaker;
         const lineParams = row.kind === 'line' && row.params ? { ...params, ...row.params } : params;
@@ -331,6 +336,7 @@ export class StoryScriptReaderComponent {
             key: row.key,
             missing: text === null,
             bubble: row.kind === 'line' && row.bubble === true,
+            thought: row.kind === 'line' && row.thought === true,
         };
     }
 

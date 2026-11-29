@@ -51,7 +51,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (visible()) {
-        <div class="notice" role="status" [attr.data-phase]="watch.phase()">
+        <div class="notice" role="status" data-nosnippet [attr.data-phase]="watch.phase()">
             <p class="message">{{ t('boot_notice.slow') }}</p>
             <p class="step">{{ stepLine() }}</p>
             <lib-progress-bar

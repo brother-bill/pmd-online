@@ -325,6 +325,20 @@ export function worldMapEdges(regions: readonly RegionDef[] = REGIONS): WorldMap
     return edges;
 }
 
+/**
+ * One road on the stage, as an SVG path: a gentle quadratic bow off the
+ * straight line, so the dotted roads read as roads and not a wiring
+ * diagram. The gate's map and a cutscene's map (`StoryMapOverlayComponent`)
+ * draw every road with it.
+ */
+export function worldMapRoadCurve(from: { x: number; y: number }, to: { x: number; y: number }): string {
+    const mx = (from.x + to.x) / 2;
+    const my = (from.y + to.y) / 2;
+    const cx = Math.round(mx - (to.y - from.y) * 0.15);
+    const cy = Math.round(my + (to.x - from.x) * 0.15);
+    return `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
+}
+
 export function getWorldMapNode(id: string): WorldMapNodeDef | undefined {
     return WORLD_MAP_NODES.find(node => node.id === id);
 }

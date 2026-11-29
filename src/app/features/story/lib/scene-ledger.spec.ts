@@ -5,7 +5,11 @@ import {
     evaluateLedgerCondition,
     LEDGER_CHOICE_KEYS,
     ledgerReplayLines,
+    LEDGER_ACT_KEY,
+    defaultOpenSections,
+    ledgerActOf,
     ledgerTitleKey,
+    sceneLedgerActs,
     sceneLedgerGroups,
 } from './scene-ledger';
 import type { LedgerEntry, LedgerMemory, LedgerSpeaker, SceneLedgerScripts } from './scene-ledger';
@@ -89,6 +93,62 @@ describe('scene ledger rows', () => {
     });
 });
 
+describe('scene ledger acts and chapters', () => {
+    const act1 = defineCampaign({
+        id: 'act1',
+        order: 0,
+        nameKey: 'story.campaign.act1.name',
+        beats: [
+            { id: 'act1.one', home: { kind: 'hub' } },
+            { id: 'act1.two', home: { kind: 'hub' } },
+            { id: 'act1.unscripted', home: { kind: 'hub' } },
+        ],
+    });
+    const square = defineCampaign({ id: 'square', order: 10, nameKey: 'story.campaign.square.name', beats: [{ id: 'square.one', home: { kind: 'hub' } }] });
+    const act2 = defineCampaign({ id: 'act2', order: 20, nameKey: 'story.campaign.act2.name', beats: [{ id: 'act2.one', home: { kind: 'hub' } }] });
+    const epilogue = defineCampaign({
+        id: 'act2-epilogue',
+        order: 25,
+        nameKey: 'story.campaign.act2-epilogue.name',
+        beats: [{ id: 'act2.epilogue.one', home: { kind: 'hub' } }],
+    });
+    const scripts: SceneLedgerScripts = new Map(
+        ['act1.one', 'act1.two', 'square.one', 'act2.one', 'act2.epilogue.one'].map(id => [id, [line(`k.${id}`)]] as const),
+    );
+
+    it('puts a campaign in the act its id names, and one that names none in Act 1', () => {
+        expect(ledgerActOf('act2-epilogue')).toBe(2);
+        expect(ledgerActOf('act4')).toBe(4);
+        expect(ledgerActOf('square')).toBe(1);
+    });
+
+    it('lists every scripted beat by act, then chapter, in story order, with counts', () => {
+        const acts = sceneLedgerActs([epilogue, act2, square, act1], scripts, memory({ beats: new Set(['act1.two', 'square.one', 'act2.one']) }));
+        expect(acts.map(act => [act.id, act.seen, act.total, act.nameKey])).toEqual([
+            ['act:1', 2, 3, LEDGER_ACT_KEY],
+            ['act:2', 1, 2, LEDGER_ACT_KEY],
+        ]);
+        expect(acts[0].chapters.map(chapter => chapter.id)).toEqual(['chapter:act1', 'chapter:square']);
+        expect(acts[0].chapters[0].entries).toEqual([
+            { beatId: 'act1.one', titleKey: null, seen: false },
+            { beatId: 'act1.two', titleKey: 'story.ledger.scene.act1-two', seen: true },
+        ]);
+    });
+
+    it('keeps back the name of a chapter the save has seen nothing of, and every locked title', () => {
+        const acts = sceneLedgerActs([act1, act2, epilogue], scripts, memory({ witnessed: new Set(['act2.one']) }));
+        const chapters = acts.flatMap(act => act.chapters);
+        expect(chapters.map(chapter => chapter.nameKey)).toEqual([null, 'story.campaign.act2.name', null]);
+        expect(chapters.flatMap(chapter => chapter.entries).filter(entry => !entry.seen).every(entry => entry.titleKey === null)).toBe(true);
+    });
+
+    it('opens the current act and its latest chapter seen by default, and nothing on a fresh save', () => {
+        const acts = sceneLedgerActs([act1, square, act2, epilogue], scripts, memory({ beats: new Set(['act1.one', 'act2.one']) }));
+        expect(defaultOpenSections(acts)).toEqual(['act:2', 'chapter:act2']);
+        expect(defaultOpenSections(sceneLedgerActs([act1], scripts, memory()))).toEqual([]);
+    });
+});
+
 describe('scene ledger conditions', () => {
     const m = memory({
         beats: new Set(['act1.lugia']),
@@ -130,6 +190,15 @@ describe('scene ledger replay', () => {
             { text: 'k.keeper', speaker: { dexNo: 145, name: 'Zapdos!', emotion: 'Angry', species: 'Zapdos' } },
             { text: 'k.named', speaker: { dexNo: 358, name: 'Chime', emotion: 'Normal', species: 'Chimecho' } },
         ]);
+    });
+
+    it("replays the hero's thought as a thought (doc 14 §4a)", () => {
+        const [thought, said] = ledgerReplayLines(
+            [{ kind: 'line', who: 'hero', key: 'k.thinks', emotion: 'Thinking', thought: true }, line('k.says', 'hero')],
+            ctx(),
+        );
+        expect(thought).toMatchObject({ text: 'k.thinks', thought: true, speaker: { who: 'hero', emotion: 'Thinking' } });
+        expect(said.thought).toBeUndefined();
     });
 
     it('speaks a voice with no single face with the "?" portrait and its translated name', () => {

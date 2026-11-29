@@ -5,6 +5,7 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { InputDeviceService, TOUCH_DECK_FAMILY, boundPromptLabel } from '../../../../core/services/input/input-device.service';
 import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { PmdSpeechBubbleComponent } from '../../../../shared/components/speech-bubble/pmd-speech-bubble.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { INPUT_ACTIONS, type InputAction } from '../../../../shared/config/input-bindings.config';
 
@@ -23,9 +24,12 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
  * mount it for every prompt, sign and name chip, so the two cannot drift
  * apart again.
  *
- * - **Look.** A HUD panel (`--hud-panel-*`, the hub and dungeon overlays'
- *   dark panel), rounded, with a drop and a small tail pointing down at what
- *   it names, and the game font with an explicit line-height. The 2D maps'
+ * - **Look.** A prompt or a name is the game's one speech bubble
+ *   (`app-pmd-speech-bubble`, dark: the HUD panel's fill and frame line),
+ *   box and tail one outline pointing down at what it names, with no border
+ *   across the tail (owner playtest 2026-11-29, the room's seat prompt),
+ *   and the game font with an explicit line-height. A sign is a board on a
+ *   post. The 2D maps'
  *   prompt is the design it follows: gold game-font words with a dark edge.
  * - **The key.** A prompt's words come in as the 2D prompt wrote them
  *   (`[E] Your Door`, `InputDeviceService.boundPrompt`); the bracket is cut
@@ -58,7 +62,7 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
 @Component({
     selector: 'app-view-3d-label',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameGlyphComponent],
+    imports: [LibGameGlyphComponent, PmdSpeechBubbleComponent],
     // The glyph follows InputDeviceService (touch draws none), in a spec too.
     providers: [provideInputGlyphDevice()],
     host: {
@@ -72,17 +76,21 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
         '[style.--view3d-label-floor]': 'floor()',
     },
     template: `
-        <span class="panel">
-            @if (kind() === 'prompt') {
-                @if (device.isTouch()) {
-                    <lib-game-glyph class="key" data-touch decorative [button]="buttons()[0]" [family]="deckFamily" />
-                } @else {
-                    <lib-game-glyph class="key" decorative [keys]="keys()" [buttons]="buttons()" />
+        @if (kind() === 'sign') {
+            <span class="panel"><span class="words">{{ words() }}</span></span>
+            <span class="post"></span>
+        } @else {
+            <app-pmd-speech-bubble class="panel" tone="dark">
+                @if (kind() === 'prompt') {
+                    @if (device.isTouch()) {
+                        <lib-game-glyph class="key" data-touch decorative [button]="buttons()[0]" [family]="deckFamily" />
+                    } @else {
+                        <lib-game-glyph class="key" decorative [keys]="keys()" [buttons]="buttons()" />
+                    }
                 }
-            }
-            <span class="words">{{ words() }}</span>
-        </span>
-        <span class="tail"></span>
+                <span class="words">{{ words() }}</span>
+            </app-pmd-speech-bubble>
+        }
     `,
     styles: [`
         /* A canvas sibling (ui-scale.config.ts, screen space): one magnified
@@ -114,34 +122,26 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
             gap: 0.4em;
             box-sizing: border-box;
             padding: 0.28em 0.6em;
-            background: var(--pmd-panel-bg);
-            border: var(--hud-panel-border);
-            border-radius: 0.45em;
-            box-shadow: 0 0.12em 0.5em rgba(0, 0, 0, 0.45);
             color: var(--pmd-gold);
             text-shadow: var(--hud-text-shadow);
+            --pmd-bubble-shadow: drop-shadow(0 0.12em 0.25em rgba(0, 0, 0, 0.45));
         }
         .words { display: block; }
-        /* The point it names: a small arrow under the panel, in the panel's own fill. */
-        .tail {
-            width: 0;
-            height: 0;
-            border-left: 0.32em solid transparent;
-            border-right: 0.32em solid transparent;
-            border-top: 0.32em solid var(--pmd-panel-bg);
-        }
 
         /* A slot's sign: a little board on a post, square-cornered, lettered
-           as the 2D road letters it (PMD_INFO), with a rail of that colour. */
+           as the 2D road letters it (PMD_INFO), with a rail of that color.
+           A sign, not a speech bubble: its post stands under the board. */
         :host([data-kind='sign']) .panel {
-            color: var(--pmd-info);
-            border-radius: 0.15em;
+            background: var(--pmd-panel-bg);
+            border: var(--hud-panel-border);
             border-top: 0.16em solid var(--pmd-info);
+            border-radius: 0.15em;
+            box-shadow: 0 0.12em 0.5em rgba(0, 0, 0, 0.45);
+            color: var(--pmd-info);
         }
-        :host([data-kind='sign']) .tail {
+        .post {
             width: 0.18em;
             height: 0.4em;
-            border: 0;
             background: var(--pmd-panel-bg);
         }
 
@@ -149,8 +149,8 @@ export type View3dLabelKind = 'prompt' | 'sign' | 'name';
         :host([data-kind='name']) .panel { color: #fff; }
 
         @media (forced-colors: active) {
-            .panel { border-color: CanvasText; }
-            .tail { display: none; }
+            :host([data-kind='sign']) .panel { border-color: CanvasText; }
+            .post { display: none; }
         }
     `],
 })

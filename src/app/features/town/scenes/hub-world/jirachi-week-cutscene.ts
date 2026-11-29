@@ -38,6 +38,8 @@ import { SQUARE_V5_LIGHT_MAP_DEPTH } from './square-v5-layout';
 export const JIRACHI = { species: 'Jirachi', dexNo: 385 } as const;
 export const KECLEON = { species: 'Kecleon', dexNo: 352 } as const;
 export const CHIMECHO = { species: 'Chimecho', dexNo: 358 } as const;
+/** The party post's Chimecho goes by Chime (`act2-square-cutscenes.ts`' cast, the story guests). */
+export const CHIME_NAME = 'Chime';
 export const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
 
 /** The square station each townsfolk keeps (`square-stations.ts`): green Kecleon's shop, Chime's party post. */
@@ -373,7 +375,9 @@ async function stageAtStone(ctx: JirachiWeekContext, opts: { light: Light; withH
     const speakers = {
         jirachi: script.as({ ...JIRACHI, name: ctx.speciesName(JIRACHI.species) }),
         kecleon: script.as({ ...KECLEON, name: ctx.speciesName(KECLEON.species) }),
-        chimecho: script.as({ ...CHIMECHO, name: ctx.speciesName(CHIMECHO.species) }),
+        // Chime by name, as every other scene says it: this is the first scene
+        // in story order where Chime speaks, so the name arrives with it.
+        chimecho: script.as({ ...CHIMECHO, name: CHIME_NAME }),
         whiscash: script.as({ ...WHISCASH, name: ctx.speciesName(WHISCASH.species) }),
     };
     const lines = (table: readonly JirachiLine[]): StoryLine[] =>

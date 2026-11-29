@@ -215,7 +215,7 @@ describe('A2-5e, Ampharos goes to Saltlight, on the map', () => {
     it('says every line, in order, and ends on the fade the region holds for the way home', async () => {
         const run = staging();
         await expect(playSaltlightEpilogueOnMap(run.ctx)).resolves.toBe(true);
-        expect(run.said).toEqual(keysOf(L.open, L.meet, L.lit, L.bell, L.thanks, L.close));
+        expect(run.said).toEqual(keysOf(L.open, L.why, L.meet, L.lit, L.bell, L.watch, L.thanks, L.close));
         expect(run.events).toContain('fade-out');
         expect(run.camera.fadeIn).not.toHaveBeenCalled();
         expect(run.stage.ensureLoaded).toHaveBeenCalledWith(saltlightEpilogueAnimations(run.raw.script));

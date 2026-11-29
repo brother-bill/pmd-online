@@ -107,11 +107,25 @@ export class FakeAudioContext {
 
     private readonly tapped = new Set<HTMLMediaElement>();
 
+    /** The real context's `statechange` handler, fired on every move below. */
+    onstatechange: (() => void) | null = null;
+
     resume(): Promise<void> {
         this.resumeCalls++;
         if (!this.allowResume) return Promise.reject(new Error('not allowed'));
-        this.state = 'running';
+        this.moveTo('running');
         return Promise.resolve();
+    }
+
+    /**
+     * The platform moves the context by itself (iOS interrupting it in the
+     * background, or resuming it). The event comes later, as a browser
+     * queues it, so a handler reads whatever state the context has by then.
+     */
+    moveTo(state: AudioContextState): void {
+        if (this.state === state) return;
+        this.state = state;
+        queueMicrotask(() => this.onstatechange?.());
     }
 
     createGain(): FakeGainNode {

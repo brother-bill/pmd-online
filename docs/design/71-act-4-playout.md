@@ -369,8 +369,10 @@ One-option prompt: **"Show me."** (the hero's choice to look, not a branch).
 
 *The crossing* (doc 13 §2's third twist, unabridged, rewritten for the
 owner's loss). Black screen. Narrated subtitles, second person, no portrait,
-each after its sound, in the cold open's format (A1-1). Music: "I Saw
-Something Again…", low, then nothing.
+each after its sound, in the cold open's format (A1-1). Music: "Escape
+Through the Snow" (DX), crossfading in at "Show me." (ticket #5223: the
+meal's track used to carry it; this planned "I Saw Something Again…", low,
+then nothing, a spookier track than a kitchen remembered).
 
 1. *(a kettle)* A kitchen. Somebody's. The light is the yellow of a lamp
    that was always on.
@@ -1192,24 +1194,29 @@ earlier:
 |---|---|---|---|
 | Two seats | morning | the square, quiet; one bird | none |
 | Harrowfield | day | wind in barley, a cart, distant cows | existing calm theme |
-| Calyrex: the steeds | day | apple leaves, hooves on moss | "Team Skull"-light comedy cue, or none |
-| Calyrex: the meal | golden hour | cutlery, leaves | none |
-| Calyrex: the crossing | black | a kettle, a chair creak, a laugh, then nothing, then far wind | "I Saw Something Again…", low; out before line 8 |
+| Calyrex: the steeds | day | apple leaves, hooves on moss | "Awakening" (DX, the owner's "thankful") from the walk-in (ticket #5223) |
+| Calyrex: the meal | golden hour | cutlery, leaves | Calyrex's after-battle track ("It's Not a Miracle") |
+| Calyrex: the crossing | black | a kettle, a chair creak, a laugh, then nothing, then far wind | "Escape Through the Snow" (DX), from "Show me." |
 | Hold it for me | night | crickets (Act 2) | "At the End of the Day" |
 | Lastlight | dusk | cliff wind, a lamp catching | none |
 | The Loyal Three | day | chain links, a toll gate's creak | "Rising Fear" in the fight; silence for the snap |
-| Uproar Forest | day | a forest full of hiding things; a wooden mask's clack | the dungeon's own; "Heartwarming" for the masks |
+| Uproar Forest | day | a forest full of hiding things; a wooden mask's clack | the dungeon's own until Ogerpon speaks, then "Deep Dusk Forest" (ticket #5223); its own after-battle track for the masks |
 | Festival #2 | evening | water lapping, paper lanterns, crowd murmur (Act 2) | the festival track from Act 2 |
 | The walk to the gate | morning | the whole town walking: footsteps on cobbles | none |
 | Silent Chasm | none | the graypatch tone grows by floor | BRT "Silent Chasm", cut at B25F |
-| The Lost and Found | none | shelves creaking in no wind | none |
-| Pecharunt | none | chains swaying, silent wind chimes (the absence of their ring) | "The Power of Darkness" in Phase 1; none in Phase 2 |
+| The Lost and Found | none | shelves creaking in no wind | "Farewell" (Blue Rescue Team), the track Chime was drawn away on at the bell, from the first line (ticket #5223) |
+| Pecharunt | none | chains swaying, silent wind chimes (the absence of their ring) | "Rising Fear" (the owner's "evil scheming music") from the walk-in (ticket #5223); none in Phase 2 |
 | The unbinding | light | everything lifting: a rising rush of air | "Don't Ever Forget…" |
 | The farewell | light | nothing | none; then **the bell** |
 | Credits | | | "Ending Theme", "Epilogue Theme" |
 | Three seats | dusk | the hill's wind | none |
-| The Return | dusk | the well: faint voices, a drip (Act 2), then the bell on the path | "A Wish for Peace", from the bell on |
-| Evensong | dusk | swifts, a bakery shutter (from the Act 3 door), voices; the tower | "Goodnight", sung from the tower |
+| The Return | dusk | the well: faint voices, a drip (Act 2), then the bell on the path | "Time Gear Remix" under the voices from the first line (act-end check, 2026-11-29), then "A Wish for Peace", from the bell on |
+| Evensong | dusk | swifts, a bakery shutter (from the Act 3 door), voices; the tower | "At the End of the Day" from the first line (act-end check, 2026-11-29), then "Goodnight", sung from the tower |
+
+The other Keepers' talk (Enamorus, the loyal three, Terapagos) and Darkrai
+at the Chasm's mouth have their own tracks from the first line too since
+ticket #5223: `BOSS_INTRO_BGM` and `STORY_FLOOR_BGM` in `music-registry.ts`,
+each row with its reason.
 
 **The bell** rings exactly once in the campaign's story (A4-5d), and is
 heard again only as itself coming home (A4-6c).
@@ -1371,8 +1378,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       items**: today each is the beat having played. Since art pass 2 the
       masks and the lamp are on screen as the lines say them (staged props),
       still not items.
-    - **The little dance emote** (item 9) and the crossing's own music cue:
-      the crossing plays over the scene's heartwarming track.
+    - **The little dance emote** (item 9). The crossing's own music cue
+      shipped with ticket #5223 (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
       3 and 4): the Dungeon Gate is the UI lane's. The capped descent says it
       on the Keeper floor instead, as a dungeon log line.
@@ -1807,8 +1814,8 @@ subtree. The act card is `story.campaign.act4.card.*`.
    having played (the carrot line swaps on it).
 4. **The crossing** uses three new Keeper-scene directions: a fade to
    black and back (the camera, so the scene's sprites survive it), a held
-   pause, and a one-option prompt ("Show me."). Its music is not swapped;
-   the scene's own track carries it.
+   pause, and a one-option prompt ("Show me."). Its music crossfades at
+   the prompt to its own track (`{ music }`, ticket #5223).
 5. **The chain snap and Ogerpon's hiding are narrated** (§15 item 20). Each
    friend's `loyal-mercy` is asked after its snap; a `kind` answer adds the
    friend's one reply line, then the chain pulls it away.

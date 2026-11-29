@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { FISHING_3D as F, type LakePalette, type LakeWater, type Rgb } from '../config/fishing-3d.config';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { HOME_3D } from '../../../shared/config/home-3d.config';
 import {
     DEFAULT_GRAPHICS_LIMITS,
     GraphicsFrameCap,
@@ -433,7 +434,8 @@ export class LakesideScene {
     /** Two distant instances share the one lazily loaded Wingull Hover atlas. */
     private readonly flyers: PmdBillboard[] = [];
     private readonly flyerAnchor = new THREE.Vector3();
-    private readonly spriteView: BillboardView;
+    /** What every billboard here is drawn against; rebuilt (same camera, buffer size and tint objects) when reduced motion changes. */
+    private spriteView: BillboardView;
     private readonly tackle: LakesideTackle;
     private reportedTacklePose: TacklePose;
     private readonly onTacklePose: ((pose: TacklePose) => void) | undefined;
@@ -522,6 +524,11 @@ export class LakesideScene {
                 tint: this.palette.spriteTint,
                 worldPerTexel: F.worldPerTexel,
                 rim: this.rim,
+                // Each sprite sized by its own distance, as ever, but a change of
+                // its whole scale (a zoom, a flyer's swoop) held past the boundary
+                // and eased in, as in the camp and the room (owner 2026-11-29).
+                scaleHysteresisPx: HOME_3D.actorSteadySize.hysteresisPx,
+                scaleEase: this.reducedMotion ? undefined : HOME_3D.actorScaleEase,
             };
             const anchor = new THREE.Vector3(...F.leaderAnchor);
             this.pivot = anchor.clone().add(new THREE.Vector3(0, F.cameraAim.pivotRise, 0));
@@ -744,8 +751,8 @@ export class LakesideScene {
 
     /**
      * The in-game setting can change while the lake is open (§3.1): the
-     * swell calms and the stars stop at once, and the next day/night change
-     * cuts. The camera's half is `StageSetCamera.setReducedMotion`, the view's.
+     * swell calms and the stars stop at once, the next day/night change
+     * cuts, and a sprite's change of size snaps. The camera's half is `StageSetCamera.setReducedMotion`, the view's.
      */
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
@@ -754,6 +761,7 @@ export class LakesideScene {
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
         this.grass.setReducedMotion(on);
+        this.spriteView = { ...this.spriteView, scaleEase: on ? undefined : HOME_3D.actorScaleEase };
     }
 
     /**

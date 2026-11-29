@@ -59,6 +59,8 @@ import { GiftPromptComponent } from '../../features/town/ui/gift-prompt/gift-pro
 import { PlayerCardComponent } from '../../features/town/ui/player-card/player-card.component';
 import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
+import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
+import { SceneReplayBannerComponent } from '../../features/town/ui/scene-replay/scene-replay-banner.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
@@ -68,6 +70,7 @@ import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.ser
 import { Colosseum3dHostComponent } from '../../features/colosseum/ui/colosseum-3d-host.component';
 import { Colosseum3dViewService } from '../../features/colosseum/services/colosseum-3d-view.service';
 import { Home3dOverlayComponent } from '../../features/home/ui/home-3d/home-3d-overlay.component';
+import { View3dHandoverComponent } from '../../features/home/ui/view-3d-hint/view-3d-handover.component';
 import { Home3dOverlayService } from '../../features/home/services/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../shared/lib/time/game-clock';
@@ -110,8 +113,10 @@ import { DungeonTurnStore } from '../../features/dungeon/lib/turn-system/dungeon
         PlayerCardComponent,
         MapPreviewBannerComponent,
         StoryDevBannerComponent,
+        SceneReplayBannerComponent,
         PondOverlayComponent,
         Home3dOverlayComponent,
+        View3dHandoverComponent,
         Home3dWalkHostComponent,
         Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
@@ -250,6 +255,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
         inject(TradePromptService).start();
+        // A scene ledger replay's parked save, left by a reload mid-replay,
+        // goes back before the player plays on (`SceneLedgerStageService`).
+        inject(SceneLedgerStageService).start();
         // The dungeon is a lazy chunk: fetch it at idle once the player is
         // past the main menu, so the first door into it (the tutorial) never
         // waits (`warmDungeonAtIdle`).

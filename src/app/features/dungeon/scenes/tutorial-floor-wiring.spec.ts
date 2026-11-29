@@ -81,7 +81,7 @@ function fixture() {
             turnNumber: () => turn, phase: () => phase,
             groundMenuOpen: () => false, moveWheelOpen: () => false, hudFocusActive: () => false,
             belly: () => 100, maxBelly: () => 100, floorNumber: () => 1,
-            endDungeon: vi.fn(), setCutsceneActive: vi.fn(),
+            endDungeon: vi.fn(), setCutsceneActive: vi.fn(), cutsceneActive: () => false, hudBarCover: () => 0,
         },
         playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
         pickupSfx: { pickedUp: vi.fn() },
@@ -1038,8 +1038,13 @@ describe('tutorial coach tips, staged before the box (act1.tutorial)', () => {
             preloadAnimations: vi.fn(async () => undefined),
         });
         const leaderAt = { x: 400, y: 300 };
+        // A 1920×1080 view at zoom 5 with the HUD bar covering a fifth of
+        // it: the follow holds the leader 22 px above center
+        // (`hudBarFollowOffsetY`), and has not framed it yet (offset 0).
         const camera = {
-            followOffset: { x: 0, y: 40 },
+            scrollX: 0, scrollY: 0, width: 1920, height: 1080, zoom: 5, originX: 0.5, originY: 0.5,
+            useBounds: false, clampX: (x: number) => x, clampY: (y: number) => y,
+            followOffset: { x: 0, y: 0 },
             stopFollow: () => events.push('stopFollow'),
             centerOn: (x: number, y: number) => events.push(`centerOn:${x},${y}`),
             shake: vi.fn(),
@@ -1057,6 +1062,8 @@ describe('tutorial coach tips, staged before the box (act1.tutorial)', () => {
             camera: () => camera,
             reducedMotion: () => !!opts.reducedMotion,
             reframe: () => events.push('reframe'),
+            // The scene's own answer, over this camera and the HUD bar's cover.
+            followCenter: () => call(h.scene, 'leaderFollowCenter'),
             sfx: vi.fn(),
         };
         const closed = new Subject<undefined>();
@@ -1065,6 +1072,7 @@ describe('tutorial coach tips, staged before the box (act1.tutorial)', () => {
             events.push('box');
             return { closed, close: vi.fn(() => { closed.next(undefined); closed.complete(); }) };
         });
+        Object.assign((h.scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, { hudBarCover: () => 0.2 });
         Object.assign(h.scene, {
             floorEncounterStage: () => stage,
             player: { sprite: { active: true, ...leaderAt } },
@@ -1104,8 +1112,10 @@ describe('tutorial coach tips, staged before the box (act1.tutorial)', () => {
         expect(call(scene, 'isDungeonInputCaptured')).toBe(true);
         closeBox(closed);
         await speaking;
-        // Back onto the leader as the follow frames it (less the follow offset), then the follow itself.
-        expect(events.slice(4)).toEqual([`pan:${leaderAt.x},${leaderAt.y - 40}`, 'reframe']);
+        // Back onto where the follow will hold the leader (less the HUD bar's
+        // offset at this zoom, which the re-armed follow keeps), then the
+        // follow itself: no jump when it takes over (owner playtest 2026-11-29).
+        expect(events.slice(4)).toEqual([`pan:${leaderAt.x},${leaderAt.y + 22}`, 'reframe']);
         expect(call(scene, 'isDungeonInputCaptured')).toBe(false);
         expect(scene.tutorialState().firedTips).toEqual(['turns', 'journal']);
     });

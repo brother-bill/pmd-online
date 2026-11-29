@@ -12,6 +12,7 @@ import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { BASE_FRAME } from './district-painting-frame';
+import type { PaintingInset } from './district-letterbox';
 
 /**
  * What an outdoor map IS, as data (doc 32 §6, H1).
@@ -80,6 +81,14 @@ export interface DistrictDescriptor {
     /** Optional second painting drawn OVER the player (cliffs, hut tops). */
     imageAbove?: string;
     /**
+     * Painting px at the edges that are not part of the picture (a
+     * generator's border, `PaintingInset` in district-letterbox.ts). The
+     * camera is bounded to what is left and its fit zoom covers the view
+     * with it, the painting is cropped to it, and the letterbox mirrors its
+     * edges. The map's grid, colliders and exits are unchanged.
+     */
+    paintingInset?: PaintingInset;
+    /**
      * Tile-layer maps name their tileset instead of an image. No outdoor map
      * ships one today (the square became a painting on 2026-10-12, #1887);
      * the path stays so the app can still draw a tile map.
@@ -102,7 +111,9 @@ export interface DistrictDescriptor {
      * `BALANCE.zoneZoomFloor` at which each painting px lands on a whole
      * number of DEVICE px (owner #4613: "the image quality is poor"). A
      * Friend Area visit sets it (`friendAreaDescriptor`); the plot's grounds,
-     * the camps and the town maps never do, and keep the letterbox fit.
+     * the camps and the town maps never do, and keep the letterbox fit. The
+     * region maps do (owner playtest 2026-11-29: Halfturn showed bars at
+     * both sides), so each fills the view at every supported aspect.
      */
     wholeDevicePixelZoom?: boolean;
     bgm: string;

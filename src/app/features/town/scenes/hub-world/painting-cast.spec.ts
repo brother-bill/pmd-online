@@ -422,7 +422,8 @@ describe('the scenes act on the painting', () => {
     it('A3-4a: the faces in the box follow the table, every speaker with an emotion, the keys as they were', () => {
         const nib = ACT3_SQUARE_LINES.nib;
         for (const line of Object.values(nib).flat()) if (line.who !== 'narrator') expect(line.emotion, line.key).toBeDefined();
-        expect(nib.shelf.map(line => line.key)).toEqual([1, 2, 3, 4, 5, 6, 7].map(n => `story.act3.nib.${n}`));
+        // Owner 2026-11-29 (points 69, 70): the pair notice the name is gone (3b, 3c), between the old lines.
+        expect(nib.shelf.map(line => line.key)).toEqual([1, 2, 3, '3b', '3c', 4, 5, 6, 7].map(n => `story.act3.nib.${n}`));
     });
 
     it('A3-2a: Palkia folds in on the opening line, the Partner walks to the door and off past the hero to the stairs', async () => {
@@ -434,6 +435,21 @@ describe('the scenes act on the painting', () => {
         const eevee = h.staged.find(member => member.species === 'Eevee')!;
         expect(eevee.walks).toHaveLength(2);
         expect(eevee.walks[0]).toBe('up-left');
+    });
+
+    it('A3-2a: the evening song comes in at the door, stops as it shuts, and the scene\'s own track comes back for the hold (ticket #5223)', async () => {
+        const h = harness('door-of-dusk');
+        const ctx = Object.assign(h.ctx, {
+            playScoreCue: vi.fn(() => void h.said.push('♪cue')),
+            stopMusic: vi.fn(() => void h.said.push('♪stop')),
+            playScoreOpening: vi.fn(() => void h.said.push('♪opening')),
+        });
+        await playHourBefore(square(ctx), { wellReply: null });
+        const at = (marker: string) => h.said.indexOf(marker);
+        expect(at('♪cue')).toBe(h.said.indexOf('story.act3.offer.door.1') - 1);
+        expect(at('♪stop')).toBe(h.said.indexOf('story.act3.offer.shut.1') - 1);
+        expect(at('♪opening')).toBe(h.said.indexOf('story.act3.offer.22') - 1);
+        expect(ctx.stopMusic).toHaveBeenCalledOnce();
     });
 
     it('A4-6b: Alakazam walks up from off the frame on "Footsteps." and sits in the middle place; the third stays empty', async () => {

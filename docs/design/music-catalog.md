@@ -72,6 +72,16 @@ Today: the Landing once A2-0a has played (69) and Whiscash Pond while it is
 up (75). Under any other music (a theme, a cutscene) the loop ducks to
 `BALANCE.ambience.duckLevel` and comes back up when that music ends.
 
+A claim belongs to the scene visit that made it (owner playtest
+2026-11-29): the next scene's `init` lets every claim go, whatever the
+exit, so the loop ebbs and the place's track fades out before the next
+scene asks for its own music. Both layers ride the MUSIC slider: the
+track as every track does, and the loop at `MUSIC_BASE_VOLUME` × its row's
+`level` (at most 1) × master × music. The loops are mastered well under
+the library (the sea -25.3 LUFS, the lake -27.4, against their tracks'
+-13.9 and -19.2), which is what keeps them under the music. There is no
+Ambience slider.
+
 ## How to pick a song
 
 - A scene asks `pickTrack(use, { avoid, seed })`. **Never hard-code a library
@@ -123,13 +133,19 @@ below, the owner's words as they are.
   per encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`),
   and one per story point for the story score's own tracks
   (`STORY_SCORE_BGM`, counted row by row in `story-score.config.ts`). The
-  café's playlists are a jukebox, not a scene. Today's offenders are on
-  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: the three
-  guardian cutscene tracks. The thirteen theme-tag dungeon tracks (the
-  forest's Apple Woods played in 11 dungeons) left it on 2026-11-29, when
-  every dungeon got its own track (below). The list only shrinks: a count
-  may not grow, a lower count must be written down, and a track back under
-  the limit must leave.
+  café's playlists are a jukebox, not a scene. A boss scene table
+  (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`, `BOSS_OUTRO_BGM`) and the floor
+  scenes' table (`STORY_FLOOR_BGM`) count one scene per row. `FIXED_CHOICE_ALLOWLIST` held today's offenders with their counts
+  and reasons, and is empty since 2026-11-29: the thirteen theme-tag
+  dungeon tracks (the forest's Apple Woods played in 11 dungeons) left when
+  every dungeon got its own track (below), and the three guardian cutscene
+  tracks when the bosses got their own (below). The list only shrinks: a
+  count may not grow, a lower count must be written down, and a track back
+  under the limit must leave.
+- **No two bosses share an after-battle track** unless `BOSS_OUTRO_SHARED`
+  allows it with a reason (empty today), and no boss's after-battle track is
+  its own dungeon's floor track unless `OUTRO_IS_FLOOR_TRACK` allows a
+  namesake theme that fits.
 - **Every favorite has a scene.** Seventeen of the 21 had none on
   2026-11-28; the story score placed them all (R20, below).
 
@@ -203,6 +219,65 @@ Its spec holds the score's own rules: every played town beat has a row, no
 track is the choice of more than 3 story points, every favorite is used
 (here or as the guardians' fight theme), and favorites are used more often
 than other tracks on average.
+
+## Boss scenes
+
+Every boss's after-battle scene has its own track (owner playtest
+2026-11-29: "all the music is the same for the outro for the bosses (like
+bidoof's song)"): `BOSS_OUTRO_BGM` in `music-registry.ts`, keyed by the
+boss's `BOSS_ENCOUNTERS` id, each row with the boss's name and a `why` that
+quotes the owner's tags or notes against what happens in the scene. Keeper
+scenes, the voiced guardian template and the bespoke Act 1 scenes (Moltres,
+Mewtwo, Lugia's heal) all read it; Bidoof, and the plain template a raid or
+the pit plays, keep `BOSS_CUTSCENE_BGM.heartwarming`. A family of Keepers
+written as one thread keeps one family of tracks: the Regi archive on
+Rescue Team's chiptune arrangements, the Swords of Justice on three friend
+areas, the bickering Forces of Nature on matching chiptunes, and the loyal
+three on DX's two endings and its parting.
+
+Act 1's guardians also have their own arrival (`BOSS_INTRO_BGM`) and fight
+(`BOSS_FIGHT_BGM`) tracks in place of the shared room and fight themes:
+the three beasts, written as siblings, fight to the three arrangements of
+one theme, each lower and slower than the last. `boss-scene-music.spec.ts`
+holds every fought boss but Bidoof to a row, every row to a real encounter,
+and Act 1 to at most two moments per track.
+
+## Music from the first line (Acts 2-4)
+
+Owner playtest 2026-11-29: "no appropriate music is being played in this
+scene for a lot of the early dialogue" (The Hour Before), "should play
+better appropriate music for when the cutscene begins instead of waiting to
+play something halfway through" (Evensong), and on Calyrex "would be nice
+to have better music". Every story scene of Acts 2 to 4 now has its own
+track under its first line (ticket #5223):
+
+- **Town scenes** are the story score's rows (above). The Hour Before was
+  the one `silence` row; it opens on "At the End of the Road" now, the tower
+  plays "Goodnight" at the door, the song stops mid-phrase when the door
+  shuts, and the opening comes back under the hold (`playScoreOpening`).
+- **Keeper scenes** each have an arrival row in `BOSS_INTRO_BGM`. A calm,
+  swift or playful Keeper plays it from the walk-in. Where the arrival
+  changes the music (a loud Keeper's thunderclap, a solemn one's music
+  dying, an unseen one leaving the floor's track on), the row's `firstLine`
+  brings the track in as the Keeper speaks (`keeperSceneMusic` in
+  `keeper-scene.ts`). Act 1's rows keep their cuts. A scene that turns
+  mid-way takes a second cue at the turn: `{ music }` in its blocks
+  (Calyrex's crossing, `KEEPER_CUE_BGM.crossing`; Pecharunt's unbinding).
+- **Floor scenes** with a track of their own are `STORY_FLOOR_BGM` (Darkrai
+  at the Chasm's mouth, the Lost and Found): the floor's track crossfades to
+  it and comes back after.
+
+`story-scene-music.spec.ts` (in `features/dungeon/config/`) reads what
+sounds at each scene's first line from those tables and fails a scene with
+dialogue that opens on silence, the map's track or the floor's, unless
+`FIRST_LINE_ALLOWLIST` gives the reason the silence is written: the
+dreaming star ("The music has gone quiet"), the three mochi-bound rescues
+(one line over a mini-boss on the live floor) and the farewell (no music
+under the goodbye). Its variety rules: no two Keepers share an arrival
+track, none is its own floor's or after-battle track, and no track is fixed
+to more than three story moments of the three acts (fights and the shared
+template left out). Acts 2-4 used 98 distinct library tracks before the
+ticket and 134 after.
 
 ## The café jukebox
 

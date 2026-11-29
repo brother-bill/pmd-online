@@ -35,7 +35,7 @@ import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animatio
 import { TerrainType } from '../../../shared/lib/floor-generator';
 import { BOSS_ENCOUNTERS, bossStoryBeatOf } from '../config/boss-encounters.config';
 import { SKYREACH_BELL_ID, storyRun } from '../../story/config/story-runs.config';
-import { SUMMIT_STAGING } from '../../story/scenes/summit-staging';
+import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 
@@ -107,12 +107,13 @@ describe("Act 3's key Keepers, staged (Arceus, Dialga, Darkrai)", () => {
             [spec.intro, spec.challenge, spec.outro].map(block => resolveKeeperBlock(block, () => true).filter(entry => !isKeeperDirection(entry)).length).reduce((a, b) => a + b, 0) +
             (spec.choice?.replies[spec.choice.options[0]] ?? []).filter(entry => !isKeeperDirection(entry)).length +
             (spec.reward ? 1 : 0);
-        expect(heard(DIALGA_FIRST)).toBe(12);
+        // Owner playtest 2026-11-29 added the pair's talk after the fight (seven lines, `talk.0` to `talk.6`).
+        expect(heard(DIALGA_FIRST)).toBe(19);
         // #5072 R56 added two of Darkrai's lines (8b, 9b): the town is named.
         expect(heard(DARKRAI_FIRST)).toBe(15);
         expect(heard(ARCEUS_FIRST)).toBe(16);
         const choiceKeys = (spec: KeeperSceneSpec) => (spec.choice ? 1 + spec.choice.options.length : 0);
-        expect(spoken(DIALGA_FIRST)).toBe(12);
+        expect(spoken(DIALGA_FIRST)).toBe(19);
         expect(spoken(DARKRAI_FIRST) - choiceKeys(DARKRAI_FIRST)).toBe(16);
         expect(spoken(ARCEUS_FIRST) - choiceKeys(ARCEUS_FIRST)).toBe(18);
     });
@@ -248,7 +249,7 @@ describe('Kyurem shows the two it guards (A3-7d, owner R18)', () => {
 
     it('opens on the summit with Alakazam and Tyranitar on the map\'s marks, then comes back to the room for Kyurem', () => {
         expect(shape(KYUREM_FIRST.intro).slice(0, 7)).toEqual([
-            'black:sky-of-wells',
+            `black:${SUMMIT_BACKDROP}`,
             `cameo:Alakazam@${A.x},${A.y}`,
             `cameo:Tyranitar@${T.x},${T.y}`,
             'story.keeper.kyurem.first.intro.0',
@@ -261,7 +262,7 @@ describe('Kyurem shows the two it guards (A3-7d, owner R18)', () => {
     it('turns back to the summit for the line that names Alakazam, and the block\'s end lifts it', () => {
         expect(shape(KYUREM_FIRST.outro)).toEqual([
             'story.keeper.kyurem.first.outro.1',
-            'black:sky-of-wells',
+            `black:${SUMMIT_BACKDROP}`,
             `cameo:Alakazam@${A.x},${A.y}`,
             `cameo:Tyranitar@${T.x},${T.y}`,
             'story.keeper.kyurem.first.outro.2',
@@ -287,8 +288,16 @@ describe('The three mochi-bound, staged on a live floor (doc 70 §8.1)', () => {
     const slug = (name: string) => name.toLowerCase();
     const directions = (block: KeeperBlock) => block.filter(entry => isKeeperDirection(entry));
 
-    it('says the same five lines as before, in the same order', () => {
+    it('says the same five lines as before, in the same order (Corsola, the first, says more)', () => {
+        // Owner playtest 2026-11-29 (point 62: "what was that scene all about"):
+        // Corsola is asked where the shells go and says what happened to it,
+        // its old five lines still in their order among the new.
+        const corsola = 'story.act3.mochi.corsola';
+        expect(keysOf(CORSOLA_BOUND.intro as KeeperBeat[])).toEqual([0, 1, 2, 3, 4, 5, 6].map(n => `${corsola}.bound.${n}`));
+        expect(keysOf(CORSOLA_BOUND.outro as KeeperBeat[])).toEqual([0, 3, 4, 5, 6, 1, 7, 2].map(n => `${corsola}.freed.${n}`));
+        expect(CORSOLA_BOUND.challenge).toEqual([]);
         for (const [name, spec] of Object.entries(BOUND)) {
+            if (spec === CORSOLA_BOUND) continue;
             const at = `story.act3.mochi.${slug(name)}`;
             expect(keysOf(spec.intro as KeeperBeat[]), name).toEqual([`${at}.bound.0`, `${at}.bound.1`]);
             expect(keysOf(spec.outro as KeeperBeat[]), name).toEqual([`${at}.freed.0`, `${at}.freed.1`, `${at}.freed.2`]);

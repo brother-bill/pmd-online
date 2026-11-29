@@ -441,6 +441,33 @@ describe('UI magnification — the player preference', () => {
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 
 /**
+ * Every innermost `{ … }` block of `source`, with the brace-free text before
+ * it: what `/([^{}]*)\{([^{}]*)\}/g` matches, in one pass. That regex scans a
+ * brace-free run again from every start position it fails at, which is
+ * quadratic in a long component file: 0.6s alone over the dialog components,
+ * and 4.9s on a loaded whole-suite run (2026-11-29), near the 5s timeout.
+ */
+function innermostBlocks(source: string): [selector: string, body: string][] {
+    const blocks: [string, string][] = [];
+    let lastBrace = -1;
+    let open = -1;
+    let selectorStart = 0;
+    for (let i = 0; i < source.length; i++) {
+        const char = source[i];
+        if (char === '{') {
+            open = i;
+            selectorStart = lastBrace + 1;
+            lastBrace = i;
+        } else if (char === '}') {
+            if (open !== -1) blocks.push([source.slice(selectorStart, open), source.slice(open + 1, i)]);
+            open = -1;
+            lastBrace = i;
+        }
+    }
+    return blocks;
+}
+
+/**
  * A selector's specificity as [ids, classes, types], for the selector shapes
  * styles.scss writes: `:is()`/`:not()`/`:has()` count their weightiest
  * argument, `:where()` counts nothing, and any other pseudo-class one class.
@@ -615,8 +642,8 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         const files = dialogFiles().filter(name => name.endsWith('.component.ts'));
         expect(files.length, 'dialog components found').toBeGreaterThan(20);
         const offenders = files.filter(file =>
-            [...read(file).matchAll(/([^{}]*)\{([^{}]*)\}/g)].some(
-                ([, selector, body]) =>
+            innermostBlocks(read(file)).some(
+                ([selector, body]) =>
                     /\.title(?![-\w])/.test(selector.split('*/').pop()!) &&
                     /line-height:/.test(body),
             ),
@@ -2092,7 +2119,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'connection', 'dev-tools', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-handover', 'connection', 'dev-tools', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));

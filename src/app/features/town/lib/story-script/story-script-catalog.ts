@@ -58,9 +58,11 @@ import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encou
 import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
 import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
-import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
+import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
+import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
 import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
@@ -73,6 +75,8 @@ import {
     type GroundsTourPlace,
 } from '../../scenes/district/guild-tour-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
+import type { StoryMapCue, StoryMapPlace, StoryMapView } from '../story-map/story-map';
+import { STORY_MAP_STEPS } from '../story-map/story-map-views';
 import {
     AZELF_FIRST,
     AZELF_REVISIT,
@@ -216,6 +220,8 @@ export interface ScriptLine {
     params?: Readonly<Record<string, string>>;
     /** Said over the speaker's head on the map, never in the dialog box (A2-4b's crowd). */
     bubble?: true;
+    /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
+    thought?: true;
 }
 
 /** One answer of a choice: its recorded value, its label key, and what it gets back. */
@@ -386,6 +392,11 @@ export function describeKeeperCondition(condition: KeeperCondition): string {
         return quest ? `if you finished the quest "${quest.title}" (${condition.flag})` : `if the save has the flag ${condition.flag}`;
     }
     if ('beat' in condition) return `if the beat ${condition.beat} has played`;
+    if ('guest' in condition) {
+        const guest = STORY_GUESTS.find(candidate => candidate.flag === condition.guest);
+        const where = guest ? ` (${dungeonName(guest.dungeonId)})` : '';
+        return `if ${guest?.name ?? 'the story guest'} came with you${where} and is still on its feet here (${condition.guest})`;
+    }
     return `if you have already cleared ${dungeonName(condition.cleared)}`;
 }
 
@@ -404,6 +415,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
             speaker: keeperSpeakerName(spec, entry.who, keeper),
             key: entry.key,
             ...(entry.emotion ? { emotion: entry.emotion } : {}),
+            ...(entry.thought ? { thought: true as const } : {}),
             ...(member ? { cast: { species: member.species, dexNo: member.dexNo, ...(member.name ? { name: member.name } : {}) } } : {}),
         };
     }
@@ -1036,6 +1048,7 @@ const SQUARE: ScriptSection = {
 // ─── Act 1: the Keepers ───
 
 const ARTICUNO_ROUTES: ScriptEntry[] = [
+    when('while Mt. Thunder or Mt. Blaze is not cleared', [as('Articuno')('story.act1.articuno.why')]),
     when('if neither Mt. Thunder nor Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.both')]),
     when('if only Mt. Blaze is cleared', [as('Articuno')('story.act1.articuno.route.thunder')]),
     when('if only Mt. Thunder is cleared', [as('Articuno')('story.act1.articuno.route.blaze')]),
@@ -1063,10 +1076,43 @@ function mewQuiz(): ScriptEntry[] {
     });
 }
 
+/**
+ * Why the team goes to each Act 1 place, and what the town hears after
+ * (`act1-leads.config.ts`): Ampharos's news at the desk, and the gate's line.
+ */
+function act1LeadEntries(): ScriptEntry[] {
+    const ampharos = as('Ampharos');
+    const desk = ACT1_DESK_LEADS.map((lead, index) => {
+        const before = index === 0 ? ACT1_TINY_WOODS_LEAD : ACT1_DESK_LEADS[index - 1];
+        return when(`while ${dungeonName(lead.dungeonId)} is the first of the guild's places not cleared`, [
+            when(`if ${dungeonName(before.dungeonId)} is cleared`, [ampharos(before.after)]),
+            ampharos(lead.why),
+        ]);
+    });
+    const gate = ACT1_LEADS.map(lead =>
+        when(`${dungeonName(lead.dungeonId)}, before it is cleared ("Why go")`, [narrator(lead.why)], [
+            stage('Once it is cleared ("Since you went"):'),
+            narrator(lead.after),
+        ]),
+    );
+    return [
+        stage("At the desk after the induction, in the standing line's turn (every third word), while Surrounded Sea is not cleared."),
+        ...desk,
+        stage('The Set Out gate, on the detail pane of each Act 1 place.'),
+        ...gate,
+    ];
+}
+
 const ACT1_KEEPERS: ScriptSection = {
     id: 'act1-keepers',
     title: 'Act 1 · The Keepers',
     scenes: [
+        {
+            id: 'act1-leads',
+            title: 'Why we go there: the guild desk and the gate',
+            where: "The square's guild desk after the induction, and the Set Out gate's detail pane, for each Act 1 place (act1-leads.config.ts).",
+            entries: act1LeadEntries(),
+        },
         {
             id: 'articuno',
             title: 'Articuno at Frosty Forest',
@@ -1426,14 +1472,20 @@ function guardianVoiceScenes(): ScriptScene[] {
 const JIRACHI_SPEAKERS: Readonly<Record<JirachiLine['who'], ScriptSpeaker>> = {
     jirachi: 'Jirachi',
     kecleon: 'Kecleon',
-    chimecho: 'Chimecho',
+    chimecho: 'Chime',
     whiscash: 'Whiscash',
     partner: 'partner',
     hero: 'hero',
     narrator: 'narrator',
 };
 const week = (lines: readonly JirachiLine[]): ScriptLine[] =>
-    lines.map(line => ({ speaker: JIRACHI_SPEAKERS[line.who], key: line.key, ...(line.emotion ? { emotion: line.emotion } : {}) }));
+    lines.map(line => ({
+        speaker: JIRACHI_SPEAKERS[line.who],
+        key: line.key,
+        ...(line.emotion ? { emotion: line.emotion } : {}),
+        // Chime speaks under its name, not its species: say which face that is.
+        ...(line.who === 'chimecho' ? { cast: { ...CHIMECHO, name: CHIME_NAME } } : {}),
+    }));
 const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
 
 /** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
@@ -1444,6 +1496,7 @@ function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneC
             speaker: member ? (member.name ?? member.species) : line.who,
             key: line.key,
             ...(line.emotion ? { emotion: line.emotion } : {}),
+            ...(line.thought ? { thought: true as const } : {}),
             ...(member
                 ? {
                       cast: {
@@ -1457,6 +1510,48 @@ function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneC
         };
     });
 }
+/**
+ * A scene's map step (`STORY_MAP_STEPS`) as stage directions: before each
+ * line the map comes up or goes down on, what the player sees. English
+ * inline, like every direction here; the overlay's own words are keyed.
+ */
+function withStoryMap(entries: readonly ScriptEntry[], steps: Readonly<Record<string, StoryMapCue>>): ScriptEntry[] {
+    return entries.flatMap(entry =>
+        isScriptLine(entry) && Object.hasOwn(steps, entry.key) ? [stage(storyMapDirection(steps[entry.key])), entry] : [entry],
+    );
+}
+
+const STORY_MAP_TITLE_NAMES: Readonly<Record<StoryMapView['title'], string>> = {
+    alakazam: "Alakazam's map",
+    gate: 'The Dungeon Gate',
+    guild: "The guild's map",
+};
+
+/** A place's name for a stage direction ('the-worlds-edge' → "the World's Edge"). */
+function storyMapPlaceName(place: StoryMapPlace): string {
+    if (place === 'square') return 'the town';
+    return place
+        .split('-')
+        .map((word, i) => (i === 0 || word === 'of' ? word : word === 'worlds' ? "World's" : word[0].toUpperCase() + word.slice(1)))
+        .join(' ');
+}
+
+function storyMapDirection(cue: StoryMapCue): string {
+    if (cue === 'hide') return 'The map goes.';
+    const names = (places: readonly StoryMapPlace[] | undefined) => (places ?? []).map(storyMapPlaceName).join(', ');
+    const pinned = (kind: string) => (cue.pins ?? []).filter(pin => pin.kind === kind).map(pin => pin.at);
+    const parts: string[] = [];
+    if (pinned('here').length) parts.push(`a flag on ${names(pinned('here'))}`);
+    if (cue.highlight?.length) parts.push(`${names(cue.highlight)} ringed in gold`);
+    if (pinned('goal').length) parts.push(`a pin on ${names(pinned('goal'))}`);
+    if (cue.route?.length) parts.push(`a dotted road drawn from ${storyMapPlaceName(cue.route[0])} to ${storyMapPlaceName(cue.route[cue.route.length - 1])}`);
+    if (pinned('unknown').length) parts.push(`a "?" over ${names(pinned('unknown'))}`);
+    if (cue.gray?.length) parts.push(`gray ${cue.graySpreads ? 'spreading over' : 'over'} ${names(cue.gray)}`);
+    if (cue.grayRecedes?.length) parts.push(`the gray pulling back from ${names(cue.grayRecedes)}`);
+    if (cue.closeUp) parts.push(`a close-up of ${storyMapPlaceName(cue.closeUp)} (its region map's painting) in the corner`);
+    return `The map on screen (${STORY_MAP_TITLE_NAMES[cue.title]}): ${parts.join('; ')}. The lines go on over it.`;
+}
+
 const L_SEA = ACT2_LANDING_LINES.seaSound;
 const L_SALT = ACT2_LANDING_LINES.saltlight;
 const L_TA = ACT2_SQUARE_LINES.teamAlakazam;
@@ -1534,7 +1629,7 @@ const ACT2: ScriptSection = {
             title: 'Team Alakazam, again',
             where: 'The square, the first entry after Act 1 (A2-0b, key scene; act2-square-cutscenes.ts).',
             beatId: 'act2.team-alakazam',
-            entries: [
+            entries: withStoryMap([
                 stage('Team Charm\'s theme. Alakazam, Charizard and Tyranitar walk in by the gate, not in a flash.'),
                 ...table(L_TA.arrive, ACT2_SQUARE_CAST),
                 stage('Alakazam looks away, turning a spoon over.'),
@@ -1542,7 +1637,7 @@ const ACT2: ScriptSection = {
                 ...table(L_TA.orders, ACT2_SQUARE_CAST),
                 stage('They leave the way they came, at a walk.'),
                 ...table(L_TA.after, ACT2_SQUARE_CAST),
-            ],
+            ], STORY_MAP_STEPS.teamAlakazam),
         },
         {
             id: 'act2-jirachi-day-1',
@@ -1563,7 +1658,7 @@ const ACT2: ScriptSection = {
             title: 'Saltlight',
             where: "The Landing, the visit after the sea sound (A2-1a). The Landing hands it to Saltlight's own map, which tells it at dusk and sends the player back to where they stood (saltlight-region-cutscenes.ts). Told on the Landing over the Saltlight dusk painting only when Saltlight's painting will not load (act2-landing-cutscenes.ts).",
             beatId: 'act2.saltlight',
-            entries: [
+            entries: withStoryMap([
                 stage("The Landing fades out; Saltlight at dusk. The pair walk along the beach from the path, past Corsola's stall and the Wingulls, to the water's edge facing the lighthouse. Lanturn is in the water by the islet."),
                 ...table(L_SALT.open, ACT2_LANDING_CAST),
                 stage('The lamp comes up on the tower.'),
@@ -1576,7 +1671,7 @@ const ACT2: ScriptSection = {
                 stage("The Partner turns back toward Corsola's stall."),
                 ...table(L_SALT.hook.slice(2), ACT2_LANDING_CAST),
                 stage('The Partner: !. The screen fades, and the player is back on the Landing.'),
-            ],
+            ], STORY_MAP_STEPS.saltlight),
         },
         { id: 'act2-ho-oh', title: 'Ho-Oh on the burned tower', where: 'Mt. Faraway boss floor, when Act 2 hands it its beat (A2-1b, key scene).', beatId: 'act2.ho-oh', dungeonId: 'mt-faraway', entries: keeperSceneEntries(HO_OH_FIRST, 'Ho-Oh') },
         { id: 'act2-celebi', title: 'Celebi', where: 'Purity Forest boss floor, when Act 2 hands it its beat (A2-1c, optional).', beatId: 'act2.celebi', dungeonId: 'purity-forest', entries: keeperSceneEntries(CELEBI_FIRST, 'Celebi') },
@@ -1665,10 +1760,13 @@ const ACT2: ScriptSection = {
             where: 'The square, the first entry once Movement 1 or 2 is done (A2-3a; act2-shore-cutscenes.ts). Until the Clash, the square wears rain or a hard sun by game day (square-weather.ts).',
             beatId: 'act2.two-weathers',
             entries: [
+                stage('The Partner stands beside the hero.'),
                 when('on a rainy game day', table(L_WEATHERS.rain, ACT2_SHORE_CAST), table(L_WEATHERS.sun, ACT2_SHORE_CAST)),
-                stage('A "!" over the Kecleon shop.'),
+                stage('A "!" over the Kecleon shop; the pair look at it.'),
                 ...table(L_WEATHERS.town, ACT2_SHORE_CAST),
+                stage('A Wingull flies in from the sea, low through the weather, and lands a step in front of the pair: a hop, a shake, a "…". The pair turn to it.'),
                 ...table(L_WEATHERS.note, ACT2_SHORE_CAST),
+                stage('The Wingull flies back out to sea. The pair turn to each other.'),
                 ...table(L_WEATHERS.close, ACT2_SHORE_CAST),
             ],
         },
@@ -1818,6 +1916,10 @@ const ACT2: ScriptSection = {
                 ...table(L_WELL.town, {}),
                 stage('The Partner turns back to the hero.'),
                 ...table(L_WELL.wish, {}),
+                stage('The Partner looks down at the water; a "…" over them, and a held silence.'),
+                ...table(L_WELL.shock, {}),
+                stage('The Partner turns back to the hero.'),
+                ...table(L_WELL.unwishAsk, {}),
                 choice(
                     WELL_REPLY_CHOICE.id,
                     WELL_REPLY_CHOICE.promptKey,
@@ -1867,12 +1969,15 @@ const ACT2: ScriptSection = {
             entries: [
                 stage('The Landing fades out; Saltlight at dusk. The pair watch from the beach. Ampharos walks along it from the path, past them, to the water\'s edge across from Lanturn.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.open, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                stage('The pair, watching him go by: who he is to Lanturn, and why the lamp.'),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.why, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('Lanturn turns to him: !'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.meet, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage("A spark off Ampharos's tail, and the lamp comes up on the tower, brighter than before."),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.lit, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('The second bell rings. The light dips, where it always went out, and holds.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.bell, ACT2_SALTLIGHT_EPILOGUE_CAST),
+                ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.watch, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.thanks, ACT2_SALTLIGHT_EPILOGUE_CAST),
                 stage('Ampharos walks home along the beach the way he came; the lamp burns on.'),
                 ...table(ACT2_SALTLIGHT_EPILOGUE_LINES.close.slice(0, 1), ACT2_SALTLIGHT_EPILOGUE_CAST),
@@ -1932,7 +2037,7 @@ const ACT3: ScriptSection = {
             title: 'The Refrain',
             where: 'The square, the entry after the stutter (A3-0b, key scene; act3-square-cutscenes.ts).',
             beatId: 'act3.briefing',
-            entries: [
+            entries: withStoryMap([
                 stage("Team Charm's theme. Alakazam, Charizard and Tyranitar walk in by the gate."),
                 ...t3(A3.refrain.arrive),
                 ...t3(A3.refrain.east),
@@ -1940,7 +2045,7 @@ const ACT3: ScriptSection = {
                 ...t3(A3.refrain.map),
                 stage('They leave by the gate.'),
                 ...t3(A3.refrain.after),
-            ],
+            ], STORY_MAP_STEPS.refrain),
         },
         {
             id: 'act3-corsola-notice',
@@ -1978,7 +2083,13 @@ const ACT3: ScriptSection = {
                 ...t3(A3.offer.lane),
                 ...t3(A3.offer.offer),
                 stage('An amber glow comes up in the dark: the door of dusk.'),
-                ...t3(A3.offer.door),
+                ...t3(A3.offer.door.slice(0, 1)),
+                ...t3(A3.offer.visit.slice(0, 1)),
+                stage("The town's dusk painting comes up over the summit: the pair on Evensong's lane, below the tower."),
+                ...t3(A3.offer.visit.slice(1, -1)),
+                stage('The town lifts; the summit again.'),
+                ...t3(A3.offer.visit.slice(-1)),
+                ...t3(A3.offer.door.slice(1)),
                 stage('Four seconds of silence, no box.'),
                 ...t3(A3.offer.threshold),
                 stage("The refusal, in the Partner's voice (the prompt carries the Partner's portrait)."),
@@ -2017,9 +2128,8 @@ const ACT3: ScriptSection = {
             where: 'The square, the morning after (A3-3a, key scene). Zangoose keeps the party post from here (party-post-keeper.ts).',
             beatId: 'act3.empty-post',
             entries: [
-                stage('No Chimecho at the party post.'),
+                stage('No Chimecho at the party post. Zangoose stands at it, and the town is gathered in a half ring in front of it: Pachirisu, Magnemite, Kangaskhan, Chansey, Sentret and Azurill.'),
                 ...t3(A3.emptyPost.open),
-                stage('Zangoose stands at the post.'),
                 ...t3(A3.emptyPost.crowd),
                 stage('Nib drifts down from the roof.'),
                 ...t3(A3.emptyPost.nib),
@@ -2053,6 +2163,8 @@ const ACT3: ScriptSection = {
             entries: [
                 ...table(ACT3_SOUL_DEW_LINES.open, ACT3_SOUL_DEW_CAST),
                 when('if Latias went with the team (latias-home = come)', table(ACT3_SOUL_DEW_LINES.come, ACT3_SOUL_DEW_CAST), table(ACT3_SOUL_DEW_LINES.stay, ACT3_SOUL_DEW_CAST)),
+                stage('The Soul Dew back on the table. Latias turns to the party.'),
+                ...table(ACT3_SOUL_DEW_LINES.why, ACT3_SOUL_DEW_CAST),
                 ...table(ACT3_SOUL_DEW_LINES.form, ACT3_SOUL_DEW_CAST),
             ],
         },
@@ -2182,7 +2294,7 @@ const ACT3: ScriptSection = {
             title: 'The Observatory',
             where: 'Told over the Observatory painting with snow light from the square (A3-7a, key scene).',
             beatId: 'act3.the-road-north',
-            entries: [stage('Black, a cold white flare.'), ...n3(N.observatory.open), ...n3(N.observatory.talk), ...n3(N.observatory.doors)],
+            entries: withStoryMap([stage('Black, a cold white flare.'), ...n3(N.observatory.open), ...n3(N.observatory.talk), ...n3(N.observatory.doors)], STORY_MAP_STEPS.observatory),
         },
         { id: 'act3-reshiram', title: 'Reshiram', where: 'Wyvern Hill boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.reshiram', dungeonId: 'wyvern-hill', entries: keeperSceneEntries(RESHIRAM_FIRST, 'Reshiram') },
         { id: 'act3-zekrom', title: 'Zekrom', where: 'Far Amp Plains boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.zekrom', dungeonId: 'far-amp-plains', entries: keeperSceneEntries(ZEKROM_FIRST, 'Zekrom') },
@@ -2208,7 +2320,7 @@ const ACT3: ScriptSection = {
             title: 'The map',
             where: 'The square entry after Kyurem, with the eight required dungeons cleared; over the sky of wells and graypatch gray (A3-7e, key scene). Then the act card.',
             beatId: 'act3.map',
-            entries: [
+            entries: withStoryMap([
                 stage('Black, gray; wind only.'),
                 ...n3(N.map.open),
                 ...n3(N.map.hold),
@@ -2219,7 +2331,7 @@ const ACT3: ScriptSection = {
                 ...n3(N.map.after),
                 ...n3(N.map.walk),
                 stage('The act card: ACT 3: NOT CHOSEN. CALLED. Complete.'),
-            ],
+            ], STORY_MAP_STEPS.summit),
         },
         {
             id: 'act3-epilogue-charizard-letter',
@@ -2290,14 +2402,14 @@ const ACT4: ScriptSection = {
             title: 'Two seats',
             where: "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Staged at the crossroads stone; no guest ally yet.",
             beatId: 'act4.two-seats',
-            entries: [
+            entries: withStoryMap([
                 stage('Tyranitar sits on the crossroads stone, facing down. The walker hides; the hero and the Partner stand below the stone, facing up. The camera is on the stone.'),
                 ...t4(A4.twoSeats.open),
                 stage("Starly flies in and lands on Tyranitar's head."),
                 ...t4(A4.twoSeats.starly),
                 stage('Starly lifts off and flies away.'),
                 ...t4(A4.twoSeats.map.slice(0, -1)),
-                stage('The map passes from Tyranitar to the Partner, a sparkle on each.'),
+                stage('The hero holds up the map, which they picked up in the snow: a sparkle on it.'),
                 ...t4(A4.twoSeats.map.slice(-1)),
                 ...t4(A4.twoSeats.margin.slice(0, 1)),
                 stage('A "…" over the Partner.'),
@@ -2307,14 +2419,14 @@ const ACT4: ScriptSection = {
                 stage('Trimmed as doc 71 §3 allows: Tyranitar stays on the stone ("Come with us" waits for the guest ally).'),
                 stage('The camera pans to the Dungeon Gate.'),
                 ...t4(A4.twoSeats.road),
-            ],
+            ], STORY_MAP_STEPS.twoSeats),
         },
         {
             id: 'act4-harrowfield',
             title: 'Harrowfield',
             where: "The square, the entry after Two seats (A4-1a, trimmable). The beat is the shrine carrot. The square hands it to Harrowfield's own map, which tells it by day and sends the player back to where they stood (harrowfield-region-cutscene.ts). Told on the square over the Harrowfield painting only when the village's painting will not load (act4-square-cutscenes.ts).",
             beatId: 'act4.harrowfield',
-            entries: [
+            entries: withStoryMap([
                 stage('The square fades out; Harrowfield by day. The pair walk in by the west road and down the side path to the old stone: Miltank below it, Skwovet by the hay.'),
                 ...t4(A4.harrowfield.open),
                 stage('Miltank turns to the pair.'),
@@ -2328,7 +2440,7 @@ const ACT4: ScriptSection = {
                 stage('Applin: …'),
                 ...t4(A4.harrowfield.village.slice(-2)),
                 stage('The screen fades, and the player is back in the square.'),
-            ],
+            ], STORY_MAP_STEPS.harrowfield),
         },
         {
             id: 'act4-calyrex',
@@ -2366,7 +2478,7 @@ const ACT4: ScriptSection = {
             title: 'Lastlight',
             where: 'The square, the entry after Hold it for me, told over the Lastlight painting (A4-2a, trimmable).',
             beatId: 'act4.lastlight',
-            entries: [stage('Black.'), ...t4(A4.lastlight.open), ...t4(A4.lastlight.lamp), ...t4(A4.lastlight.board), stage('The black lifts.')],
+            entries: withStoryMap([stage('Black.'), ...t4(A4.lastlight.open), ...t4(A4.lastlight.lamp), ...t4(A4.lastlight.board), stage('The black lifts.')], STORY_MAP_STEPS.lastlight),
         },
         {
             id: 'act4-okidogi',
@@ -2507,14 +2619,14 @@ const ACT4: ScriptSection = {
             title: 'Three seats',
             where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). The Return follows straight on when it is due.',
             beatId: 'act4.three-seats',
-            entries: [
+            entries: withStoryMap([
                 stage('Black.'),
                 ...t4(A4.threeSeats.open),
                 ...t4(A4.threeSeats.talk),
                 when('alakazam-charter = pay', t4(A4.threeSeats.pay)),
                 ...t4(A4.threeSeats.close),
                 stage('The black lifts.'),
-            ],
+            ], STORY_MAP_STEPS.threeSeats),
         },
         {
             id: 'act4-return',
@@ -2633,7 +2745,7 @@ export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT
 
 /** One rendered row of a scene: entries flattened, each with its indent. */
 export type ScriptRow =
-    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true }
+    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true; thought?: true }
     | { kind: 'prompt'; depth: number; speaker: ScriptSpeaker; key: string; choiceId: string }
     | { kind: 'option'; depth: number; key: string; id: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -2664,6 +2776,7 @@ export function scriptRows(entries: readonly ScriptEntry[], depth = 0): ScriptRo
                 key: entry.key,
                 ...(entry.params ? { params: entry.params } : {}),
                 ...(entry.bubble ? { bubble: true as const } : {}),
+                ...(entry.thought ? { thought: true as const } : {}),
             });
         } else {
             rows.push({ kind: 'direction', depth, text: entry.direction });

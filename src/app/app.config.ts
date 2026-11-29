@@ -36,6 +36,7 @@ import { provideMissionPlanAnswers } from './features/multiplayer/services/missi
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
 import { provideSceneLedgerScripts } from './features/town/services/scene-ledger-scripts';
+import { provideSceneLedgerStage } from './features/town/services/story-stage/scene-ledger-stage.service';
 import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -54,6 +55,7 @@ import { provideRunRest } from './core/services/town-ledger/town-records.service
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideRhythmParty } from './features/rhythm/services/rhythm-transport';
 import { provideGameClock } from './core/services/clock/game-clock';
+import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
 import { provideOnlineUnavailableDialog } from './shared/components/dialog/online-unavailable-dialog/online-unavailable-dialog.component';
 import { apiBase, apiConfigured, NO_API_BASE, offlineBuildInterceptor } from './shared/lib/http/online-features';
 
@@ -118,7 +120,7 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         providePmdSoundFx(),
-        // The sea at the Landing and the lake at the pond, at master × SFX, live (`AmbienceService`).
+        // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
         // Input glyphs follow the device the player actually used, touch included.
         provideInputGlyphDevice(),
@@ -132,6 +134,10 @@ export const appConfig: ApplicationConfig = {
         provideHandbook(),
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
+        provideSceneLedgerStage(),
+        // Every dialog's container carries data-nosnippet: no search snippet
+        // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
+        provideNoSnippetOverlayContainer(),
         // The dialogs another feature opens by key (`core/dialogs/`).
         provideStorageDialog(),
         provideTableDialog(),

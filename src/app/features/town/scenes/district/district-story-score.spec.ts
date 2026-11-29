@@ -6,6 +6,7 @@ import type { AmbienceId } from '../../../../core/services/ambience/ambience-reg
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { AMBIENCE_BGM, BOSS_ENDING_BGM, HUB_BGM, STORY_BGM, STORY_SCORE_BGM } from '../../../../shared/config/music-registry';
 import { StoryScript } from '../../../story/lib/story-script';
+import type { StoryScore } from '../../../story/config/story-score.config';
 
 /**
  * The story score in the shared district runner (`DistrictScene.runStoryScene`,
@@ -24,12 +25,24 @@ function deferred<T>() {
     return { promise, resolve };
 }
 
+/**
+ * A `silence` row that holds an ambient bed. No beat's row holds one today
+ * (A3-7e's wind bed gave way to a track on 2026-11-29), so the probe stands
+ * one in through the runner's lookup, and the path keeps its tests.
+ */
+const BED_BEAT = 'spec.silence-with-bed';
+const BED_ROW: StoryScore = { kind: 'silence', ambience: 'summit-wind', cue: STORY_SCORE_BGM.seaOfTime, why: 'spec' };
+
 class Probe extends DistrictScene {
+    protected override storyScoreRow(beat: string): StoryScore | undefined {
+        return beat === BED_BEAT ? BED_ROW : super.storyScoreRow(beat);
+    }
     playBeat<T>(beat: string | null, play: () => Promise<T>): Promise<T | undefined> {
         const run = () => this.runStoryScene(script, [4, 25], play, []);
         return beat === null ? run() : this.playingBeat(beat, run);
     }
     cue(): void { this.playScoreCue(); }
+    opening(): void { this.playScoreOpening(); }
     nested(inner: () => Promise<void>, outer: () => void): Promise<void> {
         return this.playingBeat('act3.offer', async () => {
             await this.playingBeat('act2.rascal-heist', inner);
@@ -87,6 +100,44 @@ describe('the story score in the district runner (R20)', () => {
         expect(h.now()).toBe(HUB_BGM);
     });
 
+    it('A3-7e opens on its track from the first line, its cue crossfades to the farewell, and the map comes back after', async () => {
+        const h = harness();
+        const steps: (string | null)[] = [];
+        await h.scene.playBeat('act3.map', async () => {
+            steps.push(h.now());
+            h.scene.cue();
+            steps.push(h.now());
+            return 'told';
+        });
+        expect(steps).toEqual([STORY_SCORE_BGM.worldCalamity, STORY_SCORE_BGM.seaOfTime]);
+        // No bed is claimed: claiming one plays its music, the windy track the owner heard as wrong.
+        expect(h.placeSound.play).not.toHaveBeenCalled();
+        expect(h.now()).toBe(HUB_BGM);
+    });
+
+    it('A3-2a opens on its own track (ticket #5223), the door cues the evening song, and the hold brings the opening back', async () => {
+        const h = harness();
+        const steps: (string | null)[] = [];
+        await h.scene.playBeat('act3.offer', async () => {
+            steps.push(h.now());
+            h.scene.cue();
+            steps.push(h.now());
+            h.scene.opening();
+            steps.push(h.now());
+            return 'told';
+        });
+        expect(steps).toEqual([STORY_SCORE_BGM.atTheEndOfTheRoad, BOSS_ENDING_BGM.goodnight, STORY_SCORE_BGM.atTheEndOfTheRoad]);
+        expect(h.now()).toBe(HUB_BGM);
+    });
+
+    it('the opening comes back only for a `track` row; a `map` row, or no beat, plays nothing', async () => {
+        for (const beat of ['square.charter', null]) {
+            const h = harness();
+            await h.scene.playBeat(beat, async () => { h.scene.opening(); return 'told'; });
+            expect(h.music.play, String(beat)).not.toHaveBeenCalled();
+        }
+    });
+
     it('the map comes back as the place sounds now: the ambient bed\'s music while one is claimed', async () => {
         const h = harness({ placeMusic: AMBIENCE_BGM.landingSea });
         await h.scene.playBeat('act2.epilogue.saltlight', async () => 'told');
@@ -102,7 +153,7 @@ describe('the story score in the district runner (R20)', () => {
     it('a `silence` beat fades the map out, holds its bed for the scene, plays its cue at the scene\'s moment and lets the bed go after', async () => {
         const h = harness();
         const steps: (string | null)[] = [];
-        await h.scene.playBeat('act3.map', async () => {
+        await h.scene.playBeat(BED_BEAT, async () => {
             steps.push(h.now());
             expect(h.claims).toEqual(['summit-wind']);
             h.scene.cue();
@@ -119,14 +170,14 @@ describe('the story score in the district runner (R20)', () => {
     it('a bed the map already holds is the map\'s: the score neither claims nor releases it', async () => {
         const h = harness();
         h.claims.push('summit-wind');
-        await h.scene.playBeat('act3.map', async () => 'told');
+        await h.scene.playBeat(BED_BEAT, async () => 'told');
         expect(h.placeSound.play).not.toHaveBeenCalled();
         expect(h.placeSound.stop).not.toHaveBeenCalled();
         expect(h.claims).toEqual(['summit-wind']);
     });
 
     it('a `map` row leaves the music alone; a `scene` row\'s scene plays its own', async () => {
-        for (const beat of ['square.charter', 'act4.return']) {
+        for (const beat of ['square.charter', 'act4.farewell']) {
             const h = harness();
             await h.scene.playBeat(beat, async () => 'told');
             expect(h.music.play, beat).not.toHaveBeenCalled();
@@ -168,7 +219,7 @@ describe('the story score in the district runner (R20)', () => {
     it('a scene cut short by leaving lets the bed go and leaves the next scene\'s music to it', async () => {
         const h = harness();
         const done = deferred<string>();
-        const pending = h.scene.playBeat('act3.map', () => done.promise);
+        const pending = h.scene.playBeat(BED_BEAT, () => done.promise);
         await vi.waitFor(() => expect(h.claims).toEqual(['summit-wind']));
         h.scene.stop();
         expect(h.claims).toEqual([]);

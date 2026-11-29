@@ -80,6 +80,7 @@ import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
+import { followRestCenter } from '../../../shared/lib/rendering/follow-handback';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
 import { isLaterBossFormeId } from '../lib/boss/boss-phases';
@@ -426,6 +427,7 @@ import type {
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
@@ -602,6 +604,8 @@ export class DungeonScene extends BaseScene {
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
+    /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
+    private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
@@ -800,6 +804,8 @@ export class DungeonScene extends BaseScene {
     /** Ally stats carried across floor rebuilds (fainted allies drop out). */
     private allyCarry = new Map<string, { stats: EntityStats; moves: string[]; pp?: number[] }>();
 
+    /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
+    private hudBarOpenCover = 0;
     private bossArena?: BossArena;
     private bossBackdrop?: BossArenaBackdrop;
 
@@ -970,13 +976,17 @@ export class DungeonScene extends BaseScene {
                     900,
                 );
             },
-            holdMusic: held => {
+            holdMusic: (held, track) => {
+                if (held && track) {
+                    void scene.musicService.play(track, { fadeInMs: 700, crossfadeMs: 700 });
+                    return;
+                }
                 if (held) {
                     void scene.musicService.stop(600);
                     return;
                 }
                 const def = scene.run.dungeon();
-                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900 });
+                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900, crossfadeMs: 900 });
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
@@ -1071,6 +1081,7 @@ export class DungeonScene extends BaseScene {
             mpSpawnAssignments: (x, y) => scene.mpSpawnAssignments(x, y),
             spawnLeader: (x, y) => scene.spawnLeader(x, y),
             followLeader: () => scene.followLeader(),
+            leaderFollowCenter: (zoom, bounds) => scene.leaderFollowCenter(zoom, bounds),
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
@@ -3429,6 +3440,14 @@ export class DungeonScene extends BaseScene {
             /* fresh profile */
         }
 
+        // A story guest the team brought down the stairs walks into the
+        // Keeper's room with it (`story-guests.ts`): the carry only, since
+        // a boss floor is never a guest's first. The missions below are no
+        // boss floor's, so it is spawned here rather than with them.
+        if (runActive && bossFloor && !this.run.isPit() && !this.run.isRaid()) {
+            await this.spawnStoryGuest(this.dungeonTurnStore.floorNumber(), { bossFloor: true });
+        }
+
         // Mission objectives on this floor (doc 05 §1) — the pit has none
         // (missions reference registry dungeons); weather still rolls.
         // Raids are excluded for the opposite reason: they DO carry a
@@ -4718,8 +4737,39 @@ export class DungeonScene extends BaseScene {
         // Bounds first: `startFollow` lands the scroll inside whatever bounds
         // are set, and the previous floor's room would clamp this one.
         this.frameBoundedRoom();
+        // The HUD bar's offset too, at this zoom: `followDungeonLeader`
+        // keeps the camera's offset through the re-arm, so the snap lands
+        // where the follow rests and no later frame has to slide it there.
+        this.frameHudBar();
         if (!this.player?.sprite) return;
         followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
+     * Where the follow will hold the view's center on the leader
+     * (`followRestCenter`: the HUD bar's offset at `zoom`, and the bounds
+     * the follow is clamped to), the point a staged return pan ends on so
+     * the follow takes over without a jump. `bounds: false` leaves the clamp
+     * to the caller (a boss scene, whose bounds are lifted while it holds
+     * the camera and clamps to the painting itself). Null without a leader.
+     */
+    private leaderFollowCenter(zoom?: number, bounds = true): { x: number; y: number } | null {
+        const sprite = this.player?.sprite;
+        const camera = this.cameras.main;
+        if (!sprite?.active || !camera) return null;
+        const offsetY = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, zoom ?? camera.zoom);
+        return followRestCenter(
+            {
+                scrollX: camera.scrollX, scrollY: camera.scrollY,
+                width: camera.width, height: camera.height,
+                originX: camera.originX, originY: camera.originY,
+                followOffset: { x: camera.followOffset.x, y: offsetY },
+                useBounds: bounds && camera.useBounds,
+                clampX: x => camera.clampX(x),
+                clampY: y => camera.clampY(y),
+            },
+            sprite,
+        );
     }
 
     /**
@@ -4730,8 +4780,25 @@ export class DungeonScene extends BaseScene {
     private frameHudBar(): void {
         const camera = this.cameras.main;
         if (!camera?.followOffset) return;
-        const y = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, camera.zoom);
+        const y = hudBarFollowOffsetY(this.hudBarFramingCover(), camera.height, camera.zoom);
         if (camera.followOffset.y !== y) camera.followOffset.y = y;
+    }
+
+    /**
+     * The HUD bar's cover the follow frames the leader around: the live one,
+     * or, while a scene folds the bar under its story box (a cover of 0), the
+     * cover it had open, which is what it opens back to when the scene ends.
+     * Both the follow's offset (`frameHudBar`) and the point a hand-back
+     * lands on (`leaderFollowCenter`) read this, so a scene's release, the
+     * re-armed follow and the reopened bar all agree: read live, the release
+     * landed on the leader's own center and the follow slid half the bar's
+     * height once the bar came back, a second move after the one into Mew's
+     * fight (owner playtest 2026-11-29).
+     */
+    private hudBarFramingCover(): number {
+        const store = this.dungeonTurnStore;
+        if (!store.cutsceneActive()) this.hudBarOpenCover = store.hudBarCover();
+        return this.hudBarOpenCover;
     }
 
     /**
@@ -5883,9 +5950,16 @@ export class DungeonScene extends BaseScene {
      * `nextFloor` (N), `bossFloor` (G), `generator` (ESC), `spriteViewer`
      * (V) and `defeatAll` (no hotkey). Behind the developer gate; resolves
      * to why it did nothing, or null when it acted.
+     *
+     * `defeatAll` alone also acts on a Team Log scene ledger replay
+     * (`StoryDevStateService.replaying`): a boss scene replays "on its arena
+     * without a fight", so the replay presses it on the leader's first turn
+     * and the real outro plays. The run is on a throwaway save the replay
+     * puts back whole, so the win and its clear never reach the player's.
      */
     devAction(action: DungeonDevAction): DungeonDevRefusal | null {
-        if (!this.debugTools.canUseDevTools()) return 'gate';
+        const replayWin = action === 'defeatAll' && this.parkedSave.replaying();
+        if (!replayWin && !this.debugTools.canUseDevTools()) return 'gate';
         switch (action) {
             case 'nextFloor':
             case 'bossFloor': {
@@ -5920,6 +5994,10 @@ export class DungeonScene extends BaseScene {
      * so its defeats replicate as ordinary kills, while a guest's would be
      * a local desync. It acts on the leader's open prompt only, the one
      * moment no strike or enemy turn is in flight.
+     *
+     * A boss fought in phases is felled whole, every forme in turn, its
+     * forme-change lines only with the Boss phase scenes switch on
+     * (`BossFloor.resolveWholeFightForDev`, owner playtest 2026-11-29).
      */
     private defeatAllHere(): DungeonDevRefusal | null {
         const engine = this.turnEngine;
@@ -5927,7 +6005,9 @@ export class DungeonScene extends BaseScene {
         if (this.session.isActive() && !this.floorSync.isHosting()) return 'party-guest';
         if (engine.getPhase() !== 'player' || !engine.playerPromptOpen()) return 'not-your-turn';
         if (engine.debugDefeatTargets().length === 0) return 'no-enemies';
-        void engine.debugDefeatAllEnemies().catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
+        void this.bossFloor
+            .resolveWholeFightForDev(this.debugTools.isOn('bossPhaseScenes'), next => engine.debugDefeatAllEnemies({ next }))
+            .catch(this.crashReports.reportRejection('dungeon/dev-defeat-all'));
         return null;
     }
 
@@ -6567,15 +6647,7 @@ export class DungeonScene extends BaseScene {
         const stage = this.floorEncounterStage();
         if (!stage?.partner()) return null;
         const tile = focus.tile;
-        return new TutorialTipStaging(
-            stage,
-            () => (tile ? spotBody(tile) : stage.hero()),
-            () => {
-                const sprite = this.player?.sprite;
-                const offset = this.cameras.main.followOffset;
-                return sprite?.active ? { x: sprite.x - offset.x, y: sprite.y - offset.y } : null;
-            },
-        );
+        return new TutorialTipStaging(stage, () => (tile ? spotBody(tile) : stage.hero()));
     }
 
     /** Build or rebuild a dungeon using a given tileset. */
@@ -6583,6 +6655,9 @@ export class DungeonScene extends BaseScene {
         // What the floor card announces — the store is still on the PREVIOUS
         // floor at this point (advanceFloor moves it after the rebuild).
         this.builtFloorNumber = floorNumber;
+        // A guest scene timed for the floor being left never plays (its timer
+        // went with the old build, and `sayStoryGuestLines` stops off its floor).
+        this.storyGuestScenePending = false;
         this.clearTutorialCoach();
         const tutorial = this.run.isTutorial?.() && floorNumber === 1;
         // Ensure tileset is loaded
@@ -10974,7 +11049,7 @@ export class DungeonScene extends BaseScene {
      * with its join lines, then carried by the solo ally carry; one that
      * fainted is not respawned.
      */
-    private async spawnStoryGuest(floor: number): Promise<void> {
+    private async spawnStoryGuest(floor: number, opts: { bossFloor?: boolean } = {}): Promise<void> {
         if (!this.entityGrid || !this.playerAdapter) return;
         if (this.run.isStoryRun?.() || this.run.isDojo()) return;
         const dungeonId = this.run.dungeon()?.id;
@@ -10985,6 +11060,7 @@ export class DungeonScene extends BaseScene {
         const pick = storyGuestFor({
             dungeonId,
             floor,
+            bossFloor: opts.bossFloor,
             solo: !this.session.isActive() && this.mayFieldLocalAllies(),
             beatDue: beat => due.has(beat),
             carried: id => this.allyCarry.has(id),
@@ -11035,9 +11111,30 @@ export class DungeonScene extends BaseScene {
         await this.saveService.setStoryFlag(guest.flag);
         // The join lines wait for the floor to finish building (never
         // stall a floor build on a dialog the player has to advance).
+        this.playStoryGuestSceneSoon(guest, guest.joinLines);
+    }
+
+    /**
+     * A story guest's scene is due or playing on this floor: the floor is not
+     * yet the leader's (`floorLiveForDebug`), so a story-browser jump waits it
+     * out on floor 1 as a player would, rather than carrying Chime's "Wait for
+     * me!" down into the Keeper's room.
+     */
+    private storyGuestScenePending = false;
+
+    /** A guest scene, played once the floor has finished building. */
+    private playStoryGuestSceneSoon(guest: StoryGuestDef, beats: readonly StoryGuestBeat[]): void {
+        this.storyGuestScenePending = true;
         this.time.delayedCall(700, () => {
-            if (!this.scene.isActive()) return;
-            void this.sayStoryGuestJoin(guest).catch(this.crashReports.reportRejection('dungeon/story-guest'));
+            if (!this.scene.isActive()) {
+                this.storyGuestScenePending = false;
+                return;
+            }
+            void this.sayStoryGuestLines(guest, beats)
+                .catch(this.crashReports.reportRejection('dungeon/story-guest'))
+                .finally(() => {
+                    this.storyGuestScenePending = false;
+                });
         });
     }
 
@@ -11059,16 +11156,7 @@ export class DungeonScene extends BaseScene {
         }
         if (this.storyGuestHealed.has(guest.id)) return;
         this.storyGuestHealed.add(guest.id);
-        this.time.delayedCall(700, () => {
-            if (!this.scene.isActive()) return;
-            void this.sayStoryGuestLines(guest, support.firstHeal).catch(
-                this.crashReports.reportRejection('dungeon/story-guest'),
-            );
-        });
-    }
-
-    private sayStoryGuestJoin(guest: StoryGuestDef): Promise<void> {
-        return this.sayStoryGuestLines(guest, guest.joinLines);
+        this.playStoryGuestSceneSoon(guest, support.firstHeal);
     }
 
     /**
@@ -11124,6 +11212,7 @@ export class DungeonScene extends BaseScene {
             camera: () => stage.camera(),
             reducedMotion: () => stage.reducedMotion(),
             reframe: () => stage.reframe(),
+            followCenter: () => stage.followCenter?.() ?? null,
             sparkle: at => sparkles.sparkle(at),
         };
     }
@@ -11992,6 +12081,7 @@ export class DungeonScene extends BaseScene {
             camera: () => this.cameras.main,
             reducedMotion: () => this.uiSettings.reduceMotion(),
             reframe: () => this.followLeader(),
+            followCenter: () => this.leaderFollowCenter(),
             sfx: key => void this.battleSfx.play(key),
         };
     }
@@ -12420,9 +12510,15 @@ export class DungeonScene extends BaseScene {
      * (the graypatch room, Mt. Thunder floor 3) played nothing (2026-11-01).
      * The engine opens the prompt from `run()`, the last call of
      * `initTurnSystem`, so a poll that sees it open sees the handlers wired.
+     *
+     * A story guest's scene (Chime's join, Jirachi's first heal) holds the
+     * floor too, from the moment it is timed: the prompt is open in the 700ms
+     * before it, and a jump taken there left the join's box up on the floor
+     * the jump went to, the Keeper's room included (2026-11-29).
      */
     floorLiveForDebug(floor?: number): boolean {
         if (floor !== undefined && this.builtFloorNumber !== floor) return false;
+        if (this.storyGuestScenePending) return false;
         return this.turnEngine?.playerAcceptsActions() ?? false;
     }
 

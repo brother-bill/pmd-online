@@ -533,7 +533,7 @@ describe('home 3D turnaround cards (doc 58 §2.5)', () => {
     const def: FurnitureDef = {
         ...getFurnitureDef('driftwood_table')!,
         footprint: { w: 2, h: 1 },
-        turnaround: { sheet: 'Turn4_fixture', art: { w: 32, h: 24 }, feet: 1 },
+        turnaround: { sheet: 'Turn4_fixture', art: { w: 32, h: 24 }, feet: 1, frames: ['S', 'E', 'N', 'W'] },
     };
     it.each([0, 1, 2, 3] as const)('swaps the art with the 2D footprint at rotation %s', rot => {
         const placed = item(def.id, 2, 2, rot);
@@ -550,19 +550,20 @@ describe('home 3D turnaround cards (doc 58 §2.5)', () => {
         expect(piece.y).toBe(-HOME_3D_WORLD_PER_PX);
         expect(piece.rot).toBe(rot);
         expect(piece.sheet).toBe('Turn4_fixture');
-        expect(piece.flipX).toBe(false); // Mirroring comes from the manifest's frame count.
+        expect(piece.flipX).toBe(false); // Every way has a view of its own in a four-frame strip.
+        // The frame facing where the model faces: S, W, N, E by rotation, in a strip declared S, E, N, W.
+        expect(piece.frame).toBe([0, 3, 2, 1][rot]);
     });
     it.each([8, 4, 2])('cuts exactly one frame from a %s-frame manifest strip', frames => {
         const art = home3dFurnitureArt('strip', true, () => ({
             image: 'strip.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: frames,
         }))!;
-        for (const rot of [0, 1, 2, 3] as const) {
-            const selected = home3dTurnaroundArt(art, rot);
-            const frame = frames === 8 ? rot * 2 : frames === 4 ? rot : rot % 2;
-            expect(selected.art.region).toEqual({ x: frame * 68, y: 0, w: 68, h: 68 });
-            expect(selected.flipX).toBe(frames === 2 && rot >= 2);
+        for (let frame = 0; frame < frames; frame++) {
+            expect(home3dTurnaroundArt(art, frame).region).toEqual({ x: frame * 68, y: 0, w: 68, h: 68 });
             expect(art.region!.x).toBe(0); // Shared source art stays untouched.
         }
+        expect(() => home3dTurnaroundArt(art, frames)).toThrow('outside');
+        expect(() => home3dTurnaroundArt(art, -1)).toThrow('outside');
     });
     it('keeps the pilot box override local to the comparison', () => {
         const pilot = getFurnitureDef('driftwood_table')!;
@@ -580,7 +581,9 @@ describe('turnaround meshes', () => {
     }))!;
     it('mirrors a two-view N card and anchors its bottom at its feet', async () => {
         const placed = item(pilot.id, 2, 2, 2);
-        const piece = home3dPiece(room([placed]), placed)!;
+        // A two-view strip (front and west side): its back is the front mirrored.
+        const twoView = { ...pilot, turnaround: { ...pilot.turnaround!, frames: ['S', 'W'] as const } };
+        const piece = home3dPiece(room([placed]), placed, () => twoView)!;
         const texture = new THREE.Texture();
         const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
         const mesh = home3dPieceMesh(piece, source(2), { load }, () => true);
@@ -601,7 +604,7 @@ describe('turnaround meshes', () => {
         const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
         const view = new Home3dRoom(home3dShell(r), [piece], {
             floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0,
-            furniture: () => source(8),
+            furniture: () => source(4),
         }, { load });
         await Promise.resolve();
         const mesh = view.cardMeshes()[0];
@@ -613,7 +616,7 @@ describe('turnaround meshes', () => {
         view.sync([home3dPiece(r, { ...placed, rot: 1 })!]);
         await Promise.resolve();
         expect(load).toHaveBeenCalledTimes(2);
-        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
+        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 68, y: 0, w: 68, h: 68 } }); // Declared S, W, N, E: rot 1 faces W, frame 1.
         view.dispose();
         texture.dispose();
     });
@@ -627,7 +630,7 @@ describe('turnaround cursor regression', () => {
         const piece = home3dPiece(r, placed)!;
         expect(piece.kind).toBe('turnaround');
         const art = home3dFurnitureArt(piece.sheet, piece.animated, () => ({
-            image: 'pilot.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: 8,
+            image: 'pilot.png', frame_width: 68, frame_height: 68, rows: 1, frames_per_row: 4,
         }))!;
         const texture = new THREE.Texture();
         const load = vi.fn<(art: Home3dArt) => Promise<THREE.Texture>>().mockResolvedValue(texture);
@@ -651,7 +654,7 @@ describe('turnaround cursor regression', () => {
         expect(turnedGhost).not.toBe(ghost);
         expect(ghost.parent).toBeNull();
         expect(load).toHaveBeenCalledTimes(2);
-        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
+        expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 68, y: 0, w: 68, h: 68 } }); // Declared S, W, N, E: rot 1 faces W, frame 1.
         // The view plane is one yaw for the whole room: the ghost's own spot never turns it.
         cursor.frame(0.01, ANY_YAWS[2]);
         expect(turnedGhost.rotation.y).toBe(ANY_YAWS[2]);

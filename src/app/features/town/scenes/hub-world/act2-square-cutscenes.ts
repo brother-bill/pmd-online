@@ -1,4 +1,6 @@
 // stage-audit: features/town/scenes/hub-world/square-reask-cutscene.spec.ts
+import type { SheetWeatherSpec } from '../../../dungeon/config/weather-overlays.config';
+import type { WeatherTextureRefs } from '../../../dungeon/lib/weather/weather-overlay';
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import {
@@ -16,6 +18,9 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
+import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
+import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
+import { cueLines } from './line-cues';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 
 /**
@@ -81,6 +86,9 @@ export const ACT2_SQUARE_LINES = {
         ],
         map: [
             alakazam('story.act2.alakazam.5'),
+            // The map on screen (owner playtest 2026-11-29): the Partner sees
+            // how much of it is gray, and says so.
+            partner('story.act2.alakazam.5b', 'Surprised'),
             alakazam('story.act2.alakazam.6'),
             alakazam('story.act2.alakazam.6b'),
             charizard('story.act2.alakazam.7', 'Happy'),
@@ -170,8 +178,29 @@ export interface Act2SquareContext {
      * opening track when it has no cue (already playing, so nothing changes).
      */
     playScoreCue(): void;
+    /**
+     * The beat's opening track again, after its cue took over (a `track`
+     * row; nothing otherwise): A3-2a's hold, once the door is shut. Absent
+     * (a spec's stand-in), nothing plays.
+     */
+    playScoreOpening?(): void;
+    /** Fade the music out (A3-2a: the evening song stops mid-phrase). Absent, nothing stops. */
+    stopMusic?(fadeMs: number): void;
     restoreTheme(): void;
     restoreCamera(): void;
+    /**
+     * A dungeon sky's art (`ensureWeatherTexture` over the scene's sheet
+     * loader), for weather drawn over a painting (A3-7e's blizzard,
+     * `summit-blizzard.ts`). A context without it draws no sky.
+     */
+    weatherSky?(spec: SheetWeatherSpec): Promise<WeatherTextureRefs | null>;
+    /**
+     * The map on screen (`story-map.ts`): a scene cues a view as a line comes
+     * up and takes it down a few lines on; the dialogue goes on over it. The
+     * story host takes it down when the scene ends. Absent (a spec's stand-in
+     * context), the scene plays without it.
+     */
+    map?: StoryMapStage;
 }
 
 export const ACT2_SQUARE_DEX_NOS = Object.values(ACT2_SQUARE_CAST).map(member => member.dexNo);
@@ -199,7 +228,9 @@ function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => Stor
  */
 export async function playTeamAlakazamAgain(ctx: Act2SquareContext): Promise<void> {
     const { stage, director } = ctx;
-    const say = linesFor(ctx);
+    const lines = linesFor(ctx);
+    // The map on screen: up on the lines that talk about it (`STORY_MAP_STEPS`).
+    const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.teamAlakazam));
     const L = ACT2_SQUARE_LINES.teamAlakazam;
     const gate = ctx.waypoint('gate', 0, 24);
     const leader = await stage.spawn(TEAM[0].species, gate, { facing: 'down', depth: 40 });

@@ -14,7 +14,7 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  * as a transition. your generated loops are still useful to have"):
  *
  * - `file`: a pure noise loop, the place's BASE bed. `AmbienceService`
- *   streams it at `level` × master × SFX, and ducks it to
+ *   streams it at `MUSIC_BASE_VOLUME` × `level` × master × music, and ducks it to
  *   `BALANCE.ambience.duckLevel` under any other music (a theme, a
  *   cutscene) until that music ends.
  * - `music`: a library track the owner's listening pass named as ambience
@@ -31,15 +31,24 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  * ambience key on `PENDING_UPLOAD`. The library tracks are on the CDN
  * already (`music-catalog.spec.ts` checks every one).
  *
- * `level` is the loop's own loudness before the player's master × SFX
- * gain, against a file mastered to -20 LUFS. Music sits at
- * `MUSIC_BASE_VOLUME` (0.35) × master × music, so at the shipped defaults
- * the sea's wash sits a few dB under its track and the lake well under.
+ * `level` scales the loop against a TRACK: its gain is `MUSIC_BASE_VOLUME`
+ * (0.35, every track's) × `level` × master × music, so the music slider
+ * governs it and 1 is a track's own gain. No row goes above 1
+ * (`ambience.service.spec.ts`): the loops are mastered well under the
+ * library, and that is what puts them under the music. Measured with
+ * ffmpeg's `ebur128` on 2026-11-29: the sea -25.3 LUFS and the lake -27.4,
+ * against the library's -14.6 (the place tracks: the sea's -13.9, the
+ * pond's -19.2, the summit's -13.2, the square's -12.8). At 1 the sea's
+ * wash is ~11 dB under its own track and the lake ~8 dB under its quieter
+ * one. Until 2026-11-29 a loop rode master × SFX at 0.35 and 0.2, so with
+ * SFX at its default 100% and music at 70% it got MORE gain than the
+ * music; the owner heard it as loud at master 10%.
  *
  * THE LOOPS (generated with ElevenLabs by the operator, auditioned and
  * uploaded by the owner, 2026-11-28): 26.8 s, seamless, stereo 44.1 kHz,
- * 160 kbps LAME mp3 with the gapless header, -20 LUFS integrated, peaks
- * under -3 dBTP.
+ * 160 kbps LAME mp3 with the gapless header. The brief asked for -20 LUFS;
+ * the files measure -25.3 (sea, peak -6.6 dBFS) and -27.4 (lake, peak
+ * -10.5 dBFS).
  *
  * - **The sea at the Landing** (`sound/ambience/landing-sea.mp3`): a calm
  *   beach at dusk heard from a little way up the sand, soft waves breaking
@@ -66,7 +75,7 @@ export interface AmbienceTrack {
     readonly file?: string;
     /** False until `file` is on the CDN: the loop is silent and its key is never asked for. */
     readonly shipped: boolean;
-    /** The loop's level before master × SFX, 0..1. */
+    /** The loop's level against a track's (`MUSIC_BASE_VOLUME`), before master × music, 0..1. */
     readonly level: number;
     /** The library track that is the place's music while the bed is claimed, if any. */
     readonly music?: string;
@@ -80,7 +89,7 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         kind: 'sea',
         file: 'sound/ambience/landing-sea.mp3',
         shipped: true,
-        level: 0.35,
+        level: 1,
         music: AMBIENCE_BGM.landingSea,
     },
     {
@@ -88,20 +97,22 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         kind: 'river',
         file: 'sound/ambience/pond-lake.mp3',
         shipped: true,
-        level: 0.2,
+        level: 1,
         music: AMBIENCE_BGM.pondLake,
     },
     {
-        // A3-7e, the Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no
-        // music; wind only, ducked under the dialogue"). Claimed for the
-        // scene by the story score (`story-score.config.ts`), not by a map.
-        // No loop is generated yet, so the owner's windy ambience track is
-        // the whole bed until one is uploaded and this row says shipped.
+        // The Vast Ice Mountain summit (owner R20; doc 70 A3-7e: "no music;
+        // wind only, ducked under the dialogue"). Nothing claims it since
+        // 2026-11-29: the owner wanted music under A3-7e from its first line
+        // ("just before that part is not good"), so the story score plays a
+        // track there and the wind is drawn (`summit-blizzard.ts`). Claiming
+        // a bed plays its `music`, the owner's windy ambience track, so the
+        // pure loop, once it ships, is what could go under that track.
         id: 'summit-wind',
         kind: 'wind',
         file: 'sound/ambience/summit-wind.mp3',
         shipped: false,
-        level: 0.3,
+        level: 1,
         music: AMBIENCE_BGM.summitWind,
     },
 ];

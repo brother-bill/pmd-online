@@ -8,9 +8,10 @@
  * `WORLD_CAPACITY_DEFAULT`, and the languages are `GAME_LANGUAGES`.
  * `page.spec.ts` pins each one to its source.
  *
- * The FAQ is one list of plain-text answers, written both as the visible
- * questions and as the FAQPage node, so the two can never say different
- * things.
+ * The FAQ is one list of plain-text answers to what players ask about a
+ * fan game (owner 2026-11-29: is it free, official, on my phone, a
+ * download, playable with friends), written both as the visible questions
+ * and as the FAQPage node, so the two can never say different things.
  */
 import { WORLD_CAPACITY_DEFAULT } from '@singularity/pmd-contracts';
 import { WIKI_SECTIONS } from '../../../../src/app/features/wiki/wiki.content.ts';
@@ -54,6 +55,9 @@ export function featureGroups(): FeatureGroup[] {
         }));
 }
 
+/** The game's source code (the repository is public, GPL-3.0: the app's LICENSE). */
+export const SOURCE_REPOSITORY = 'https://github.com/brother-bill/pmd-online';
+
 /** The players one party holds, self included. */
 export const PARTY_SIZE: number = BALANCE.partyMaxPlayers;
 
@@ -94,8 +98,16 @@ export function faqEntries(): { question: string; answer: string }[] {
             answer: `Yes. Start a party in town and share its code: a party holds up to ${PARTY_SIZE} players, who explore the same dungeon floors together. Signed-in players can also join Zosma, a shared town where up to ${ZOSMA_WORLD_SIZE} players meet, chat and invite each other into parties.`,
         },
         {
-            question: 'Does PMD Online work on phones?',
+            question: 'Do I need to download anything?',
+            answer: 'No. PMD Online runs in your web browser: open pmd-online.com and press Play. There is nothing to download or install, on a computer or on a phone.',
+        },
+        {
+            question: 'Can I play PMD Online on my phone?',
             answer: 'Yes. It runs in a modern browser on a phone or tablet with on-screen touch controls, and on a computer with a keyboard, a mouse or a game controller.',
+        },
+        {
+            question: 'Is PMD Online open source?',
+            answer: `Yes. Its source code is on GitHub at ${SOURCE_REPOSITORY}, under the GNU General Public License, version 3.`,
         },
         {
             question: 'Which languages is PMD Online in?',
@@ -197,7 +209,7 @@ ${faq.map(
     )}</section>
 <section aria-labelledby="credits">
 <h2 id="credits">Credits</h2>
-<p>PMD Online is built on the work of many fans: the Pokémon sprites and portraits come from the PMDCollab community’s SpriteCollab, and the dungeon art from PMD: Origins by Audino and contributors. The ${site.link('/wiki#credits', 'credits')} name every source.</p>
+<p>PMD Online is open source: the code is on <a href="${SOURCE_REPOSITORY}">GitHub</a>, under the GNU General Public License, version 3. It is built on the work of many fans: the Pokémon sprites and portraits come from the PMDCollab community’s SpriteCollab, and the dungeon art from PMD: Origins by Audino and contributors. The ${site.link('/wiki#credits', 'credits')} name every source.</p>
 </section>
 `;
 }

@@ -300,11 +300,12 @@ export function followWithFixedZoom(
     scene: Phaser.Scene,
     sprite: Phaser.GameObjects.Sprite | undefined,
     zoom: number,
-    bounds: { width: number; height: number },
+    /** The rect the camera keeps to: the map, or its view rect (`paintingViewRect`). */
+    bounds: { x?: number; y?: number; width: number; height: number },
     options: { centreShortAxes?: boolean } = {},
 ): void {
     const camera = scene.cameras.main;
-    camera.setBounds(0, 0, bounds.width, bounds.height);
+    camera.setBounds(bounds.x ?? 0, bounds.y ?? 0, bounds.width, bounds.height);
     // A map narrower (or shorter) than the view sits in its middle rather
     // than against its left (or top) edge — `district-letterbox.ts`.
     if (options.centreShortAxes) centreShortBounds(camera);
@@ -315,6 +316,40 @@ export function followWithFixedZoom(
     // sprites stay uniform and roundPixels never steps unevenly.
     camera.setZoom(zoom);
     camera.roundPixels = true;
+}
+
+/**
+ * Stop the follow and put the scroll back where a story scene left it
+ * (`at`; null: leave it). For a scene that hands off to the next map with
+ * the camera still on what it last showed (the guild tour's door): the
+ * scene's end has re-followed the walker by then, and `startFollow` had
+ * already snapped the scroll onto the walker, so a bare `stopFollow` held the
+ * walker, not the door.
+ */
+export function holdCameraAt(
+    camera: Pick<Phaser.Cameras.Scene2D.Camera, 'stopFollow' | 'setScroll'>,
+    at: { x: number; y: number } | null,
+): void {
+    camera.stopFollow();
+    if (at) camera.setScroll(at.x, at.y);
+}
+
+/**
+ * Point a district camera back at the walker after something took it (a
+ * story scene's `restoreCamera`, a rebuilt leader sprite): the follow
+ * parameters `followWithFixedZoom` set, with the camera's `followOffset`
+ * passed back in as it stands. Phaser's `startFollow` WRITES the offset (0
+ * when it is left out) and snaps the scroll to `target - offset`, so a camp
+ * looking down over its water (`camp-residents.ts` holds a negative y
+ * offset every frame) snapped up onto the walker at every re-follow and slid
+ * back down the next frame (`follow-handback.ts`, owner playtest 2026-11-29).
+ */
+export function refollowWalker(
+    camera: Pick<Phaser.Cameras.Scene2D.Camera, 'startFollow'> & { readonly followOffset?: { x: number; y: number } },
+    sprite: Phaser.GameObjects.Sprite,
+): void {
+    const offset = camera.followOffset;
+    camera.startFollow(sprite, true, 0.1, 0.1, offset?.x ?? 0, offset?.y ?? 0);
 }
 
 /**

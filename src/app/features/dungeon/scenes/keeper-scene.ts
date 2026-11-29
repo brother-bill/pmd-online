@@ -6,7 +6,8 @@ import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './
 export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossOutroTrack } from '../../../shared/config/music-registry';
+import type { BossSceneBgm } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
@@ -55,6 +56,45 @@ export type KeeperMood =
     | 'unseen';
 
 /**
+ * What a Keeper scene sounds like before its fight (ticket #5223): the track
+ * the walk-in starts (null: the walk-in changes nothing, the floor's track
+ * plays on), and what is sounding when the Keeper says its first line: a
+ * track, `'floor'` (the floor's own track, never changed), or null
+ * (silence). Pure, so `story-scene-music.spec.ts` reads the same answer the
+ * scene plays.
+ *
+ * - calm, swift and playful: the Keeper's row (`BOSS_INTRO_BGM`), else the
+ *   shared room theme, from the walk-in through the talk.
+ * - loud: the thunderclap cuts the walk-in's track. A row with `firstLine`
+ *   brings the Keeper's track in on its first line, and its walk-in is the
+ *   shared room theme; a row without it is the walk-in's track, cut for good
+ *   (Act 1's Zapdos).
+ * - solemn: the music dies as it comes; with `firstLine` the row comes in on
+ *   the first line, else the talk is silent (Act 1's Entei).
+ * - unseen: no change as it shimmers in; with `firstLine` the row comes in
+ *   on the first line, else the floor's own track plays on.
+ */
+export function keeperSceneMusic(
+    mood: KeeperMood,
+    row: Pick<BossSceneBgm, 'track' | 'firstLine'> | null,
+): { walkIn: string | null; firstLine: string | 'floor' | null } {
+    const own = row?.firstLine ? row.track : null;
+    switch (mood) {
+        case 'solemn':
+            return { walkIn: null, firstLine: own };
+        case 'unseen':
+            return { walkIn: null, firstLine: own ?? 'floor' };
+        case 'loud':
+            return { walkIn: own ? BOSS_CUTSCENE_BGM.depths : (row?.track ?? BOSS_CUTSCENE_BGM.depths), firstLine: own };
+        default: {
+            const walkIn = row?.track ?? BOSS_CUTSCENE_BGM.depths;
+            return { walkIn, firstLine: walkIn };
+        }
+    }
+}
+
+/**
+ * Who speaks a line./**
  * Who speaks a line. `keeper` is the dungeon's guardian; `cast:<id>` is one
  * of the scene's other speakers (`KeeperSceneSpec.cast`): an interrupting
  * Keeper, a sibling, a gang.
@@ -65,6 +105,19 @@ export interface KeeperLine {
     who: KeeperSpeaker;
     key: string;
     emotion?: string;
+    /**
+     * Said, or heard, by someone with no body on the floor at that moment,
+     * and why (a voice from below, a call after a Keeper who has gone). The
+     * presence rule (`keeper-scene-presence.ts`) holds every other line's
+     * speaker, and every Pokémon it is said to, to a body on stage.
+     */
+    offstage?: string;
+    /**
+     * Thought, not said (`StoryLine.thought`): the hero's own mind before
+     * they answer (doc 14 §4a). Nobody on stage hears it, so it addresses
+     * no one, but the thinker is still on stage.
+     */
+    thought?: true;
 }
 
 /**
@@ -85,6 +138,16 @@ export interface KeeperCastMember {
     offset: { x: number; y: number };
     /** On stage with the Keeper from its arrival (and again for the outro). */
     present?: boolean;
+    /**
+     * This member is a story guest (`story-guests.ts`) walking with the
+     * team: the join flag that guest sets. Its body is the live ally on the
+     * floor, which walks in with the party and fights beside it, so the
+     * stage never spawns it (`present` and `{ enter }` do not apply), and
+     * it is on stage exactly while `{ guest: flag }` holds.
+     */
+    guest?: string;
+    /** A voice with no body on this floor at all, and why (never staged). */
+    offstage?: string;
 }
 
 /**
@@ -195,7 +258,14 @@ export type KeeperCondition =
     /** Every one of these (Ho-Oh: the team met all three beasts). */
     | { all: readonly KeeperCondition[] }
     /** This one does not hold (Ho-Oh: Suicune's message, when not all three beasts were met). */
-    | { not: KeeperCondition };
+    | { not: KeeperCondition }
+    /**
+     * The story guest that set this join flag walks with the team on this
+     * floor, on its feet (Chime at Latios and at Rayquaza): not merely that
+     * it joined once, since a guest that fainted on the way sits the rest
+     * of the run out.
+     */
+    | { guest: string };
 
 /** What a block holds besides variants: a line, or a stage direction. */
 export type KeeperBeat = KeeperLine | KeeperDirection;
@@ -323,6 +393,8 @@ export interface KeeperMemory {
     setChoice?(choiceId: string, option: string): Promise<void>;
     hasBeat?(beat: string): Promise<boolean>;
     getStoryFlag?(flag: string): Promise<boolean>;
+    /** Is the story guest with this join flag on the floor with the team, on its feet (`{ guest }`)? */
+    guestWithTeam?(flag: string): boolean | Promise<boolean>;
 }
 
 /** Resolve every condition the spec mentions, once, up front. */
@@ -358,6 +430,8 @@ export async function readKeeperConditions(
             value = (await memory.getStoryFlag?.(condition.flag)) === true;
         } else if ('beat' in condition) {
             value = (await memory.hasBeat?.(condition.beat)) === true;
+        } else if ('guest' in condition) {
+            value = (await memory.guestWithTeam?.(condition.guest)) === true;
         } else {
             value = isCleared(condition.cleared);
         }
@@ -421,6 +495,16 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     return keys;
 }
 
+/**
+ * A story guest member's live body (`KeeperCastMember.guest`), null while it
+ * is not with the team; undefined when `id` is not a guest member at all.
+ */
+function keeperGuestBody(ctx: BossEncounterContext, spec: KeeperSceneSpec, id: string): CutsceneBody | null | undefined {
+    const member = spec.cast?.find(candidate => candidate.id === id);
+    if (!member?.guest) return undefined;
+    return ctx.guestBody?.(member.guest) ?? null;
+}
+
 /** The cast member a `cast:<id>` speaker names, if the spec has it. */
 export function keeperCastMember(spec: KeeperSceneSpec, who: KeeperSpeaker): KeeperCastMember | undefined {
     if (!who.startsWith('cast:')) return undefined;
@@ -429,6 +513,11 @@ export function keeperCastMember(spec: KeeperSceneSpec, who: KeeperSpeaker): Kee
 }
 
 function lineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {
+    const said = spokenLineFor(ctx, spec, line);
+    return line.thought ? { ...said, thought: true } : said;
+}
+
+function spokenLineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {
     const { script } = ctx;
     const emotion = line.emotion ?? 'Normal';
     switch (line.who) {
@@ -480,7 +569,7 @@ export class KeeperStage {
      */
     async stagePresent(): Promise<void> {
         await Promise.all((this.spec.cast ?? [])
-            .filter(member => member.present)
+            .filter(member => member.present && !member.guest && !member.offstage)
             .map(member => this.enter(member.id, false)));
     }
 
@@ -488,7 +577,8 @@ export class KeeperStage {
     async enter(id: string, dash = true): Promise<void> {
         if (this.actors.has(id)) return;
         const member = this.spec.cast?.find(candidate => candidate.id === id);
-        if (!member) return;
+        // A story guest is already on the floor as a live ally: never a second body.
+        if (!member || member.guest || member.offstage) return;
         const tile = { x: this.ctx.bossTile.x + member.offset.x, y: this.ctx.bossTile.y + member.offset.y };
         const actor = await bounded(this.ctx.spawn(member.species, tile).catch(() => null));
         if (!actor) return;
@@ -515,7 +605,9 @@ export class KeeperStage {
                 this.ctx.scene.tweens.add({ targets: actor.sprite, alpha: 1, duration: 200 });
             }),
         );
-        this.ctx.scene.cameras.main.shake(140, 0.004);
+        // A body landing: the softest rumble, and a gang dashing in one
+        // after another is one bump (`BALANCE.cameraRumble.minGapMs`).
+        this.ctx.director.rumble('nudge', { reducedMotion: motionReduced(this.ctx) });
         // A second Keeper bursting in is an arrival too (Raikou on Ho-Oh's
         // peak): the reveal beat, over the one who arrived.
         await playRevealBeat(this.ctx, actor, KEEPER_REVEAL_CUES.swift);
@@ -532,6 +624,8 @@ export class KeeperStage {
      * move, or null when it is not on stage.
      */
     actorBody(id: string): CutsceneBody | null {
+        const guest = keeperGuestBody(this.ctx, this.spec, id);
+        if (guest !== undefined) return guest;
         const actor = this.actors.get(id);
         if (!actor?.sprite.active) return null;
         return cutsceneActorBody(this.ctx.scene, ms => this.ctx.director.wait(ms), actor, {
@@ -612,18 +706,20 @@ function motionReduced(ctx: BossEncounterContext): boolean {
  * the cast are the stage's actors, and a walk's offset is from the Keeper's
  * tile. Every body walks (the boss floor resyncs the grid after the scene).
  */
-function keeperStagingHost(ctx: BossEncounterContext, stage: KeeperStage | null): StagingHost {
+function keeperStagingHost(ctx: BossEncounterContext, spec: KeeperSceneSpec, stage: KeeperStage | null): StagingHost {
     return {
         bodies: {
             hero: () => heroBody(ctx.player),
             partner: () => ctx.partnerBody?.() ?? null,
-            actor: id => stage?.actorBody(id) ?? null,
+            // A story guest is the floor's, not the stage's: there after the Keeper has gone too.
+            actor: id => stage?.actorBody(id) ?? keeperGuestBody(ctx, spec, id) ?? null,
         },
         origin: ctx.bossTile,
         director: ctx.director,
         camera: () => ctx.scene.cameras.main,
         reducedMotion: () => motionReduced(ctx),
         reframe: () => ctx.reframe?.(),
+        panTarget: at => ctx.cameraTarget?.(at) ?? { x: at.x, y: at.y },
         // In the room, under every Pokémon and over their shadows (the particles' own under-layer).
         legendRings: (look, at) =>
             playLegendRings(ctx.scene, look, at, {
@@ -654,7 +750,7 @@ async function sayBeats(
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
     const staging = newStagingState();
-    const host = keeperStagingHost(ctx, stage);
+    const host = keeperStagingHost(ctx, spec, stage);
     const flush = async () => {
         if (batch.length === 0) return;
         const lines = batch;
@@ -905,7 +1001,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
         case 'loud': {
             void music.stop(300);
             entrance();
-            ctx.scene.cameras.main.shake(400, 0.01);
+            director.rumble('heavy', { reducedMotion: motionReduced(ctx) });
             await bounded(director.flashWhite(2, 120, 90));
             await bounded(director.fadeToWhite(250));
             const actor = await stageKeeper(ctx);
@@ -918,7 +1014,7 @@ async function arrive(ctx: BossEncounterContext, spec: KeeperSceneSpec): Promise
             await bounded(director.fadeToWhite(200));
             const actor = await stageKeeper(ctx);
             await bounded(director.fadeFromWhite(200));
-            ctx.scene.cameras.main.shake(180, 0.006);
+            director.rumble('light', { reducedMotion: motionReduced(ctx) });
             await reveal(actor);
             return actor;
         }
@@ -1000,9 +1096,9 @@ export async function playKeeperIntro(
     player.turnLocked = true;
     // The grey is there before anyone walks in (Latios holds it back).
     if (spec.wash === 'graypatch') ctx.setGraypatch(true);
-    if (spec.mood !== 'solemn' && spec.mood !== 'unseen') {
-        music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
-    }
+    // The boss's own arrival track where it has one (`BOSS_INTRO_BGM`).
+    const score = keeperSceneMusic(spec.mood, bossIntroRow(ctx.dungeonId));
+    if (score.walkIn) void music.play(score.walkIn, { fadeInMs: 400, crossfadeMs: 300 });
     await bounded(Promise.all([
         ctx.walkAlliesTo(ctx.walkInTarget),
         player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
@@ -1014,6 +1110,11 @@ export async function playKeeperIntro(
     stage.adopt('keeper', await arrive(ctx, spec));
     try {
         if (!active()) return;
+        // An arrival that cut the music, or left the floor's playing: the
+        // Keeper's own track comes in as it speaks (`keeperSceneMusic`).
+        if (score.firstLine && score.firstLine !== 'floor' && score.firstLine !== score.walkIn) {
+            void music.play(score.firstLine, { fadeInMs: 700, crossfadeMs: 700 });
+        }
         await stage.stagePresent();
         if (!active()) return;
         player.face('up');
@@ -1031,7 +1132,7 @@ export async function playKeeperIntro(
             return;
         }
 
-        music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+        music.play(bossFightTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
         ctx.setEncounterStep?.('keeper.challenge');
         await sayBeats(ctx, spec, resolveKeeperBlock(spec.challenge, holds), stage);
         if (!active()) return;
@@ -1102,7 +1203,10 @@ export async function playKeeperOutro(
     await bounded(director.wait(600));
     await bounded(director.fadeToWhite(700));
     if (!active()) return {};
-    music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 400, crossfadeMs: 400 });
+    // Each boss's own after-battle track (`BOSS_OUTRO_BGM`, owner playtest
+    // 2026-11-29: every outro played Bidoof's); the template's for a boss
+    // without a row.
+    music.play(bossOutroTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 400, crossfadeMs: 400 });
     const stage = new KeeperStage(ctx, spec);
     stage.adopt('keeper', await stageKeeper(ctx));
     try {
