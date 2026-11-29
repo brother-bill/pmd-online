@@ -63,6 +63,7 @@ function fakeObject(name: string, size = { width: 32, height: 32 }): FakeObject 
         setVisible: chain(() => undefined),
         setOrigin: chain(() => undefined),
         setAlpha: chain(alpha => void (object.alpha = alpha)),
+        setTint: chain(tint => void (object['tint'] = tint)),
         setScale: chain(() => undefined),
         setPosition: chain((x, y) => void ((object.x = x), (object.y = y))),
         setText: chain(() => undefined),
@@ -255,7 +256,8 @@ const SCENES: SceneRow[] = [
         name: 'A3-4a Nib',
         backdrop: 'hideout',
         play: ctx => playNib(square(ctx)),
-        cast: ['Sableye', 'Shuppet', 'Zangoose', ...PAIR],
+        // Pecharunt: the buyer's shadow between the far shelves (owner 2026-11-29).
+        cast: ['Pecharunt', 'Sableye', 'Shuppet', 'Zangoose', ...PAIR],
         at: {
             line: 'story.act3.nib.1',
             marks: {
@@ -417,6 +419,19 @@ describe('the scenes act on the painting', () => {
         expect(eevee.walks).toEqual(['left']);
         expect(h.snapshots.get('story.act3.nib.after.1')?.['Eevee']).toMatchObject({ at: NIB_STAGING.sit, facing: 'up' });
         expect(h.glyphs.filter(glyph => glyph.text === '♪').map(glyph => glyph.x)).toContain(NIB_STAGING.nameless.at.x);
+    });
+
+    it('A3-4a: the buyer\'s shadow shows between the far shelves, black, for the giggle, and is gone before the shelf (owner 2026-11-29)', async () => {
+        const h = harness('hideout');
+        await playNib(square(h.ctx));
+        const shadow = h.staged.find(member => member.species === 'Pecharunt')!;
+        expect(shadow.sprite['tint']).toBe(0x000000);
+        expect(h.snapshots.get('story.act3.nib.shadow.1')?.['Pecharunt']?.at).toEqual(NIB_STAGING.shadow);
+        // Faded out (or already taken off) by the time Sableye speaks.
+        expect(h.snapshots.get('story.act3.nib.1')?.['Pecharunt']?.alpha ?? 0).toBe(0);
+        expect(h.removed).toContain('Pecharunt');
+        expect(h.said.indexOf('story.act3.nib.shadow.1')).toBe(h.said.indexOf('story.act3.nib.open.2') + 1);
+        expect(h.glyphs.some(glyph => glyph.text === '!' && glyph.x === NIB_STAGING.hero.at.x)).toBe(true);
     });
 
     it('A3-4a: the faces in the box follow the table, every speaker with an emotion, the keys as they were', () => {

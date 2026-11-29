@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { enNode } from '../../../../../testing/en-pack';
+import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 import { keeperSceneKeys, resolveKeeperBlock, isKeeperDirection, type KeeperBeat } from '../../../dungeon/scenes/keeper-scene';
 import { CHIME_BELL, DARKRAI_FIRST, DARKRAI_VERDICT_CHOICE_ID, RESHIRAM_FIRST, ZEKROM_FIRST } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { CHIME_LOST_AND_FOUND, DARKRAI_MOUTH } from '../../../dungeon/scenes/keeper-scenes.act4';
@@ -22,10 +23,11 @@ import type { SceneLine } from '../../../story/scenes/story-staging';
  * - Alakazam's new lines on the summit stay haiku (#5072 R33).
  */
 
+/** A line's English as a player reads it: the story box's markup tags (`[buyer]`, `[key]`) taken out. */
 const english = (key: string): string => {
     const value = enNode(key);
     if (typeof value !== 'string') throw new Error(`no English for ${key}`);
-    return value;
+    return plainStoryText(value);
 };
 const said = (lines: readonly SceneLine[]) => lines.map(line => english(line.key)).join(' ');
 const keeperKeys = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));

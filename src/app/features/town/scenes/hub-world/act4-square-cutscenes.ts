@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dialog/act-complete-dialog.component';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, lightScene, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneLine, sceneThought, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
@@ -139,6 +139,8 @@ const lampent = sceneLine('lampent');
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
 const narrator = sceneLine('narrator');
+/** The hero's own mind (doc 14 §4a): thought, not said. */
+const heroThinks = sceneThought('hero');
 const alakazam = sceneLine('alakazam');
 const whiscash = sceneLine('whiscash');
 const ampharos = sceneLine('ampharos');
@@ -188,6 +190,11 @@ export const ACT4_SQUARE_LINES = {
             partner('story.act4.harrowfield.2b'),
             narrator('story.act4.harrowfield.3'),
         ],
+        /**
+         * Owner 2026-11-29: the buyer's work felt before Kirlia names it. One
+         * purple link by the stone, joined to nothing, gone when reached for.
+         */
+        link: [narrator('story.act4.harrowfield.link.1'), heroThinks('story.act4.harrowfield.link.2', 'Doubtful')],
         village: [
             skwovet('story.act4.harrowfield.4', 'Worried'),
             skwovet('story.act4.harrowfield.5'),
@@ -235,6 +242,8 @@ export const ACT4_SQUARE_LINES = {
             kirlia('story.act4.lastlight.7', 'Sad'),
             // R60: who the three answer to, and what the player does next.
             kirlia('story.act4.lastlight.8', 'Worried'),
+            // Owner 2026-11-29 (report §6 change 5): how Kirlia knows the name.
+            kirlia('story.act4.lastlight.8b', 'Sad'),
             kirlia('story.act4.lastlight.9'),
             partner('story.act4.lastlight.10', 'Sad'),
             kirlia('story.act4.lastlight.11'),
@@ -691,7 +700,7 @@ export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.harrowfield;
     const S = HARROWFIELD_STAGING;
     const C = ACT4_SQUARE_CAST;
-    return toldOverBackdrop(ctx, [L.open, L.carrot, L.village], 'harrowfield', {
+    return toldOverBackdrop(ctx, [L.open, L.carrot, L.link, L.village], 'harrowfield', {
         map: STORY_MAP_STEPS.harrowfield,
         cast: {
             roles: {
@@ -705,6 +714,9 @@ export function playHarrowfield(ctx: Act2SquareContext): Promise<void> {
                 block === 1
                     ? { 1: () => void cast.emote('miltank', '♪') }
                     : block === 2
+                      ? // The link in the grass: the hero sees it.
+                        { 1: () => void cast.emote('hero', '!') }
+                      : block === 3
                       ? {
                             0: () => void cast.emote('skwovet', '…'),
                             1: () => void cast.emote('skwovet', '?'),

@@ -45,6 +45,9 @@ interface LiveEmote {
     readonly mark: Phaser.GameObjects.Text;
 }
 
+/** The reward sparkle's gold (`CutsceneDirector.sparkle`'s default look). */
+export const SPARKLE_GOLD = { color: '#ffe680', stroke: '#6a4a00' } as const;
+
 export class CutsceneDirector {
     private stripes: Phaser.GameObjects.Rectangle[] = [];
     /** The glyphs `emote` has up, from the pop to the end of the fade. */
@@ -210,13 +213,15 @@ export class CutsceneDirector {
      * A ring of gold sparkles bursting off a sprite (a reward handed over,
      * `reward-scene.ts`). The angles are evenly spaced, not rolled — a
      * flourish has no business drawing from the seeded gameplay stream.
-     * Resolves when the last sparkle has faded.
+     * `look` recolors the stars (a purple glint of the buyer's chain, A4-1a);
+     * gold by default. Resolves when the last sparkle has faded.
      */
     async sparkle(
         target: { x: number; y: number; displayHeight?: number },
         count = 6,
         radius = 22,
         durationMs = 520,
+        look: { color: string; stroke: string } = SPARKLE_GOLD,
     ): Promise<void> {
         const cx = target.x;
         const cy = target.y - (target.displayHeight ?? 24) * 0.3;
@@ -225,8 +230,8 @@ export class CutsceneDirector {
             const angle = (i / count) * Math.PI * 2 - Math.PI / 2;
             const star = addCrispText(this.scene, cx, cy, '✦', {
                 fontSize: '12px',
-                color: '#ffe680',
-                stroke: '#6a4a00',
+                color: look.color,
+                stroke: look.stroke,
                 strokeThickness: 2,
             })
                 .setOrigin(0.5, 0.5)

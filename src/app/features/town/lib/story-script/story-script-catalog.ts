@@ -443,7 +443,11 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         };
     }
     if (isKeeperStagingDirection(entry)) return stage(keeperStaging(spec, entry, keeper));
-    const name = keeperActorName(spec, 'enter' in entry ? entry.enter : entry.leave, keeper);
+    const id = 'enter' in entry ? entry.enter : entry.leave;
+    const name = keeperActorName(spec, id, keeper);
+    // A shadow (KeeperCastMember.silhouette) is seen, not met: it shows and fades.
+    const shadow = spec.cast?.find(member => member.id === id && member.silhouette);
+    if (shadow) return stage('enter' in entry ? `${name} shows in the dark (the ${shadow.species} sprite, tinted black).` : `${name} fades.`);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
 }
 
@@ -2129,6 +2133,8 @@ const ACT3: ScriptSection = {
                 ...t3(A3.emptyPost.nib),
                 when('if the team reported Team Rascal (rascal-report = report)', t3(A3.emptyPost.report), t3(A3.emptyPost.let)),
                 ...t3(A3.emptyPost.bell),
+                stage('The hero looks down at the slip box: "?".'),
+                ...t3(A3.emptyPost.wrapper),
                 stage('Zangoose stays behind the counter.'),
             ],
         },
@@ -2202,6 +2208,10 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('Black, a graypatch gray through it.'),
                 ...t3(A3.nib.open),
+                stage('Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black).'),
+                ...t3(A3.nib.shadow.slice(0, 1)),
+                stage('The shadow fades; "!" over the hero.'),
+                ...t3(A3.nib.shadow.slice(1)),
                 ...t3(A3.nib.shelf),
                 ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
@@ -2427,6 +2437,8 @@ const ACT4: ScriptSection = {
                 ...t4(A4.harrowfield.carrot.slice(0, -1)),
                 stage('A sparkle off the stone, then over the Partner: the carrot goes in the bag.'),
                 ...t4(A4.harrowfield.carrot.slice(-1)),
+                stage('A sparkle off the stone, a purple glint; "!" over the hero.'),
+                ...t4(A4.harrowfield.link),
                 stage('Skwovet turns to the pair.'),
                 ...t4(A4.harrowfield.village.slice(0, 2)),
                 stage('The camera takes in Applin by the fence; the pair turn to it.'),

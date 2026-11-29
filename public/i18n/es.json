@@ -975,7 +975,7 @@
                     "sit-closer": "…Sí. Vale. Así está mejor."
                 },
                 "close": {
-                    "1": "He decidido que esta campana volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
+                    "1": "He decidido que [key]esta campana[/key] volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
                 },
                 "intro": {
@@ -9020,7 +9020,7 @@
                 "5a": "Te vuelven las palabras de Charizard: no le dejes hacerse el valiente. Quieres coger el mapa y correr. Quieres cogerlo a ÉL y correr. Ninguna de las dos cosas sostendría una montaña."
             },
             "offer": {
-                "8": "(muy bajito) …Entonces es tuyo. Canto de Vísperas. Su hora se paró al anochecer, a las seis y catorce exactas, y nunca he conseguido darle cuerda.",
+                "8": "(muy bajito) …Entonces es tuyo. [key]Canto de Vísperas[/key]. Su hora se paró al anochecer, a las seis y catorce exactas, y nunca he conseguido darle cuerda.",
                 "24": "Lo guardamos. Juntos, por una vez: mi hora en tu habitación. Las seis y catorce, guardadas, hasta que alguien vuelva a por ellas como es debido. (un engranaje se traba) …Se me da bien guardar.",
                 "open": {
                     "1": "La cima de la Torre del Tiempo, al anochecer, junto al estante vacío que no dejaba de temblar. Dialga está allí. Entonces el aire se pliega, y Palkia también está. Cada uno sostiene un resplandor: Dialga, la esfera de un reloj parado hecha de luz; Palkia, un pliegue de callejuela, adoquines y un escalón de entrada, suspendido en el aire."
@@ -9045,12 +9045,12 @@
                 "8": "…{{nib}}. Vale. Seré eso un tiempo. Hasta que vuelva el mío.",
                 "open": {
                     "1": "Por la noche, mientras arrastraban a Chime hacia la oscuridad sobre la campana del refugio, algo intentó llevarse el alijo de detrás del molino. Una [key]mancha gris[/key] floreció entre los estantes. Nib se quedó dentro, solo, leyendo cada etiqueta en voz alta para que ninguna se perdiera.",
-                    "2": "Por la mañana el pueblo entero está a la puerta del molino. Los estantes están intactos. Todas las etiquetas se leen. Nib está sentado en el estante de arriba y, sobre su cabeza, donde debería haber un nombre, no hay nada."
+                    "2": "Por la mañana el pueblo entero está a la puerta del molino. Los estantes están intactos. Todas las etiquetas se leen. Nib está sentado en el estante de arriba y, sobre su cabeza, donde debería haber [key]un nombre[/key], no hay nada."
                 },
                 "taken": {
                     "1": "(muy bajito) Perdón. Es como lo de la señora de la calle del Canal. Sé que es nuestro. SÉ que lo sé. Es que no está.",
                     "2": "No pudo con el alijo. El crío no le dejó. Así que se llevó la única cosa de aquí que no tenía etiqueta.",
-                    "3": "Es el comprador. Se ha llevado un nombre, igual que se llevó Canto de Vísperas.",
+                    "3": "Es [buyer]el comprador[/buyer]. Se ha llevado un nombre, igual que se llevó Canto de Vísperas.",
                     "4": "No pasa nada. Todavía tengo los de todos los demás. Mirad. Siguen todos en los estantes."
                 },
                 "after": {
@@ -9075,7 +9075,7 @@
             "chime": {
                 "bell": {
                     "intro": {
-                        "2": "Confié en ti. Se la estabas llevando al comprador. Quiero saber por qué.",
+                        "2": "Confié en ti. Se la estabas llevando al [buyer]comprador[/buyer]. Quiero saber por qué.",
                         "3": "(tilín) …Sí. Así es. La subí hasta la mitad de los Escalones antes de que Sableye me la quitara. (tilín) Y sentí alivio. ¿No es horrible? Sentí tanto alivio.",
                         "10b": "Las seis y catorce. El final del canto de la tarde, cuando ya están todos dentro. Se lo dije. Vino. Y después no quedó nadie a quien cantar.",
                         "10c": "…Había alguien pequeño sentado en ese escalón. Esperándome. Y tú le dijiste cuándo.",

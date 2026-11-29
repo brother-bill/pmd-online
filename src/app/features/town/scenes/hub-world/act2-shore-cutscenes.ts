@@ -15,6 +15,7 @@ import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop, placeStoryActor } from '../../.
 import { BACKDROP_UNDER_CAST_DEPTH } from '../../../story/scenes/story-staging';
 import { legendRingFrame, playLegendRings, type LegendRingLook } from '../../../../shared/lib/cutscene-stage/legend-rings';
 import { SQUARE_REASK_MARKS, type Act2SquareContext } from './act2-square-cutscenes';
+import { SILHOUETTE_TINT } from '../../../../shared/lib/cutscene-stage/silhouette';
 
 /**
  * Act 2's Movement 3 in the square (doc 68 §2.5):
@@ -393,7 +394,7 @@ export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGI
 export async function stageInPainting(
     ctx: Pick<Act2SquareContext, 'stage' | 'waypoint'>,
     held: HeldBlack,
-    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant; scale?: number },
+    member: { species: string; facing: Direction8; at: BackdropPoint; variant?: SpriteVariant; scale?: number; silhouette?: boolean },
     inMs: number,
 ): Promise<StageActor | null> {
     if (!held.hasBackdrop) return null;
@@ -408,6 +409,8 @@ export async function stageInPainting(
         late = true;
         return null;
     }
+    // A shadow (the buyer, A3-4a): black before it is ever seen (`silhouette.ts`).
+    if (member.silhouette) actor.sprite.setTint(SILHOUETTE_TINT);
     if (!(await placeStoryActor(held, actor, member.at, { inMs, scale: member.scale }))) {
         ctx.stage.remove(actor);
         return null;
