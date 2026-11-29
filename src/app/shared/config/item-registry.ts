@@ -226,8 +226,32 @@ export interface ItemDef {
          *  throws stop at the first wall tile (doc 06 §3.6). */
         arc?: boolean;
     };
-    /** 0 = never in Kecleon stock. */
+    /**
+     * Relative chance in a Kecleon counter's roll; 0 = never in Kecleon
+     * stock. May be fractional, since the counters roll a float against the
+     * weight total, so a rare row can sit below 1 (Farsight Specs).
+     */
     shopWeight: number;
+    /**
+     * Weight on a dungeon Kecleon stall when it differs from `shopWeight`.
+     * Ursaring's bazaar shelves the stall's own roll, so this sets both.
+     * Absent = `shopWeight`, which is what every row used until the Farsight
+     * Specs (owner playtest 2026-11-29), and 0 keeps a row off every floor.
+     * A stall sits at the end of a run with no other way to buy the thing,
+     * and a Kecleon can be robbed, so a permanent upgrade is far rarer there
+     * than at the square's counter.
+     */
+    stallWeight?: number;
+    /**
+     * Most copies of this item a single stock lists: a Kecleon counter's
+     * daily roll, a dungeon stall's stack. Absent = no cap beyond the
+     * roll's own (1 to 3 at the counters). Every held item a player only
+     * ever needs one of carries 1 (owner playtest 2026-11-29: the counter
+     * listed three Farsight Specs at once). The cap trims the quantity and
+     * nothing else: the roll still spends its draw, so the rest of the day's
+     * stock is the same with the cap or without it.
+     */
+    maxPerStock?: number;
     /** Appears in dungeon floor loot pools. */
     floorLoot?: boolean;
     /**
@@ -917,24 +941,28 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'all_protect_orb', name: 'All-Protect Orb', category: 'orb', texture: 'Orb_LightBlue.None', buyPrice: 400, sellPrice: 120, effect: { kind: 'room-effect', effect: 'team-protect' }, shopWeight: 2, floorLoot: true, particle: 'Protect_Blue' }),
 
         // ─── held items (passive; hooks in scene/status-engine/recruit rolls) ───
-        def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2 }),
-        def({ id: 'special_band', name: 'Special Band', category: 'held', texture: 'Band_Pink.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spAtk: 10 }, shopWeight: 2 }),
-        def({ id: 'defense_scarf', name: 'Defense Scarf', category: 'held', texture: 'Scarf_Green.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { def: 10 }, shopWeight: 2 }),
-        def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2 }),
-        def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Scarf_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1 }),
-        def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Specs_DarkBlue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1 }),
+        // Every row with a passive `held` effect carries `maxPerStock: 1`: a
+        // counter lists one at a time, never the 1 to 3 copies the roll
+        // gives a berry (owner playtest 2026-11-29). The Luminous Ribbon is
+        // spent at the Spring, one per evolution, so it keeps the roll.
+        def({ id: 'power_band', name: 'Power Band', category: 'held', texture: 'Band_Tan.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { atk: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'special_band', name: 'Special Band', category: 'held', texture: 'Band_Pink.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spAtk: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'defense_scarf', name: 'Defense Scarf', category: 'held', texture: 'Scarf_Green.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { def: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'zinc_band', name: 'Zinc Band', category: 'held', texture: 'Band_Gray.None', buyPrice: 800, sellPrice: 250, effect: { kind: 'held' }, held: { spDef: 10 }, shopWeight: 2, maxPerStock: 1 }),
+        def({ id: 'pecha_scarf', name: 'Pecha Scarf', category: 'held', texture: 'Scarf_Pink.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['poison', 'badPoison'] }, shopWeight: 1, maxPerStock: 1 }),
+        def({ id: 'sleepless', name: 'Insomniscope', category: 'held', texture: 'Specs_DarkBlue.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['sleep', 'yawn'] }, shopWeight: 1, maxPerStock: 1 }),
         // The catalogue pass (2026-09-20). Two more of PMD's status bands —
         // the statuses they block are the two the existing shelf left open,
         // so the set now reads as a choice between threats rather than a
         // choice between an item and nothing.
-        def({ id: 'persim_band', name: 'Persim Band', category: 'held', texture: 'Band_Brown.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['confusion'] }, shopWeight: 1 }),
-        def({ id: 'twist_band', name: 'Twist Band', category: 'held', texture: 'Band_Green.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['cringe'] }, shopWeight: 1 }),
+        def({ id: 'persim_band', name: 'Persim Band', category: 'held', texture: 'Band_Brown.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['confusion'] }, shopWeight: 1, maxPerStock: 1 }),
+        def({ id: 'twist_band', name: 'Twist Band', category: 'held', texture: 'Band_Green.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { immuneStatuses: ['cringe'] }, shopWeight: 1, maxPerStock: 1 }),
         // Pierce Band: the first held item that changes a VERB rather than a
         // number — every Gravelerock, seed and berry this Pokémon throws runs
         // the whole line instead of stopping at the first body. It is the
         // Pierce Hurler IQ skill made permanent and buyable, so a member who
         // will never roll that skill can still be the party's thrower.
-        def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1 }),
+        def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1, maxPerStock: 1 }),
         // ─── the Specs (doc 06 §3.7–§3.8) ───
         // Both are shop-only on purpose: `floorLoot` would widen
         // FLOOR_LOOT_POOL, and every seeded floor in the game draws its items
@@ -952,17 +980,41 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
         // floor has not shown you yet would make that rule unobservable.
-        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1 }),
+        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1, maxPerStock: 1 }),
         // Farsight Specs: NOT a PMD item — original to this game (owner,
         // 2026-09-20). It is the other half of making the dungeon camera an
         // earned thing rather than a free one: see
         // `BALANCE.dungeonZoomRequiresSpecs` for what the gate costs a player
         // who has not bought these, and doc 06 §3.8 for why it is an item at
-        // all. Cheaper than the X-Ray pair because it reveals nothing — it
-        // only changes how much of what you already earned fits on screen.
-        def({ id: 'farsight_specs', name: 'Farsight Specs', article: 'some', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 1 }),
-        def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
-        def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1 }),
+        // all.
+        //
+        // Priced as a long-term goal (owner playtest 2026-11-29: "1500poke
+        // for one, and offering THREE at the shop all at once is not a great
+        // experience for the economy"). The camera is a permanent
+        // convenience that one pair buys for every run after, so it costs
+        // what a stretch of runs earns rather than what one run does.
+        // Median cash per clear (the clear reward plus every Poké pile on
+        // the floors, measured on real floors through `fingerprintFloor`,
+        // 12 seeds per dungeon) is 493 in Act 1 and 2,505 in Act 2, and 750
+        // to 970 across Act 1's last three dungeons. So 12,000 is about 24
+        // median Act 1 clears, 12 to 16 at the end of Act 1, where a
+        // saver first has the money for it, and about 5 in Act 2. Board
+        // pay and loot sold at the counter shorten that. It now costs five
+        // times the X-Ray pair, which reveals more; whether X-Ray Specs
+        // should climb too is the owner's call, not settled here.
+        //
+        // Selling back pays 10%, so buying and selling is never a profit
+        // and a pair from a stall is a good find, not a jackpot.
+        //
+        // Rare on purpose: weight 0.35 puts it in about 1.0% of the green
+        // counter's rolls at rank tier 0, rising to 1.3% at the top tier as
+        // the stock grows (60,000 seeded days each; it was 2.9% at weight
+        // 1). A dungeon stall rolls it at `stallWeight` 0.05: 0.12% of stalls
+        // and 0.06% of Ursaring's bazaars (200,000 floor seeds, from 2.3% and
+        // 1.0%). Never more than one pair in a stock (`maxPerStock`).
+        def({ id: 'farsight_specs', name: 'Farsight Specs', article: 'some', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 12000, sellPrice: 1200, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 0.35, stallWeight: 0.05, maxPerStock: 1 }),
+        def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0, maxPerStock: 1 }),
+        def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
