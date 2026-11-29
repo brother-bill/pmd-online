@@ -13,7 +13,7 @@ import type {
     StoryScriptCast,
     StorySpeakerInfo,
 } from '../../story/lib/story-script';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { BOSS_CUTSCENE_BGM, bossOutroTrack } from '../../../shared/config/music-registry';
 import type { CutsceneActor, CutsceneBody } from './floor-staging';
 import type { KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
@@ -113,6 +113,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
     guestBody?: (flag: string) => CutsceneBody | null;
     /** Hand the camera back to the scene's framing after a script's own pan (`{ pan }`). */
     reframe?: () => void;
+    /**
+     * Where the camera should aim to look at a world point: the point held
+     * on the arena's map at the camera's zoom (`BossSceneCamera.clampTarget`),
+     * so a script's `{ pan }` never shows past the floor. Absent: the point.
+     */
+    cameraTarget?: (point: { x: number; y: number }) => { x: number; y: number };
     /**
      * Declare a Keeper scene's animations before its first spawn
      * (`keeperSceneAnimations`): the staged bodies' sets on the cutscene
@@ -294,7 +300,10 @@ export async function playBossOutro(
         })),
     ]);
 
-    music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 300, crossfadeMs: 300 });
+    // Bidoof's reconciliation, and the plain template's; a voiced guardian
+    // makes up to its own track (`BOSS_OUTRO_BGM`).
+    const reconciled = (opts.voice ? bossOutroTrack(opts.voice.dungeonId) : null) ?? BOSS_CUTSCENE_BGM.heartwarming;
+    music.play(reconciled, { fadeInMs: 300, crossfadeMs: 300 });
     const preSavings = await ctx.say([
         boss(line('outro.2'), 'Happy', bossName),
         script.hero(line('outro.3'), undefined, bossName),

@@ -128,14 +128,25 @@ export const HO_OH_FIRST: KeeperSceneSpec = {
         k('story.keeper.ho-oh.first.challenge.1', 'Angry'),
         partner('story.keeper.ho-oh.first.challenge.2', 'Worried'),
     ],
+    // Why the fire goes out, said before it does (owner playtest 2026-11-29:
+    // "im confused on why they let the fire go out"). Ho-Oh kept the fire
+    // so it could believe the tower still stood, and so never left it, not
+    // even for the three beasts it raised. It names Lugia's mistake as its
+    // own, chooses the three over the ash, and only then lets the fire go.
+    // Afterwards it says what that means for the team: the act's work is
+    // standing with Keepers who hold on alone (Lugia's `healed.4`).
     outro: [
         FIRE_LIT,
+        k('story.keeper.ho-oh.first.outro.decide.1', 'Sad'),
+        partner('story.keeper.ho-oh.first.outro.decide.2', 'Worried'),
+        k('story.keeper.ho-oh.first.outro.decide.3', 'Sad'),
+        k('story.keeper.ho-oh.first.outro.decide.4'),
+        k('story.keeper.ho-oh.first.outro.decide.5', 'Determined'),
         narrator('story.keeper.ho-oh.first.outro.1'),
         FIRE_OUT,
         k('story.keeper.ho-oh.first.outro.2', 'Sad'),
-        // The team asks why it let the fire go (Act 2 review 2026-11-29).
-        partner('story.keeper.ho-oh.first.outro.2b', 'Surprised'),
-        k('story.keeper.ho-oh.first.outro.2c'),
+        k('story.keeper.ho-oh.first.outro.onward.1'),
+        k('story.keeper.ho-oh.first.outro.onward.2', 'Determined'),
         narrator('story.keeper.ho-oh.first.outro.3'),
         k('story.keeper.ho-oh.first.outro.4'),
         partner('story.keeper.ho-oh.first.outro.5', 'Worried'),

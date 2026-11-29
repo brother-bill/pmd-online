@@ -1739,7 +1739,7 @@ gray, which lands on the Partner harder than on the hero.
 
 **The team asks** (one question and its answer where a legendary does
 something strange; voices kept):
-- Ho-Oh, `outro.2b` (Partner, new): You kept that fire burning all this time. Why let it go out now? / `outro.2c` (Ho-Oh, new): Because you stood on the east wall, and I told you about the bells. The tower is not only in me now. Ash can rest when someone else remembers.
+- Ho-Oh: already asked in #2035 (`outro.decide.2`, Partner: "Why do you keep it burning?", and Ho-Oh's answer), so this pass adds none; its own `outro.2b`/`2c` were dropped in the merge as a second asking of the same thing.
 - Kyogre, `challenge.2` (Partner, new): Wait, we don't want your half of anything! Why fight us? / `challenge.3` (Kyogre, new): Hroom. Everyone who comes to the shore leans one way. A fight shows me which. …I'll ask you after.
 - Groudon, `challenge.2` (hero, new): Why does everything on this coast want to fight? / `challenge.3` (Groudon, new): Because the water fights me every day. GRAH. I forgot how to do anything else.
 - Rayquaza, `challenge.1b` (Partner, new): Why do we have to fight you? We only came to ask about the silence! / `challenge.1c` (Rayquaza, new): Hrah! Because whatever's eating the sky won't ask nicely either. Can't stand up to me, can't stand up to that.

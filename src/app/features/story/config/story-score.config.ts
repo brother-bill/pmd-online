@@ -35,8 +35,10 @@ import { AMBIENCE_BGM, BOSS_ENDING_BGM, STORY_BGM, STORY_SCORE_BGM } from '../..
  * at least once (here, or as the guardians' shared fight theme), and
  * favorites are used more often than other tracks.
  *
- * Beats whose home is a dungeon floor keep their own score
- * (`BOSS_CUTSCENE_BGM`, the keeper scenes); the beach's cold open and the
+ * Beats whose home is a dungeon floor keep their own score (each boss's
+ * own arrival, fight and after-battle tracks in `BOSS_INTRO_BGM`,
+ * `BOSS_FIGHT_BGM` and `BOSS_OUTRO_BGM`, else `BOSS_CUTSCENE_BGM`, and
+ * the keeper scenes' cues); the beach's cold open and the
  * home's arrival are their own scenes' (`BeachIntroScene`, `PlotScene`).
  */
 export type StoryScore =
@@ -73,8 +75,9 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         why: 'Kangaskhan and the founding ledger: town paperwork, and the square\'s own theme is its bed.',
     },
     'square.chat-intro': {
-        kind: 'map',
-        why: 'The Guildmaster hands over the Quick Chat words at the desk: a station\'s errand, on the square\'s theme.',
+        kind: 'track',
+        track: STORY_SCORE_BGM.guildmaster,
+        why: 'Ampharos hands over the Quick Chat words at the guild desk, the morning after the induction: the Guildmaster\'s own theme again, "play this silly song for a certain character that appears a lot in the story". It was the square\'s theme.',
     },
     'square.plot': {
         kind: 'map',

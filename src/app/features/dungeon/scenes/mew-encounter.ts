@@ -1,6 +1,6 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../../../shared/lib/util/rng';
-import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { bossFightTrack, bossIntroTrack } from '../../../shared/config/music-registry';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
 import type { BossEncounterContext, CutsceneActor } from './boss-cutscene';
 import { MEW_AHEAD } from './keeper-scenes.act1';
@@ -50,7 +50,9 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
     let lone: CutsceneActor | null = null;
     player.turnLocked = true;
     try {
-        music.play(BOSS_CUTSCENE_BGM.depths, { fadeInMs: 400, crossfadeMs: 300 });
+        // Mew's own quiz and fight tracks (`BOSS_INTRO_BGM`, `BOSS_FIGHT_BGM`).
+        const quiz = bossIntroTrack(ctx.dungeonId);
+        if (quiz) music.play(quiz, { fadeInMs: 400, crossfadeMs: 300 });
         await Promise.all([
             ctx.walkAlliesTo(ctx.walkInTarget),
             player.cinematicWalkTo(ctx.walkInTarget.x, ctx.walkInTarget.y, 72),
@@ -107,7 +109,8 @@ export async function playMewIntro(ctx: BossEncounterContext): Promise<void> {
             await ctx.say([mew('story.act1.mew.taunt')]);
             if (!active()) return;
         }
-        music.play(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+        const fight = bossFightTrack(ctx.dungeonId);
+        if (fight) music.play(fight, { fadeInMs: 200 });
         await director.stripeWipe(650);
         if (!active()) return;
         await director.fadeToWhite(450);
