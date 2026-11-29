@@ -8,7 +8,7 @@ import { OBJECT_CONFIGS } from '../../../../shared/types/dungeon-object-types';
 import {
     BOSS_BATTLE_BGM,
     BOSS_CUTSCENE_BGM,
-    DUNGEON_BGM_OVERRIDES,
+    DUNGEON_BGM,
     HUB_BGM,
     MENU_BGM,
     QUIZ_BGM,
@@ -340,7 +340,7 @@ export class DebugAssetMapComponent {
             // Music page's export; this keeps the registry's assignments.
             music: {
                 themeAssignments: THEME_BGM,
-                dungeonOverrides: DUNGEON_BGM_OVERRIDES,
+                dungeonTracks: DUNGEON_BGM,
                 story: STORY_BGM,
                 bossCutscenes: BOSS_CUTSCENE_BGM,
                 special: { hub: HUB_BGM, menu: MENU_BGM, quiz: QUIZ_BGM, bossBattle: BOSS_BATTLE_BGM },

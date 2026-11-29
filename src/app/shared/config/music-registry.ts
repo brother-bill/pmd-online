@@ -6,9 +6,8 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
  * rescue_team_dx). Tracks are referenced as `<game>/<slug>` without
  * extension; MusicService resolves the URL.
  *
- * Dungeon floors 1–5 loop one track for the whole dungeon (design
- * decision): explicit per-dungeon override first, then the first matching
- * themeTag.
+ * A dungeon's regular floors loop one track for the whole dungeon (design
+ * decision): its row in `DUNGEON_BGM`, else its first theme tag's.
  */
 
 /**
@@ -320,7 +319,12 @@ export const BOSS_BATTLE_BGM = 'rescue_team_dx/1-27-boss-battle';
 export const COLOSSEUM_BGM = 'explorers_of_sky/1-19-boss-battle';
 export const MONSTER_HOUSE_BGM = 'explorers_of_sky/1-38-monster-house';
 
-/** Every theme tag maps to a looping dungeon track from the EoS gamerip. */
+/**
+ * The fallback only: a dungeon with no row in `DUNGEON_BGM` plays its first
+ * theme tag's track. No registry dungeon falls through to it today
+ * (`dungeon-bgm.spec.ts` fails one that does); it is here for a def built
+ * outside the registry with a new id.
+ */
 export const THEME_BGM: Record<ThemeTag, string> = {
     forest: 'explorers_of_sky/1-29-apple-woods',
     meadow: 'explorers_of_sky/1-36-amp-plains',
@@ -343,18 +347,155 @@ export const THEME_BGM: Record<ThemeTag, string> = {
     poison: 'explorers_of_sky/1-128-dark-wasteland',
 };
 
-/** Hand-picked canon tracks, keyed by dungeon id. Wins over themeTags. */
-export const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
-    'tiny-woods': 'rescue_team_dx/1-32-mt-thunder',
-    'frosty-forest': 'blue_rescue_team/1-39-frosty-forest',
-    'mt-blaze': 'blue_rescue_team/1-34-mt-blaze',
-    /** Marowak Dojo bouts (dojo-config) — the canon dojo theme. */
-    'marowak-dojo': 'blue_rescue_team/1-24-makuhita-dojo',
+/** A dungeon's regular-floor track, and why it was chosen. */
+export interface DungeonBgm {
+    readonly track: string;
+    /** The owner's tags and notes that justify it (the Dev tools Music page shows it). */
+    readonly why: string;
+}
+
+/**
+ * Every dungeon's regular-floor track (floors before the boss), keyed by
+ * dungeon id, in story order (owner 2026-11-29: "you're telling me all of
+ * our dungeons 100+ use the same 22 songs?"). Until then a dungeon played its
+ * first theme tag's track, so 104 dungeons shared 22 (Apple Woods in 11).
+ *
+ * Each row is chosen from the catalog's `explore` tracks by the owner's
+ * listening pass (`music-vibes.data.json`: tags and vibe) against the
+ * dungeon's tags, its guardian and where it sits in the story: a dungeon's
+ * own theme where the library has one, then the owner's favorites where
+ * they fit, calm and playful tracks early, tense and eerie ones deep in the
+ * post-game. `why` says which. The rules (`dungeon-bgm.spec.ts`,
+ * docs/design/music-catalog.md): every registry dungeon has a row, every
+ * row is an `explore` track and never a town or camp bed, no track plays
+ * under more than two dungeons, and two dungeons next to each other in story
+ * order never share one.
+ *
+ * The one row that is not a registry dungeon is the Marowak Dojo's bouts
+ * (`dojo.config.ts`): a dojo in town, so its canon theme, not a floor track.
+ */
+export const DUNGEON_BGM: Readonly<Record<string, DungeonBgm>> = {
+    // The Hometown Wilds (1–8)
+    'tiny-woods': { track: 'rescue_team_dx/1-32-mt-thunder', why: "the owner's pick (2026-10-27), a favorite: hopeful, adventurous, playful for the first dungeon" },
+    'frosty-forest': { track: 'blue_rescue_team/1-39-frosty-forest', why: 'its own theme: mysterious, adventurous, tense' },
+    'mt-thunder': { track: 'blue_rescue_team/1-28-mt-thunder', why: "its own theme, a favorite: adventurous, dramatic, epic, Zapdos's peak" },
+    'mt-blaze': { track: 'blue_rescue_team/1-34-mt-blaze', why: "its own theme: adventurous, tense, dramatic, Moltres's volcano" },
+    'western-cave': { track: 'rescue_team_dx/1-38-lapis-cave', why: '"exploration": adventurous, playful, tense, a first real cave with Mewtwo at the bottom' },
+    'buried-relic': { track: 'rescue_team_dx/1-72-buried-relic', why: 'its own theme, a favorite: cheerful, adventurous, dramatic' },
+    'lightning-field': { track: 'rescue_team_dx/1-11-thunderwave-cave', why: '"exploring a dungeon": playful, mysterious, an electric field for Raikou' },
+    'deep-dark-crater': { track: 'explorers_of_sky/1-97-deep-dark-crater', why: "its own theme: calm, eerie, tense, Entei's smoldering crater" },
+    // The Sealed Coast (9–16)
+    'northwind-field': { track: 'explorers_of_sky/1-12-drenched-bluff', why: 'calm, adventurous: wet grassland under the north wind' },
+    'surrounded-sea': { track: 'explorers_of_sky/1-88-surrounded-sea', why: 'its own theme: adventurous, mysterious, calm, the sea before Lugia' },
+    'mt-faraway': { track: 'rescue_team_dx/1-47-mt-freeze', why: 'a favorite: adventurous, mysterious, lonely, calm, a snowy climb to Ho-Oh' },
+    'purity-forest': { track: 'explorers_of_sky/1-81-sky-peak-forest', why: "playful, cheerful, hopeful: Celebi's bright, untouched forest" },
+    'aegis-cave-rock': { track: 'explorers_of_sky/1-90-aegis-cave', why: 'its own theme: dramatic, tense, adventurous' },
+    'aegis-cave-ice': { track: 'rescue_team_dx/1-45-frosty-grotto', why: "an ice cave: mysterious, eerie, tense, Regice's chamber" },
+    'aegis-cave-steel': { track: 'explorers_of_sky/1-57-lower-brine-cave', why: 'adventurous, mysterious, tense: the third sealed chamber' },
+    'pitfall-valley': { track: 'explorers_of_sky/1-111-fortune-ravine', why: 'a ravine: adventurous, mysterious, the valley Latias guards' },
+    // The Spine of the Sky (17–25)
+    'northern-range': { track: 'rescue_team_dx/1-36-over-the-mountains', why: '"a quiet climb": calm, mysterious, bittersweet mountain travel' },
+    'stormy-sea': { track: 'rescue_team_dx/1-71-stormy-sea', why: 'its own theme, a favorite: eerie, tense, a sea storm for Kyogre' },
+    'magma-cavern': { track: 'rescue_team_dx/1-49-magma-cavern', why: "its own theme: mysterious, eerie, tense, Groudon's lava" },
+    'sky-tower': { track: 'blue_rescue_team/1-48-sky-tower', why: "its own theme: dramatic, epic, hopeful, Rayquaza's climb" },
+    'wish-cave': { track: 'explorers_of_sky/1-106-star-cave', why: "calm, cheerful, playful: a starry cave for Jirachi's wish" },
+    'meteor-cave': { track: 'explorers_of_sky/1-107-deep-star-cave', why: 'calm, adventurous: deep among the stars where Deoxys fell' },
+    'foggy-forest': { track: 'explorers_of_sky/1-33-foggy-forest', why: 'its own theme: calm, cozy, mysterious' },
+    'quicksand-cave': { track: 'explorers_of_sky/1-41-quicksand-cave', why: 'its own theme: mysterious, tense, epic' },
+    'crystal-crossing': { track: 'explorers_of_sky/1-44-crystal-crossing', why: 'its own theme: adventurous, mysterious, tense' },
+    // The Riven Hours (26–36)
+    'temporal-tower': { track: 'explorers_of_sky/1-64-temporal-tower', why: "its own theme: tense, dramatic, epic, Dialga's tower" },
+    'spacial-rift': { track: 'explorers_of_sky/1-129-spacial-cliffs', why: 'the cliffs that lead into the rift: tense, dramatic, epic, Palkia' },
+    'magma-cavern-pit': { track: 'rescue_team_dx/1-50-magma-cavern-pit', why: 'its own theme: eerie, tense, deeper into the magma' },
+    'concealed-ruins': { track: 'explorers_of_sky/1-92-concealed-ruins', why: 'its own theme, "a slower rendition of Aegis Cave": Regigigas over the Regis\' music' },
+    'world-abyss': { track: 'explorers_of_sky/1-112-fortune-ravine-depths', why: "mysterious, eerie, tense: the depths of Giratina's abyss" },
+    'the-nightmare': { track: 'explorers_of_sky/1-104-beyond-the-dream', why: "mysterious, eerie, bittersweet: past the dream into Cresselia's nightmare" },
+    'miracle-sea': { track: 'explorers_of_sky/1-89-miracle-sea', why: 'its own theme: calm, mysterious, tense' },
+    'waterfall-pond': { track: 'explorers_of_sky/1-24-waterfall-cave', why: 'mysterious, eerie, a cave behind falling water for Manaphy' },
+    'dark-crater': { track: 'explorers_of_sky/1-96-dark-crater', why: "its own theme: mysterious, tense, eerie, Darkrai's lair" },
+    'sky-peak-summit': { track: 'explorers_of_sky/1-86-sky-peak-final-pass', why: "Sky Peak's last pass: adventurous, mysterious, tense" },
+    'hidden-land': { track: 'explorers_of_sky/1-58-hidden-land', why: 'its own theme: mysterious, bittersweet, calm' },
+    // The Northern Reach (37–49)
+    'final-maze': { track: 'rescue_team_dx/1-82-oddity-cave-gates-to-infinity-medley', why: 'a dungeon medley: adventurous, playful, triumphant, for Victini' },
+    'mt-steel-depths': { track: 'explorers_of_sky/1-18-mt-bristle', why: 'a mountain climb: adventurous, mysterious, tense' },
+    'great-canyon': { track: 'rescue_team_dx/1-34-great-canyon', why: "its own theme, a favorite: dramatic, epic, Terrakion's canyon" },
+    'lush-prairie': { track: 'explorers_of_sky/1-83-sky-peak-prairie', why: "a prairie: hopeful, calm, cheerful, Virizion's grassland" },
+    'sky-peak-pass': { track: 'explorers_of_sky/1-82-sky-peak-cave', why: "Sky Peak's passes: playful, adventurous, mysterious" },
+    'amp-plains': { track: 'explorers_of_sky/1-36-amp-plains', why: 'its own theme: playful, adventurous, tense' },
+    'wyvern-hill': { track: 'rescue_team_dx/1-41-mt-blaze', why: 'a favorite: adventurous, dramatic, hopeful, a fiery climb for Reshiram' },
+    'far-amp-plains': { track: 'explorers_of_sky/1-37-far-amp-plains', why: "its own theme: mysterious, tense, Zekrom's storm" },
+    'northern-desert': { track: 'explorers_of_sky/1-40-northern-desert', why: 'its own theme: adventurous, calm, bittersweet' },
+    'vast-ice-mountain': { track: 'explorers_of_sky/1-134-vast-ice-mountain', why: 'its own theme: adventurous, mysterious, tense' },
+    'craggy-coast': { track: 'explorers_of_sky/1-30-craggy-coast', why: 'its own theme: calm, hopeful, a coast' },
+    'mystifying-forest': { track: 'explorers_of_sky/1-78-mystifying-forest', why: 'its own theme: adventurous, calm, mysterious' },
+    'darknight-relic': { track: 'explorers_of_sky/1-117-lower-spring-cave', why: 'mysterious, tense, eerie: a relic after dark' },
+    // The Lantern Marches (50–61)
+    'treeshroud-forest': { track: 'explorers_of_sky/1-55-treeshroud-forest', why: 'its own theme: mysterious, bittersweet, hopeful' },
+    'dark-wasteland': { track: 'explorers_of_sky/1-128-dark-wasteland', why: 'its own theme: calm, bittersweet' },
+    'southern-cavern': { track: 'rescue_team_dx/1-68-friend-area-cryptic-cave', why: '"windy ambience with bells": calm, mysterious, lonely, Zygarde\'s long cavern' },
+    'crystal-cave': { track: 'explorers_of_sky/1-43-crystal-cave', why: 'its own theme: calm, adventurous, mysterious' },
+    'deep-sealed-ruin': { track: 'explorers_of_sky/1-51-deep-sealed-ruin', why: 'its own theme: tense, dramatic, mysterious' },
+    'steam-cave': { track: 'explorers_of_sky/1-34-steam-cave', why: "its own theme: mysterious, eerie, Volcanion's steam" },
+    'electric-maze': { track: 'rescue_team_dx/1-28-friend-area-lab', why: "playful, mysterious, a lab's hum for Tapu Koko's maze" },
+    'joyous-tower': { track: 'explorers_of_sky/1-110-a-fun-exploration', why: '"A Fun Exploration": playful, cheerful, hopeful, a joyous tower' },
+    'grass-maze': { track: 'explorers_of_sky/1-100-random-dungeon-theme-3', why: 'a mystery-dungeon theme for a maze: cheerful, playful, hopeful' },
+    'water-maze': { track: 'rescue_team_dx/1-76-friend-area-seafloor-cave', why: '"underwater ambience": eerie, tense, dramatic, Tapu Fini\'s sunken maze' },
+    'sky-peak-7th-pass': { track: 'explorers_of_sky/1-85-sky-peak-snowfield', why: "Sky Peak's snowfield, high up the passes: calm, playful, mysterious" },
+    'spacial-cliffs': { track: 'explorers_of_sky/1-129-spacial-cliffs', why: 'its own theme: tense, dramatic, epic' },
+    // The Riftfall Isles (62–73)
+    'solar-cave': { track: 'rescue_team_dx/1-77-friend-area-volcanic-pit', why: "hot, bubbling-lava ambience: tense, dramatic, Solgaleo's burning cave" },
+    'moonlit-courtyard': { track: 'rescue_team_dx/1-65-friend-area-oceanic', why: 'calm, mysterious, sacred: a moonlit holy place for Lunala' },
+    'poison-maze': { track: 'explorers_of_sky/1-98-random-dungeon-theme-1', why: "a mystery-dungeon theme for a maze: mysterious, calm, eerie, Nihilego's" },
+    'southern-jungle': { track: 'explorers_of_sky/1-120-southern-jungle', why: 'its own theme: calm, adventurous, playful' },
+    'mystery-jungle': { track: 'rescue_team_dx/1-79-friend-area-enclosed-island', why: 'playful, adventurous, mysterious: an island jungle' },
+    'thunderwave-cave': { track: 'blue_rescue_team/1-12-thunderwave-cave', why: 'its own theme: adventurous, playful' },
+    'hidden-highland': { track: 'rescue_team_dx/1-54-sky-tower-summit', why: 'calm, mysterious, tense, bittersweet: high above the clouds for Celesteela' },
+    'treeshroud-thicket': { track: 'explorers_of_sky/1-131-living-spirit', why: 'eerie, bittersweet, calm: a living, watchful thicket' },
+    'murky-cave': { track: 'explorers_of_sky/1-123-limestone-cavern', why: 'mysterious, eerie: a dripping cave for Guzzlord' },
+    'dark-hill': { track: 'explorers_of_sky/1-49-dark-hill', why: 'its own theme: playful, eerie, tense' },
+    'buried-relic-vault': { track: 'blue_rescue_team/1-58-buried-relic', why: "Rescue Team's Buried Relic, the vault under the relic" },
+    'murky-forest': { track: 'explorers_of_sky/1-109-murky-forest', why: 'its own theme: adventurous, mysterious' },
+    // The Sunless Span (74–85)
+    'chasm-cave': { track: 'explorers_of_sky/1-48-chasm-cave', why: 'its own theme: tense, dramatic, epic' },
+    'chasm-cave-depths': { track: 'explorers_of_sky/1-42-quicksand-pit', why: 'mysterious, eerie, tense: the bottom of the pit' },
+    'rock-maze': { track: 'explorers_of_sky/1-99-random-dungeon-theme-2', why: 'a mystery-dungeon theme for a maze: playful, adventurous, mysterious' },
+    'dark-hill-summit': { track: 'rescue_team_dx/1-33-mt-thunder-peak', why: "a summit: mysterious, eerie, tense, Blacephalon's" },
+    'northern-range-peak': { track: 'rescue_team_dx/1-48-mt-freeze-peak', why: 'a cold peak: adventurous, mysterious, tense, lonely' },
+    'mt-steel': { track: 'rescue_team_dx/1-26-mt-steel', why: "its own theme: playful, mysterious, dramatic, lonely, Meltan's mountain" },
+    'deep-boulder-quarry': { track: 'explorers_of_sky/1-121-boulder-quarry', why: 'its own theme: tense, dramatic' },
+    'howling-forest': { track: 'rescue_team_dx/1-44-frosty-forest', why: 'adventurous, mysterious, eerie, tense: a howling wood for Zacian' },
+    'howling-forest-depths': { track: 'rescue_team_dx/1-29-sinister-woods', why: 'eerie, tense, dramatic, sad, lonely: deeper in the howling wood' },
+    'barren-valley': { track: 'explorers_of_sky/1-127-barren-valley', why: 'its own theme: adventurous, bittersweet, calm' },
+    'mt-travail': { track: 'explorers_of_sky/1-93-mt-travail', why: 'its own theme: adventurous, tense' },
+    'mt-horn': { track: 'explorers_of_sky/1-32-mt-horn', why: 'its own theme: adventurous, dramatic, epic' },
+    // The Hollow Crown (86–96)
+    'mystery-jungle-depths': { track: 'rescue_team_dx/1-24-friend-area-swamp', why: 'a favorite: mysterious, dramatic, epic, the swampy heart of the jungle' },
+    'sealed-ruin': { track: 'explorers_of_sky/1-50-sealed-ruin', why: 'its own theme: playful, mysterious, hopeful' },
+    'southern-cavern-pit': { track: 'explorers_of_sky/1-116-spring-cave', why: "a favorite: adventurous, mysterious, tense, the cavern's deepest pit" },
+    'snow-path': { track: 'explorers_of_sky/1-87-blizzard-island-rescue-team-medley', why: 'a favorite: adventurous, tense, mysterious, playful, a blizzard road for Glastrier' },
+    'dusk-forest': { track: 'explorers_of_sky/1-52-dusk-forest', why: 'its own theme: playful, adventurous, mysterious' },
+    'apple-woods': { track: 'explorers_of_sky/1-29-apple-woods', why: 'its own theme: cheerful, playful, adventurous' },
+    'tiny-meadow': { track: 'rescue_team_dx/1-7-tiny-woods', why: "Tiny Woods' theme for its meadow: adventurous, playful, mysterious" },
+    'deep-dusk-forest': { track: 'explorers_of_sky/1-53-deep-dusk-forest', why: 'its own theme: mysterious, eerie, tense' },
+    'ice-maze': { track: 'explorers_of_sky/1-135-vast-ice-mountain-peak', why: 'adventurous, mysterious, tense: an icy maze for Chien-Pao' },
+    'desert-region': { track: 'blue_rescue_team/1-30-great-canyon', why: 'a favorite: hopeful, dramatic, bittersweet, a canyon across the desert' },
+    'golden-chamber': { track: 'rescue_team_dx/1-39-the-mountain-of-fire-1', why: "lava and fire ambience: tense, mysterious, Chi-Yu's burning hall" },
+    // The World's Edge (97–104)
+    'deep-limestone-cavern': { track: 'explorers_of_sky/1-124-deep-limestone-cavern', why: 'its own theme: mysterious, eerie' },
+    'future-temporal-tower': { track: 'explorers_of_sky/1-65-temporal-spire', why: "Temporal Tower's spire: mysterious, eerie, tense" },
+    'rock-path': { track: 'explorers_of_sky/1-35-upper-steam-cave', why: 'mysterious, eerie: fumes rising over the rocks' },
+    'side-path': { track: 'explorers_of_sky/1-31-cave-and-side-path', why: 'its own theme: adventurous, mysterious, hopeful' },
+    'forest-path': { track: 'explorers_of_sky/1-132-icicle-forest', why: 'eerie, mysterious: a poisoned forest road' },
+    'uproar-forest': { track: 'explorers_of_sky/2-1-a-grand-tale-of-time-and-darkness', why: 'adventurous, dramatic, epic, triumphant: the last great forest' },
+    'crystal-cave-depths': { track: 'explorers_of_sky/1-61-time-gear', why: 'mysterious, calm, tense, bittersweet: the deepest crystal, Terapagos' },
+    'silent-chasm': { track: 'rescue_team_dx/1-31-silent-chasm', why: 'its own theme: calm, mysterious, bittersweet, lonely, the last dungeon' },
+    // Not a registry dungeon: the dojo's bouts.
+    'marowak-dojo': { track: 'blue_rescue_team/1-24-makuhita-dojo', why: 'the canon dojo theme, for the bouts in town' },
 };
 
-/** Looping BGM for a dungeon's regular floors (1–5). */
+/** Looping BGM for a dungeon's regular floors: its `DUNGEON_BGM` row, else its first theme tag's. */
 export function bgmForDungeon(def: DungeonDef): string {
-    return DUNGEON_BGM_OVERRIDES[def.id] ?? THEME_BGM[def.themeTags[0]] ?? THEME_BGM.cave;
+    return DUNGEON_BGM[def.id]?.track ?? THEME_BGM[def.themeTags[0]] ?? THEME_BGM.cave;
 }
 
 /**

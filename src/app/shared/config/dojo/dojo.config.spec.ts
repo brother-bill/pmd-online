@@ -12,7 +12,7 @@ import {
 } from './dojo.config';
 import { DEFAULT_TRAP_TYPES } from '../../../features/dungeon/lib/dungeon-state';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
-import { DUNGEON_BGM_OVERRIDES } from '../music-registry';
+import { DUNGEON_BGM } from '../music-registry';
 
 describe('dojo config (Marowak Dojo)', () => {
     it('is a ladder: every bout but the first needs the belt below it', () => {
@@ -77,6 +77,6 @@ describe('dojo config (Marowak Dojo)', () => {
     });
 
     it('has its canon theme wired by that id', () => {
-        expect(DUNGEON_BGM_OVERRIDES[DOJO_ID]).toBe('blue_rescue_team/1-24-makuhita-dojo');
+        expect(DUNGEON_BGM[DOJO_ID]?.track).toBe('blue_rescue_team/1-24-makuhita-dojo');
     });
 });
