@@ -24,7 +24,11 @@ import { createWriteStream, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { argv, env, exit } from 'node:process';
+import { runScriptCommand } from './lib/package-manager.mjs';
 import { peaks, readProcesses, sampleTree } from './measure-suite-memory.mjs';
+
+/** `pnpm run test`, without needing `pnpm` on PATH (lib/package-manager.mjs). */
+const testRun = runScriptCommand('test');
 
 function option(name, fallback) {
     const at = argv.indexOf(`--${name}`);
@@ -53,7 +57,7 @@ const stopHogs = () => hogProcesses.forEach(hog => hog.kill('SIGKILL'));
 process.on('exit', stopHogs);
 
 const started = Date.now();
-const child = spawn('pnpm', ['run', 'test'], {
+const child = spawn(testRun.command, testRun.args, {
     env: {
         ...env,
         VITEST_MAX_WORKERS: String(workers),
