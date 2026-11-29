@@ -224,13 +224,11 @@ describe('A4-0a "Two seats", staged', () => {
         expect(run.facingAtLine.get(L.starly[0].key)?.get('Starly')).toBe('down');
     });
 
-    it('passes the map from Tyranitar to the Partner with a sparkle, puts a "…" over the Partner at the margin note, and one over Tyranitar for his wordless line', async () => {
+    it('has the hero hold up the map they carried down from the snow (a sparkle), puts a "…" over the Partner at the margin note, and one over Tyranitar for his wordless line', async () => {
         const run = await recordedRun(LIVE, twoSeats);
         const handover = L.map.at(-1)!.key;
-        expect(run.directorCalls.filter(call => call.kind === 'sparkle')).toEqual([
-            { kind: 'sparkle', species: 'Tyranitar', line: handover },
-            { kind: 'sparkle', species: 'Eevee', line: handover },
-        ]);
+        // The hero picked the map up at A3-7e and says "We've got it.": it never passes from Tyranitar.
+        expect(run.directorCalls.filter(call => call.kind === 'sparkle')).toEqual([{ kind: 'sparkle', species: 'Pikachu', line: handover }]);
         expect(run.directorCalls.filter(call => call.kind === 'emote')).toEqual([
             { kind: 'emote', species: 'Eevee', glyph: '…', line: 'story.act4.two-seats.10' },
             // R30: "…" with nothing to say, the spoon in his claw.
