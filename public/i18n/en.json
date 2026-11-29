@@ -17358,6 +17358,12 @@
             "copied": "Address copied.",
             "copyFailed": "Couldn't copy. The address is selected: copy it yourself.",
             "edition": "Join with Minecraft: Java Edition {{version}} and the server's modpack. Bedrock Edition can't join."
+        },
+        "pages": {
+            "modpack": "Get the modpack",
+            "wiki": "Server wiki",
+            "newTab": "(opens {{site}} in a new tab)",
+            "hint": "The modpack page has the download for each launcher and how to install it. The wiki has the server's guides."
         }
     },
     "discordLink": {

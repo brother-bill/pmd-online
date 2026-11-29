@@ -11120,6 +11120,12 @@
             "copied": "Dirección copiada.",
             "copyFailed": "No se pudo copiar. La dirección está seleccionada: cópiala tú.",
             "edition": "Entra con Minecraft: Java Edition {{version}} y el modpack del servidor. Bedrock Edition no puede entrar."
+        },
+        "pages": {
+            "modpack": "Consigue el modpack",
+            "wiki": "Wiki del servidor",
+            "newTab": "(abre {{site}} en una pestaña nueva)",
+            "hint": "La página del modpack tiene la descarga para cada launcher y cómo instalarlo. La wiki tiene las guías del servidor."
         }
     },
     "discordLink": {

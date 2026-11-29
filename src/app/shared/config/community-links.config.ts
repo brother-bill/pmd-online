@@ -16,6 +16,13 @@ import { InjectionToken } from '@angular/core';
  *   2026-10-16). `minecraftVersion` is what that server answered a server
  *   list ping with on the same day (1.21.1), and client-time's Play page
  *   says it is Java Edition only.
+ * - `minecraftModpackUrl` and `minecraftWikiUrl`: tahatime.com's Minecraft
+ *   pages, by client-time's `APP_PATHS` (`minecraftPlay`, `minecraftWiki`).
+ *   The modpack is Play's: every launcher tab there offers the pack's
+ *   download (the hub's starter pack, or a staff-approved release's files),
+ *   while the wiki is guides and Mods lists the mods one by one (owner,
+ *   2026-11-29: "so that users can get the server modpack easily"). Neither
+ *   is in api-time's GET /community-links, so these are the only values.
  * - `discordInvite`: client-time's `MINECRAFT_DISCORD_INVITE`, Bill's server
  *   (#1670). Its name is `server.name` in the discord-bot's
  *   `servers/home.yaml`, the server as code, so a rename there is a rename
@@ -29,6 +36,10 @@ export interface CommunityLinks {
     readonly minecraftHost: string;
     /** The Minecraft: Java Edition version to join with; empty says no version. */
     readonly minecraftVersion: string;
+    /** The page with the server's modpack download and how to install it, an https URL. */
+    readonly minecraftModpackUrl: string;
+    /** The Minecraft server's wiki, an https URL. */
+    readonly minecraftWikiUrl: string;
     /** A permanent invite, `https://discord.gg/<code>`. */
     readonly discordInvite: string;
     /** The Discord server's own name, which the link is labeled with. */
@@ -38,6 +49,8 @@ export interface CommunityLinks {
 export const COMMUNITY_LINKS_CONFIG: CommunityLinks = {
     minecraftHost: 'search-literary.gl.at.ply.gg:59497',
     minecraftVersion: '1.21.1',
+    minecraftModpackUrl: 'https://tahatime.com/minecraft/play',
+    minecraftWikiUrl: 'https://tahatime.com/minecraft/wiki',
     discordInvite: 'https://discord.gg/BqnuTmfHJH',
     discordServerName: "Bill's server",
 };
@@ -64,4 +77,16 @@ export function minecraftHostToShow(links: CommunityLinks): string | null {
 export function discordInviteToShow(links: CommunityLinks): string | null {
     const invite = links.discordInvite.trim();
     return DISCORD_INVITE.test(invite) && links.discordServerName.trim() !== '' ? invite : null;
+}
+
+/** A web page to link: an https URL with a host, never another scheme. Anything else shows nothing. */
+export function webPageToShow(value: string): string | null {
+    const trimmed = value.trim();
+    let url: URL;
+    try {
+        url = new URL(trimmed);
+    } catch {
+        return null;
+    }
+    return url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '' ? trimmed : null;
 }

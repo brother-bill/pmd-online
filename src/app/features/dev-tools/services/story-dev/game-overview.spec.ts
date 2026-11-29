@@ -56,7 +56,13 @@ describe('buildGameOverview', () => {
         const rivalPairs = beats.filter(b =>
             b.excludes?.some(id => beats.find(other => other.id === id)?.excludes?.includes(b.id)),
         ).length / 2;
-        expect(section(sections, 'chapters').count).toBe(BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs);
+        // A beat another scene records beside its own is no chapter of its
+        // own: the tutorial's tent records Persian's grant (`square.plot`).
+        const recordedBeside = new Set(Object.values(storyBeatEffects()).flatMap(effect => effect.beats ?? [])).size;
+        expect(recordedBeside).toBe(1);
+        expect(section(sections, 'chapters').count).toBe(
+            BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs - recordedBeside,
+        );
         expect(section(sections, 'dungeons').count).toBe(DUNGEON_REGISTRY.length);
         expect(section(sections, 'quests').count).toBe(STORY_QUESTS.length);
         expect(section(sections, 'maps').count).toBe(MAP_PREVIEW_ENTRIES.length);
