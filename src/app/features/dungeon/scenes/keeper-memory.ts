@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { CutsceneActor } from './floor-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
+import { setPokemonBaseTint } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
 
 /** A point on the held black's 320 by 180 stage (`BackdropPoint`). */
@@ -179,7 +180,7 @@ export class MemoryShades<H extends ShadeStage> {
             return;
         }
         actor.driver?.setIdle(figure.facing ?? 'down');
-        actor.sprite.setTint(SILHOUETTE_LOOK.ink).setTintMode(Phaser.TintModes.FILL);
+        setPokemonBaseTint(actor.sprite, SILHOUETTE_LOOK.ink, Phaser.TintModes.FILL);
         const scale = figure.scale ?? 1;
         const glow = figure.light ? this.light(held, figure.at, figure.light, scale) : null;
         const inMs = this.still ? 0 : SILHOUETTE_LOOK.fadeInMs;

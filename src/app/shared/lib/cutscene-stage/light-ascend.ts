@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { addCrispText } from '../canvas-text/canvas-text';
+import { setPokemonBaseTint } from '../pokemon-sprite/pmd-animation-driver';
 
 /**
  * A body going up into the sky as a small light (owner playtest 2026-11-29,
@@ -112,7 +113,7 @@ function shedTwinkle(scene: Phaser.Scene, x: number, y: number, depth: number, i
 function restBody(target: LightAscendTarget, scale: { x: number; y: number }): void {
     const { sprite } = target;
     if (!sprite.active) return;
-    sprite.clearTint();
+    setPokemonBaseTint(sprite, 0xffffff, Phaser.TintModes.MULTIPLY);
     sprite.setScale(scale.x, scale.y).setAlpha(0).setVisible(false);
     target.shadow?.setVisible(false);
 }
@@ -135,7 +136,7 @@ export async function ascendAsLight(scene: Phaser.Scene, target: LightAscendTarg
             return;
         }
         // 1. Gather: white, smaller, and the orb comes up in its place.
-        sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+        setPokemonBaseTint(sprite, 0xffffff, Phaser.TintModes.FILL);
         target.shadow?.setVisible(false);
         await Promise.all([
             tween(scene, { targets: sprite, scaleX: scale.x * 0.3, scaleY: scale.y * 0.3, alpha: 0, duration: LIGHT_ASCEND.gatherMs, ease: 'Sine.easeIn' }),

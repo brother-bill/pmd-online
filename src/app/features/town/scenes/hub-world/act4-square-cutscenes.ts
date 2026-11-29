@@ -8,6 +8,7 @@ import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
+import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -834,7 +835,9 @@ export async function playHoldIt(ctx: Act2SquareContext): Promise<void> {
         const still = ctx.reducedMotion();
         const shadowAt = mark('shadow');
         const lurker = await stage.spawn(ACT4_SQUARE_CAST.pecharunt.species, shadowAt, { facing: 'up-left', depth: 39 });
-        lurker?.sprite.setTint(HOLD_IT_SHADOW_INK).setTintMode(Phaser.TintModes.FILL).setAlpha(0);
+        // Through the base tint, so the square's lighting keeps it a shape (it re-tints actors every frame).
+        if (lurker) setPokemonBaseTint(lurker.sprite, HOLD_IT_SHADOW_INK, Phaser.TintModes.FILL);
+        lurker?.sprite.setAlpha(0);
         lurker?.shadow.setVisible(false);
         const fadeShadow = (alpha: number, ms: number): void => {
             if (!lurker) return;
@@ -1475,7 +1478,8 @@ async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void>
         const hero = { species: ctx.script.cast.hero.species, ...K.hero, scale: K.scale };
         cast = await PaintingCast.stand(ctx, kitchen, { hero }, { still, animations: returnKitchenAnimations(ctx.script) });
         // A shape, no face: the same ink as the crossing's remembered figures.
-        cast.actor('hero')?.sprite.setTint(SILHOUETTE_LOOK.ink).setTintMode(Phaser.TintModes.FILL);
+        const shape = cast.actor('hero')?.sprite;
+        if (shape) setPokemonBaseTint(shape, SILHOUETTE_LOOK.ink, Phaser.TintModes.FILL);
         const c = cast;
         await ctx.say(
             cueLines(say(L.across), {

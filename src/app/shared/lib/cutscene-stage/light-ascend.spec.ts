@@ -104,7 +104,7 @@ describe('ascendAsLight', () => {
         expect(s.twinkles.every(star => star.destroyed)).toBe(true);
         expect(s.timers[0].remove).toHaveBeenCalled();
         // The body: hidden, its tint and scale put back.
-        expect(sprite).toMatchObject({ visible: false, alpha: 0, tint: null, scaleX: 2, scaleY: 2 });
+        expect(sprite).toMatchObject({ visible: false, alpha: 0, tint: 0xffffff, scaleX: 2, scaleY: 2 });
         expect(shadow.visible).toBe(false);
     });
 
