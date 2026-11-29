@@ -1028,7 +1028,9 @@ test.describe('portrait phone, 390x844', () => {
         // last one; an offscreen row must never paint over the description.
         const options = page.getByRole('option');
         const optionCount = await options.count();
-        expect(optionCount).toBeGreaterThanOrEqual(4);
+        // Play, Player Wiki, Settings (owner 2026-11-28: the Account row went
+        // into Settings); Dev tools only behind the developer gate.
+        expect(optionCount).toBe(3);
         await options.first().focus();
         for (let index = 0; index < optionCount; index++) {
             const option = options.nth(index);
@@ -1312,6 +1314,12 @@ test.describe('small phone, 360x640, every station', () => {
         // Settings is the main menu's own: its hints, sliders and toggles.
         await page.getByRole('option', { name: /^settings$/i }).click();
         await expect(frame, 'settings').toBeVisible({ timeout: 15_000 });
+        // It opens on the account (owner 2026-11-28): the player card, then
+        // the one account button, which is where focus lands, as it did
+        // before the card moved here from the main menu's Account dialog.
+        await expect(page.getByTestId('settings-player-card')).toBeVisible();
+        await expect(page.getByTestId('settings-player-name')).not.toBeEmpty();
+        await expect(page.getByTestId('settings-account-action')).toBeFocused();
         faults.push(...(await phoneFloorFaultLines(page, 'settings')));
 
         expect(faults, 'under the phone floors (styles.scss "Phone floors")').toEqual([]);

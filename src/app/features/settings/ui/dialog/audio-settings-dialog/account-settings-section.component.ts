@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -8,6 +8,11 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
+import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import type { SpeciesPortraitOptions } from '../../../../../shared/lib/portraits/species-portrait';
+import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
+import type { LocalTeamCard } from '../../../services/local-team-card';
 
 /**
  * What the section says about this device's account.
@@ -31,27 +36,39 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
 
 /**
  * Settings → Account (owner, 2026-11-10), the dialog's FIRST section, so a
- * player can see at a glance whether this device is signed in. Before this,
- * the main menu's sign-in button was the only place that said so. Sessions
- * moving to cookies (#3928) will sign every player out once, and this is
- * where they will see it.
+ * player can see at a glance whether this device is signed in. Sessions
+ * moving to cookies (#3928) signed every player out once, and this is where
+ * they saw it.
  *
- * It reads `PmdAuthService` through its public signals and calls
- * `signOut()`, nothing else, so the port to the ngx-auth cookie session only
- * has to keep those names. Signing IN is the existing sign-in dialog,
- * stacked over Settings, which owns Google, Twitch and the save sync that
- * follows. The account line is that dialog's own (`authSignIn.signedInAs`):
- * the email, shown to its owner only, never a provider's display name.
+ * Since 2026-11-28 it is also the ONE account screen (owner: "consolidate the
+ * account and settings dialog … just remove the account option"): the main
+ * menu's Account row is gone, and its player card is here. The card is the
+ * portrait and the name other players see, over the state line:
+ *
+ * - signed in: the account's pseudonym with its number ("Watchful Barboach
+ *   #9836", `PlayerAliasService`, one fetch a session), its portrait, and
+ *   "Signed in as <email>" (`authSignIn.signedInAs`: the email, shown to its
+ *   owner only, never a provider's display name);
+ * - signed out: the save's team name and its leader's face
+ *   (`LOCAL_TEAM_CARD`), or "Guest" on a device with no save yet. A guest
+ *   has no number: the pseudonym is derived on the server from the account
+ *   id, so the card says that signing in gives one.
+ *
+ * Signing IN is the shared sign-in dialog, stacked over Settings: it owns
+ * Google, Twitch (when the server offers it) and the save sync narrated
+ * after an interactive sign-in. Sign out, and its Try again when api-time
+ * could not be reached, are here.
  *
  * One button, whose words and action follow the state. Focus therefore stays
  * on it across a sign-out, or a sign-in finished in the stacked dialog, and
  * the line it is described by is a polite live region, so the change is
- * spoken. Being first in the dialog, it is also where the dialog's initial
- * focus lands, so Sign out asks first: an A or Enter carried in from the
- * menu that opened Settings must not sign anybody out. A sign-out api-time
- * never confirmed turns it into Try again, which does not ask again (the
- * player already said yes); while one is in flight it is `aria-disabled`,
- * never `disabled`, so it keeps focus.
+ * spoken. The card itself holds nothing focusable, so the button is still the
+ * first focusable element in the dialog and where its initial focus lands,
+ * and Sign out asks first: an A or Enter carried in from the menu that
+ * opened Settings must not sign anybody out. A sign-out api-time never
+ * confirmed turns it into Try again, which does not ask again (the player
+ * already said yes); while one is in flight it is `aria-disabled`, never
+ * `disabled`, so it keeps focus.
  *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
@@ -67,15 +84,32 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
             <app-online-unavailable class="account-row" data-state="unavailable" />
             } @else {
             <div class="account-row">
-                <p
-                    id="account-section-state"
-                    class="account-state"
-                    role="status"
-                    aria-live="polite"
-                    aria-atomic="true"
-                    [attr.data-state]="state()">
-                    {{ statusText() }}
-                </p>
+                <!-- The player card. Its picture is decorative (the name
+                     beside it says who it is), and nothing in it takes focus. -->
+                <div class="player-card" data-testid="settings-player-card">
+                    <span class="card-portrait" aria-hidden="true">
+                        @if (portraitUrl(); as url) {
+                        <img [src]="url" alt="" />
+                        }
+                    </span>
+                    <div class="card-text">
+                        @if (cardName(); as name) {
+                        <p class="card-name" data-testid="settings-player-name">{{ name }}</p>
+                        }
+                        <p
+                            id="account-section-state"
+                            class="account-state"
+                            role="status"
+                            aria-live="polite"
+                            aria-atomic="true"
+                            [attr.data-state]="state()">
+                            {{ statusText() }}
+                        </p>
+                        @if (state() === 'signed-out') {
+                        <p class="card-hint" data-testid="settings-player-guest-hint">{{ t('story.settings.account.guestNumber') }}</p>
+                        }
+                    </div>
+                </div>
                 <button
                     type="button"
                     libGameBtn
@@ -103,8 +137,12 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
+            /* The card and its button share a row, and the button wraps
+               under the card when the pane is too narrow for both (a phone
+               held upright). */
             .account-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
                 gap: calc(10px * var(--ui-chrome, 1));
@@ -113,11 +151,54 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                 line-height: 1.5;
             }
 
-            .account-state {
+            .player-card {
+                flex: 1 1 16em;
+                min-width: 0;
+                display: flex;
+                align-items: center;
+                gap: calc(10px * var(--ui-chrome, 1));
+            }
+
+            /* A fixed frame, so the text does not move when the portrait
+               arrives (or never does). */
+            .card-portrait {
+                flex: none;
+                width: 48px;
+                height: 48px;
+                border-radius: 4px;
+                background: var(--pmd-panel-top);
+                border: 1px solid var(--pmd-panel-frame);
+                overflow: hidden;
+            }
+
+            .card-portrait img {
+                display: block;
+                width: 100%;
+                height: 100%;
+                image-rendering: pixelated;
+            }
+
+            .card-text {
                 flex: 1;
                 min-width: 0;
+            }
+
+            .card-text p {
                 margin: 0;
                 overflow-wrap: anywhere;
+            }
+
+            /* The name other players read is the headline; the account line
+               under it is the footnote. */
+            .card-name {
+                font-weight: bold;
+                font-size: calc(15px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold);
+            }
+
+            .card-hint {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                opacity: 0.8;
             }
 
             .account-action {
@@ -133,8 +214,72 @@ export class AccountSettingsSectionComponent {
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly aliases = inject(PlayerAliasService);
+    private readonly localTeam = inject(LOCAL_TEAM_CARD);
+    private readonly portraits = inject(PortraitLoaderService);
 
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
+
+    /** The save's team and leader, read while signed out; null with no save. */
+    private readonly guestCard = signal<LocalTeamCard | null>(null);
+    /** Bumped on every guest read, so a slow read never lands over a newer one. */
+    private guestRead = 0;
+
+    /** The face the card shows: the pseudonym's signed in, the leader's signed out. */
+    private readonly face = computed<{ species: string; look: SpeciesPortraitOptions } | null>(() => {
+        if (this.auth.isSignedIn()) {
+            const me = this.aliases.alias();
+            return me ? { species: me.avatar, look: {} } : null;
+        }
+        const card = this.guestCard();
+        return card?.leaderSpecies ? { species: card.leaderSpecies, look: card.leaderLook } : null;
+    }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+    /** The face's portrait; null while loading, and when the art is missing. */
+    protected readonly portraitUrl = signal<string | null>(null);
+    /** Bumped on every portrait load, for the same reason as `guestRead`. */
+    private portraitLoad = 0;
+
+    constructor() {
+        if (!this.online) return;
+        // Signed in: the pseudonym, one fetch a session (the service keeps it).
+        effect(() => {
+            if (!this.auth.isSignedIn()) return;
+            void this.aliases.load().catch(() => null);
+        });
+        // Signed out: the save's team, read each time the state turns to it
+        // (opening Settings, or a sign-out finished here).
+        effect(() => {
+            if (this.auth.isSignedIn()) return;
+            const read = ++this.guestRead;
+            void this.localTeam
+                .read()
+                .catch(() => null)
+                .then(card => {
+                    if (read === this.guestRead) this.guestCard.set(card);
+                });
+        });
+        effect(() => {
+            const face = this.face();
+            const load = ++this.portraitLoad;
+            this.portraitUrl.set(null);
+            if (!face) return;
+            // Best-effort: no portrait, and the name still reads.
+            void loadSpeciesPortraitUrl(this.portraits, face.species, face.look)
+                .catch(() => null)
+                .then(url => {
+                    if (load === this.portraitLoad) this.portraitUrl.set(url);
+                });
+        });
+    }
+
+    /**
+     * The name on the card: the pseudonym with its number signed in (nothing
+     * until it has been fetched), the save's team name signed out, and
+     * "Guest" on a device with no save yet.
+     */
+    protected cardName(): string | null {
+        if (this.auth.isSignedIn()) return this.aliases.alias()?.name ?? null;
+        return this.guestCard()?.teamName || this.t('story.settings.account.guest');
+    }
 
     readonly state = computed<AccountSectionState>(() => {
         if (!this.auth.isSignedIn()) return 'signed-out';
