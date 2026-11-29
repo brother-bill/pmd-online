@@ -115,6 +115,8 @@ import { Home3dOverlayService } from '../../features/home/services/home-3d-overl
 import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../../features/home/services/home-renderer-preference.service';
 import { Camp3dWalkService } from '../../features/home/services/camp-3d-walk.service';
+import { View3dHandoverService } from '../../features/home/services/view-3d-handover.service';
+import { SceneLoadingService } from '../../core/services/scene/scene-loading.service';
 import { CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
 import { FISHING_JUNK } from '../../shared/config/fishing/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../features/colosseum/config/colosseum-3d.config';
@@ -388,6 +390,8 @@ export class TestApiService implements TestApiHookSink {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly view3dHandover = inject(View3dHandoverService);
+    private readonly sceneLoading = inject(SceneLoadingService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly worldMap = inject(WorldMapService);
@@ -2249,6 +2253,46 @@ export class TestApiService implements TestApiHookSink {
                 enable: (on = true) => this.home3dOverlay.setForced(on),
                 close: () => this.home3dOverlay.close(),
                 isOpen: () => this.home3dOverlay.isOpen(),
+            },
+            /**
+             * Which layer is on screen over the game, read each animation
+             * frame by a spec sampling a view swap (decorate-entry's 3D
+             * journey): `hold`, a Decorate swap's held 3D picture
+             * (`View3dHandoverService`); `curtain`, the loading curtain black
+             * over everything (`coverOpaque`); `black`, Phaser's canvas shown
+             * with its camera faded all the way out (a door's fade, held);
+             * `2d`, Phaser's canvas shown with a picture on it; `3d`, a 3D
+             * view up with Phaser's canvas hidden; `none`, neither. A state probe, never a screenshot: the canvas's own
+             * visibility is what the park sets (`hideCanvasUntilFreshFrame`).
+             */
+            view3dLayers: () => {
+                const canvas = (this.scenes.getCurrentScene()?.game as { canvas?: HTMLCanvasElement } | undefined)?.canvas;
+                const phaserVisible = !!canvas && canvas.style.visibility !== 'hidden';
+                const hold = this.view3dHandover.hold();
+                const curtain = this.sceneLoading.coverOpaque();
+                const surfaces = {
+                    walk: this.home3dWalk.isOpen(),
+                    camp: this.camp3dWalk.isOpen(),
+                    editor: this.home3dOverlay.isOpen(),
+                };
+                const threeUp = surfaces.walk || surfaces.camp || surfaces.editor;
+                const shade = cameraShade(this.scenes.getCurrentScene()?.cameras?.main)?.alpha ?? 0;
+                const layer = hold?.phase === 'holding' ? 'hold'
+                    : curtain ? 'curtain'
+                        : phaserVisible ? (shade >= 0.99 ? 'black' : '2d')
+                            : threeUp ? '3d' : 'none';
+                return {
+                    layer,
+                    phaserVisible,
+                    hold: hold?.phase ?? null,
+                    holdFrame: !!hold?.frame,
+                    holdIndicator: !!hold?.indicator,
+                    curtain,
+                    curtainUp: !!this.sceneLoading.curtain(),
+                    shade,
+                    ...surfaces,
+                    renderer: { room: this.home3dWalk.renderer(), camp: this.campRenderer.renderer() },
+                };
             },
             /**
              * Phaser's loop, as a 3D view parks it: `running` is false while
