@@ -67,7 +67,7 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
     });
 
     it('says the doc\'s lines for Team Alakazam (doc 68 §2.2, A2-0b)', () => {
-        expect(lookup('story.act2.alakazam.11')).toBe('Go and see. Report back. Use full sentences.');
+        expect(lookup('story.act2.alakazam.11')).toBe('Go, then. See for me.\nReport back when you are done.\nUse full sentences.');
         expect(ACT2_SQUARE_LINES.teamAlakazam.arrive[0].who).toBe('alakazam');
     });
 

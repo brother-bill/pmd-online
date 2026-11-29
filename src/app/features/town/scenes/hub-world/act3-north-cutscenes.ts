@@ -640,13 +640,17 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         const creep = drain ? (still ? drain.fade(D.creep, D.creepMs) : drain.rise(D.creep, D.creepMs)) : Promise.resolve();
         await ctx.say(say(L.open));
         await creep;
-        await ctx.say(say(L.hold.slice(0, 5)));
+        // The turns are found by key, not by position: a speech split into one
+        // box per haiku (#5072 R33) adds lines before them.
+        const spoons = L.hold.findIndex(line => line.key === 'story.act3.map.6');
+        const handOver = L.hold.findIndex(line => line.key === 'story.act3.map.8');
+        await ctx.say(say(L.hold.slice(0, spoons)));
         // "(opening his eyes; to Tyranitar) The spoons…": to Tyranitar, and Tyranitar's "Boss."
         alakazam?.face('right');
-        await ctx.say(say(L.hold.slice(5, 7)));
+        await ctx.say(say(L.hold.slice(spoons, handOver)));
         // "(rolling the map; holding it out to the hero)": toward the camera, where the team stands.
         alakazam?.face('down');
-        await ctx.say(say(L.hold.slice(7)));
+        await ctx.say(say(L.hold.slice(handOver)));
         await ctx.say(say(L.silenced));
         // Silenced: he stops where he is, and the gray takes the rest of him with no box up.
         if (drain && alakazam) {
