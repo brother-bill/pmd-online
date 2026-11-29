@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 /** Where the real save waits while the dev slot is in use. */
 export const STORY_DEV_BACKUP_KEY = 'pmd.storyDev.realSave.v1';
@@ -7,10 +7,19 @@ export const STORY_DEV_POINT_KEY = 'pmd.storyDev.point.v1';
 /** The story quest the dev slot was last put at (Start now / Set progress here), when it was a quest. */
 export const STORY_DEV_QUEST_KEY = 'pmd.storyDev.quest.v1';
 
-/** What the backup holds: the cloud-shaped blob and when it was taken. */
+/**
+ * Who parked the real save: the story browser's dev slot, or a Team Log
+ * scene ledger replay (`SceneLedgerStageService`), which stages its scene on
+ * the same kind of throwaway save and puts the real one back when it ends.
+ */
+export type ParkedSaveKind = 'dev' | 'replay';
+
+/** What the backup holds: the cloud-shaped blob, when it was taken and by whom. */
 export interface StoryDevBackup {
     takenAt: string;
     blob: unknown;
+    /** Absent on a backup from before replays parked saves: the dev slot's. */
+    kind?: ParkedSaveKind;
 }
 
 function storage(): Storage | null {
@@ -18,6 +27,15 @@ function storage(): Storage | null {
         return typeof localStorage === 'undefined' ? null : localStorage;
     } catch {
         return null;
+    }
+}
+
+function readKind(raw: string | null): ParkedSaveKind | null {
+    if (raw === null) return null;
+    try {
+        return (JSON.parse(raw) as Partial<StoryDevBackup> | null)?.kind === 'replay' ? 'replay' : 'dev';
+    } catch {
+        return 'dev';
     }
 }
 
@@ -55,17 +73,34 @@ function readBackupRaw(): string | null {
  *
  * While `applying()` (a jump writing the save), the story director hands
  * out no beat, so a write on a live square cannot start a scene mid-jump.
+ *
+ * ## A replay parks the same way
+ *
+ * A Team Log scene ledger replay (`SceneLedgerStageService`) parks the real
+ * save here too, as `kind: 'replay'`, so every hold above covers it without a
+ * second list of them. `devSlot()` is the story browser's own slot (its
+ * banner, its preview of unreleased acts) and `replaying()` the replay's. A
+ * replay's backup found at boot is put back at once
+ * (`SceneLedgerStageService.start`): a player never chose to stay on it.
  */
 @Injectable({ providedIn: 'root' })
 export class StoryDevStateService {
-    private readonly _active = signal(readBackupRaw() !== null);
+    private readonly _kind = signal<ParkedSaveKind | null>(readKind(readBackupRaw()));
+    private readonly _active = computed(() => this._kind() !== null);
     private readonly _applying = signal(false);
     private readonly _point = signal<number | null>(this.readPoint());
     private readonly _quest = signal<string | null>(this.readQuest());
     private readonly afterSlot: (() => void)[] = [];
+    private swaps = 0;
 
-    /** The dev slot is in use: the real save is parked in the backup. */
-    readonly active = this._active.asReadonly();
+    /** The real save is parked in the backup (the dev slot or a replay): every hold applies. */
+    readonly active = this._active;
+    /** Who parked it, or null. */
+    readonly kind = this._kind.asReadonly();
+    /** The story browser's dev slot is up (not a replay). */
+    readonly devSlot = computed(() => this._kind() === 'dev');
+    /** A scene ledger replay is up: the real save is parked for it. */
+    readonly replaying = computed(() => this._kind() === 'replay');
     /** A jump is writing the save right now. */
     readonly applying = this._applying.asReadonly();
     /** The story point index the slot was last put at, or null. */
@@ -80,7 +115,7 @@ export class StoryDevStateService {
         try {
             const parsed = JSON.parse(raw) as Partial<StoryDevBackup>;
             if (typeof parsed !== 'object' || parsed === null || !('blob' in parsed)) return null;
-            return { takenAt: String(parsed.takenAt ?? ''), blob: parsed.blob };
+            return { takenAt: String(parsed.takenAt ?? ''), blob: parsed.blob, kind: parsed.kind === 'replay' ? 'replay' : 'dev' };
         } catch {
             return null;
         }
@@ -91,10 +126,10 @@ export class StoryDevStateService {
      * byte-identical: a quota error or a private window must refuse the slot,
      * never enter it without a way back.
      */
-    writeBackup(blob: unknown, now = new Date()): boolean {
+    writeBackup(blob: unknown, now = new Date(), kind: ParkedSaveKind = 'dev'): boolean {
         const store = storage();
         if (!store) return false;
-        const raw = JSON.stringify({ takenAt: now.toISOString(), blob } satisfies StoryDevBackup);
+        const raw = JSON.stringify({ takenAt: now.toISOString(), blob, kind } satisfies StoryDevBackup);
         try {
             store.setItem(STORY_DEV_BACKUP_KEY, raw);
             if (store.getItem(STORY_DEV_BACKUP_KEY) !== raw) {
@@ -109,8 +144,20 @@ export class StoryDevStateService {
             }
             return false;
         }
-        this._active.set(true);
+        this._kind.set(kind);
+        this.swaps++;
         return true;
+    }
+
+    /**
+     * How many times the save in use has been swapped (a backup taken or
+     * dropped) since boot. A chain of writes that began on one save checks it
+     * before each write (`StoryDirectorService.played`), so the tail of a
+     * scene played on a replay's throwaway save never lands on the real save
+     * put back under it.
+     */
+    saveSwaps(): number {
+        return this.swaps;
     }
 
     /** Drop the backup (after it was restored) and run whatever waited for the slot to close. */
@@ -122,7 +169,8 @@ export class StoryDevStateService {
         } catch {
             /* best effort: an unremovable key keeps the slot (and the held push) up */
         }
-        this._active.set(readBackupRaw() !== null);
+        this._kind.set(readKind(readBackupRaw()));
+        this.swaps++;
         this._point.set(null);
         this._quest.set(null);
         if (this._active()) return;

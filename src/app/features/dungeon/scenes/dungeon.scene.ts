@@ -427,6 +427,7 @@ import type {
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
+import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
@@ -603,6 +604,8 @@ export class DungeonScene extends BaseScene {
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
+    /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
+    private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
@@ -5916,9 +5919,16 @@ export class DungeonScene extends BaseScene {
      * `nextFloor` (N), `bossFloor` (G), `generator` (ESC), `spriteViewer`
      * (V) and `defeatAll` (no hotkey). Behind the developer gate; resolves
      * to why it did nothing, or null when it acted.
+     *
+     * `defeatAll` alone also acts on a Team Log scene ledger replay
+     * (`StoryDevStateService.replaying`): a boss scene replays "on its arena
+     * without a fight", so the replay presses it on the leader's first turn
+     * and the real outro plays. The run is on a throwaway save the replay
+     * puts back whole, so the win and its clear never reach the player's.
      */
     devAction(action: DungeonDevAction): DungeonDevRefusal | null {
-        if (!this.debugTools.canUseDevTools()) return 'gate';
+        const replayWin = action === 'defeatAll' && this.parkedSave.replaying();
+        if (!replayWin && !this.debugTools.canUseDevTools()) return 'gate';
         switch (action) {
             case 'nextFloor':
             case 'bossFloor': {

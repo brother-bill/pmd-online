@@ -245,6 +245,22 @@ describe('StoryDirectorService (doc 35 §2)', () => {
         expect(MAX_BEAT_DEFERRALS).toBeGreaterThan(1);
     });
 
+    it('a beat whose save is swapped under it (a scene ledger replay put back) writes nothing more', async () => {
+        const { director, read } = configure({ rankPoints: 0, storyFlags: {} });
+        const due = (await director.moment(BEACH)).due!;
+        const parked = TestBed.inject(StoryDevStateService);
+        const before = JSON.stringify(read());
+        // The replay's backup is taken and dropped between the scene's start
+        // and its bookkeeping: the chain must not land on the save now in use.
+        const playing = director.played(due, () => {
+            parked.writeBackup({}, new Date(), 'replay');
+            parked.clearBackup();
+            return true;
+        });
+        await playing;
+        expect(JSON.stringify(read())).toBe(before);
+    });
+
     it('playing a beat marks it and never re-offers it', async () => {
         const { director, read, unlockRows } = configure({ rankPoints: 0, storyFlags: {} });
         const first = await director.moment(BEACH);
@@ -602,7 +618,7 @@ describe('Act 2 Movements 0 to 2 on the dev story path (doc 68 §2.2 to §2.4, �
         registerStoryCampaign({ ...ACT2_CAMPAIGN, released });
         const clock = { today: '2026-11-03', trusted: true };
         TestBed.overrideProvider(GAME_CLOCK, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => new Date() } });
-        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => active, applying: () => false } });
+        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => active, devSlot: () => active, applying: () => false, saveSwaps: () => 0 } });
         const ctx = configure({
             rankPoints: 0,
             storyFlags: {},
@@ -688,7 +704,7 @@ describe('Act 2 whole, on the dev story slot with the offline clock (doc 68 §2,
         registerStoryCampaign({ ...ACT2_CAMPAIGN, released: false });
         const clock = { today: '2026-11-03', trusted: false };
         TestBed.overrideProvider(GAME_CLOCK, { useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => new Date() } });
-        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });
+        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, devSlot: () => true, applying: () => false, saveSwaps: () => 0 } });
         return { ...configure({ rankPoints: 0, storyFlags: {}, story }), clock };
     }
 
@@ -826,7 +842,7 @@ describe('Act 3 whole, offline, with the next-dusk wait (doc 70 §3 to §10.1, �
         TestBed.overrideProvider(GAME_CLOCK, {
             useValue: { gameDay: () => clock.today, trusted: () => clock.trusted, now: () => clock.now },
         });
-        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });
+        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, devSlot: () => true, applying: () => false, saveSwaps: () => 0 } });
         const story = {
             beats: Object.fromEntries(['act2.complete', 'act2.epilogue.kecleon-dinner', ...played].map(id => [`spine.${id}`, true])),
             choices: {},
@@ -1012,7 +1028,7 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         TestBed.overrideProvider(GAME_CLOCK, {
             useValue: { gameDay: () => clock.today, trusted: () => false, now: () => clock.now },
         });
-        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, applying: () => false } });
+        TestBed.overrideProvider(StoryDevStateService, { useValue: { active: () => true, devSlot: () => true, applying: () => false, saveSwaps: () => 0 } });
         const story = {
             beats: Object.fromEntries(['act3.complete', ...played].map(id => [`spine.${id}`, true])),
             choices: {},

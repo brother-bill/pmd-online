@@ -220,7 +220,8 @@ export class StoryDevService {
     readonly outcome = this._outcome.asReadonly();
     readonly arrival = this._arrival.asReadonly();
     readonly lastChange = this._lastChange.asReadonly();
-    readonly active = this.state.active;
+    /** The dev slot is up (a scene ledger replay's parked save is not the slot). */
+    readonly active = this.state.devSlot;
     readonly point = this.state.point;
     readonly quest = this.state.quest;
 
@@ -250,7 +251,7 @@ export class StoryDevService {
     /** Why no jump can start right now (the panel says it beside the action), or null. */
     blocker(): StoryDevRefusal | null {
         if (!this.available()) return 'gate';
-        if (this._busy()) return 'busy';
+        if (this._busy() || this.state.replaying()) return 'busy';
         if (this.mapPreview.active()) return 'preview';
         if (!this.currentScene()) return 'no-scene';
         return null;
@@ -319,6 +320,7 @@ export class StoryDevService {
      */
     async enterSlot(): Promise<StoryDevRefusal | null> {
         if (!this.available()) return 'gate';
+        if (this.state.replaying()) return 'busy';
         if (this.state.active()) return null;
         if (this.mapPreview.active()) return 'preview';
         const blob = await this.sync.buildSaveBlob();

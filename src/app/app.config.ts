@@ -36,6 +36,7 @@ import { provideMissionPlanAnswers } from './features/multiplayer/services/missi
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
 import { provideHandbook } from './features/wiki/services/journal/journal.service';
 import { provideSceneLedgerScripts } from './features/town/services/scene-ledger-scripts';
+import { provideSceneLedgerStage } from './features/town/services/story-stage/scene-ledger-stage.service';
 import { provideStorageDialog } from './features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { provideTableDialog } from './features/town/ui/dialog/table-dialog/table-dialog.component';
 import { provideCraftingDialog } from './features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
@@ -132,6 +133,7 @@ export const appConfig: ApplicationConfig = {
         provideHandbook(),
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
+        provideSceneLedgerStage(),
         // The dialogs another feature opens by key (`core/dialogs/`).
         provideStorageDialog(),
         provideTableDialog(),

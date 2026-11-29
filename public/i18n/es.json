@@ -8804,7 +8804,7 @@
         "ledger": {
             "title": "Registro de escenas",
             "open": "Escenas",
-            "hint": "Cada escena que el equipo ha visto, para volver a leerla. Leerla otra vez no cambia nada.",
+            "hint": "Todas las escenas de la historia, por acto. Una que el equipo ya vio se repite donde ocurrió, y nada de lo que hace se guarda.",
             "empty": "Aún no hay escenas. Cada escena que vea el equipo se guarda aquí.",
             "choice": {
                 "chosen": "Tu respuesta: [item]{{option}}[/item] (también se ofrecía: {{others}})",
@@ -8917,6 +8917,23 @@
                 "epilogue-post": "El correo",
                 "epilogue-evensong": "Canto de vísperas",
                 "epilogue-well": "El pozo"
+            },
+            "act": "Acto {{n}}",
+            "count": "{{seen}} de {{total}} vistas",
+            "jump": "Ir a un acto",
+            "jump-to": "Ir a {{act}}",
+            "locked": "Aún no vista",
+            "chapter-locked": "Un capítulo aún no alcanzado",
+            "replay": {
+                "staging": "Preparando la escena {{title}}…",
+                "playing": "Repitiendo: {{title}}. Nada de esto se guarda.",
+                "returning": "Volviendo a donde estabas…",
+                "leave": "Salir de la repetición",
+                "done": "De vuelta donde estabas. Nada de la repetición se guardó.",
+                "backup": "No se pudo preparar la escena: este navegador no podía guardar tu partida a salvo mientras se repetía (almacenamiento lleno o bloqueado). Nada cambió.",
+                "failed": "No se pudo preparar la escena esta vez. Tu partida está como estaba.",
+                "lines-company": "Con otros jugadores cerca, una escena se repite solo con sus diálogos.",
+                "lines-dungeon": "En un piso de mazmorra, una escena se repite solo con sus diálogos."
             }
         },
         "speaker": {
