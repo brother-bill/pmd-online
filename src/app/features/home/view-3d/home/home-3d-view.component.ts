@@ -23,7 +23,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
-import { View3dHandoverService, canvasClientRect } from '../../services/view-3d-handover.service';
+import { View3dHandoverService, canvasClientRect, nextFrameDrawn } from '../../services/view-3d-handover.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dWalkService } from '../../services/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
@@ -1323,14 +1323,9 @@ export class Home3dViewComponent {
      * surface: walk mode's host, or the docked editor's.
      */
     private async reportFirstFrame(mounted: Home3dScene): Promise<void> {
-        await mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
-        const from = mounted.frameCount();
-        const started = performance.now();
-        while (mounted.frameCount() <= from && performance.now() - started < HOME_3D_WALK.firstFrameSettleMs) {
-            if (this.destroyed || this.scene !== mounted) return;
-            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-        }
-        if (this.destroyed || this.scene !== mounted) return;
+        const live = (): boolean => !this.destroyed && this.scene === mounted;
+        const ready = mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
+        if (!(await nextFrameDrawn(ready, () => mounted.frameCount(), live, HOME_3D_WALK.firstFrameSettleMs))) return;
         if (this.walk()) this.walkHost.reportDrawn();
         else this.overlay.reportDrawn();
     }
@@ -1400,4 +1395,3 @@ export function home3dYardDistance(
     }
     return far;
 }
-

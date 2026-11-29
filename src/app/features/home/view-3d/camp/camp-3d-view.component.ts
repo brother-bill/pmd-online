@@ -102,7 +102,7 @@ import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
-import { View3dHandoverService, canvasClientRect } from '../../services/view-3d-handover.service';
+import { View3dHandoverService, canvasClientRect, nextFrameDrawn, withinMs } from '../../services/view-3d-handover.service';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -951,9 +951,13 @@ export class Camp3dViewComponent implements OnInit {
             // scene follows the cursor at the editor's distance from here.
             scene.setCursor(this.cursorState());
             scene.setHighlight(this.highlighted());
-            // Its first frame worth showing, on walk mode's terms, for a
-            // Decorate swap's held picture (`View3dHandoverService`).
-            void this.reportEditorDrawn(scene);
+            // Its first frame worth showing, on walk mode's terms (the house
+            // and the yard's models in, the yard within the limit, and one
+            // more frame drawn), for a Decorate swap's held picture or the
+            // arrival's curtain (`View3dHandoverService`).
+            const ready = Promise.all([withinMs(scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs), scene.houseSettled()]);
+            void nextFrameDrawn(ready, () => scene.frameCount(), () => !this.destroyed && this.scene === scene)
+                .then(drawn => drawn && this.overlay.reportDrawn());
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // house and the yard have their models, never on their 2D-art stand-ins.
@@ -1251,30 +1255,6 @@ export class Camp3dViewComponent implements OnInit {
 
     private releasePhaser(): void {
         this.park.wake();
-    }
-
-    /**
-     * The docked editor's camp has drawn a frame worth showing: its house
-     * and its yard's models in (the yard within `firstFrameSettleMs`, as walk
-     * mode holds its first frame), and one more frame drawn with them. Told
-     * to the editor's surface (`FullViewHost.reportDrawn`), whose held
-     * picture or arrival curtain lifts onto it.
-     */
-    private async reportEditorDrawn(scene: Camp3dScene): Promise<void> {
-        const settled = new Promise<void>(resolve => {
-            const timer = setTimeout(resolve, HOME_3D_WALK.firstFrameSettleMs);
-            void scene.propsSettled().then(() => {
-                clearTimeout(timer);
-                resolve();
-            });
-        });
-        await Promise.all([settled, scene.houseSettled()]);
-        const from = scene.frameCount();
-        while (scene.frameCount() <= from) {
-            if (this.destroyed || this.scene !== scene) return;
-            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-        }
-        if (!this.destroyed && this.scene === scene) this.overlay.reportDrawn();
     }
 
     private fit(canvas: HTMLCanvasElement): void {

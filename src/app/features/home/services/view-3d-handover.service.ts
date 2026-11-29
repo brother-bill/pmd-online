@@ -277,8 +277,27 @@ export function canvasClientRect(canvas: HTMLCanvasElement): View3dHoldRect | nu
 /** Frames the swap's effects take to close one surface and open the next. */
 export const HANDOVER_SETTLE_FRAMES = 2;
 
+/**
+ * A 3D view's first frame worth showing: once `ready` has settled, one more
+ * frame drawn (`frameCount` moved on), or `maxMs` gone without one. Resolves
+ * true then, and false as soon as `live` says the view went first. The room's
+ * view and the camp's call it before `FullViewHost.reportDrawn`, which the
+ * door's curtain and a Decorate swap's held picture wait for. It lives here,
+ * in the main chunk, rather than in either view's lazy chunk.
+ */
+export async function nextFrameDrawn(ready: Promise<unknown>, frameCount: () => number, live: () => boolean, maxMs = Infinity): Promise<boolean> {
+    await ready.then(() => undefined, () => undefined);
+    const from = frameCount();
+    const started = performance.now();
+    while (frameCount() <= from && performance.now() - started < maxMs) {
+        if (!live()) return false;
+        await afterFrames(1);
+    }
+    return live();
+}
+
 /** True when `promise` settled within `ms`, false when the time ran out first. */
-function withinMs(promise: Promise<unknown>, ms: number): Promise<boolean> {
+export function withinMs(promise: Promise<unknown>, ms: number): Promise<boolean> {
     return new Promise(resolve => {
         const timer = setTimeout(() => resolve(false), Math.max(0, ms));
         void promise.then(() => undefined, () => undefined).then(() => {
