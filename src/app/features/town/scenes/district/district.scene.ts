@@ -789,6 +789,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected outdoorLightingReady(): Promise<void> {
         return this.districtLighting?.ready() ?? Promise.resolve();
     }
+    /** When this visit's fade-in began (`performance.now()`), or null before it has. */
+    revealStartedAt(): number | null {
+        return this.revealAt ?? null;
+    }
+    private revealAt: number | null = null;
     /**
      * The lit surfaces as drawn now, each day draw with its night twin
      * (`__pmdTestApi.timeOfDayLayer`, `shell/test-api/time-of-day-observation.ts`).
@@ -809,6 +814,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.districtLighting = undefined;
         let lighting: DistrictLighting | undefined;
         let revealed = false;
+        this.revealAt = null;
         markDistrictStage(this.scene.key, 'create');
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
@@ -1048,6 +1054,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
             await this.outdoorLightingReady();
             if (!alive()) return;
+            this.revealAt = performance.now();
             this.cameras.main.setAlpha(1);
             this.cameras.main.fadeIn(400, 0, 0, 0);
             revealed = true;
