@@ -166,6 +166,7 @@ import {
     removeScreenPixelGrid,
     type PixelGridCamera,
 } from '../../shared/lib/rendering/camera-pixel-grid';
+import { traceFollowFrame, type FollowTraceFrame, type TracedCamera } from '../../shared/lib/rendering/follow-handback';
 import {
     projectToScreenPx,
     signFlips,
@@ -793,6 +794,31 @@ export class TestApiService implements TestApiHookSink {
         if (scene?.scene?.key !== Scenes.Dungeon) return null;
         const player = scene.player;
         return player && !player.sprite?.isDestroyed ? player : null;
+    }
+
+    /** The running `startCameraTrace`: its frames and how to stop it. */
+    private cameraTraceRun: { frames: FollowTraceFrame[]; stop: () => void } | null = null;
+
+    private startCameraTrace(maxFrames: number): boolean {
+        this.takeCameraTrace();
+        const scene = this.scenes.getCurrentScene();
+        const cam = scene?.cameras?.main as unknown as TracedCamera | undefined;
+        if (!scene || !cam) return false;
+        const frames: FollowTraceFrame[] = [];
+        const record = () => {
+            if (frames.length < maxFrames) frames.push(traceFollowFrame(cam));
+        };
+        // Phaser.Core.Events.POST_RENDER, by name: this chunk imports Phaser for types only.
+        scene.game.events.on('postrender', record);
+        this.cameraTraceRun = { frames, stop: () => scene.game.events.off('postrender', record) };
+        return true;
+    }
+
+    private takeCameraTrace(): FollowTraceFrame[] {
+        const trace = this.cameraTraceRun;
+        this.cameraTraceRun = null;
+        trace?.stop();
+        return trace?.frames ?? [];
     }
 
     private cameraSample(): CameraSample | null {
@@ -3971,6 +3997,22 @@ export class TestApiService implements TestApiHookSink {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            /**
+             * Record the current scene's main camera once per DRAWN frame
+             * (the game's POST_RENDER, so each row is the scroll on screen)
+             * until `takeCameraTrace()`. A hand-back check reads it with
+             * `followJumps` (`follow-handback.ts`): no frame where the follow
+             * has the camera may move further than its lerp allows. Starting
+             * again drops the trace before. False with no scene.
+             */
+            startCameraTrace: (maxFrames = 3600) => this.startCameraTrace(maxFrames),
+            /** The frames recorded since `startCameraTrace`, and stop recording. */
+            takeCameraTrace: (): FollowTraceFrame[] => this.takeCameraTrace(),
+            /**
+             * The frames so far, still recording: what a wait reads ("the
+             * follow has had the camera for N frames since it took over").
+             */
+            peekCameraTrace: (): FollowTraceFrame[] => this.cameraTraceRun?.frames.slice() ?? [],
             dungeonNativeStage: () => dungeonStageSnapshot(
                 this.scenes.getCurrentScene()?.scene.key === 'DungeonScene' ? this.scenes.getCurrentScene() ?? null : null,
                 isDevMode() || environment.debugHooks,

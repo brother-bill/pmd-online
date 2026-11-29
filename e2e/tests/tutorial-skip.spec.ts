@@ -1,9 +1,11 @@
 import { test, expect } from '../helpers/fixtures';
 import { HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import {
-    clickInPage, enterBeachPlea, readStory, readUntilBeat, waitInPage, walkOntoPickup,
+    clickInPage, enterBeachPlea, firedTips, readStory, readUntilBeat, waitInPage, walkOntoPickup,
 } from '../helpers/tutorial-story';
+import { followHandBacks, followJumps, type FollowTraceFrame } from '../../src/app/shared/lib/rendering/follow-handback';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { takeTurn } from '../helpers/dungeon-turn';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/features/dungeon/lib/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/features/story/config/tutorial.config';
@@ -173,6 +175,12 @@ test('a beach skip\'s first walk out of camp reaches the square (owner prod 2026
  */
 const TUTORIAL_RUN_SEED = 1;
 
+/** The first authored pickup's tip (`apple_red` → `belly`, `tutorial-coach.ts`): its line is the owner's jump. */
+const FIRST_PICKUP_TIP = 'belly';
+
+/** Frames the camera trace keeps (about five minutes of drawing): far over this walk on a slow runner. */
+const CAMERA_TRACE_CAP = 20_000;
+
 /**
  * The floor test starts from the plea-stage save: every hub-entry beat but
  * the rescue's, and no Partner yet. It is its warm reset (`resetOptions`),
@@ -223,8 +231,34 @@ test.describe('from the plea-stage save', () => {
         });
         expect(initial.party.peers).toBe(0);
         expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
+        expect(initial.target.itemId, `the first authored pickup is the one ${FIRST_PICKUP_TIP} teaches`).toBe('apple_red');
+        // The camera, every drawn frame, from the walk to the first pickup
+        // until its line has been read and the follow has had the camera
+        // back for a while. Each staged tip eases onto its subject (an
+        // enemy, the apple's tile), back, and hands the camera to the
+        // follow, which jumped at that frame on every one (owner playtest
+        // 2026-11-29, `follow-handback.ts`).
+        expect(await page.evaluate(cap => (window as any).__pmdTestApi.startCameraTrace(cap), CAMERA_TRACE_CAP)).toBe(true);
         await walkOntoPickup(page, declineJournal, initial.target.pos);
         await readStory(page, declineJournal);
+        // The apple's tip is queued by the pickup and speaks on a later
+        // turn, behind any tip that outranks it, so wait in place for it: a
+        // real turn each (Space), its line read through the box.
+        for (let turn = 0; !(await firedTips(page)).includes(FIRST_PICKUP_TIP); turn++) {
+            expect(turn, `the ${FIRST_PICKUP_TIP} tip came within eight turns of the pickup`).toBeLessThan(8);
+            await takeTurn(page, () => page.keyboard.press('Space'));
+            await readStory(page, declineJournal);
+        }
+        await waitInPage(page, 'waiting for the follow to hold the camera for 30 frames after the tip handed it back', () => {
+            const frames: { following: boolean }[] = (window as any).__pmdTestApi.peekCameraTrace();
+            let held = 0;
+            while (held < frames.length && frames[frames.length - 1 - held].following) held++;
+            return held >= 30 && held < frames.length;
+        });
+        const trace: FollowTraceFrame[] = await page.evaluate(() => (window as any).__pmdTestApi.takeCameraTrace());
+        expect(trace.length, 'the trace ran to the end, under its cap').toBeLessThan(CAMERA_TRACE_CAP);
+        expect(followHandBacks(trace).length, 'the staged tips took the camera and gave it back').toBeGreaterThan(0);
+        expect(followJumps(trace), 'no frame after a hand-back moves further than the follow lerp allows').toEqual([]);
         const live = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return { state: api.dungeonState(), stacks: api.runBagStacks(), money: api.shopState().runMoney,

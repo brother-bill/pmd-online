@@ -9,6 +9,7 @@ import {
     liveEntityBody,
     newStagingState,
     playStagingDirection,
+    returnFromStaging,
     stagingNames,
     type FloorStage,
     type StagingHost,
@@ -43,7 +44,7 @@ function fakeBody(at: { x: number; y: number }, name: string, log: string[]): Fa
     };
 }
 
-function fakeStage(opts: { reduced?: boolean; partner?: boolean; enemy?: boolean } = {}) {
+function fakeStage(opts: { reduced?: boolean; partner?: boolean; enemy?: boolean; followCenter?: { x: number; y: number } } = {}) {
     const log: string[] = [];
     const hero = fakeBody({ x: 100, y: 200 }, 'hero', log);
     const partner = fakeBody({ x: 80, y: 200 }, 'partner', log);
@@ -65,13 +66,16 @@ function fakeStage(opts: { reduced?: boolean; partner?: boolean; enemy?: boolean
         camera: () => camera as unknown as ReturnType<FloorStage['camera']>,
         reducedMotion: () => opts.reduced ?? false,
         reframe,
+        ...(opts.followCenter ? { followCenter: () => opts.followCenter ?? null } : {}),
         sfx,
     };
     return { stage, log, hero, partner, enemy, camera, director, reframe, sfx };
 }
 
 /** A floor host whose `keeper` is a display-only actor (a sleeper), or the live mini-boss. */
-function floorHost(opts: { reduced?: boolean; partner?: boolean; displayOnly?: boolean; keeperOnStage?: boolean } = {}) {
+function floorHost(opts: {
+    reduced?: boolean; partner?: boolean; displayOnly?: boolean; keeperOnStage?: boolean; followCenter?: { x: number; y: number };
+} = {}) {
     const parts = fakeStage(opts);
     const keeper = fakeBody({ x: 220, y: 80 }, 'keeper', parts.log);
     const host = floorStagingHost(parts.stage, {
@@ -118,6 +122,38 @@ describe('playStagingDirection: each direction on the body it names', () => {
         endStaging(host, state);
         endStaging(host, state);
         expect(reframe).toHaveBeenCalledTimes(1);
+    });
+
+    it('a block that played out eases back onto where the follow will hold the leader, then reframes (owner playtest 2026-11-29)', async () => {
+        const rest = { x: 100, y: 222 };
+        const { host, director, reframe } = floorHost({ followCenter: rest });
+        const state = await play(host, [{ pan: 'keeper' }]);
+        const order: string[] = [];
+        director.panTo.mockImplementation(async () => void order.push('pan'));
+        reframe.mockImplementation(() => void order.push('reframe'));
+        await returnFromStaging(host, state);
+        expect(director.panTo).toHaveBeenLastCalledWith(rest, tuning.panMs);
+        expect(order).toEqual(['pan', 'reframe']);
+        // The block's `finally` then has nothing left to do.
+        endStaging(host, state);
+        expect(reframe).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns by a cut under Reduce motion, on a host with no follow point, and not at all for a camera no longer its own', async () => {
+        const reduced = floorHost({ reduced: true, followCenter: { x: 1, y: 2 } });
+        await returnFromStaging(reduced.host, await play(reduced.host, [{ pan: 'keeper' }]));
+        expect(reduced.director.panTo).not.toHaveBeenCalled();
+        expect(reduced.reframe).toHaveBeenCalledTimes(1);
+
+        const bare = floorHost();
+        await returnFromStaging(bare.host, await play(bare.host, [{ pan: 'keeper' }]));
+        expect(bare.director.panTo).toHaveBeenCalledTimes(1);
+        expect(bare.reframe).toHaveBeenCalledTimes(1);
+
+        const gone = floorHost({ followCenter: { x: 1, y: 2 } });
+        await returnFromStaging(gone.host, await play(gone.host, [{ pan: 'keeper' }]), () => false);
+        expect(gone.director.panTo).toHaveBeenCalledTimes(2);
+        expect(gone.reframe).not.toHaveBeenCalled();
     });
 
     it('does not reframe a block that never panned', async () => {
