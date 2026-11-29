@@ -58,6 +58,7 @@ import { MEW_QUESTIONS, mewQuestionKey } from '../../../dungeon/scenes/mew-encou
 import { GUARDIAN_NOTE_SLOTS, GUARDIAN_VOICES, guardianLineKey } from '../../../dungeon/config/guardian-voices.config';
 import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '../../../dungeon/config/guardian-voices.config';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
+import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
@@ -1064,10 +1065,43 @@ function mewQuiz(): ScriptEntry[] {
     });
 }
 
+/**
+ * Why the team goes to each Act 1 place, and what the town hears after
+ * (`act1-leads.config.ts`): Ampharos's news at the desk, and the gate's line.
+ */
+function act1LeadEntries(): ScriptEntry[] {
+    const ampharos = as('Ampharos');
+    const desk = ACT1_DESK_LEADS.map((lead, index) => {
+        const before = index === 0 ? ACT1_TINY_WOODS_LEAD : ACT1_DESK_LEADS[index - 1];
+        return when(`while ${dungeonName(lead.dungeonId)} is the first of the guild's places not cleared`, [
+            when(`if ${dungeonName(before.dungeonId)} is cleared`, [ampharos(before.after)]),
+            ampharos(lead.why),
+        ]);
+    });
+    const gate = ACT1_LEADS.map(lead =>
+        when(`${dungeonName(lead.dungeonId)}, before it is cleared ("Why go")`, [narrator(lead.why)], [
+            stage('Once it is cleared ("Since you went"):'),
+            narrator(lead.after),
+        ]),
+    );
+    return [
+        stage("At the desk after the induction, in the standing line's turn (every third word), while Surrounded Sea is not cleared."),
+        ...desk,
+        stage('The Set Out gate, on the detail pane of each Act 1 place.'),
+        ...gate,
+    ];
+}
+
 const ACT1_KEEPERS: ScriptSection = {
     id: 'act1-keepers',
     title: 'Act 1 · The Keepers',
     scenes: [
+        {
+            id: 'act1-leads',
+            title: 'Why we go there: the guild desk and the gate',
+            where: "The square's guild desk after the induction, and the Set Out gate's detail pane, for each Act 1 place (act1-leads.config.ts).",
+            entries: act1LeadEntries(),
+        },
         {
             id: 'articuno',
             title: 'Articuno at Frosty Forest',

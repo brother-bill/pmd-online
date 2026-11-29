@@ -192,6 +192,8 @@ describe('square.chat-intro at the desk — played in runStoryScene, recorded on
             restoreCameraFollow: vi.fn(() => void events.push('follow')),
             sayStory: vi.fn(async (lines: StoryLine[]) => void events.push(...lines.map(line => `say ${line.text}`))),
             guildLineCursor: 0,
+            // Act 1 over, so the standing line is the Guildmaster's own, not the guild's news.
+            progress: { isCleared: (id: string) => id === 'surrounded-sea' },
         }) as HubWorldScene;
         return { scene, held, events, keeper, crashReports, sceneDirector };
     }

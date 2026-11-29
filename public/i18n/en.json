@@ -399,6 +399,10 @@
                 "side_trip": "A side trip: Act {{n}} can finish without it"
             },
             "locked_line": "Locked: {{reason}}",
+            "lead": {
+                "why": "Why go",
+                "after": "Since you went"
+            },
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below"
@@ -2475,7 +2479,7 @@
             },
             "lead": {
                 "tiny-woods": {
-                    "why": "Smeargle's child sat a whole afternoon in a gray, silent circle in Tiny Woods. The woods have gone quiet, and the guardian at their heart is in a temper.",
+                    "why": "Smeargle's child went into Tiny Woods to pick flowers and has not come home. The woods have gone strangely quiet, and something at their heart is guarding the way.",
                     "after": "The birds are back in Tiny Woods. Team Alakazam came all this way to hear it, and the guild took you on."
                 },
                 "frosty-forest": {
