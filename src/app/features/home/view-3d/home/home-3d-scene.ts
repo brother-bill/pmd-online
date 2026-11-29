@@ -33,7 +33,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { ActorSteadyScale } from '../../../../shared/lib/three/pmd-actor-scale';
+import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { PMD_BILLBOARD_SET_FRONT, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { seatItemAt } from '../../lib/home-interact';
@@ -484,6 +484,11 @@ export class Home3dScene {
     private postAsked = false;
     /** The caps beside it (`setLimits`). */
     private limits: GraphicsLimits;
+
+    /** How a change of the actors' whole scale eases in: `HOME_3D.actorScaleEase`, none (a snap) under reduced motion. */
+    private get scaleEase(): ActorScaleEaseConfig | undefined {
+        return this.reducedMotion ? undefined : HOME_3D.actorScaleEase;
+    }
 
     constructor(
         canvas: HTMLCanvasElement,
@@ -1419,6 +1424,8 @@ export class Home3dScene {
             // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
             scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
             scaleHysteresisPx: this.steady.hysteresisPx,
+            // …and a change of that size (a zoom) eased in, not jumped (owner 2026-11-29).
+            scaleEase: this.scaleEase,
         }, this.bodyWidth, this.anchor);
         // …and its drawn body kept inside the side walls, whatever its size; a sitter stays on its seat.
         const x = actor.seated ? actor.anchor.x : home3dActorInsideWalls(actor.anchor.x, billboard.drawnHalfWidths(this.camera), this.room.shell);
@@ -1458,8 +1465,8 @@ export class Home3dScene {
         const pose = this.options.camera.step(dt, roomFrame);
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
-        // The actors' one size this draw, off the lens as it now stands from its pivot.
-        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y);
+        // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
+        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.stage.viewport.y, nowMs, this.scaleEase);
         this.light(nowMs);
         // The authored house's flicker cell; reduced motion holds its first phase.
         this.room.stepHouse(nowMs, this.reducedMotion);

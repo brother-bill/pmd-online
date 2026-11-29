@@ -96,30 +96,35 @@ export function home3dRoomBodyWidth(
  */
 export function home3dScaleWithin(scale: number, across: number, maxWidth: number | null): number {
     if (maxWidth === null || !(across > maxWidth)) return scale;
-    return Math.max(1, Math.min(scale, Math.floor((scale * maxWidth) / across)));
+    return Math.min(scale, home3dScaleCap(across / scale, maxWidth));
 }
 
 /**
- * `PmdBillboard.update`, then, in a walled room, once more at a whole scale
- * smaller when the body came out wider than `maxWidth`
- * (`home3dScaleWithin`): the second draw is handed the texel size at which
- * the billboard's own rounding (`integerTexelScale`) lands exactly on that
- * scale, so the sprite stays pixel-exact and the shared billboard (and the
- * camp's chunk, which carries it) needs nothing new. The light's height on
- * the card is read off the same texel size, so it follows the smaller body.
- * The anchor must already be set where the body is drawn this frame.
+ * `PmdBillboard.update`, in a walled room capped at the largest whole scale
+ * at which the body is no wider than `maxWidth` (`home3dScaleWithin`'s
+ * rule, handed over as `BillboardView.maxPxPerTexel`): the sprite stays
+ * pixel-exact, and one update a draw keeps its eased size
+ * (`BillboardView.scaleEase`) on one target. The width is the playing
+ * animation's reach (`PmdBillboard.halfWidthTexels`) at the feet's depth,
+ * as `drawnHalfWidths` measures it. The anchor must already be set where
+ * the body is drawn this frame.
  */
 export function home3dUpdateWithin(billboard: PmdBillboard, nowMs: number, view: BillboardView, maxWidth: number | null, anchor: { readonly x: number; readonly y: number; readonly z: number }): void {
-    billboard.update(nowMs, view);
-    if (maxWidth === null) return;
-    const scale = billboard.pxPerTexel;
-    const reach = billboard.drawnHalfWidths(view.camera);
-    const fit = home3dScaleWithin(scale, reach.left + reach.right, maxWidth);
-    if (fit === scale) return;
-    // The distance the first draw was sized by: the view's steady one where it has one.
-    const distance = Math.max(view.scaleDistance ?? view.camera.position.distanceTo(anchor), 1e-3);
-    const worldPerScreen = 2 * distance * Math.tan((view.camera.fov * Math.PI) / 360);
-    billboard.update(nowMs, { ...view, worldPerTexel: (fit * worldPerScreen) / view.viewportPx.y });
+    if (maxWidth === null) {
+        billboard.update(nowMs, view);
+        return;
+    }
+    const { camera } = view;
+    const distance = Math.hypot(camera.position.x - anchor.x, camera.position.y - anchor.y, camera.position.z - anchor.z);
+    const worldPerPx = (2 * distance * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, view.viewportPx.y);
+    const texels = billboard.halfWidthTexels;
+    const acrossPerScale = (texels.left + texels.right) * worldPerPx;
+    billboard.update(nowMs, acrossPerScale > 0 ? { ...view, maxPxPerTexel: home3dScaleCap(acrossPerScale, maxWidth) } : view);
+}
+
+/** The largest whole scale at which a body `acrossPerScale` wide a scale step fits in `maxWidth`, never below 1. */
+export function home3dScaleCap(acrossPerScale: number, maxWidth: number): number {
+    return Math.max(1, Math.floor(maxWidth / acrossPerScale));
 }
 
 /** One drawn actor for a probe: its id, where its feet are drawn, and its body's reach (`PmdBillboard.reach`). */

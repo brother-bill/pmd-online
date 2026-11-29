@@ -25,7 +25,7 @@ import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../sha
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
-import { ActorSteadyScale } from '../../../../shared/lib/three/pmd-actor-scale';
+import { ActorSteadyScale, type ActorScaleEaseConfig } from '../../../../shared/lib/three/pmd-actor-scale';
 import { aimBillboardRim, PMD_BILLBOARD_SET_FRONT, PmdBillboard, type BillboardRim } from '../../../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
@@ -440,6 +440,11 @@ export class Camp3dScene {
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
     private readonly yardSquare: Camp3dPlotRect | null;
+
+    /** How a change of the actors' whole scale eases in: `HOME_3D.actorScaleEase`, none (a snap) under reduced motion. */
+    private get scaleEase(): ActorScaleEaseConfig | undefined {
+        return this.reducedMotion ? undefined : HOME_3D.actorScaleEase;
+    }
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -1554,6 +1559,8 @@ export class Camp3dScene {
             // One size while it walks: sized by the view's steady distance, never its own (owner 2026-11-27).
             scaleDistance: this.steady.distanceFor(this.camera.position.distanceTo(this.anchor)),
             scaleHysteresisPx: this.steady.hysteresisPx,
+            // …and a change of that size (a zoom) eased in, not jumped (owner 2026-11-29).
+            scaleEase: this.scaleEase,
         });
     };
 
@@ -1607,8 +1614,8 @@ export class Camp3dScene {
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
-        // The actors' one size this draw, off the lens as it now stands from its pivot.
-        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.viewport.y);
+        // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
+        this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.viewport.y, nowMs, this.scaleEase);
         this.look.follow(this.pivot, this.camera);
         this.aimRim();
         this.snowfall?.step(this.pivot, seconds);

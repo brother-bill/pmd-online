@@ -84,6 +84,29 @@ export const HOME_3D = {
      */
     actorSteadySize: { depthShare: 0, hysteresisPx: 0.1 },
     /**
+     * How a change of an actor's whole scale eases onto the screen
+     * (`TexelScaleEase`, `shared/lib/three/pmd-actor-scale.ts`; owner
+     * playtest 2026-11-29: the sprites' size steps on a zoom were "very
+     * abrupt/jarring/not smooth"). Every 3D view that draws PMD billboards
+     * reads this one object (the room, the camp, the lake), and the view's
+     * own steady scale eases with the same numbers, so a shadow, a chat line
+     * or an emote over a head moves with the body.
+     *
+     *  - `settleMs`: a critically damped spring that takes a step from rest
+     *    to within 2% of the new size in this long (half of it in ~58 ms,
+     *    90% in ~134 ms at 200). No overshoot from rest, and a step that
+     *    comes in mid-ease keeps the motion's speed (a zoom across two
+     *    boundaries reads as one movement). Its own clock, so the same at
+     *    30 or 144 fps.
+     *  - `snapPx`: within this much of the whole scale (screen px a texel),
+     *    and slowing, the drawn size lands on it exactly, so the art is
+     *    pixel-exact again at rest. At 0.01 that last step is under a pixel
+     *    even across a 64-texel frame.
+     *
+     * Reduced motion snaps (the views hand the billboards no ease).
+     */
+    actorScaleEase: { settleMs: 200, snapPx: 0.01 },
+    /**
      * How high over an actor's feet a chat line hangs in walk mode (doc 23
      * §2): about a standing Pokémon's head, 28 texels. The 2D room's bubble
      * reads the drawn head; a billboard's is this, near enough.
