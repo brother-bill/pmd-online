@@ -22,6 +22,7 @@
 import type { StoryCampaign } from '../../../story/lib/campaign';
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import { guardianVoice } from '../../../dungeon/config/guardian-voices.config';
+import { bossFloorDungeon } from './story-timeline';
 import type { StoryBeatEffects, StoryStep, TimelineDungeon } from './story-timeline';
 import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
@@ -683,6 +684,12 @@ export interface StoryPointRow {
     sitting?: string;
     beatId?: string;
     dungeonId?: string;
+    /**
+     * The point is fought on a boss floor, so it has a post-battle scene
+     * that only the win plays: the row offers "Play the outro" (R78,
+     * `bossFloorDungeon`). Absent on every other point.
+     */
+    bossOutro?: true;
 }
 
 export function storyPointRows(
@@ -691,7 +698,7 @@ export function storyPointRows(
     bossSpecies: (dungeonId: string) => string,
 ): StoryPointRow[] {
     const nameOf = (id: string) => dungeons.find(d => d.id === id)?.displayName ?? prettyId(id);
-    return steps.map(step => {
+    const pointRow = (step: StoryStep): StoryPointRow => {
         if (step.kind === 'beat') {
             const info = STORY_BEAT_DEV_INFO[step.beat.id];
             return {
@@ -723,7 +730,8 @@ export function storyPointRows(
             cutscene: step.kind === 'boss',
             dungeonId: step.dungeonId,
         };
-    });
+    };
+    return steps.map(step => ({ ...pointRow(step), ...(bossFloorDungeon(step) ? { bossOutro: true as const } : {}) }));
 }
 
 /** What a boss or clear point plays on its boss floor. */
