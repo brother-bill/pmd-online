@@ -14292,7 +14292,7 @@
                 "dance": {
                     "0": "{{partner}} digs two Oran Berries out of the bag and hands you one. You eat it, and your feet do the little two-step where you sit. Halfway through, they stop.",
                     "1": "You stopped. You never stop.",
-                    "2": "For a moment you are sure somebody else ought to be doing it with you, across a table. You can't think who.",
+                    "2": "(Somebody else ought to be doing this with me. Across a table. I'm sure of it. I can't think who.)",
                     "3": "I think somebody used to do that. With me.",
                     "4": "Then it's from before. From your people. That's my guess, and I'm keeping it until somebody can tell us."
                 }
@@ -15406,7 +15406,7 @@
                         "4b": "You're the buyer. You took Evensong. You took Nib's name. You took Alakazam.",
                         "4c": "Took? I KEPT them. Somebody has to keep things. Ehehe~.",
                         "1b": "(very quietly) That's it? That's the buyer? It's… small.",
-                        "1c": "You know the giggle. The hill, the night of the bell. The stairs at the Lost and Found. It has been listening to you the whole way down."
+                        "1c": "(I know that giggle. The hill, the night of the bell. The stairs at the Lost and Found. It's been listening to us the whole way down.)"
                     },
                     "refusal": {
                         "trade": "I'm not trading them. Not even for my town.",
@@ -15445,7 +15445,7 @@
                         "waver": {
                             "0": "{{partner}} stops.",
                             "1": "{{partner}} doesn't answer. You can see {{partner}} thinking it: if the chains stay shut, your memories stay down here, and you stay up there. With them. For good.",
-                            "2": "And you think it too, for one long moment. You could let them. Nobody would blame either of you.",
+                            "2": "(I want it too. For one long moment I could just let them. Nobody would blame either of us.)",
                             "3": "…",
                             "4": "Yes. That's what I want. That's EXACTLY what I want."
                         },
@@ -15502,7 +15502,7 @@
                     "mochi": {
                         "0": "Pecharunt, very small now, holds out one mochi in both hands.",
                         "0b": "The last mochi. Eat it, and the kitchen stops hurting. It stops being yours, too: a mochi takes the ache and the one you ached for together, and keeps them both down here.",
-                        "0c": "You think about the chair, and the lamp, and how much easier it would be."
+                        "0c": "(The chair. The lamp. It would be so much easier.)"
                     },
                     "keep-ask": "…I can take it. The sad one. One mochi. You'd never have to…",
                     "keep-ask-opt": {

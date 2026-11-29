@@ -10,6 +10,7 @@ import {
     castLines,
     lightScene,
     sceneLine,
+    sceneThought,
     STORY_LIGHT_TINTS,
     type BackdropPoint,
     type SceneCastMember,
@@ -93,6 +94,7 @@ const nib = sceneLine('nib');
 const partner = sceneLine('partner');
 const hero = sceneLine('hero');
 const narrator = sceneLine('narrator');
+const heroThinks = sceneThought('hero');
 
 /** The dragon the team asked (A3-7a's `north-dragon`). */
 export type NorthDragon = 'reshiram' | 'zekrom';
@@ -147,12 +149,14 @@ export const ACT3_NORTH_LINES = {
             partner('story.act3.grief.7', 'Determined'),
             partner('story.act3.grief.8', 'Happy'),
         ],
-        // The little dance (doc 71 §23): it stops halfway, and the Partner
-        // guesses aloud where it comes from; Calyrex says the guess was right.
+        // The little dance (doc 71 §23): it stops halfway, the hero thinks
+        // who ought to be doing it with them (a thought line, doc 14 §4a),
+        // and the Partner guesses aloud where it comes from; Calyrex says
+        // the guess was right.
         dance: [
             narrator('story.act3.grief.dance.0'),
             partner('story.act3.grief.dance.1', 'Worried'),
-            narrator('story.act3.grief.dance.2'),
+            heroThinks('story.act3.grief.dance.2', 'Doubtful'),
             hero('story.act3.grief.dance.3', 'Sad'),
             partner('story.act3.grief.dance.4', 'Determined'),
         ],

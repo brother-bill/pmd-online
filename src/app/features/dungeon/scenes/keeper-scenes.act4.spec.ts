@@ -8,6 +8,7 @@ import {
     keeperSceneKeys,
     resolveKeeperBlock,
     type KeeperBeat,
+    type KeeperLine,
     type KeeperSceneSpec,
     type KeeperStagingDirection,
 } from './keeper-scene';
@@ -175,5 +176,26 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
         for (const [name, spec] of Object.entries(ACT4_KEEPER_SCENES) as [string, KeeperSceneSpec][]) {
             for (const key of keeperSceneKeys(spec)) expect(typeof enNode(key), `${name}: ${key}`).toBe('string');
         }
+    });
+});
+
+describe('Act 4 story pass, 2026-11-29: the hero thinks before they answer (doc 14 §4a, doc 71 §23)', () => {
+    it("every thought is the hero's and bracketed in its English, and only Pecharunt's scene has them", () => {
+        const thoughtsBy = new Map<string, KeeperLine[]>();
+        for (const [name, spec] of Object.entries(ACT4_KEEPER_SCENES) as [string, KeeperSceneSpec][]) {
+            const thoughts = keeperSceneBeats(spec).filter((entry): entry is KeeperLine => !isKeeperDirection(entry) && entry.thought === true);
+            if (thoughts.length) thoughtsBy.set(name, thoughts);
+            for (const line of thoughts) {
+                expect(line.who, `${name}: ${line.key}`).toBe('hero');
+                expect(enNode(line.key), `${name}: ${line.key}`).toMatch(/^\(.*\)$/s);
+            }
+        }
+        expect([...thoughtsBy.keys()]).toEqual(['PECHARUNT_FIRST']);
+        // Knowing the giggle, wanting the chains shut too, and the last mochi's pull.
+        expect(thoughtsBy.get('PECHARUNT_FIRST')?.map(line => line.key.replace('story.act4.pecharunt.first.', ''))).toEqual([
+            'intro.1c',
+            'phase2.waver.2',
+            'mochi.0c',
+        ]);
     });
 });

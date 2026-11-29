@@ -1964,9 +1964,13 @@ says why they will not say it yet.
 Voices are kept (Alakazam is not in these scenes; Calyrex's royal "we",
 Pecharunt's "Ehehe~", Darkrai's hiss). The owner's line edits R37 to R63
 and the R34 continuity audit stand. Every new key is English only, as in
-§22; es and ja go stale by computation (`i18n:state`). Ticket #5209's hero
-thought-line style is not on main, so the narrated thoughts below are plain
-narration lines.
+§22; es and ja go stale by computation (`i18n:state`). The hero's own
+thoughts use the thought line (doc 14 §4a, ticket #5209), sparingly: four,
+at the grief talk's dance (`act3.grief.dance.2`), knowing Pecharunt's giggle
+(`pecharunt.first.intro.1c`), wanting the chains shut too (`phase2.waver.2`)
+and the last mochi's pull (`mochi.0c`). The Partner's thoughts, and the
+hero's side of the Return, stay narration: a thought line is the hero's
+alone.
 
 ### What each note asked, and what the build does now
 
@@ -2040,7 +2044,7 @@ narration lines.
      (`phase2.0`). The Partner walks into them toward Pecharunt. Pecharunt
      offers what the Partner actually wants: keep the chains shut and the
      hero never goes home (`phase2.offer`). The Partner stops. Their thoughts
-     are narrated, and so are the hero's. The Partner admits it ("Yes.
+     are narrated, and the hero's come as a thought line. The Partner admits it ("Yes.
      That's EXACTLY what I want.") and refuses anyway, for a reason that is
      theirs ("That's being scared, next to them.") (`waver.0–4`, `same`,
      `scared`). Pecharunt squeezes (`squeeze`, a Hurt). Its hands open one

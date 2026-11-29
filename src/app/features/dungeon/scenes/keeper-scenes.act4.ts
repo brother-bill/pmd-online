@@ -34,6 +34,8 @@ const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, 
 const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
 const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
 const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+/** The hero's own mind, not said (doc 14 §4a): the turns where they waver. */
+const heroThinks = (key: string, emotion: 'Thinking' | 'Doubtful' = 'Thinking'): KeeperLine => ({ who: 'hero', key, emotion, thought: true });
 const glastrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:glastrier', key, emotion });
 const spectrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:spectrier', key, emotion });
 
@@ -540,7 +542,7 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // the hero has heard twice before (A4-1c on the hill, A4-5b on the stairs).
         { emote: 'partner', glyph: '!' },
         partner(`${P}.intro.1b`, 'Surprised'),
-        narrator(`${P}.intro.1c`),
+        heroThinks(`${P}.intro.1c`, 'Doubtful'),
         k(`${P}.intro.2`, 'Inspired'),
         partner(`${P}.intro.3`, 'Determined'),
         k(`${P}.intro.4`, 'Happy'),
@@ -580,7 +582,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // ── Phase 2: scripted, no fight ──
         // Owner playtest 2026-11-29 (doc 71 §23): no instant change of heart.
         // Pecharunt offers the Partner what the Partner wants, the Partner
-        // and the hero both want it (their thoughts narrated), the Partner
+        // and the hero both want it (the Partner's thoughts narrated, the hero's
+        // a thought line, doc 14 §4a), the Partner
         // says so, and refuses anyway; Pecharunt fights it, nearly opens,
         // shuts again, tells why, and agrees only on a threat.
         { music: null },
@@ -594,7 +597,7 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         narrator(`${P}.phase2.waver.0`),
         { face: 'partner', to: 'hero' },
         narrator(`${P}.phase2.waver.1`),
-        narrator(`${P}.phase2.waver.2`),
+        heroThinks(`${P}.phase2.waver.2`, 'Doubtful'),
         partner(`${P}.phase2.waver.3`, 'Teary-Eyed'),
         { pause: 1500 },
         partner(`${P}.phase2.waver.4`, 'Crying'),
@@ -663,7 +666,7 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         narrator(`${P}.mochi.0`),
         // What the mochi would do, in plain words, and the hero, tempted (doc 71 §23).
         narrator(`${P}.mochi.0b`),
-        narrator(`${P}.mochi.0c`),
+        heroThinks(`${P}.mochi.0c`),
         // "Keep it.": the one option, written by the pen.
         { prompt: `${P}.keep-ask` },
         hero(`${P}.keep.1`, 'Determined'),
