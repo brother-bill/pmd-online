@@ -90,6 +90,36 @@ export class InputDeviceService {
     readonly padFamily = this.family.asReadonly();
     private frames = new Map<number, { id: string; buttons: boolean[]; axes: number[] }>();
     private started = false;
+    private lastInput: number | null = null;
+    private readonly inputListeners = new Set<(at: number) => void>();
+
+    /**
+     * When the player last touched anything (`performance.now()`, so a
+     * changed wall clock cannot move it), or null before the first input.
+     * Wider than the device switch on purpose: a typed chat line (soft
+     * keyboard and IME keys too) and a stick HELD to walk count, because
+     * the question here is "is somebody playing", not "which device".
+     * Read by the active play timer (`PlaytimeService`).
+     */
+    lastInputAt(): number | null {
+        return this.lastInput;
+    }
+
+    /**
+     * `listener(at)` on every input `lastInputAt` records, with the same
+     * time. A held button or stick calls it once a frame, so a listener
+     * stays cheap. Returns the unsubscribe.
+     */
+    onInput(listener: (at: number) => void): () => void {
+        this.inputListeners.add(listener);
+        return () => this.inputListeners.delete(listener);
+    }
+
+    private stampInput(): void {
+        const at = performance.now();
+        this.lastInput = at;
+        for (const listener of this.inputListeners) listener(at);
+    }
 
     /** Mounted by the app, including before Phaser/menu startup. */
     start(): void {
@@ -100,16 +130,21 @@ export class InputDeviceService {
         const touchFirst = matches(TOUCH_DEVICE_QUERY);
         if (touchFirst) this.use('touch');
         const key = (event: KeyboardEvent) => {
-            if (!event.isTrusted || softKeyboardKey(event)) return;
+            if (!event.isTrusted) return;
+            this.stampInput();
+            if (softKeyboardKey(event)) return;
             if (touchFirst && this.device() === 'touch' && acceptsTypedText(event.target)) return;
             this.use('keyboard');
         };
         const pointer = (event: PointerEvent) => {
+            if (event.isTrusted) this.stampInput();
             if (event.pointerType === 'touch' || event.pointerType === 'pen') this.use('touch');
             else if (event.pointerType === 'mouse' && !(touchFirst && !matches(FINE_POINTER_QUERY))) this.use('keyboard');
         };
         const wheel = (event: WheelEvent) => {
-            if (event.isTrusted) this.use('keyboard');
+            if (!event.isTrusted) return;
+            this.stampInput();
+            this.use('keyboard');
         };
         // Capture sees input even when an editor/dialog stops propagation.
         win.addEventListener('keydown', key, true);
@@ -135,9 +170,15 @@ export class InputDeviceService {
         this.current.set(device);
     }
 
-    /** Releases, idle connected pads and stick drift are not new input. */
+    /**
+     * Releases, idle connected pads and stick drift are not new input. For
+     * `lastInputAt` a button HELD or a stick past the deadzone is, every
+     * frame it lasts: walking with the stick is play, though only its first
+     * frame switches the device.
+     */
     observeGamepads(pads: readonly (Gamepad | null)[]): void {
         const next = new Map<number, { id: string; buttons: boolean[]; axes: number[] }>();
+        let held = false;
         for (const pad of pads) {
             if (!pad?.connected) continue;
             const previous = this.frames.get(pad.index);
@@ -154,11 +195,13 @@ export class InputDeviceService {
                 const px = prev?.axes[i] ?? 0;
                 const py = prev?.axes[i + 1] ?? 0;
                 const active = Math.hypot(x, y) >= BALANCE.inputDeviceDeadzone;
+                held ||= active;
                 const moved = active && ((px === 0 && py === 0) ||
                     Math.hypot(x - px, y - py) >= BALANCE.inputDeviceDeadzone);
                 stickInput ||= moved;
                 axes.push(active ? (moved ? x : px) : 0, active ? (moved ? y : py) : 0);
             }
+            held ||= buttons.some(Boolean);
             if (buttons.some((pressed, i) => pressed && !prev?.buttons[i]) || stickInput) {
                 this.family.set(padFamilyOf(pad.id));
                 this.use('gamepad');
@@ -166,6 +209,7 @@ export class InputDeviceService {
             next.set(pad.index, { id: pad.id, buttons, axes });
         }
         this.frames = next;
+        if (held) this.stampInput();
         if (next.size === 0 && this.device() === 'gamepad') this.use('keyboard');
     }
 

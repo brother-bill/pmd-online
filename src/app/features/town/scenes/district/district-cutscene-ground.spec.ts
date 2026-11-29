@@ -7,6 +7,7 @@ import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground'
 import { StoryScript } from '../../../story/lib/story-script';
 import { CAFE_MARKS, CAFE_STATION, cafeMark, playCafeVisitor } from './act2-cafe-cutscene';
 import type { CafeVisitorContext } from './act2-cafe-cutscene';
+import { SOUL_DEW_ENTRANCES, SOUL_DEW_MARKS, playSoulDew, soulDewPoint } from './act3-soul-dew-cutscene';
 import { colosseumBuildingLayout } from './colosseum-building';
 import { arrivalPoint } from '../../../../core/scenes/district-kit/district-descriptor';
 import { readDistrictMap } from '../../../../core/scenes/district-kit/district-map';
@@ -25,11 +26,14 @@ import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
  * after it reads the map (the street lamps' feet, the points of interest's
  * footprints, and the Colosseum's walls once its gate is open).
  *
- * One scene stages a cast here: A2-2a (`act2-cafe-cutscene.ts`), which seats
+ * Two scenes stage a cast here. A2-2a (`act2-cafe-cutscene.ts`) seats
  * Latias by Spinda's counter, stands the hero and the Partner in front of
- * it, and has her rise 72px over the café. All three are walkers: they
- * stand on the grounds, sort by their feet, and her rise is a `walkTo`, so
- * they are held to every rule a walker is. Each
+ * it, and has her rise 72px over the café. A3-3c (`act3-soul-dew-cutscene.ts`)
+ * stands Latias and Latios at the same counter (seated on `stay`, gliding in
+ * from the path north-west of it on `come`), the party on A2-2a's marks, and
+ * walks Chansey up from the lawn west of them. Every one is a walker: they
+ * stand on the grounds, sort by their feet, and every rise and arrival is a
+ * `walkTo`, so they are held to every rule a walker is. Each
  * place an arrival can stand the player is a run (the beat plays on
  * arrival), with and without the Colosseum up; the cast is judged by
  * `station-reach.ts`'s flood (`stage-walk-audit.ts`).
@@ -116,6 +120,36 @@ describe.each(CASES)('Guild Grounds scenes keep to the ground: $name', grounds =
             const [rise] = latias.walks;
             const end = rise.legs.at(-1) ?? rise.from;
             expect(end.y, `rise ends at ${fmt(end)}`).toBeLessThan(rise.from.y);
+            problems.push(...faults(grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it.each(['stay', 'come'] as const)('A3-3c the Soul Dew (%s): both siblings, the party and Chansey keep to the ground, from every arrival', async latiasHome => {
+        const post = stationAt(CAFE_STATION);
+        const species = { latias: 'Latias', latios: 'Latios', hero: HERO.species, partner: PARTNER.species, chansey: 'Chansey' };
+        const problems: string[] = [];
+        for (const arrival of ARRIVALS) {
+            const ground = stageGround({ width: MAP.widthPx, height: MAP.heightPx, colliders: grounds.colliders, home: arrival });
+            const cast = await stageRun(ground, parts => playSoulDew(cafeContext(parts), { latiasHome }));
+            expect(cast.map(actor => actor.species).sort(), `player at ${fmt(arrival)}`).toEqual(Object.values(species).sort());
+            for (const who of Object.keys(SOUL_DEW_MARKS) as (keyof typeof SOUL_DEW_MARKS)[]) {
+                const mark = soulDewPoint(post, SOUL_DEW_MARKS[who]);
+                const actor = cast.find(member => member.species === species[who])!;
+                expect(actor.footing, who).toBe('ground');
+                expect(onGround(grid, mark), `${who} mark ${fmt(mark)}`).toBe(true);
+                // Where it ends up: spawned on its mark, or walked onto it.
+                const stood = actor.walks.at(-1)?.legs.at(-1) ?? actor.spawn;
+                expect(near(stood, mark), `${who} stands at ${fmt(stood)}, asked ${fmt(mark)}`).toBe(true);
+            }
+            const arrivals = latiasHome === 'come' ? (['latias', 'latios', 'chansey'] as const) : (['chansey'] as const);
+            for (const who of arrivals) {
+                const entrance = soulDewPoint(post, SOUL_DEW_ENTRANCES[who]);
+                const actor = cast.find(member => member.species === species[who])!;
+                expect(onGround(grid, entrance), `${who} entrance ${fmt(entrance)}`).toBe(true);
+                expect(near(actor.spawn, entrance), `${who} spawned at ${fmt(actor.spawn)}, asked ${fmt(entrance)}`).toBe(true);
+                expect(actor.walks.length, `${who} never walked on`).toBe(1);
+            }
             problems.push(...faults(grid, cast).map(line => `player at ${fmt(arrival)}: ${line}`));
         }
         expect(problems).toEqual([]);

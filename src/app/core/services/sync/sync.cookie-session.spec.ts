@@ -6,7 +6,7 @@ import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { Subject, of, throwError } from 'rxjs';
 import { DatabaseService } from '../database/database.service';
-import { SaveService } from '../save/save.service';
+import { SaveService, type ImportBlobResult } from '../save/save.service';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
@@ -14,6 +14,9 @@ import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fak
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { SyncService } from './sync.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
+
+/** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
 
 /**
  * Cloud-save reconciliation over the REAL cookie session: ngx-auth's
@@ -83,8 +86,9 @@ describe('SyncService over the cookie session — a reconcile before every first
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
                         isFreshInstall: async () => false,
-                        importBlob: async (next: PmdSaveBlob) => {
+                        importBlob: async (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             local = structuredClone(next);
+                            return NOTHING_KEPT;
                         },
                     },
                 },

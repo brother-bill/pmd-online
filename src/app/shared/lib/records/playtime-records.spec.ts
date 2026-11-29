@@ -5,6 +5,7 @@ import {
     emptyPlaytimeRecord,
     mergePlaytime,
     playtimeRecordOf,
+    samePlaytime,
     totalPlaytimeSeconds,
     type PmdPlaytimeRecord,
 } from './playtime-records';
@@ -206,6 +207,26 @@ describe('playtime records (#5150)', () => {
             expect(totalPlaytimeSeconds(laptop)).toBe(once);
             expect(once).toBeLessThanOrEqual(sumOfTruth);
             for (const [id, seconds] of Object.entries(phone.devices)) expect(seconds).toBe(truth.get(id));
+        });
+    });
+
+    describe('samePlaytime', () => {
+        it('is true for the same entries in any key order, and false on any device or second apart', () => {
+            expect(samePlaytime({ devices: { phone: 60, laptop: 30 } }, { devices: { laptop: 30, phone: 60 } })).toBe(true);
+            expect(samePlaytime(emptyPlaytimeRecord(), emptyPlaytimeRecord())).toBe(true);
+            expect(samePlaytime(record({ phone: 60 }), record({ phone: 61 }))).toBe(false);
+            expect(samePlaytime(record({ phone: 60 }), record({ phone: 60, laptop: 1 }))).toBe(false);
+            expect(samePlaytime(record({ phone: 60, laptop: 1 }), record({ phone: 60 }))).toBe(false);
+            expect(samePlaytime(record({ phone: 60 }), record({ tablet: 60 }))).toBe(false);
+        });
+
+        it('tells whether a merge raised anything', () => {
+            for (const a of SAMPLES) {
+                for (const b of SAMPLES) {
+                    const merged = mergePlaytime(a, b);
+                    expect(samePlaytime(merged, a)).toBe(JSON.stringify(merged) === JSON.stringify(a));
+                }
+            }
         });
     });
 

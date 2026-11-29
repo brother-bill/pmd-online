@@ -8,7 +8,7 @@ import { moltresEncounter } from '../scenes/moltres-encounter';
 import type { EncounterStory } from '../scenes/moltres-encounter';
 import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { playKeeperIntro, playKeeperOutro } from '../scenes/keeper-scene';
-import type { KeeperMemory, KeeperSceneSpec } from '../scenes/keeper-scene';
+import type { KeeperFormeChange, KeeperMemory, KeeperSceneSpec } from '../scenes/keeper-scene';
 import {
     ARTICUNO_REVISIT,
     ENTEI_FIRST,
@@ -228,6 +228,12 @@ export interface BossEncounter {
          */
         alsoPlays?: readonly string[];
     };
+    /**
+     * A `phases` boss's forme changes (`KeeperSceneSpec.formeChanges`), the
+     * same on every visit: what the boss floor says mid-fight as each forme
+     * stands up (`bossFormeChanges`).
+     */
+    formeChanges?: readonly KeeperFormeChange[];
 }
 
 /**
@@ -249,6 +255,7 @@ function keeperRow(first: KeeperSceneSpec | BossEncounterScript, revisit: Keeper
         revisit: keeper(revisit),
         ...(isSpec(first) ? { firstWithStory: (memory: EncounterMemory) => keeper(first, memory) } : {}),
         revisitWithStory: memory => keeper(revisit, memory),
+        ...(revisit.formeChanges ? { formeChanges: revisit.formeChanges } : {}),
     };
 }
 
@@ -468,6 +475,11 @@ export function bossStoryAlsoPlays(dungeonId: string): readonly string[] {
 /** A dungeon's encounter pair — the template both ways when it has no row. */
 export function bossEncounter(dungeonId: string): BossEncounter {
     return BOSS_ENCOUNTERS[dungeonId] ?? DEFAULT_ENCOUNTER;
+}
+
+/** The forme change that stands `forme` up on this dungeon's boss floor, or null (`BossEncounter.formeChanges`). */
+export function bossFormeChange(dungeonId: string, forme: string): KeeperFormeChange | null {
+    return bossEncounter(dungeonId).formeChanges?.find(change => change.forme === forme) ?? null;
 }
 
 /** What a boss floor is deciding between (`bossSceneSource`). */

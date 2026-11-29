@@ -74,6 +74,7 @@ import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import {
     applyCampLedger,
     campAskedFlag,
@@ -106,6 +107,23 @@ export interface ImportBlobOptions {
      * snapshot is restored whole.
      */
     readonly keepKnownRecipes?: boolean;
+    /**
+     * Keep the local save's play time (#5150): merge its per-device
+     * `playtime` record into the restored one (`mergePlaytime`, a per-device
+     * max), so an older snapshot never lowers a device's count and two
+     * devices' play adds up. The same condition as `keepKnownRecipes`: only
+     * the same account's snapshot, never another account's or a pending
+     * restore's.
+     */
+    readonly keepPlaytime?: boolean;
+}
+
+/** What `SaveService.importBlob` kept of the local save it replaced. */
+export interface ImportBlobResult {
+    /** Known recipes the import kept that the blob did not carry (0 without `keepKnownRecipes`). */
+    readonly recipesKept: number;
+    /** True when the local play time raised the restored record (never without `keepPlaytime`). */
+    readonly playtimeRaised: boolean;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -2961,20 +2979,22 @@ export class SaveService {
      * Replace the entire local save with a server snapshot. The blob was
      * already validated against PmdSaveBlobSchema by the caller.
      *
-     * Resolves to how many known recipes the import kept that the blob did
-     * not carry (`ImportBlobOptions.keepKnownRecipes`): 0 when nothing was
-     * merged, which is always the case without the option.
+     * Resolves to what the import kept of the local save (`ImportBlobResult`):
+     * how many known recipes the blob did not carry, and whether the local
+     * play time raised the restored record. Nothing is kept without the
+     * matching `ImportBlobOptions` flag.
      */
-    async importBlob(blob: PmdSaveBlob, options: ImportBlobOptions = {}): Promise<number> {
+    async importBlob(blob: PmdSaveBlob, options: ImportBlobOptions = {}): Promise<ImportBlobResult> {
         // Refuse malformed input BEFORE invalidating the current save/run.
         const validated = PmdSaveBlobSchema.parse(blob);
         return this.db.replaceSave(() => this.importSaveBlob(validated, options));
     }
 
-    private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<number> {
+    private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<ImportBlobResult> {
         const collections = await this.db.collections();
         // Read before anything is wiped: the town records are replaced below.
         const knownBefore = options.keepKnownRecipes ? await this.storedKnownRecipes() : [];
+        const playtimeBefore = options.keepPlaytime ? await this.storedPlaytime() : null;
 
         const wipe = async (collection: {
             find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> };
@@ -3031,6 +3051,7 @@ export class SaveService {
         await this.importSyncExtra('home', blob.home);
         await this.importSyncExtra('townRecords', blob.townRecords);
         const recipesKept = await this.keepKnownRecipes(knownBefore);
+        const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
         // An open transfer row counted `expectOwned` against the save that
         // was just replaced, and the home it named is gone too. Repairing
@@ -3065,7 +3086,7 @@ export class SaveService {
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
-        return recipesKept;
+        return { recipesKept, playtimeRaised };
     }
 
     /** `crafting.known` as the local town records hold it now (doc 53 §5). */
@@ -3073,6 +3094,64 @@ export class SaveService {
         const town = await this.db.optionalCollection('pmdTownRecords');
         const doc = await town?.findOne(TOWN_RECORDS_ID).exec();
         return craftingRecordOf((doc?.toJSON() as PmdTownRecords | undefined)?.crafting).known;
+    }
+
+    /** `playtime` as the local town records hold it now (#5150). */
+    private async storedPlaytime(): Promise<PmdPlaytimeRecord> {
+        const town = await this.db.optionalCollection('pmdTownRecords');
+        const doc = await town?.findOne(TOWN_RECORDS_ID).exec();
+        return playtimeRecordOf((doc?.toJSON() as PmdTownRecords | undefined)?.playtime);
+    }
+
+    /**
+     * Merge `before` into the restored town records' `playtime`
+     * (`mergePlaytime`, per device the larger count), and say whether that
+     * raised anything. Each device only ever raises its own entry, so the
+     * local copy can hold play the snapshot has not seen (this device's,
+     * since its last push) and never less than it should: the merge can only
+     * add play that really happened. Written only when it changed something;
+     * every other town record is the snapshot's.
+     *
+     * Direct, like `keepKnownRecipes`: `replaceSave` holds every save write off.
+     */
+    private async keepPlaytime(before: PmdPlaytimeRecord): Promise<boolean> {
+        if (Object.keys(before.devices).length === 0) return false;
+        const town = await this.db.optionalCollection('pmdTownRecords');
+        if (!town) return false;
+        const doc = await town.findOne(TOWN_RECORDS_ID).exec();
+        const restored = doc ? (doc.toJSON() as Record<string, unknown>) : null;
+        const record = playtimeRecordOf(restored?.['playtime']);
+        const merged = mergePlaytime(record, before);
+        if (samePlaytime(merged, record)) return false;
+        await town.upsert({
+            ...(restored ?? { id: TOWN_RECORDS_ID }),
+            playtime: merged,
+            updatedAt: new Date().toISOString(),
+        });
+        return true;
+    }
+
+    /**
+     * Merge another copy's play time into the local town records
+     * (`mergePlaytime`), on the town-records queue, and say whether that
+     * raised anything. For a copy of this account's save whose play really
+     * happened: the cloud copy a player chose to fork away from
+     * (`SyncService.keepLocalSave`), or one that differs from the local save
+     * only in play time. Writes nothing (and creates no document) when
+     * `other` adds nothing, or in a build without the town records.
+     *
+     * Never asks for a push: the caller pushes when it means to.
+     */
+    async mergeTownPlaytime(other: PmdPlaytimeRecord): Promise<boolean> {
+        if (Object.keys(other.devices).length === 0) return false;
+        if (!(await this.db.optionalCollection('pmdTownRecords'))) return false;
+        return this.mutateTownRecords(current => {
+            const record = playtimeRecordOf(current.playtime);
+            const merged = mergePlaytime(record, other);
+            return samePlaytime(merged, record)
+                ? { patch: {}, result: false }
+                : { patch: { playtime: merged }, result: true };
+        });
     }
 
     /**
