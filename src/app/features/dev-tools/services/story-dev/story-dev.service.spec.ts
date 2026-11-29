@@ -750,6 +750,25 @@ describe('StoryDevService — Play the outro on a boss point (R78)', () => {
         expect(scene.openDebugRun).not.toHaveBeenCalled();
     });
 
+    it('every "Play the outro" row on the line reaches its boss floor and presses the win there, Meteor Cave\'s phased Deoxys included', async () => {
+        const fixture = make();
+        bossFloorWithIntro(fixture, 5 * POLL_MS);
+        const { service, calls } = fixture;
+        const rows = service.points().filter(row => row.bossOutro);
+        expect(rows.map(row => row.id)).toEqual(expect.arrayContaining(['beat:act1.lugia', 'boss:meteor-cave']));
+        const missed: string[] = [];
+        for (const row of rows) {
+            calls.length = 0;
+            const result = await settle(service.playBossOutro(row.index), 20_000);
+            const travel = calls.slice(Math.max(0, calls.indexOf('intro')));
+            // The dungeon the row names is the one entered, and the win is pressed once, after its intro.
+            if (result !== null || !calls.includes(`run ${row.dungeonId}`) || !travel.includes('dev defeatAll')) {
+                missed.push(`${row.id}: ${result} ${JSON.stringify(calls.filter(call => call.startsWith('run ') || call.startsWith('dev ')))}`);
+            }
+        }
+        expect(missed).toEqual([]);
+    });
+
     it('a floor that refuses the win (a party guest\'s) is the no-win outcome on the strip, with Retry behind it', async () => {
         const fixture = make();
         bossFloorWithIntro(fixture, 5 * POLL_MS);

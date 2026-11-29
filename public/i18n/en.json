@@ -17872,6 +17872,8 @@
             "generatorKeyHint": "While on, Esc on a floor opens the dungeon generator instead of the ground menu.",
             "damageTrace": "Damage trace",
             "damageTraceHint": "Lists every hit on a floor: raw damage, tuned damage and HP left.",
+            "bossPhaseScenes": "Boss phase scenes",
+            "bossPhaseScenesHint": "Defeat every enemy, and the story browser's Play the outro, fell every phase of a boss fought in phases (Deoxys's formes). While on, each phase change plays its scene on the way; while off, they are skipped.",
             "colliderMarkers": "Collider markers",
             "colliderMarkersHint": "Outlines every collider (physics bodies, map placeholders) and logs map clicks. Applies on the next map entry.",
             "netcodeLog": "Netcode log",

@@ -218,6 +218,49 @@ describe('debugDefeatAllEnemies (Dev tools → Defeat every enemy, R79)', () => 
         expect(defeat).toHaveBeenCalledOnce();
     });
 
+    it('fells whatever the fight stands up next, round after round, while `next` says something is coming', async () => {
+        const { engine, grid, releasePrompt } = liveEngine([makeEnemy('phase-0', 4)]);
+        // A fight of three phases: each emptied board stands the next one up, after a load.
+        let phase = 0;
+        const next = vi.fn(() => {
+            if (phase >= 2) return null;
+            phase++;
+            return Promise.resolve().then(() => {
+                const enemy = makeEnemy(`phase-${phase}`, 4 + phase);
+                grid.add(enemy);
+                engine.setEnemies([enemy]);
+            });
+        });
+        const seen: string[] = [];
+        const listener = (data: { entityId: string }) => seen.push(data.entityId);
+        EventBus.on(AppEvents.ENTITY_DEFEATED, listener);
+        try {
+            expect(await engine.debugDefeatAllEnemies({ next })).toBe(3);
+        } finally {
+            EventBus.off(AppEvents.ENTITY_DEFEATED, listener);
+        }
+        expect(seen).toEqual(['phase-0', 'phase-1', 'phase-2']);
+        expect(next).toHaveBeenCalledTimes(3);
+        expect(engine.getAllEnemies()).toEqual([]);
+        expect(releasePrompt).toHaveBeenCalledOnce();
+    });
+
+    it('stops asking `next` once the run has ended, and stops a fight that never ends at its bound', async () => {
+        const ended = liveEngine([makeEnemy('enemy-0', 4)]);
+        vi.spyOn(ended.engine, 'defeatEntity').mockImplementation(async () => {
+            (ended.engine as unknown as { running: boolean }).running = false;
+        });
+        const never = vi.fn(() => Promise.resolve());
+        await ended.engine.debugDefeatAllEnemies({ next: never });
+        expect(never).not.toHaveBeenCalled();
+
+        // A `next` that always promises someone and never stands anyone.
+        const empty = liveEngine([makeEnemy('enemy-0', 4)]);
+        const forever = vi.fn(() => Promise.resolve());
+        expect(await empty.engine.debugDefeatAllEnemies({ next: forever })).toBe(1);
+        expect(forever).toHaveBeenCalledOnce();
+    });
+
     it('does nothing on a puppet, or with the engine stopped', async () => {
         const puppet = liveEngine([makeEnemy('enemy-0', 4)]);
         puppet.engine.puppetEnemyPhase = () => true;
