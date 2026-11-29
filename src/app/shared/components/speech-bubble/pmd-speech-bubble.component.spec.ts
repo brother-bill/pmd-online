@@ -8,11 +8,12 @@ import { PmdSpeechBubbleComponent, bubbleFrame, bubbleUnitPx } from './pmd-speec
 @Component({
     imports: [PmdSpeechBubbleComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    template: `<app-pmd-speech-bubble [tone]="tone()" [tail]="tail()">Sit</app-pmd-speech-bubble>`,
+    template: `<app-pmd-speech-bubble [tone]="tone()" [tail]="tail()" [unit]="unit()">Sit</app-pmd-speech-bubble>`,
 })
 class HostComponent {
     readonly tone = signal<BubbleTone>('dark');
     readonly tail = signal<BubbleTailSide>('bottom');
+    readonly unit = signal<number | null>(null);
 }
 
 /** The observers made since the test began, so a test can say "the box changed". */
@@ -139,6 +140,22 @@ describe('PmdSpeechBubbleComponent — the one outline round HTML (owner 2026-11
         expect(bubble.querySelector('svg')?.style.width).not.toBe(first);
         fixture.destroy();
         expect(observers[0].disconnected).toBe(true);
+    });
+
+    it('takes a set unit over its font size (an icon box draws at 1x)', async () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.tone.set('light');
+        fixture.componentInstance.unit.set(1);
+        const bubble = fixture.nativeElement.querySelector('app-pmd-speech-bubble') as HTMLElement;
+        layOut(bubble, 32, 27, 24);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const svg = bubble.querySelector('svg')!;
+        // 32 × 27 CSS px at one CSS px a frame px: the frame is the box plus the tail.
+        expect(svg.style.width).toBe('32px');
+        expect(svg.style.height).toBe(`${27 + BUBBLE_TAIL.height}px`);
+        expect(bubble.style.marginBottom).toBe(`${BUBBLE_TAIL.height}px`);
     });
 
     it('wears a plain panel until it is measured (no observer here)', async () => {

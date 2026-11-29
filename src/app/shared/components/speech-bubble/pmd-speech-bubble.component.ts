@@ -85,6 +85,7 @@ export function bubbleFrame(width: number, height: number, unit: number, side: B
  * - **Before it is measured** (its first frame, or a browser without the
  *   observer) the host wears a plain rounded panel in the same tone, so it
  *   is never bare words.
+ * - **Unit.** `unit` sets the frame px's CSS px outright (an icon).
  * - **Tones.** `light` (the chat bubble's cream and navy) and `dark` (the
  *   HUD panel). Forced colors draw it in the system's.
  * - Decoration only: the SVG is `aria-hidden`; the host's own content is
@@ -152,6 +153,12 @@ export function bubbleFrame(width: number, height: number, unit: number, side: B
 export class PmdSpeechBubbleComponent {
     readonly tone = input<BubbleTone>('light');
     readonly tail = input<BubbleTailSide>('bottom');
+    /**
+     * CSS px per frame px, when the host's font size is the wrong measure
+     * (a 32px icon box draws its bubble at one CSS px a frame px, as the
+     * scene does at 1x). Default: `bubbleUnitPx` of the host's font size.
+     */
+    readonly unit = input<number | null>(null);
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly size = signal<{ width: number; height: number; unit: number } | null>(null);
@@ -160,7 +167,8 @@ export class PmdSpeechBubbleComponent {
     protected readonly frame = computed(() => {
         const size = this.size();
         if (!size || size.width <= 0 || size.height <= 0) return null;
-        return bubbleFrame(size.width, size.height, size.unit, this.tail());
+        const unit = this.unit();
+        return bubbleFrame(size.width, size.height, unit !== null && unit > 0 ? Math.round(unit) : size.unit, this.tail());
     });
 
     constructor() {
