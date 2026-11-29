@@ -9,6 +9,8 @@ import {
 } from '../../../../testing/fake-audio-context';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { NIGHT_TOWN_BGM, STORY_SCORE_BGM } from '../../../shared/config/music-registry';
 import { MusicService } from './music.service';
 
 /**
@@ -197,3 +199,135 @@ describe('MusicService: the mixer', () => {
         expect(audio.context().gains[0].gain.value).toBeCloseTo(expected(0.3, 0.7), 5);
     });
 });
+
+/**
+ * Loop seams (owner's originals, 2026-11-29): Night Town ends on a hard step
+ * into its first sample and Sacred Shrine fades into silence, so neither may
+ * simply wrap. The next pass starts just before the seam on a second
+ * element while the ending pass fades out (`BALANCE.musicLoop`).
+ */
+describe('MusicService: loop seams', () => {
+    let audio: FakeAudioHarness;
+    let restoreMedia: () => void;
+    let music: MusicService;
+
+    const volume = () => 0.35 * TestBed.inject(AudioSettingsService).musicGain();
+
+    beforeEach(async () => {
+        localStorage.clear();
+        audio = installFakeAudioContext();
+        restoreMedia = stubMediaElementPlayback();
+        music = TestBed.inject(MusicService);
+        await TestBed.inject(AudioGraphService).unlock();
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        audio.restore();
+        restoreMedia();
+        vi.useRealTimers();
+    });
+
+    /** The element a track streams from, playing, at `at` seconds into a 75.05 s file. */
+    function playingAt(el: HTMLMediaElement, at: number): void {
+        Object.defineProperty(el, 'duration', { value: 75.05, configurable: true });
+        Object.defineProperty(el, 'paused', { value: false, configurable: true });
+        Object.defineProperty(el, 'currentTime', { value: at, writable: true, configurable: true });
+        el.dispatchEvent(new Event('timeupdate'));
+    }
+
+    function tapped(): HTMLMediaElement[] {
+        return audio.context().sources.map(source => source.mediaElement);
+    }
+
+    it('starts the next pass just before Night Town\'s seam, fading in while the ending pass fades out', async () => {
+        await music.play(NIGHT_TOWN_BGM);
+        const [first] = tapped();
+        const seam = BALANCE.musicLoop.nightTown;
+
+        playingAt(first, 60);
+        playingAt(first, 70);
+        expect(tapped()).toHaveLength(1);
+
+        playingAt(first, 74.5);
+        await vi.advanceTimersByTimeAsync(750 - seam.leadMs);
+
+        const elements = tapped();
+        expect(elements).toHaveLength(2);
+        const [outgoing, incoming] = audio.context().gains;
+        expect((first as HTMLAudioElement).loop).toBe(false);
+        expect((elements[1] as HTMLAudioElement).loop).toBe(true);
+        expect((elements[1] as HTMLAudioElement).src).toContain('sound/original/night-town.mp3');
+        expect(outgoing.gain.ramps().at(-1)?.value).toBe(0);
+        expect(incoming.gain.ramps().at(-1)?.value).toBeCloseTo(volume(), 5);
+        // The same track, as far as anyone listening for a change can tell.
+        expect(music.current()).toBe(NIGHT_TOWN_BGM);
+        expect(music.track()).toBe(NIGHT_TOWN_BGM);
+
+        const pause = vi.spyOn(first, 'pause');
+        await vi.advanceTimersByTimeAsync(seam.leadMs);
+        expect(pause).toHaveBeenCalled();
+        expect(outgoing.disconnected).toBe(true);
+    });
+
+    it('starts Sacred Shrine\'s next pass at full level under the fading tail', async () => {
+        await music.play(STORY_SCORE_BGM.sacredShrine);
+        const [first] = tapped();
+        const seam = BALANCE.musicLoop.sacredShrine;
+
+        playingAt(first, 70);
+        playingAt(first, 72);
+        await vi.advanceTimersByTimeAsync(75_050 - 72_000 - seam.leadMs);
+
+        expect(tapped()).toHaveLength(2);
+        const [outgoing, incoming] = audio.context().gains;
+        expect(incoming.gain.value).toBeCloseTo(volume(), 5);
+        expect(incoming.gain.ramps()).toHaveLength(0);
+        expect(outgoing.gain.ramps().at(-1)?.value).toBe(0);
+    });
+
+    it('watches the new pass for its own seam, round after round', async () => {
+        await music.play(NIGHT_TOWN_BGM);
+        playingAt(tapped()[0], 74.5);
+        await vi.advanceTimersByTimeAsync(500);
+        const second = tapped()[1];
+
+        playingAt(second, 74.5);
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(tapped()).toHaveLength(3);
+        expect(music.current()).toBe(NIGHT_TOWN_BGM);
+    });
+
+    it('leaves the native loop alone when the timer comes after the pass has wrapped (a throttled tab)', async () => {
+        await music.play(NIGHT_TOWN_BGM);
+        const [first] = tapped();
+        playingAt(first, 74.5);
+        // The element wrapped on its own before the timer fired.
+        (first as { currentTime: number }).currentTime = 0.3;
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(tapped()).toHaveLength(1);
+        expect((first as HTMLAudioElement).loop).toBe(true);
+        // …and the next approach crosses as usual.
+        playingAt(first, 74.5);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(tapped()).toHaveLength(2);
+    });
+
+    it('a library track loops natively, and a new track or a stop cancels a pending seam', async () => {
+        await music.play('explorers_of_sky/theme');
+        playingAt(tapped()[0], 74.9);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(tapped()).toHaveLength(1);
+
+        await music.play(NIGHT_TOWN_BGM);
+        const night = tapped()[1];
+        playingAt(night, 74.5);
+        await music.stop();
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(tapped()).toHaveLength(2);
+        expect(music.current()).toBeNull();
+    });
+});
+

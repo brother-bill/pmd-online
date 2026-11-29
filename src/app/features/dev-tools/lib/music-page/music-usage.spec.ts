@@ -4,6 +4,7 @@ import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { STORY_SCORE_OWNER_FLAGGED } from '../../../story/config/story-score.config';
 import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { RESTAURANT_FAVORITE_TRACKS } from '../../../restaurant/scenes/radio/radio-track';
+import { HUB_DESCRIPTOR } from '../../../town/scenes/hub-world/square-stations';
 import { MUSIC_PASS } from './music-pass';
 import { beatLabel, musicFlags, musicUsage } from './music-usage';
 
@@ -38,6 +39,17 @@ describe('the Music page\'s usage index', () => {
         }
     });
 
+    it('gives each dungeon the reason its DUNGEON_BGM row names, and lists the dojo\'s row', () => {
+        const usage = musicUsage();
+        for (const def of DUNGEON_REGISTRY) {
+            const row = REGISTRY.DUNGEON_BGM[def.id];
+            const use = (usage.get(row.track) ?? []).find(u => u.kind === 'dungeon' && u.where === def.displayName);
+            expect(use?.detail, def.id).toBe(`its regular floors: ${row.why}`);
+        }
+        const dojo = (usage.get(REGISTRY.DUNGEON_BGM['marowak-dojo'].track) ?? []).filter(u => u.kind === 'dungeon');
+        expect(dojo.map(u => u.where)).toEqual(['Marowak Dojo']);
+    });
+
     it('names the town\'s places from their descriptors, and the café lobby', () => {
         const where = (track: string) => (musicUsage().get(track) ?? []).map(u => `${u.kind}:${u.where}`);
         expect(where(REGISTRY.HUB_BGM)).toContain('place:Pokémon Square');
@@ -45,6 +57,18 @@ describe('the Music page\'s usage index', () => {
         expect(where(REGISTRY.SOUTH_BGM)).toContain('place:The Landing');
         expect(where(REGISTRY.RESTAURANT_LOBBY_BGM)).toContain("place:Spinda's Café");
         expect(where(REGISTRY.FOREST_BGM)).toContain('place:Base camp: forest');
+    });
+
+    it('lists the owner\'s originals where they play: Night Town after dark, Sacred Shrine at its story points', () => {
+        const where = (track: string) => (musicUsage().get(track) ?? []).map(u => `${u.kind}:${u.where}`);
+        expect(HUB_DESCRIPTOR.nightBgm).toBe(REGISTRY.NIGHT_TOWN_BGM);
+        expect(where(REGISTRY.NIGHT_TOWN_BGM)).toEqual(['place:Pokémon Square at night', 'place:Base camp at night', "cafe:The radio's shelf"]);
+        expect(where(REGISTRY.STORY_SCORE_BGM.sacredShrine)).toEqual([
+            `story:${beatLabel('act2.jirachi-day-4')}`,
+            'keeper:Act 2: Jirachi (wish cave)',
+            'keeper:Act 3: Jirachi (dreaming)',
+            "cafe:The radio's shelf",
+        ]);
     });
 
     it('lists each story-score row under its story point, with how it plays and why', () => {

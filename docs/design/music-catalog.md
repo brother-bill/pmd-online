@@ -11,10 +11,10 @@ The picker's numbers and the variety limit are that job's choices._
 
 | File | What it is |
 |---|---|
-| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (298): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (300: the CDN's 298 game and Stadium tracks and the owner's two originals, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
-| `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene. #5120 moves scenes onto the picker. |
+| `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene, and `DUNGEON_BGM`, every dungeon's regular-floor track with its reason. #5120 moves scenes onto the picker. |
 | `BALANCE.musicPick` | The picker's numbers: `favoriteWeight` 3, `otherWeight` 1, `recentWindow` 3. |
 
 ## The uses
@@ -40,8 +40,8 @@ The picker's numbers and the variety limit are that job's choices._
 | `ambience` | A track the owner's notes name as ambience: the sound of a place more than a song. Each carries a kind (below). |
 
 A track may serve several uses. Every use has at least three tracks (the
-spec fails otherwise). The thinnest today are `night` and `festival`, three
-each.
+spec fails otherwise). The thinnest today is `festival`, with three;
+`night` has four since the owner's Night Town (2026-11-29).
 
 ## Ambience tracks
 
@@ -119,18 +119,70 @@ below, the owner's words as they are.
   tracks.
 - **No track is the fixed choice of more than 3 scenes.** A scene is a
   constant or story-score slot in `music-registry.ts`, one per dungeon for
-  the dungeon tables (`THEME_BGM`, `DUNGEON_BGM_OVERRIDES`), one per
-  encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`), and
-  one per story point for the story score's own tracks (`STORY_SCORE_BGM`,
-  counted row by row in `story-score.config.ts`). The
+  the dungeon tables (`DUNGEON_BGM`, and `THEME_BGM` as its fallback), one
+  per encounter file for the shared guardian score (`BOSS_CUTSCENE_BGM`),
+  and one per story point for the story score's own tracks
+  (`STORY_SCORE_BGM`, counted row by row in `story-score.config.ts`). The
   café's playlists are a jukebox, not a scene. Today's offenders are on
-  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: thirteen theme-tag
-  dungeon tracks (the forest's Apple Woods plays in 11 dungeons) and the
-  three guardian cutscene tracks. The list only shrinks: a count may not
-  grow, a lower count must be written down, and a track back under the
-  limit must leave.
+  `FIXED_CHOICE_ALLOWLIST` with their counts and reasons: the three
+  guardian cutscene tracks. The thirteen theme-tag dungeon tracks (the
+  forest's Apple Woods played in 11 dungeons) left it on 2026-11-29, when
+  every dungeon got its own track (below). The list only shrinks: a count
+  may not grow, a lower count must be written down, and a track back under
+  the limit must leave.
 - **Every favorite has a scene.** Seventeen of the 21 had none on
   2026-11-28; the story score placed them all (R20, below).
+
+## Dungeon tracks
+
+Owner, 2026-11-29: "you're telling me all of our dungeons 100+ use the same
+22 songs? surely we have more variance?" Until then a dungeon's regular
+floors played its first theme tag's track (`THEME_BGM`), so 104 dungeons
+shared 22 tracks. Now every dungeon has its own row in `DUNGEON_BGM`
+(`music-registry.ts`), `{ track, why }`, in story order, and
+`bgmForDungeon` reads it. `THEME_BGM` is only the fallback for a def with
+no row, and no registry dungeon uses it. Boss floors, the guardian cutscene
+score, the story score, the Keeper scenes' cues and the café are separate
+tables and did not change.
+
+How a row is chosen (the order the choices were made in):
+
+1. **The dungeon's own theme**, where the library has one (Mt. Thunder,
+   Stormy Sea, Temporal Tower, Apple Woods and about fifty more), or the
+   owner's pick where they made one (Tiny Woods plays Rescue Team DX's Mt.
+   Thunder, 2026-10-27).
+2. **An owner favorite that fits** the dungeon's tags and guardian (Mt.
+   Freeze for Mt. Faraway, Mt. Blaze DX for Reshiram's Wyvern Hill, the
+   Blizzard Island medley for Snow Path).
+3. **Otherwise the owner's tags and vibe** against the dungeon's theme
+   tags, guardian and place in the story: calm, cheerful and playful tracks
+   early, tense and eerie ones deep in the post-game, and the owner's
+   ambience notes where they describe the place ("underwater ambience" for
+   the Water Maze, the lava and fire ambience for Chi-Yu's Golden Chamber).
+   The mazes take the three random-dungeon themes.
+
+Only `explore` tracks are offered, so a track the owner's review took off
+dungeon duty (a title theme, a dojo, a town; its `usesNote` says so) never
+plays on a floor. Town and camp beds are left out too, so a dungeon never
+sounds like home. Each row's `why` names the owner's tags or note behind
+it, and the Dev tools Music page shows it beside the dungeon ("its regular
+floors: ..."). The one row that is not a registry dungeon is the Marowak
+Dojo's bouts, which keep the canon dojo theme.
+
+The rules (`dungeon-bgm.spec.ts`):
+
+- Every registry dungeon has a row, and every row names a registry dungeon
+  (or the dojo) and gives a reason.
+- Every dungeon's track is a catalog `explore` track, never retired, never a
+  town, camp or ambient bed.
+- **No track plays under more than 2 dungeons**, and **two dungeons next to
+  each other in story order never share one**.
+- At least 100 distinct tracks across the registry (103 on 2026-11-29: only
+  the Spacial Cliffs theme is shared, by its own cliffs and the rift they
+  lead to).
+
+A new dungeon gets a row here in the same change; the spec fails without
+one.
 
 ## The story score
 
@@ -161,3 +213,62 @@ quests. A favorite that the 2026-11-26 shelf rework retired (the Blizzard
 Island medley) is back. The run playlist's wire bound
 (`BALANCE.restaurant.run.playlistMax`) went from 48 to 72 for it, so a
 build from before cannot join a run a newer host starts until it updates.
+
+## The owner's original tracks
+
+Owner, 2026-11-29: "i liked night-A and sacred-B if we wanted to keep
+those". Two tracks made for this game with the owner's ElevenLabs
+subscription, not ripped from a game, leveled to the library's loudness
+(-14.6 LUFS) and uploaded to `sound/original/` (75 s each). They are rows
+299 and 300 of the listening pass, with `source: "original"`, and the
+Music page files them under "Original" rather than a game.
+
+| Track | Id | Uses | Where it plays |
+|---|---|---|---|
+| Night Town ("calm music-box night theme") | `original/night-town` (`NIGHT_TOWN_BGM`) | night, town, rest | Pokémon Square and the base camp (every ground) in the lighting clock's `night` phase, in place of their own track; the café radio's shelf |
+| Sacred Shrine ("slow reverent shrine theme") | `original/sacred-shrine` (`STORY_SCORE_BGM.sacredShrine`, `BOSS_CUTSCENE_BGM.pass`) | sacred, legendary | Three story points, below; the café radio's shelf |
+
+**Night.** A town map may name a `nightBgm` beside its `bgm`
+(`DistrictDescriptor`). `placeTrackAt` picks it while the lighting clock is
+in its `night` phase (21:00 to 05:00 New York time, the sky the map draws),
+never under Always daytime or on a map with no outdoor lighting. Every place
+that gives a map its music back reads the hour through `mapMusic()`, and a
+map that stays up across dusk or dawn crossfades over
+`BALANCE.nightMusic.crossfadeMs`, but only while the music playing is still
+one of the map's own two tracks: a story scene, an ambient bed or a room's
+theme keeps the music until it hands it back. Before this no town music had
+a night variant.
+
+**Sacred Shrine's story points**, each one a calm sacred or legendary moment
+whose track also played somewhere else:
+
+1. A2-4b, the first Lantern Festival (`act2.jirachi-day-4`): names of
+   forgotten things set on the water, a rite, for which doc 68 asks for the
+   calmest track. It played Time Gear (Remix), which also carries day 6 and
+   Two seats and is on the café's favorites.
+2. A2-4c, Jirachi asleep in its crystal at the bottom of Wish Cave, and
+3. A3-5c, the star dreaming in The Nightmare: the two Keeper scenes that let
+   the team by without a fight (`pass`). Both played Heartwarming, the
+   reconciliation theme of every guardian, with nothing reconciled.
+
+Harrowfield's shrine carrot (A4-1a) keeps Rescue Team DX's Dream: the
+owner already tagged it sacred, and no other scene plays it. The variety
+rule holds: the spec counts Sacred Shrine as two fixed scenes (a story-score
+row and the guardian table's `pass` slot, one encounter file) and Night
+Town as one, every one under three.
+
+**Loops.** Neither file loops cleanly on its own: Night Town plays to its
+last sample and steps straight to its first (a click), and Sacred Shrine
+fades out over its last four seconds into 0.6 s of silence. `loopSeam`
+names both, and `MusicService` warms a second element and starts it just
+before the seam while the ending pass fades out (`BALANCE.musicLoop`:
+Night Town a 250 ms crossfade, Sacred Shrine a full-level start 2.5 s before
+the end, under a tail already at -38 dB). The element's native loop stays
+the fallback when a timer comes late. The files are not edited.
+
+**Adding another.** Its row goes in the listening pass with
+`source: "original"`, its file in `ORIGINAL_TRACK_FILES`
+(`music-registry.ts`, so the asset-reference check holds it to
+`scripts/assets/cdn-keys.json`, refreshed by `pnpm run audit:asset-refs --
+--write`), a `manual` row in `public/asset-attribution/audio.json`, and a
+line in `THIRD_PARTY_NOTICES.md`'s "Generated music".

@@ -1,5 +1,6 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { musicTrackPath } from '../../../shared/config/music-registry';
+import { loopSeam, musicTrackPath } from '../../../shared/config/music-registry';
+import type { LoopSeam } from '../../../shared/config/music-registry';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import type { MediaVolume } from '../audio-graph/audio-graph.service';
@@ -27,6 +28,13 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * Autoplay: browsers block play() before the first user gesture. When
  * that happens the requested track is parked and retried on the next
  * pointer/keydown, so "start BGM on scene create" is always safe to call.
+ *
+ * Loop seams: a track whose file cannot loop on its own (`loopSeam`, the
+ * owner's two originals) still loops natively, and on top of that a second
+ * element is warmed and started just before the seam while the ending pass
+ * fades out (`BALANCE.musicLoop`). The native loop stays the fallback: a seam
+ * timer that fires late (a throttled background tab) finds the pass already
+ * wrapped and leaves it alone, so a seam is never worse than a plain loop.
  */
 /**
  * Every BGM's level before the player's master × music gain. Exported because
@@ -74,6 +82,8 @@ export class MusicService {
     private syncOp = 0;
     /** The track a synced operation last took over, while it still holds it. */
     private syncedTrack: string | null = null;
+    /** The loop seam being watched on the playing element, if its track has one. */
+    private seam: SeamWatch | null = null;
 
     /** Baseline BGM level before the user's master/music gains apply. */
     private static readonly BASE_VOLUME = MUSIC_BASE_VOLUME;
@@ -157,6 +167,7 @@ export class MusicService {
             return Promise.resolve('playing');
         }
         this.supersedeSynced();
+        this.disarmSeam();
         this.currentTrack = track;
 
         const previous = this.audio;
@@ -194,6 +205,7 @@ export class MusicService {
             () => {
                 this.pendingGestureTrack = null;
                 if (opts.fadeInMs) void level.fadeTo(this.volume, opts.fadeInMs);
+                this.armSeam(el, track);
                 return 'playing' as const;
             },
             (error: unknown) => {
@@ -210,6 +222,7 @@ export class MusicService {
     /** Fade the current track out and stop. Resolves when silent. */
     stop(fadeOutMs = 0): Promise<void> {
         this.supersedeSynced();
+        this.disarmSeam();
         this.currentTrack = null;
         this.pendingGestureTrack = null;
         const el = this.audio;
@@ -293,6 +306,7 @@ export class MusicService {
     async startSynced(track: string, positionMs: () => number): Promise<SyncedPlayResult> {
         const op = ++this.syncOp;
         this.pendingGestureTrack = null;
+        this.disarmSeam();
         let el = this.currentTrack === track ? this.audio : null;
         if (!el) {
             const previous = this.audio;
@@ -426,6 +440,98 @@ export class MusicService {
         this.play(track, { fadeInMs: fadeMs });
     }
 
+    // ─── loop seams (`loopSeam`, `BALANCE.musicLoop`) ───
+
+    /** Watch `el`'s position for its track's seam, when the track has one and loops. */
+    private armSeam(el: HTMLAudioElement, track: string): void {
+        this.disarmSeam();
+        const seam = loopSeam(track);
+        if (!seam || !el.loop || this.audio !== el) return;
+        const watch: SeamWatch = { el, track, seam, next: null, timer: null, stop: () => undefined };
+        const onTime = () => this.nearSeam(watch);
+        el.addEventListener('timeupdate', onTime);
+        watch.stop = () => el.removeEventListener('timeupdate', onTime);
+        this.seam = watch;
+    }
+
+    /** Stop watching, and let go of a warmed next pass nobody started. */
+    private disarmSeam(): void {
+        const watch = this.seam;
+        if (!watch) return;
+        this.seam = null;
+        watch.stop();
+        if (watch.timer !== null) clearTimeout(watch.timer);
+        if (watch.next) this.silence(watch.next);
+    }
+
+    /** Milliseconds of the pass left before the file ends, or null while the element cannot say. */
+    private remainingMs(el: HTMLAudioElement): number | null {
+        const left = (el.duration - el.currentTime) * 1000;
+        const rate = el.playbackRate > 0 ? el.playbackRate : 1;
+        return Number.isFinite(left) ? left / rate : null;
+    }
+
+    /** A `timeupdate` on the watched pass: warm the next one, and set the seam's timer once it is close. */
+    private nearSeam(watch: SeamWatch): void {
+        if (this.seam !== watch || this.audio !== watch.el) return;
+        const left = this.remainingMs(watch.el);
+        if (left === null || watch.el.paused) return;
+        const { warmMs, armMs } = BALANCE.musicLoop;
+        if (!watch.next && left <= warmMs) {
+            const next = this.element(watch.track);
+            next.preload = 'auto';
+            next.load();
+            watch.next = next;
+        }
+        if (watch.timer === null && left <= watch.seam.leadMs + armMs) {
+            watch.timer = setTimeout(() => this.crossSeam(watch), Math.max(0, left - watch.seam.leadMs));
+        }
+    }
+
+    /**
+     * The seam: the warmed pass starts from the top (fading in over
+     * `fadeInMs`, or at full level) and the ending pass fades out over
+     * `leadMs` and stops at its end. A timer that came late, after the native
+     * loop already wrapped, changes nothing: the next approach re-arms it.
+     */
+    private crossSeam(watch: SeamWatch): void {
+        watch.timer = null;
+        if (this.seam !== watch || this.audio !== watch.el) return;
+        const old = watch.el;
+        const left = this.remainingMs(old);
+        // A wrapped pass has a whole loop left; a punctual timer leaves about `leadMs`.
+        if (left === null || old.paused || left > watch.seam.leadMs + BALANCE.musicLoop.armMs) return;
+        const next = watch.next ?? this.element(watch.track);
+        watch.next = null;
+        this.disarmSeam();
+
+        old.loop = false;
+        const outgoing = this.levelOf(old);
+        outgoing.cancel();
+        void this.fadeOutAndStop(old, Math.max(1, Math.min(watch.seam.leadMs, left)));
+
+        if (next.currentTime > 0) next.currentTime = 0;
+        next.loop = true;
+        const { fadeInMs } = watch.seam;
+        const level = this.levelOf(next);
+        level.set(fadeInMs > 0 ? 0 : this.volume);
+        this.audio = next;
+        next.play().then(
+            () => {
+                if (this.audio !== next) return;
+                if (fadeInMs > 0) void level.fadeTo(this.volume, fadeInMs);
+                this.armSeam(next, watch.track);
+            },
+            () => {
+                // Refused mid-session (it was playing a moment ago): replay the
+                // track from the top through the ordinary path, gesture retry included.
+                if (this.audio !== next || this.currentTrack !== watch.track) return;
+                this.currentTrack = null;
+                void this.play(watch.track);
+            },
+        );
+    }
+
     /**
      * A fresh element for a track, CORS-clean.
      *
@@ -522,6 +628,18 @@ function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
             resolve();
         });
     });
+}
+
+/** The loop seam watched on the playing element (`armSeam`). */
+interface SeamWatch {
+    readonly el: HTMLAudioElement;
+    readonly track: string;
+    readonly seam: LoopSeam;
+    /** The next pass, warmed `BALANCE.musicLoop.warmMs` ahead. */
+    next: HTMLAudioElement | null;
+    timer: ReturnType<typeof setTimeout> | null;
+    /** Takes the `timeupdate` listener off. */
+    stop: () => void;
 }
 
 /** A track warmed by `preload()`, with the promise that says it is ready. */

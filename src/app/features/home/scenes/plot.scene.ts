@@ -5757,8 +5757,9 @@ export class PlotScene extends DistrictScene {
         if (this.roomBgmPlaying) {
             // Back to the CAMP's theme, not the plot's old one (doc 33 §3):
             // each terrain has its own, and the descriptor is the only thing
-            // that knows which camp this visit is standing on.
-            this.musicService.play(this.descriptor.bgm, { crossfadeMs: 800, fadeInMs: 800 });
+            // that knows which camp this visit is standing on (and, after
+            // dark, its night track: `mapMusic`).
+            this.musicService.play(this.mapMusic(), { crossfadeMs: 800, fadeInMs: 800 });
             this.roomBgmPlaying = false;
         }
     }
@@ -5831,7 +5832,7 @@ export class PlotScene extends DistrictScene {
             // hub would put a second of the wrong music under the transition
             // the hub is about to start its own track over.
             if (this.scene.isActive()) {
-                this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
+                this.musicService.play(this.mapMusic(), { crossfadeMs: 600, fadeInMs: 600 });
             }
             this.roomBgmPlaying = false;
         }

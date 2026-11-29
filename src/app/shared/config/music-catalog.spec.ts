@@ -49,27 +49,14 @@ const ROWS = (VIBES as { tracks: readonly VibeRow[] }).tracks;
 const MAX_FIXED_SCENES = 3;
 
 /**
- * Today's tracks over `MAX_FIXED_SCENES`, with the count they stood at on
- * 2026-11-28 and why. This list ONLY SHRINKS: a track may not climb past its
- * count, a new track may not join, and a track back at or under the limit
- * must leave the list. Each one is a theme tag's dungeon track (every
- * dungeon of that tag with no override plays it) or the guardian cutscene
- * score; the story-score pass (#5120) is where they get split.
+ * Today's tracks over `MAX_FIXED_SCENES`, with the count they stood at and
+ * why. This list ONLY SHRINKS: a track may not climb past its count, a new
+ * track may not join, and a track back at or under the limit must leave the
+ * list. What is left is the guardian cutscene score; the thirteen theme-tag
+ * dungeon tracks (Apple Woods under 11 dungeons) left it on 2026-11-29, when
+ * every dungeon got its own row in `DUNGEON_BGM`.
  */
 const FIXED_CHOICE_ALLOWLIST: Readonly<Record<string, { readonly scenes: number; readonly why: string }>> = {
-    'explorers_of_sky/1-29-apple-woods': { scenes: 11, why: 'THEME_BGM.forest: every forest dungeon without an override' },
-    'explorers_of_sky/1-31-cave-and-side-path': { scenes: 10, why: 'THEME_BGM.cave, also the fallback for an untagged dungeon' },
-    'explorers_of_sky/1-111-fortune-ravine': { scenes: 9, why: 'THEME_BGM.ruin' },
-    'explorers_of_sky/1-129-spacial-cliffs': { scenes: 8, why: 'THEME_BGM.sky' },
-    'explorers_of_sky/1-109-murky-forest': { scenes: 8, why: 'THEME_BGM.spooky' },
-    'explorers_of_sky/1-24-waterfall-cave': { scenes: 7, why: 'THEME_BGM.water' },
-    'explorers_of_sky/1-37-far-amp-plains': { scenes: 6, why: 'THEME_BGM.electric' },
-    'explorers_of_sky/1-34-steam-cave': { scenes: 5, why: 'THEME_BGM.fire' },
-    'explorers_of_sky/1-132-icicle-forest': { scenes: 5, why: 'THEME_BGM.ice' },
-    'explorers_of_sky/1-107-deep-star-cave': { scenes: 5, why: 'THEME_BGM.space' },
-    'explorers_of_sky/1-40-northern-desert': { scenes: 5, why: 'THEME_BGM.desert' },
-    'explorers_of_sky/1-121-boulder-quarry': { scenes: 4, why: 'THEME_BGM.rock' },
-    'explorers_of_sky/1-36-amp-plains': { scenes: 4, why: 'THEME_BGM.meadow' },
     'explorers_of_sky/1-6-in-the-depths-of-the-pit': {
         scenes: 7,
         why: 'BOSS_CUTSCENE_BGM.depths: every guardian encounter opens on it',
@@ -96,7 +83,7 @@ const UNDESCRIBED_IN_GAME_WITHOUT_USES: readonly string[] = [
 ];
 
 /** `music-registry.ts` exports whose values are per-dungeon tables, counted once per dungeon that plays them. */
-const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM_OVERRIDES']);
+const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM']);
 
 /** Story-score tables one slot of which many scenes share, counted once per scene file that names the slot. */
 const SHARED_SCORE_TABLES: Readonly<Record<string, string>> = {
@@ -329,6 +316,48 @@ describe('enforced variety (owner 2026-11-28)', () => {
     });
 });
 
+describe('the owner\'s original tracks (2026-11-29)', () => {
+    const ORIGINALS = { 'original/night-town': 'Night Town', 'original/sacred-shrine': 'Sacred Shrine' } as const;
+
+    it('are catalog rows marked original, with the uses the owner asked for', () => {
+        for (const [id, title] of Object.entries(ORIGINALS)) {
+            const row = ROWS.find(r => r.id === id) as (VibeRow & { source?: string }) | undefined;
+            expect(row?.title, id).toBe(title);
+            expect(row?.source, id).toBe('original');
+            expect(row?.described, id).toBe(true);
+            expect(row?.vibe, id).not.toBe('');
+            expect(catalogTrack(id)?.retired, id).toBe(false);
+        }
+        // Only these two are original: every other row is a game rip or the Stadium's rave.
+        expect(ROWS.filter(r => (r as { source?: string }).source === 'original').map(r => r.id)).toEqual(Object.keys(ORIGINALS));
+        expect(catalogTrack('original/night-town')?.uses).toEqual(['night', 'town', 'rest']);
+        expect(catalogTrack('original/sacred-shrine')?.uses).toEqual(['sacred', 'legendary']);
+        expect(REGISTRY.NIGHT_TOWN_BGM).toBe('original/night-town');
+        expect(REGISTRY.STORY_SCORE_BGM.sacredShrine).toBe('original/sacred-shrine');
+        expect(REGISTRY.BOSS_CUTSCENE_BGM.pass).toBe('original/sacred-shrine');
+    });
+
+    it('stream from sound/original/ and cross their loop seam (neither file loops on its own)', () => {
+        expect(musicTrackPath('original/night-town')).toBe('sound/original/night-town.mp3');
+        expect(musicTrackPath('original/sacred-shrine')).toBe('sound/original/sacred-shrine.mp3');
+        expect(REGISTRY.loopSeam('original/night-town')).toEqual(BALANCE.musicLoop.nightTown);
+        expect(REGISTRY.loopSeam('original/sacred-shrine')).toEqual(BALANCE.musicLoop.sacredShrine);
+        // A library track loops natively, as it always has.
+        expect(REGISTRY.loopSeam(REGISTRY.HUB_BGM)).toBeNull();
+        for (const id of Object.keys(ORIGINALS)) {
+            const seam = REGISTRY.loopSeam(id)!;
+            // The seam fits in a 75 s file, and a fade-in never outlasts the lead.
+            expect(seam.leadMs, id).toBeGreaterThan(0);
+            expect(seam.leadMs, id).toBeLessThan(10_000);
+            expect(seam.fadeInMs, id).toBeLessThanOrEqual(seam.leadMs);
+        }
+    });
+
+    it('are on the café radio\'s shelf', () => {
+        for (const id of Object.keys(ORIGINALS)) expect(REGISTRY.RESTAURANT_RADIO_TRACKS, id).toContain(id);
+    });
+});
+
 describe('pickTrack', () => {
     const SEEDS = Array.from({ length: 400 }, (_, i) => i * 7919 + 1);
 
@@ -358,10 +387,16 @@ describe('pickTrack', () => {
         const recent = pool.slice(0, BALANCE.musicPick.recentWindow);
         for (const seed of SEEDS) expect(recent).not.toContain(pickTrack('explore', { avoid: recent, seed }));
         // A use of exactly three: the window would empty it, so only the newest is skipped.
+        const festival = tracksFor('festival').map(track => track.id);
+        expect(festival.length).toBe(3);
+        const heard = new Set(SEEDS.map(seed => pickTrack('festival', { avoid: festival, seed })));
+        expect([...heard].sort()).toEqual(festival.slice(0, 2).sort());
+        // Four night tracks since the owner's Night Town (2026-11-29): the window
+        // skips the last three heard, so the one heard before them is next.
         const night = tracksFor('night').map(track => track.id);
-        expect(night.length).toBe(3);
-        const heard = new Set(SEEDS.map(seed => pickTrack('night', { avoid: night, seed })));
-        expect([...heard].sort()).toEqual(night.slice(0, 2).sort());
+        expect(night).toHaveLength(4);
+        expect(night).toContain(REGISTRY.NIGHT_TOWN_BGM);
+        for (const seed of SEEDS.slice(0, 40)) expect(pickTrack('night', { avoid: night, seed })).toBe(night[0]);
     });
 
     it('the same seed gives the same track, so a party hears one song', () => {

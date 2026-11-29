@@ -1480,6 +1480,48 @@ export const BALANCE = {
         recentWindow: 3,
     },
 
+    /**
+     * A track whose file cannot loop on its own seam (`loopSeam` in
+     * `music-registry.ts`): `MusicService` starts the next pass `leadMs`
+     * before the file ends, fades it in over `fadeInMs` (0: at full level)
+     * and fades the ending pass out over `leadMs`. Measured on the owner's
+     * originals as uploaded (2026-11-29, both 75.05 s).
+     */
+    musicLoop: {
+        /**
+         * Night Town plays to its last sample (about -22 dB RMS) and steps
+         * straight to its first (a jump of ~8,800 between two samples where
+         * the track's 99th percentile is ~1,000): a click on a native loop.
+         * A quarter-second crossfade covers the step and keeps the music
+         * box's pulse.
+         */
+        nightTown: { leadMs: 250, fadeInMs: 250 },
+        /**
+         * Sacred Shrine fades out from 71 s (-24 dB) to silence at 74.4 s.
+         * The next pass starts at full level at 72.5 s, under a tail already
+         * at -38 dB, so the opening's attack is kept and nothing dips.
+         */
+        sacredShrine: { leadMs: 2500, fadeInMs: 0 },
+        /** The next pass is warmed (a second element buffering the file) this long before its seam. */
+        warmMs: 10_000,
+        /**
+         * The seam's timer is set once the pass is this close to it, from a
+         * `timeupdate` (which fires every 15-250 ms), so it lands on the
+         * millisecond rather than on the event's cadence.
+         */
+        armMs: 1_000,
+    },
+
+    /**
+     * A town map's night track (`DistrictDescriptor.nightBgm`, the square and
+     * the base camp): how often a standing map checks the lighting clock's
+     * phase, and the crossfade when night falls or ends under the player.
+     */
+    nightMusic: {
+        checkMs: 5_000,
+        crossfadeMs: 2_000,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
