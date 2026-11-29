@@ -1076,6 +1076,15 @@ export class Home3dScene {
         return this.stage.frameCount();
     }
 
+    /**
+     * One more draw of the room as it stands, through its own `render` (no
+     * `draw` step, no frame counted): a Decorate swap copies the picture in
+     * the same task (`View3dHandoverService.registerView`).
+     */
+    redraw(): void {
+        if (!this.disposed) this.render(0);
+    }
+
     /** The GPU behind the stage, for Auto's first guess. */
     gpuRenderer(): string {
         return this.stage.gpuRenderer();

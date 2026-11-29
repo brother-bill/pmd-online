@@ -9,6 +9,7 @@ import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline,
 import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
+import { View3dHandoverService } from './view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
 import type { CampCameraFraming } from '../lib/decorate-return';
@@ -65,6 +66,7 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly device = inject(HOME_3D_DEVICE);
     private readonly pilot = inject(CAMP_3D_PILOT_TERRAINS);
     private readonly ui = inject(UiSettingsService);
+    private readonly handover = inject(View3dHandoverService);
     private readonly source = signal<PlotSceneSource | null>(null);
     /** The camera's cover as the plot was left (`leavePlot`), until the view is gone or a source attaches: see `partingFrame`. */
     private parting: { readonly shade: WalkShadeFrame } | null = null;
@@ -116,13 +118,22 @@ export class Camp3dWalkService extends FullViewHost {
             stopListening();
             this.deadline.disarm();
         });
+        // The camp's walk mode is a surface a Decorate swap hands over to
+        // (Done on a deed holder's lot, `View3dHandoverService`).
+        this.handover.addHost(this);
         effect(() => {
             const show = this.shows();
             untracked(() => {
                 if (show && !this.isOpen()) {
                     void this.open();
                     this.deadline.arm();
-                } else if (!show && this.isOpen()) void this.close();
+                } else if (!show && this.isOpen()) {
+                    // Decorate on a lot walked in the camp's view: the docked
+                    // editor's camp comes up in its place, behind a held
+                    // picture rather than the 2D lot (owner playtest 2026-11-29).
+                    if (this.editor.open()) this.handover.begin();
+                    void this.close();
+                }
             });
         });
     }

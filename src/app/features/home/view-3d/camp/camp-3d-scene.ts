@@ -758,6 +758,19 @@ export class Camp3dScene {
         return this.frames;
     }
 
+    /**
+     * One draw of the camp as it stands: this view's grade, then the post
+     * chain or a plain render. Each frame ends in it; a Decorate swap calls
+     * it once more (no step, no frame counted) to copy the picture in the
+     * same task (`View3dHandoverService.registerView`).
+     */
+    redraw(dt = 0): void {
+        // The grade is one uniform per page: this view's, for this draw.
+        this.look.rig.applyGrade(this.renderer);
+        if (this.post && this.postActive) this.post.render(dt);
+        else this.renderer.render(this.scene, this.camera);
+    }
+
     /** The GPU string this view's context tells (Auto's first input); '' where the browser hides it or the context is gone. */
     gpuRenderer(): string {
         return webglGpuRenderer(this.renderer);
@@ -1656,10 +1669,7 @@ export class Camp3dScene {
         collectLights(this.scene, this.lights);
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
-        // The grade is one uniform per page: this view's, for this draw.
-        this.look.rig.applyGrade(this.renderer);
-        if (this.post && this.postActive) this.post.render(dt);
-        else this.renderer.render(this.scene, this.camera);
+        this.redraw(dt);
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();

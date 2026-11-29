@@ -486,7 +486,11 @@ export class StoryDevService {
      * "Defeat every enemy" pressed (`runDungeonDevAction`, R79). Every enemy
      * falls through the real defeat path, so the real outro plays and records
      * what play records (the beat, the choices, `bossFirstMetFlag`, the
-     * clear). Pressed again, it writes the same save and plays it again.
+     * clear). A boss fought in phases (Deoxys's formes) falls whole, every
+     * forme in turn, its forme-change scenes skipped unless Dev tools →
+     * Dungeon's Boss phase scenes switch is on (`BossFloor.resolveWholeFightForDev`,
+     * owner playtest 2026-11-29). Pressed again, it writes the same save and
+     * plays it again.
      */
     async playBossOutro(index: number): Promise<StoryDevRefusal | null> {
         const step = this.timeline().steps[index];

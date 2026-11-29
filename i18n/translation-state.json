@@ -362,6 +362,8 @@
         "devTools.time.squareWeatherStory": [null,null],
         "devTools.time.squareWeatherSun": [null,null],
         "devTools.title": [null,null],
+        "devTools.toggle.bossPhaseScenes": [null,null],
+        "devTools.toggle.bossPhaseScenesHint": [null,null],
         "devTools.toggle.colliderMarkers": [null,null],
         "devTools.toggle.colliderMarkersHint": [null,null],
         "devTools.toggle.damageTrace": [null,null],
