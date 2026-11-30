@@ -235,6 +235,9 @@ export const ACT3_SQUARE_LINES = {
             hero('story.act3.offer.9'),
             palkia('story.act3.offer.10'),
             dialga('story.act3.offer.11'),
+            // Story consistency report 2026-11-29, §8: the rule the Return is
+            // built on (remembering holds a thing here), noticed by the hero.
+            heroThinks('story.act3.offer.11a'),
             // R53: how the town went (all at once, at 6:14, everyone home): Chime's roll call, paid at A3-3d.
             palkia('story.act3.offer.11b', 'Sad'),
             dialga('story.act3.offer.11c', 'Sad'),

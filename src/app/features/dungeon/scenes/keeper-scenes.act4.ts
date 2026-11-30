@@ -89,6 +89,10 @@ const REVELATION: KeeperBeat[] = [
     partner(`${C}.rev.5d`, 'Crying'),
     { pause: 2000 },
     k(`${C}.rev.6`, 'Sad'),
+    // Story consistency report 2026-11-29, §8: the rule the Return is built
+    // on, from the king a carrot called back, and the Partner keeping it.
+    k(`${C}.rev.6b`),
+    partner(`${C}.rev.6c`, 'Teary-Eyed'),
     narrator(`${C}.rev.7`),
     // The descent's "there is more" (doc 68 §3.9): 59F, the story walked 20.
     k(`${C}.rev.8`),

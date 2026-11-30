@@ -13,6 +13,7 @@ import { quietOnCancel } from '../../../../core/scenes/base/scene-load-cancelled
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
+import { oldWellMark } from './act2-well-cutscene';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
@@ -28,6 +29,7 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/square-old-well.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-post-cutscene.spec.ts
+// stage-audit: features/town/scenes/hub-world/act4-return-cutscene.spec.ts
 
 /**
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
@@ -64,9 +66,13 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  *   Tyranitar and Starly in the first place and Alakazam walking up to the
  *   middle one (`THREE_SEATS_STAGING`), with `alakazam-charter`'s extra
  *   exchange.
- * - A4-6c "The Return": the well's voices at dusk, the bell before the
- *   sprite, the hill over its painting with the pair sitting on it and the
- *   tail flame (`RETURN_HILL_STAGING`), Vow 3's echo; then the act card
+ * - A4-6c "The Return": staged at the Old Well at dusk (`RETURN_WELL_STAGING`):
+ *   the walker hidden, the Partner on the rim, the town's voices said by
+ *   name with their faces (`ACT4_RETURN_VOICE_CAST`), the hero's kitchen on
+ *   a blank stage with the choice to go back (`RETURN_CROSSING_CHOICE`), the
+ *   bell heard, then the hero down the hill path with it ringing; then the
+ *   hill over its painting with the pair sitting on it and the tail flame
+ *   (`RETURN_HILL_STAGING`), Vow 3's echo; then the act card
  *   (`ACT4_COMPLETE_CARD`).
  * - The epilogue (A4-7a to A4-7d): Nib's name (over the guild hall
  *   painting, the guild on it: `NAMES_STAGING`), the post (`chime-post`,
@@ -124,6 +130,29 @@ export const ACT4_SQUARE_CAST = {
 } as const satisfies Record<string, SceneCastMember>;
 
 export const ACT4_SQUARE_DEX_NOS = [...new Set(Object.values(ACT4_SQUARE_CAST).map(member => member.dexNo))];
+
+/**
+ * The town's voices out of the well at A4-6c who are not in the square's own
+ * cast (story consistency report 2026-11-29, §8: fourteen unnamed boxes in a
+ * row read as noise, not as the town calling). Each line is said by its
+ * speaker, by name and with their face; nobody here is staged. Whiscash,
+ * Kecleon, Magnemite, Sableye, Chime and Miltank speak from
+ * `ACT4_SQUARE_CAST`. Kept apart so only the Return warms these portraits
+ * (`ACT4_RETURN_DEX_NOS`).
+ */
+export const ACT4_RETURN_VOICE_CAST = {
+    lapras: { species: 'Lapras', dexNo: 131 },
+    hoothoot: { species: 'Hoothoot', dexNo: 163 },
+    pachirisu: { species: 'Pachirisu', dexNo: 417 },
+    lugia: { species: 'Lugia', dexNo: 249 },
+    raikou: { species: 'Raikou', dexNo: 243 },
+    okidogi: { species: 'Okidogi', dexNo: 1014 },
+    ogerpon: { species: 'Ogerpon', dexNo: 1017 },
+    jirachi: { species: 'Jirachi', dexNo: 385 },
+} as const satisfies Record<string, SceneCastMember>;
+
+/** What the Return warms: the square's cast and the town's voices. */
+export const ACT4_RETURN_DEX_NOS = [...new Set([...ACT4_SQUARE_DEX_NOS, ...Object.values(ACT4_RETURN_VOICE_CAST).map(member => member.dexNo)])];
 
 /**
  * Speakers with no single face, by line-table id → the i18n key of the name
@@ -336,24 +365,25 @@ export const ACT4_SQUARE_LINES = {
     return: {
         // R60: how long the hero has been gone.
         open: [narrator('story.act4.return.open.1'), narrator('story.act4.return.open.2'), narrator('story.act4.return.open.3')],
+        // The town, by name and face (report §8): each voice in its speaker's own tic.
         voices: [
-            narrator('story.act4.return.voice.1'),
-            narrator('story.act4.return.voice.2'),
-            narrator('story.act4.return.voice.3'),
-            narrator('story.act4.return.voice.4'),
-            narrator('story.act4.return.voice.5'),
-            narrator('story.act4.return.voice.6'),
-            narrator('story.act4.return.voice.7'),
-            narrator('story.act4.return.voice.8'),
-            narrator('story.act4.return.voice.9'),
-            narrator('story.act4.return.voice.10'),
+            whiscash('story.act4.return.voice.1', 'Happy'),
+            sceneLine('kecleon')('story.act4.return.voice.2'),
+            sceneLine('magnemite')('story.act4.return.voice.3'),
+            sceneLine('lapras')('story.act4.return.voice.4'),
+            sceneLine('hoothoot')('story.act4.return.voice.5'),
+            sceneLine('pachirisu')('story.act4.return.voice.6', 'Surprised'),
+            sableye('story.act4.return.voice.7', 'Happy'),
+            chime('story.act4.return.voice.8', 'Happy'),
+            miltank('story.act4.return.voice.9', 'Happy'),
+            sceneLine('lugia')('story.act4.return.voice.10'),
         ],
-        raikouRunning: [narrator('story.act4.return.voice.raikou.running')],
-        raikouWaiting: [narrator('story.act4.return.voice.raikou.waiting')],
+        raikouRunning: [sceneLine('raikou')('story.act4.return.voice.raikou.running', 'Determined')],
+        raikouWaiting: [sceneLine('raikou')('story.act4.return.voice.raikou.waiting', 'Determined')],
         voicesEnd: [
-            narrator('story.act4.return.voice.11'),
-            narrator('story.act4.return.voice.12'),
-            narrator('story.act4.return.voice.13'),
+            sceneLine('okidogi')('story.act4.return.voice.11', 'Determined'),
+            sceneLine('ogerpon')('story.act4.return.voice.12', 'Happy'),
+            sceneLine('jirachi')('story.act4.return.voice.13'),
             narrator('story.act4.return.lighthouse.1'),
         ],
         narration: [
@@ -367,6 +397,9 @@ export const ACT4_SQUARE_LINES = {
         why: [
             narrator('story.act4.return.why.0'),
             uxie('story.act4.return.why.1'),
+            // Report §8.2: Uxie's rule would charge the hero their memories
+            // again. It does not, and Uxie says why: the holding pays.
+            uxie('story.act4.return.why.1b'),
             uxie('story.act4.return.why.2', 'Sad'),
             partner('story.act4.return.why.3', 'Teary-Eyed'),
         ],
@@ -375,10 +408,19 @@ export const ACT4_SQUARE_LINES = {
             narrator('story.act4.return.across.2'),
             narrator('story.act4.return.across.3'),
             narrator('story.act4.return.across.4'),
-            narrator('story.act4.return.across.5'),
-            narrator('story.act4.return.across.6'),
         ],
+        // The hero's own choice to go back (report §8.2: "The hero makes no
+        // choice"): a tone choice, line-swap only (`RETURN_CROSSING_CHOICE`).
+        // All narration, as the rest of the kitchen: a line of the hero's own
+        // would frame the camera on the silhouette, which is pinned to the
+        // screen, and move it off the well behind the black.
+        go: [narrator('story.act4.return.across.reply.go')],
+        look: [narrator('story.act4.return.across.reply.look')],
+        wait: [narrator('story.act4.return.across.reply.wait')],
+        leave: [narrator('story.act4.return.across.5'), narrator('story.act4.return.across.6')],
+        // Heard first, at the well; then seen, coming down the hill path.
         bell: [narrator('story.act4.return.bell.1')],
+        arrive: [narrator('story.act4.return.bell.2')],
         hill: [narrator('story.act4.return.hill.1'), narrator('story.act4.return.hill.2')],
         // R30: the two of them, with nothing to say yet.
         seen: [partner('story.act4.return.seen.1', 'Crying'), hero('story.act4.return.seen.2', 'Teary-Eyed')],
@@ -474,6 +516,17 @@ export const CHIME_POST_CHOICE = {
     options: ['yours', 'zangoose', 'point'] as const,
 } as const;
 
+/**
+ * What the hero does in the kitchen when the bell rings (A4-6c, report §8):
+ * a tone choice; every answer goes back, and only its own line follows.
+ */
+export const RETURN_CROSSING_CHOICE = {
+    id: 'return-crossing',
+    prompt: 'story.act4.return.across.ask',
+    options: ['go', 'look', 'wait'] as const,
+} as const;
+export type ReturnCrossing = (typeof RETURN_CROSSING_CHOICE.options)[number];
+
 /** Act 4's card (doc 71 A4-6c), opened by the square after the Return: the end of the first campaign. */
 export const ACT4_COMPLETE_CARD: ActCompleteData = {
     titleKey: 'story.campaign.act4.card.title',
@@ -493,7 +546,7 @@ export function act4SquareLines(
     script: StoryScript,
     speciesName: (species: string) => string,
 ): (table: readonly SceneLine[]) => StoryLine[] {
-    const cast = castLines(script, ACT4_SQUARE_CAST, speciesName);
+    const cast = castLines(script, { ...ACT4_SQUARE_CAST, ...ACT4_RETURN_VOICE_CAST }, speciesName);
     const voices: Readonly<Record<string, string>> = ACT4_SQUARE_VOICES;
     return table =>
         table.map(line => {
@@ -1422,41 +1475,162 @@ export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl
 }
 
 /**
- * A4-6c, the act's last scene: the well's voices at dusk, the bell from the
- * hill path, then the hill (over its painting, a tail flame on the ridge as
- * a flare) with the pair sitting on it (`RETURN_HILL_STAGING`), Vow 3's echo
- * (the Partner turns to the hero for it) and the little dance (the hero
- * hops where they sit, and the Partner leans in). The rising subtitles are
- * story boxes (doc 71 §15 item 13: several on screen at once is not built).
+ * A4-6c's marks in the square (report §8.3: "Stage it in the square"), from
+ * the well handed to the scene (`OLD_WELL_POINT`). The Partner sits on the
+ * rim where they sat at A2-5d (`OLD_WELL_MARKS.partnerSeat`, a post), alone.
+ * The hero comes down the hill path at the bell: from `pathReach` px toward
+ * the square's hill (`ctx.hill()`; the hill itself when it is nearer, as on
+ * the live square, where it rises just north-west of the well) to the
+ * cobbles beside the well (`OLD_WELL_MARKS.beside`), fading in as they set
+ * out. The walker is hidden from the first line to the last: the text says
+ * the hero has been gone a hundred days.
+ */
+export const RETURN_WELL_STAGING = {
+    pathReach: 90,
+    /** The hero's walk down, px a second: unhurried. */
+    walkPxPerSec: 48,
+    /** The hero's fade in on the path, ms (a cut under Reduce motion). */
+    fadeInMs: 600,
+} as const;
+
+/** Where the hero sets out from: toward the hill, at most `pathReach` from the well. */
+export function returnPathStart(well: StagePoint, hill: StagePoint): StagePoint {
+    const dx = hill.x - well.x;
+    const dy = hill.y - well.y;
+    const length = Math.hypot(dx, dy);
+    if (length <= RETURN_WELL_STAGING.pathReach) return { x: hill.x, y: hill.y };
+    const k = RETURN_WELL_STAGING.pathReach / length;
+    return { x: Math.round(well.x + dx * k), y: Math.round(well.y + dy * k) };
+}
+
+/** What A4-6c asks of its cast in the square (`CutsceneStage.ensureLoaded`): the Partner sits and turns; the hero walks down the path. */
+export function returnWellAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return declareAnimations([
+        { species: script.cast.partner.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.hero.species, animations: CUTSCENE_WALK_ANIMATIONS },
+    ]);
+}
+
+/**
+ * A4-6c, the act's last scene (report §8, owner 2026-11-29: "A reunion fix
+ * is good too"). The square fades out, then in at dusk: the walker is
+ * hidden for the whole scene and the camera is on the Old Well, where the
+ * Partner sits on the rim (`RETURN_WELL_STAGING`). The Partner looks into
+ * the well as the town's voices rise out of it, each said by its speaker,
+ * by name and with their face, and for Uxie's rule (the reunion's cause,
+ * and why it costs the hero no memories this time). The hero's side is the
+ * kitchen on a blank stage (`playAcross`), where they choose to go back
+ * (`RETURN_CROSSING_CHOICE`). Back at the well the bell is heard before the
+ * sprite (doc 13 §9): the ring, the Partner turning round with a "!", then
+ * the hero coming down the hill path to the well with the bell ringing in
+ * their paw (a ♪ over them). Then the hill, over its painting (a tail flame
+ * on the ridge as a flare), with the pair sitting on it
+ * (`RETURN_HILL_STAGING`), Vow 3's echo (the Partner turns to the hero for
+ * it) and the little dance (the hero hops where they sit, and the Partner
+ * leans in). Reduced motion: no walk, no fades, the hero set down beside the
+ * well. A sprite that does not load is left out; every line still plays.
+ * Resolves with the crossing's answer, null when unanswered.
  */
 export async function playReturn(
     ctx: Act4SquareContext,
-    opts: { vow: ThirdVow | null; raikouWaiting: boolean },
-): Promise<void> {
+    opts: { vow: ThirdVow | null; raikouWaiting: boolean; well?: StagePoint },
+): Promise<ReturnCrossing | null> {
+    const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.return;
     const S = RETURN_HILL_STAGING;
+    const W = RETURN_WELL_STAGING;
+    const well = opts.well ?? OLD_WELL_POINT;
     const still = ctx.reducedMotion();
+    const camera = ctx.scene.cameras.main;
     const light = lightScene(ctx.scene, 'dusk', { reducedMotion: still });
+    // The walker is gone before anything is seen: the square fades out while
+    // the well is set (a cut under Reduce motion: all of it in one frame).
+    let dark = false;
+    if (!still) {
+        await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
+        dark = true;
+    }
     let black: HeldBlack | null = null;
     let cast: PaintingCast<'hero' | 'partner'> | null = null;
+    let answer: ReturnCrossing | null = null;
     try {
-        await ctx.say(say(L.open));
+        ctx.setPlayerVisible(false);
+        await stage.ensureLoaded(returnWellAnimations(script));
+        const partner = await stage.spawn(script.cast.partner.species, oldWellMark(well, 'partnerSeat'), {
+            facing: 'down',
+            depth: 40,
+            footing: 'post',
+            variant: spriteVariantFor(script.cast.partner),
+        });
+        await lookAt(ctx, well, 0);
+        if (dark) {
+            camera.fadeIn(900, 0, 0, 0);
+            dark = false;
+        }
+
+        await ctx.say(cueLines(say(L.open), { 1: () => partner?.face('up') }));
         await ctx.say(say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]));
+        // The Partner turns back to the square for the cold open's lines.
+        partner?.face('down');
         await ctx.say(say(L.narration));
         // Why the hero can come back, said at last (doc 71 §23): Uxie's
-        // second rule, and why Uxie held it back.
-        await ctx.say(say(L.why));
-        // The hero's side, on a blank stage (never painted, never named):
-        // their own shape in the lamplight, the pull, the bell ringing once,
-        // what it costs, the lamp put out, and the walk back into the dark.
-        await playAcross(ctx, still);
+        // second rule, the toll, and why Uxie held it back; the Partner
+        // answers down into the well.
+        await ctx.say(cueLines(say(L.why), { 0: () => partner?.face('up') }));
+        // The hero's side, on a blank stage (never painted, never named).
+        answer = await playAcross(ctx, still, well);
+        partner?.face('down');
         // The bell is heard before the sprite (doc 13 §9).
         ctx.playSfx(BELL_RING_SFX);
         // The score's cue: A Wish for Peace over the well's voices' track (`story-score.config.ts`).
         ctx.playScoreCue();
-        await ctx.say(say(L.bell));
+        const start = returnPathStart(well, ctx.hill());
+        const beside = oldWellMark(well, 'beside');
+        await ctx.say(
+            cueLines(say(L.bell), {
+                // "At the well, {{partner}} turns round."
+                0: () => {
+                    if (!partner) return;
+                    partner.faceToward(start);
+                    void director.emote(partner.sprite, '!', 700);
+                },
+            }),
+        );
+        // Then seen: down the hill path to the well, the bell ringing in their paw.
+        const hero = await stage.spawn(script.cast.hero.species, still ? beside : start, {
+            facing: 'down',
+            depth: 40,
+            walkSpeed: W.walkPxPerSec,
+            variant: spriteVariantFor(script.cast.hero),
+        });
+        let walked: Promise<void> = Promise.resolve();
+        if (hero && !still) {
+            // Faded in as they set out, their shadow with them.
+            const shadowAlpha = hero.shadow.alpha;
+            hero.sprite.setAlpha(0);
+            hero.shadow.setAlpha(0);
+            ctx.scene.tweens.add({ targets: hero.sprite, alpha: 1, duration: W.fadeInMs });
+            ctx.scene.tweens.add({ targets: hero.shadow, alpha: shadowAlpha, duration: W.fadeInMs });
+            // Awaited after the line; pre-handled so a scene cancelled mid-line leaves no unhandled rejection.
+            walked = quietOnCancel(hero.walkTo(beside));
+        }
+        await ctx.say(
+            cueLines(say(L.arrive), {
+                0: () => {
+                    if (!hero) return;
+                    void director.emote(hero.sprite, '♪', 900);
+                    partner?.faceToward(hero.position);
+                },
+            }),
+        );
+        await walked;
+        if (hero && partner) {
+            hero.faceToward(partner.position);
+            partner.faceToward(hero.position);
+        }
         black = await overBackdrop(ctx.scene, 'hill-dusk', still ? 0 : 700);
+        stage.destroyAll();
         cast = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, S, S.scale), { still, animations: returnHillAnimations(ctx.script) });
         const c = cast;
         await ctx.say(say(L.hill));
@@ -1476,17 +1650,27 @@ export async function playReturn(
             }),
         );
         await black.lift(still ? 0 : 900);
+        return answer;
     } finally {
+        if (dark) camera.fadeIn(600, 0, 0, 0);
         black?.destroy();
         cast?.dismiss();
+        stage.destroyAll();
+        ctx.setPlayerVisible(true);
         light.destroy();
         ctx.restoreTheme();
         ctx.restoreCamera();
     }
 }
 
-/** A4-6c's kitchen (`RETURN_KITCHEN_STAGING`): the `across` lines, with the hero's silhouette in them. */
-async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void> {
+/**
+ * A4-6c's kitchen (`RETURN_KITCHEN_STAGING`): the `across` lines, with the
+ * hero's silhouette in them, the choice to go back
+ * (`RETURN_CROSSING_CHOICE`, its own line after), and the leaving; the
+ * camera is set back on the well before the kitchen lifts. Resolves with
+ * the answer, null when unanswered.
+ */
+async function playAcross(ctx: Act4SquareContext, still: boolean, well: StagePoint): Promise<ReturnCrossing | null> {
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.return;
     const K = RETURN_KITCHEN_STAGING;
@@ -1517,13 +1701,34 @@ async function playAcross(ctx: Act4SquareContext, still: boolean): Promise<void>
                 1: () => void c.emote('hero', '♪'),
                 // "You stand in the kitchen for a long time": back to the lamp.
                 3: () => c.face('hero', 'left'),
-                // "Then you turn off the lamp."
-                4: () => fade(lamp, 0, 1200),
-                // "And you go back across the dark": away, fading as they go.
-                5: () => void c.move('hero', K.away, 'up-right', { ms: 2600, alpha: 0 }),
             }),
         );
+        // The hero's choice (report §8.2): every answer goes back.
+        const result = await ctx.say([
+            ctx.script.choice(RETURN_CROSSING_CHOICE.id, RETURN_CROSSING_CHOICE.prompt, [...RETURN_CROSSING_CHOICE.options]),
+        ]);
+        const picked = result[RETURN_CROSSING_CHOICE.id];
+        const answer = (RETURN_CROSSING_CHOICE.options as readonly string[]).includes(picked ?? '') ? (picked as ReturnCrossing) : null;
+        await ctx.say(
+            cueLines(say(L[answer ?? 'go']), {
+                // "Wait one more day": the bell rings again, louder.
+                0: () => {
+                    if (answer === 'wait') void c.emote('hero', '♪');
+                },
+            }),
+        );
+        await ctx.say(
+            cueLines(say(L.leave), {
+                // "Then you turn off the lamp."
+                0: () => fade(lamp, 0, 1200),
+                // "And you go back across the dark": away, fading as they go.
+                1: () => void c.move('hero', K.away, 'up-right', { ms: 2600, alpha: 0 }),
+            }),
+        );
+        // Back on the well, whatever framed a line in the dark, before the kitchen lifts.
+        await lookAt(ctx, well, 0);
         await kitchen.lift(still ? 0 : 900);
+        return answer;
     } finally {
         cast?.dismiss();
         lamp?.destroy();

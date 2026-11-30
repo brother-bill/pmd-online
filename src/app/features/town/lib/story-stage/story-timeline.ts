@@ -30,12 +30,14 @@
  *    rest due (those beats come back as `unreached`, with why).
  *
  * A beat whose scene plays other beats in the same sitting (`sittings`:
- * Pecharunt's unbinding and farewell, the Return straight after Three seats)
- * is ONE step. Each of those beats joins its host's step where it is due
- * once the ones before it are recorded, as the game records them, and is
- * listed in `alsoPlays`. A beat that is not due then stays a step of its own
- * (R62: the line had a point for each, and Play went to the square, which
- * only recorded the first two and played the Return again for the third).
+ * Pecharunt's unbinding and farewell) is ONE step. Each of those beats
+ * joins its host's step where it is due once the ones before it are
+ * recorded, as the game records them, and is listed in `alsoPlays`. A beat
+ * that is not due then stays a step of its own (R62: the line had a point
+ * for each, and Play went to the square, which only recorded the first two
+ * and played the Return again for the third). The Return is a step of its
+ * own again since 2026-11-29 (`story-stage-catalog.ts`): on a parked save
+ * the square plays Three seats alone, so each point's Play plays its point.
  *
  * The state BEFORE a step is the union of what every earlier step added, so
  * "jump to step i" writes exactly the beats, clears and flags a player who

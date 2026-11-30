@@ -543,12 +543,12 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.three-seats': {
         chapter: 'A4-6b',
         title: 'Three seats',
-        scene: 'Square entry after the farewell, the hill at dusk; the Return follows when due.',
+        scene: 'Square entry after the farewell, the hill at dusk; a player gets the Return straight on when due (a parked save plays it as the next point).',
     },
     'act4.return': {
         chapter: 'A4-6c',
         title: 'The Return',
-        scene: 'The Old Well and the hill at dusk; the act card. Needs the act\'s required clears. Personal.',
+        scene: 'The Old Well at dusk (the Partner on the rim, the town by name), the hero\'s kitchen (return-crossing), the bell and the hero down the hill path, then the hill; the act card. Needs the act\'s required clears. Personal.',
     },
     'epilogue.names': {
         chapter: 'A4-7a',
