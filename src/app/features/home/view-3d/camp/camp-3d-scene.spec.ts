@@ -748,7 +748,7 @@ describe('Camp3dScene — the staged reveal', () => {
         scene.stageCamera.zoom(CAMP_3D.camera.maxDistance);
         tick!(16 * 5);
         // Queued at the zoom's first frame (in the fake nothing drawn has a program, so the whole goal is queued), one a frame.
-        const queued = (scene as unknown as { compileQueue: THREE.Object3D[] }).compileQueue;
+        const queued = (scene as unknown as { compiles: { queued: readonly THREE.Object3D[] } }).compiles.queued;
         expect(queued).toContain(edge);
         const turn = queued.indexOf(edge);
         for (let n = 0; n <= turn; n++) tick!(16 * (6 + n));

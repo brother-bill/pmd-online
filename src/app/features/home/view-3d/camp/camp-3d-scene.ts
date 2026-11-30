@@ -62,6 +62,7 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms, LAWN_GROWN } from './camp-3d-materials';
 import { campGrowRadius, CampRevealGate, settledWithin } from '../../lib/camp-reveal';
+import { CampCompileQueue, CampUploadQueue } from '../../lib/camp-compile-queue';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dModelSource, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
@@ -673,7 +674,7 @@ export class Camp3dScene {
 
     /**
      * Start the loop. Staged on a context that links off the main thread
-     * (`parallelCompile`), once what the opening frame draws is compiled
+     * (KHR_parallel_shader_compile), once what the opening frame draws is compiled
      * (`framedObjects`, the lens on the leader): that frame then links
      * nothing on the main thread. Elsewhere at once, as unstaged: a program
      * asked for ahead there is linked by the next draw that asks whether it
@@ -694,10 +695,10 @@ export class Camp3dScene {
         // drawn frame where the context links off the main thread, and the
         // pictures, one a drawn frame, so a zoom or a turn uploads nothing.
         void this.staging.opened.then(() => {
-            if (this.parallelCompile) this.compileQueue = this.uncompiled(this.drawnObjects());
-            this.queueUploads();
+            this.compiles.queue(this.drawnObjects());
+            if (typeof this.renderer.initTexture === 'function') this.uploads.collect(this.scene);
         });
-        if (!this.parallelCompile) return begin();
+        if (this.renderer.extensions?.has('KHR_parallel_shader_compile') !== true) return begin();
         this.starting = true;
         this.aimOpening();
         void this.precompile(this.framedObjects()).then(begin);
@@ -731,42 +732,30 @@ export class Camp3dScene {
     }
 
     /**
-     * Can this context link a program off the main thread
-     * (KHR_parallel_shader_compile)? Chromium's software rasterizer cannot:
-     * there a program asked for ahead is linked at the next draw that asks
-     * whether it linked, behind every other one asked for, so a camp that
-     * compiled its whole scene before its first frame showed nothing for 129 s
-     * at Ultra (2026-11-30). Without it nothing is compiled ahead, bar what a
-     * zoom or a turn is about to draw (`aboutToDraw`).
+     * When the GPU is asked for programs (`CampCompileQueue`): ahead of a
+     * frame only where the context links off the main thread
+     * (KHR_parallel_shader_compile); the required set is what the next frame
+     * draws; the rest after the reveal, one a drawn frame; what a zoom or a
+     * turn is about to draw first, on every context.
      */
-    private get parallelCompile(): boolean {
-        return this.renderer.extensions?.has('KHR_parallel_shader_compile') === true;
+    private readonly compiles = new CampCompileQueue({
+        parallel: () => this.renderer.extensions?.has('KHR_parallel_shader_compile') === true,
+        compile: (objects, whole) => this.compileNow(objects, whole),
+        linked: material => !!this.programOf(material)?.isReady(),
+        asked: object => {
+            const material = (object as THREE.Mesh).material;
+            return (Array.isArray(material) ? material : material ? [material] : []).every(m => !!this.programOf(m));
+        },
+    }, CAMP_3D.reveal.compileMs);
+
+    private programOf(material: THREE.Material): { isReady(): boolean } | undefined {
+        return (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram;
     }
 
-    /**
-     * Compile what `objects` draw against this scene's lights (`compile`),
-     * and wait for it to link (`isReady`), within `CAMP_3D.reveal.compileMs`.
-     * An object is walked whole (a model, the lawn); a list is just those
-     * objects. Nothing where the context cannot link off the main thread
-     * (`parallelCompile`). Never rejects.
-     */
+    /** `CampCompileQueue.ahead` for this scene: `object` walked whole (a model, the lawn), or the list as it is. */
     private precompile(objects: THREE.Object3D | readonly THREE.Object3D[]): Promise<void> {
-        if (this.disposed || !this.parallelCompile) return Promise.resolve();
-        const waiting = this.compileNow(objects);
-        // `compileAsync`'s wait, a few ms a tick.
-        return new Promise<void>(resolve => {
-            const until = performance.now() + CAMP_3D.reveal.compileMs;
-            const poll = () => {
-                const from = performance.now();
-                while (waiting.length && performance.now() - from < 4) {
-                    if (!this.linked(waiting[0])) break;
-                    waiting.shift();
-                }
-                if (!waiting.length || this.disposed || performance.now() >= until) resolve();
-                else setTimeout(poll, 10);
-            };
-            poll();
-        });
+        const whole = !('length' in objects);
+        return this.compiles.ahead(whole ? [objects as THREE.Object3D] : objects as readonly THREE.Object3D[], whole, () => !this.disposed);
     }
 
     /**
@@ -774,11 +763,11 @@ export class Camp3dScene {
      * chain's buffer (no curve, linear out) while a setting asks for the
      * chain, else to the canvas. Returns the materials asked for.
      */
-    private compileNow(objects: THREE.Object3D | readonly THREE.Object3D[]): THREE.Material[] {
+    private compileNow(objects: readonly THREE.Object3D[], whole: boolean): THREE.Material[] {
         const renderer = this.renderer;
-        if (typeof renderer.compile !== 'function') return [];
-        const list = 'length' in objects ? objects : null;
-        const root = list ? ({ traverse: (visit: (o: THREE.Object3D) => void) => list.forEach(visit), traverseVisible: () => undefined } as unknown as THREE.Object3D) : objects as THREE.Object3D;
+        if (this.disposed || typeof renderer.compile !== 'function') return [];
+        const root = whole && objects.length === 1 ? objects[0]
+            : ({ traverse: (visit: (o: THREE.Object3D) => void) => objects.forEach(visit), traverseVisible: () => undefined } as unknown as THREE.Object3D);
         const throughPost = this.graphics.ambientOcclusion || this.graphics.bloom;
         const drawing = renderer.getRenderTarget();
         try {
@@ -791,21 +780,9 @@ export class Camp3dScene {
         }
     }
 
-    /** Has `material` a program, linked? Without the extension a program is called ready at once (three's rule). */
-    private linked(material: THREE.Material): boolean {
-        const program = (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram;
-        return !!program && program.isReady();
-    }
-
-    /** Has every material `object` draws with a program asked for yet? */
-    private hasPrograms(object: THREE.Object3D): boolean {
-        const material = (object as THREE.Mesh).material;
-        const materials = Array.isArray(material) ? material : material ? [material] : [];
-        return materials.every(m => !!(this.renderer.properties?.get(m) as { currentProgram?: unknown } | undefined)?.currentProgram);
-    }
-
-    /** Every drawable the scene draws now, wherever the lens points: no hidden variant. */
-    private drawnObjects(frustum?: THREE.Frustum): THREE.Object3D[] {
+    /** Every drawable the scene draws now (no hidden variant), inside `lens`'s frustum when given. */
+    private drawnObjects(lens?: THREE.Camera): THREE.Object3D[] {
+        const frustum = lens ? this.frustumScratch.setFromProjectionMatrix(this.frustumMatrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse)) : null;
         const out: THREE.Object3D[] = [];
         this.scene.traverseVisible(object => {
             const drawable = object as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
@@ -816,33 +793,18 @@ export class Camp3dScene {
         return out;
     }
 
-    /** Of `objects`, one an unasked material: what is left to compile, in order. */
-    private uncompiled(objects: readonly THREE.Object3D[]): THREE.Object3D[] {
-        const seen = new Set<THREE.Material>();
-        return objects.filter(object => {
-            const material = (object as THREE.Mesh).material;
-            const first = Array.isArray(material) ? material[0] : material;
-            if (!first || seen.has(first) || this.hasPrograms(object)) return false;
-            seen.add(first);
-            return true;
-        });
-    }
-
-    /** What the lens draws as it stands (the camera placed for the coming frame): the required set's programs. */
+    /** What the lens draws as it stands (placed for the coming frame): the required set's programs. */
     private framedObjects(): THREE.Object3D[] {
         this.camera.updateMatrixWorld();
-        this.frustumScratch.setFromProjectionMatrix(this.frustumMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-        return this.drawnObjects(this.frustumScratch);
+        return this.drawnObjects(this.camera);
     }
 
-    /** Scratch for `framedObjects` and `aboutToDraw`. */
+    /** Scratch for `drawnObjects` and `aboutToDraw`. */
     private readonly frustumScratch = new THREE.Frustum();
     private readonly frustumMatrix = new THREE.Matrix4();
     private readonly goalLens = new THREE.PerspectiveCamera();
     /** The goal pose `aboutToDraw` last looked through, so a held zoom does not walk the scene each frame. */
     private goalSeen = '';
-    /** After the reveal, what is drawn and not yet compiled, one a drawn frame (`compileNext`); what a zoom or turn is about to draw goes first. */
-    private compileQueue: THREE.Object3D[] = [];
 
     /** Place the lens for the opening frame: on the leader, at the player's framing (`settleOn`), as the first draw will. */
     private aimOpening(): void {
@@ -851,77 +813,31 @@ export class Camp3dScene {
             this.cameraOnLeader = true;
             this.stageCamera.settleOn(leader.anchor);
         }
-        const pose = this.stageCamera.step(0, null);
         const { x, z } = this.stageCamera.pivot;
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
-        placeOrbitCamera(this.camera, this.pivot, pose);
+        placeOrbitCamera(this.camera, this.pivot, this.stageCamera.step(0, null));
     }
 
     /**
      * A zoom or a turn under way: what the lens will draw at the goal it is
-     * easing to, and not yet asked for, goes to the front of the queue, so
-     * its program is linking before the ease brings it into the frame (the
-     * pond, at the first zoom out). On every context: this is the one
-     * compile ahead a context without the extension gets.
+     * easing to goes to the front of the queue, so its program is linking
+     * before the ease brings it into the frame (the pond, at the first zoom
+     * out). On every context: the one compile ahead a context without the
+     * extension gets.
      */
-    private aboutToDraw(pose: Readonly<{ az: number; polar: number; dist: number }>): void {
+    private aboutToDraw(pose: Readonly<{ az: number; dist: number }>): void {
         const goal = this.stageCamera.goal;
-        const moving = Math.abs(goal.dist - pose.dist) > 0.25 || Math.abs(goal.az - pose.az) > 1e-3;
         const key = `${goal.az.toFixed(3)}:${goal.dist.toFixed(2)}`;
-        if (!moving || key === this.goalSeen) return;
+        if ((Math.abs(goal.dist - pose.dist) <= 0.25 && Math.abs(goal.az - pose.az) <= 1e-3) || key === this.goalSeen) return;
         this.goalSeen = key;
-        const lens = this.goalLens;
-        lens.copy(this.camera);
+        const lens = this.goalLens.copy(this.camera);
         placeOrbitCamera(lens, this.pivot, goal);
         lens.updateProjectionMatrix();
-        this.frustumScratch.setFromProjectionMatrix(this.frustumMatrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse));
-        const soon = this.uncompiled(this.drawnObjects(this.frustumScratch));
-        if (soon.length) this.compileQueue = [...soon, ...this.compileQueue.filter(object => !soon.includes(object))];
+        this.compiles.soon(this.drawnObjects(lens));
     }
 
-    /** One queued object's program asked for, this drawn frame, if it still has none. */
-    private compileNext(): void {
-        while (this.compileQueue.length) {
-            const next = this.compileQueue.shift()!;
-            if (!next.parent || this.hasPrograms(next)) continue;
-            this.compileNow([next]);
-            return;
-        }
-    }
-
-    /**
-     * The pictures the drawn materials hold, handed to the GPU one a drawn
-     * frame after the reveal (`initTexture`): three uploads a texture the
-     * first time something drawn samples it, so the pond's maps waited for
-     * the first zoom out to show the pond.
-     */
-    private uploads: THREE.Texture[] = [];
-
-    private queueUploads(): void {
-        if (this.disposed || typeof this.renderer.initTexture !== 'function') return;
-        const seen = new Set<THREE.Texture>();
-        const take = (value: unknown) => {
-            const texture = value as THREE.Texture | null;
-            if (!texture?.isTexture || seen.has(texture) || (texture as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) return;
-            seen.add(texture);
-            this.uploads.push(texture);
-        };
-        this.scene.traverseVisible(object => {
-            const material = (object as THREE.Mesh).material;
-            for (const m of Array.isArray(material) ? material : material ? [material] : []) {
-                for (const value of Object.values(m)) take(value);
-                for (const uniform of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) take(uniform?.value);
-            }
-        });
-    }
-
-    /** One queued picture to the GPU, if its image is in (an image still loading uploads on its own when it lands). */
-    private uploadNext(): void {
-        const texture = this.uploads.pop();
-        const image = texture?.image as { complete?: boolean } | null | undefined;
-        if (!texture || texture.version === 0 || !image || image.complete === false) return;
-        this.renderer.initTexture(texture);
-    }
+    /** The pictures to hand the GPU after the reveal, one a drawn frame (`CampUploadQueue`). */
+    private readonly uploads = new CampUploadQueue();
 
     /** The buffer `compileNow` binds for a program the post chain draws. */
     private compileTarget: THREE.WebGLRenderTarget | null = null;
@@ -2015,8 +1931,8 @@ export class Camp3dScene {
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
         this.redraw(dt);
-        this.compileNext();
-        this.uploadNext();
+        this.compiles.step();
+        this.uploads.next(texture => this.renderer.initTexture(texture));
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();
