@@ -456,8 +456,10 @@ export class Camp3dScene {
     private readonly staging: CampRevealGate;
     /** `revealReady`'s answer, asked once. */
     private reveal: Promise<void> | null = null;
-    /** The frame count at which the deferred half opens, once the required set is in; null before. */
+    /** The frame count at which the deferred half opens, once the reveal is on screen (`revealShown`); null before. */
     private openAtFrame: number | null = null;
+    /** When the deferred half may open at the earliest (ms, the draw clock): the curtain's fade off the reveal. */
+    private openAtMs = 0;
     /** The deferred half's backstop (`CAMP_3D.reveal.openMs`). */
     private openTimer: ReturnType<typeof setTimeout> | null = null;
     /** The leader's sprite stands: resolved on the first draw that has its billboard, or at once for a source with no walker. */
@@ -701,7 +703,7 @@ export class Camp3dScene {
         if (this.renderer.extensions?.has('KHR_parallel_shader_compile') !== true) return begin();
         this.starting = true;
         this.aimOpening();
-        void this.precompile(this.framedObjects()).then(begin);
+        void this.precompile(this.drawnObjects(this.camera)).then(begin);
     }
 
     /** Staged, the loop waits on its first precompile. */
@@ -712,18 +714,32 @@ export class Camp3dScene {
      * model's answer, the yard's and the leader's sprite within `limitMs`,
      * the Cliff's clouds, then what the next frame draws compiled
      * (`framedObjects`; nothing where the context cannot link off the main
-     * thread). A few drawn frames later (`CAMP_3D.reveal.afterFrames`) the
-     * deferred half is asked for. Asked once; never rejects.
+     * thread). The deferred half waits for the host to say the reveal is
+     * on screen (`revealShown`). Asked once; never rejects.
      */
     revealReady(limitMs: number): Promise<void> {
         this.reveal ??= Promise.all([
             settledWithin(Promise.all([this.props.settled(), this.leaderShown]), limitMs),
             this.props.houseSettled(),
             this.cloudsLoading,
-        ]).then(() => this.precompile(this.framedObjects())).then(() => {
-            this.openAtFrame = this.frames + CAMP_3D.reveal.afterFrames;
-        });
+        ]).then(() => this.precompile(this.drawnObjects(this.camera)));
         return this.reveal;
+    }
+
+    /**
+     * The host's word that the reveal is on screen (the curtain lifting off
+     * it, `FullViewHost.whenDrawn`): the deferred half is asked for
+     * `CAMP_3D.reveal.afterFrames` drawn frames and `afterMs` later, so what
+     * it builds never lands under the curtain's fade (at Ultra on a software
+     * rasterizer the lawn and the landscaping's high-tier models held the
+     * page for 85 s; asked three frames after the required set, that fell
+     * before the curtain had lifted, 2026-11-30). Unheard, the backstop
+     * (`openMs`) still opens it.
+     */
+    revealShown(): void {
+        if (this.staging.isOpen || this.openAtFrame !== null) return;
+        this.openAtFrame = this.frames + CAMP_3D.reveal.afterFrames;
+        this.openAtMs = this.lastMs + CAMP_3D.reveal.afterMs;
     }
 
     /** Has the deferred half been asked for? For a spec and the probe. */
@@ -741,16 +757,8 @@ export class Camp3dScene {
     private readonly compiles = new CampCompileQueue({
         parallel: () => this.renderer.extensions?.has('KHR_parallel_shader_compile') === true,
         compile: (objects, whole) => this.compileNow(objects, whole),
-        linked: material => !!this.programOf(material)?.isReady(),
-        asked: object => {
-            const material = (object as THREE.Mesh).material;
-            return (Array.isArray(material) ? material : material ? [material] : []).every(m => !!this.programOf(m));
-        },
+        program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
     }, CAMP_3D.reveal.compileMs);
-
-    private programOf(material: THREE.Material): { isReady(): boolean } | undefined {
-        return (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram;
-    }
 
     /** `CampCompileQueue.ahead` for this scene: `object` walked whole (a model, the lawn), or the list as it is. */
     private precompile(objects: THREE.Object3D | readonly THREE.Object3D[]): Promise<void> {
@@ -780,7 +788,11 @@ export class Camp3dScene {
         }
     }
 
-    /** Every drawable the scene draws now (no hidden variant), inside `lens`'s frustum when given. */
+    /**
+     * Every drawable the scene draws now (no hidden variant), inside `lens`'s
+     * frustum when given: the scene's own camera as it stands (placed for the
+     * coming frame) is the required set's programs.
+     */
     private drawnObjects(lens?: THREE.Camera): THREE.Object3D[] {
         const frustum = lens ? this.frustumScratch.setFromProjectionMatrix(this.frustumMatrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse)) : null;
         const out: THREE.Object3D[] = [];
@@ -791,12 +803,6 @@ export class Camp3dScene {
             out.push(object);
         });
         return out;
-    }
-
-    /** What the lens draws as it stands (placed for the coming frame): the required set's programs. */
-    private framedObjects(): THREE.Object3D[] {
-        this.camera.updateMatrixWorld();
-        return this.drawnObjects(this.camera);
     }
 
     /** Scratch for `drawnObjects` and `aboutToDraw`. */
@@ -827,12 +833,12 @@ export class Camp3dScene {
      */
     private aboutToDraw(pose: Readonly<{ az: number; dist: number }>): void {
         const goal = this.stageCamera.goal;
-        const key = `${goal.az.toFixed(3)}:${goal.dist.toFixed(2)}`;
+        const key = `${goal.az}:${goal.dist}`;
         if ((Math.abs(goal.dist - pose.dist) <= 0.25 && Math.abs(goal.az - pose.az) <= 1e-3) || key === this.goalSeen) return;
         this.goalSeen = key;
         const lens = this.goalLens.copy(this.camera);
+        // `copy` brought the projection over; only the place moves.
         placeOrbitCamera(lens, this.pivot, goal);
-        lens.updateProjectionMatrix();
         this.compiles.soon(this.drawnObjects(lens));
     }
 
@@ -1937,7 +1943,7 @@ export class Camp3dScene {
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();
         // The reveal is on screen: the deferred half, and every program again (the forest past the frame's edges too).
-        if (this.openAtFrame !== null && this.frames >= this.openAtFrame) {
+        if (this.openAtFrame !== null && this.frames >= this.openAtFrame && nowMs >= this.openAtMs) {
             this.openAtFrame = null;
             this.staging.open();
         }

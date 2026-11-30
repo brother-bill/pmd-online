@@ -25,22 +25,26 @@ export interface CampCompileGpu {
     parallel(): boolean;
     /** Ask for `objects`' programs (each walked as `whole` says), as they will be drawn; the materials asked for. */
     compile(objects: readonly THREE.Object3D[], whole: boolean): readonly THREE.Material[];
-    /** Has `material` a linked program? */
-    linked(material: THREE.Material): boolean;
-    /** Has every material `object` draws with a program asked for yet? */
-    asked(object: THREE.Object3D): boolean;
+    /** `material`'s program, once asked for (three's `properties.get(material).currentProgram`): linked once `isReady`. */
+    program(material: THREE.Material): { isReady(): boolean } | undefined;
 }
 
-/** The first material an object draws with: what the queue keeps one object for. */
-function firstMaterial(object: THREE.Object3D): THREE.Material | undefined {
+/** The materials an object draws with. */
+function materialsOf(object: THREE.Object3D): THREE.Material[] {
     const material = (object as THREE.Mesh).material;
-    return Array.isArray(material) ? material[0] : material;
+    return Array.isArray(material) ? material : material ? [material] : [];
 }
+
 
 export class CampCompileQueue {
     private pending: THREE.Object3D[] = [];
 
     constructor(private readonly gpu: CampCompileGpu, private readonly limitMs: number) {}
+
+    /** Has every material `object` draws with a program asked for yet? */
+    private asked(object: THREE.Object3D): boolean {
+        return materialsOf(object).every(material => !!this.gpu.program(material));
+    }
 
     /** What is left to ask for, in order: for a spec and the probe. */
     get queued(): readonly THREE.Object3D[] {
@@ -61,7 +65,7 @@ export class CampCompileQueue {
             const until = performance.now() + this.limitMs;
             const poll = () => {
                 const from = performance.now();
-                while (waiting.length && performance.now() - from < 4 && this.gpu.linked(waiting[0])) waiting.shift();
+                while (waiting.length && performance.now() - from < 4 && this.gpu.program(waiting[0])?.isReady()) waiting.shift();
                 if (!waiting.length || !live() || performance.now() >= until) resolve();
                 else setTimeout(poll, 10);
             };
@@ -73,8 +77,8 @@ export class CampCompileQueue {
     unasked(objects: readonly THREE.Object3D[]): THREE.Object3D[] {
         const seen = new Set<THREE.Material>();
         return objects.filter(object => {
-            const first = firstMaterial(object);
-            if (!first || seen.has(first) || this.gpu.asked(object)) return false;
+            const first = materialsOf(object)[0];
+            if (!first || seen.has(first) || this.asked(object)) return false;
             seen.add(first);
             return true;
         });
@@ -97,7 +101,7 @@ export class CampCompileQueue {
     step(): void {
         while (this.pending.length) {
             const next = this.pending.shift()!;
-            if (!next.parent || this.gpu.asked(next)) continue;
+            if (!next.parent || this.asked(next)) continue;
             this.gpu.compile([next], false);
             return;
         }

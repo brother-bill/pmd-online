@@ -949,7 +949,7 @@ export class Camp3dViewComponent implements OnInit {
             // drawn), for a Decorate swap's held picture or the arrival's
             // curtain (`View3dHandoverService`).
             const ready = scene.revealReady(HOME_3D_WALK.firstFrameSettleMs);
-            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene);
+            void reportNextFrame(this.overlay, ready, scene, () => !this.destroyed && this.scene === scene).then(() => scene.revealShown());
         } else {
             // The first frame counts as drawn (the door's curtain lifts) once the
             // reveal's required set is in (`Camp3dScene.revealReady`): the house
@@ -959,6 +959,10 @@ export class Camp3dViewComponent implements OnInit {
             // as a curtain lifting before it shows a camp with no house. The
             // lawn, the wild flowers and the landscaping stream in after it.
             this.walk.holdFirstFrame(Promise.resolve(), 0, scene.revealReady(HOME_3D_WALK.firstFrameSettleMs));
+            // The set dressing streams in once the curtain is off the reveal.
+            void this.walk.whenDrawn().then(() => {
+                if (this.scene === scene) scene.revealShown();
+            });
         }
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every

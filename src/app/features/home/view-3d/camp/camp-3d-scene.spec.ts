@@ -579,6 +579,14 @@ describe('Camp3dScene — the staged reveal', () => {
         return { calls, compile, compiled, bound: () => bound };
     }
 
+    /** The host says the reveal is on screen; then the drawn frames and the time the deferred half waits for. */
+    function openDeferred(scene: Camp3dScene): void {
+        scene.revealShown();
+        const from = (scene as unknown as { lastMs: number }).lastMs;
+        const { afterFrames, afterMs } = CAMP_3D.reveal;
+        for (let n = 1; n <= afterFrames; n++) tick!(from + n * (afterMs / afterFrames + 1));
+    }
+
     /** `run` for a staged scene: its loop may wait on the first precompile. */
     async function runStaged(scene: Camp3dScene, frames: number): Promise<void> {
         scene.start();
@@ -617,7 +625,7 @@ describe('Camp3dScene — the staged reveal', () => {
         expect(raf).toHaveBeenCalledOnce();
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames + 4; n++) tick!(16 * (3 + n));
+        openDeferred(scene);
         await scene.grassSettled();
         for (let n = 0; n < 6; n++) tick!(16 * (20 + n));
         // The lawn stood without a compile ahead; nothing else was asked for either.
@@ -706,9 +714,15 @@ describe('Camp3dScene — the staged reveal', () => {
         const gpu = compiles(scene);
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames - 1; n++) tick!(16 * (3 + n));
+        // Ready is not on screen: nothing opens until the host says the reveal is up.
+        for (let n = 0; n < CAMP_3D.reveal.afterFrames + 2; n++) tick!(16 * (3 + n));
         expect(scene.revealed).toBe(false);
-        tick!(16 * (3 + CAMP_3D.reveal.afterFrames));
+        scene.revealShown();
+        const from = 16 * (4 + CAMP_3D.reveal.afterFrames);
+        // Enough frames but not the curtain's fade, then the fade too.
+        for (let n = 1; n <= CAMP_3D.reveal.afterFrames; n++) tick!(from + n);
+        expect(scene.revealed).toBe(false);
+        tick!(from + CAMP_3D.reveal.afterMs + 1);
         expect(scene.revealed).toBe(true);
         await scene.grassSettled();
         const lawn = three.getObjectByName('camp-3d-grass')!;
@@ -774,7 +788,7 @@ describe('Camp3dScene — the staged reveal', () => {
         three.add(shown, hidden);
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        openDeferred(scene);
         await settle();
         await settle();
         expect(initTexture).not.toHaveBeenCalled();
@@ -794,7 +808,7 @@ describe('Camp3dScene — the staged reveal', () => {
         compiles(scene);
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        openDeferred(scene);
         await scene.grassSettled();
         const grow = (scene as unknown as { uniforms: { uGrow: { value: THREE.Vector4 } } }).uniforms.uGrow.value;
         const pivot = scene.stageCamera.pivot;
@@ -815,7 +829,7 @@ describe('Camp3dScene — the staged reveal', () => {
         compiles(scene);
         await runStaged(scene, 2);
         await scene.revealReady(60_000);
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        openDeferred(scene);
         await scene.grassSettled();
         const grow = (scene as unknown as { uniforms: { uGrow: { value: THREE.Vector4 } } }).uniforms.uGrow.value;
         expect(grow.z).toBe(LAWN_GROWN);
@@ -835,7 +849,7 @@ describe('Camp3dScene — the staged reveal', () => {
         await settle();
         expect(scene.counts().scenery.models).toBe(0);
         expect(fetch).not.toHaveBeenCalled();
-        for (let n = 0; n < CAMP_3D.reveal.afterFrames; n++) tick!(16 * (3 + n));
+        openDeferred(scene);
         await vi.waitFor(() => expect(scene.counts().scenery.models).toBeGreaterThan(0));
         scene.dispose();
     });

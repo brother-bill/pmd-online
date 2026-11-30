@@ -147,9 +147,10 @@ export const CAMP_3D = {
      * frame worth showing waits for `CAMP_REVEAL.required`, and the rest
      * streams in after it.
      *
-     * - `afterFrames`: drawn frames after the required set is in before the
-     *   deferred half is asked for, so the curtain lifts on frames that
-     *   build nothing.
+     * - `afterFrames`, `afterMs`: drawn frames, and ms, after the host says
+     *   the reveal is on screen (`Camp3dScene.revealShown`) before the
+     *   deferred half is asked for, so the curtain lifts and fades off frames
+     *   that build nothing (its fade is `BALANCE.sceneLoading`'s).
      * - `compileMs`: the longest a precompile (`compileAsync`) is waited
      *   for; past it the camp draws anyway, compiling on the frame as before.
      * - `openMs`: the deferred half is asked for this long after the loop
@@ -160,6 +161,7 @@ export const CAMP_3D = {
      */
     reveal: {
         afterFrames: 3,
+        afterMs: 600,
         compileMs: 4000,
         openMs: 30_000,
         growMs: 900,

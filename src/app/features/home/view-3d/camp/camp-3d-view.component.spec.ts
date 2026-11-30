@@ -75,6 +75,9 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.scene().revealReady).toHaveBeenCalledExactlyOnceWith(HOME_3D_WALK.firstFrameSettleMs);
             expect(rig.holdFirstFrame).toHaveBeenCalledExactlyOnceWith(
                 expect.any(Promise), 0, rig.scene().revealReady.mock.results[0]?.value);
+            // …and the set dressing is asked for once the walk says the reveal is drawn.
+            await rig.settle();
+            expect(rig.scene().revealShown).toHaveBeenCalledOnce();
             expect(rig.holdFirstFrame.mock.invocationCallOrder[0]).toBeLessThan(rig.scene().start.mock.invocationCallOrder[0]);
             // Phaser keeps stepping, headless; its canvas is hidden, never destroyed.
             expect(rig.game.loop.callback).not.toBe(rig.ownStep);

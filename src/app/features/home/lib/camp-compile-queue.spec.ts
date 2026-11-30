@@ -15,8 +15,7 @@ function gpu(parallel: boolean) {
             out.forEach(m => asked.add(m));
             return out;
         }),
-        linked: material => linked.has(material),
-        asked: object => materialsOf(object).every(m => asked.has(m)),
+        program: material => (asked.has(material) ? { isReady: () => linked.has(material) } : undefined),
     };
     return { fake, link: (object: THREE.Object3D) => materialsOf(object).forEach(m => linked.add(m)) };
 }
