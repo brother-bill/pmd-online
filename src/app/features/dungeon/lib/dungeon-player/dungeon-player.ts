@@ -622,9 +622,14 @@ export class DungeonPlayer {
      * he has walked it and how long it takes in all. Null when he is not
      * stepping.
      */
-    public currentStep(): { elapsedMs: number; totalMs: number } | null {
+    public currentStep(): { elapsedMs: number; totalMs: number; from: { x: number; y: number } } | null {
         if (!this.isMoving || !this.targetGridPosition || !this.sprite?.scene) return null;
-        return { elapsedMs: this.stepClockMs, totalMs: this.stepClockMs + this.remainingStepDurationMs() };
+        return {
+            elapsedMs: this.stepClockMs,
+            totalMs: this.stepClockMs + this.remainingStepDurationMs(),
+            // `currentGridPosition` is the tile he is leaving until he lands.
+            from: { ...this.currentGridPosition },
+        };
     }
 
     /** The game loop's frame counter, or null once the scene is gone. */
