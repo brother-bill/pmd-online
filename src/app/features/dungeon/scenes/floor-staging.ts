@@ -8,6 +8,8 @@ import { cameraRumbleShape } from '../../../shared/lib/rendering/camera-rumble-c
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import type { LegendRingLook } from '../../../shared/lib/cutscene-stage/legend-rings';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import type { JointBody } from '../../../shared/lib/sprites/body-joints';
+import type { OffsetData } from '../../../shared/lib/sprites/accessory-pose';
 
 /**
  * The ONE player of the runner's staging directions (`KeeperStagingDirection`:
@@ -43,6 +45,8 @@ export interface CutsceneActor {
         readonly facing?: Direction8;
         /** Holding a pose talk staging must not stand up (`PMDAnimationDriver.posed`). */
         readonly posed?: boolean;
+        /** The displayed atlas's joint dots (`PMDAnimationDriver.frameOffsets`), for a chain on its hands. */
+        frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
     };
     destroy(): void;
 }
@@ -64,6 +68,12 @@ export interface CutsceneBody {
     playOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     /** Fetch a scene's one-shots ahead of their first play: manifest names only, never a full load. */
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /**
+     * The body's sprite and joint dots, for an effect bound to its hands or
+     * neck (`keeper-chains.ts`), or null once it is gone. Absent on a body
+     * with no sprite to read.
+     */
+    joints?(): JointBody | null;
 }
 
 /**
@@ -370,6 +380,15 @@ export function cutsceneActorBody(
             await playOneShot(actor.driver, { name, fallback, direction: facing.get(), maxMs }, wait, alive);
         },
         preloadAnimations: names => actor.driver?.preloadAnimations?.(names) ?? Promise.resolve(),
+        joints: () => (alive() ? actorJoints(actor) : null),
+    };
+}
+
+/** A cutscene actor's sprite and joint dots, read off its driver. */
+export function actorJoints(actor: CutsceneActor): JointBody {
+    return {
+        sprite: actor.sprite,
+        offsets: (animation, texture) => actor.driver?.frameOffsets?.(animation, texture),
     };
 }
 
@@ -383,6 +402,8 @@ export interface StagedLeader {
     cinematicWalkTo(x: number, y: number, speedPxPerSec?: number): Promise<void>;
     cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /** The leader's sprite and joint dots (`DungeonPlayer.cinematicJoints`), or null with no sprite. */
+    cinematicJoints?(): JointBody | null;
 }
 
 /**
@@ -403,6 +424,7 @@ export function heroBody(player: StagedLeader): CutsceneBody {
         },
         playOnce: (name, fallback, maxMs) => player.cinematicPlayOnce(name, fallback, maxMs),
         preloadAnimations: names => player.preloadAnimations(names),
+        joints: () => player.cinematicJoints?.() ?? null,
     };
 }
 
@@ -413,6 +435,8 @@ export interface StagedEntity {
     cinematicFace(direction: Direction8): void;
     cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /** Its sprite and joint dots (`EnemyEntity.cinematicJoints`), or null once it is gone. */
+    cinematicJoints?(): JointBody | null;
 }
 
 /**
@@ -429,6 +453,7 @@ export function liveEntityBody(entity: StagedEntity): CutsceneBody {
         walkTo: async () => undefined,
         playOnce: (name, fallback, maxMs) => entity.cinematicPlayOnce(name, fallback, maxMs),
         preloadAnimations: names => entity.preloadAnimations(names),
+        joints: () => entity.cinematicJoints?.() ?? null,
     };
 }
 

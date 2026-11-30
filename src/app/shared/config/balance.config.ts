@@ -1184,6 +1184,50 @@ export const BALANCE = {
     },
 
     /**
+     * Pecharunt's chains (`keeper-chains.ts`, owner 2026-11-29: "it should
+     * just be linked to their hands based on the body joint points we have
+     * for all pokemon"): thin chains of purple light from Pecharunt, or
+     * from out of sight, to a body's hand (or neck) points, read off its
+     * sprite's joint dots every frame. In world px (the dungeon's 24px
+     * tiles) and ms.
+     *
+     * - `linkPx` / `linkWidthPx`: one link's length along the chain and its
+     *   width; links alternate face-on (an open oval) and edge-on (a bar).
+     * - `maxLinks`: a strand's cap; a longer strand spaces its links out.
+     * - `slackShare`: how much longer than the straight line a slack chain
+     *   is (it sags by the parabola that length makes). Taut is the
+     *   straight line; "slack by one link" is slack plus one `linkPx`.
+     * - `minSagShare`: a chain hanging nearly straight down still bows this
+     *   share of its full sag (a plumb chain would hide its slack).
+     * - `reachMs`: a new chain growing link by link from its anchor to the
+     *   body. `biteMs` / `loosenMs`: easing to taut, and back to slack.
+     * - `release`: the links fall under `gravityPxPerSec2` and fade over
+     *   `ms` (only the fade, under Reduce motion).
+     * - `sway`: a slack chain's sag breathing, one cycle per `periodMs`,
+     *   `share` of its sag; none under Reduce motion, and none taut.
+     * - `glow`: a soft wide stroke of the core color under the links, its
+     *   alpha slack and taut (a bite glows brighter). No outline.
+     * - `colors`: core, edge and the one-pixel highlight (doc 71's chain).
+     * - `offViewMarginPx`: how far past the camera's view an anchor "in a
+     *   direction" sits, so the chain runs off the screen's edge.
+     */
+    keeperChains: {
+        linkPx: 4,
+        linkWidthPx: 2.6,
+        maxLinks: 96,
+        slackShare: 0.12,
+        minSagShare: 0.3,
+        reachMs: 520,
+        biteMs: 160,
+        loosenMs: 420,
+        release: { ms: 900, gravityPxPerSec2: 320 },
+        sway: { periodMs: 2_600, share: 0.18 },
+        glow: { widthPx: 4, alpha: 0.22, tautAlpha: 0.42 },
+        colors: { core: 0xb26cff, edge: 0x5a2a8a, highlight: 0xe6ccff },
+        offViewMarginPx: 24,
+    },
+
+    /**
      * How far out of sight (past the camera's view, or past the art's edge
      * when the art ends first, owner R1) a cast member waits to walk on, or
      * walks to when it walks off (`offViewPoint`, owner report 2026-11-06),
