@@ -2050,6 +2050,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
         this.lastMoveSwapped = false;
+        this.leaderVacated = { ...oldPos };
         // Allies deliberately don't block the leader (we swap with them), so
         // this lookup is what stands between "trade places" and "stand
         // inside your partner". Fall back to a scan of the live entity list
@@ -3836,6 +3837,7 @@ export class TurnEngine implements TurnEngineContext {
 
     /** `phase` turns 'player', and `onPlayerPhase` claims it before any prompt opens. */
     private beginPlayerPhase(): void {
+        this.leaderVacated = null;
         this.store.setPhase('player');
         this.onPlayerPhase?.();
     }
@@ -6672,6 +6674,20 @@ export class TurnEngine implements TurnEngineContext {
      * Entering one of those partway through a step the local leader happens
      * to be taking would jump a body that was never part of that step.
      */
+    /** The tile the leader walked off this round (`leaderVacatedTile`). */
+    private leaderVacated: GridPosition | null = null;
+
+    /**
+     * Where the leader stood before this round's step, for the partner that
+     * trails him (`EnemyAI.trailLeader`). Null when he did not walk, and on
+     * a co-op floor, where partners move on the shared world round: the tile
+     * a player left some rounds ago is not a place to send one.
+     */
+    leaderVacatedTile(): GridPosition | null {
+        if (this.mpRoundMode?.()) return null;
+        return this.leaderVacated;
+    }
+
     leaderStep(): LeaderStep | null {
         if (this.mpRoundMode?.()) return null;
         return this.playerAdapter.currentStep?.() ?? null;
@@ -7114,6 +7130,7 @@ export class TurnEngine implements TurnEngineContext {
 
     private withClaimedPositions(claimed: Set<string>): TurnEngineContext {
         return {
+            leaderVacatedTile: () => this.leaderVacatedTile(),
             getEntityAt: pos => this.getEntityAt(pos),
             canMoveTo: (entity, pos) => {
                 if (claimed.has(`${pos.x},${pos.y}`)) return false;

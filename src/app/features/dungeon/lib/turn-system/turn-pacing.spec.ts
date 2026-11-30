@@ -34,6 +34,7 @@ function makeEngine(frameNumber?: () => number | null): TurnEngine {
         syncEntities: vi.fn(),
         turnNumber: () => 0,
         phase: () => 'enemy',
+        setPhase: () => undefined,
     };
     const playerAdapter = {
         id: 'player',
@@ -180,5 +181,32 @@ describe('turn pacing: the step followers join', () => {
 
     it('is nothing while the leader stands still', () => {
         expect(makeEngine().leaderStep()).toBeNull();
+    });
+});
+
+/**
+ * The tile a trailing partner is sent to (`leaderVacatedTile`,
+ * `EnemyAI.trailLeader`): the one the leader walked off this round.
+ */
+describe('turn pacing: the tile the leader left', () => {
+    interface Internals {
+        commitPlayerMove(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
+        beginPlayerPhase(): void;
+    }
+
+    it('is the tile he stepped off, until the next round opens', () => {
+        const engine = makeEngine();
+        expect(engine.leaderVacatedTile()).toBeNull();
+        void (engine as never as Internals).commitPlayerMove({ x: 1, y: 1 }, { x: 2, y: 1 });
+        expect(engine.leaderVacatedTile()).toEqual({ x: 1, y: 1 });
+        (engine as never as Internals).beginPlayerPhase();
+        expect(engine.leaderVacatedTile()).toBeNull();
+    });
+
+    it('is nothing on a co-op floor', () => {
+        const engine = makeEngine();
+        void (engine as never as Internals).commitPlayerMove({ x: 1, y: 1 }, { x: 2, y: 1 });
+        engine.mpRoundMode = () => true;
+        expect(engine.leaderVacatedTile()).toBeNull();
     });
 });
