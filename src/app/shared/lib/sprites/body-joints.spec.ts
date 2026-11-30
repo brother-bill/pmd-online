@@ -147,11 +147,11 @@ describe('BodyJointReader', () => {
 
     it('reads a body whose offsets have not arrived as its center, then its hands once they do', () => {
         const body = sprite();
-        let sheet: OffsetData | undefined;
-        const reader = new BodyJointReader({ sprite: body, offsets: () => sheet }, 'hands');
+        const loaded: { sheet?: OffsetData } = {};
+        const reader = new BodyJointReader({ sprite: body, offsets: () => loaded.sheet }, 'hands');
         reader.read();
         expect([reader.source, reader.count, reader.world[0]]).toEqual(['center', 1, { x: 100, y: 200 }]);
-        sheet = WALK;
+        loaded.sheet = WALK;
         reader.read();
         expect([reader.source, reader.count]).toEqual(['hands', 2]);
     });
