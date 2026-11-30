@@ -541,6 +541,11 @@ describe('Camp3dScene — the first frame is framed on the leader', () => {
  * for what the player stands on, walks into and is lit by, and the set
  * dressing streams in after it.
  */
+/** Has the scene asked for the deferred half (its staging gate open)? */
+function revealed(scene: Camp3dScene): boolean {
+    return (scene as unknown as { staging: { isOpen: boolean } }).staging.isOpen;
+}
+
 describe('Camp3dScene — the staged reveal', () => {
     /**
      * A fake GPU's compile: each `compile` call records the objects it walked
@@ -587,7 +592,7 @@ describe('Camp3dScene — the staged reveal', () => {
         for (let n = 1; n <= afterFrames; n++) tick!(from + n * (afterMs / afterFrames + 1));
     }
 
-    /** `run` for a staged scene: its loop may wait on the first precompile. */
+    /** `run` for a staged scene: started, settled, then `frames` drawn frames. */
     async function runStaged(scene: Camp3dScene, frames: number): Promise<void> {
         scene.start();
         await settle();
@@ -639,27 +644,34 @@ describe('Camp3dScene — the staged reveal', () => {
         scene.dispose();
     });
 
-    it('with parallel compile, waits for what the opening frame draws, and only that, before its loop starts', async () => {
+    it('with parallel compile, starts its loop at once too, and the reveal waits for what the next frame draws, and only that', async () => {
         const { scene, three } = build({ staged: true });
-        // On the leader's lens, far behind it: drawn, but not by the opening frame.
+        // Far behind the leader's lens: drawn, but not by the frame the reveal shows.
         const behind = marker(new THREE.Vector3(0, 0, 400));
         three.add(behind);
-        const gpu = compiles(scene, { held: true });
+        const gpu = compiles(scene);
         scene.start();
-        await settle();
-        expect(raf).not.toHaveBeenCalled();
-        expect(gpu.calls).toHaveLength(1);
-        const asked = gpu.calls[0].objects;
+        // Nothing ahead of the first frame: wherever a link is on the main thread, a draw would wait on it anyway.
+        expect(raf).toHaveBeenCalledOnce();
+        expect(gpu.calls).toHaveLength(0);
+        let ready = false;
+        const reveal = scene.revealReady(60_000).then(() => { ready = true; });
+        let n = 1;
+        await vi.waitFor(async () => {
+            tick!(16 * n++);
+            await settle();
+            expect(ready).toBe(true);
+        });
+        await reveal;
+        // The reveal's last ask is the frame to come: inside its lens, or never culled, and never what is behind it.
+        const asked = gpu.calls.at(-1)!.objects;
         expect(asked.length).toBeGreaterThan(0);
         expect(asked).not.toContain(behind);
-        // Everything asked for is inside the opening lens, or is never culled.
         const frustum = lensFrustum(scene);
         for (const object of asked) expect(!object.frustumCulled || frustum.intersectsObject(object), object.name).toBe(true);
         // The lens stood on the leader for it.
         const feet = build().options.field.toWorld(28, 300);
         expect(scene.stageCamera.pivot.x).toBeCloseTo(feet.x, 9);
-        gpu.calls[0].release();
-        await vi.waitFor(() => expect(raf).toHaveBeenCalledOnce());
         scene.dispose();
     });
 
@@ -668,7 +680,13 @@ describe('Camp3dScene — the staged reveal', () => {
             const { scene } = build({ staged: true, graphics: graphicsForQuality(quality) });
             const gpu = compiles(scene);
             await runStaged(scene, 1);
-            expect(gpu.calls[0].target !== null, quality).toBe(throughPost);
+            const reveal = scene.revealReady(60_000);
+            for (let n = 2; n < 8; n++) {
+                tick!(16 * n);
+                await settle();
+            }
+            await reveal;
+            expect(gpu.calls.at(-1)!.target !== null, quality).toBe(throughPost);
             // …and the canvas is bound again after.
             expect(gpu.bound(), quality).toBeNull();
             scene.dispose();
@@ -702,11 +720,11 @@ describe('Camp3dScene — the staged reveal', () => {
             await settle();
             expect(ready).toBe(true);
         });
-        // Two asks before it counted as ready (the opening frame, then the frame to come), neither past the lens.
-        expect(gpu.calls.length).toBeGreaterThanOrEqual(2);
+        // Asked for before it counted as ready (the frame to come), and not past the lens.
+        expect(gpu.calls.length).toBeGreaterThanOrEqual(1);
         expect(gpu.compiled(behind)).toBe(false);
         // Nothing deferred has been built yet: no blades, no flowers.
-        expect(scene.revealed).toBe(false);
+        expect(revealed(scene)).toBe(false);
         expect(scene.counts().grass).toBe(0);
         expect(scene.counts().wildFlowers).toBe(0);
         scene.dispose();
@@ -721,14 +739,14 @@ describe('Camp3dScene — the staged reveal', () => {
         await scene.revealReady(60_000);
         // Ready is not on screen: nothing opens until the host says the reveal is up.
         for (let n = 0; n < CAMP_3D.reveal.afterFrames + 2; n++) tick!(16 * (3 + n));
-        expect(scene.revealed).toBe(false);
+        expect(revealed(scene)).toBe(false);
         scene.revealShown();
         const from = 16 * (4 + CAMP_3D.reveal.afterFrames);
         // Enough frames but not the curtain's fade, then the fade too.
         for (let n = 1; n <= CAMP_3D.reveal.afterFrames; n++) tick!(from + n);
-        expect(scene.revealed).toBe(false);
+        expect(revealed(scene)).toBe(false);
         tick!(from + CAMP_3D.reveal.afterMs + 1);
-        expect(scene.revealed).toBe(true);
+        expect(revealed(scene)).toBe(true);
         await scene.grassSettled();
         const lawn = three.getObjectByName('camp-3d-grass')!;
         // The lawn's own group, walked whole (its draws are hidden until they show), before it stood.
@@ -767,7 +785,7 @@ describe('Camp3dScene — the staged reveal', () => {
         scene.stageCamera.zoom(CAMP_3D.camera.maxDistance);
         tick!(16 * 5);
         // Queued at the zoom's first frame (in the fake nothing drawn has a program, so the whole goal is queued), one a frame.
-        const queued = (scene as unknown as { compiles: { queued: readonly THREE.Object3D[] } }).compiles.queued;
+        const queued = (scene as unknown as { compiles: { pending: readonly THREE.Object3D[] } }).compiles.pending;
         expect(queued).toContain(edge);
         const turn = queued.indexOf(edge);
         for (let n = 0; n <= turn; n++) tick!(16 * (6 + n));
@@ -828,7 +846,7 @@ describe('Camp3dScene — the staged reveal', () => {
 
     it('unstaged (a spec\'s, the default), nothing waits', async () => {
         const { scene } = build({ graphics: graphicsForQuality('full') });
-        expect(scene.revealed).toBe(true);
+        expect(revealed(scene)).toBe(true);
         await scene.grassSettled();
         expect(scene.counts().grass).toBeGreaterThan(0);
         scene.dispose();

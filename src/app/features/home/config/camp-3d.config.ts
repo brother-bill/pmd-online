@@ -158,6 +158,10 @@ export const CAMP_3D = {
      * - `growMs`, `growBand`: the lawn grows in from the leader over
      *   `growMs`, each plant rising from nothing to whole over `growBand`
      *   world units of the ring's travel. Reduced motion: no grow, whole at once.
+     * - `quickArrival`: where programs link on the main thread, landed models
+     *   stand a few a drawn frame (`CampCompileQueue.step`): twice as many
+     *   after a frame that drew the last ones within this share of a usual
+     *   frame's time, one again after a slower one.
      */
     reveal: {
         afterFrames: 3,
@@ -166,6 +170,7 @@ export const CAMP_3D = {
         openMs: 30_000,
         growMs: 900,
         growBand: 3,
+        quickArrival: 1.5,
     },
     /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn

@@ -26,6 +26,11 @@ const mesh = (material: THREE.Material = new THREE.MeshBasicMaterial()) => {
     return object;
 };
 
+/** What the queue has left to ask for, in order. */
+function queued(queue: CampCompileQueue): readonly THREE.Object3D[] {
+    return (queue as unknown as { pending: readonly THREE.Object3D[] }).pending;
+}
+
 describe('CampCompileQueue', () => {
     it('asks for nothing ahead, and queues nothing after, where the context cannot link off the main thread', async () => {
         const { fake } = gpu(false);
@@ -34,7 +39,7 @@ describe('CampCompileQueue', () => {
         queue.queue([mesh()]);
         queue.step();
         expect(fake.compile).not.toHaveBeenCalled();
-        expect(queue.queued).toEqual([]);
+        expect(queued(queue)).toEqual([]);
     });
 
     it('waits ahead for the set to link, and no longer than its limit', async () => {
@@ -67,13 +72,13 @@ describe('CampCompileQueue', () => {
         fake.compile([a], false);
         fake.compile.mockClear();
         queue.queue([a, b, twin, c]);
-        expect(queue.queued).toEqual([b, twin]);
+        expect(queued(queue)).toEqual([b, twin]);
         queue.step();
         expect(fake.compile).toHaveBeenCalledExactlyOnceWith([b], false);
         queue.step();
         queue.step();
         expect(fake.compile).toHaveBeenCalledTimes(2);
-        expect(queue.queued).toEqual([]);
+        expect(queued(queue)).toEqual([]);
     });
 
     it('lets landed models stand one a drawn frame where the context links on the main thread, staged; at once unstaged', async () => {
@@ -92,6 +97,41 @@ describe('CampCompileQueue', () => {
         expect(stood).toEqual(['house', 'stool', 'pickup']);
         expect(fake.compile).not.toHaveBeenCalled();
         await expect(new CampCompileQueue(fake, 1000).arrive(mesh())).resolves.toBeUndefined();
+    });
+
+    it('lets in twice as many after a frame that drew its arrivals no slower than usual, and one again after one that did not', async () => {
+        const { fake } = gpu(false);
+        const queue = new CampCompileQueue(fake, 1000, () => true, 1.5);
+        let stood = 0;
+        for (let i = 0; i < 12; i++) void queue.arrive(mesh()).then(() => (stood += 1));
+        const after = async (drawMs: number) => {
+            const before = stood;
+            queue.step(drawMs);
+            await Promise.resolve();
+            return stood - before;
+        };
+        // A usual frame is 100 ms. The first frame lets one in: nothing was let in before it.
+        expect(await after(100)).toBe(1);
+        // That one drew in a usual frame's time: two, then four.
+        expect(await after(110)).toBe(2);
+        expect(await after(120)).toBe(4);
+        // Those four drew slowly (they linked programs): one again.
+        expect(await after(900)).toBe(1);
+        // A quick frame after it: two again, then the last two of the twelve.
+        expect(await after(100)).toBe(2);
+        expect(await after(100)).toBe(2);
+        expect(stood).toBe(12);
+    });
+
+    it('never grows the count over frames that let nothing in, so a batch that lands late still starts at one', async () => {
+        const { fake } = gpu(false);
+        const queue = new CampCompileQueue(fake, 1000, () => true, 1.5);
+        for (let i = 0; i < 10; i++) queue.step(50);
+        let stood = 0;
+        for (let i = 0; i < 3; i++) void queue.arrive(mesh()).then(() => (stood += 1));
+        queue.step(50);
+        await Promise.resolve();
+        expect(stood).toBe(1);
     });
 
     it('compiles a landed model whole, and lets it stand once linked, where the context links off the main thread', async () => {

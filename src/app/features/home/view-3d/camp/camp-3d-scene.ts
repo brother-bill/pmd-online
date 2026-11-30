@@ -668,35 +668,22 @@ export class Camp3dScene {
 
 
     /**
-     * Start the loop. Staged on a context that links off the main thread
-     * (KHR_parallel_shader_compile), once what the opening frame draws is compiled
-     * (`framedObjects`, the lens on the leader): that frame then links
-     * nothing on the main thread. Elsewhere at once, as unstaged: a program
-     * asked for ahead there is linked by the next draw that asks whether it
-     * linked, behind every other one asked for. The deferred half's backstop
-     * is armed here.
+     * Start the loop, at once (a program asked for ahead of the first frame
+     * is linked by a draw on the main thread wherever the context links
+     * there, Safari's too). Staged, the deferred half's backstop is armed,
+     * and the rest of what is drawn is queued for once the reveal is drawn.
      */
     start(): void {
-        if (this.raf || this.disposed || this.starting) return;
-        const begin = () => {
-            this.starting = false;
-            if (this.raf || this.disposed) return;
-            this.lastMs = performance.now();
-            this.raf = requestAnimationFrame(this.frame);
-        };
-        if (this.staging.isOpen) return begin();
-        this.staging.backstop();
-        // Once the reveal is drawn: the rest of what is drawn, one program a
-        // drawn frame where the context links off the main thread.
-        void this.staging.opened.then(() => this.compiles.queue(this.drawnObjects()));
-        if (!this.compiles.parallel) return begin();
-        this.starting = true;
-        this.aimOpening();
-        void this.precompile(this.drawnObjects(this.camera)).then(begin);
+        if (this.raf || this.disposed) return;
+        if (!this.staging.isOpen) {
+            this.staging.backstop();
+            // Once the reveal is drawn: the rest of what is drawn, one program a
+            // drawn frame where the context links off the main thread.
+            void this.staging.opened.then(() => this.compiles.queue(this.drawnObjects()));
+        }
+        this.lastMs = performance.now();
+        this.raf = requestAnimationFrame(this.frame);
     }
-
-    /** Staged, the loop waits on its first precompile. */
-    private starting = false;
 
     /**
      * The first frame worth showing (`CAMP_REVEAL.required`): the house's
@@ -729,11 +716,6 @@ export class Camp3dScene {
         this.staging.shown(this.frames, this.lastMs);
     }
 
-    /** Has the deferred half been asked for? For a spec. */
-    get revealed(): boolean {
-        return this.staging.isOpen;
-    }
-
     /**
      * When the GPU is asked for programs (`CampCompileQueue`): ahead of a
      * frame only where the context links off the main thread
@@ -742,10 +724,10 @@ export class Camp3dScene {
      * turn is about to draw first, on every context.
      */
     private readonly compiles = new CampCompileQueue({
-        parallel: () => this.renderer.extensions?.has('KHR_parallel_shader_compile') === true,
+        parallel: () => !!this.renderer.extensions?.has('KHR_parallel_shader_compile'),
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
-    }, CAMP_3D.reveal.compileMs, () => !!this.options.staged);
+    }, CAMP_3D.reveal.compileMs, () => !!this.options.staged, CAMP_3D.reveal.quickArrival);
 
     /** `CampCompileQueue.ahead` for this scene: the list as it is. */
     private precompile(objects: readonly THREE.Object3D[]): Promise<void> {
@@ -797,28 +779,6 @@ export class Camp3dScene {
     private readonly goalLens = new THREE.PerspectiveCamera();
     /** The goal pose `aboutToDraw` last looked through, so a held zoom does not walk the scene each frame. */
     private goalSeen = '';
-
-    /** Place the lens for the opening frame: on the leader, at the player's framing, as the first draw will. */
-    private aimOpening(): void {
-        this.standLens(camp3dActors(this.field, this.options.source.frame())[0], 0, null);
-    }
-
-    /**
-     * Stand the lens: on the leader the first time one is there (unless the
-     * editor or a story already has the camera), then stepped `dt` towards
-     * `follow`, the pivot on the ground under it. The pose it stood at.
-     */
-    private standLens(leader: Camp3dActor | undefined, dt: number, follow: Parameters<StageSetCamera['step']>[1]): ReturnType<StageSetCamera['step']> {
-        if (leader && !this.cameraOnLeader) {
-            this.cameraOnLeader = true;
-            if (!this.editor?.active && !this.stageCamera.inCinematic) this.stageCamera.settleOn(leader.anchor);
-        }
-        const pose = this.stageCamera.step(dt, follow);
-        const { x, z } = this.stageCamera.pivot;
-        this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
-        placeOrbitCamera(this.camera, this.pivot, pose);
-        return pose;
-    }
 
     /**
      * A zoom or a turn under way: what the lens will draw at the goal it is
@@ -1863,11 +1823,17 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        // The first frame with a leader stands the camera on it, unless the
-        // editor or a story already has the camera. The editor's cursor, while
-        // it is up, is what the camera follows, and nothing while a pointer put
-        // it there (`setCursor`'s hold).
-        const pose = this.standLens(leader, dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
+        // The first frame with a leader stands the camera on it, unless the editor or a story already has the camera.
+        if (leader && !this.cameraOnLeader) {
+            this.cameraOnLeader = true;
+            if (!this.editor?.active && !this.stageCamera.inCinematic) this.stageCamera.settleOn(leader.anchor);
+        }
+        // The editor's cursor, while it is up, is what the camera follows,
+        // and nothing while a pointer put it there (`setCursor`'s hold).
+        const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
+        const { x, z } = this.stageCamera.pivot;
+        this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
+        placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
         // A zoom or a turn: what its goal will draw, asked for before the ease brings it in.
         if (this.frames > 0) this.aboutToDraw(pose);
@@ -1916,7 +1882,7 @@ export class Camp3dScene {
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
         this.redraw(dt);
-        this.compiles.step();
+        this.compiles.step(performance.now() - nowMs);
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();

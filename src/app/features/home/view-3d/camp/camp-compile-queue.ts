@@ -46,9 +46,22 @@ export class CampCompileQueue {
     private pending: THREE.Object3D[] = [];
     /** Arrivals waiting for a drawn frame of their own (`arrive`). */
     private slots: (() => void)[] = [];
+    /** How long a drawn frame usually takes (ms, eased), the arrivals the last step let in, and how many the next may. */
+    private usual = 0;
+    private let = 0;
+    private burst = 1;
 
-    /** `spread`: hand arrivals on one a drawn frame where the context links on the main thread (a staged camp's). */
-    constructor(private readonly gpu: CampCompileGpu, private readonly limitMs: number, private readonly spread: () => boolean = () => false) {}
+    /**
+     * `spread`: hand arrivals on a few a drawn frame where the context links
+     * on the main thread (a staged camp's); `quickBy`: how much slower than a
+     * usual frame a frame may draw and still count as quick (`step`).
+     */
+    constructor(
+        private readonly gpu: CampCompileGpu,
+        private readonly limitMs: number,
+        private readonly spread: () => boolean = () => false,
+        private readonly quickBy = 1.5,
+    ) {}
 
     /**
      * An object that just landed (a model, the lawn): resolves once it may
@@ -59,11 +72,6 @@ export class CampCompileQueue {
     arrive(object: THREE.Object3D, live: () => boolean = () => true): Promise<void> {
         if (this.parallel) return this.ahead([object], true, live);
         return this.spread() ? new Promise<void>(resolve => this.slots.push(resolve)) : Promise.resolve();
-    }
-
-    /** What is left to ask for, in order: for a spec. */
-    get queued(): readonly THREE.Object3D[] {
-        return this.pending;
     }
 
     /** Has every material `object` draws with a program asked for yet? */
@@ -122,9 +130,20 @@ export class CampCompileQueue {
         if (first.length) this.pending = [...first, ...this.pending.filter(object => !first.includes(object))];
     }
 
-    /** One drawn frame's share: one arrival let in, and the next queued object still in the scene and without a program asked for. */
-    step(): void {
-        this.slots.shift()?.();
+    /**
+     * One drawn frame's share: the arrivals let in, and the next queued
+     * object still in the scene and without a program asked for. One
+     * arrival a frame, twice as many after a frame that drew the last ones
+     * no slower than a usual frame (`drawMs` within `quickBy` of it:
+     * they linked next to nothing), one
+     * again after a frame that did. So a light camp's models are not held a
+     * frame each, and a heavy one's never link together. No `drawMs`: one.
+     */
+    step(drawMs = NaN): void {
+        const quick = this.let > 0 && drawMs <= this.usual * this.quickBy;
+        if (drawMs >= 0) this.usual = this.usual ? this.usual + (drawMs - this.usual) / 8 : drawMs;
+        this.let = Math.min((this.burst = quick ? this.burst * 2 : 1), this.slots.length);
+        for (const resolve of this.slots.splice(0, this.let)) resolve();
         while (this.pending.length) {
             const next = this.pending.shift()!;
             if (!next.parent || this.asked(next)) continue;
