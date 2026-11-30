@@ -74,6 +74,10 @@ function makePlayer() {
         stepClockMs: 0,
         stepCarryMs: 0,
         stepCarryFrame: -1,
+        overshoot: null,
+        overshootTrust: true,
+        stepOvershot: false,
+        stepHeading: null,
         frameDeltaMs: 0,
         tileOccupiedCheck: () => false,
         onTurnActionDecided: () => undefined,
@@ -147,7 +151,9 @@ describe('a held direction is one motion across tiles', () => {
         view.cursors.right.isDown = true;
         for (let i = 0; i < 14; i++) view.frame(18); // 252ms: lands with 2ms of a frame over
         expect(view.completed).toHaveLength(1);
-        const landed = view.sprite.x;
+        // The tile, not the sprite: the landing frame is drawn past it while
+        // the direction is held (the overshoot specs below).
+        const landed = tileToWorld(3);
 
         view.cursors.right.isDown = false;
         view.frame();
@@ -167,6 +173,117 @@ describe('a held direction is one motion across tiles', () => {
         const step = view.player.currentStep();
         expect(step?.elapsedMs).toBeCloseTo(FRAME, 6);
         expect(step?.totalMs).toBeCloseTo(250, 6);
+        view.teardown();
+    });
+});
+
+/**
+ * The carry kept the TIME of a held walk honest and left the picture short:
+ * the landing frame stopped on the tile and the next step's first frame paid
+ * the rest back, so out of phase with the frames every tile drew a short
+ * frame and then a long one (0.886px, 2.314px against 1.6 at 60Hz, measured
+ * at render 2026-11-30). In phase the carry is zero and nothing shows, which
+ * is how the fixed-clock checks passed. These read the sprite as it is drawn,
+ * once per frame, with a carry on every landing.
+ */
+describe('a held walk is drawn at one speed across every landing', () => {
+    const speed = gridWalkSpeedPxPerSec(false);
+
+    it.each([
+        ['60Hz, out of phase', () => FRAME, 7],
+        ['144Hz', () => 1000 / 144, 0],
+        ['30fps', () => 1000 / 30, 0],
+        ['a frame time that wanders between 12 and 22ms', (i: number) => 12 + ((i * 7919) % 1000) / 100, 0],
+    ])('moves speed x dt on every frame: %s', (_name, dt, firstFrame) => {
+        const view = makePlayer();
+        view.cursors.right.isDown = true;
+        let last = view.sprite.x;
+        const off: [number, number][] = [];
+        for (let i = 0; i < 2_000 && view.completed.length < 30; i++) {
+            const delta = i === 0 && firstFrame ? firstFrame : dt(i);
+            const x = view.frame(delta);
+            const moved = x - last;
+            if (Math.abs(moved - (speed * delta) / 1000) > 1e-6) off.push([i, moved]);
+            last = x;
+        }
+        expect(off).toEqual([]);
+        expect(view.completed).toHaveLength(30);
+        view.teardown();
+    });
+
+    it('keeps the grid and the landing on the tile while the sprite is drawn past it', () => {
+        const view = makePlayer();
+        view.cursors.right.isDown = true;
+        for (let i = 0; i < 14; i++) view.frame(18); // 252ms: 2ms of the landing frame over
+        expect(view.completed).toHaveLength(1);
+        expect(view.completed[0]).toMatchObject({ targetPosition: { x: 3, y: 5 } });
+        expect(view.player.currentGridPosition).toEqual({ x: 3, y: 5 });
+        expect(view.sprite.x - tileToWorld(3)).toBeCloseTo((speed * 2) / 1000, 6);
+        expect(view.player.landingOvershoot()).toMatchObject({ tile: { x: 3, y: 5 } });
+        expect(view.player.landingOvershoot()?.carryMs).toBeCloseTo(2, 6);
+        // A frame later it is a step, not an overshoot.
+        view.frame(18);
+        expect(view.player.landingOvershoot()).toBeNull();
+        expect(view.player.currentStep()?.elapsedMs).toBeCloseTo(20, 6);
+        view.teardown();
+    });
+
+    it('is back on the tile a frame later when the direction was let go', () => {
+        const view = makePlayer();
+        view.cursors.right.isDown = true;
+        for (let i = 0; i < 14; i++) view.frame(18);
+        expect(view.sprite.x).toBeGreaterThan(tileToWorld(3));
+        view.cursors.right.isDown = false;
+        view.frame(18);
+        expect(view.sprite.x).toBe(tileToWorld(3));
+        view.teardown();
+    });
+
+    it('starts a turn from the tile, not from the overshoot', () => {
+        const view = makePlayer();
+        view.cursors.right.isDown = true;
+        for (let i = 0; i < 14; i++) view.frame(18);
+        view.cursors.right.isDown = false;
+        view.cursors.down.isDown = true;
+        view.frame(18);
+        expect(view.sprite.x).toBe(tileToWorld(3));
+        // The 2ms the landing frame had left are still walked, in the new direction.
+        expect(view.sprite.y - tileToWorld(5)).toBeCloseTo((speed * 20) / 1000, 6);
+        view.teardown();
+    });
+
+    it('stops at a wall without overshooting into it', () => {
+        const view = makePlayer();
+        view.cursors.up.isDown = true; // five tiles of floor above, then the edge
+        const drawn: number[] = [];
+        for (let i = 0; i < 90; i++) {
+            view.frame(18);
+            drawn.push(view.sprite.y);
+        }
+        expect(Math.min(...drawn)).toBe(tileToWorld(0));
+        expect(view.sprite.y).toBe(tileToWorld(0));
+        view.teardown();
+    });
+
+    it('stops guessing after a guess that was undone, until a step chains again', () => {
+        const view = makePlayer();
+        const held = (on: boolean) => (view.cursors.right.isDown = on);
+        held(true);
+        for (let i = 0; i < 14; i++) view.frame(18);
+        // The round did not hand the turn back in time: no step on the next frame.
+        (view.player as unknown as { turnLocked: boolean }).turnLocked = true;
+        view.frame(18);
+        expect(view.sprite.x).toBe(tileToWorld(3));
+        (view.player as unknown as { turnLocked: boolean }).turnLocked = false;
+        view.frame(18);
+        // The step after that lands with the direction held, and is not drawn past its tile.
+        let landedAt = 0;
+        for (let i = 0; i < 20 && view.completed.length < 2; i++) landedAt = view.frame(18);
+        expect(view.completed).toHaveLength(2);
+        expect(landedAt).toBe(tileToWorld(4));
+        // It chained this time, so the next landing overshoots again.
+        for (let i = 0; i < 20 && view.completed.length < 3; i++) landedAt = view.frame(18);
+        expect(landedAt).toBeGreaterThan(tileToWorld(5));
         view.teardown();
     });
 });

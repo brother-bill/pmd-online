@@ -61,6 +61,8 @@ function stubScene() {
     type Update = (time: number, delta: number) => void;
     const handlers = new Set<Update>();
     const walks: { duration: number; landed: boolean }[] = [];
+    /** `postupdate` listeners: what runs after the scene's own update, before the frame is drawn. */
+    const postHandlers = new Set<() => void>();
     let now = 0;
     const scene = {
         // No camera at all → isCameraVisible answers "visible", which is the
@@ -68,14 +70,16 @@ function stubScene() {
         cameras: { main: undefined },
         tweens: { add: vi.fn(), killTweensOf: () => undefined },
         events: {
-            on: (_name: string, handler: Update) => {
+            on: (name: string, handler: Update) => {
+                if (name === 'postupdate') return void postHandlers.add(handler as unknown as () => void);
                 handlers.add(handler);
                 walks.push({ duration: 0, landed: false });
                 const walk = walks[walks.length - 1];
                 const started = now;
                 (handler as Update & { walk?: unknown }).walk = { walk, started };
             },
-            off: (_name: string, handler: Update) => {
+            off: (name: string, handler: Update) => {
+                if (name === 'postupdate') return void postHandlers.delete(handler as unknown as () => void);
                 const tag = (handler as Update & { walk?: { walk: (typeof walks)[number]; started: number } }).walk;
                 if (tag && handlers.has(handler)) {
                     tag.walk.duration = now - tag.started;
@@ -97,7 +101,11 @@ function stubScene() {
     const run = () => {
         for (let i = 0; i < 2_000 && handlers.size > 0; i++) tick(1);
     };
-    return { scene, walks, tick, run, tweens: (scene as unknown as { tweens: { add: ReturnType<typeof vi.fn> } }).tweens };
+    /** The end of a frame's update: from here on the frame is what gets drawn. */
+    const post = () => {
+        for (const handler of [...postHandlers]) handler();
+    };
+    return { scene, walks, tick, post, run, tweens: (scene as unknown as { tweens: { add: ReturnType<typeof vi.fn> } }).tweens };
 }
 
 /** Start a walk and turn the clock until it lands. */
@@ -394,5 +402,159 @@ describe('a follower lands in the frame the leader does', () => {
         stub.tick(FRAME);
         expect(sprites[0].x).toBe(tileToWorld(5));
         expect(sprites[0].y).toBe(tileToWorld(5));
+    });
+});
+
+/**
+ * The round that moves a partner is asynchronous: it reaches `executeAction`
+ * after the frame that read the leader's input has been drawn. Sampled after
+ * the frame, the partner was always in place, which is how this shipped; drawn,
+ * it stood on its tile for the first frame of every step while the leader was
+ * a frame into his (owner report 2026-11-30). These read the sprite where the
+ * frame is drawn: after `postupdate`, before the round's continuation runs.
+ */
+describe('a trailing partner is drawn in step with the leader across a landing', () => {
+    const FRAME = 1000 / 60;
+    const STEP = defaultStepDurationMs(false);
+    const PER_FRAME = (TILE * FRAME) / STEP;
+
+    /** The partner on (1,1) has trailed the leader onto (2,1) and landed; he now stands on (3,1). */
+    async function landed(over: Partial<TurnEngineContext> = {}, carryMs = 0) {
+        const stub = stubScene();
+        const { ally, sprites, playWalk } = makeWalker(stub.scene);
+        let step: { elapsedMs: number; totalMs: number; from?: { x: number; y: number } } | null = null;
+        const context = stepContext({
+            isRunning: () => false,
+            leaderVacatedTile: () => ({ x: 2, y: 1 }),
+            leaderStep: () => step,
+            ...over,
+        });
+        const done = ally.executeAction({ type: 'move', direction: 'right', targetPosition: { x: 2, y: 1 } }, context);
+        let overshoot: { carryMs: number; tile: { x: number; y: number } } | null = null;
+        (context as { leaderOvershoot?: () => typeof overshoot }).leaderOvershoot ??= () => overshoot;
+        for (let i = 0; i < 15; i++) {
+            // The leader lands in the same frame, with `carryMs` of it left over.
+            if (i === 14 && carryMs > 0) overshoot = { carryMs, tile: { x: 3, y: 1 } };
+            stub.tick(FRAME);
+            stub.post();
+        }
+        await done;
+        overshoot = null;
+        if (!carryMs) expect(sprites[0].x).toBeCloseTo(tileToWorld(2), 6);
+        /** The frame in which the leader reads the held direction and walks the first frame of his next step. */
+        const leaderStepsOff = (from = { x: 3, y: 1 }) => {
+            step = { elapsedMs: FRAME + carryMs, totalMs: STEP, from };
+            stub.tick(FRAME);
+            stub.post();
+        };
+        return { stub, ally, sprites, playWalk, context, leaderStepsOff, setStep: (next: typeof step) => (step = next) };
+    }
+
+    it('draws the partner one frame into its next step in the frame the leader starts his', async () => {
+        const { sprites, leaderStepsOff } = await landed();
+        leaderStepsOff();
+        // Drawn now. The round has not reached the partner yet.
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo(PER_FRAME, 6);
+        expect(sprites[1].x).toBe(sprites[0].x);
+        expect(sprites[0].y).toBe(tileToWorld(1));
+    });
+
+    it('hands over to the real walk at the same point, and keeps the leader’s pace from there', async () => {
+        const { stub, ally, sprites, context, leaderStepsOff, setStep } = await landed();
+        leaderStepsOff();
+        const done = ally.executeAction({ type: 'move', direction: 'right', targetPosition: { x: 3, y: 1 } }, context);
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo(PER_FRAME, 6);
+        for (let frame = 2; frame <= 14; frame++) {
+            setStep({ elapsedMs: frame * FRAME, totalMs: STEP, from: { x: 3, y: 1 } });
+            stub.tick(FRAME);
+            stub.post();
+            expect(sprites[0].x - tileToWorld(2)).toBeCloseTo(frame * PER_FRAME, 6);
+        }
+        stub.tick(FRAME);
+        await done;
+        expect(sprites[0].x).toBe(tileToWorld(3));
+    });
+
+    it('turns with the trail: the tile the leader steps off, whichever way he goes', async () => {
+        const { sprites, playWalk, leaderStepsOff } = await landed();
+        // He stood diagonally ahead and steps away; the partner's next tile is his.
+        leaderStepsOff({ x: 3, y: 2 });
+        expect(sprites[0].x).toBeGreaterThan(tileToWorld(2));
+        expect(sprites[0].y).toBeGreaterThan(tileToWorld(1));
+        expect(playWalk).toHaveBeenLastCalledWith('down-right', false);
+    });
+
+    it('is back on its tile when the round has it do something else', async () => {
+        const { ally, sprites, context, leaderStepsOff } = await landed();
+        leaderStepsOff();
+        await ally.executeAction({ type: 'wait' }, context);
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        expect(sprites[1].x).toBe(tileToWorld(2));
+    });
+
+    it('is back on its tile a frame later when no turn claimed the coast', async () => {
+        const { stub, sprites, leaderStepsOff } = await landed();
+        leaderStepsOff();
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x).toBe(tileToWorld(2));
+    });
+
+    it('stays put when the leader does not step on the very next frame', async () => {
+        const { stub, sprites, leaderStepsOff } = await landed();
+        stub.tick(FRAME);
+        stub.post();
+        leaderStepsOff();
+        expect(sprites[0].x).toBe(tileToWorld(2));
+    });
+
+    it('is drawn past its tile on the landing frame by what the leader’s frame had left, and carries on from there', async () => {
+        // Out of phase with the frames: 7ms of the landing frame are left over.
+        const carry = 7;
+        const { stub, ally, sprites, context, leaderStepsOff, setStep } = await landed({}, carry);
+        const perMs = TILE / STEP;
+        // The landing frame, as drawn.
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo(carry * perMs, 6);
+        expect(sprites[1].x).toBe(sprites[0].x);
+        // The frame the leader steps off: one more frame of travel, no jump.
+        leaderStepsOff();
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + FRAME) * perMs, 6);
+        // The round's walk takes over at the same point.
+        const done = ally.executeAction({ type: 'move', direction: 'right', targetPosition: { x: 3, y: 1 } }, context);
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + FRAME) * perMs, 6);
+        setStep({ elapsedMs: carry + 2 * FRAME, totalMs: STEP, from: { x: 3, y: 1 } });
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x - tileToWorld(2)).toBeCloseTo((carry + 2 * FRAME) * perMs, 6);
+        stub.run();
+        await done;
+    });
+
+    it('is back on its tile when the leader overshot and then did not step', async () => {
+        const { stub, sprites } = await landed({}, 7);
+        expect(sprites[0].x).toBeGreaterThan(tileToWorld(2));
+        stub.tick(FRAME);
+        stub.post();
+        expect(sprites[0].x).toBe(tileToWorld(2));
+        expect(sprites[1].x).toBe(tileToWorld(2));
+    });
+
+    it('does not coast onto a trap, off a co-op floor’s shared round, or after a walk that was not a trail', async () => {
+        const trap = await landed({ hasTrapAt: pos => pos.x === 3 && pos.y === 1 });
+        trap.leaderStepsOff();
+        expect(trap.sprites[0].x).toBe(tileToWorld(2));
+
+        // Co-op: `leaderStep()` is always null there.
+        const coop = await landed({ leaderStep: () => null });
+        coop.stub.tick(FRAME);
+        coop.stub.post();
+        expect(coop.sprites[0].x).toBe(tileToWorld(2));
+
+        const own = await landed({ leaderVacatedTile: () => null });
+        own.leaderStepsOff();
+        expect(own.sprites[0].x).toBe(tileToWorld(2));
     });
 });

@@ -204,6 +204,8 @@ export interface LeaderStep {
     elapsedMs: number;
     /** How long the whole step takes, start to landing. */
     totalMs: number;
+    /** The tile he is stepping off, for the partner that trails him onto it (`EnemyEntity.coastBehindLeader`). */
+    from?: { x: number; y: number };
 }
 
 /**
