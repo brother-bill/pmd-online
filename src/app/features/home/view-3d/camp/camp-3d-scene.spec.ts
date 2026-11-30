@@ -446,15 +446,9 @@ describe('Camp3dScene — on the heightfield', () => {
         scene.dispose();
     });
 
-    it('orbits a pivot at the ground\'s height under the leader, once the opening shot hands back at its first step', async () => {
-        // The fixture's house stands out of the start framing round the leader, so the camp opens on it.
-        let x = 26;
-        const { scene, options } = build({ frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
-        await run(scene, 1);
-        expect(scene.stageCamera.inOpening).toBe(true);
-        x = 28;
+    it('orbits a pivot at the ground\'s height under the leader', async () => {
+        const { scene, options } = build();
         await run(scene, 3);
-        expect(scene.stageCamera.inOpening).toBe(false);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         const feet = field.toWorld(28, 300);
@@ -471,37 +465,167 @@ describe('Camp3dScene — on the heightfield', () => {
     });
 });
 
-describe('Camp3dScene — the opening shot (owner 2026-11-24: the camp opens on the home, door to the camera)', () => {
-    it('opens on the leader and the home\'s front together, wider than the start, and holds while the leader stands', async () => {
-        const { scene, options } = build();
-        await run(scene, 3);
+/**
+ * The first frame's camera (owner 2026-11-30: "the camera doesn't zoom in on
+ * the pokemon until they start moving, it centered on the middle of the
+ * room"). With motion on, so nothing is snapped by reduced motion: the
+ * first drawn frame is framed on the leader at the follow's distance, and
+ * the first step moves nothing.
+ */
+describe('Camp3dScene — the first frame is framed on the leader', () => {
+    /** The pose and pivot the last draw used: the scene's camera, read back through its stage camera. */
+    function drawn(scene: Camp3dScene) {
         const camera = scene.stageCamera;
-        expect(camera.inOpening).toBe(true);
-        expect(camera.step(0, null).dist).toBeGreaterThan(CAMP_3D.camera.startDistance);
-        expect(camera.step(0, null).dist).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
-        // Between the leader and the house, not on the leader.
+        return { pivot: { ...camera.pivot }, dist: camera.step(0, null).dist, az: camera.azimuth };
+    }
+
+    it('on the first drawn frame: the pivot on the leader\'s feet, at the start distance, at the start stop', async () => {
+        // The fixture's house stands far from the leader, out of the start framing: this used to open wide on both.
+        const { scene, options } = build({ reducedMotion: false });
+        await run(scene, 1);
         const feet = options.field.toWorld(28, 300);
-        const door = options.field.toWorld(144, 136);
-        expect(camera.pivot.x).toBeGreaterThan(feet.x);
-        expect(camera.pivot.x).toBeLessThan(door.x + 2);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.pivot.z).toBeCloseTo(feet.z, 9);
+        expect(first.dist).toBe(CAMP_3D.camera.startDistance);
+        expect(first.az).toBe(CAMP_3D.camera.startAzimuth);
         scene.dispose();
     });
 
-    it('has no cut where there is no home to show', async () => {
-        const { scene } = build({ source: { facts: () => ({ ...facts(), house: null }), frame: plotFrame } });
-        await run(scene, 3);
-        expect(scene.stageCamera.inOpening).toBe(false);
-        scene.dispose();
-    });
-
-    it('hands back to the follow on a zoom, as on a step', async () => {
-        const { scene } = build();
+    it('takes the first step without a jump: a step inside the dead zone moves neither the pivot nor the distance', async () => {
+        let x = 26;
+        const { scene } = build({ reducedMotion: false, frame: () => ({ ...plotFrame(), leader: { ...plotFrame().leader, x } }) });
         await run(scene, 2);
-        const shot = scene.stageCamera.step(0, null).dist;
-        scene.stageCamera.zoomStep(1);
-        expect(scene.stageCamera.inOpening).toBe(false);
-        expect(scene.stageCamera.goal.dist).toBeCloseTo(Math.min(CAMP_3D.camera.maxDistance, shot + CAMP_3D.camera.zoomPerPress), 9);
+        const before = drawn(scene);
+        x = 28;
+        tick!(16 * 3);
+        tick!(16 * 4);
+        const after = drawn(scene);
+        expect(after.pivot).toEqual(before.pivot);
+        expect(after.dist).toBe(before.dist);
         scene.dispose();
+    });
+
+    it('a leader that arrives after the first frame (a reload, a second player\'s join) is cut to, not eased to', async () => {
+        let frame: PlotFrame | null = null;
+        const { scene, options } = build({ reducedMotion: false, frame: () => frame });
+        await run(scene, 2);
+        frame = { ...plotFrame(), leader: { ...plotFrame().leader, x: 200, y: 280 } };
+        tick!(16 * 3);
+        const feet = options.field.toWorld(200, 280);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.pivot.z).toBeCloseTo(feet.z, 9);
+        expect(first.dist).toBe(CAMP_3D.camera.startDistance);
+        scene.dispose();
+    });
+
+    it('a resumed framing (Decorate\'s return) keeps its stop and distance; the cut moves only the pivot', async () => {
+        const { scene, options } = build({ reducedMotion: false });
+        scene.stageCamera.setReducedMotion(true);
+        scene.stageCamera.turn(1);
+        scene.stageCamera.zoomTo(11);
+        scene.stageCamera.setReducedMotion(false);
+        await run(scene, 1);
+        const feet = options.field.toWorld(28, 300);
+        const first = drawn(scene);
+        expect(first.pivot.x).toBeCloseTo(feet.x, 9);
+        expect(first.dist).toBe(11);
+        expect(first.az).toBe(CAMP_3D.camera.stops[2]);
+        scene.dispose();
+    });
+});
+
+/**
+ * The staged reveal (owner 2026-11-30, `CAMP_REVEAL`): the first frame waits
+ * for what the player stands on, walks into and is lit by, and the set
+ * dressing streams in after it.
+ */
+describe('Camp3dScene — the zoom hitch: what a zoom will draw is asked for before the ease brings it in', () => {
+    /** A fake GPU's compile: each call records the objects it walked; a material has a program once asked for. */
+    function compiles(scene: Camp3dScene) {
+        const calls: THREE.Object3D[][] = [];
+        const renderer = (scene as unknown as { renderer: THREE.WebGLRenderer }).renderer;
+        let bound: THREE.WebGLRenderTarget | null = null;
+        renderer.getRenderTarget = () => bound;
+        renderer.setRenderTarget = target => { bound = target as THREE.WebGLRenderTarget | null; };
+        const asked = new Set<THREE.Material>();
+        const targets: (THREE.WebGLRenderTarget | null)[] = [];
+        renderer.compile = vi.fn((root: THREE.Object3D) => {
+            const objects: THREE.Object3D[] = [];
+            root.traverse(object => {
+                objects.push(object);
+                const material = (object as THREE.Mesh).material;
+                for (const m of Array.isArray(material) ? material : material ? [material] : []) asked.add(m);
+            });
+            calls.push(objects);
+            targets.push(bound);
+            return new Set<THREE.Material>();
+        }) as unknown as THREE.WebGLRenderer['compile'];
+        (renderer as unknown as { properties: unknown }).properties = {
+            get: (material: THREE.Material) => ({ currentProgram: asked.has(material) ? {} : undefined }),
+        };
+        return { compiled: (object: THREE.Object3D) => calls.some(objects => objects.includes(object)), targets, bound: () => bound };
+    }
+
+    /** The scene's lens as a frustum, at its pose now or `dist` back along it. */
+    function lensFrustum(scene: Camp3dScene, dist?: number): THREE.Frustum {
+        const camera = (scene as unknown as { camera: THREE.PerspectiveCamera }).camera.clone();
+        if (dist !== undefined) {
+            const pivot = (scene as unknown as { pivot: THREE.Vector3 }).pivot;
+            camera.position.sub(pivot).setLength(dist).add(pivot);
+        }
+        camera.updateMatrixWorld();
+        camera.updateProjectionMatrix();
+        return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
+
+    async function setUp(quality: 'full' | 'light') {
+        const { scene, three } = build({ graphics: graphicsForQuality(quality), reducedMotion: false });
+        const gpu = compiles(scene);
+        await run(scene, 3);
+        // A point just past the frame's right edge now, inside it from the far clamp.
+        const near = lensFrustum(scene);
+        const far = lensFrustum(scene, CAMP_3D.camera.maxDistance);
+        const pivot = (scene as unknown as { pivot: THREE.Vector3 }).pivot.clone();
+        let at: THREE.Vector3 | null = null;
+        for (let dx = 0.5; dx < 30 && !at; dx += 0.25) {
+            const p = pivot.clone().add(new THREE.Vector3(dx, 0, 0));
+            if (!near.containsPoint(p) && far.containsPoint(p)) at = p;
+        }
+        expect(at).not.toBeNull();
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial());
+        edge.position.copy(at!);
+        edge.updateMatrixWorld();
+        three.add(edge);
+        return { scene, gpu, edge };
+    }
+
+    it('nothing is asked for while the camera rests; a zoom out queues its goal\'s, one a drawn frame', async () => {
+        const { scene, gpu, edge } = await setUp('light');
+        tick!(16 * 4);
+        expect(gpu.compiled(edge)).toBe(false);
+        scene.stageCamera.zoom(CAMP_3D.camera.maxDistance);
+        tick!(16 * 5);
+        const queued = (scene as unknown as { compiles: { queued: readonly THREE.Object3D[] } }).compiles.queued;
+        expect(queued).toContain(edge);
+        const turn = queued.indexOf(edge);
+        for (let n = 0; n <= turn; n++) tick!(16 * (6 + n));
+        expect(gpu.compiled(edge)).toBe(true);
+        scene.dispose();
+    });
+
+    it('compiles a program as it will be drawn: into a buffer under the post chain, to the canvas on Low', async () => {
+        for (const [quality, throughPost] of [['full', true], ['light', false]] as const) {
+            const { scene, gpu } = await setUp(quality);
+            scene.stageCamera.zoom(CAMP_3D.camera.maxDistance);
+            tick!(16 * 5);
+            tick!(16 * 6);
+            expect(gpu.targets.length, quality).toBeGreaterThan(0);
+            expect(gpu.targets.every(target => (target !== null) === throughPost), quality).toBe(true);
+            expect(gpu.bound(), quality).toBeNull();
+            scene.dispose();
+        }
     });
 });
 
