@@ -2243,6 +2243,11 @@ export class ChatWidgetComponent {
                 } else {
                     this.panelBox()?.nativeElement.focus();
                 }
+                // A 3D view hides the Phaser canvas, and a hidden element takes
+                // no focus: the composer would keep it, and with it every key
+                // (Escape for a notice, the walk keys). Let it go instead.
+                const still = document.activeElement;
+                if (still instanceof HTMLElement && still !== panel && panel?.contains(still)) still.blur();
             });
     }
 
