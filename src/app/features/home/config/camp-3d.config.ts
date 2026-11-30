@@ -143,37 +143,6 @@ export const CAMP_3D = {
         maxDistance: 15,
     },
     /**
-     * The opening shot (owner 2026-11-24, option B of the door ticket): the
-     * camp opens on one picture that holds the leader and the front of the
-     * player's home together, zoomed out as needed up to the camera's
-     * `maxDistance`, and hands back to the usual follow at the leader's
-     * first step (`camp3dOpeningShot`, `StageSetCamera.openOn`). Where the
-     * start framing round the leader already holds both, there is no cut.
-     *
-     * - `leaderHeight`: how tall the leader's billboard is held to be, world
-     *   units, so its head is in the shot as well as its feet.
-     * - `doorstep`: how far in front of the door line the shot holds the
-     *   ground, world units (two yard cells), so the path to the door shows.
-     * - `firstStep`: how far (world units) the leader's feet move before
-     *   the shot hands back: a step, not a settle of the frame.
-     * - `pivotSamples` and `pivotSlack`: the shot's pivot is searched along
-     *   the view's depth, this many places over the points' depth and this
-     *   far past each end (world units), for the one that needs the least
-     *   distance.
-     * - `acrossSamples` and `acrossSlack`: and across it, this many places
-     *   this far either side of the points' middle (world units), for a lens
-     *   with no tree between it and the door (the Canyon, 2026-11-24).
-     */
-    opening: {
-        leaderHeight: 1.2,
-        doorstep: 1,
-        firstStep: 0.05,
-        pivotSamples: 81,
-        pivotSlack: 3,
-        acrossSamples: 9,
-        acrossSlack: 3,
-    },
-    /**
      * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
      * from the east road put it inside a conifer, a flat green frame).
      * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader

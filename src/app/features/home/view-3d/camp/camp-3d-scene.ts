@@ -42,9 +42,9 @@ import type { Home3dPick, Home3dViewRect } from '../home/home-3d-pick';
 import { home3dRingRocks } from '../home/home-3d-effects';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { CampOpening, type CampOpeningInput } from '../../lib/camp-opening-shot';
+import { CampCompileQueue } from '../../lib/camp-compile-queue';
 import type { Home3dActorReach } from '../home/home-3d-actors';
-import { armInterval, clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
+import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
@@ -63,7 +63,7 @@ import { asCampTimeBlend, campTimeDistance, type CampTimeBlend, type CampTimeOfD
 import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { cardRimUniforms, foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
-import { Camp3dProps, camp3dHouseUpright, type Camp3dPropsCounts } from './camp-3d-props';
+import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts, type SceneryPlacement } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
@@ -436,8 +436,14 @@ export class Camp3dScene {
     private walkDistance: number | null = null;
     /** The editor's cursor stands where a pointer put it, and the camera holds still (`setCursor`'s `holdFollow`). */
     private followHeld = false;
-    /** The opening shot on the leader and the home's front (owner 2026-11-24): cut to on the first drawn frame, handed back at the first step. */
-    private readonly opening: CampOpening<Camp3dActor>;
+    /**
+     * The camera has been stood on the leader (`StageSetCamera.settleOn`):
+     * on the first drawn frame that has one, so that frame is already the
+     * follow's framing, at the follow's distance (owner 2026-11-30: the
+     * camp opened on the middle of the plot and only closed in on the
+     * leader at its first step).
+     */
+    private cameraOnLeader = false;
     /** The share of the canvas's width, on the right, the camera frames clear of (`setFrameInset`). */
     private inset = 0;
     /** The flat yard square on the plot (`campYardSquare`), whose scenery the editor may see through. */
@@ -590,7 +596,6 @@ export class Camp3dScene {
             this.scene.add(this.scenery.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
-            this.opening = new CampOpening(this.stageCamera, { armInterval, insideAnyBound }, () => this.openingInput());
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
         } catch (error) {
@@ -1064,6 +1069,7 @@ export class Camp3dScene {
         this.look.dispose();
         this.post?.dispose();
         this.post = null;
+        this.compileTarget?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
         this.renderer.dispose();
@@ -1528,14 +1534,6 @@ export class Camp3dScene {
         if (this.editor?.active) this.fitEditor();
     }
 
-    /** What the opening shot is worked out from (`CampOpening`), or null for none: no home, the editor up. */
-    private openingInput(): CampOpeningInput | null {
-        const house = this.facts.house;
-        return house && !this.editor?.active
-            ? { house, upright: camp3dHouseUpright(house, this.field), aspect: this.camera.aspect * (1 - this.inset), world: this.world, bounds: this.lensBounds }
-            : null;
-    }
-
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
     private startPivot(): StageSetPoint {
         const leader = camp3dActors(this.field, this.options.source.frame())[0];
@@ -1606,6 +1604,79 @@ export class Camp3dScene {
         });
     };
 
+    /** What a zoom or a turn is about to draw, asked for one object a drawn frame (`CampCompileQueue`, the zoom hitch). */
+    private readonly compiles = new CampCompileQueue({
+        compile: (objects, whole) => this.compileNow(objects, whole),
+        program: material => (this.renderer.properties?.get(material) as { currentProgram?: unknown } | undefined)?.currentProgram,
+    });
+
+    /**
+     * Ask for `objects`' programs now, as they will be drawn: into the post
+     * chain's buffer (no curve, linear out) while a setting asks for the
+     * chain, else to the canvas. Returns the materials asked for.
+     */
+    private compileNow(objects: readonly THREE.Object3D[], whole: boolean): THREE.Material[] {
+        const renderer = this.renderer;
+        if (this.disposed || typeof renderer.compile !== 'function') return [];
+        const root = whole && objects.length === 1 ? objects[0]
+            : ({ traverse: (visit: (o: THREE.Object3D) => void) => objects.forEach(visit), traverseVisible: () => undefined } as unknown as THREE.Object3D);
+        const throughPost = this.graphics.ambientOcclusion || this.graphics.bloom;
+        const drawing = renderer.getRenderTarget();
+        try {
+            if (throughPost) renderer.setRenderTarget(this.compileTarget ??= new THREE.WebGLRenderTarget(1, 1));
+            return [...renderer.compile(root, this.camera, this.scene)];
+        } catch {
+            return [];
+        } finally {
+            if (throughPost) renderer.setRenderTarget(drawing);
+        }
+    }
+
+    /**
+     * Every drawable the scene draws now (no hidden variant), inside `lens`'s
+     * frustum when given: the scene's own camera as it stands (placed for the
+     * coming frame) is the required set's programs.
+     */
+    private drawnObjects(lens?: THREE.Camera): THREE.Object3D[] {
+        const frustum = lens ? this.frustumScratch.setFromProjectionMatrix(this.frustumMatrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse)) : null;
+        const out: THREE.Object3D[] = [];
+        this.scene.traverseVisible(object => {
+            const drawable = object as THREE.Mesh & { isPoints?: boolean; isLine?: boolean; isSprite?: boolean };
+            if (!(drawable.isMesh || drawable.isPoints || drawable.isLine || drawable.isSprite)) return;
+            if (frustum && object.frustumCulled && !(drawable.isSprite ? frustum.intersectsSprite(object as THREE.Sprite) : frustum.intersectsObject(object))) return;
+            out.push(object);
+        });
+        return out;
+    }
+
+    /** Scratch for `drawnObjects` and `aboutToDraw`. */
+    private readonly frustumScratch = new THREE.Frustum();
+    private readonly frustumMatrix = new THREE.Matrix4();
+    private readonly goalLens = new THREE.PerspectiveCamera();
+    /** The goal pose `aboutToDraw` last looked through, so a held zoom does not walk the scene each frame. */
+    private goalSeen = '';
+
+    /**
+     * A zoom or a turn under way: what the lens will draw at the goal it is
+     * easing to goes to the front of the queue, so its program is linking
+     * before the ease brings it into the frame (the pond, at the first zoom
+     * out). On every context: the one compile ahead a context without the
+     * extension gets.
+     */
+    private aboutToDraw(pose: Readonly<{ az: number; dist: number }>): void {
+        const goal = this.stageCamera.goal;
+        const key = `${goal.az}:${goal.dist}`;
+        if ((Math.abs(goal.dist - pose.dist) <= 0.25 && Math.abs(goal.az - pose.az) <= 1e-3) || key === this.goalSeen) return;
+        this.goalSeen = key;
+        const lens = this.goalLens.copy(this.camera);
+        // `copy` brought the projection over; only the place moves.
+        placeOrbitCamera(lens, this.pivot, goal);
+        this.compiles.soon(this.drawnObjects(lens));
+    }
+
+    /** The buffer `compileNow` binds for a program the post chain draws. */
+    private compileTarget: THREE.WebGLRenderTarget | null = null;
+
     /**
      * One animation frame. The next one is asked for only after this one
      * drew, and a throw is handed to `onFrameError` rather than escaping
@@ -1648,7 +1719,11 @@ export class Camp3dScene {
         if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
-        if (leader) this.opening.step(leader);
+        // The first frame with a leader stands the camera on it, unless the editor or a story already has the camera.
+        if (leader && !this.cameraOnLeader) {
+            this.cameraOnLeader = true;
+            if (!this.editor?.active && !this.stageCamera.inCinematic) this.stageCamera.settleOn(leader.anchor);
+        }
         // The editor's cursor, while it is up, is what the camera follows,
         // and nothing while a pointer put it there (`setCursor`'s hold).
         const pose = this.stageCamera.step(dt, this.followHeld ? null : this.editor?.followTarget() ?? (leader ? leader.anchor : null));
@@ -1656,6 +1731,8 @@ export class Camp3dScene {
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
+        // A zoom or a turn: what its goal will draw, asked for before the ease brings it in.
+        if (this.frames > 0) this.aboutToDraw(pose);
         // The actors' one size this draw, off the lens as it now stands from its pivot, a change of it eased in.
         this.steady.step(HOME_3D.worldPerTexel, this.camera.position.distanceTo(this.pivot), THREE.MathUtils.degToRad(this.camera.fov), this.viewport.y, nowMs, this.scaleEase);
         this.look.follow(this.pivot, this.camera);
@@ -1699,6 +1776,7 @@ export class Camp3dScene {
         this.actors.each(this.drawActor);
         this.actors.drawShadows(this.camera);
         this.redraw(dt);
+        this.compiles.step();
         this.frames += 1;
         // The first paint is drawn: now the yard editor's chunk, so Decorate opens at once.
         if (this.frames === 1) this.ensureEditor();
@@ -1721,7 +1799,6 @@ export class Camp3dScene {
     private refreshLensBounds(): void {
         const scenery = this.scenery.bounds();
         this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
-        this.opening.reframe();
     }
 
     private keepLensClear(dt: number): void {
@@ -1741,8 +1818,7 @@ export class Camp3dScene {
             this.camera.position.sub(this.pivot).multiplyScalar(this.arm).add(this.pivot);
             this.camera.updateMatrixWorld();
         }
-        // The opening shot is of the home: a plant between the lens and its door fades, as one before the leader does.
-        this.uniforms.uFocus.value.copy(this.opening.focus ?? this.pivot);
+        this.uniforms.uFocus.value.copy(this.pivot);
         this.uniforms.uFadeOn.value = 1;
     }
 
