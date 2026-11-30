@@ -148,8 +148,8 @@ describe('Articuno’s first encounter', () => {
         let active = true;
         h.ctx.say.mockImplementation(() => new Promise<Record<string, string>>(resolve => { finish = () => resolve({}); }));
         const pending = playArticunoIntro({ ...h.ctx, isActive: () => active } as unknown as ArticunoEncounterContext);
-        for (let i = 0; i < 20 && !finish; i++) await Promise.resolve();
-        expect(h.ctx.say).toHaveBeenCalledOnce();
+        // Until the first line is up, however many steps (each `bounded`) lead to it.
+        await vi.waitFor(() => expect(h.ctx.say).toHaveBeenCalledOnce());
         active = false;
         finish();
         await pending;

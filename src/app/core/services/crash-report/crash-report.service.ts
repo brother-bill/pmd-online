@@ -6,6 +6,8 @@ import {
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
+import { AppUpdateService, isStaleChunkError } from '../app-update/app-update.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedVia } from '../database/save-database-closed';
 
 // The tracker itself (the lazy `@sentry/browser` chunk, the errors-only init,
@@ -76,6 +78,13 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    once, as a degradation (`reportSaveClosed`).
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event
  *    and the attempt number is recorded (`connectivityBreadcrumb`).
+ *  - A lazy chunk that failed to load (PMD-ONLINE-7) is still sent, and asks
+ *    `AppUpdateService.chunkFailed` whether this tab is an old build, which
+ *    puts the update prompt up. Every failed import ends here, whoever
+ *    caught it (a scene's curtain, a dialog, an un-awaited load).
+ *  - A cutscene stopped because its scene shut down (`CutsceneCancelledError`,
+ *    `cutscene-run.ts`) is not sent: the story stopped where it was and its
+ *    beat stays due, which is the intended outcome, not a fault.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -84,6 +93,7 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
 @Injectable({ providedIn: 'root' })
 export class CrashReportService extends SharedCrashReportService {
     private readonly closedSave = inject(SaveDatabaseClosedService);
+    private readonly appUpdate = inject(AppUpdateService);
 
     /** Allow-listed facts only. Recording never fetches the lazy SDK. */
     connectivityBreadcrumb(value: ConnectivityBreadcrumb): void {
@@ -111,6 +121,8 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     protected override interceptDeduplicated(error: unknown, where: string): boolean {
+        if (isCutsceneCancelled(error)) return true;
+        if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
         if (!isDatabaseClosedError(error)) return false;
         console.error('[crash-report] (save database closed)', { where }, error);
         this.reportSaveClosed('write', where);

@@ -9,6 +9,7 @@ import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-vi
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
+import { quietOnCancel } from '../../../../core/scenes/base/scene-load-cancelled';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { CRACKED_BELL_HANG, OLD_WELL_POINT } from './square-old-well';
@@ -1280,7 +1281,8 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
                 ...touch,
                 onShow: () => {
                     if (!whiscash) return;
-                    void whiscash.walkTo(wellMark('rim')).then(() => whiscash.face('up'));
+                    // Pre-handled: a walk its scene cancelled turns nobody (`quietOnCancel`).
+                    void quietOnCancel(whiscash.walkTo(wellMark('rim')).then(() => whiscash.face('up')));
                     void director.emote(whiscash.sprite, ACT4_WALK_REACTIONS.whiscash);
                 },
             },
@@ -1598,7 +1600,8 @@ export async function playReturn(
             hero.shadow.setAlpha(0);
             ctx.scene.tweens.add({ targets: hero.sprite, alpha: 1, duration: W.fadeInMs });
             ctx.scene.tweens.add({ targets: hero.shadow, alpha: shadowAlpha, duration: W.fadeInMs });
-            walked = hero.walkTo(beside);
+            // Awaited after the line; pre-handled so a scene cancelled mid-line leaves no unhandled rejection.
+            walked = quietOnCancel(hero.walkTo(beside));
         }
         await ctx.say(
             cueLines(say(L.arrive), {

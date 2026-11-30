@@ -20,6 +20,7 @@ import { LoggerService } from '../../services/logger/logger.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { AppEvents, EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
+import { CutsceneCancelledError, cutsceneRunFor } from '../../../shared/lib/cutscene-stage/cutscene-run';
 
 class TestScene extends BaseScene {
     /** Every teardown step this scene ran, in the order it ran them. */
@@ -35,6 +36,10 @@ class TestScene extends BaseScene {
 
     frame(event: SceneFrameEvent, fn: () => void): () => void {
         return this.onFrame(event, fn);
+    }
+
+    track<T>(work: Promise<T>, label: string): Promise<T> {
+        return this.trackDebugLifecycle(work, false, label);
     }
 
     restart(data?: object): boolean {
@@ -438,6 +443,40 @@ describe('BaseScene abandoned and failed visit readiness', () => {
         scene.create();
         await scene.settleDebugLifecycle();
         expect(scene.debugLifecyclePending).toBe(false);
+    });
+
+    it('a debug rebuild ends a story still waiting on its line, rather than waiting for a reader who is not coming', async () => {
+        const scene = createScene();
+        const events = new Phaser.Events.EventEmitter();
+        const restart = vi.fn(() => events.emit(Phaser.Scenes.Events.CREATE));
+        Object.assign(scene, { events, scene: { key: 'test', restart } });
+        const run = cutsceneRunFor(scene as unknown as Phaser.Scene);
+        // A story's line in the box: it settles when read, or when its run ends.
+        const story = scene.track(run.wait(new Promise<void>(() => undefined)), 'story');
+        void story.catch(() => undefined);
+        await scene.rebuildDebugScene();
+        expect(restart).toHaveBeenCalledOnce();
+        await expect(story).rejects.toBeInstanceOf(CutsceneCancelledError);
+        // The rebuilt visit gets a run of its own.
+        expect(cutsceneRunFor(scene as unknown as Phaser.Scene).cancelled).toBe(false);
+    });
+
+    it('a story its scene cancelled is not a lifecycle failure: the reset that shut it down settles (cutscene-run.ts)', async () => {
+        const scene = createScene();
+        const events = new Phaser.Events.EventEmitter();
+        const changes: string[] = [];
+        events.on('debug-lifecycle', (change: { event: string }) => changes.push(change.event));
+        Object.assign(scene, { events, scene: { key: 'test' } });
+        const story = scene.track(Promise.reject(new CutsceneCancelledError()), 'story');
+        // The production caller still sees the cancellation, and ends on it.
+        await expect(story).rejects.toBeInstanceOf(CutsceneCancelledError);
+        await expect(scene.settleDebugLifecycle()).resolves.toBeUndefined();
+        expect(changes).toContain('cancelled: story');
+
+        // A real fault in the same seat still fails the settle.
+        void scene.track(Promise.reject(new Error('scene broke')), 'story').catch(() => undefined);
+        await Promise.resolve();
+        await expect(scene.settleDebugLifecycle()).rejects.toThrow('scene broke');
     });
 
     it('reports preload failure without leaving a readiness promise waiting for CREATE', async () => {
