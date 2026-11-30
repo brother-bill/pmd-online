@@ -583,3 +583,13 @@ is `v-town-v6-title` (`title-screen-v6.mp4`, `-map 0:v -c:v copy -an`, and
 its frame 0 at `-q:v 4`). Both versions = `2026-11-27.1`; the three files
 (`title-intro-`, `title-screen-…mp4`, `title-screen-…jpg`) go up beside the
 live ones, and the deploy is the switch.
+
+**2026-11-30**: the intro's 3D camp shot is re-shot at 75 fps (owner). The
+2026-11-27 take was filmed at 30 fps and slowed to 0.8, so in a 60 fps film
+it held every other frame; the new take gives the shot a new picture on
+every frame. Only 1.200–2.750 s is re-rendered (the camp shot and its two
+dissolves); the rest is the 2026-11-27 cut's own master frames, and the
+sound is that file's audio stream, copied. Same encode, same length, 35
+bytes smaller. `TITLE_INTRO_VIDEO_VERSION` = `2026-11-30.1`
+(`title-intro-2026-11-30.1.mp4`, beside the live file; the deploy is the
+switch). The title loop stays `2026-11-27.1`.
