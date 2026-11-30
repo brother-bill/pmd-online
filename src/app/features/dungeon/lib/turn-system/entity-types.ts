@@ -575,6 +575,12 @@ export interface TurnEngineContext {
      */
     leaderStep?(): LeaderStep | null;
     /**
+     * The leader's landing frame, when it was drawn past his tile because
+     * the held direction carries on: how much of the frame that was, and the
+     * tile he landed on. A partner landing with him draws the same.
+     */
+    leaderOvershoot?(): { carryMs: number; tile: GridPosition } | null;
+    /**
      * The tile the leader walked off this round, or null when he did not
      * walk (or on a co-op floor, where partners move on the shared world
      * round and not in his). A partner with nothing to fight steps onto it
