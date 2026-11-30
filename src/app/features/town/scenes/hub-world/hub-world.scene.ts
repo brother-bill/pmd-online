@@ -3367,10 +3367,11 @@ export class HubWorldScene extends DistrictScene {
                         return beat;
                     // ─── Act 3 (doc 70), Movements 0 to 3 ───
                     case 'act3.square-skips': {
-                        // A3-0a: the brothers' variant reads the Act 2 dinner (doc 70 §3).
+                        // A3-0a: the brothers' variant reads the Act 2 dinner (doc 70 §3);
+                        // the skip stands each brother at the other's counter.
                         const dinner = await this.storyState.hasBeat(KECLEON_DINNER_BEAT);
                         if (!alive()) return null;
-                        await this.playAct2Square(null, ctx => playSquareSkips(ctx, { dinner }), script, ACT3_SQUARE_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playSquareSkips(ctx, { dinner }), script, ACT3_SQUARE_DEX_NOS, act3SquareAnimations('skips'));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }

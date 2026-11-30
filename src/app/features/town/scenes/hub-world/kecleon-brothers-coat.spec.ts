@@ -114,7 +114,7 @@ describe('the Kecleon brothers each wear their own coat (#5072 R36)', () => {
     }
 
     it("the green brother's own scenes stay green: Jirachi's day 2 and A2-3 the weathers", () => {
-        // Day 2 is the green brother wishing his brother's shop would close:
+        // Day 2 is the green brother wishing his brother's half of the stall would close:
         // he comes from his own counter, and only he speaks.
         expect(KECLEON_STATION).toBe('shop');
         expect(KECLEON).toEqual({ species: KECLEON_SPECIES, dexNo: 352 });

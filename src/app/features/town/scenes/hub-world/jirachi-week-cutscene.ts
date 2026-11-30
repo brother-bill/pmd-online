@@ -494,7 +494,7 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
 
 // ─── day 2: Kecleon's wish ───
 
-/** Green Kecleon wishes his brother's shop would close. Jirachi says no. */
+/** Green Kecleon wishes his brother's half of the stall would close. Jirachi says no. */
 async function playDay2(ctx: JirachiWeekContext): Promise<void> {
     ctx.setStationNpcVisible(KECLEON_STATION, false);
     try {

@@ -5,8 +5,9 @@ import { TM_KECLEON_CAST } from '../../../../shared/config/shops/kecleon-shop.co
 
 /**
  * A2-5e "The Kecleon brothers' dinner" (doc 68 §2.7, the second mirror of
- * §1): the square at dusk, the first entry after the act card. One table
- * between the two shops, no apology, and the shops stay two. It pays off
+ * §1): the square at dusk, the first entry after the act card. One table in
+ * front of the stall the brothers share, no apology, and its two counters
+ * stay two. It pays off
  * Jirachi's day 2 ("…I wish he'd come for dinner." "Doors that size, you
  * open yourself."), and closes on Persian filing the Old Well's water rights.
  *
@@ -56,7 +57,7 @@ function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => Stor
     return castLines(ctx.script, ACT2_DINNER_CAST, ctx.speciesName);
 }
 
-/** The scene: dusk over the square, the table between the shops, then the next morning. */
+/** The scene: dusk over the square, the table in front of the brothers' stall, then the next morning. */
 export async function playKecleonDinner(ctx: Act2SquareContext): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT2_DINNER_LINES;

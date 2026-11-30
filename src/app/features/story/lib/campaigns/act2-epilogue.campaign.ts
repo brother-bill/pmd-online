@@ -58,7 +58,7 @@ export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
     completionBeat: 'act2.epilogue.complete',
     beats: [
         {
-            // A2-5e: one table, two shops, no apology (`act2-kecleon-dinner.ts`).
+            // A2-5e: one table, two counters, no apology (`act2-kecleon-dinner.ts`).
             id: KECLEON_DINNER_BEAT,
             requires: KECLEON_CUSTOMER_GATE,
             home: { kind: 'hub' },

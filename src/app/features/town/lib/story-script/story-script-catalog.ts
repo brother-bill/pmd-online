@@ -1978,7 +1978,7 @@ const ACT2: ScriptSection = {
             where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
-                stage('Dusk. The camera on the green Kecleon shop; one table between the two shops.'),
+                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
                 ...table(ACT2_DINNER_LINES.open, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.table, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.meal, ACT2_DINNER_CAST),
@@ -2050,9 +2050,9 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('The light stutters: dusk, dawn, night, then the right hour (a scripted grade). A shake.'),
                 ...t3(A3.skips.open),
-                stage('A "?" over the green Kecleon, a "!" over the purple one.'),
+                stage("A pan to the brothers' stall. A flicker of night: each Kecleon brother now stands behind the other's counter, green at the TMs, purple at the provisions. A \"?\" over the green one, a \"!\" over the purple one; they turn to each other."),
                 ...t3(A3.skips.side),
-                stage('Another shake.'),
+                stage('Another shake, and a flicker: each brother is back behind his own counter.'),
                 ...t3(A3.skips.back),
                 when('after the Kecleon dinner (A2-5e; stands in for kecleon-messages)', t3(A3.skips.dinner), t3(A3.skips.alone)),
                 ...t3(A3.skips.persian),
